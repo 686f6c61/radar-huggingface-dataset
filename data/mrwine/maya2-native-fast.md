@@ -1,113 +1,124 @@
 # mrwine/maya2-native-fast
 
 ## Resumen
-maya2-native-fast es una conversión a ONNX pensada para inferencia en CPU del modelo de síntesis de voz maya-research/maya2-native, publicada por el usuario mrwine. No es un fine-tune: los pesos se convierten desde el checkpoint original y no se usan datos de entrenamiento adicionales. El objetivo es eliminar la dependencia de PyTorch en tiempo de ejecución y recortar el consumo de memoria, manteniendo la síntesis en marathi e hindi.
 
-El sistema encadena un backbone transformer Qwen3 de 28 capas (derivado de Qwen3-1.7B-Base) cuantizado a int8, un sampler de profundidad de 15 niveles en fp16 y el decodificador de audio Mimi de Kyutai. La salida es audio mono a 24 kHz, generado por frames de unos 80 ms.
+maya2-native-fast es una conversión optimizada para inferencia en CPU del modelo de síntesis de voz maya-research/maya2-native, publicada por el usuario mrwine. No se trata de un fine-tune: los pesos proceden del checkpoint original y se han convertido a grafos ONNX, con el backbone cuantizado a int8 y el muestreador de profundidad en fp16, eliminando por completo la dependencia de PyTorch. El objetivo es ejecutar TTS neuronal de calidad en hardware sin GPU, incluyendo portátiles de gama baja.
 
-Es relevante para despliegues de TTS en entornos sin GPU y con pocas dependencias: el runtime usa numpy, onnxruntime y tokenizers, con un pico de memoria de aproximadamente 3,9 GB. A cambio, no alcanza tiempo real (RTF de 4,43 a 4,67 medido en un Apple M-series) y el backbone int8 se queda por debajo del objetivo de fidelidad top-1 que fija el propio autor.
+El modelo cubre dos idiomas, marathi (mr) e hindi (hi), y emplea una arquitectura en cascada compuesta por un backbone transformer Qwen3 de 28 capas, un muestreador de profundidad de 15 niveles con decodificación Gumbel top-k dentro del grafo y un decodificador Mimi que produce audio mono a 24 kHz. El repositorio ocupa 4,3 GB e incluye dos conjuntos de assets: v1, más rápido, con unos 4,5 GB de pico de RAM, y v2-lowram, que reduce el pico a unos 3,8 GB a costa de aproximadamente 2,5 veces más latencia.
+
+Su relevancia radica en que demuestra un pipeline TTS completamente libre de torch, con runtime en numpy y onnxruntime, reproducible mediante scripts de exportación y validado con métricas de CER, similitud de hablante y comparación componente a componente frente al modelo PyTorch original. La licencia Apache 2.0 facilita su integración comercial, aunque las cifras de rendimiento publicadas presentan caveats importantes que se detallan más abajo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone transformer Qwen3 de 28 capas + sampler de profundidad de 15 niveles + decodificador de audio Mimi |
-| Parametros totales | no disponible (el backbone deriva de Qwen3-1.7B-Base; no se publica el conteo agregado) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (se reportan tokens en caché de 32, 256 y 768, no la ventana máxima) |
-| Tipos de cuantizacion | int8 en el backbone (MatMulNBits, bloque 32), fp16 en el sampler de profundidad, fp32 en Mimi, bf16 en las tablas de embeddings |
-| Idiomas soportados | marathi (mr) e hindi (hi); el hindi funciona a nivel mecánico pero no se ha comprobado su calidad |
-| Licencia | Apache-2.0 (con atribución CC-BY-4.0 para el decodificador Mimi) |
-| Formato de pesos | ONNX (grafos y ficheros .data), binarios bf16 memory-mapped, npz y tokenizer.json; runtime sin torch |
-| Frecuencia de muestreo | 24 kHz mono |
-| Tamano del repositorio | 3,8 GB |
-| Runtime | numpy + onnxruntime + tokenizers, sin PyTorch |
+| Arquitectura | Cascada TTS: backbone transformer Qwen3 (28 capas) + muestreador de profundidad (15 niveles, Gumbel top-k) + decodificador Mimi |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Backbone int8 (MatMulNBits, bloque 32); profundidad fp16 en v1 e int8 (bloque 32, computo fp32, grupo 8 en fp16) en v2-lowram; decodificador Mimi fp32; embeddings bf16 |
+| Idiomas soportados | Marathi (mr), hindi (hi) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (grafos con ficheros .data asociados), tablas de embeddings en bf16 (.bin), tokenizer.json, voices.json, controls.json, manifest.json con sha256 |
 
 ## Arquitectura y entrenamiento
-El pipeline sigue un esquema de TTS neuronal basado en tokens discretos de audio. El texto se procesa con un tokenizer extendido y un prompt portado desde el checkpoint original; un backbone Qwen3 de 28 capas genera los códigos semánticos, un sampler de profundidad de 15 niveles produce los códigos acústicos residuales mediante muestreo Gumbel top-k implementado dentro del grafo, y el decodificador Mimi convierte esos códigos en forma de onda a 24 kHz con frames de unos 80 ms (aproximadamente 12,5 frames por segundo). El acondicionamiento de locutor emplea SpeechBrain ECAPA-TDNN, y las voces con nombre se resuelven desde voices.json.
 
-No hay entrenamiento: la model card indica explícitamente que los pesos se convierten desde el checkpoint upstream y que no se usaron datos de entrenamiento. Las innovaciones son de despliegue: cuantización int8 del backbone con MatMulNBits, almacenamiento fp16 del sampler de profundidad, embeddings bf16 memory-mapped, verificación de assets contra un manifest con sha256 y un runtime que rechaza ficheros corruptos o incompletos. El autor documenta de dónde procede cada componente: Maya2 Native (Apache-2.0), Mimi de Kyutai (CC-BY-4.0), Qwen3-1.7B-Base (Apache-2.0) y SpeechBrain ECAPA-TDNN (Apache-2.0). El modelo no añade marca de agua de audio.
+El modelo es una conversión del checkpoint maya-research/maya2-native, no un entrenamiento nuevo; el autor indica explícitamente que no se usaron datos de entrenamiento. La arquitectura subyacente es una cascada de TTS neuronal: un backbone transformer de tipo Qwen3 con 28 capas que procesa el texto y el contexto acústico, un muestreador de profundidad con 15 niveles que genera los tokens acústicos mediante Gumbel top-k sampling implementado dentro del grafo ONNX, y un decodificador Mimi que convierte esos tokens en audio a 24 kHz. El runtime (src/maya_fast) usa únicamente numpy, onnxruntime y tokenizers, sin torch.
+
+La innovación principal es la ingeniería de exportación y cuantización: los scripts en tools/maya_export permiten reconstruir los assets desde el checkpoint original, y tools/make_asset_variant.py genera variantes sustituyendo un solo grafo y reescribiendo el manifest. El manifest.json incluye los sha256 de cada fichero y las formas del runtime, y el motor rechaza cualquier discrepancia. La validación componente a componente reporta errores numéricos muy bajos: profundidad fp32 frente a PyTorch con error relativo 1,6e-6, decodificador Mimi con diferencia absoluta máxima 1,5e-6 y port del prompt con 0 discrepancias de tokens en 500 prompts. No se documenta la composición del dataset de entrenamiento original ni si hubo RLHF o DPO.
 
 ## Capacidades
-- Síntesis de voz (texto a audio) en marathi y, de forma mecánica, en hindi.
-- Generación de audio mono a 24 kHz con frames de 80 ms mediante el códec Mimi.
-- Selección de voz con nombre desde voices.json (por defecto, Charvi), insensible a mayúsculas y minúsculas.
-- Control de reproducibilidad: misma semilla y mismo número de hilos producen el mismo audio.
-- Ejecución en CPU con un runtime sin PyTorch, basado en numpy, onnxruntime y tokenizers.
-- Uso como CLI (`python -m src.maya_fast`) y como API de Python (`MayaFast.synthesize`), que devuelve la onda en float32 y métricas.
-- Control del número de hilos de ONNX Runtime y del idioma mediante etiquetas `mr` y `hi`.
-- Verificación de integridad de los assets al cargar mediante manifest.json.
-- No soporta reproducción en tiempo real ni, según la información disponible, tool calling, agentes o multimodalidad más allá del audio.
+
+- Síntesis de voz (text-to-speech) en marathi e hindi a partir de texto, con salida float32 mono a 24 kHz.
+- Selección de voz por nombre desde voices.json (voz por defecto: Charvi), insensible a mayúsculas.
+- Control de semilla para reproducibilidad: misma semilla e hilos producen el mismo audio.
+- Control de idioma mediante etiqueta (--lang mr|hi).
+- Controles a nivel de frase definidos en controls.json.
+- Ajuste del número de hilos de onnxruntime para equilibrar latencia y consumo.
+- Dos perfiles de assets: v1 (más rápido, más RAM) y v2-lowram (menos RAM, más lento).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-step: es un modelo exclusivamente de TTS.
+- No dispone de modo thinking, visión ni audio de entrada.
 
 ## Casos de uso
-- Síntesis por lotes para medios en marathi: pre-generar la locución de artículos o boletines y publicar el audio resultante, aprovechando que el modelo funciona en CPU y no necesita GPU dedicada.
-- Audiolibros y contenido largo por trozos: dividir el texto en frases y sintetizar cada una con una voz fija de voices.json, manteniendo consistencia de locutor y usando la semilla para reproducibilidad.
-- Voice-over para vídeo ya producido: generar la pista de voz a partir del guion y montarla en postproducción, un escenario compatible con un RTF superior a 1 y sin requisitos de streaming.
-- Accesibilidad diferida: convertir documentos o avisos a audio en un servicio de fondo, con un pico de memoria de unos 4 GB que permite consolidar varias instancias en un servidor sin GPU.
-- Prototipado en entornos restringidos: equipos de desarrollo que no pueden instalar PyTorch o que trabajan en contenedores pequeños pueden integrar la síntesis con onnxruntime y numpy.
-- Evaluación comparativa de conversiones ONNX: el repositorio incluye scripts de exportación y tests, útil para reproducir la conversión desde el checkpoint upstream o para medir el impacto de la cuantización int8.
-- Pre-generación en pipelines de CI/CD: producir avisos o mensajes de estado en marathi como artefactos de build, dado que el modelo es determinista con la misma semilla e hilos.
+
+- Locución de contenidos en marathi para medios digitales: el modelo genera audio a 24 kHz con voces con nombre, adecuado para narrar artículos o boletines sin depender de servicios en la nube.
+- Accesibilidad en aplicaciones para hablantes de marathi e hindi: integración en lectores de pantalla o interfaces que conviertan texto a voz en entornos sin GPU, aprovechando el runtime sin torch.
+- Generación por lotes de avisos y notificaciones: la API de Python (MayaFast.synthesize) permite procesar listas de frases con semilla fija para obtener resultados deterministas y auditables.
+- Prototipado de asistentes de voz en hindi: aunque la calidad en hindi no está verificada, el soporte mecánico permite experimentar con la etiqueta --lang hi antes de invertir en un modelo específico.
+- Investigación en TTS eficiente: el repositorio incluye scripts de exportación, cuantización y evaluación que sirven como referencia para portar otros modelos de voz a ONNX.
+- Despliegue en portátiles de gama baja: el objetivo declarado es un Intel i5 de 8.ª generación, con un pico de RAM de 3,8 GB en el perfil v2-lowram.
+- Evaluación comparativa de cuantizaciones: los conjuntos v1 y v2-lowram permiten medir el compromiso entre CER, similitud de hablante, RAM y RTF en el mismo hardware.
 
 ## Benchmarks y rendimiento
-Resultados medidos por el autor en un Apple M-series, solo CPU, 8 hilos:
+
+Resultados medidos el 2026-10-29 en Apple M5, CPU, onnxruntime 1.31, con 25 frases de test en marathi por 3 semillas (75 utterances por conjunto), voz Charvi y 8 hilos. La referencia es el modelo PyTorch original evaluado de la misma forma.
+
+| Metrica | v1 | v2-lowram | Objetivo | Estado |
+|---|---|---|---|---|
+| CER (transcripcion ASR IndicConformer) | 0,137 | 0,122 | <= referencia (0,147) + 0,01 | pasa / pasa |
+| Similitud de hablante (coseno ECAPA) vs referencia | -0,009 | -0,013 | >= -0,02 | pasa / pasa |
+| Pico de RSS | 4467 MB | 3823 MB | objetivo 3000 MB, limite 5000 MB | por encima del objetivo, bajo el limite |
+| RTF medio | 2,21 | 5,46 | RTF offline <= 4 | pasa / falla |
+| RTF medio, 4 hilos (semilla 0) | 2,07 | 6,12 | RTF offline <= 4 | pasa / falla |
+
+Comprobaciones de componentes:
 
 | Comprobacion | Resultado | Objetivo | Estado |
 |---|---|---|---|
-| Depth fp16 frente a referencia fp32, 75 ficheros | top-1 >= 0,9965 en cada nivel, KL <= 6e-6 | top-1 >= 0,98, KL <= 0,02 | pasa |
-| Depth fp32 frente a PyTorch upstream, 20 frames | rel 1,6e-6 | rel <= 1e-4 | pasa |
-| Decodificador Mimi frente a upstream | max abs 1,5e-6 | <= 1e-4 | pasa |
-| Port del prompt frente a upstream, 500 prompts | 0 discrepancias de token, error de embedding máximo 7,5e-9 | <= 1e-5 | pasa |
-| Backbone int8 frente a fp32, teacher-forced | top-1 0,9677, KL 0,0034 | top-1 >= 0,99 | falla (eximido) |
-| Velocidad del backbone, 8 hilos | 48 / 58 / 82 ms por token con 32 / 256 / 768 tokens en caché | <= 35 ms a 256 | falla (eximido) |
-| Extremo a extremo, una frase en marathi (2,96 s de audio), dos ejecuciones | RTF 4,67 y 4,43 | RTF offline <= 4 | falla |
-| RSS pico extremo a extremo | 3,9 GB | objetivo <= 3 GB, límite 5 GB | por encima del objetivo |
+| Profundidad fp16 vs fp32, teacher-forced, 75 ficheros | top-1 >= 0,9965 en todos los niveles, KL <= 6e-6 | top-1 >= 0,98, KL <= 0,02 | pasa |
+| Profundidad int8 (v2-lowram) vs fp32 | top-1 minimo 0,9806 (nivel 8) | top-1 >= 0,98, KL <= 0,02 | pasa con margen estrecho |
+| Profundidad fp32 vs PyTorch, 20 frames | rel 1,6e-6 | rel <= 1e-4 | pasa |
+| Decodificador Mimi vs original | max abs 1,5e-6 | <= 1e-4 | pasa |
+| Port del prompt vs original, 500 prompts | 0 discrepancias de tokens, error maximo de embedding 7,5e-9 | <= 1e-5 | pasa |
+| Backbone int8 vs fp32, teacher-forced | top-1 0,9677, KL 0,0034 | top-1 >= 0,99 | falla (eximido) |
 
-Desglose de velocidad:
+Coste por frame (un frame equivale a 80 ms de audio):
 
-| Etapa | Medición | Notas |
+| Etapa | v1 | v2-lowram |
 |---|---|---|
-| Backbone int8, 28 capas | 48 ms por token a 32 tokens en caché, 58 ms a 256, 82 ms a 768 | mediana de 200 pasos, un token por paso |
-| Sampler de profundidad fp16, 15 niveles | 155 ms por frame | mediana de 30 llamadas |
-| Decodificador Mimi | aproximadamente 1 ms por frame | 80 ms de audio por frame |
-| Extremo a extremo, frase de 2,96 s | RTF 4,67 y 4,43; entre 13,1 y 13,8 s de pared | incluye prompt, prefill y decode |
+| Backbone (int8, 28 capas) | 53 ms | 39 ms |
+| Profundidad (15 niveles) | 117 ms (fp16) | 394 ms (int8, computo fp32) |
+| Decodificador Mimi | 3 ms | 2 ms |
 
-Comparación con la ruta PyTorch upstream en CPU similar: RTF 4,62 (mejor caso, bf16) y RSS pico de 7,5 a 8,0 GB. La ganancia de esta conversión es memoria y dependencias, no throughput.
+Como referencia, la ruta PyTorch original medida en el proyecto alcanza RTF 4,62 (mejor caso, bf16) con un pico de RSS de 7,5 a 8,0 GB.
 
 ## Requisitos de hardware
-- Memoria: pico de RSS de aproximadamente 3,9 GB durante la síntesis de una frase; el repositorio ocupa 3,8 GB en disco.
-- Componentes en memoria: backbone int8 de 1,6 GB, sampler de profundidad fp16 de 873 MB, decodificador Mimi fp32 de 195 MB y tablas de embeddings bf16 memory-mapped.
-- CPU: ejecución solo con CPU; el autor usa 8 hilos de ONNX Runtime. Python 3.10 a 3.13.
-- GPU: no se documenta el uso de execution providers CUDA o ROCm; no disponible.
-- Cabe en equipos de consumo sin GPU dedicada, siempre que se disponga de unos 4 GB de RAM libres; el RTF no permite reproducción en tiempo real.
-- Despliegue: onnxruntime con numpy y tokenizers, mediante CLI o API de Python. No aplica vLLM, llama.cpp, Ollama o TGI, ya que es un modelo de TTS y no un LLM de texto.
-- Latencia: entre 13,1 y 13,8 s de pared para 2,96 s de audio en un Apple M-series con 8 hilos; el coste del backbone escala con los tokens en caché (de 48 a 82 ms por token).
+
+- VRAM: no aplica; el modelo está diseñado para CPU.
+- RAM: pico aproximado de 4,5 GB con assets/v1 y 3,8 GB con assets/v2-lowram. El backbone ocupa unos 2 GB.
+- GPU: no se documenta soporte ni beneficio por GPU; el runtime es onnxruntime sobre CPU.
+- Hardware objetivo declarado: portátil con Intel i5 de 8.ª generación (sin mediciones publicadas todavía). Las cifras provienen de un Apple M5.
+- Cabe en equipos de consumo sin GPU dedicada, siempre que dispongan de al menos 4-5 GB de RAM libre.
+- Despliegue: runtime propio basado en numpy, onnxruntime y tokenizers; requiere Python 3.11 a 3.13 (onnxruntime 1.31 no tiene wheels para Python 3.10). No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: RTF medio de 2,21 en v1 y 5,46 en v2-lowram (8 hilos, Apple M5). El autor advierte que estas cifras son aproximadamente el doble de lentas que una ejecución anterior de v1 en la misma máquina (RTF 0,92 a 1,04 con 2-3 frases) por causa desconocida, por lo que deben tomarse como aproximadas.
+- No soporta reproducción en tiempo real.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Runtime | Memoria pico | RTF (CPU) | Licencia | Formato |
+| Modelo | Tipo | Idiomas | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|---|
-| maya2-native-fast (este) | backbone derivado de Qwen3-1.7B, int8, + sampler de profundidad | ONNX, sin torch | 3,9 GB | 4,43 a 4,67 | Apache-2.0 | ONNX + binarios bf16 |
-| maya-research/maya2-native (upstream) | el mismo checkpoint original | PyTorch | 7,5 a 8,0 GB | 4,62 (bf16) | Apache-2.0 | PyTorch |
-| Otras alternativas de TTS en marathi/hindi | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| maya2-native-fast (este) | TTS en cascada, ONNX | mr, hi | no disponible | Apache 2.0 | ONNX | Sin torch, orientado a CPU; RTF 2,21 en v1 |
+| maya-research/maya2-native | TTS en cascada, PyTorch | mr, hi | no disponible | no disponible en la informacion | PyTorch | Modelo original; RTF 4,62 y pico de 7,5-8,0 GB en la misma prueba |
+| Alternativas TTS multilingues (p. ej. familia MMS/VITS) | TTS | varios | no disponible | varía | varios | No se dispone de datos comparativos en la informacion proporcionada |
 
-La información proporcionada no incluye comparaciones con otros sistemas de TTS; los únicos datos verificables son los del modelo upstream.
+La comparación directa más fiable es con el modelo original: la versión fast reduce el pico de memoria a aproximadamente la mitad y mejora el RTF, a cambio de una ligera pérdida de fidelidad en el backbone int8 (top-1 0,9677 frente al objetivo de 0,99).
 
 ## Limitaciones y advertencias
-- El backbone int8 no alcanza el objetivo de fidelidad top-1 (0,9677 frente a 0,99): cabe esperar pequeñas diferencias en los códigos generados respecto a la referencia fp32.
-- El RTF medido (4,43 a 4,67) supera el objetivo offline de 4 y está muy por encima de 1, por lo que no hay reproducción en tiempo real.
-- El pico de memoria (3,9 GB) supera el objetivo de 3 GB fijado por el autor, aunque queda por debajo del límite de 5 GB.
-- El hindi funciona a nivel mecánico, pero su calidad no se ha comprobado; no hay evaluación subjetiva publicada.
-- No se han realizado pruebas de escucha (listening tests) sobre la calidad final del audio.
-- Al ser una conversión de pesos sin entrenamiento, hereda cualquier sesgo y limitación del checkpoint upstream; la información disponible no detalla sesgos específicos de locutor, género o acento.
-- El catálogo de voces se limita a las definidas en voices.json; no se documenta clonación de voz a partir de audio de referencia en este paquete.
-- La licencia Apache-2.0 permite uso comercial, pero el decodificador Mimi es CC-BY-4.0 y exige mantener la atribución indicada en NOTICE.
-- Los assets se validan contra manifest.json; una descarga parcial o corrupta provoca un error explícito, pero no hay mecanismo de recuperación automática.
-- El modelo no añade marca de agua de audio, lo que puede ser un problema para trazabilidad en producción.
-- La ventana de contexto efectiva no está documentada; el rendimiento medido se limita a 32, 256 y 768 tokens en caché.
+
+- El backbone int8 no alcanza el acuerdo top-1 objetivo (0,9677 frente a 0,99); se esperan pequeñas diferencias en los códigos generados respecto al modelo original.
+- Ninguno de los dos conjuntos de assets cumple el objetivo de 3 GB de RAM: el backbone ocupa unos 2 GB y ninguna variante más pequeña superó el control de calidad (int4 RTN/HQQ dio top-1 entre 0,72 y 0,78).
+- El perfil v2-lowram incumple el objetivo de RTF offline (5,46 y 6,12 frente a un máximo de 4).
+- Las cifras de velocidad son aproximadamente el doble de lentas que una ejecución previa de v1 en la misma máquina, por causa desconocida; deben tratarse como aproximadas.
+- Todas las mediciones proceden de un Apple M5; el hardware objetivo (Intel i5 de 8.ª generación) no se ha medido.
+- No se han realizado pruebas de escucha: los pares ciegos A/B están generados pero no evaluados.
+- El hindi funciona mecánicamente pero no se ha comprobado su calidad.
+- No soporta reproducción en tiempo real.
+- Riesgo de alucinación acústica y errores de pronunciación no cuantificados más allá del CER de 0,137 (v1) y 0,122 (v2-lowram) medido con un ASR externo.
+- Sesgos: no se documentan sesgos de hablante, género o dialecto; las voces disponibles se limitan a las incluidas en voices.json.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en producción ni sobre la calidad en hindi.
+- El runtime rechaza ficheros que no coincidan con los sha256 del manifest, lo que exige mantener intactos los assets.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/mrwine/maya2-native-fast
-- Modelo base (upstream): https://huggingface.co/maya-research/maya2-native
-- Decodificador Mimi de Kyutai: https://huggingface.co/kyutai/mimi
-- Backbone Qwen3-1.7B-Base: https://huggingface.co/Qwen/Qwen3-1.7B-Base
-- Acondicionamiento de locutor SpeechBrain ECAPA-TDNN: https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb
+- Modelo base: https://huggingface.co/maya-research/maya2-native

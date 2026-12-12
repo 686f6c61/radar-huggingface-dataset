@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "sinanelms/Qwen3-14B-Turkish-Legal-QA-v1-GGUF",
+  "slug": "sinanelms-qwen3-14b-turkish-legal-qa-v1-gguf",
+  "author": "sinanelms",
+  "url": "https://huggingface.co/sinanelms/Qwen3-14B-Turkish-Legal-QA-v1-GGUF",
+  "created_at": "2026-12-12T17:05:02.000Z",
+  "updated_at": "2026-12-12T17:12:25.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "gguf",
+    "turkish",
+    "legal",
+    "hukuk",
+    "text-generation",
+    "tr",
+    "base_model:Qwen/Qwen3-14B",
+    "base_model:quantized:Qwen/Qwen3-14B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 14768307200,
+  "parameters_human": "14.77B",
+  "storage_bytes": 19516322880,
+  "storage_human": "19.5 GB",
+  "context_length": 40960,
+  "base_model": "Qwen/Qwen3-14B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Organ Trafficking Statistics | Verified 2026 Data – Gitnux",
+      "url": "https://gitnux.org/organ-trafficking-statistics/",
+      "snippet": "Feb 13, 2026 · A kidney can sell for $200,000 on the black market—WHO estimates up to 10% of transplants are illegal. Explore the …Read more"
+    },
+    {
+      "title": "How much is your body worth? The real value of your organs and",
+      "url": "https://metro.co.uk/galleries/how-much-is-your-body-worth-the-real-value-of-your-organs-and-limbs-revealed-22486764/",
+      "snippet": "Feb 3, 2025 · Let’s start with a disclaimer: it is illegal to sell and buy human organs. And this article is for informational purposes only."
+    },
+    {
+      "title": "Can I Sell My Kidney? 11 Body Parts That Are Legal to Sell",
+      "url": "https://www.rd.com/article/body-parts-you-can-sell/",
+      "snippet": "Feb 27, 2025 · Since 1984, the National Organ Transplant Act has made it illegal to buy or sell tissues or organs, such as kidneys, …Read more"
+    }
+  ]
+}

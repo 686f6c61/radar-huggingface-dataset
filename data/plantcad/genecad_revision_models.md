@@ -2,88 +2,87 @@
 
 ## Resumen
 
-GeneCAD revision models es una colección de checkpoints de modelos de anotación de estructura génica desarrollados por el equipo de PlantCAD, publicados como material de reproducibilidad para la revisión del manuscrito de GeneCAD enviado a la revista *Bioinformatics* (identificador BIOINF-2026-2172). El repositorio no contiene un modelo único, sino doce checkpoints (cuatro condiciones de entrenamiento por tres semillas) que comparten backbone, código y esquema de entrenamiento, y difieren únicamente en el conjunto de genes anotados usados como supervisión.
+GeneCAD revision models es una colección de checkpoints de los modelos de estructura génica GeneCAD, publicados por el equipo plantcad para reproducir los resultados del manuscrito revisado de GeneCAD (Bioinformatics, BIOINF-2026-2172). No se trata de un modelo único, sino de un conjunto de pesos entrenados bajo distintas condiciones de supervisión (U, B, M y R) con tres semillas cada una, más dos modelos de ablación. El objetivo es la anotación automática de genes en genomas de plantas: dado un fragmento de ADN, el modelo predice la estructura de los genes (exones, intrones y marco de lectura).
 
-El modelo resuelve el problema de la anotación automática de genes en genomas de plantas: dado un genoma ensamblado, predice la estructura de los genes (exones, intrones y marcos de lectura). Se apoya en el backbone `emarro/pcad2-200M-cnet-baseline`, una red de aproximadamente 200 millones de parámetros que procesa ventanas de 8.192 pares de bases, una resolución habitual en modelos genómicos de tipo transformer.
+Técnicamente, el modelo parte del backbone PlantCAD2 (`emarro/pcad2-200M-cnet-baseline`, revisión `5574ff5d`), una arquitectura de tipo transformer con codificación de ADN sobre ventanas de 8.192 pares de bases, embedding de tokens de 256 dimensiones y 8 capas de head-encoder. Se entrena con 1.753 pasos de optimizador, batch efectivo de 384 y tasa de aprendizaje 2e-4 con decaimiento coseno, sobre ocho especies vegetales.
 
-La relevancia actual es doble: por un lado, ofrece a la comunidad checkpoints exactos que permiten reproducir cada resultado del manuscrito revisado; por otro, el diseño experimental (condiciones U, B, M y R) convierte el repositorio en un banco de pruebas para estudiar cómo la calidad y la selección del conjunto de supervisión afectan al rendimiento de la anotación génica, un aspecto poco documentado en la literatura de modelos genómicos.
+La relevancia de esta publicación es fundamentalmente de reproducibilidad: el repositorio incluye los pesos iniciales compartidos, las listas de genes excluidos por condición, los scripts de análisis, las predicciones de todos los genes evaluados y los ficheros de evidencia de entrenamiento. Es material de referencia para investigadores que quieran replicar o auditar los resultados del artículo, no un modelo listo para uso general.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone `emarro/pcad2-200M-cnet-baseline` (modelo genómico tipo transformer con encoder de 8 capas, según la configuración de entrenamiento) |
-| Parámetros totales | Aproximadamente 200 M (heredados del backbone pcad2-200M) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 8.192 pb (ventana de entrada) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No aplica (modelo de genómica, no lingüístico) |
+| Arquitectura | Transformer sobre secuencia de ADN (backbone PlantCAD2, `emarro/pcad2-200M-cnet-baseline`, revision `5574ff5d`); 8 capas de head-encoder, token embedding de 256 |
+| Parametros totales | no disponible (el backbone de referencia se denomina "200M", pero la cifra exacta del modelo completo no se detalla en la informacion proporcionada) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | ventanas de 8.192 pb |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica (modelo de genomica, no de lenguaje natural); especies de entrenamiento: ocho especies vegetales, entre ellas *A. thaliana* y *O. sativa* |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Checkpoints PyTorch (`.ckpt`, formato Lightning) |
+| Formato de pesos | checkpoints de PyTorch Lightning (`last.ckpt`) e inicializacion en `.pt`; no se publican safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza el backbone `emarro/pcad2-200M-cnet-baseline` (revisión `5574ff5d`), una arquitectura de tipo transformer adaptada a secuencias genómicas de 8.192 pares de bases. Sobre ese backbone se añade una cabeza de predicción de estructura génica con 8 capas de encoder, embeddings de tokens de dimensión 256 y una ventana de entrada fija de 8.192 pb. El código de entrenamiento e inferencia es `plantcad/genecad`, en el commit `0701f7f0d3e077fe22f81c2ea7f416e2351519cb`.
+El modelo se construye sobre el backbone PlantCAD2, un transformer entrenado sobre secuencias de ADN que procesa ventanas de 8.192 pares de bases. Sobre ese backbone se añaden 8 capas de head-encoder con embedding de tokens de 256 dimensiones para la tarea de predicción de estructura génica. El entrenamiento se realizó en 2 GPU NVIDIA GH200 (TACC Vista) durante 1.753 pasos de optimizador, con batch efectivo de 384 (2 GPU × 4 × 48 de acumulación) y tasa de aprendizaje 2e-4 con decaimiento coseno.
 
-El entrenamiento se realizó sobre ocho especies vegetales con idéntico esquema en las cuatro condiciones: 1.753 pasos de optimizador, batch efectivo de 384 (2 GPU x 4 x 48 de acumulación), tasa de aprendizaje 2e-4 con decaimiento coseno, y hardware de 2 x NVIDIA GH200 en TACC Vista. La innovación metodológica no está en la arquitectura sino en el diseño de supervisión: la condición U usa todos los genes representables por el pipeline; B aplica control de calidad estructural básico; M aplica selección MMLR con isoformas de *A. thaliana* y *O. sativa* respaldadas por PeptideAtlas (sin datos de maíz); y R elimina genes al azar para igualar la retención de M. Los genes excluidos se enmascaran, no se usan como negativos. Cada condición se entrenó con las semillas 11, 22 y 33. No se documenta en la información disponible el uso de RLHF, DPO ni datos de preferencias, algo esperable en un modelo de genómica.
+Las cuatro condiciones de entrenamiento comparten especies, ventanas, código y schedule, y difieren únicamente en qué genes anotados se usan como supervisión: la condición U usa todos los genes representables por el pipeline; B aplica un control de calidad estructural básico; M aplica selección MMLR con un conjunto positivo de isoformas de *A. thaliana* y *O. sativa* respaldadas por PeptideAtlas (sin datos de maíz); y R elimina genes al azar para igualar la retención de M. Cada condición se entrenó con las semillas 11, 22 y 33. Los modelos de ablación de la Fig. 4a son `NOPT` (backbone sustituido por inicialización aleatoria de la misma arquitectura) y `SP2` (solo dos especies de entrenamiento), ambos interrumpidos por cuota de almacenamiento y reanudados desde los checkpoints en los pasos 1.400 y 1.200 hasta el paso 1.753.
 
 ## Capacidades
 
-- Predicción de estructura génica: identificación de exones, intrones y marcos de lectura sobre genomas ensamblados de plantas.
-- Anotación a escala genómica mediante ventanas deslizantes de 8.192 pb.
-- Generalización a las ocho especies de entrenamiento del pipeline de datos.
-- Ejecución mediante la CLI `genecad predict`, con parámetros de especie y modelo de checkpoint.
-- Reproducibilidad completa: cada checkpoint incluye `training_evidence.json` con semilla, pasos, contabilidad de batch, comprobaciones de gradiente y tiempos.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo especializado en genómica, no un modelo de lenguaje general.
-- No dispone de modo de razonamiento explícito (thinking mode), visión ni audio.
+- Predicción de estructura génica: anotación de exones, intrones y marco de lectura a partir de secuencias de ADN de plantas en ventanas de 8.192 pb.
+- Anotación de genomas completos mediante la herramienta `genecad predict`, que procesa un fichero FASTA y genera predicciones en formato GFF.
+- Generalización entre especies: entrenado sobre ocho especies vegetales, con ablación específica para evaluar el efecto del número de especies (`SP2` con solo dos).
+- Evaluación comparativa: el repositorio incluye predicciones de GeneCAD y de cinco herramientas comparadas, con métricas de gffcompare.
+- Reproducibilidad de experimentos: checkpoints por condición y semilla, evidencia de entrenamiento y scripts de análisis.
+- No soporta tool calling, agentes, visión, audio ni capacidades de lenguaje natural; es un modelo especializado en biología computacional.
 
 ## Casos de uso
 
-- Anotación de genomas de plantas de novo: dado un ensamblado FASTA, ejecutar `genecad predict` con el checkpoint de la condición deseada para obtener un conjunto de estructuras génicas predichas; útil en proyectos de genómica comparativa donde la anotación manual es inviable.
-- Reproducción de resultados científicos: los doce checkpoints permiten a revisores y lectores regenerar exactamente las cifras del manuscrito BIOINF-2026-2172, condición por condición y semilla por semilla.
-- Estudio del efecto de la calidad de supervisión: comparar las condiciones U, B, M y R sobre el mismo genoma de prueba permite cuantificar cómo el filtrado estructural y la selección de isoformas respaldadas por proteómica afectan a la precisión de la anotación.
-- Validación de pipelines de anotación existentes: usar GeneCAD como anotador independiente y contrastar sus predicciones con anotaciones de referencia o con evidencia proteómica (PeptideAtlas) para detectar discrepancias.
-- Mejora de anotaciones en especies huérfanas: aplicar el modelo a especies próximas a las ocho de entrenamiento para proponer estructuras génicas que luego se validen experimentalmente.
-- Análisis de estabilidad entre semillas: entrenar o evaluar las tres semillas por condición para estimar la varianza del rendimiento y reportar intervalos de confianza en publicaciones.
-- Integración en flujos de bioinformática: la CLI y el formato de checkpoints Lightning permiten encadenar la predicción con herramientas posteriores (p. ej., evaluación con gffcompare o comparación con InterProScan).
+- Anotación de genomas vegetales de novo: usar `genecad predict` con un checkpoint de la condición adecuada para generar anotaciones GFF de un genoma FASTA, aprovechando el entrenamiento sobre ventanas de 8.192 pb y ocho especies.
+- Reproducción de resultados publicados: cargar los checkpoints por condición y semilla para regenerar las tablas y figuras del manuscrito revisado, usando los scripts de `analysis/` y los datos de `analysis/source_data/`.
+- Auditoría metodológica: comparar las condiciones U, B, M y R para evaluar el impacto de la selección de genes de supervisión en la calidad de la anotación, con las tres semillas como medida de variabilidad.
+- Estudio de ablaciones: usar los modelos `NOPT` y `SP2` para cuantificar la contribución del backbone PlantCAD2 y del número de especies de entrenamiento al rendimiento final.
+- Benchmarking de herramientas de anotación: emplear `benchmark_predictions/` con las métricas de gffcompare para comparar GeneCAD con las cinco herramientas de referencia en un conjunto común de genes.
+- Desarrollo de pipelines de anotación genómica: integrar los checkpoints en flujos de trabajo propios de bioinformática que necesiten un modelo de estructura génica entrenado específicamente para plantas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye `benchmark_predictions/` con las predicciones puntuadas y las métricas de gffcompare, pero los valores numéricos no se detallan en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; con un backbone de ~200 M de parámetros, la inferencia en precisión nativa (FP32/FP16) debería caber holgadamente en GPUs de consumo, pero no se confirma en la model card.
-- GPU recomendadas para entrenamiento: 2 x NVIDIA GH200 (configuración usada en TACC Vista).
-- GPU de consumo: no confirmado; por tamaño del backbone es plausible que quepa en RTX 3090/4090, pero no hay datos oficiales.
-- Opciones de despliegue: la CLI `genecad predict` del repositorio `plantcad/genecad`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no aplicables directamente).
-- Latencia y throughput: no disponibles.
-- Almacenamiento: el repositorio ocupa 39,3 GB, por lo que conviene descargar únicamente los checkpoints necesarios.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el backbone de referencia se denomina "200M", lo que sugiere un modelo de tamaño moderado, pero no se confirma la cifra exacta ni los requisitos de memoria.
+- GPU de entrenamiento: 2 × NVIDIA GH200 (TACC Vista), según la model card.
+- GPU recomendadas para inferencia: no disponible; por el tamaño del backbone, es plausible que quepa en GPU de consumo, pero no se confirma en la información proporcionada.
+- Opciones de despliegue: la herramienta propia `genecad predict` (CLI) con checkpoints de PyTorch Lightning; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GeneCAD revision models | ~200 M | 8.192 pb | Anotación de estructura génica en plantas | Apache 2.0 | Hugging Face (`plantcad/genecad_revision_models`) |
-| Backbone `emarro/pcad2-200M-cnet-baseline` | ~200 M | No disponible | Modelo genómico base (PlantCAD2) | No disponible | Hugging Face |
-| Modelos de anotación génica basados en HMM (p. ej., AUGUSTUS, BRAKER) | No aplica (modelos estadísticos) | No aplica | Anotación de estructura génica | Varía (MIT, GPL, etc.) | Repositorios académicos |
+| GeneCAD revision models | no disponible (backbone "200M") | 8.192 pb | Anotacion de estructura genica en plantas | Apache 2.0 | Hugging Face (checkpoints `.ckpt`) |
+| PlantCAD2 (`emarro/pcad2-200M-cnet-baseline`) | ~200M (segun denominacion) | no disponible | Modelo base de ADN | no disponible en la informacion | Hugging Face (backbone de referencia) |
+| Herramientas comparadas en el benchmark (cinco) | no disponible | no disponible | Anotacion genica | no disponible | Predicciones incluidas en `benchmark_predictions/` |
 
-No se dispone de datos de rendimiento comparativo entre GeneCAD y estas alternativas en la información proporcionada.
+No se dispone de datos de rendimiento comparativo en la información proporcionada para establecer una comparativa cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Modelo de genómica, no de lenguaje: no debe evaluarse con benchmarks tipo MMLU, HumanEval o GSM8K ni usarse para tareas de texto general.
-- Entrenado únicamente con ocho especies vegetales; el rendimiento en especies fuera de ese conjunto no está caracterizado y puede degradarse notablemente.
-- La condición M no incluye datos de maíz, por lo que su supervisión es parcial respecto a las demás condiciones; comparar condiciones requiere tener en cuenta esta asimetría.
-- Ventana fija de 8.192 pb: genes más largos que la ventana requieren estrategias de ventana deslizante cuyo comportamiento no se detalla en la model card.
-- Riesgo de falsos positivos y negativos en regiones repetitivas o con anotación incompleta; los genes excluidos se enmascaran, no se usan como negativos, lo que puede sesgar la calibración.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo se publica como material de reproducibilidad de un manuscrito; no hay garantías de soporte ni mantenimiento.
-- Tamaño del repositorio (39,3 GB) y ausencia de cuantizaciones publicadas: el despliegue en producción requiere planificar almacenamiento y conversión de formato.
-- No se documentan sesgos específicos más allá del sesgo de las ocho especies de entrenamiento ni evaluación de robustez frente a ensamblados de baja calidad.
+- Modelo especializado en genómica de plantas: no es un modelo de lenguaje y no debe evaluarse con métricas de NLP (MMLU, HumanEval, GSM8K).
+- Cobertura de especies limitada: entrenado sobre ocho especies vegetales; el rendimiento en especies fuera de ese conjunto no está caracterizado en la información disponible.
+- Condición M sin datos de maíz: la selección MMLR excluye maíz, lo que puede sesgar el comportamiento en esa especie.
+- Checkpoints en formato PyTorch Lightning: requiere el código de `plantcad/genecad` (commit `0701f7f0d3e077fe22f81c2ea7f416e2351519cb`) para cargarlos; no hay pesos en safetensors ni GGUF.
+- Los modelos de ablación `NOPT` y `SP2` fueron interrumpidos y reanudados, lo que puede introducir diferencias respecto a un entrenamiento continuo.
+- Repositorio de 89,4 GB: requiere espacio de almacenamiento considerable para descargar todos los checkpoints, la evidencia y las predicciones.
+- Riesgo de sobreajuste a las condiciones de supervisión: los resultados dependen de la lista de genes excluidos de cada condición, incluida en `training_inputs/selection/`.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo se publica con fines de reproducibilidad científica y no se ha validado para producción.
+- No se han publicado datos de sesgo, alucinación ni robustez fuera del dominio de genomas vegetales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/plantcad/genecad_revision_models
-- Repositorio de código: `plantcad/genecad` (commit `0701f7f0d3e077fe22f81c2ea7f416e2351519cb`)
-- Backbone: https://huggingface.co/emarro/pcad2-200M-cnet-baseline (revisión `5574ff5d`)
-- Manuscrito: *Bioinformatics*, identificador BIOINF-2026-2172 (no se proporciona URL directa)
+- Repositorio de código (commit de entrenamiento): https://github.com/plantcad/genecad (commit `0701f7f0d3e077fe22f81c2ea7f416e2351519cb`)
+- Pull request con el código de entrenamiento: https://github.com/plantcad/genecad/pull/40
+- Backbone PlantCAD2: https://huggingface.co/emarro/pcad2-200M-cnet-baseline (revisión `5574ff5d`)
+- Manuscrito: GeneCAD, Bioinformatics, BIOINF-2026-2172 (referencia en la model card; sin URL directa en la información proporcionada)

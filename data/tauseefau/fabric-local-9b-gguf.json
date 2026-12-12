@@ -5,7 +5,7 @@
   "author": "tauseefau",
   "url": "https://huggingface.co/tauseefau/fabric-local-9b-GGUF",
   "created_at": "2026-12-11T08:41:58.000Z",
-  "updated_at": "2026-12-11T09:20:31.000Z",
+  "updated_at": "2026-12-12T00:26:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -29,7 +29,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 147,
   "trending_score": 0,
   "parameters": 8953803264,
   "parameters_human": "8.95B",
@@ -46,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "tauseefau/alkindex-9b-GGUF",
+  "renamed_at": "2026-12-12T13:58:12.305Z",
   "benchmarks": [],
   "sources": []
 }

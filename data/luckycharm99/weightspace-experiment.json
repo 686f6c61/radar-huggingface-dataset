@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "luckycharm99/weightspace-experiment",
+  "slug": "luckycharm99-weightspace-experiment",
+  "author": "luckycharm99",
+  "url": "https://huggingface.co/luckycharm99/weightspace-experiment",
+  "created_at": "2026-12-12T20:08:59.000Z",
+  "updated_at": "2026-12-12T20:12:33.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "weight-space-surgery",
+    "modular-lm",
+    "moe",
+    "gated-delta-net",
+    "abstention",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 274176640,
+  "parameters_human": "274.2M",
+  "storage_bytes": 1272939037,
+  "storage_human": "1.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

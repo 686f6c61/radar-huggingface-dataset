@@ -2,123 +2,101 @@
 
 ## Resumen
 
-`nohurry/sillytavern` no es un modelo de lenguaje: es un repositorio de presets de prompting, lorebooks y personajes en formato JSON para SillyTavern, la interfaz de rol conversacional open source. Lo mantiene el usuario de Hugging Face `nohurry` bajo licencia MIT, con documentación únicamente en inglés, 39 likes, 0 descargas y un tamaño de repositorio de 0,0 GB (no contiene pesos). Su artefacto principal es la familia de presets "Voyage", actualmente en la versión 5.1, junto con un preset experimental de evaluación ("Eval v1.0").
+`nohurry/sillytavern` no es un modelo de lenguaje, sino un repositorio de presets, lorebooks y personajes para SillyTavern, la interfaz de rol conversacional mas extendida en el ecosistema de IA local. Lo mantiene el usuario nohurry y su contenido principal son ficheros JSON de configuracion de prompts (presets) que se cargan en SillyTavern para condicionar el comportamiento de un LLM subyacente durante sesiones de roleplay. El repositorio no contiene pesos, tokenizadores ni codigo de inferencia: el tamano del repo es de 0.0 GB y la model card solo documenta la coleccion de presets.
 
-El problema que resuelve es concreto: escribir un system prompt estable para rol de larga duración es tedioso y frágil. Voyage encapsula reglas de narrativa, gestión de PNJ, comprobaciones de habilidad al estilo Powered by the Apocalypse (PbtA), notas de dirección de juego y un sistema de etiquetas inspirado en Dungeon World y Pathfinder 2e. La versión 5.1 se reescribió en positivo, reduce bucles y errores gramaticales y elimina prompts redundantes, según el autor.
+El valor del repositorio esta en la familia de presets Voyage (versiones 2.0 a 6.0.2) y en el preset experimental Nightfall v1.0.1. Voyage se presenta como un preset "universal" compatible con modelos posteriores a 2024 (Mistral Small 3.2, Magistral Small, la familia Gemma 4, DeepSeek v3.2/v4, GLM 4.5 a 5.3, entre otros), y el autor lo valida de forma extensiva sobre Gemma 4 31B IT en cuantizacion QAT Q4_K_XL con contexto de 32K en BF16 y decodificacion especulativa (MTP). Nightfall explora la eliminacion del comportamiento "asistente" del modelo, con un resultado que el propio autor califica de hostil e inutilizable en produccion.
 
-Es relevante ahora porque el autor lo valida contra una familia amplia de modelos recientes: Gemma 4 (E2B, E4B, 12B, 26B-A4B, 31B), Mistral Small 3.2, Magistral Small, DeepSeek v3.2/v4/v4.1, GLM 4.5 a 5.3 y Gemini 4 Argon. No hay arquitectura, entrenamiento ni benchmarks: cualquier evaluación de rendimiento debe hacerse sobre el modelo base que consuma el preset.
+Es relevante ahora porque documenta tecnicas de ingenieria de prompts para rol de larga duracion: sistemas de noticias, scene tracker, simulacion online-offline, tiradas PbtA, control de agencia del usuario y mitigacion de bucles y errores gramaticales. No debe confundirse con un modelo: cualquier evaluacion de capacidades, benchmarks o hardware debe referirse al LLM que se use junto al preset.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: no hay modelo ni pesos; son presets de prompting en JSON para SillyTavern |
-| Parámetros totales | No aplica (0 parámetros; repositorio de 0,0 GB) |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica al repositorio; el autor valida los presets con 32K de contexto (BF16 en el caso de Gemma 4 31B) |
-| Tipos de cuantización | No aplica; en las pruebas se usan Q4_K_XL y Q6_K_L en los modelos base, con caché de contexto Q8_0 |
-| Idiomas soportados | Inglés (los presets y las instrucciones están redactados en inglés) |
+| Arquitectura | no disponible (el repositorio contiene presets JSON, no un modelo) |
+| Parametros totales | no disponible (no aplica) |
+| Parametros activos | no disponible (no aplica) |
+| Longitud de contexto | no disponible como propiedad del repo; los presets se validan con 32K en los modelos de prueba |
+| Tipos de cuantizacion | no disponible (no aplica al repo); los modelos de prueba usan QAT Q4_K_XL |
+| Idiomas soportados | en (segun metadatos del repo) |
 | Licencia | MIT |
-| Formato de pesos | No hay pesos; los artefactos son archivos `.json` |
-| Tipo de artefacto | Presets de generación, lorebooks, personajes |
-| Versión principal | Voyage v5.1 (universal) |
-| Versiones previas | Voyage v5.0, v4.0-exp (exp1, exp2, exp3), v3.0, v2.0, v1.0, Eval v1.0 |
-| Modelos objetivo declarados | Gemma 4 (E2B, E4B, 12B, 26B-A4B, 31B), Mistral Small 3.2, Magistral Small, DeepSeek v3.2/v4/v4.1, GLM 4.5–5.3, Gemini 4 Argon |
-| Descargas | 0 |
-| Likes | 39 |
-| Fecha de creación | 2026-05-27 |
-| Última actualización | 2026-10-25 |
+| Formato de pesos | no disponible (no hay pesos); el contenido son ficheros JSON de presets |
 
 ## Arquitectura y entrenamiento
 
-No existe arquitectura de red ni proceso de entrenamiento: el repositorio distribuye texto de sistema y configuraciones de muestreo que se inyectan en la ventana de contexto de un LLM servido por SillyTavern o por un backend compatible (llama.cpp, KoboldCpp, vLLM, APIs propietarias). El "diseño" del preset es, por tanto, ingeniería de prompts: la evolución documentada va de Voyage v1.0 —derivado de Moonlight y reconvertido en una experiencia PbtA "lite", con notas de GM, notas de seguimiento, sistema de etiquetas para PNJ y localizaciones, reglas de nombrado simplificadas y eliminación del chain-of-thought explícito porque "Gemma lo hace mejor por defecto"— hasta la v5.1.
+No hay arquitectura de red neuronal ni proceso de entrenamiento: el repositorio es una coleccion de artefactos de configuracion para SillyTavern. Cada preset es un JSON con bloques de system prompt, instrucciones de formato, mecanicas de tiradas (PbtA), definiciones de escenario y reglas de generacion por etiquetas. La "innovacion tecnica" es, por tanto, de ingenieria de prompts: Voyage v2.0 introduce causalidad explicita y ata el rol de game master al turno del asistente para evitar que el modelo hable por el usuario; v3.0 reescribe desde cero el skill check y las interacciones entre NPC; v5.x migra a prompts en positivo y reduce consumo de tokens; v6.0.2 anade sistema de noticias, scene tracker y simulacion online-offline.
 
-Los hitos intermedios explican la lógica del diseño. La v2.0 introduce causalidad, ata vincular al GM al rol de assistant para evitar que el modelo hable por el usuario, consolida la generación de PNJ/localización/escenario y sustituye "eventos" por "escenarios". La v3.0 es una reconstrucción completa con reducción de tokens, comprobaciones de habilidad reelaboradas y mejoras de prosa y de diálogo entre PNJ. La v4.0 es experimental y la v5.0/v5.1 añaden dinámica de mundo, adherencia al prompt, reducción de bucles y reescritura a instrucciones positivas. El preset Eval v1.0 es un banco de reglas suelto, pensado como recurso de desarrollo más que para uso normal.
-
-La única configuración de validación documentada es: Unsloth Gemma 4 31B IT QAT en Q4_K_XL, MTP (multi-token prediction) activado y contexto de 32K en BF16. Las versiones v3.0 y anteriores se probaron además con los GGUF QAT de 26B-A4B, 12B, E4B y E2B. No se documentan datasets, RLHF, DPO ni innovaciones de inferencia más allá del uso de decodificación multi-token del modelo base.
+El autor valida los presets sobre Gemma 4 31B IT en GGUF QAT Q4_K_XL de Unsloth, con MTP (multi-token prediction, decodificacion especulativa) activado y contexto de 32K en BF16. No se documentan conjuntos de datos, numero de tokens de entrenamiento ni tecnicas de RLHF/DPO porque no aplican: el ajuste se produce en tiempo de inferencia via prompt.
 
 ## Capacidades
 
-- Rol conversacional multi-turno de larga duración con reglas de continuidad narrativa y reducción de repeticiones.
-- Dirección de juego asistida: notas de GM, notas de seguimiento y generación de escenarios con relaciones causa-efecto.
-- Comprobaciones de habilidad PbtA (tiradas, condiciones de éxito/fallo parcial) integradas en el flujo del preset.
-- Generación estructurada de PNJ, localizaciones y escenarios mediante un sistema de etiquetas tipo Dungeon World / Pathfinder 2e.
-- Control de la voz del usuario: el GM queda vinculado al rol de assistant en v2.0 y posteriores para evitar que el modelo escriba por el usuario.
-- Estilo de prosa dirigido: instrucciones explícitas contra muletillas ("staccato" excesivo, construcciones "no X sino Y") y contra errores gramaticales.
-- Portabilidad entre familias de modelos: el preset universal v5.x declara compatibilidad con Gemma 4, Mistral Small 3.2, Magistral, DeepSeek, GLM y Gemini 4 Argon.
-- Preset de evaluación (Eval v1.0) para experimentar con reglas y medir adherencia al prompt de forma cualitativa.
-- No incluye tool calling, function calling, agentes, visión, audio ni modo "thinking" propio: esas capacidades dependen exclusivamente del modelo base.
+- Configuracion de sesiones de roleplay multi-turno en SillyTavern con control de perspectiva y agencia del usuario.
+- Mecanicas de tiradas de dados estilo PbtA integradas en el prompt (v5.1 y anteriores; retiradas temporalmente en v6.0.2).
+- Sistema de noticias, scene tracker y simulacion de estados online-offline (Voyage v6.0.2).
+- Generacion consolidada de NPC, localizacion y escenario (Voyage v2.0 en adelante).
+- Reduccion de "slop" estilistico: sobreuso de staccato, construcciones "not x but y", bucles y errores gramaticales (v5.1).
+- Compatibilidad declarada con modelos de 2024 en adelante: Mistral Small 3.2, Magistral Small (2057/2509), Gemma 4 (E2B, E4B, 12B, 26B-A4B, 31B), DeepSeek v3.2/v4/v4.1, GLM 4.5/4.6/4.7/5.0/5.2/5.3 y Gemini 4 Argon.
+- Preset Eval v1.0 como banco de pruebas de reglas para desarrollo, no para uso normal.
+- No incluye tool calling, vision, audio ni modo thinking propio: esas capacidades dependen exclusivamente del LLM subyacente.
 
 ## Casos de uso
 
-- Campañas de rol por texto de varias sesiones: el preset mantiene coherencia de PNJ y localizaciones apoyándose en notas de GM y en el sistema de etiquetas, lo que reduce la deriva narrativa típica en contextos de 32K.
-- Partidas de mesa con motor PbtA: las comprobaciones de habilidad y las condiciones de tirada ya están definidas en el texto de sistema, de modo que el modelo resuelve tiradas sin que el usuario tenga que reinyectar reglas en cada turno.
-- Preparación de sesiones de dungeon mastering: generación de PNJ y localizaciones etiquetadas que luego se reutilizan como lorebook en SillyTavern.
-- Escritura narrativa asistida: las instrucciones anti-muletillas y de prosa resultan útiles para borradores de ficción por capítulos con un modelo local de 12B–31B.
-- Evaluación comparativa de modelos de rol: usar Eval v1.0 como conjunto fijo de reglas y ejecutar el mismo guion contra Gemma 4, Mistral Small 3.2 y GLM para comparar adherencia y calidad de prosa de forma reproducible.
-- Base para presets propios: el JSON sirve como plantilla para adaptar reglas a un dominio concreto (por ejemplo, rol histórico o simulación de entrevistas) partiendo de una estructura ya depurada.
-- Despliegue local con privacidad: al ser un JSON, se puede combinar con un GGUF cuantizado en llama.cpp u Ollama y ejecutar sesiones sin salida de datos a la nube.
+- Roleplay narrativo de larga duracion: cargar Voyage v6.0.2 en SillyTavern sobre un modelo de 31B con 32K de contexto permite sesiones con seguimiento de escena y estado del mundo sin que el modelo rompa la cuarta pared.
+- Desarrollo y depuracion de presets: usar Eval v1.0 como campo de pruebas para aislar reglas (tiradas, formato, control de agencia) antes de incorporarlas a un preset estable.
+- Comparativa de modelos para rol: el conjunto de presets sirve como harness informal para evaluar como responde cada LLM (Gemma 4, Mistral Small, GLM) a las mismas instrucciones de narracion.
+- Simulacion de mundos persistentes: el scene tracker y el sistema de noticias de v6.0.2 permiten mantener coherencia temporal y eventos de fondo en partidas de varias horas.
+- Investigacion sobre control de agencia: el binding del game master al rol de asistente en v2.0 es un caso documentado de mitigacion del habla por el usuario, reutilizable en otros dominios conversacionales.
+- Docencia sobre ingenieria de prompts: la evolucion version a version (positivo vs negativo, reduccion de tokens, eliminacion de bucles) es material didactico concreto sobre iteracion de prompts.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor solo documenta validación cualitativa ("tested extensively", "tested with") sobre Gemma 4 31B IT QAT Q4_K_XL con MTP y 32K de contexto, sin métricas, tamaños de muestra ni comparaciones cifradas entre versiones.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta validacion cualitativa ("tested extensively") sobre Gemma 4 31B IT QAT Q4_K_XL con MTP y 32K de contexto, sin metricas numericas.
 
 ## Requisitos de hardware
 
-- El repositorio en sí no requiere hardware: son archivos JSON de unos pocos kilobytes.
-- El coste real depende del modelo base elegido. La configuración de referencia del autor es Gemma 4 31B IT en Q4_K_XL con 32K de contexto; a partir del tamaño y la cuantización se puede estimar un consumo de VRAM en el entorno de los 20 GB solo para pesos, más la caché KV de 32K, aunque el autor no publica cifras (estimación propia no verificada).
-- Alternativas ligeras documentadas: Gemma 4 E2B, E4B y 12B en GGUF QAT, aptas para GPU de consumo; los GGUF de Unsloth son el formato recomendado en la model card.
-- GPU de referencia para el preset completo: A100/H100 o RTX 4090/A6000 para el caso de 31B con contexto largo; para 12B en Q4 basta una GPU de 12–16 GB (estimación no publicada por el autor).
-- Opciones de despliegue: SillyTavern como frontend, con backend llama.cpp, KoboldCpp, Ollama, vLLM o Text Generation Inference. El MTP mencionado por el autor es una función del runtime que sirve el modelo, no del preset.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- El repositorio en si no requiere hardware: son ficheros JSON de pocos kilobytes.
+- Los requisitos dependen del LLM subyacente. El modelo de referencia del autor, Gemma 4 31B IT en Q4_K_XL, requiere aproximadamente 18-20 GB de VRAM para pesos mas overhead de contexto a 32K, por lo que encaja en una RTX 4090 (24 GB) o en A100/H100 para mayor contexto o batch.
+- Las variantes menores citadas (Gemma 4 12B, E4B, E2B) caben en GPUs consumer de 8-16 GB segun cuantizacion.
+- Despliegue del LLM: llama.cpp, Ollama, vLLM o TGI; SillyTavern se conecta por API compatible con OpenAI. MTP/decodificacion especulativa requiere backend que lo soporte (llama.cpp con modelos draft o configuracion equivalente).
+- Latencia y throughput: no disponibles; dependen integramente del modelo y del backend elegidos.
 
 ## Comparativa con modelos similares
 
-| Alternativa | Naturaleza | Modelos objetivo | Contexto probado | Licencia | Disponibilidad | Datos de rendimiento |
-|---|---|---|---|---|---|---|
-| Voyage v5.1 (`nohurry/sillytavern`) | Preset JSON para SillyTavern | Gemma 4, Mistral Small 3.2, Magistral, DeepSeek, GLM, Gemini 4 Argon | 32K | MIT | Público en Hugging Face | No disponible (solo validación cualitativa) |
-| Presets por defecto de SillyTavern | Preset JSON incluido con la aplicación | Genéricos, sin optimización por familia | No disponible | Según el proyecto SillyTavern | Incluido con la aplicación | No disponible |
-| Presets publicados en r/SillyTavernAI | Presets de comunidad | Muy variable | No disponible | Variable | Foros y enlaces externos | No disponible |
-| System prompt propio | Texto libre | Cualquiera | El que fije el usuario | No aplica | Inmediata | No disponible |
-
-No se dispone de comparaciones cuantitativas entre estos presets; la comparativa es estructural (mantenimiento activo, versionado explícito, licencia MIT y matriz de modelos declarada frente a alternativas sin documentación de compatibilidad).
+No disponible. No existen modelos comparables en sentido estricto porque este repositorio no es un modelo. Como referencia de categoria (artefactos de prompting para rol), podrian citarse otros repositorios de presets de la comunidad SillyTavern, pero no se dispone de datos verificables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no contiene pesos, tokenizador ni código de inferencia. Cualquier expectativa de "descargar y ejecutar" es incorrecta.
-- Todo el contenido está en inglés; no hay presets ni documentación en castellano.
-- La validación se concentra en Gemma 4 QAT en GGUF; la compatibilidad con DeepSeek, GLM, Mistral Small 3.2 y Gemini 4 Argon se declara pero no se detalla con configuraciones ni resultados.
-- Sin métricas: las afirmaciones de "mejor CoT", "menos bucles" o "menos errores gramaticales" son del autor y no van acompañadas de evidencia reproducible.
-- Los presets son sensibles al modelo: pequeños cambios de versión del modelo base o de la plantilla de chat pueden degradar la adherencia.
-- El contenido está orientado a rol y ficción; los presets no incorporan salvaguardas de seguridad propias y heredan los sesgos y el riesgo de alucinación del modelo subyacente.
-- El consumo de tokens del system prompt es significativo y compite con el contexto disponible; la v3.0 y posteriores lo reducen, pero sigue siendo un coste a considerar en ventanas de 8K–16K.
-- Riesgo de conflicto con otros system prompts, jailbreaks o lorebooks inyectados: el preset asume que es la instrucción principal.
-- Algunas entradas están marcadas como experimentales (v4.0-exp) o como recurso de desarrollo (Eval v1.0); no deberían usarse en producción sin pruebas propias.
-- La model card contiene erratas y enlaces truncados (por ejemplo, "lAnnouncement" y la URL de Bartowski cortada), señal de mantenimiento manual.
-- La licencia MIT permite uso comercial y modificación con atribución, pero no cubre los modelos base con los que se combine el preset, cuyas licencias deben verificarse por separado.
-- Fechas del repositorio (creación 2026-05-27, actualización 2026-10-25) y 0 descargas conviene interpretarlas con cautela: el proyecto se distribuye principalmente vía Reddit y enlaces directos.
+- No es un modelo: no genera texto por si mismo; sin un LLM cargado en SillyTavern no hace nada.
+- Nightfall v1.0.1 se describe como hostil e inutilizable en uso normal; no debe desplegarse en produccion.
+- La compatibilidad con modelos distintos de Gemma 4 es declarada pero no validada de forma extensiva ("might work with other non-Gemma4 models" en varias versiones).
+- Los presets estan en ingles; el rendimiento en castellano no esta documentado y puede degradarse.
+- Riesgo de alucinacion y perdida de coherencia en sesiones muy largas segun el modelo subyacente y la ventana efectiva.
+- Las mecanicas PbtA se retiraron en v6.0.2 ("will return later"), por lo que quien dependa de tiradas debe quedarse en v5.1.
+- Licencia MIT: permite uso comercial y modificacion, pero no se ofrece garantia alguna sobre el contenido.
+- El repositorio tiene 0 descargas registradas y 77 likes; el mantenimiento depende de un unico autor y las versiones cambian con frecuencia, lo que puede romper configuraciones existentes.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/nohurry/sillytavern
-- Voyage v5.1, anuncio: https://www.reddit.com/r/SillyTavernAI/comments/1x5h8xt/universal_preset_voyage_v51/
-- Voyage v5.1, preset: https://huggingface.co/nohurry/sillytavern/blob/main/Presets/Voyage-Universal-v5.1.json
-- Voyage v5.0, anuncio: https://www.reddit.com/r/SillyTavernAI/comments/1x2m4oj/universal_preset_voyage_v5
-- Voyage v5.0, preset: https://huggingface.co/nohurry/sillytavern/blob/main/Presets/Voyage-Universal-v5.json
-- Voyage v4.0-exp, anuncio: https://www.reddit.com/r/SillyTavernAI/comments/1wnana0/gemma_4_preset_voyage_v4exp
-- Voyage v4.0-exp, presets: https://huggingface.co/nohurry/sillytavern/blob/main/Presets/Voyage-Gemma4-v4-exp1.json · https://huggingface.co/nohurry/sillytavern/blob/main/Presets/Voyage-Gemma4-v4-exp2.json · https://huggingface.co/nohurry/sillytavern/blob/main/Presets/Voyage-Gemma4-v4-exp3.json
-- Eval v1.0, anuncio: https://www.reddit.com/r/SillyTavernAI/comments/1vpv8nk/generic_preset_eval_v1
-- Eval v1.0, preset: https://huggingface.co/nohurry/sillytavern/blob/main/Presets/Eval-Generic-v1.0.json
-- Voyage v3.0, anuncio: https://www.reddit.com/r/SillyTavernAI/comments/1uvp500/gemma_4_preset_voyage_v3
-- Voyage v3.0, preset: https://huggingface.co/nohurry/sillytavern/blob/main/Presets/Voyage-Gemma4-v3.0.json
-- Voyage v2.0, anuncio: https://www.reddit.com/r/SillyTavernAI/comments/1upgraz/gemma_4_preset_voyage_v2
-- Voyage v2.0, preset: https://huggingface.co/nohurry/sillytavern/blob/main/Presets/Voyage-Gemma4-v2.0.json
-- Voyage v1.0, anuncio: https://www.reddit.com/r/SillyTavernAI/comments/1tx1x7b/gemma_4_preset_voyage
-- Voyage v1.0, preset: https://huggingface.co/nohurry/sillytavern/blob/main/Presets/Voyage-Gemma4-v1.0.json
-- Modelo de referencia Gemma 4 31B IT QAT GGUF (Unsloth): https://huggingface.co/unsloth/gemma-4-31B-it-qat-GGUF
-- Gemma 4 12B IT QAT GGUF: https://huggingface.co/unsloth/gemma-4-12B-it-qat-GGUF
-- Gemma 4 26B-A4B IT QAT GGUF: https://huggingface.co/unsloth/gemma-4-26B-A4B-it-qat-GGUF
-- Gemma 4 E4B IT QAT GGUF: https://huggingface.co/unsloth/gemma-4-e4b-it-qat-GGUF
-- Gemma 4 E2B IT QAT GGUF: https://huggingface.co/unsloth/gemma-4-e2b-it-qat-GGUF
-- Gemma 4 31B IT GGUF (Bartowski, enlace truncado en la model card): https://huggingface.co/bartowski/google_gemma-4-31B-it-GGUF
-- Aplicación SillyTavern: https://github.com/SillyTavern/SillyTavern
+- Preset Nightfall v1.0.1: https://huggingface.co/nohurry/sillytavern/blob/main/Presets/Nightfall-v1.0.1.json
+- Anuncio Nightfall: https://www.reddit.com/r/SillyTavernAI/comments/1xx9nr0/experimental_preset_nightfall_v1
+- Preset Voyage Universal v6.0.2: https://huggingface.co/nohurry/sillytavern/blob/main/Presets/Voyage-Universal-v6.0.2.json
+- Anuncio Voyage v6: https://www.reddit.com/r/SillyTavernAI/comments/1xgcxcc/universal_preset_voyage_v6
+- Preset Voyage Universal v5.1: https://huggingface.co/nohurry/sillytavern/blob/main/Presets/Voyage-Universal-v5.1.json
+- Anuncio Voyage v5.1: https://www.reddit.com/r/SillyTavernAI/comments/1x5h8xt/universal_preset_voyage_v51
+- Preset Voyage Universal v5: https://huggingface.co/nohurry/sillytavern/blob/main/Presets/Voyage-Universal-v5.json
+- Anuncio Voyage v5: https://www.reddit.com/r/SillyTavernAI/comments/1x2m4oj/universal_preset_voyage_v5
+- Preset Voyage Gemma 4 v4 exp1: https://huggingface.co/nohurry/sillytavern/blob/main/Presets/Voyage-Gemma4-v4-exp1.json
+- Preset Voyage Gemma 4 v4 exp2: https://huggingface.co/nohurry/sillytavern/blob/main/Presets/Voyage-Gemma4-v4-exp2.json
+- Preset Voyage Gemma 4 v4 exp3: https://huggingface.co/nohurry/sillytavern/blob/main/Presets/Voyage-Gemma4-v4-exp3.json
+- Anuncio Voyage v4-exp: https://www.reddit.com/r/SillyTavernAI/comments/1wnana0/gemma_4_preset_voyage_v4exp
+- Preset Eval Generic v1.0: https://huggingface.co/nohurry/sillytavern/blob/main/Presets/Eval-Generic-v1.0.json
+- Anuncio Eval v1.0: https://www.reddit.com/r/SillyTavernAI/comments/1vpv8nk/generic_preset_eval_v1
+- Preset Voyage Gemma 4 v3.0: https://huggingface.co/nohurry/sillytavern/blob/main/Presets/Voyage-Gemma4-v3.0.json
+- Anuncio Voyage v3: https://www.reddit.com/r/SillyTavernAI/comments/1uvp500/gemma_4_preset_voyage_v3
+- Preset Voyage Gemma 4 v2.0: https://huggingface.co/nohurry/sillytavern/blob/main/Presets/Voyage-Gemma4-v2.0.json
+- Anuncio Voyage v2: https://www.reddit.com/r/SillyTavernAI/comments/1upgraz/gemma_4_preset_voyage_v2
+- Modelo de referencia Gemma 4 31B IT QAT GGUF: https://huggingface.co/unsloth/gemma-4-31B-it-qat-GGUF
+- Modelo de referencia Gemma 4 26B-A4B IT QAT GGUF: https://huggingface.co/unsloth/gemma-4-26B-A4B-it-qat-GGUF
+- Modelo de referencia Gemma 4 12B IT QAT GGUF: https://huggingface.co/unsloth/gemma-4-12B-it-qat-GGUF
+- Modelo de referencia Gemma 4 E4B IT QAT GGUF: https://huggingface.co/unsloth/gemma-4-e4b-it-qat-GGUF
+- Modelo de referencia Gemma 4 E2B IT QAT GGUF: https://huggingface.co/unsloth/gemma-4-e2b-it-qat-GGUF

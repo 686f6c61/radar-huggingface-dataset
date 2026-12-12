@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "Marta-Kosiv/MamayLM-4B-uk-math-tool-lora",
+  "slug": "marta-kosiv-mamaylm-4b-uk-math-tool-lora",
+  "author": "Marta-Kosiv",
+  "url": "https://huggingface.co/Marta-Kosiv/MamayLM-4B-uk-math-tool-lora",
+  "created_at": "2026-12-12T20:40:45.000Z",
+  "updated_at": "2026-12-12T20:42:16.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "uk"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "math",
+    "tool-use",
+    "ukrainian",
+    "unsloth",
+    "uk",
+    "base_model:INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0",
+    "base_model:adapter:INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0",
+    "license:gemma",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 157354353,
+  "storage_human": "157 MB",
+  "context_length": null,
+  "base_model": "INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Machine learning - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Machine_learning",
+      "snippet": "A machine learning model is a type of mathematical model that, once \"trained\" on a given dataset, can be used to make predictions …"
+    },
+    {
+      "title": "What are Machine Learning Models? - Databricks",
+      "url": "https://www.databricks.com/blog/what-are-machine-learning-models",
+      "snippet": "Machine learning models are mathematical representations that learn patterns from data to make predictions or decisions. They can …"
+    }
+  ]
+}

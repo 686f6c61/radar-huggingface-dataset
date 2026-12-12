@@ -2,102 +2,124 @@
 
 ## Resumen
 
-Presonance EmoSet ensemble es un modelo de clasificación de emociones en imágenes desarrollado por el usuario saa938. No se trata de un transformer generativo, sino de un ensamblado de cuatro codificadores visuales (encoders) adaptados mediante fine-tuning a la tarea de predecir ocho categorías emocionales sobre el dataset EmoSet-118K. El paquete se distribuye como un repositorio timm personalizado de aproximadamente 4,2 GB, con pesos para los cuatro miembros y un script de inferencia (`predict.py`).
+Presonance EmoSet ensemble es un conjunto de cuatro codificadores de imagen adaptados a la tarea de clasificación de emociones, publicado por el usuario saa938 en Hugging Face. No es un modelo único ni un transformer generativo, sino un ensemble de clasificación de imágenes construido sobre cuatro backbones de visión de terceros: OpenAI CLIP-L14, BAAI EVA02-L14, Meta PE-Core-L14 y Google SigLIP2-giant. Los cuatro backbones fueron afinados (fine-tuning completo, no solo una cabeza sobre características congeladas) y combinados mediante una selección validada sobre el split de validación oficial.
 
-El modelo resuelve un problema acotado pero relevante: la clasificación automática de la emoción evocado por una imagen (amusement, awe, contentment, excitement, anger, disgust, fear, sadness) en lugar de la mera detección de objetos o escenas. Su interés actual radica en que reporta un 87,1077 % de accuracy sobre el split de test oficial de 17.716 imágenes de EmoSet, superando en 1,9982 puntos porcentuales a una reproducción del baseline PerceptCLIP publicado, con un intervalo de confianza bootstrap del 95 % de [1,6087, 2,3990].
+El modelo resuelve una tarea concreta: asignar una de ocho categorías de emoción (amusement, awe, contentment, excitement, anger, disgust, fear, sadness) a una imagen, siguiendo la taxonomía del dataset EmoSet-118K. Su relevancia actual radica en que declara un 87,1077 % de accuracy sobre el split de test oficial de 17.716 imágenes, lo que supone una mejora de 1,9982 puntos porcentuales frente a una réplica propia del modelo externo PerceptCLIP. El autor es explícito al señalar que se trata de una evaluación autoinformada y no de un ranking certificado.
 
-La propuesta combina cuatro backbones de distinta procedencia (CLIP, EVA02, PE-Core y SigLIP2), todos ellos afinados y no simplemente usados como extractores congelados, y selecciona los checkpoints mediante validación sobre el split oficial de validación (5.905 imágenes). Es importante subrayar que las métricas son autoinformadas por el autor y no constituyen una verificación independiente ni un ranking certificado.
+El repositorio ocupa 4,2 GB y requiere descargar los pesos completos y ejecutar el código incluido (`predict.py`), ya que no es un `AutoModel` de Transformers ni un endpoint alojado. La licencia es `presonance-research-only`, de uso exclusivamente investigador, con componentes upstream que conservan sus licencias MIT y Apache-2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Ensamblado de cuatro codificadores visuales tipo transformer (ViT) con fine-tuning: EVA02-L14, PE-Core-L14, SigLIP2-giant y un cuarto miembro no especificado en la información disponible |
-| Parámetros totales | No disponible (el autor no publica el recuento agregado; el repo pesa 4,2 GB) |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (clasificación de imagen, no modelo de lenguaje) |
-| Tipos de cuantización | Pesos servidos en FP16 tras serialización; no se documentan otras cuantizaciones |
-| Idiomas soportados | No disponible (la tarea es de clasificación visual, no lingüística) |
-| Licencia | Apache-2.0 para las modificaciones propias; los componentes upstream conservan sus licencias (MIT y otras) |
-| Formato de pesos | Pesos timm personalizados dentro del repositorio (no safetensors ni GGUF estándar); requiere descarga completa del repo |
+| Arquitectura | Ensemble de cuatro codificadores de imagen tipo transformer ViT (CLIP-L14, EVA02-L14, PE-Core-L14, SigLIP2-giant) con cabezas de clasificación afinadas |
+| Parametros totales | no disponible (cuatro backbones; el mayor es SigLIP2-giant) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (clasificación de imagen, entrada 336 px en la mayoría de miembros; 384 px en SigLIP2) |
+| Tipos de cuantizacion | FP16 (serialización validada); no se documentan otras cuantizaciones |
+| Idiomas soportados | no disponible (tarea visual, sin componente textual) |
+| Licencia | presonance-research-only (uso exclusivo de investigación); componentes upstream MIT y Apache-2.0 |
+| Formato de pesos | safetensors (pesos timm), repo de 4,2 GB con código Python |
+| Tarea | Clasificación de imágenes en 8 emociones |
+| Numero de clases | 8 (amusement, awe, contentment, excitement, anger, disgust, fear, sadness) |
+| Modelos base | timm/eva02_large_patch14_clip_336.merged2b, timm/vit_pe_core_large_patch14_336.fb, timm/vit_giantopt_patch16_siglip_384.v2_webli, CLIP-L14 |
+| Libreria | timm |
+| Hardware validado | GPU CUDA capaz de alojar al miembro mayor; ejecución secuencial |
 
 ## Arquitectura y entrenamiento
 
-El sistema es un ensamblado heterogéneo de cuatro codificadores visuales. Según la model card, los fundamentos externos son OpenAI CLIP-L14, BAAI EVA02-L14, Meta PE-Core-L14 y Google SigLIP2-giant; los tags del repositorio confirman `timm/eva02_large_patch14_clip_336.merged2b`, `timm/vit_pe_core_large_patch14_336.fb` y `timm/vit_giantopt_patch16_siglip_384.v2_webli` como modelos base. Todos los backbones fueron afinados para la tarea de ocho clases, en lugar de entrenar únicamente una cabeza sobre características congeladas, lo que constituye la principal aportación técnica del autor junto con la selección del ensamblado.
+La arquitectura es un ensemble de cuatro codificadores ViT independientes, cada uno afinado sobre la tarea de clasificación de emociones de EmoSet. Los backbones son CLIP-L14 de OpenAI, EVA02-L14 de BAAI, PE-Core-L14 de Meta (Perception Models) y SigLIP2-giant de Google. El autor subraya que los cuatro backbones fueron afinados, no solo una cabeza sobre características congeladas. Los miembros y sus checkpoints seleccionados (época 6) se fijaron usando el split de validación oficial de 5.905 imágenes, sin nuevo entrenamiento ni nueva selección en la réplica de publicación.
 
-El entrenamiento se realizó durante seis épocas por miembro, con los checkpoints seleccionados mediante el split oficial de validación de EmoSet (5.905 imágenes). No se documentan en la información disponible el número de tokens, la composición exacta del dataset ni el uso de RLHF o DPO (no aplicables a una tarea de clasificación). La inferencia se ejecuta de forma secuencial sobre los cuatro modelos y el autor recomienda activar TF32 (`torch.backends.cuda.matmul.allow_tf32 = True`) para la condición de ejecución validada.
+La innovación técnica principal es la combinación de cuatro familias de codificadores con sesgos inductivos distintos, lo que aporta diversidad al ensemble. La evaluación se realizó sobre el split de test oficial de 17.716 imágenes, con serialización FP16 de los pesos. El autor advierte que el proyecto ha inspeccionado repetidamente resultados de test, que el solapamiento con datos de preentrenamiento es desconocido y que la criba de huellas no detecta todo el solapamiento semántico o de fuente; por tanto, no debe interpretarse como una replicación prospectiva intacta. No se documentan detalles sobre volumen de tokens de entrenamiento (es una tarea visual), composición del dataset más allá de EmoSet-118K ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación de imágenes en ocho categorías emocionales: amusement, awe, contentment, excitement, anger, disgust, fear y sadness.
-- Ensemble de cuatro codificadores con fine-tuning específico de tarea, no solo extracción de características congeladas.
-- Procesamiento por lotes (`batch_size` configurable, el ejemplo usa 64) mediante la API `EmoSetEnsemble.predict`.
-- Ejecución secuencial de los cuatro miembros, apta para GPUs CUDA que puedan alojar al miembro de mayor tamaño.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto: es un clasificador de imagen puro.
-- No dispone de modo thinking, visión generativa, audio ni capacidades multilingües.
-- Los resultados describen categorías emocionales asociadas a la imagen según el dataset, no los sentimientos reales de una persona ni inteligencia emocional.
+- Clasificación de imágenes en ocho categorías de emoción según la taxonomía EmoSet.
+- Inferencia por lotes (`batch_size` configurable, validado hasta 64 en el ejemplo).
+- Ejecución secuencial de los cuatro miembros en GPU CUDA.
+- Adaptación de dominio mediante fine-tuning completo de los cuatro backbones, no solo de la cabeza.
+- Transferencia a expresión facial: el autor reporta evaluación sobre FER2013 (MTEB/MIEB) sin fine-tuning adicional sobre ese dataset.
+- No soporta generación de texto, tool calling, agentes ni razonamiento multi-step: es un clasificador puro.
+- No soporta visión generativa ni audio; solo clasificación de imagen.
 
 ## Casos de uso
 
-- Moderación de contenido visual: clasificar imágenes subidas por usuarios en categorías como fear, disgust o anger para priorizar revisiones humanas en plataformas con gran volumen de contenido.
-- Etiquetado automático de datasets multimedia: generar metadatos emocionales sobre grandes colecciones de imágenes para entrenar o enriquecer sistemas de recomendación y búsqueda.
-- Investigación en psicología visual y afectiva: usar las predicciones como variable dependiente en estudios que analicen la respuesta emocional a estímulos visuales, con la cautela de que el modelo no mide emociones humanas reales.
-- Análisis de creatividades publicitarias: evaluar de forma masiva qué emoción evoca un banner o una imagen de campaña antes de su publicación, comparando alternativas por categoría emocional.
-- Curaduría de galerías y archivos fotográficos: organizar colecciones por tono emocional para experiencias de navegación o selección editorial.
-- Filtrado previo en pipelines de visión por computador: como etapa de clasificación emocional dentro de un sistema mayor de análisis de imagen, aprovechando el ensemble para reducir falsos positivos frente a un único clasificador.
-- Investigación sobre sesgos en modelos de emoción: servir como referencia reproducible (con los pesos exactos liberados) para estudiar cómo distintos backbones codifican categorías afectivas.
+- Moderación de contenido visual: el ensemble puede etiquetar imágenes según su carga emocional (ira, miedo, asco) para priorizar revisiones humanas en plataformas con grandes volúmenes de contenido.
+- Análisis de experiencia de usuario en productos digitales: clasificar capturas o creatividades publicitarias por emoción predominante para medir el tono afectivo de campañas antes de su lanzamiento.
+- Investigación en psicología computacional: usar las ocho etiquetas como variable dependiente en estudios que correlacionan estímulos visuales con categorías emocionales, siempre con la cautela de que el modelo describe categorías del dataset, no sentimientos de personas concretas.
+- Etiquetado asistido de datasets de imágenes: preanotar grandes colecciones con las ocho clases y revisar manualmente solo los casos de baja confianza, reduciendo el coste de anotación.
+- Análisis de expresión facial en investigación: el autor reporta transferencia a FER2013 (58,7295 % de accuracy frente a 53,9928 % de e5-v), lo que permite usar el modelo como extractor de representación emocional en pipelines de análisis facial.
+- Filtrado de contenido en redes sociales: detectar imágenes con carga emocional negativa intensa para enrutarlas a sistemas de soporte o revisión, aprovechando la diversidad de los cuatro backbones para reducir falsos positivos.
+- Benchmarking interno de codificadores visuales: servir como referencia reproducible para comparar nuevas arquitecturas ViT en una tarea de clasificación de 8 clases con un test oficial de 17.716 imágenes.
 
 ## Benchmarks y rendimiento
 
-Datos autoinformados por el autor (no verificados de forma independiente), sobre el split de test oficial de EmoSet-118K con 17.716 imágenes:
+Datos declarados por el autor en el model-index y la model card (evaluación autoinformada, no verificada de forma independiente):
 
-| Modelo / condición | Accuracy en TEST oficial |
+| Modelo / condicion | Accuracy en TEST oficial de EmoSet-118K |
 |---|---:|
-| Este ensemble descargable (autor) | 87,1077 % |
-| PerceptCLIP publicado (externo), reproducido sobre las mismas imágenes | 85,1095 % |
-| Ensemble histórico previo a la serialización FP16 (autor, distinta precisión de estado) | 87,1246 % |
-| Ensemble sin 229 imágenes casi duplicadas (17.487 imágenes) | 87,0189 % |
+| Este ensemble descargable (exacto) | 87,1077 % |
+| Replica propia del modelo externo PerceptCLIP | 85,1095 % |
+| Ensemble histórico antes de serialización FP16 (mismo autor) | 87,1246 % |
+| Ensemble descargable sin 229 imágenes casi duplicadas (17.487 imágenes) | 87,0189 % |
 
-La ganancia frente a la reproducción de PerceptCLIP es de 1,9982 puntos porcentuales, con un intervalo de confianza bootstrap pareado del 95 % de [1,6087, 2,3990]. El autor advierte que la comparación es contra ese baseline publicado concreto, no contra todos los modelos frontera actuales, y que el proyecto ha inspeccionado repetidamente resultados de TEST, por lo que no debe interpretarse como una replicación prospectiva intacta.
+Mejora frente a la réplica de PerceptCLIP: 1,9982 puntos porcentuales, con intervalo de confianza bootstrap pareado del 95 % de [1,6087; 2,3990].
+
+Resultados de transferencia a FER2013 (MTEB/MIEB), sin fine-tuning sobre FER2013:
+
+| Modelo | Accuracy nativa FER2013 | Balanced accuracy | Macro-F1 |
+|---|---:|---:|---:|
+| Este ensemble (sin cambios) | 58,7295 % | 58,1306 % | 0,492365 |
+| Replica fresca de e5-v (externo) | 53,9928 % | 53,8549 % | 0,487618 |
+| CLIP adaptado solo (miembro del ensemble) | 57,7765 % | no disponible | no disponible |
+| CLIP original emparejado | 47,0075 % | no disponible | no disponible |
+
+Mejora nativa sobre e5-v: 4,7367 puntos porcentuales, con intervalo ajustado del 95 % de [3,6699; 5,7797]. En el diagnóstico post-hoc con tope de 2.000 iteraciones, el ensemble se mantiene en 58,7295 % y e5-v sube a 54,0513 %; con e5-v normalizado por unidad, la ventaja es de 3,6640 puntos, intervalo [2,7642; 4,5895]. El autor no reclama superioridad significativa en macro-F1.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el repositorio completo pesa unos 4,17 GB de pesos y los modelos se ejecutan secuencialmente, por lo que el pico de memoria corresponde al miembro de mayor tamaño (el SigLIP2-giant es el candidato más exigente).
-- GPU recomendadas: se requiere una GPU CUDA capaz de alojar al miembro más grande; el autor no especifica modelos concretos.
-- GPU de consumo: no se confirma que quepa en GPUs de consumo; el ejemplo oficial usa `device='cuda'` sin detallar la tarjeta.
-- Despliegue: no es compatible con `AutoModel` de Transformers ni con endpoints de inferencia alojados; requiere descargar el repo completo, instalar `requirements` y usar el módulo `predict.py` con la clase `EmoSetEnsemble`.
-- Latencia y throughput: no disponibles; al ejecutar cuatro modelos de forma secuencial, el coste por imagen es aproximadamente la suma de los cuatro pases, mitigable con procesamiento por lotes.
+- VRAM estimada: no disponible de forma explícita; el repositorio pesa 4,2 GB en FP16 y los modelos se ejecutan secuencialmente, por lo que la VRAM necesaria equivale al miembro mayor (SigLIP2-giant, el de más parámetros) más el lote de imágenes.
+- GPU recomendadas: cualquier GPU CUDA capaz de alojar al miembro mayor; el autor no especifica modelos concretos. Por el tamaño de los backbones (ViT-L y ViT-g), se requiere al menos una GPU de 16-24 GB para ejecución cómoda con lotes moderados.
+- GPU de consumo: probablemente cabe en RTX 4090 (24 GB) y posiblemente en RTX 3090 (24 GB), dado que la ejecución es secuencial y en FP16; no confirmado por el autor.
+- Opciones de despliegue: no es compatible con vLLM, llama.cpp, Ollama ni TGI (no es un modelo generativo). El despliegue se realiza con el script `predict.py` incluido, que usa `timm` y `torch`, y `huggingface_hub` para la descarga.
+- Latencia y throughput: no disponibles. El ejemplo de la model card usa `batch_size=64` y `torch.backends.cuda.matmul.allow_tf32 = True`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Accuracy EmoSet TEST | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Presonance EmoSet ensemble | Ensemble de 4 ViT afinados | No disponible | No aplica | 87,1077 % (autoinformado) | Apache-2.0 (modificaciones) | Hugging Face, repo timm personalizado |
-| PerceptCLIP (referencia del autor) | CLIP afinado | No disponible | No aplica | 85,1095 % (replay del autor) | Según su repo | Publicado externamente |
-| EVA02-L14 (base) | ViT | No disponible en la información | No aplica | No disponible para EmoSet sin fine-tuning | Según timm/BAAI | timm |
-| SigLIP2-giant (base) | ViT | No disponible en la información | No aplica | No disponible para EmoSet sin fine-tuning | Según Google/timm | timm |
+| Modelo | Parametros | Contexto / entrada | Accuracy EmoSet | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Presonance EmoSet ensemble (este) | Cuatro ViT-L/g (no desglosado) | Imagen 336-384 px | 87,1077 % | presonance-research-only | Hugging Face, repo completo 4,2 GB |
+| PerceptCLIP (externo) | no disponible | Imagen | 85,1095 % (réplica del autor) | no disponible | Referencia en arXiv:2503.13260 |
+| e5-v (externo, FER2013) | no disponible | Imagen | 53,9928 % (FER2013) | no disponible | Referencia comparativa en la model card |
+| CLIP-L14 original | ViT-L/14 | Imagen 336 px | 47,0075 % (FER2013) | MIT (OpenAI CLIP) | Ampliamente disponible |
 
-No se dispone de datos de benchmarks de otros clasificadores de emoción comparables en la información proporcionada.
+La comparación con PerceptCLIP es la más directa en EmoSet; e5-v y CLIP original se comparan solo en la tarea de transferencia a FER2013. No se dispone de datos de otros ensembles de EmoSet en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las métricas son autoinformadas por el autor y no han sido verificadas de forma independiente; no constituyen un ranking de competición ni un récord certificado.
-- El proyecto ha inspeccionado repetidamente resultados de TEST, por lo que la evaluación no es una replicación prospectiva intacta; puede existir sobreajuste al split de test.
-- El solapamiento con datos de preentrenamiento de los backbones es desconocido; el cribado de huellas no detecta todo el solapamiento semántico o de fuente.
-- Riesgo de sesgo: las categorías emocionales de EmoSet reflejan anotaciones humanas subjetivas y pueden incorporar sesgos culturales o demográficos.
-- Las predicciones describen categorías emocionales del dataset asociadas a la imagen, no los sentimientos reales de una persona ni inteligencia emocional; no deben usarse para inferir estados afectivos individuales.
-- Licencia: las modificaciones propias son Apache-2.0, pero los componentes upstream conservan sus licencias (MIT y otras); es necesario revisar `NOTICE` y los avisos incluidos.
-- El dataset EmoSet tiene su propia licencia de código que no resuelve por sí sola los derechos sobre todas las fotografías; hay que comprobar los términos originales antes de reutilizar los datos.
-- No es un modelo de lenguaje: carece de soporte multilingüe, tool calling o razonamiento; su uso está restringido a clasificación de imagen.
-- Requiere descargar el repositorio completo (unos 4,17 GB) y ejecutar los cuatro modelos de forma secuencial, lo que incrementa el coste de inferencia frente a un clasificador único.
+- Evaluación autoinformada: el 87,1077 % no es un ranking de competición aceptado ni un primer puesto mundial certificado; el propio autor lo indica.
+- Contaminación potencial: el proyecto ha inspeccionado repetidamente resultados de test y el solapamiento con datos de preentrenamiento es desconocido; la criba de huellas no detecta todo el solapamiento semántico o de fuente. No debe interpretarse como replicación prospectiva intacta.
+- Licencia restrictiva: `presonance-research-only` impide el uso comercial del código y los pesos adaptados; los componentes upstream conservan sus licencias MIT y Apache-2.0, que deben respetarse por separado.
+- Sesgos: las ocho categorías provienen de la taxonomía de EmoSet y pueden no cubrir la diversidad emocional real; no se documentan análisis de sesgo por género, etnia o edad.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero el clasificador puede asignar emociones con alta confianza a imágenes ambiguas o fuera de distribución.
+- Limitaciones de idioma: no aplica (tarea visual), pero las etiquetas están en inglés y la taxonomía está anclada a la anotación de EmoSet.
+- Los resultados en FER2013 son una evaluación de transferencia sin fine-tuning; el autor no reclama superioridad significativa en macro-F1 (0,492365 frente a 0,487618).
+- Los outputs describen categorías del dataset asociadas a imágenes, no miden los sentimientos de una persona concreta ni la inteligencia emocional general.
+- Derechos de las fotografías: la licencia del código de EmoSet no resuelve por sí sola los derechos de todas las imágenes; hay que verificar los términos originales del dataset antes de reutilizarlo.
+- No es un `AutoModel` de Transformers: requiere descargar el repositorio completo y ejecutar código propio, lo que complica su integración en pipelines estándar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/saa938/presonance-emoset-ensemble
-- Repositorio de EmoSet: https://github.com/JingyuanYY/EmoSet
+- Repositorio EmoSet: https://github.com/JingyuanYY/EmoSet
 - Página del proyecto EmoSet: https://vcc.tech/EmoSet
-- Repositorio de OpenAI CLIP: https://github.com/openai/CLIP
-- Repositorio de BAAI EVA: https://github.com/baaivision/EVA
-- Repositorio de Meta Perception Models: https://github.com/facebookresearch/perception_models
-- Paper de referencia (arXiv 2502.14786): https://arxiv.org/abs/2502.14786
-- Paper de PerceptCLIP (arXiv 2503.13260): https://arxiv.org/abs/2503.13260
+- OpenAI CLIP: https://github.com/openai/CLIP
+- BAAI EVA: https://github.com/baaivision/EVA
+- Meta Perception Models: https://github.com/facebookresearch/perception_models
+- Paper de referencia (arXiv:2502.14786): https://arxiv.org/abs/2502.14786
+- Paper de PerceptCLIP (arXiv:2503.13260): https://arxiv.org/abs/2503.13260
+- Informe de referencia fría (COLD_REFERENCE_REPORT.md): incluido en el repositorio del modelo
+- Resultados y diagnósticos (COLD_REFERENCE_RESULTS.json): incluido en el repositorio del modelo
+- Archivo de evaluación (evaluation.json): incluido en el repositorio del modelo
+- Documento de validación (VALIDATION.md): incluido en el repositorio del modelo
+- Licencia (LICENSE) y avisos (NOTICE): incluidos en el repositorio del modelo

@@ -5,7 +5,7 @@
   "author": "selcukkubur",
   "url": "https://huggingface.co/selcukkubur/parakeet-ultra-mlx",
   "created_at": "2026-09-22T15:19:24.000Z",
-  "updated_at": "2026-09-22T15:23:36.000Z",
+  "updated_at": "2026-12-11T14:23:10.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -76,7 +76,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 18296,
+  "downloads_30d": 19413,
   "trending_score": 0,
   "parameters": 627052166,
   "parameters_human": "627.1M",
@@ -97,31 +97,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Senesi pluimmachine Zippy – 't Neerhof",
-      "url": "https://www.neerhof.be/product/senesi-pluimmachine-zippy/",
-      "snippet": "De Senesi pluimmachine Zippy heeft twee motoren 230V, die samen de machine krachtiger en sneller maken, hierdoor ook in staat …"
-    },
-    {
-      "title": "plukmachine middel voor kippen - kippenplukmachine - Bol",
-      "url": "https://www.bol.com/be/nl/p/kippen-plukmachine-plukmachine-middel-voor-kippen-kippenplukmachine/9300000047147695/",
-      "snippet": "Kippen plukmachine middel NAT-45 Deze pluimvee plukmachine is speciaal ontworpen voor de hobbyhouders van pluimvee. Deze …"
-    },
-    {
-      "title": "Pluimmachines – 't Neerhof",
-      "url": "https://www.neerhof.be/product-categorie/plummachines/",
-      "snippet": "Isenbaertstraat 6 8490 Jabbeke, België info@neerhof.be BE0665.848.877 Afhalen enkel na afspraak"
-    },
-    {
-      "title": "Kippen plukmachines - Natuurlijker leven",
-      "url": "https://www.natuurlijkerleven.eu/kippen-plukmachines",
-      "snippet": "Diverse plukmachines voor kippen en ander pluimvee, voor het snel en hygiënisch verwijderen van alle veren."
-    },
-    {
-      "title": "Plukmachine voor kippen kopen - Kippenshop Jordi – Store",
-      "url": "https://kippenshopjordi.be/store/plukmachines/",
-      "snippet": "Ontdek plukmachines voor het snel en efficiënt plukken van kippen en ander pluimvee. Verschillende modellen en formaten …"
-    }
-  ]
+  "sources": []
 }

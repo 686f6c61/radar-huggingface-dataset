@@ -44,11 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Why can’t LLMs count? - IBM Research",
-      "url": "https://research.ibm.com/blog/state-tracking-for-state-space-models",
-      "snippet": "Dec 5, 2025 · Transformers revolutionized natural language processing through self-attention, the mechanism that lets it process …"
-    }
-  ]
+  "sources": []
 }

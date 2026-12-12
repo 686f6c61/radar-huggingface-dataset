@@ -2,103 +2,88 @@
 
 ## Resumen
 
-`sazxt/qwen35_2b_base_dclm_cpt_lora_v1` es un ajuste publicado en Hugging Face por el usuario sazxt sobre el modelo base `Qwen/Qwen3.5-2B-Base`. Se distribuye bajo licencia Apache 2.0, en formato safetensors y con la librería transformers, y su repositorio ocupa 4,1 GB. La model card es mínima: no incluye descripción de la arquitectura, del dataset de entrenamiento, del procedimiento de ajuste ni resultados de evaluación.
+`sazxt/qwen35_2b_base_dclm_cpt_lora_v1` es un ajuste fino del modelo base Qwen/Qwen3.5-2B-Base, publicado por el usuario sazxt bajo licencia Apache 2.0. Se trata de un modelo de generacion de texto de aproximadamente 2.000 millones de parametros, derivado de la familia Qwen3.5 de Alibaba, y entrenado mediante tecnicas de ajuste supervisado con la libreria Unsloth, que el autor declara como 2x mas rapida que el entrenamiento convencional.
 
-El nombre del repositorio sugiere tres elementos: DCLM (posiblemente el corpus DataComp-LM), CPT (continued pretraining o preentrenamiento continuado) y LoRA (ajuste de bajo rango). Ninguno de ellos aparece documentado en la model card, por lo que deben tratarse como indicios derivados del identificador y no como hechos confirmados. El tamaño del repositorio (4,1 GB) es coherente con un modelo de aproximadamente 2.000 millones de parámetros en precisión bf16/fp16, es decir, con pesos fusionados en lugar de un adaptador LoRA suelto, aunque esto tampoco se explicita.
+El nombre del repositorio sugiere un proceso de preentrenamiento continuado (CPT, continued pre-training) sobre el corpus DCLM, combinado con un ajuste LoRA (low-rank adaptation), aunque la model card no documenta detalles del dataset, la configuracion de entrenamiento ni los hiperparametros utilizados. El resultado es un checkpoint en formato safetensors compatible con transformers y text-generation-inference.
 
-La relevancia del modelo es limitada y de carácter experimental: acumula 0 descargas y 0 likes, la model card no aporta información técnica y no se han publicado benchmarks. Es un artefacto útil para quien quiera inspeccionar un experimento de preentrenamiento continuado sobre la familia Qwen3.5, pero no una opción evaluada para producción.
+Su relevancia es limitada pero practica: ofrece un modelo pequeno (2B), con licencia permisiva y pesos abiertos, adecuado para experimentacion, despliegue en hardware de consumo y como punto de partida para ajustes posteriores. No obstante, la ausencia de benchmarks, de documentacion del entrenamiento y de datos de rendimiento obliga a tratarlo como un artefacto experimental mas que como un modelo listo para produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible. El modelo base pertenece a la familia Qwen3.5; se presume transformer decoder-only, sin confirmación en la model card |
-| Parámetros totales | No disponible. La denominación del modelo base (Qwen3.5-2B) sugiere aproximadamente 2.000 millones, sin confirmación oficial |
-| Parámetros activos | No aplica (no se indica que sea un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible. El repositorio contiene únicamente safetensors; no se publican versiones GGUF, AWQ ni GPTQ |
-| Idiomas soportados | Inglés (etiqueta `language: en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (librería transformers) |
+| Arquitectura | transformer decoder-only (familia Qwen3.5; detalles no disponibles) |
+| Parametros totales | aproximadamente 2.000 millones (heredados del modelo base) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible en la model card (formato safetensors; cuantizacion GGUF/AWQ no publicada) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No hay información publicada sobre la arquitectura interna del modelo. El único dato disponible es que deriva de `Qwen/Qwen3.5-2B-Base`, por lo que hereda la arquitectura del modelo base de la familia Qwen3.5, presumiblemente un transformer decoder-only con atención causal, aunque la model card no lo especifica. Tampoco se documentan la longitud de contexto nativa, la configuración de cabezas de atención, el uso de atención lineal, decodificación especulativa ni ningún otro mecanismo técnico.
+El modelo parte de Qwen/Qwen3.5-2B-Base, un transformer decoder-only de la familia Qwen3.5. La model card no especifica la arquitectura interna del modelo base (atencion, normalizacion, activaciones ni estrategia de posicion), por lo que esos detalles deben consultarse en la documentacion oficial de Qwen. El checkpoint publicado es un ajuste fino con LoRA sobre dicho base, entrenado con Unsloth y la libreria TRL.
 
-Respecto al entrenamiento, la model card se limita a indicar que el modelo fue entrenado "2x faster with Unsloth", enlazando al repositorio de Unsloth, y que se trata de un modelo ajustado subido por el autor. No se detalla el número de tokens de entrenamiento, la composición del dataset (el identificador menciona DCLM, pero no se confirma), el uso de RLHF, DPO, SFT u otras fases de alineamiento, ni la configuración del hipotético LoRA (rango, alpha, módulos objetivo) en caso de haberse empleado. El tamaño del repositorio (4,1 GB), frente al tamaño típico de un adaptador LoRA para un modelo de 2B, apunta a que los pesos se subieron fusionados, pero es una inferencia no verificada.
+El nombre del repositorio apunta a un preentrenamiento continuado sobre DCLM (DataComp-LM) seguido de un ajuste LoRA, pero la model card no aporta informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, la mezcla de idiomas ni si se aplicaron fases de RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal u otras). Toda esta informacion figura como no disponible.
 
 ## Capacidades
 
-No se han publicado evaluaciones ni descripciones funcionales del modelo. A partir de la información disponible solo puede afirmarse lo siguiente:
-
-- Generación de texto en inglés: es la única capacidad respaldada por las etiquetas del repositorio (`text-generation-inference`, `language: en`).
-- Herencia del modelo base: al derivar de `Qwen/Qwen3.5-2B-Base`, el modelo parte de las capacidades de ese modelo base, sin que se documente qué capacidades se han conservado, degradado o mejorado tras el ajuste.
-- Tool calling y function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; la única lengua declarada es el inglés.
-- Capacidades especiales (modo de razonamiento explícito, visión, audio, decodificación especulativa): no disponible.
-- Razonamiento matemático y generación de código: no disponible, sin benchmarks ni ejemplos que lo acrediten.
+- Generacion de texto en ingles, heredada del modelo base Qwen3.5-2B-Base.
+- Razonamiento basico y respuesta a instrucciones, limitado por el tamano de 2B parametros.
+- Generacion de codigo y matematicas basicas, sin datos especificos de rendimiento publicados.
+- Soporte de tool calling y function calling: no documentado en la model card.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: la model card declara unicamente ingles (en).
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-Dado que no existen evaluaciones publicadas ni documentación de entrenamiento, los casos de uso deben plantearse como escenarios de investigación y experimentación, no como despliegues de producción validados.
-
-- Reproducción de experimentos de preentrenamiento continuado: el modelo permite inspeccionar cómo se comporta un ajuste tipo CPT con adaptadores de bajo rango sobre un modelo base de ~2B, comparando sus salidas con las del modelo base original.
-- Punto de partida para ajuste supervisado en inglés: al ser un modelo pequeño y con pesos safetensors compatibles con transformers, puede servir como inicialización para un SFT específico de dominio antes de invertir en modelos mayores.
-- Generación de datos sintéticos en inglés para destilación: un modelo de 2B puede producir borradores masivos y filtrarse posteriormente con un modelo mayor, siempre que se valide la calidad de forma empírica.
-- Prototipado en hardware limitado: su tamaño permite experimentar en una GPU de consumo con cuantización de 4 bits, útil para validar pipelines de inferencia antes de escalar.
-- Investigación sobre degradación por ajuste: dado que no hay evaluación publicada, resulta un caso legítimo medir la pérdida de capacidades del modelo base tras el proceso de CPT y LoRA aplicado.
-- Base para modelos de clasificación o extracción de información: mediante ajuste con cabeza de clasificación sobre texto en inglés, aunque requeriría un conjunto de datos etiquetado propio.
-- Comparación de metodologías de entrenamiento eficiente: al estar vinculado a Unsloth y TRL, puede usarse para contrastar el coste y el resultado de distintas configuraciones de ajuste.
+- Prototipado rapido de aplicaciones de generacion de texto: el modelo cabe en una GPU de consumo y permite iterar sobre prompts y flujos conversacionales sin coste de API, gracias a sus pesos abiertos y licencia Apache 2.0.
+- Ajuste fino adicional (fine-tuning) como base: al ser un checkpoint LoRA sobre Qwen3.5-2B-Base, sirve como punto de partida para experimentos de CPT o SFT en dominios concretos con recursos limitados.
+- Generacion de texto en ingles para tareas auxiliares: resumenes, reescritura y clasificacion simple en pipelines internos donde el coste por token importa.
+- Educacion e investigacion: estudio de los efectos del preentrenamiento continuado sobre DCLM y del ajuste LoRA en modelos pequenos, comparando con el base original.
+- Despliegue en entornos con restricciones de hardware: su tamano de 2B permite ejecucion en GPU consumer (por ejemplo, RTX 3060/4060) con cuantizacion, aunque esta no se distribuye oficialmente.
+- Evaluacion comparativa de tecnicas de entrenamiento: al estar entrenado con Unsloth, puede usarse para reproducir y medir el impacto de dicha libreria frente a entrenamiento convencional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-La model card no incluye MMLU, HumanEval, GSM8K, MT-Bench ni ninguna otra métrica, y no se han encontrado tablas comparativas asociadas al modelo. Tampoco hay datos de latencia o throughput medidos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Todas las cifras de esta sección son estimaciones derivadas del tamaño del repositorio y no de especificaciones publicadas por el autor.
-
-- VRAM estimada para inferencia en bf16/fp16: en torno a 5-6 GB considerando pesos (~4 GB) más caché KV y overhead del runtime.
-- VRAM estimada en cuantización de 8 bits: aproximadamente 2,5-3 GB.
-- VRAM estimada en cuantización de 4 bits: aproximadamente 1,5-2 GB.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para bf16 (RTX 3060 Ti, RTX 4060, RTX 3070); 12-16 GB (RTX 3060 12 GB, RTX 4060 Ti 16 GB) para trabajar con contexto amplio sin cuantizar; A100, H100 o L40S si se busca throughput alto en servicio.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas de 8 GB o más con cuantización, y en tarjetas de 12 GB o más en bf16.
-- Opciones de despliegue: transformers (nativo), text-generation-inference (etiqueta declarada `text-generation-inference`), vLLM y SGLang. Para llama.cpp u Ollama sería necesario convertir los pesos a GGUF, ya que el repositorio no publica cuantizaciones de ese formato.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en fp16: aproximadamente 4-5 GB para los pesos (2B parametros) mas overhead de activaciones y cache KV.
+- VRAM estimada en cuantizacion de 8 bits: aproximadamente 2,5-3 GB; en 4 bits: aproximadamente 1,5-2 GB (estimaciones teoricas, no verificadas con este checkpoint).
+- GPU recomendadas: NVIDIA A100, H100 o L40S para despliegue en servidor; RTX 4090, 4080, 3090 o 3060 de 12 GB para uso local en fp16.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM en fp16, y en tarjetas con 4-6 GB si se cuantiza.
+- Opciones de despliegue: transformers, text-generation-inference (TGI), vLLM; llama.cpp y Ollama requeririan conversion previa a GGUF, no publicada en el repositorio.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No existen benchmarks publicados de este modelo, por lo que la comparación se limita a características estructurales. Los datos de los modelos alternativos provienen de sus respectivas model cards públicas y pueden variar.
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| sazxt/qwen35_2b_base_dclm_cpt_lora_v1 | No disponible (~2B según denominación) | No disponible | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen3.5-2B-Base | ~2B (según denominación) | No disponible | No disponible en esta búsqueda | Hugging Face |
-| Qwen/Qwen2.5-1.5B | 1,54B | 32.768 tokens | Apache 2.0 | Hugging Face, ampliamente desplegado |
-| meta-llama/Llama-3.2-1B | 1,24B | 128.000 tokens | Llama 3.2 Community License | Hugging Face, con registro |
-| google/gemma-2-2b | 2,61B | 8.192 tokens | Gemma Terms of Use | Hugging Face, con aceptación de términos |
-| HuggingFaceTB/SmolLM2-1.7B | 1,7B | 8.192 tokens | Apache 2.0 | Hugging Face |
+| sazxt/qwen35_2b_base_dclm_cpt_lora_v1 | ~2B | no disponible | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3.5-2B-Base (modelo base) | ~2B | no disponible | Apache 2.0 (segun el autor) | Hugging Face |
+| Gemma 2 2B | ~2,6B | 8K | Gemma License | Hugging Face |
+| Llama 3.2 1B | ~1,2B | 128K | Llama 3.2 Community License | Hugging Face |
 
-La diferencia principal no está en las especificaciones, que en este modelo son desconocidas, sino en la trazabilidad: las alternativas citadas publican evaluaciones, documentación de entrenamiento y cuantizaciones listas para usar, mientras que este ajuste no ofrece ninguno de esos elementos.
+No se dispone de datos de rendimiento comparativo para este checkpoint concreto; la comparacion se limita a parametros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluación: no hay benchmarks, ni evaluación humana, ni análisis de sesgos. No es posible estimar su calidad relativa frente a otros modelos.
-- Model card mínima: no se documenta el dataset de entrenamiento, el número de tokens, la configuración del ajuste ni el proceso de alineamiento. Esto impide auditar el origen de los datos y los posibles sesgos incorporados.
-- Idioma: únicamente se declara inglés. El comportamiento en castellano u otras lenguas no está garantizado y probablemente sea deficiente o inestable.
-- Riesgo de alucinación: no cuantificado. Al tratarse de un ajuste sin evaluación, no puede descartarse degradación respecto al modelo base, especialmente en tareas de razonamiento o conocimiento factual.
-- Posible olvido catastrófico: un preentrenamiento continuado sobre un corpus concreto puede deteriorar capacidades generales del modelo base. Sin evaluación comparativa no es posible saberlo.
-- Licencia: el autor declara Apache 2.0, pero ese término no puede prevalecer sobre las condiciones del modelo base `Qwen/Qwen3.5-2B-Base`. Antes de un uso comercial conviene verificar la licencia del modelo original y las obligaciones de atribución aplicables.
-- Trazabilidad y madurez: 0 descargas y 0 likes, publicación sin mantenimiento aparente. No hay garantía de soporte, correcciones ni actualizaciones.
-- Formato: solo safetensors. No hay GGUF ni cuantizaciones publicadas, por lo que el despliegue en llama.cpp u Ollama requiere una conversión manual por parte del usuario.
-- Contexto desconocido: al no especificarse la ventana de contexto, no debe asumirse que soporta conversaciones largas ni documentos extensos.
-- Recomendación: no usar en producción sin una evaluación propia sobre el dominio objetivo.
+- Ausencia total de benchmarks: no hay evidencia publicada de que el ajuste mejore al modelo base en ninguna tarea.
+- Documentacion incompleta: se desconoce el dataset de CPT, el numero de tokens, la configuracion LoRA y los hiperparametros, lo que impide reproducir el entrenamiento.
+- Riesgo de olvido catastrofico: el preentrenamiento continuado sobre DCLM puede degradar capacidades del base si no se aplico una mezcla de datos adecuada; no hay datos que lo confirmen o descarten.
+- Sesgos: no documentados por el autor; al derivar de Qwen3.5 y entrenarse sobre DCLM, puede heredar sesgos de ambos corpus.
+- Alucinacion: esperable en un modelo de 2B sin evaluacion publicada; no recomendado para tareas de alta precision sin verificacion.
+- Idioma: solo se declara ingles; el rendimiento en castellano no esta garantizado.
+- Licencia: Apache 2.0 permite uso comercial, pero el autor no detalla obligaciones adicionales ni la procedencia exacta de los datos de entrenamiento.
+- Repositorio con 0 descargas y 0 likes: sin validacion por parte de la comunidad; tratar como artefacto experimental.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sazxt/qwen35_2b_base_dclm_cpt_lora_v1
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B-Base
-- Repositorio de Unsloth (mencionado en la model card): https://github.com/unslothai/unsloth
+- Unsloth (libreria de entrenamiento): https://github.com/unslothai/unsloth
+- TRL (libreria de ajuste): https://github.com/huggingface/trl

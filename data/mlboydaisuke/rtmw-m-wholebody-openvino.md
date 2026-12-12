@@ -2,93 +2,101 @@
 
 ## Resumen
 
-RTMW-m-WholeBody-OpenVINO es una conversión y empaquetado del modelo RTMW-m (Real-Time Multi-person Whole-body pose estimation, variante medium) para su ejecución sobre hardware Intel mediante OpenVINO. El modelo original estima 133 keypoints por persona (cuerpo completo, manos y rostro) en imágenes RGB, y esta versión, publicada por el usuario mlboydaisuke, ofrece los pesos en tres formatos: ONNX (opset 17, generado con tf2onnx 1.17.0 a partir del modelo LiteRT de litert-community), OpenVINO IR con pesos fp32 y un blob NPU precompilado para Intel Core Ultra.
+RTMW-m-WholeBody-OpenVINO es una conversión y empaquetado del modelo RTMW-m-WholeBody (variante "m", es decir, tamaño medio) orientada a la inferencia en hardware Intel mediante OpenVINO. El modelo original es un estimador de pose de cuerpo completo (whole-body keypoint detection) que detecta puntos clave de cuerpo, manos y rostro sobre imágenes. El autor del repositorio, mlboydaisuke, no entrena un modelo nuevo: parte del checkpoint fp16 publicado por litert-community en formato LiteRT/TFLite, lo convierte a ONNX con tf2onnx 1.17.0 (opset 17) y genera un OpenVINO IR con pesos fp32, además de un blob precompilado para la NPU de Intel.
 
-La relevancia de esta ficha no reside en el modelo de pose en sí, sino en el trabajo de portabilidad y medición: el autor documenta latencias reales sobre NPU Intel AI Boost, iGPU Intel Graphics, CPU Core Ultra 9 386H, GPU RTX 5080 Laptop y NPU Snapdragon X2 Elite, junto con una verificación de salida contra la referencia en CPU. Es un artefacto orientado a despliegue en el borde (edge) más que a investigación.
+La relevancia de esta ficha es práctica más que algorítmica: documenta el rendimiento real de un detector de pose whole-body en aceleradores Intel (NPU AI Boost, iGPU y CPU) y en GPUs NVIDIA, con mediciones reproducibles de latencia y verificaciones de salida frente a la referencia en CPU. Es un ejemplo útil de despliegue edge para tareas de visión en tiempo real.
 
-Conviene señalar desde el principio una advertencia importante: según las mediciones del propio autor, las ejecuciones en la NPU Intel producen NaN en ambas salidas y fallan la comprobación de coseno, por lo que el blob NPU no es funcionalmente correcto en la configuración probada, pese a su baja latencia de 8,13 ms. Solo la ruta ONNX en CPU y en GPU CUDA supera la verificación de salida.
+El repositorio ocupa 0,4 GB e incluye el ONNX (unos 132 MB), el IR de OpenVINO (XML de 1,4 MB más bin de 131 MB) y el blob de NPU (68 MB). La licencia es Apache 2.0. No se dispone de información sobre idiomas ni sobre datos de entrenamiento del modelo original en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RTMW-m (estimación de pose de cuerpo completo, 133 keypoints); topología interna no detallada en la información disponible |
-| Parametros totales | no disponible (pesos ONNX de 132.050.550 bytes) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no lingüístico) |
-| Tipos de cuantizacion | fp16 (origen LiteRT), fp32 (IR OpenVINO), blob NPU precompilado; copia fp16 del ONNX usada en la prueba CUDA |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | apache-2.0 |
-| Formato de pesos | ONNX (opset 17), OpenVINO IR (.xml + .bin), blob NPU (.blob) |
+| Arquitectura | No disponible (modelo de estimación de pose whole-body; conversión a ONNX/OpenVINO del checkpoint RTMW-m-WholeBody de LiteRT) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión, no de texto) |
+| Tipos de cuantizacion | fp32 (IR de OpenVINO), fp16 (ONNX de origen y blob de NPU); sin cuantización int8 publicada |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (opset 17), OpenVINO IR (XML + BIN), blob precompilado para Intel NPU |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del RTMW-m original (capas, bloques, mecanismos de atención ni resolución de entrada). Lo que sí se documenta es la cadena de conversión: el modelo parte de `litert-community/RTMW-m-WholeBody-LiteRT` (pesos `rtmw_fp16`), se exporta a ONNX con tf2onnx 1.17.0 en opset 17 y se convierte a OpenVINO IR con pesos fp32. El blob NPU se compiló con OpenVINO 2026.4.1 y el driver Intel NPU 32.0.100.4841 (NPU_DRIVER_VERSION 1004841, NPU_COMPILER_VERSION 524292).
+La información disponible no detalla la arquitectura interna del modelo original RTMW-m-WholeBody más allá de su tarea (detección de keypoints de cuerpo completo) y de que el checkpoint de partida es la variante fp16 publicada por litert-community en formato LiteRT/TFLite. No se especifican el número de parámetros, la composición del dataset de entrenamiento, el número de imágenes ni si hubo fases de ajuste fino específicas. La tarea declarada en el pipeline es keypoint-detection.
 
-No se dispone de datos sobre el conjunto de entrenamiento, número de tokens o imágenes, composición del dataset ni si hubo ajuste fino con RLHF/DPO (no aplicable a un modelo de pose). La única validación de fidelidad documentada es la comparación del ONNX contra el `.tflite` original con el intérprete LiteRT en CPU: PASS con coseno ≥ 0,9999 en todas las salidas. El modelo produce dos salidas (`output_0_output` y `output_1_output`), presumiblemente mapas de keypoints y puntuaciones, aunque la información no lo especifica.
+La innovación técnica de este repositorio no está en el entrenamiento, sino en el pipeline de conversión y despliegue: conversión TFLite a ONNX con tf2onnx 1.17.0 (opset 17), generación de un IR de OpenVINO con pesos fp32 y compilación de un blob para la NPU de Intel con OpenVINO 2026.4.1 y driver NPU 32.0.100.4841. El autor verifica la equivalencia numérica del ONNX frente al TFLite original (coseno ≥ 0,9999 en todas las salidas) y documenta el rendimiento de cada backend con un protocolo explícito: carga, una ejecución, cinco de calentamiento y mediana de 30 ejecuciones cronometradas, entrada y salida en numpy.
 
 ## Capacidades
 
-- Estimación de pose de cuerpo completo con 133 keypoints por persona, incluyendo cuerpo, manos y rostro (whole-body).
-- Detección multi-persona en imágenes RGB (pipeline `keypoint-detection`).
-- Ejecución en CPU Intel, iGPU Intel, NPU Intel AI Boost y GPU NVIDIA vía ONNX Runtime con los execution providers correspondientes.
-- Exportación a formatos ligeros (ONNX, OpenVINO IR, blob NPU) aptos para despliegue en el borde.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo generativo.
-- No dispone de modo thinking, visión general, audio ni otras capacidades fuera de la detección de keypoints.
+- Detección de keypoints de cuerpo completo (cuerpo, manos y rostro) sobre imágenes de entrada.
+- Inferencia en CPU, iGPU y NPU de Intel mediante OpenVINO, y en GPU NVIDIA mediante ONNX Runtime con CUDA EP.
+- Ejecución en NPU de Intel con blob precompilado, sin compilación en tiempo de carga (0,04 s de carga).
+- Compatibilidad con ONNX Runtime mediante el execution provider de OpenVINO y con el runtime nativo de OpenVINO.
+- No soporta tool calling, agentes, generación de texto ni capacidades multilingües: es un modelo puramente de visión.
+- No se documentan modos especiales (thinking, audio, etc.) en la información disponible.
 
 ## Casos de uso
 
-- Análisis de movimiento en tiempo real en portátiles con Intel Core Ultra: usando el blob NPU o el IR en la iGPU se obtienen latencias de 8,13 ms y 4,18 ms respectivamente, adecuadas para seguimiento a más de 100 FPS en bruto, siempre que se resuelva el problema de NaN del blob NPU (por ejemplo, recompilando el IR en la máquina destino).
-- Control por gestos y postura en aplicaciones de escritorio: los 133 keypoints cubren manos y rostro, lo que permite reconocer gestos finos y expresiones sin modelos adicionales, ejecutándose en CPU a 15,62 ms por inferencia.
-- Telemedicina y rehabilitación: seguimiento de la postura corporal y de la movilidad de manos en sesiones grabadas o en directo sobre hardware de consumo, con la ventaja de que el modelo corre localmente y no requiere enviar vídeo a la nube.
-- Deporte y biomecánica: análisis de la técnica (por ejemplo, carrera o levantamiento) extrayendo keypoints por fotograma y calculando ángulos articulares; la licencia Apache 2.0 permite integrarlo en productos comerciales.
-- Animación y captura de movimiento sin marcadores: generación de esqueletos para rigging a partir de vídeo monocámara, aprovechando la salida de 133 puntos que incluye manos y cara.
-- Sistemas de vigilancia y análisis de aforo: detección multi-persona con estimación de pose para análisis de ocupación o caídas, desplegable en equipos con GPU NVIDIA (7,17 ms en RTX 5080 Laptop con verificación PASS) o en CPU.
-- Prototipado en dispositivos móviles Windows on ARM: el mismo ONNX se perfila en NPU Snapdragon X2 Elite a 2,15 ms (QNN precompilado) y 3,04 ms (ONNX Runtime QNN EP), lo que abre la puerta a aplicaciones de pose en portátiles ARM.
+- Análisis de movimiento deportivo en tiempo real: el modelo puede estimar la pose whole-body por fotograma a 8,13 ms en la NPU de un Core Ultra 9 386H, lo que permite procesar vídeo a más de 100 fps en local sin GPU dedicada.
+- Control por gestos en aplicaciones de escritorio: la detección de keypoints de manos y rostro permite construir interfaces sin contacto; la latencia de 4,18 ms en iGPU Intel es adecuada para respuesta interactiva.
+- Telemetría de ergonomía en puestos de trabajo: procesamiento local de vídeo de cámara para estimar postura y detectar malas posiciones, con el modelo ejecutándose en la NPU del portátil y sin enviar imágenes a la nube.
+- Realidad aumentada y filtros en tiempo real: los keypoints de rostro y cuerpo permiten anclar elementos gráficos; la ejecución en iGPU a 4,18 ms deja margen para el resto del pipeline de renderizado.
+- Preprocesado para animación y captura de movimiento: extracción de esqueletos whole-body por fotograma como entrada a herramientas de retargeting o animación 3D.
+- Despliegue en dispositivos móviles y edge con Qualcomm: el mismo ONNX se ha perfilado en NPU Snapdragon X2 Elite (2,15 ms con QNN precompilado) y Galaxy S26 (2,19 ms), lo que lo hace apto para aplicaciones móviles de fitness o captura de pose.
+- Automatización de análisis de vídeo en servidores sin GPU: la ejecución en CPU a 15,62 ms por inferencia permite procesar lotes moderados en infraestructura estándar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión (mAP, PCK, OKS) en la información disponible. Sí se documentan latencias y verificaciones de salida del autor:
+Los datos disponibles son mediciones de latencia y verificaciones de salida del autor, no benchmarks de precisión (mAP, PCK, etc.) sobre datasets estándar. Se reproducen a continuación.
 
 | Procesador | Runtime | Fichero | Latencia (ms) | Carga (s) | Verificación de salida |
 |---|---|---|---|---|---|
-| Intel AI Boost NPU | OpenVINO 2026.4.1 | blob NPU (`import_model`) | 8,13 | 0,04 | FAIL: NaN en ambas salidas, coseno 0,0000, acierto argmax 0/133 |
-| Intel AI Boost NPU | ONNX Runtime 1.31.1 + OpenVINO EP 1.8.1 | `.onnx` | 8,67 | 3,15 | FAIL: NaN en ambas salidas, coseno 0,0000, acierto argmax 0/133 |
-| Intel Graphics (iGPU) | ONNX Runtime 1.31.1 + OpenVINO EP 1.8.1 | `.onnx` | 4,18 | 1,32 | FAIL: acierto argmax 131/133 |
-| RTX 5080 Laptop (95 W) | ONNX Runtime 1.31.1, CUDA EP | copia fp16 del `.onnx` | 6,18 | 1,21 | FAIL: acierto argmax 130/133 |
-| RTX 5080 Laptop (95 W) | ONNX Runtime 1.31.1, CUDA EP | `.onnx` | 7,17 | 1,24 | PASS (cos ≥ 0,9999) |
-| Core Ultra 9 386H CPU | ONNX Runtime 1.31.1, CPU EP | `.onnx` | 15,62 | 0,48 | referencia |
-| Snapdragon X2 Elite NPU | Qualcomm AI Hub, QNN ONNX precompilado | `.onnx` | 2,15 | 0,34 | no comparado |
-| Snapdragon X2 Elite NPU | Qualcomm AI Hub, ONNX Runtime QNN EP | `.onnx` | 3,04 (3 capas en CPU) | 2,30 | no comparado |
-| Galaxy S26 NPU | Qualcomm AI Hub, QNN ONNX precompilado | `.onnx` | 2,19 | 0,20 | no comparado |
+| Intel AI Boost NPU | OpenVINO 2026.4.1 | blob de NPU (import_model) | 8,13 | 0,04 | FAIL: NaN en ambas salidas, coseno 0,0000, coincidencia argmax 0/133 |
+| Intel AI Boost NPU | ONNX Runtime 1.31.1 + OpenVINO EP 1.8.1 | .onnx | 8,67 | 3,15 | FAIL: NaN en ambas salidas, coseno 0,0000, coincidencia argmax 0/133 |
+| Intel Graphics (iGPU) | ONNX Runtime 1.31.1 + OpenVINO EP 1.8.1 | .onnx | 4,18 | 1,32 | FAIL: coincidencia argmax 131/133 |
+| RTX 5080 Laptop (95 W) | ONNX Runtime 1.31.1, CUDA EP | copia fp16 del .onnx | 6,18 | 1,21 | FAIL: coincidencia argmax 130/133 |
+| RTX 5080 Laptop (95 W) | ONNX Runtime 1.31.1, CUDA EP | .onnx | 7,17 | 1,24 | PASS (coseno ≥ 0,9999) |
+| Core Ultra 9 386H CPU | ONNX Runtime 1.31.1, CPU EP | .onnx | 15,62 | 0,48 | Referencia |
+| Snapdragon X2 Elite NPU | Qualcomm AI Hub, QNN precompilado | .onnx compilado por AI Hub | 2,15 | 0,34 | No comparado |
+| Snapdragon X2 Elite NPU | Qualcomm AI Hub, ONNX Runtime QNN EP | .onnx | 3,04 (3 capas en CPU) | 2,30 | No comparado |
+| Galaxy S26 NPU | Qualcomm AI Hub, QNN precompilado | .onnx compilado por AI Hub | 2,19 | 0,20 | No comparado |
 
-Metodología: MSI Stealth 16 AI+ (Core Ultra 9 386H, RTX 5080 Laptop a 95 W, Windows 11 build 26200.9711, alimentación de red), cada fila en un proceso independiente con 5 ejecuciones de calentamiento y mediana de 30 ejecuciones cronometradas (2 + 10 si la primera tarda más de 3 s), entrada y salida en numpy, ajustes por defecto. La verificación compara contra la salida de referencia en CPU con ONNX Runtime CPU EP: PASS exige coseno ≥ 0,99, ausencia de NaN/Inf y acierto argmax ≥ 0,99 en las puntuaciones de clase.
+El ONNX frente al TFLite original (intérprete LiteRT en CPU) da PASS con coseno ≥ 0,9999 en todas las salidas. No se han publicado resultados de benchmarks de precisión (mAP, PCK) en la información disponible.
+
+## Requisitos de hardware
+
+- VRAM estimada: el ONNX ocupa unos 132 MB y el IR de OpenVINO unos 131 MB en fp32; el blob de NPU ocupa 68 MB. La huella de memoria es pequeña y cabe holgadamente en cualquier acelerador moderno.
+- GPU recomendadas: RTX 5080 Laptop (medido a 7,17 ms); cualquier GPU NVIDIA con soporte de CUDA EP de ONNX Runtime debería funcionar, aunque no se aportan mediciones de otras GPU.
+- Consumer GPU: sí, cabe en cualquier GPU de consumo actual por tamaño; la latencia medida en una RTX 5080 Laptop es de 7,17 ms con el ONNX fp32.
+- Aceleradores Intel: NPU AI Boost (8,13 ms con blob precompilado) e iGPU Intel (4,18 ms), ambas medidas en un Core Ultra 9 386H.
+- CPU: 15,62 ms por inferencia en el Core Ultra 9 386H con ONNX Runtime CPU EP.
+- Opciones de despliegue: OpenVINO (runtime nativo, versión 2026.4.1), ONNX Runtime 1.31.1 con OpenVINO EP 1.8.1 o CUDA EP, y Qualcomm AI Hub con QNN EP para Snapdragon.
+- Advertencia de compatibilidad: el blob de NPU solo es válido para el driver 32.0.100.4841 y OpenVINO 2026.4.1; en otras versiones hay que compilar el IR.
+- Throughput estimado: a partir de las latencias, aproximadamente 123 inferencias/s en NPU Intel (8,13 ms), 239/s en iGPU Intel (4,18 ms) y 64/s en CPU (15,62 ms), sin solapamiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Keypoints | Formatos | Licencia | Notas |
-|---|---|---|---|---|---|
-| RTMW-m-WholeBody-OpenVINO | RTMW-m whole-body | 133 | ONNX, IR, blob NPU | Apache 2.0 | Conversión para Intel; blob NPU falla verificación en la configuración probada |
-| RTMW-m-WholeBody-LiteRT (litert-community) | RTMW-m whole-body | 133 | LiteRT (.tflite) | no disponible en la información | Modelo base del que deriva esta conversión |
-| RTMW-m-WholeBody-ExecuTorch (mlboydaisuke) | RTMW-m whole-body | 133 | ExecuTorch | no disponible en la información | Otra conversión del mismo autor para el runtime de PyTorch |
-| RTMPose / ViTPose (vía rtmlib) | Pose estimation | variable (cuerpo, mano, rostro) | ONNX y otros | no disponible en la información | Librería ligera que soporta múltiples backends (onnxruntime, openvino, tensorrt) |
+No se dispone de información sobre otros modelos comparables en la documentación proporcionada (parámetros, contexto, precisión o licencia de alternativas como RTMPose, MediaPipe Pose o BlazePose). Los datos de esta ficha solo permiten comparar el mismo modelo entre backends, no frente a otros detectores de pose.
 
-No se dispone de datos de precisión comparada entre estos modelos en la información proporcionada.
+| Modelo | Parámetros | Contexto | Precisión publicada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| RTMW-m-WholeBody-OpenVINO | No disponible | No aplica | No disponible | Apache 2.0 | Hugging Face |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El blob NPU precompilado produce NaN en ambas salidas y falla la verificación de coseno y argmax (0/133) en la configuración medida; no debe usarse en producción sin recompilar el IR en la máquina destino y verificar la salida.
-- La ruta ONNX sobre iGPU Intel y sobre GPU CUDA con copia fp16 no alcanza la verificación estricta (131/133 y 130/133 de acierto argmax), lo que sugiere pequeñas divergencias numéricas por precisión reducida.
-- El blob NPU está compilado para OpenVINO 2026.4.1 y el driver Intel NPU 32.0.100.4841; otras versiones pueden rechazar el `import_model`, obligando a recompilar.
-- No se han publicado métricas de precisión (mAP, OKS) en la información disponible, por lo que no es posible evaluar la calidad del modelo frente a alternativas.
-- No se documentan sesgos del modelo; al ser un estimador de pose, puede fallar en oclusiones, poses extremas, personas de tamaño reducido o condiciones de iluminación adversas, aunque estos extremos no se cuantifican en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base LiteRT y del RTMW original antes de redistribuir.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo día (2026-11-07): es un artefacto reciente y sin validación comunitaria.
+- El blob de NPU falla la verificación de salida en las mediciones del autor: produce NaN en ambas salidas y coincidencia argmax de 0/133 frente a la referencia en CPU. No debe usarse en producción sin validar la salida en el hardware y driver concretos.
+- La ejecución en NPU mediante ONNX Runtime con OpenVINO EP también falla la verificación con NaN, con el mismo patrón.
+- La iGPU Intel y la RTX 5080 con la copia fp16 del ONNX presentan discrepancias menores (131/133 y 130/133 de coincidencia argmax respectivamente); solo el ONNX fp32 en CUDA EP pasa la verificación con coseno ≥ 0,9999.
+- El blob precompilado está atado a OpenVINO 2026.4.1 y al driver NPU 32.0.100.4841; en otro entorno hay que recompilar el IR.
+- No se han publicado métricas de precisión del modelo (mAP, PCK) en la información disponible, por lo que no es posible evaluar su calidad de detección a partir de esta ficha.
+- No se documentan sesgos, composición del dataset de entrenamiento ni limitaciones idiomáticas o demográficas del modelo original.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base (litert-community/RTMW-m-WholeBody-LiteRT) y de los componentes de terceros.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un artefacto reciente y poco validado por la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mlboydaisuke/RTMW-m-WholeBody-OpenVINO
-- Modelo base LiteRT: https://huggingface.co/litert-community/RTMW-m-WholeBody-LiteRT
-- Repositorio de scripts y mediciones (windows-zoo): https://github.com/john-rocky/windows-zoo
-- Conversión ExecuTorch del mismo autor: https://huggingface.co/mlboydaisuke/RTMW-m-WholeBody-ExecuTorch
-- Librería rtmlib (PyPI): https://pypi.org/project/rtmlib/
+- Repositorio Hugging Face: https://huggingface.co/mlboydaisuke/RTMW-m-WholeBody-OpenVINO
+- Modelo base: https://huggingface.co/litert-community/RTMW-m-WholeBody-LiteRT
+- Repositorio de scripts y mediciones: https://github.com/john-rocky/windows-zoo

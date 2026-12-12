@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "happinessss/so101-pick-place-dp",
+  "slug": "happinessss-so101-pick-place-dp",
+  "author": "happinessss",
+  "url": "https://huggingface.co/happinessss/so101-pick-place-dp",
+  "created_at": "2026-12-12T16:12:03.000Z",
+  "updated_at": "2026-12-12T16:34:58.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "robotics",
+  "library": "lerobot",
+  "languages": [],
+  "tags": [
+    "lerobot",
+    "safetensors",
+    "robotics",
+    "so101",
+    "diffusion-policy",
+    "imitation-learning",
+    "dataset:happinessss/so101-pick-place",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 277820098,
+  "parameters_human": "277.8M",
+  "storage_bytes": 1111321008,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Search & Replace with carriage return? - Notepad++ Community",
+      "url": "https://community.notepad-plus-plus.org/topic/15553/search-replace-with-carriage-return",
+      "snippet": "Apr 4, 2018 · Then, Open your file in Notepad++ Open the Replace dialog ( Ctrl + H ) Type in the regex (?-s)\".\" , in the Find what: …Read more"
+    }
+  ]
+}

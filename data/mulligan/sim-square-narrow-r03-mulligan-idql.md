@@ -2,100 +2,87 @@
 
 ## Resumen
 
-El modelo `mulligan/sim-square-narrow-r03-mulligan-idql` es un agente de aprendizaje por refuerzo offline para control robótico, concretamente una política entrenada para la tarea de manipulacion simulada `sim-square-narrow`. Lo publica la organizacion `mulligan` dentro de su campana de investigacion sobre agentes auto-mejorables, y corresponde a la ronda R3 del brazo denominado `mulligan`, con celda de campana `sq_d0_r3_ours_grid_cell_bonus_b1p0_freecf_human_only`. El repositorio contiene cinco checkpoints, uno por semilla (1 a 5), en el paso de entrenamiento 150001.
+`sim-square-narrow-r03-mulligan-idql` es un agente de control robotico basado en aprendizaje por imitacion offline, publicado por el autor `mulligan` dentro del proyecto Mulligan. No es un modelo de lenguaje: es una politica de actuacion (policy) entrenada para resolver la tarea de simulacion `sim-square-narrow`, presumiblemente una variante estrecha de una tarea de insercion o manipulacion cuadrada en un entorno simulado. El modelo combina un actor de difusion con un critico escalar IQL (Implicit Q-Learning), la formulacion conocida como IDQL (Implicit Diffusion Q-Learning).
 
-Tecnicamente se trata de un agente IDQL (Implicit Q-Learning with Diffusion Policies) basado en estado: un actor de difusion que genera acciones y un critico IQL escalar. No es un modelo de lenguaje ni un modelo multimodal: consume observaciones de estado (sin camaras) y produce acciones de control. Los pesos se distribuyen como un checkpoint PyTorch (`policy.pt`) acompanado de ficheros `stats.json` con los normalizadores, con un tamano de repositorio de 1,4 GB.
+El artefacto publicado contiene cinco checkpoints independientes, uno por semilla (seed-1 a seed-5), todos detenidos en el paso de entrenamiento 150001. Cada checkpoint incluye `policy.pt` (pesos en formato PyTorch pickle) y `stats.json` (normalizadores de observaciones y acciones). El repositorio ocupa 1,4 GB, coherente con cinco copias de una red de difusion de tamano moderado para control continuo.
 
-Su relevancia es de investigacion: permite reproducir y auditar una politica de manipulacion con evaluacion publicada sobre una rejilla de estados iniciales reservada, con tasas de exito de entre el 94,54 % y el 96,38 % segun semilla. Los artefactos son copias byte a byte de los artefactos de Weights & Biases, verificadas por MD5 contra el manifiesto y con SHA-256 registrado en `release.json`.
+Su relevancia es acotada pero clara: sirve como referencia reproducible de un agente IDQL entrenado con un pipeline de recogida de datos por fases (teleoperacion, DAgger y rollouts de politica), con evaluacion en rejilla de estados iniciales retenidos y resultados publicados por semilla. La licencia MIT facilita su reutilizacion y verificacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | IDQL: actor de difusion (diffusion policy) con critico IQL escalar; agente de RL offline basado en estado |
+| Arquitectura | IDQL: actor de difusion (diffusion policy) con critico escalar IQL |
 | Parametros totales | no disponible |
-| Parametros activos | no aplicable (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; la politica consume observaciones de estado del entorno) |
-| Tipos de cuantizacion | no disponible (no se publican versiones cuantizadas) |
-| Idiomas soportados | no disponible (no procesa lenguaje natural) |
-| Licencia | mit |
-| Formato de pesos | PyTorch (`policy.pt`, pickle de PyTorch) mas `stats.json` con normalizadores |
-
-Datos adicionales del repositorio: tarea `sim-square-narrow`, ronda de modelo R3, brazo `mulligan`, paso de entrenamiento 150001, semillas 1 a 5 (una carpeta por semilla), tamano del repo 1,4 GB, pipeline declarado `robotics`, 0 descargas y 0 likes en el momento de la consulta.
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; el horizonte lo fija el entorno de control) |
+| Tipos de cuantizacion | no disponible (checkpoint PyTorch en coma flotante; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no aplica (agente de control robotico; sin capacidades linguisticas) |
+| Licencia | MIT |
+| Formato de pesos | PyTorch pickle (`.pt`) mas `stats.json` con normalizadores |
 
 ## Arquitectura y entrenamiento
 
-El agente sigue el esquema IDQL (Implicit Q-Learning with Diffusion Policies): la politica se representa mediante un modelo de difusion que genera acciones a partir de observaciones de estado mediante un proceso de denoising, mientras que la funcion de valor se aprende con un critico IQL escalar. En esta publicacion el agente es estrictamente basado en estado, es decir, las observaciones no incluyen imagenes ni grabaciones de camara. El entrenamiento se realizo con el codigo de investigacion de Mulligan en los commits Git indicados en la model card, y los checkpoints corresponden al paso 150001 en las cinco semillas.
+La arquitectura sigue el esquema IDQL: un actor generativo de difusion que modela la distribucion de acciones condicionada al estado, acoplado a un critico Q escalar entrenado con IQL. IQL evita consultar acciones fuera de la distribucion del dataset mediante regresion cuantilica sobre el valor, lo que permite extraer una politica mejor que la de comportamiento sin necesidad de interaccion online. En inferencia, el actor de difusion genera muestras de accion y el critico selecciona entre ellas (muestreo por critico), un patron habitual en IDQL.
 
-Los datos de entrenamiento proceden de un pipeline iterativo de varias rondas: una demostracion inicial de teleoperacion (`sim-square-narrow-c00-teleop-sobol`) y sucesivas rondas de agregacion de datos con DAgger y rollouts de politica (`c01`, `c02`, `c03`, tanto variantes `dagger-mulligan` como `mulligan-policy-rollouts`, mas `sobol-policy-rollouts` en la ronda c01). No se especifica en la informacion disponible el numero total de transiciones, la composicion exacta del dataset ni si se aplicaron tecnicas tipo RLHF o DPO, que por otra parte no son habituales en RL offline para control. Tampoco se documentan innovaciones adicionales como decodificacion especulativa o atencion lineal, que no aplican a este tipo de politica.
-
-Cada checkpoint proviene de un artefacto de Weights & Biases distinto, con su propio run y commit; los ficheros publicados son copias identicas en bytes y se advierte de que los `.pt` son pickles de PyTorch que solo deben cargarse en entornos de confianza.
+El entrenamiento usa datos en varias fases: teleoperacion con SOBOL (`c00-teleop-sobol`), datos DAgger generados por el agente en rondas c01, c02 y c03, y rollouts de politica de las mismas rondas. La celda de campana es `square_narrow_r3_mulligan_with_cf_human_only`, lo que sugiere correcciones humanas en el bucle. Se entrenaron cinco semillas hasta el paso 150001. No se documentan en la informacion disponible el numero total de transiciones, la composicion exacta del dataset ni detalles de aumentacion.
 
 ## Capacidades
 
-- Generacion de acciones de control para manipulacion robotica en simulacion sobre la tarea `sim-square-narrow`.
-- Politica basada en estado: consume observaciones de estado del entorno, sin entrada visual.
-- Aprendizaje por refuerzo offline con actor de difusion, lo que permite modelar distribuciones de acciones multimodales.
-- Evaluacion sobre una rejilla reservada de estados iniciales (held-out initial-state grid) con resultados por rollout publicados.
-- Cinco semillas independientes, lo que permite estudiar varianza entre inicializaciones y hacer ensembles o comparaciones de robustez.
-- Integracion en pipelines de investigacion en RL offline y en bucles de DAgger para recoleccion iterativa de datos.
-- Soporte de tool calling / function calling: no aplicable.
-- Soporte de agentes y razonamiento multi-paso en lenguaje: no aplicable.
-- Capacidades multilingues: no aplicable.
-- Capacidades especiales (modo thinking, vision, audio, etc.): no disponible; no se declaran.
+- Control continuo de un manipulador en simulacion para la tarea `sim-square-narrow`.
+- Politica estado-accion (state-based): consume observaciones del estado del simulador, no imagenes.
+- Extraccion de politica offline mejorada respecto a la de comportamiento gracias al critico IQL.
+- Multiples semillas entrenadas, lo que permite analizar varianza entre ejecuciones.
+- Evaluacion reproducible sobre una rejilla de estados iniciales retenidos.
+- No soporta tool calling, agentes multi-paso, razonamiento textual ni capacidades multilingues.
+- No dispone de modo de razonamiento explicito ni de vision.
 
 ## Casos de uso
 
-- Investigacion en RL offline: usar el checkpoint como politica de referencia IDQL para comparar variantes de actor de difusion frente a criticos IQL, partiendo de una tasa de exito publicada de entorno al 95,68 % de media en la rejilla de evaluacion.
-- Generacion de datos sinteticos para entrenamiento: desplegar la politica en el simulador para producir rollouts etiquetados (exito o fallo) que alimenten la siguiente ronda de DAgger, replicando el esquema c01-c03 del propio proyecto.
-- Evaluacion comparativa de semillas: entrenar o evaluar variantes y usar las cinco semillas publicadas como linea base para medir varianza; el rango observado va de 7563/8000 a 7710/8000 exitos.
-- Destilacion a politicas mas ligeras: al ser una politica basada en estado de un dominio acotado, sirve como profesor para destilar un controlador de inferencia mas barata en simulacion.
-- Analisis de fallos y minado de casos limite: los 8000 rollouts de evaluacion por semilla y sus resultados por rollout permiten estudiar los modos de fallo sistematicos de la tarea `sim-square-narrow`.
-- Reproducibilidad de publicaciones: los checkpoints son copias verificadas por MD5 y SHA-256 de artefactos de W&B, de modo que un tercero puede auditar resultados sin depender del estado del run original.
-- Pruebas de transferencia sim-a-real: la politica puede servir de punto de partida para experimentos de adaptacion al robot real, siempre que se conozca el espacio de acciones y observaciones del entorno simulado, datos que no se detallan en la informacion disponible.
-- Integracion en bancos de pruebas de robotica: dado su tamano de repositorio (1,4 GB para cinco semillas) y su licencia MIT, es viable incluirlo en suites de evaluacion internas de agentes de manipulacion.
+- Referencia de linea base en investigacion offline RL: usar los cinco checkpoints como baseline IDQL para comparar nuevos algoritmos en la misma tarea y rejilla de evaluacion.
+- Reproduccion de experimentos: los run-configs del repositorio de codigo de Mulligan permiten reentrenar cada checkpoint y verificar la reproducibilidad de los resultados publicados.
+- Estudio de varianza entre semillas: los cinco checkpoints con tasas de exito entre 94,5 % y 96,4 % permiten analizar la estabilidad del entrenamiento.
+- Analisis de datos DAgger: los datasets de rollouts y DAgger vinculados permiten estudiar como la composicion del dataset afecta al rendimiento final.
+- Punto de partida para ajuste fino: al ser un checkpoint MIT en PyTorch, puede inicializar politicas para tareas de insercion similares con menos datos.
+- Docencia y divulgacion: ejemplo didactico completo de un pipeline de aprendizaje por imitacion con evaluacion cuantitativa y datos publicos.
+- Despliegue en simulacion para pruebas de integracion: cargar `policy.pt` y `stats.json` en un bucle de control simulado para validar infraestructura de evaluacion.
 
 ## Benchmarks y rendimiento
 
-La model card publica evaluaciones sobre una rejilla reservada de estados iniciales, con resultados por rollout en el dataset `sim-square-narrow-r00-r03-eval`. Los datos disponibles son:
+Resultados de evaluacion publicados en la model card (rejilla de estados iniciales retenidos, 8000 rollouts por semilla):
 
-| Semilla | Dataset de evaluacion | N declarado | Exitos | Tasa de exito |
-|---|---|---|---|---|
-| seed-1 | sim-square-narrow-r00-r03-eval | 1 | 7563/8000 | 94,54 % |
-| seed-2 | sim-square-narrow-r00-r03-eval | 1 | 7710/8000 | 96,38 % |
-| seed-3 | sim-square-narrow-r00-r03-eval | 1 | 7668/8000 | 95,85 % |
-| seed-4 | sim-square-narrow-r00-r03-eval | 1 | 7648/8000 | 95,60 % |
-| seed-5 | sim-square-narrow-r00-r03-eval | 1 | 7684/8000 | 96,05 % |
-| Media (calculada) | sim-square-narrow-r00-r03-eval | 5 | 38273/40000 | 95,68 % |
+| Semilla | Exitos / total | Tasa de exito |
+|---|---|---|
+| seed-1 | 7563 / 8000 | 94,54 % |
+| seed-2 | 7710 / 8000 | 96,38 % |
+| seed-3 | 7668 / 8000 | 95,85 % |
+| seed-4 | 7648 / 8000 | 95,60 % |
+| seed-5 | 7684 / 8000 | 96,05 % |
 
-No se han publicado en la informacion disponible resultados de benchmarks comparativos con otros modelos (MMLU, HumanEval, GSM8K u otros), ni metricas adicionales de retorno, eficiencia de muestra o robustez. El campo N aparece con valor 1 en cada fila tal como lo reporta el autor; no se explica su significado en la informacion disponible.
+No se han publicado comparaciones con otros algoritmos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible. No se publican requisitos de memoria ni tamano de los tensores del checkpoint `policy.pt`.
-- GPU recomendadas: no disponible. Al tratarse de una politica basada en estado para una tarea simulada, no se documenta ninguna GPU concreta.
-- Encaje en GPU de consumo: no disponible. No hay datos publicados que permitan confirmarlo, aunque el tamano total del repositorio (1,4 GB para cinco semillas, incluidos normalizadores) es reducido en comparacion con modelos generativos.
-- Opciones de despliegue: no disponible. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que en cualquier caso no aplican a una politica de control; el artefacto se carga como checkpoint de PyTorch con los normalizadores de `stats.json`.
-- Latencia y throughput: no disponible. No se publican mediciones de frecuencia de inferencia ni de coste por paso de control.
-- Requisito de entorno: el simulador de la tarea `sim-square-narrow` y el codigo de investigacion de Mulligan en los commits indicados (por ejemplo `374f4f444036`, `66ea7b42a716`, `29155d0f0dcb`, `46b2b3a22e0a`) para reproducir entrenamiento y evaluacion.
+- VRAM estimada para inferencia: no disponible con precision; el repositorio completo ocupa 1,4 GB para cinco checkpoints, por lo que un solo checkpoint es del orden de cientos de MB y cabe en cualquier GPU consumer con al menos 4-8 GB de VRAM.
+- GPU recomendadas: cualquier GPU con soporte CUDA, incluida una RTX 3060 o superior; para entrenamiento se recomienda una GPU de datacenter (A100, H100) por el coste del actor de difusion.
+- Cabe en GPU consumer: si, con margen amplio.
+- Opciones de despliegue: carga directa con PyTorch (`torch.load` sobre `policy.pt`, aplicando `stats.json` para normalizar); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles. El muestreo del actor de difusion anade coste por paso de control frente a politicas deterministas.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye otros checkpoints de la misma tarea con resultados publicados, ni especificaciones de modelos comparables (parametros, contexto, licencia y disponibilidad) que permitan una comparacion rigurosa. Como referencia metodologica externa existe la implementacion de IDQL en el repositorio `philippe-eecs/IDQL`, pero no se aportan metricas comparables entre ambas.
+No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia conceptual, la familia IDQL se situa frente a IQL puro (politica determinista, menor coste de inferencia) y frente a diffusion policy sin critico (imitacion pura, sin extraccion de politica). No se aportan cifras de estos metodos sobre `sim-square-narrow`.
 
 ## Limitaciones y advertencias
 
-- Ambito restringido: la politica esta entrenada especificamente para la tarea `sim-square-narrow`; no se declara capacidad de generalizacion a otras tareas, objetos o entornos.
-- Entrada solo de estado: no procesa imagenes ni otro tipo de observacion sensorial, lo que limita su aplicacion directa a montajes con vision.
-- Brecha simulacion-realidad: los resultados publicados son de simulacion; no hay evidencia en la informacion disponible de transferencia a un robot fisico.
-- Riesgo de alucinacion: no aplicable en el sentido de modelos de lenguaje, pero si existe riesgo de acciones no validas o inseguras fuera de la distribucion de estados de entrenamiento.
-- Idiomas: no aplicable; el modelo no procesa lenguaje natural.
-- Limitaciones de contexto: no disponible; depende de la definicion de observacion del entorno, que no se detalla.
-- Licencia: MIT, permisiva e incluye uso comercial, pero se heredan las condiciones de los datasets de entrenamiento, cuyos terminos no se detallan en la informacion disponible.
-- Seguridad de carga: los ficheros `.pt` son pickles de PyTorch; deben cargarse unicamente en entornos de confianza, tal como advierte el propio autor.
-- Trazabilidad: la varianza entre semillas es apreciable (de 7563 a 7710 exitos sobre 8000), por lo que conviene reportar la semilla utilizada en cualquier comparacion.
-- Adopcion: el repositorio registra 0 descargas y 0 likes, de modo que no hay evidencia de uso o validacion por parte de terceros.
-- Fecha de publicacion: los metadatos indican creacion y actualizacion en septiembre de 2026; conviene verificar la vigencia del codigo de investigacion asociado.
+- Especifico de la tarea `sim-square-narrow`: no es transferible sin ajuste a otras tareas ni a un robot real.
+- Politica basada en estado: no procesa observaciones visuales, lo que limita su uso en entornos con percepcion.
+- Riesgo de sobreajuste a la distribucion de estados iniciales de la rejilla de evaluacion; el rendimiento fuera de ella no esta documentado.
+- Sesgos conocidos: no disponibles; al entrenarse con datos de teleoperacion y DAgger, hereda las limitaciones de las demostraciones humanas.
+- Riesgo de alucinacion: no aplica en el sentido linguistico, pero el actor de difusion puede generar acciones fuera de distribucion en estados no vistos.
+- Los archivos `.pt` son pickles de PyTorch: cargarlos solo en entornos de confianza, como advierte el propio autor.
+- Licencia MIT: permite uso comercial y modificacion, con la obligacion habitual de conservar el aviso de copyright.
+- No hay resultados publicados fuera de la rejilla de evaluacion ni en hardware real.
 
 ## Enlaces
 
@@ -104,13 +91,10 @@ No disponible. La informacion proporcionada no incluye otros checkpoints de la m
 - Policy Arena (evaluaciones): https://arena.mulligan.page
 - Organizacion en Hugging Face: https://huggingface.co/mulligan
 - Dataset de evaluacion: https://huggingface.co/datasets/mulligan/sim-square-narrow-r00-r03-eval
-- Dataset c00 teleoperacion: https://huggingface.co/datasets/mulligan/sim-square-narrow-c00-teleop-sobol
-- Dataset c01 DAgger: https://huggingface.co/datasets/mulligan/sim-square-narrow-c01-dagger-mulligan
-- Dataset c01 rollouts de politica: https://huggingface.co/datasets/mulligan/sim-square-narrow-c01-sobol-policy-rollouts
-- Dataset c02 DAgger: https://huggingface.co/datasets/mulligan/sim-square-narrow-c02-dagger-mulligan
-- Dataset c02 rollouts de politica: https://huggingface.co/datasets/mulligan/sim-square-narrow-c02-mulligan-policy-rollouts
-- Dataset c03 DAgger: https://huggingface.co/datasets/mulligan/sim-square-narrow-c03-dagger-mulligan
-- Dataset c03 rollouts de politica: https://huggingface.co/datasets/mulligan/sim-square-narrow-c03-mulligan-policy-rollouts
-- Dataset c03 DAgger mixto (encontrado en busqueda web): https://huggingface.co/datasets/mulligan/sim-square-narrow-c03-dagger-mixed
-- Referencia sobre la implementacion de IDQL (diffusion models): https://deepwiki.com/philippe-eecs/IDQL/3.1-diffusion-models
-- Ficha externa del dataset c03 rollouts: https://claru.ai/datasets/mulligan-sim-square-narrow-c03-mulligan-policy-rollouts
+- Dataset de teleoperacion: https://huggingface.co/datasets/mulligan/sim-square-narrow-c00-teleop-sobol
+- Dataset DAgger c01: https://huggingface.co/datasets/mulligan/sim-square-narrow-c01-dagger-mulligan
+- Dataset de rollouts c01: https://huggingface.co/datasets/mulligan/sim-square-narrow-c01-sobol-policy-rollouts
+- Dataset DAgger c02: https://huggingface.co/datasets/mulligan/sim-square-narrow-c02-dagger-mulligan
+- Dataset de rollouts c02: https://huggingface.co/datasets/mulligan/sim-square-narrow-c02-mulligan-policy-rollouts
+- Dataset DAgger c03: https://huggingface.co/datasets/mulligan/sim-square-narrow-c03-dagger-mulligan
+- Dataset de rollouts c03: https://huggingface.co/datasets/mulligan/sim-square-narrow-c03-mulligan-policy-rollouts

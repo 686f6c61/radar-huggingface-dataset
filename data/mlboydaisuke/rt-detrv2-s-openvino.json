@@ -42,16 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "RT-DETR/rtdetrv2_pytorch at main · lyuwenyu/RT-DETR · GitHub",
-      "url": "https://github.com/lyuwenyu/RT-DETR/tree/main/rtdetrv2_pytorch",
-      "snippet": "[CVPR 2024] Official RT-DETR (RTDETR paddle pytorch), Real-Time DEtection TRansformer, DETRs Beat YOLOs on Real-time Object Detection. 🔥 🔥 🔥 - lyuwenyu/RT-DETR"
-    },
-    {
-      "title": "raw.githubusercontent.com",
-      "url": "https://raw.githubusercontent.com/lyuwenyu/RT-DETR/main/README.md",
-      "snippet": "By harnessing the rapidly evolving capabilities of Vision Foundation Models (VFMs), we boost lightweight detectors and, without incurring any extra inference latency, significantly improve the performance of the full-size model. - \\ [2024.11.28\\] Add torch tool for parameters and flops statistics. see [run_profile.py] (./rtdetrv2_pytorch/tools ..."
-    }
-  ]
+  "sources": []
 }

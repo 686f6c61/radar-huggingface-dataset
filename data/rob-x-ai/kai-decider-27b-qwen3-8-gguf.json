@@ -5,7 +5,7 @@
   "author": "rob-x-ai",
   "url": "https://huggingface.co/rob-x-ai/kai-decider-27b-qwen3.8-GGUF",
   "created_at": "2026-12-07T20:17:36.000Z",
-  "updated_at": "2026-12-08T14:02:43.000Z",
+  "updated_at": "2026-12-12T10:26:25.000Z",
   "license": "muse-spark-open",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -29,7 +29,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 183,
+  "downloads_30d": 221,
   "trending_score": 0,
   "parameters": 26895998464,
   "parameters_human": "26.90B",

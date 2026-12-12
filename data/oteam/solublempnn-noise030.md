@@ -2,96 +2,99 @@
 
 ## Resumen
 
-SolubleMPNN-noise030 es una implementación no oficial del modelo ProteinMPNN, especializada en el diseño de secuencias de proteínas solubles condicionado a una estructura tridimensional fija (inverse folding). Lo desarrolla el equipo OFoldX (OTeam-AI4S) y se distribuye a través de Hugging Face bajo el identificador `oteam/solublempnn-noise030`. El modelo original procede del trabajo de Justas Dauparas et al. publicado en Science, y esta variante concreta se entrena con un nivel de ruido de coordenadas de 0,30 Å para aumentar la robustez frente a imprecisiones en el backbone de entrada.
+SolubleMPNN-noise030 es una implementación no oficial del modelo ProteinMPNN, desarrollada por el equipo OFoldX (OTeam) para el diseño inverso de secuencias de proteínas sobre un esqueleto fijo (fixed-backbone inverse folding). El modelo original procede del laboratorio de David Baker y se publicó en Science en 2022; esta variante concreta añade ruido de coordenadas de 0,30 Å durante el entrenamiento y está especializada en proteínas solubles. Con 1.673.592 parámetros reales (1,674 M), es un modelo extremadamente compacto que prioriza la eficiencia frente al escalado masivo.
 
-La arquitectura es una red neuronal de paso de mensajes (message-passing neural network) autorregresiva de 1.673.592 parámetros totales, con un tamaño oculto de 128, tres bloques de encoder y tres de decoder, y un grafo de vecinos espaciales de 48 residuos por nodo. Representa cada residuo como un nodo en un grafo de vecinos más cercanos espaciales, codifica la geometría del backbone mediante bloques de message-passing y decodifica las identidades de los aminoácidos en un orden causal muestreado.
+La arquitectura es una red neuronal de paso de mensajes (message-passing neural network) autoregresiva que representa cada residuo como un nodo de un grafo espacial de vecinos más cercanos, codifica la geometría del esqueleto con bloques encoder y decodifica las identidades de los aminoácidos en un orden causal muestreado. Esta variante "noise030" incorpora ruido de 0,30 Å en las coordenadas de entrenamiento, lo que la hace más robusta frente a imprecisiones estructurales típicas de modelos predictivos como AlphaFold.
 
-Su relevancia radica en que permite el diseño computacional de proteínas solubles con control fino sobre posiciones fijas, identidades ligadas, restricciones de aminoácidos específicas por posición y perfiles de secuencia, lo que lo convierte en una herramienta útil en pipelines de diseño de proteínas y en la evaluación de secuencias candidatas mediante scoring de verosimilitud negativa por residuo.
+El modelo es relevante para flujos de diseño computacional de proteínas donde se parte de una estructura backbone (experimental o predicha) y se necesita generar secuencias compatibles. Su tamaño reducido permite ejecutarlo en CPU o GPU de gama baja, y su licencia AGPL-3.0 impone condiciones estrictas para uso comercial. La librería `ofoldx` es el único runtime soportado oficialmente según la model card.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de paso de mensajes (message-passing neural network) autorregresiva sobre grafo de vecinos espaciales |
-| Parámetros totales | 1.673.592 (1,674 M) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (depende del número de residuos del backbone; vecinos por nodo: 48) |
-| Tipos de cuantización | No disponible |
+| Arquitectura | Red neuronal de paso de mensajes (message-passing) autoregresiva sobre grafo k-NN de residuos |
+| Parametros totales | 1.673.592 (1,674 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (la longitud la determina el número de residuos de la estructura de entrada) |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No aplica (modelo biológico, no lingüístico) |
 | Licencia | AGPL-3.0 |
 | Formato de pesos | safetensors |
+| Backbone atoms | N, CA, C, O |
+| Hidden size | 128 |
+| Encoder blocks | 3 |
+| Decoder blocks | 3 |
+| Vecinos (k-NN) | 48 |
+| Ruido de entrenamiento | 0,30 Å |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura ProteinMPNN: un encoder de message-passing sobre un grafo k-NN espacial (k=48) que procesa la geometría del backbone (átomos N, CA, C, O), seguido de un decoder autorregresivo que genera la secuencia de aminoácidos en un orden causal muestreado. Cuenta con un tamaño oculto de 128 y tres bloques tanto en encoder como en decoder. La variante "soluble" se entrena específicamente sobre proteínas solubles, a diferencia de la variante de backbone completo.
+El modelo sigue la arquitectura ProteinMPNN original: un encoder de paso de mensajes sobre un grafo k-NN (k=48) que captura la geometría local del esqueleto proteico, seguido de un decoder autoregresivo que genera la secuencia en un orden causal muestreado. Tanto encoder como decoder tienen 3 bloques cada uno con un tamaño oculto de 128. La variante soluble está entrenada específicamente sobre proteínas solubles, y la variante noise030 introduce ruido gaussiano de 0,30 Å en las coordenadas durante el entrenamiento para aumentar la tolerancia a estructuras imprecisas.
 
-El entrenamiento se basa en la recuperación autorregresiva de identidades de aminoácidos a partir de la geometría del backbone, con perturbaciones de coordenadas para aumentar la robustez. Esta variante concreta emplea un ruido de entrenamiento de 0,30 Å, el nivel más alto de la familia, lo que la hace más tolerante a imprecisiones estructurales en la entrada. Los datos de entrenamiento del ejemplo oficial proceden de ensamblados biológicos del PDB de 2 de agosto de 2021, con cadenas proteicas agrupadas al 30 % de identidad de secuencia. No se especifica en la información disponible el número exacto de tokens ni la composición detallada del dataset para esta variante.
+La model card no detalla el número exacto de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables en este dominio). El modelo soporta posiciones fijas, identidades ligadas, restricciones de aminoácidos por posición y perfiles de secuencia durante la generación. La innovación principal respecto al ProteinMPNN estándar es precisamente el barrido de niveles de ruido (0,02, 0,10, 0,20 y 0,30 Å), que permite seleccionar el checkpoint más adecuado según la calidad esperada de la estructura de entrada.
 
 ## Capacidades
 
-- Diseño de secuencias de proteínas condicionado a un backbone fijo (inverse folding).
-- Generación autorregresiva con orden causal muestreado.
-- Soporte de posiciones fijas durante el diseño.
-- Soporte de identidades ligadas (tied identities).
-- Restricciones de aminoácidos específicas por posición.
-- Uso de perfiles de secuencia como condicionamiento.
-- Scoring de secuencias: cálculo de verosimilitud negativa (NLL) global y por residuo en nats por residuo.
-- Integración con pipeline de diseño y empaquetado de cadenas laterales (MPNN Packer) para generar coordenadas de side-chain tras el diseño.
-- Ejecución por etapas mediante `prepare`, `forward` y `postprocess`.
+- Diseño inverso de secuencias de proteínas condicionado a un esqueleto fijo (inverse folding).
+- Puntuación de secuencias existentes mediante NLL (negative log-likelihood) en nats por residuo.
+- Generación autoregresiva con orden causal muestreado y múltiples órdenes de decodificación para estimar incertidumbre.
+- Soporte de posiciones fijas, identidades ligadas y restricciones de aminoácidos posición a posición.
+- Soporte de perfiles de secuencia como sesgo en la generación.
+- Combinación con un MPNN Packer para generar coordenadas de cadenas laterales tras el diseño.
+- No soporta tool calling, agentes, visión, audio ni capacidades lingüísticas: es un modelo puramente biológico.
+- No dispone de modo "thinking" ni etiquetas think.
 
 ## Casos de uso
 
-- Diseño de proteínas solubles de novo: el modelo genera secuencias compatibles con un backbone dado, sesgado hacia proteínas solubles, lo que resulta adecuado para candidatos terapéuticos que requieren alta solubilidad en disolución.
-- Rediseño de superficies proteicas: permite fijar el núcleo hidrofóbico y rediseñar posiciones superficiales para mejorar solubilidad o reducir agregación, usando posiciones fijas y restricciones por posición.
-- Scoring de variantes en pipelines de cribado: el cálculo de NLL por residuo permite clasificar secuencias candidatas generadas por otros métodos y descartar las incompatibles con el backbone.
-- Diseño con restricciones funcionales: el soporte de identidades ligadas y perfiles de secuencia permite conservar motivos catalíticos o sitios de unión mientras se optimiza el resto de la secuencia.
-- Integración en flujos de diseño y empaquetado: combinado con el MPNN Packer, genera coordenadas de cadenas laterales tras el diseño, útil para preparar estructuras completas para simulación o análisis.
-- Evaluación de modelos de predicción estructural: al puntuar secuencias contra backbones predichos (por ejemplo, de AlphaFold), sirve para validar la plausibilidad de estructuras generadas.
-- Diseño tolerante a ruido estructural: gracias al entrenamiento con 0,30 Å de ruido, es adecuado para trabajar con backbones experimentales o predichos con imprecisiones moderadas.
+- Diseño de secuencias para estructuras predichas por AlphaFold: gracias al ruido de 0,30 Å, este checkpoint tolera mejor las imprecisiones típicas de modelos predictivos, lo que lo hace adecuado cuando el backbone no proviene de cristalografía.
+- Rediseño de proteínas solubles: la variante "soluble" está entrenada sobre proteínas solubles, por lo que es preferible cuando el objetivo es mantener solubilidad en expresión heteróloga.
+- Puntuación de variantes y mutantes: el pipeline de scoring devuelve NLL por residuo, útil para priorizar mutaciones en campañas de ingeniería de proteínas.
+- Filtrado en pipelines de diseño generativo: tras generar candidatos con un modelo de difusión estructural (p. ej. RFdiffusion), este modelo asigna secuencias y permite filtrar por compatibilidad estructural.
+- Diseño con restricciones funcionales: el soporte de posiciones fijas y perfiles de secuencia permite preservar motivos catalíticos o sitios de unión mientras se rediseña el resto de la proteína.
+- Enseñanza e investigación en bioinformática: su tamaño (1,674 M parámetros) permite ejecutarlo en portátiles y estudiar el comportamiento de modelos de inverse folding sin grandes recursos.
+- Integración en flujos design-and-pack: combinado con el MPNN Packer de OFoldX para obtener cadenas laterales completas tras el diseño de secuencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas como sequence recovery, perplexity ni comparaciones con el ProteinMPNN original.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB para los pesos en precisión completa (1,674 M de parámetros); el consumo real vendrá dominado por el grafo de residuos y el tamaño del backbone de entrada.
-- GPU recomendadas: cualquier GPU moderna es suficiente; no requiere A100 ni H100. Una RTX 4090, RTX 3090 o incluso GPUs de gama media son más que suficientes.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer con al menos 2-4 GB de VRAM, e incluso podría ejecutarse en CPU para backbones pequeños.
-- Opciones de despliegue: la librería `ofoldx` (pip install ofoldx); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; dependerán del número de residuos del backbone y del número de órdenes de decodificación muestreados.
+- VRAM estimada: inferior a 1 GB para inferencia, dado el tamaño de 1,674 M parámetros en fp32 (unos 6,7 MB de pesos).
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en RTX 3050, GTX 1650, T4, e incluso en CPU.
+- Cabe holgadamente en cualquier GPU de consumo actual y en la mayoría de portátiles.
+- Opciones de despliegue: la librería `ofoldx` es el runtime oficial según la model card; no se documentan exportaciones a llama.cpp, vLLM, Ollama ni TGI (no aplicables a este dominio).
+- Latencia y throughput: no disponibles en la información proporcionada, aunque por el tamaño cabe esperar tiempos de decodificación muy bajos por estructura.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Backbone | Ruido de entrenamiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Backbone | Ruido | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SolubleMPNN-noise030 (este) | 1,674 M | N, CA, C, O | 0,30 Å | AGPL-3.0 | Hugging Face (oteam) |
-| ProteinMPNN-noise030 | 1,674 M | N, CA, C, O | 0,30 Å | AGPL-3.0 | Hugging Face (oteam) |
-| SolubleMPNN-noise002 | 1,674 M | N, CA, C, O | 0,02 Å | AGPL-3.0 | Hugging Face (oteam) |
-| ProteinMPNN-ca-only | 1,642 M | CA | 0,02-0,20 Å | AGPL-3.0 | Hugging Face (oteam) |
+| solublempnn-noise030 (este) | 1,674 M | N, CA, C, O | 0,30 Å | AGPL-3.0 | Hugging Face (oteam) |
+| proteinmpnn (estándar) | 1,674 M | N, CA, C, O | 0 Å | AGPL-3.0 | Hugging Face (oteam) |
+| proteinmpnn-noise020 | 1,674 M | N, CA, C, O | 0,20 Å | AGPL-3.0 | Hugging Face (oteam) |
+| proteinmpnn-ca-only | 1,642 M | CA | 0,20 Å | AGPL-3.0 | Hugging Face (oteam) |
 
-La diferencia principal frente a ProteinMPNN-noise030 es el sesgo hacia proteínas solubles en el entrenamiento; frente a SolubleMPNN-noise002, el mayor nivel de ruido (0,30 Å frente a 0,02 Å) aporta robustez a imprecisiones estructurales; frente a la variante CA-only, emplea el backbone completo (N, CA, C, O) en lugar de solo el carbono alfa.
+La comparación con el ProteinMPNN oficial (dauparas/ProteinMPNN) no está disponible en términos de benchmarks en la información proporcionada. Las variantes de OFoldX comparten arquitectura y solo difieren en el conjunto de entrenamiento y el nivel de ruido.
 
 ## Limitaciones y advertencias
 
-- Es una implementación no oficial: el equipo original de ProteinMPNN no escribió esta model card ni validó necesariamente esta variante.
-- El modelo está especializado en proteínas solubles; su rendimiento en proteínas de membrana o ambientes no solubles puede ser inferior al de la variante de backbone completo.
-- El ruido de entrenamiento de 0,30 Å, aunque aporta robustez, puede reducir la precisión en backbones de alta resolución respecto a variantes con menor ruido.
-- Riesgo de secuencias no plegables o no funcionales: el diseño inverse folding no garantiza que la secuencia generada adopte la estructura diana in vivo.
-- Licencia AGPL-3.0: impone obligaciones copyleft fuertes; el uso comercial en productos propietarios requiere revisión legal cuidadosa.
-- Dependencia de la librería `ofoldx` para su uso; no hay soporte documentado para otros frameworks de inferencia.
-- No se dispone de información sobre sesgos, composición detallada del dataset ni evaluación de sesgos de composición de aminoácidos.
-- Sin datos publicados de benchmarks en la información disponible, por lo que no es posible comparar su rendimiento cuantitativo con alternativas.
+- Implementación no oficial: la model card indica explícitamente que el equipo original de ProteinMPNN no escribió esta ficha ni validó esta implementación.
+- Licencia AGPL-3.0: impone obligaciones de copyleft fuerte; el uso comercial en servicios en red requiere liberar el código fuente derivado, lo que puede ser incompatible con productos propietarios.
+- Sesgo hacia proteínas solubles: al estar entrenada sobre proteínas solubles, puede rendir peor en proteínas de membrana o intrínsecamente desordenadas.
+- Dependencia de la calidad del backbone: aunque el ruido de 0,30 Å mejora la robustez, estructuras muy imprecisas pueden degradar la calidad del diseño.
+- Riesgo de secuencias no plegables: como todo modelo de inverse folding, no garantiza que la secuencia diseñada adopte realmente la estructura objetivo; se recomienda validación con predictores de estructura.
+- Sin datos de benchmarks publicados: no es posible comparar cuantitativamente su rendimiento con alternativas sin ejecutar evaluaciones propias.
+- Idiomas: no aplica; el modelo no procesa texto.
+- Descargas muy bajas (13) y sin likes: ecosistema de validación limitado, lo que reduce la confianza en su robustez en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/oteam/solublempnn-noise030
-- Variante ProteinMPNN completa: https://huggingface.co/oteam/proteinmpnn
-- Variante SolubleMPNN base: https://huggingface.co/oteam/solublempnn
-- Variante CA-only: https://huggingface.co/oteam/proteinmpnn-ca-only
-- Ejemplo de entrenamiento: https://huggingface.co/oteam/proteinmpnn-training-example
+- Hugging Face: https://huggingface.co/oteam/solublempnn-noise030
+- Repositorio de código OFoldX: https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/proteinmpnn
 - Paper original: https://doi.org/10.1126/science.add2187
-- Repositorio oficial ProteinMPNN: https://github.com/dauparas/ProteinMPNN
-- Código OFoldX (proteinmpnn): https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/proteinmpnn
-- Guía de pipelines OFoldX: https://github.com/OTeam-AI4S/OFoldX/blob/main/ofoldx/pipelines/README.md
-- Documentación OFoldX: https://ofoldx.valtech.ai/
+- Repositorio oficial de ProteinMPNN: https://github.com/dauparas/ProteinMPNN
+- Librería ofoldx: https://ofoldx.valtech.ai/
+- Variante estándar: https://huggingface.co/oteam/proteinmpnn
+- Variante soluble sin ruido: https://huggingface.co/oteam/solublempnn
+- MPNN Packer: https://github.com/OTeam-AI4S/OFoldX/blob/main/ofoldx/models/mpnn_packer/README.md

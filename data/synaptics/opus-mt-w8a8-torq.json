@@ -1,0 +1,86 @@
+{
+  "schema": 2,
+  "id": "Synaptics/opus-mt-w8a8-torq",
+  "slug": "synaptics-opus-mt-w8a8-torq",
+  "author": "Synaptics",
+  "url": "https://huggingface.co/Synaptics/opus-mt-w8a8-torq",
+  "created_at": "2026-12-12T18:58:23.000Z",
+  "updated_at": "2026-12-12T18:58:47.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "torq",
+  "languages": [
+    "en",
+    "es",
+    "zh",
+    "ja",
+    "ko"
+  ],
+  "tags": [
+    "torq",
+    "onnx",
+    "Translation",
+    "Astra SL",
+    "SL2600",
+    "MPU",
+    "translation",
+    "en",
+    "es",
+    "zh",
+    "ja",
+    "ko",
+    "base_model:Helsinki-NLP/opus-mt-en-es",
+    "base_model:quantized:Helsinki-NLP/opus-mt-en-es",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 907684532,
+  "storage_human": "908 MB",
+  "context_length": null,
+  "base_model": "Helsinki-NLP/opus-mt-en-es, Helsinki-NLP/opus-mt-en-zh, Helsinki-NLP/opus-tatoeba-en-ja, Helsinki-NLP/opus-mt-ko-en",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Home | Synaptics",
+      "url": "https://www.synaptics.com/",
+      "snippet": "Jul 29, 2026 · Connecting Synaptics' portfolio of wireless solutions are optimized for IoT and delivers high-performance, power …Read more"
+    },
+    {
+      "title": "Télécharger Synaptics Touchpad Driver (gratuit) Windows - Clubic",
+      "url": "https://www.clubic.com/telecharger-fiche587623-synaptics-touchpad-driver.html",
+      "snippet": "Nov 23, 2026 · Téléchargez Synaptics TouchPad Driver, le pilote pour pavé tactile sur PC portable, avec gestion des gestes et des …Read more"
+    },
+    {
+      "title": "TouchPad™ Family | Synaptics",
+      "url": "https://www.synaptics.com/products/touchpad-family",
+      "snippet": "Synaptics builds on over two decades of touchpad innovation, delivering industry-leading input technologies such as force …Read more"
+    },
+    {
+      "title": "Torq Introduction | Edge AI for Developers",
+      "url": "http://go/v1/ARK7HLmK1omuax2aKAHyE-45zO_2Wuki-U_J5sedglUGfVj7kz3WQxcOdkWhPu4SaqHjSCpe2O51wnGWiOgInvqI2LWNWv_skRmNZT-M0UhtDvQue7P0SU4vSwzzbGbQZzK32zuB84rjh_7GGz36EQNvg957NKzQrZGm2lvIgUbJj4HQfuf6XtCwIu0d0le-CgcwuUPHwbxhd_MuklZiGSWqloRGxpACAg",
+      "snippet": "This platform provides a set of tools and resources to simplify the process of importing AI models to embedded CPU, NPU, and GPU."
+    },
+    {
+      "title": "Synaptics - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Synaptics",
+      "snippet": "Synaptics, Inc. is an American technologies and computer-to-human interface devices development company based in San Jose, …Read more"
+    }
+  ]
+}

@@ -2,104 +2,110 @@
 
 ## Resumen
 
-SAM2-hiera-tiny-OpenVINO es una conversión del modelo de segmentación de imágenes SAM 2.1 (Segment Anything 2, Meta) al formato OpenVINO IR, con artefactos adicionales en ONNX y blobs precompilados para la NPU de Intel. El modelo original emplea un backbone Hiera de tamaño "tiny" para un codificador de imagen y un decodificador de máscaras ligero; esta versión empaqueta ambos grafos por separado (sam2_encoder y sam2_decoder) para su despliegue en hardware Intel (Core Ultra con NPU AI Boost, iGPU y CPU).
+SAM2-hiera-tiny-OpenVINO es una conversión y empaquetado del modelo de segmentación SAM 2 (Segment Anything Model 2) en su variante hiera-tiny, preparada específicamente para su ejecución sobre la NPU integrada de Intel (Intel AI Boost) que equipan los procesadores Core Ultra. El autor, mlboydaisuke, parte de su propia conversión previa a LiteRT y genera artefactos en tres formatos: ONNX (opset 17, generado con tf2onnx 1.17.0), OpenVINO IR con pesos fp32 y blobs precompilados para la NPU de Intel. La licencia es Apache 2.0.
 
-El problema que resuelve es el de llevar un modelo de segmentación promptable a entornos de inferencia locales y de bajo consumo, sin depender de CUDA. El autor (mlboydaisuke) parte de su propia conversión LiteRT y genera los grafos ONNX (tf2onnx 1.17.0, opset 17), los IR de OpenVINO con pesos fp32 y los blobs compilados para NPU. El repositorio ocupa 0,5 GB y la licencia es Apache 2.0.
+El modelo resuelve el problema de desplegar un segmentador de propósito general sobre aceleradores de bajo consumo en lugar de GPU dedicadas, algo relevante para aplicaciones de visión en portátiles, equipos de borde y estaciones de trabajo sin GPU discreta. El repositorio separa el modelo en dos grafos independientes, sam2_encoder y sam2_decoder, cada uno con sus propios artefactos y métricas de latencia por procesador.
 
-La relevancia es práctica: la model card documenta latencias medidas por componente en un Core Ultra 9 386H (7,97 ms para el decodificador en NPU y 1.972,66 ms para el codificador en NPU), lo que permite evaluar si el modelo encaja en un flujo de trabajo interactivo de segmentación por punto sobre imágenes.
+La relevancia actual radica en que demuestra latencias medidas sobre hardware concreto (Core Ultra 9 386H, RTX 5080 Laptop, Snapdragon X2 Elite) y expone abiertamente un fallo de precisión en el blob precompilado del decoder sobre NPU (coseno 0.1192), lo que lo convierte en una referencia útil tanto para el despliegue como para la validación de conversiones.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | SAM 2.1 con backbone Hiera-tiny (codificador de imagen + decodificador de máscaras), exportado como dos grafos independientes |
-| Parámetros totales | no disponible (tamaños de fichero: encoder 134.201.095 bytes en ONNX, decoder 24.932.648 bytes en ONNX) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantización | pesos fp32 en OpenVINO IR; blobs NPU precompilados; copia fp16 del ONNX mencionada en las mediciones (no incluida en el repo) |
-| Idiomas soportados | no disponible (modelo de segmentación de imágenes, sin capacidades lingüísticas) |
+| Arquitectura | SAM 2 (Segment Anything Model 2) con backbone Hiera, variante tiny; exportada como dos grafos ONNX (encoder y decoder) |
+| Parametros totales | no disponible (el repositorio no publica recuento; los ficheros ONNX suman unos 159 MB en fp32) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (modelo de visión, no de texto) |
+| Tipos de cuantizacion | Pesos fp32 en OpenVINO IR; ONNX en fp32; blobs NPU precompilados; copia fp16 del ONNX usada en la medición con CUDA (no incluida en el repo) |
+| Idiomas soportados | no disponible (modelo de segmentación de imágenes) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (opset 17), OpenVINO IR (.xml/.bin), blob precompilado para NPU Intel |
+| Formato de pesos | ONNX (opset 17), OpenVINO IR (.xml + .bin) y blobs precompilados para Intel NPU (.blob) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una adaptación de SAM 2.1 de Meta con backbone Hiera-tiny. La arquitectura se divide en dos etapas: un codificador de imagen que procesa la imagen completa una vez por imagen y un decodificador de máscaras que se ejecuta por cada punto o prompt proporcionado por el usuario. Esta separación es la que permite exportar los dos grafos de forma independiente y medir sus latencias por separado.
+El modelo es una exportación del SAM 2 hiera-tiny original, no un reentrenamiento. La arquitectura sigue el diseño de SAM 2: un encoder de imagen basado en el backbone Hiera, que produce las características de la imagen, y un decoder que, a partir de esas características y de las indicaciones del usuario (puntos, cajas o máscaras), genera las máscaras de segmentación. En este repositorio ambos componentes se distribuyen como grafos separados para permitir su ejecución y perfilado independientes.
 
-No se dispone de información sobre el proceso de entrenamiento original (número de tokens, composición del dataset, uso de RLHF/DPO) en la documentación proporcionada. La innovación técnica destacable de esta conversión concreta es la corrección de un defecto de tf2onnx 1.17.0, que descartaba el sesgo de 6 capas FULLY_CONNECTED del decodificador; los ficheros de este repositorio se convirtieron con un parche de una línea (`convert/patch_tf2onnx.py` en el repositorio de GitHub del autor) y sus salidas coinciden con el `.tflite` de origen. Los blobs NPU se compilaron con OpenVINO 2026.4.1 y el driver Intel NPU 32.0.100.4841.
+La cadena de conversión documentada es: modelo original → LiteRT (.tflite) → ONNX con tf2onnx 1.17.0 y opset 17 → OpenVINO IR en fp32 → blobs compilados para NPU con OpenVINO 2026.4.1 y driver NPU de Intel 32.0.100.4841. El autor señala una corrección técnica relevante: tf2onnx 1.17.0 elimina el sesgo de seis capas FULLY_CONNECTED del decoder, por lo que los ficheros publicados se generaron con un parche de una línea (`convert/patch_tf2onnx.py` en el repositorio de GitHub). No se documentan datos de entrenamiento, número de tokens ni procesos de RLHF o DPO, al tratarse de una conversión de un modelo preexistente.
 
 ## Capacidades
 
-- Segmentación de imágenes promptable: dado un punto sobre una imagen, devuelve una máscara de segmentación.
-- Ejecución del codificador una vez por imagen y del decodificador por cada prompt, lo que abarata el coste de múltiples puntos sobre la misma imagen.
-- Despliegue en NPU Intel AI Boost, iGPU Intel Graphics y CPU, además de GPU NVIDIA vía ONNX Runtime con CUDA EP.
-- Compatibilidad con OpenVINO (importación de blob precompilado o compilación del IR en la máquina destino) y con ONNX Runtime (OpenVINO EP, CUDA EP, CPU EP y QNN EP en Snapdragon).
-- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni capacidades multilingües: es un modelo exclusivamente de visión.
+- Generación de máscaras de segmentación de objetos a partir de indicaciones del usuario (puntos, cajas o máscaras), según el pipeline `mask-generation`.
+- Segmentación de propósito general sobre imágenes, heredada del modelo SAM 2 original en variante tiny.
+- Ejecución sobre CPU, GPU integrada Intel, NPU Intel AI Boost y GPU NVIDIA mediante ONNX Runtime con distintos execution providers.
+- Ejecución sobre NPU de Qualcomm (Snapdragon X2 Elite) mediante ONNX Runtime con QNN EP, según la medición incluida para el encoder.
+- Despliegue con blobs precompilados en NPU Intel para evitar la compilación en tiempo de carga.
+- No dispone de generación de texto, tool calling, razonamiento multi-paso ni capacidades multilingües; es exclusivamente un modelo de visión.
 
 ## Casos de uso
 
-- Segmentación interactiva en aplicaciones de escritura o edición de imagen: el usuario hace clic en un punto y el decodificador (7,97 ms en NPU) devuelve la máscara, mientras el codificador se ejecuta una sola vez por imagen.
-- Herramientas de anotación y etiquetado de datasets: el bajo coste por prompt permite generar máscaras preliminares que un humano revisa y corrige, acelerando el etiquetado semántico.
-- Procesamiento en equipos portátiles sin GPU dedicada: al ejecutarse en la NPU de un Core Ultra, el modelo es viable en portátiles de consumo con Windows 11.
-- Aplicaciones de recorte automático de objetos: integración en pipelines de preprocesado de imagen donde se necesita aislar sujetos antes de pasarlos a otro modelo.
-- Análisis de imágenes médicas o industriales en local: al no requerir servicios en la nube ni GPU NVIDIA, encaja en entornos con requisitos de privacidad o de hardware restringido.
-- Prototipado rápido con ONNX Runtime: el formato ONNX permite probar el modelo en distintos ejecutores (CPU EP como referencia, CUDA EP en RTX, OpenVINO EP en Intel) sin reexportar.
-- Evaluación comparativa de backends en hardware Intel: el repositorio incluye mediciones por procesador y comprobaciones de salida (coseno ≥ 0,99), útiles para decidir entre blob NPU, ONNX con OpenVINO EP o CPU.
+- Segmentación interactiva en portátiles sin GPU discreta: el encoder y el decoder pueden ejecutarse sobre la NPU Intel AI Boost, de modo que la segmentación asistida por el usuario no compite por la CPU ni por la GPU integrada.
+- Edición de imágenes y vídeo en aplicaciones de escritorio: integración del decoder (7,97 ms en NPU según el blob, con la salvedad del fallo de precisión documentado) para recortes y máscaras rápidas en herramientas de retoque.
+- Anotación asistida de datasets: uso del encoder para generar características de imagen una vez y del decoder para producir máscaras a partir de múltiples indicaciones, reduciendo el coste de etiquetado manual en pipelines de visión por computador.
+- Procesamiento en el borde con Snapdragon: el encoder medido en la NPU del Snapdragon X2 Elite (191,09 ms) permite plantear segmentación en equipos ARM con Windows sin GPU dedicada.
+- Prototipado y validación de conversiones: el repositorio sirve como referencia para verificar la fidelidad de una conversión ONNX/OpenVINO frente al `.tflite` original mediante comparación de coseno y comprobación de NaN/Inf.
+- Automatización de flujos de visión en estaciones de trabajo Intel: uso del iGPU (encoder en 156,36 ms, decoder en 11,29 ms) para tareas de segmentación en segundo plano mientras la CPU atiende otras cargas.
+- Evaluación comparativa de aceleradores: las tablas por procesador y runtime permiten decidir entre NPU, iGPU, CPU y GPU NVIDIA para un mismo grafo de segmentación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (mIoU, etc.) en la información disponible. La model card proporciona latencias medidas por componente en un MSI Stealth 16 AI+ (Core Ultra 9 386H, RTX 5080 Laptop a 95 W, Windows 11):
+No se han publicado resultados de benchmarks de calidad (mIoU, MMLU, HumanEval u otros) en la información disponible. Sí se publican latencias medidas con una metodología explícita (una ejecución por proceso, 5 calentamientos y mediana de 30 ejecuciones; entrada y salida numpy).
 
-| Componente | Procesador / runtime | Fichero | Latencia (ms) | Carga (s) | Comprobación de salida |
+Decoder (sam2_decoder):
+
+| Procesador | Runtime | Fichero | ms | Carga (s) | Verificación |
 |---|---|---|---|---|---|
-| sam2_decoder | Intel AI Boost NPU, OpenVINO 2026.4.1 | blob NPU | 7,97 | 0,02 | FAIL: cos 0,1192 |
-| sam2_decoder | Intel AI Boost NPU, ONNX Runtime 1.31.1 + OpenVINO EP | .onnx | 9,82 | 4,15 | PASS (cos ≥ 0,9998) |
-| sam2_decoder | Intel iGPU, ONNX Runtime + OpenVINO EP | .onnx | 11,29 | 1,19 | PASS (cos ≥ 0,9999) |
-| sam2_decoder | RTX 5080 Laptop, ONNX Runtime CUDA EP | fp16 | 4,58 | 1,23 | PASS (cos ≥ 0,9999) |
-| sam2_decoder | RTX 5080 Laptop, ONNX Runtime CUDA EP | .onnx | 4,97 | 1,33 | PASS (cos ≥ 0,9999) |
-| sam2_decoder | Core Ultra 9 386H CPU, ONNX Runtime CPU EP | .onnx | 26,88 | 0,27 | referencia |
-| sam2_encoder | Intel AI Boost NPU, OpenVINO 2026.4.1 | blob NPU | 1.972,66 | 0,14 | PASS (cos ≥ 0,9999) |
-| sam2_encoder | Intel AI Boost NPU, ONNX Runtime + OpenVINO EP | .onnx | 106,59 | 225,12 | PASS (cos ≥ 0,9999) |
-| sam2_encoder | Intel iGPU, ONNX Runtime + OpenVINO EP | .onnx | 156,36 | 1,55 | PASS (cos ≥ 0,9999) |
-| sam2_encoder | RTX 5080 Laptop, ONNX Runtime CUDA EP | fp16 | 28,01 | 1,27 | PASS (cos ≥ 0,9999) |
-| sam2_encoder | RTX 5080 Laptop, ONNX Runtime CUDA EP | .onnx | 46,41 | 1,26 | PASS (cos ≥ 0,9999) |
-| sam2_encoder | Core Ultra 9 386H CPU, ONNX Runtime CPU EP | .onnx | 2.200,98 | 0,33 | referencia |
-| sam2_encoder | Snapdragon X2 Elite NPU, ONNX Runtime QNN EP | .onnx | 191,09 | 139,87 | no comparado (job de Qualcomm AI Hub) |
+| Intel AI Boost NPU | OpenVINO 2026.4.1 | blob (`import_model`) | 7,97 | 0,02 | FALLO: cos 0,1192 |
+| Intel AI Boost NPU | ONNX Runtime 1.31.1 + OpenVINO EP 1.8.1 | .onnx | 9,82 | 4,15 | PASA (cos ≥ 0,9998) |
+| Intel Graphics (iGPU) | ONNX Runtime 1.31.1 + OpenVINO EP 1.8.1 | .onnx | 11,29 | 1,19 | PASA (cos ≥ 0,9999) |
+| RTX 5080 Laptop (95 W) | ONNX Runtime 1.31.1, CUDA EP | copia fp16 | 4,58 | 1,23 | PASA (cos ≥ 0,9999) |
+| RTX 5080 Laptop (95 W) | ONNX Runtime 1.31.1, CUDA EP | .onnx | 4,97 | 1,33 | PASA (cos ≥ 0,9999) |
+| Core Ultra 9 386H CPU | ONNX Runtime 1.31.1, CPU EP | .onnx | 26,88 | 0,27 | referencia |
+
+Encoder (sam2_encoder):
+
+| Procesador | Runtime | Fichero | ms | Carga (s) | Verificación |
+|---|---|---|---|---|---|
+| Intel AI Boost NPU | OpenVINO 2026.4.1 | blob (`import_model`) | 1972,66 | 0,14 | PASA (cos ≥ 0,9999) |
+| Intel AI Boost NPU | ONNX Runtime 1.31.1 + OpenVINO EP 1.8.1 | .onnx | 106,59 | 225,12 | PASA (cos ≥ 0,9999) |
+| Intel Graphics (iGPU) | ONNX Runtime 1.31.1 + OpenVINO EP 1.8.1 | .onnx | 156,36 | 1,55 | PASA (cos ≥ 0,9999) |
+| RTX 5080 Laptop (95 W) | ONNX Runtime 1.31.1, CUDA EP | copia fp16 | 28,01 | 1,27 | PASA (cos ≥ 0,9999) |
+| RTX 5080 Laptop (95 W) | ONNX Runtime 1.31.1, CUDA EP | .onnx | 46,41 | 1,26 | PASA (cos ≥ 0,9999) |
+| Core Ultra 9 386H CPU | ONNX Runtime 1.31.1, CPU EP | .onnx | 2200,98 | 0,33 | referencia |
+| Snapdragon X2 Elite NPU | Qualcomm AI Hub, ONNX Runtime QNN EP | .onnx | 191,09 (1 capa en CPU) | 139,87 | no comparado |
 
 ## Requisitos de hardware
 
-- El repositorio completo ocupa 0,5 GB; el codificador ONNX son 134,2 MB y el decodificador 24,9 MB, por lo que la VRAM necesaria para inferencia es modesta (del orden de cientos de MB en fp32).
-- GPU recomendadas según las mediciones: RTX 5080 Laptop (28,01 ms encoder fp16, 4,58 ms decoder fp16 con CUDA EP); no hay datos para A100 o H100 en la información disponible.
-- Cabe en GPU de consumo: los datos de la RTX 5080 Laptop a 95 W lo confirman; no se aportan mediciones para GPUs de gama inferior.
-- Despliegue en Intel: OpenVINO 2026.4.1 con NPU AI Boost (blob precompilado), iGPU Intel Graphics o CPU; ONNX Runtime 1.31.1 con OpenVINO EP, CUDA EP o CPU EP; Qualcomm QNN EP en Snapdragon X2 Elite.
-- Latencia: decodificador entre 4,58 ms (RTX fp16) y 26,88 ms (CPU Intel); codificador entre 28,01 ms (RTX fp16) y 2.200,98 ms (CPU Intel) en el equipo medido.
-- Advertencia de compatibilidad: los blobs NPU están compilados para OpenVINO 2026.4.1 y driver 32.0.100.4841; si `import_model` rechaza el blob en otra versión o driver, debe compilarse el IR en la máquina destino.
+- VRAM estimada: no disponible como cifra de VRAM; el repositorio ocupa 0,5 GB y los ficheros ONNX suman unos 159 MB en fp32, por lo que la huella de memoria es modesta.
+- GPU recomendadas: RTX 5080 Laptop (medida con límite de 95 W) es la referencia NVIDIA del autor; no se documentan otras GPU.
+- Cabe en GPU de consumo: sí, según el tamaño de los grafos y la medición en una GPU portátil; no se especifican requisitos mínimos de VRAM.
+- Aceleradores integrados: Intel AI Boost NPU (Core Ultra 9 386H), Intel Graphics iGPU y Snapdragon X2 Elite NPU (solo encoder).
+- Opciones de despliegue: OpenVINO 2026.4.1 (IR y blobs NPU), ONNX Runtime 1.31.1 con OpenVINO EP 1.8.1, CUDA EP y QNN EP, y LiteRT para el `.tflite` de origen.
+- Latencia y throughput: ver tablas de benchmarks. Destaca el decoder en NPU con blob (7,97 ms) y el encoder en NPU con ONNX Runtime (106,59 ms, con 225,12 s de compilación en carga); con blob, el encoder tarda 1972,66 ms.
+- Nota de compatibilidad: los blobs NPU se compilaron con OpenVINO 2026.4.1 y driver NPU 32.0.100.4841; si `import_model` los rechaza en otra versión o driver, hay que compilar el IR en la máquina destino.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / despliegue | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SAM2-hiera-tiny-OpenVINO (este) | no disponible (encoder 134 MB ONNX) | no aplica | ONNX, OpenVINO IR, blob NPU Intel | Apache 2.0 | Optimizado para NPU/iGPU/CPU Intel y Windows |
-| facebook/sam2-hiera-tiny | no disponible | no aplica | pesos originales (formato no detallado en la información disponible) | no disponible en la información proporcionada | Modelo base de Meta |
-| mlboydaisuke/SAM2-hiera-tiny-LiteRT | no disponible | no aplica | LiteRT, ejecución en GPU vía CompiledModel API (ML Drift) | no disponible en la información proporcionada | Modelo del que deriva esta conversión |
+| SAM2-hiera-tiny-OpenVINO (este) | no disponible | no aplica (visión) | Latencias medidas por procesador; sin métricas de calidad publicadas | Apache 2.0 | Hugging Face |
+| mlboydaisuke/SAM2-hiera-tiny-LiteRT | no disponible | no aplica | Referencia de conversión; sin métricas publicadas en la información disponible | no disponible | Hugging Face |
+| SAM 2 original (hiera-tiny) | no disponible | no aplica | no disponible | Apache 2.0 (según el proyecto original) | Repositorio oficial de Meta |
 
-No se dispone de datos de rendimiento comparativo (mIoU u otras métricas de calidad) entre estas variantes en la información proporcionada.
+No se dispone de datos de benchmarks de calidad que permitan una comparación cuantitativa con alternativas; la comparación disponible se limita a formatos de despliegue y latencias medidas.
 
 ## Limitaciones y advertencias
 
-- El blob NPU del decodificador falla la comprobación de salida en las mediciones del autor (coseno 0,1192 frente al umbral 0,99); para el decodificador conviene usar el ONNX con OpenVINO EP, que pasa la comprobación.
-- Los blobs NPU dependen de una versión concreta de OpenVINO (2026.4.1) y de un driver Intel específico (32.0.100.4841); en otros entornos es necesario recompilar el IR.
-- El codificador en NPU tarda 1.972,66 ms por ejecución, lo que limita la interactividad si se procesa una imagen nueva en cada interacción; el diseño de una ejecución del codificador por imagen mitiga parcialmente este coste.
-- El modelo es exclusivamente de segmentación de imágenes: no genera texto ni tiene capacidades lingüísticas, de razonamiento o de tool calling.
-- No se han publicado métricas de calidad de segmentación (mIoU, precisión de máscaras) en la información disponible; las comprobaciones documentadas son de equivalencia numérica frente al `.tflite` y a la salida de referencia en CPU fp32.
-- Riesgo de sesgos y alucinaciones del modelo original de Meta: no se detalla en la información proporcionada; al ser un modelo de visión, el riesgo se traduce en máscaras incorrectas en objetos ambiguos u oclusiones.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base de Meta del que deriva la cadena de conversiones.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria escasa.
+- El blob precompilado del decoder en NPU falla la verificación de salida (coseno 0,1192 frente a la referencia CPU), por lo que no debe usarse en producción sin validar; la alternativa es cargar el ONNX con ONNX Runtime y OpenVINO EP.
+- El blob del encoder en NPU es preciso pero lento (1972,66 ms) frente a la ruta ONNX con OpenVINO EP (106,59 ms), que exige 225,12 s de compilación al cargar la sesión.
+- Los blobs están ligados a OpenVINO 2026.4.1 y al driver NPU 32.0.100.4841; otras versiones pueden rechazar `import_model`.
+- La conversión con tf2onnx 1.17.0 sin el parche documentado elimina el sesgo de seis capas FULLY_CONNECTED del decoder y produce salidas incorrectas.
+- No se documentan sesgos, tasas de alucinación ni evaluación de calidad de segmentación; no hay métricas de mIoU ni comparación con el modelo original.
+- No se especifican requisitos mínimos de VRAM ni compatibilidad con otras GPU distintas de la medida.
+- El modelo base es una variante tiny, con menor capacidad que las variantes mayores de SAM 2; no se cuantifica la pérdida de calidad.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo SAM 2 original y de los pesos de los que deriva esta conversión.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mlboydaisuke/SAM2-hiera-tiny-OpenVINO
+- Hugging Face: https://huggingface.co/mlboydaisuke/SAM2-hiera-tiny-OpenVINO
 - Modelo base LiteRT: https://huggingface.co/mlboydaisuke/SAM2-hiera-tiny-LiteRT
-- README del modelo base LiteRT: https://huggingface.co/mlboydaisuke/SAM2-hiera-tiny-LiteRT/blob/main/README.md
-- Modelo original de Meta: https://huggingface.co/facebook/sam2-hiera-tiny
-- Réplica en ModelScope: https://www.modelscope.cn/models/AI-ModelScope/sam2-hiera-tiny
-- Repositorio con scripts y mediciones: https://github.com/john-rocky/windows-zoo
+- Repositorio con scripts y metodología: https://github.com/john-rocky/windows-zoo

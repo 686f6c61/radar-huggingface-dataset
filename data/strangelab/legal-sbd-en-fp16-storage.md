@@ -2,95 +2,94 @@
 
 ## Resumen
 
-`strangelab/legal-sbd-en-fp16-storage` es una conversión a float16 para almacenamiento del modelo `rcds/distilbert-SBD-en-judgements-laws`, un DistilBERT multilingüe afinado para detección de límites de frase (sentence boundary detection, SBD) en textos legales en inglés: sentencias judiciales y leyes. Lo publica Strange Lab, que no ha reentrenado el modelo, sino que ha redondeado los pesos a fp16 para reducir el tamaño del repositorio de 538,96 MB a 269,49 MB, manteniendo tokenizador, mapeo de etiquetas y configuración del checkpoint original.
+`strangelab/legal-sbd-en-fp16-storage` es un checkpoint derivado del modelo MultiLegalSBD de deteccion de fronteras de frase (sentence boundary detection, SBD) para textos legales en ingles. Lo publica Strange Lab como una conversion de almacenamiento: toma el checkpoint original `rcds/distilbert-SBD-en-judgements-laws` (basado en DistilBERT multilingue) y redondea sus pesos a float16 para reducir a la mitad el tamano de descarga, de 538,96 MB a 269,49 MB, sin cambiar tokenizador, mapeo de etiquetas ni configuracion.
 
-El modelo resuelve un problema muy concreto en pipelines de procesamiento legal: segmentar correctamente documentos donde la puntuación convencional es ambigua o inexistente (citas, abreviaturas, numeración de artículos, saltos de línea). Se usa como paso previo a tareas posteriores de NLP jurídico, como resumen, recuperación de información o extracción de cláusulas, donde una segmentación errónea degrada toda la cadena.
+El modelo resuelve un problema muy concreto en el procesamiento de documentos juridicos: segmentar correctamente frases en sentencias y leyes, donde las abreviaturas, las citas y la puntuacion atipica rompen los segmentadores heuristicos. La tarea es de clasificacion de tokens (token-classification) con etiquetas de inicio de frase, no de generacion de texto.
 
-Es relevante ahora porque ofrece una alternativa de almacenamiento a la mitad de tamaño con equivalencia funcional verificada: en 72 opiniones estadounidenses anotadas manualmente reprodujo exactamente los 23.643 inicios internos de frase del modelo original, con un F1 exacto de 97,08 % en ambos casos. La arquitectura es DistilBERT (transformer encoder destilado), con 134.736.387 parámetros totales y licencia CC BY 4.0. El contexto efectivo está limitado por la ventana de 512 tokens del modelo base, por lo que el autor recomienda usar `stride` y procesamiento por lotes.
+Es relevante para pipelines de analisis legal que necesitan trocear documentos largos antes de pasarlos a modelos mayores (embeddings, RAG, resumen). Con 134,7 millones de parametros y un repositorio de 0,3 GB, es un componente ligero y desplegable en CPU. La evaluacion del autor sobre 72 opiniones judiciales anotadas reporta una F1 exacta de frontera interna del 97,08%, identica a la del checkpoint original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DistilBERT (transformer encoder destilado, base `distilbert-base-multilingual-cased`) |
+| Arquitectura | Transformer encoder (DistilBERT multilingue, 6 capas) |
 | Parametros totales | 134.736.387 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 512 tokens (ventana del modelo base; no confirmado explicitamente en la model card) |
-| Tipos de cuantizacion | Pesos almacenados en float16; inferencia en float32 segun el ejemplo del autor |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | CC BY 4.0 (DistilBERT subyacente bajo Apache 2.0) |
-| Formato de pesos | safetensors (fp16 en almacenamiento) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (DistilBERT base, tipicamente 512 tokens; no confirmado en la informacion) |
+| Tipos de cuantizacion | pesos almacenados en float16; inferencia en float32 |
+| Idiomas soportados | en (ingles) |
+| Licencia | cc-by-4.0 (DistilBERT subyacente bajo Apache 2.0) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un DistilBERT, es decir, un transformer encoder destilado a partir de `distilbert-base-multilingual-cased`, con una cabeza de clasificación de tokens (`token-classification`) que etiqueta cada token como inicio de frase o no. La tarea es SBD: predecir los offsets de inicio y fin de cada frase dentro del documento. El checkpoint original (`rcds/distilbert-SBD-en-judgements-laws`) fue desarrollado en el marco del proyecto MultiLegalSBD por Tobias Brugger, Matthias Stürmer y Joel Niklaus, y afinado sobre sentencias y leyes en inglés.
+El modelo es un DistilBERT multilingue afinado para clasificacion de tokens con la tarea de deteccion de fronteras de frase en el dominio legal. La conversion realizada por Strange Lab no implica reentrenamiento: unicamente redondea los pesos a float16 para almacenamiento y los carga en float32 durante la inferencia. El tokenizador, el mapeo de etiquetas y la configuracion provienen del checkpoint upstream `rcds/distilbert-SBD-en-judgements-laws`, desarrollado en el marco del proyecto MultiLegalSBD por Tobias Brugger, Matthias Sturmer y Joel Niklaus.
 
-Esta versión concreta no introduce cambios de arquitectura ni reentrenamiento: la model card indica explicitamente que "no tuvo lugar ningún entrenamiento durante la conversión". La única modificación es el redondeo de los pesos a float16 para almacenamiento, lo que reduce el repositorio a 0,3 GB. El ejemplo de uso carga los pesos en float32 para inferencia, de modo que el cálculo se realiza en precisión completa. No se documentan en la información disponible detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset ni el uso de RLHF o DPO en el checkpoint original.
+No se dispone en la informacion proporcionada de detalles sobre el volumen de tokens de entrenamiento, la composicion exacta del dataset ni si hubo ajuste por RLHF o DPO; el modelo original se documenta en el paper de MultiLegalSBD (DOI 10.1145/3594536.3595132). La innovacion practica de esta version es exclusivamente de empaquetado: reduce el peso descargable manteniendo las predicciones. La evaluacion del autor indica que reproduce los 23.643 inicios de frase internos predichos por el modelo original sobre 72 opiniones de EE. UU. anotadas.
 
 ## Capacidades
 
-- Detección de límites de frase (SBD) en textos legales en inglés: sentencias judiciales y leyes.
-- Clasificación a nivel de token con extracción de offsets (`start`/`end`) sobre el texto original.
-- Manejo de texto con saltos de línea y estructuras propias de documentos jurídicos (citas, abreviaturas, numeración).
-- Procesamiento por lotes (`batch_size=8`) y ventanas con solapamiento (`stride=64`) para documentos largos.
-- Agregación de predicciones mediante `aggregation_strategy="simple"` en el pipeline de Transformers.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
-- Capacidad multilingüe limitada: solo inglés, pese a derivar de un DistilBERT multilingüe.
+- Segmentacion de frases en textos legales en ingles: detecta inicios de frase mediante etiquetado de tokens.
+- Manejo de documentos completos preservando saltos de linea; extraccion de offsets sobre el texto original.
+- Procesamiento por lotes con `stride` y `batch_size` configurables en el pipeline de Transformers.
+- Inferencia en CPU viable (tiempo medido en Apple M4 con cuatro hilos de PyTorch).
+- No es un modelo generativo: no produce texto, no razona y no responde preguntas.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidad multilingue limitada al ingles en esta version, aunque la base DistilBERT sea multilingue.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Segmentación previa a resumen automático de sentencias: el modelo divide opiniones judiciales en frases con offsets fiables, de modo que un modelo generativo posterior recibe unidades coherentes y no fragmentos cortados a mitad de cita o abreviatura.
-- Extracción de cláusulas en contratos y leyes: al obtener límites de frase precisos sobre artículos y apartados, se pueden aislar cláusulas concretas para tareas de revisión o cumplimiento normativo.
-- Pipeline de recuperación de información jurídica (RAG): la segmentación en frases permite indexar pasajes con granularidad controlada y mapear cada fragmento a su posición exacta en el documento fuente.
-- Anonimización y redacción de documentos legales: los offsets permiten localizar entidades y frases completas antes de aplicar reglas de sustitución, evitando cortes que rompan nombres o referencias.
-- Construcción de corpus anotados: útil para preprocesar grandes volúmenes de jurisprudencia antes de anotación manual o entrenamiento de modelos posteriores.
-- Análisis de citas y referencias cruzadas: la detección de límites ayuda a separar citas legales del texto circundante, tarea propensa a errores con segmentadores basados solo en puntuación.
-- Procesamiento por lotes en CPU: con 134,7 M de parámetros y latencia de referencia de 1,15 s por opinión en un Apple M4 con cuatro hilos, es viable en entornos sin GPU para volúmenes moderados.
+- Preprocesado de sentencias judiciales para RAG: dividir opiniones completas en frases coherentes antes de generar embeddings, evitando cortes erroneos en abreviaturas y citas legales.
+- Segmentacion de contratos y leyes: trocear textos normativos largos en unidades de frase para tareas posteriores de clasificacion o extraccion de clausulas.
+- Construccion de corpus anotados: generar offsets de inicio de frase sobre documentos originales para anotacion humana o evaluacion de segmentadores.
+- Pipelines de resumen legal: alimentar modelos de resumen con fragmentos bien delimitados, reduciendo la perdida de contexto en los limites de frase.
+- Indexacion de jurisprudencia: preparar indices de busqueda a nivel de frase sobre grandes colecciones de resoluciones en ingles.
+- Evaluacion comparativa de segmentadores: usar el checkpoint como referencia ligera en CPU para medir la calidad de alternativas heuristicas o neuronales.
+- Procesamiento en entornos con recursos limitados: al ocupar 269,49 MB de pesos y ejecutarse en CPU, encaja en servicios sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Corpus de evaluacion | 72 opiniones completas de EE. UU. anotadas manualmente |
-| Inicios internos de frase reproducidos | 23.643 de 23.643 (identicos al modelo original) |
-| F1 exacto de frontera | 97,08 % (identico al modelo original) |
-| Inicios extra (falsos positivos) | 728 |
-| Inicios omitidos (falsos negativos) | 652 |
-| Latencia mediana en CPU (caliente) | 1,15 s por opinion (Apple M4, cuatro hilos de PyTorch) |
-| Opiniones de pantalla adicionales | 8, con inicios identicos al modelo original |
+| Metrica | Checkpoint original | Checkpoint compacto |
+|---|---:|---:|
+| Descarga de pesos | 538,96 MB | 269,49 MB |
+| F1 exacta de frontera interna | 97,08% | 97,08% |
+| Tiempo medio en caliente por opinion (CPU Apple M4) | 1,15 s | 1,15 s |
+| Inicios de frase reproducidos | 23.643 | 23.643 |
+| Inicios extra | 728 | 728 |
+| Inicios omitidos | 652 | 652 |
 
-Los grupos de evaluación cubren apelaciones de veteranos, ciberdelincuencia, propiedad intelectual y opiniones del Tribunal Supremo de EE. UU. No se dispone de resultados comparativos con otros modelos SBD en la información proporcionada.
+La evaluacion se realizo sobre 72 opiniones completas de EE. UU. anotadas manualmente, con cobertura de apelaciones de veteranos, ciberdelito, propiedad intelectual y Tribunal Supremo. No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K, que no aplican a esta tarea.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en float32: aproximadamente 540 MB para los pesos, más overhead de activaciones y tokenizador; en la práctica cabe en cualquier GPU consumer.
-- VRAM estimada si se mantiene fp16: aproximadamente 270 MB para los pesos.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Cualquier GPU consumer (GTX 1060 en adelante, RTX 3060, RTX 4090) es más que suficiente. En A100 o H100 el cuello de botella será el preprocesado, no el modelo.
-- Cabe en GPU consumer: sí, en todas las gamas actuales, e incluso en sistemas con poca memoria.
-- Opciones de despliegue: pipeline de Transformers (`token-classification`), exportación a ONNX, integración en servicios con FastAPI o similar. No se documenta soporte específico para vLLM, llama.cpp, Ollama o TGI, que están orientados a modelos generativos.
-- Latencia y throughput: 1,15 s por opinión en CPU (Apple M4, cuatro hilos); con `batch_size=8` y GPU el throughput será sustancialmente mayor, aunque no se publican cifras concretas.
+- VRAM estimada: no aplica en CPU; en GPU, el modelo en float32 ocupa aproximadamente 0,54 GB de pesos, por lo que cabe en cualquier GPU con 1 GB o mas de memoria.
+- GPU recomendadas: no se especifican en la informacion; por tamano, cualquier GPU consumer moderna (RTX 3060 o superior) es suficiente.
+- Cabe en GPU consumer: si, con margen amplio.
+- Despliegue: pipeline `token-classification` de Transformers; compatible con endpoints. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI (son motores orientados a generacion).
+- Latencia y throughput: 1,15 s por opinion en caliente en CPU Apple M4 con cuatro hilos de PyTorch; no se proporcionan datos de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `strangelab/legal-sbd-en-fp16-storage` | 134,7 M | 512 tokens | SBD legal en ingles | CC BY 4.0 | Hugging Face, 23 descargas |
-| `rcds/distilbert-SBD-en-judgements-laws` (original) | 134,7 M | 512 tokens | SBD legal en ingles | CC BY 4.0 | Hugging Face |
-| Otros modelos MultiLegalSBD (multilingues) | no disponible | no disponible | SBD legal multilingue | CC BY 4.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| strangelab/legal-sbd-en-fp16-storage | 134,7 M | no disponible | CC BY 4.0 | Pesos en fp16, 269,49 MB, F1 97,08% |
+| rcds/distilbert-SBD-en-judgements-laws | 134,7 M | no disponible | CC BY 4.0 | Checkpoint original, 538,96 MB, mismas predicciones |
+| distilbert-base-multilingual-cased | 134,7 M | no disponible | Apache 2.0 | Base sin afinar para SBD legal |
 
-La comparación directa más relevante es con el checkpoint original: misma arquitectura, mismos parámetros y mismos resultados de evaluación (F1 97,08 %), con la diferencia de que esta versión ocupa la mitad en disco. No se dispone de datos de benchmarks frente a segmentadores alternativos (por ejemplo, basados en reglas o en modelos generativos) en la información proporcionada.
+La comparativa se limita al linaje directo del modelo; no se dispone de datos de otros segmentadores legales en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: no cubre otros idiomas aunque el DistilBERT base sea multilingüe.
-- Ventana de 512 tokens: los documentos largos requieren troceado con solapamiento (`stride`), lo que puede introducir duplicados o cortes en los bordes si no se gestiona con cuidado.
-- Evaluación limitada: los resultados se basan en 72 opiniones estadounidenses y 8 opiniones adicionales; no se ha verificado el comportamiento en otros sistemas jurídicos (por ejemplo, derecho continental) ni en tipos documentales distintos.
-- Exposición previa desconocida: la model card advierte que no se sabe si los documentos de evaluación estuvieron en el entrenamiento original, por lo que el F1 podría estar sobreestimado.
-- Tasa de error no trivial: 728 inicios extra y 652 omitidos sobre 23.643, lo que implica que en producción conviene validar los offsets y no asumir segmentación perfecta.
-- Riesgo de alucinación bajo: al ser un modelo de clasificación de tokens, no genera texto libre; el riesgo se limita a fronteras mal detectadas.
-- Licencia CC BY 4.0: permite uso comercial con atribución a los autores originales (Brugger, Stürmer y Niklaus) y a Strange Lab por la conversión; el DistilBERT subyacente mantiene Apache 2.0.
-- Conversión no validada más allá de la equivalencia funcional descrita: el redondeo a fp16 es solo de almacenamiento, pero cualquier uso que cargue los pesos directamente en fp16 (sin pasar a fp32) podría introducir diferencias numéricas no evaluadas por el autor.
-- Modelo de nicho con muy poca adopción (23 descargas, 0 likes): no hay evidencia de uso en producción a gran escala.
+- Solo ingles: no cubre otros idiomas aunque la base DistilBERT sea multilingue.
+- Dominio restringido a textos legales (sentencias y leyes); el rendimiento fuera de ese dominio no esta documentado.
+- Riesgo de errores en fronteras: 728 inicios extra y 652 omitidos sobre el corpus de evaluacion, lo que implica falsos positivos y negativos en la segmentacion.
+- Exposicion previa al entrenamiento desconocida: el autor advierte que no se sabe si los documentos de evaluacion estuvieron en el entrenamiento original.
+- La licencia CC BY 4.0 exige atribucion; el modelo base DistilBERT mantiene Apache 2.0, por lo que conviene revisar ambas condiciones en uso comercial.
+- La inferencia carga los pesos en float32, de modo que el ahorro es de almacenamiento y descarga, no de memoria en tiempo de ejecucion.
+- No es un modelo generativo: no debe usarse para responder preguntas ni para tareas fuera de la clasificacion de tokens.
+- Compatibilidad fijada a versiones concretas de librerias (torch 2.8.0, transformers 4.57.6, safetensors 0.8.0); otras versiones pueden alterar el comportamiento del pipeline.
 
 ## Enlaces
 
@@ -99,5 +98,5 @@ La comparación directa más relevante es con el checkpoint original: misma arqu
 - Repositorio MultiLegalSBD: https://github.com/tobiasbrugger/MultiLegalSBD
 - Licencia MultiLegalSBD: https://github.com/tobiasbrugger/MultiLegalSBD/blob/cd96f9790462e301d0eedf3f48a050c5f5319827/LICENSE
 - Paper MultiLegalSBD: https://doi.org/10.1145/3594536.3595132
+- Corpus anotado de opiniones: https://github.com/jsavelka/sbd_adjudicatory_dec/tree/5ca792d16fca21b84a4826146de9315ca6d34579
 - DistilBERT base multilingue: https://huggingface.co/distilbert/distilbert-base-multilingual-cased
-- Corpus de opiniones anotado: https://github.com/jsavelka/sbd_adjudicatory_dec/tree/5ca792d16fca21b84a4826146de9315ca6d34579

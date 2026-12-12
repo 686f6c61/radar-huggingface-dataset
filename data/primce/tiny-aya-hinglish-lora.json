@@ -51,11 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "primce/tiny-aya-hinglish-lora · Hugging Face",
-      "url": "https://huggingface.co/primce/tiny-aya-hinglish-lora",
-      "snippet": "tiny-aya-hinglish-lora LoRA adapter for CohereLabs/tiny-aya-global (3.35B) that teaches a Hinglish expense-splitting agent to call tools reliably: record a shared expense, carry the ledger across turns, convert USD/EUR, settle balances, and answer with the exact rupee amount."
-    }
-  ]
+  "sources": []
 }

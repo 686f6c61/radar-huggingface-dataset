@@ -34,16 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "namkent (Do Nam) - Hugging Face",
-      "url": "https://huggingface.co/namkent",
-      "snippet": "AI & ML interests ... Recent Activity updated a model about 2 months ago ... updated a model about 2 months ago"
-    },
-    {
-      "title": "namkent/nk · Hugging Face",
-      "url": "https://huggingface.co/namkent/nk",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    }
-  ]
+  "sources": []
 }

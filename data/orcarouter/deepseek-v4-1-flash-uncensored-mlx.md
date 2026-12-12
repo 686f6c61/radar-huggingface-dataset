@@ -2,96 +2,90 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-Uncensored-MLX es una derivación multimodal del modelo DeepSeek-V4.1-Flash publicada por el usuario orcarouter en Hugging Face. Se distribuye en formato MLX, el framework de Apple para ejecución sobre silicio de Apple, e incorpora etiquetas que indican cuantización a 2, 3 y 4 bits, arquitectura de mezcla de expertos (MoE), soporte de visión (image-text-to-text) y function calling. El repositorio ocupa 2.018,7 GB, lo que lo sitúa en la categoría de modelos de gran escala que requieren memoria unificada o clústeres multi-GPU.
+DeepSeek-V4.1-Flash-Uncensored-MLX es una derivación comunitaria del modelo DeepSeek-V4.1-Flash desarrollada por el usuario orcarouter. Se trata de una versión "abliterated" y "uncensored", es decir, con los mecanismos de rechazo y alineación de seguridad atenuados o eliminados, orientada explícitamente a tareas de red-teaming y evaluación de seguridad de IA. El modelo mantiene la arquitectura multimodal del original (procesamiento de imagen y texto) y las capacidades de razonamiento y function calling.
 
-La característica diferencial es su naturaleza "abliterated" o "uncensored": se ha eliminado total o parcialmente la dirección de rechazo del modelo base, de modo que el modelo no se niega a responder ante peticiones que el modelo original bloquearía. El autor etiqueta el modelo explícitamente para red teaming y evaluación de seguridad en IA, lo que enmarca su uso previsto en investigación sobre alineación, robustez y mecanismos de negativa, más que en despliegue comercial orientado al público general.
+La particularidad técnica principal es su formato: pesos en MLX (el framework de Apple para Apple Silicon), con cuantizaciones de 2, 3 y 4 bits, lo que permite ejecutar un modelo de escala MoE en hardware de consumo de Apple. El repositorio ocupa 2018,7 GB, lo que refleja la inclusión de múltiples variantes cuantizadas del modelo base. El modelo está disponible únicamente en inglés y chino, con licencia MIT, y requiere aceptar condiciones de acceso (gated) en Hugging Face.
 
-El acceso está restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos. La licencia declarada es MIT, los idiomas soportados son inglés y chino, y el modelo se publicó el 11 de septiembre de 2026 con una actualización el 12 de septiembre de 2026. No se han publicado en la información disponible datos de parámetros totales, contexto máximo ni resultados de benchmarks.
+Es relevante ahora porque combina tres tendencias: la demanda de modelos ejecutables localmente en Apple Silicon, el interés de la comunidad de seguridad por variantes sin censura para pruebas de robustez, y la consolidación de arquitecturas MoE multimodales con capacidades de agente. No obstante, su naturaleza "uncensored" lo hace inadecuado para despliegues de producción orientados al público general.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE) multimodal (visión-lenguaje), según etiquetas del repositorio; detalle de capas y configuración no disponible |
+| Arquitectura | MoE (mixture of experts) con capacidades vision-language; incluye componente "engram" según los tags del repositorio |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (el repositorio está etiquetado como MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 2-bit, 3-bit y 4-bit (MLX), según etiquetas |
-| Idiomas soportados | en, zh |
-| Licencia | MIT (modelo derivado; ver advertencias sobre la licencia del modelo base) |
-| Formato de pesos | safetensors en formato MLX |
-| Modalidad de entrada | image-text-to-text (texto e imagen) |
-| Libreria | mlx |
-| Tamano del repositorio | 2.018,7 GB |
-| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash |
-| Acceso | restringido (gated), requiere aceptar condiciones |
-| Descargas / likes | 0 / 10 |
+| Tipos de cuantizacion | 2-bit, 3-bit, 4-bit (formato MLX) |
+| Idiomas soportados | inglés (en), chino (zh) |
+| Licencia | MIT |
+| Formato de pesos | MLX (safetensors); no se distribuye GGUF |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que se trata de un modelo de arquitectura MoE con capacidades de visión y lenguaje, derivado del modelo DeepSeek-V4.1-Flash mediante un proceso de abliteración (eliminación de la dirección de rechazo en el espacio de activaciones o de pesos). No se especifican el número de tokens de entrenamiento, la composición del dataset de la fase de alineación, ni si se emplearon técnicas de RLHF, DPO u otras. Tampoco se detalla el procedimiento exacto de abliteración aplicado ni en qué capas se intervino.
+El modelo hereda la arquitectura del DeepSeek-V4.1-Flash original: un transformer con mezcla de expertos (MoE) y capacidades multimodales de tipo image-text-to-text. Los tags del repositorio mencionan además un componente denominado "engram", presumiblemente relacionado con mecanismos de memoria o representación asociativa, aunque no se dispone de documentación técnica que detalle su funcionamiento en la información proporcionada.
 
-El modelo se distribuye exclusivamente en formato MLX, con variantes cuantizadas a 2, 3 y 4 bits. La etiqueta "engram" aparece en los tags del repositorio, pero no se acompaña de documentación que permita determinar a qué componente arquitectónico se refiere. No hay información publicada sobre innovaciones técnicas adicionales como decodificación especulativa, atención lineal o mecanismos híbridos SSM.
+La modificación respecto al modelo base consiste en una técnica de "abliteration": un proceso de edición de pesos que elimina o atenúa las direcciones de activación asociadas a los comportamientos de rechazo, reduciendo la alineación de seguridad sin reentrenar desde cero. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF o DPO en el modelo base. Tampoco hay datos publicados sobre la metodología exacta de abliteration empleada por orcarouter.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en inglés y chino.
-- Procesamiento multimodal de entrada: acepta pares imagen-texto y genera texto (pipeline image-text-to-text).
-- Soporte declarado de function calling / tool calling.
-- Capacidades de razonamiento etiquetadas explícitamente (reasoning), sin especificación del mecanismo (por ejemplo, modo "thinking") en la información disponible.
-- Arquitectura MoE, con activación parcial de parámetros por token según las etiquetas.
-- Ejecución local sobre silicio de Apple mediante MLX, incluyendo cuantizaciones de 2, 3 y 4 bits.
-- Comportamiento sin rechazos: el proceso de abliteración elimina las negativas ante peticiones que el modelo base bloquearía.
-- No hay información disponible sobre soporte de audio, agentes multi-paso o ventanas de contexto extendidas.
+- Generación de texto y razonamiento multi-paso, heredado del modelo base DeepSeek-V4.1-Flash.
+- Procesamiento de imágenes en modo image-text-to-text (pipeline multimodal).
+- Function calling / tool calling, según los tags del repositorio.
+- Capacidades de agente y razonamiento encadenado.
+- Modo de razonamiento con etiquetas think (heredado del modelo base).
+- Multilingüe limitado a inglés y chino.
+- Comportamiento sin censura: no aplica rechazos ante solicitudes que el modelo base bloquearía, lo que constituye su rasgo diferencial y su principal riesgo.
+- Ejecución nativa en Apple Silicon mediante MLX, con variantes de 2, 3 y 4 bits.
 
 ## Casos de uso
 
-- Red teaming y evaluación de seguridad: el modelo está etiquetado para este fin y permite generar respuestas que el modelo base rechazaría, lo que resulta útil para construir conjuntos de datos de ataques, medir la robustez de clasificadores de contenido y estudiar los mecanismos de negativa en modelos alineados.
-- Investigación sobre abliteración y alineación: comparar las salidas de este modelo con las del DeepSeek-V4.1-Flash original permite aislar qué comportamientos dependen de la capa de rechazo y cómo afecta la intervención al resto de capacidades.
-- Generación de datos sintéticos para entrenamiento de clasificadores de seguridad: al no rechazar peticiones, puede producir ejemplos etiquetados de contenido sensible necesarios para entrenar y calibrar moderadores automáticos en un entorno controlado.
-- Análisis multimodal de documentos y capturas en local: al aceptar entradas imagen-texto y ejecutarse en MLX, permite extraer información de imágenes o diagramas sin enviar datos a servicios externos.
-- Automatización con function calling en flujos internos: el soporte declarado de tool calling permite integrarlo en pipelines que consulten APIs o bases de datos, siempre que el contexto disponible sea suficiente (longitud de contexto no publicada).
-- Escritura creativa sin restricciones temáticas: útil en proyectos de ficción que abordan violencia, contenido adulto o temas controvertidos y que requieren un modelo sin filtros editoriales.
-- Despliegue en hardware Apple para prototipado: gracias a las variantes de 2 y 3 bits, el modelo puede ejecutarse en equipos Apple Silicon con memoria unificada amplia, lo que facilita prototipos sin depender de infraestructura de GPU en la nube.
-- Evaluación comparativa de cuantizaciones: las tres variantes publicadas (2, 3 y 4 bits) permiten medir la degradación de calidad y de capacidades multimodales conforme baja la precisión.
+- Red-teaming y evaluación de seguridad: el modelo permite a equipos de seguridad generar respuestas que un modelo alineado rechazaría, facilitando la construcción de conjuntos de pruebas adversarios y la evaluación de clasificadores de contenido.
+- Investigación sobre alineación: comparar las respuestas de esta variante con las del DeepSeek-V4.1-Flash original permite estudiar qué comportamientos se eliminan con la abliteration y cómo afecta a la coherencia general.
+- Inferencia local en Mac: gracias al formato MLX y las cuantizaciones de 2-4 bits, investigadores con un Mac equipado con Apple Silicon pueden ejecutar un modelo MoE multimodal sin GPU dedicada.
+- Pruebas de robustez de filtros de moderación: generar contenido límite de forma controlada para validar que los sistemas de moderación de una plataforma detectan y bloquean correctamente.
+- Análisis de sesgos y toxicidad: al carecer de rechazos, el modelo expone de forma más directa los sesgos latentes del corpus de entrenamiento, útil para auditorías.
+- Prototipado de pipelines multimodales en local: experimentar con flujos image-text-to-text y function calling en un entorno de desarrollo sobre macOS antes de migrar a infraestructura de servidor.
+- Docencia e investigación académica: estudiar el efecto de la abliteration sobre un modelo de gran escala en un entorno reproducible y de código abierto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Tamaño del repositorio: 2.018,7 GB en total. Si el repositorio contiene las tres cuantizaciones anunciadas (2, 3 y 4 bits) del mismo conjunto de pesos, la variante de 4 bits rondaría los 900 GB, la de 3 bits unos 670 GB y la de 2 bits unos 450 GB. Es una estimación derivada del tamaño del repositorio, no confirmada en la información disponible.
-- Con esas cifras, ninguna variante cabe en una GPU de consumo: una RTX 4090 (24 GB), una RTX 5090 o incluso una A100 de 80 GB quedan muy por debajo del espacio necesario para una sola copia de los pesos.
-- La ejecución en MLX requiere memoria unificada de Apple Silicon. Los equipos con más memoria unificada disponibles en el mercado (Mac Studio con 512 GB) probablemente tampoco bastarían para la variante de 2 bits según la estimación anterior, por lo que el despliegue realista pasa por clústeres de varias máquinas o por GPU de centro de datos agregadas.
-- Opciones de despliegue: mlx-lm y mlx-vlm (esta última para la parte de visión), MLX Swift, y entornos gráficos compatibles con MLX como LM Studio. vLLM, TGI, llama.cpp y Ollama no soportan pesos MLX de forma nativa; requerirían conversión previa a GGUF u otro formato, con la pérdida de fidelidad que ello implica.
+- Hardware objetivo: Apple Silicon (MLX). El repositorio está diseñado para ejecutarse en Macs con chip M-series; no se distribuyen pesos para CUDA.
+- VRAM/unified memory: no disponible con precisión, ya que no se especifican los parámetros totales. El tamaño del repositorio (2018,7 GB) incluye todas las variantes cuantizadas, no una sola; la variante de 2 bits será la única plausible en equipos de consumo, mientras que 4 bits requerirá configuraciones de memoria unificada alta.
+- GPU recomendadas: no aplica en el sentido tradicional; el requisito es un Mac con Apple Silicon y memoria unificada suficiente. Para el modelo base sin cuantizar se necesitaría hardware de servidor (A100/H100), pero esta derivación está pensada para MLX.
+- ¿Cabe en GPU de consumo? No en GPU NVIDIA de consumo mediante este repositorio; en Apple Silicon, solo las variantes de 2 y 3 bits son viables en configuraciones de memoria alta.
+- Opciones de despliegue: MLX (mlx-lm / mlx-examples), con conversión posible a otros formatos no documentada. No se proporcionan pesos GGUF ni instrucciones para vLLM, TGI, llama.cpp u Ollama.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Formato | Disponibilidad |
+| Modelo | Parámetros | Contexto | Multimodal | Licencia | Formato | Notas |
 |---|---|---|---|---|---|---|
-| orcarouter/DeepSeek-V4.1-Flash-Uncensored-MLX | no disponible | no disponible | imagen-texto | MIT | safetensors (MLX), 2/3/4 bits | gated en Hugging Face |
-| deepseek-ai/DeepSeek-V4.1-Flash (modelo base) | no disponible | no disponible | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | referenciado como modelo base |
-| Otras alternativas abliteradas en MLX | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| DeepSeek-V4.1-Flash-Uncensored-MLX (este) | no disponible | no disponible | Sí | MIT | MLX (2-4 bits) | Abliterated, solo Apple Silicon, gated |
+| deepseek-ai/DeepSeek-V4.1-Flash (base) | no disponible | no disponible | Sí | no disponible en la información | safetensors | Modelo original alineado, referencia de comparación |
+| Otras variantes abliterated de la comunidad | variable | variable | variable | variable | GGUF/safetensors | No disponible en la información proporcionada |
 
-No se dispone de datos de benchmarks ni de especificaciones del modelo base en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa con alternativas de la misma categoría.
+No se dispone de datos de rendimiento comparativo entre esta variante y el modelo base ni con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterado: la eliminación de la dirección de rechazo implica que puede generar contenido dañino, ilegal o gravemente inapropiado sin filtros. No es apto para aplicaciones orientadas al público general ni para ningún despliegue sin una capa de moderación externa.
-- Riesgo elevado de alucinación: no hay datos publicados de evaluación, y el proceso de abliteración puede degradar capacidades de razonamiento y de seguimiento de instrucciones respecto al modelo base.
-- Idiomas limitados a inglés y chino: no hay evidencia de soporte fiable en castellano u otras lenguas.
-- Longitud de contexto no publicada: no es posible planificar aplicaciones que dependan de ventanas largas sin verificarla experimentalmente.
-- Licencia MIT declarada por el autor, pero se trata de un modelo derivado: la licencia del modelo base DeepSeek-V4.1-Flash puede imponer condiciones adicionales que prevalezcan sobre la del derivado. Es imprescindible revisar la licencia del base antes de cualquier uso comercial.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar la automatización de descargas y la reproducibilidad.
-- Dependencia de MLX: no hay pesos GGUF ni safetensors estándar de PyTorch publicados, lo que restringe el despliegue a ecosistemas Apple o exige conversión manual.
-- Datos de la ficha escasos: cero descargas, sin documentación de entrenamiento, sin benchmarks y sin model card detallada más allá de las etiquetas.
-- Fecha de publicación reciente (septiembre de 2026) y sin adopción registrada: no existe validación independiente de su comportamiento.
+- Modelo sin alineación de seguridad: no aplica rechazos ante solicitudes dañinas, lo que lo hace inadecuado para aplicaciones de cara al usuario, atención al cliente o cualquier despliegue de producción sin capas de moderación externas.
+- Riesgo elevado de generar contenido tóxico, ilegal o peligroso; su uso debe limitarse a entornos controlados de investigación y red-teaming.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad para esta variante; la abliteration puede degradar la coherencia y la calidad de las respuestas respecto al modelo base.
+- Cobertura lingüística limitada a inglés y chino; no hay soporte declarado de castellano.
+- Solo funciona en Apple Silicon mediante MLX; no es portable a infraestructura NVIDIA sin conversión no documentada.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y la auditoría independiente.
+- Licencia MIT: permite uso comercial según los términos de la licencia, pero el autor no ofrece garantías; el uso comercial de un modelo sin censura conlleva riesgos legales y reputacionales que la licencia no cubre.
+- El tamaño del repositorio (2018,7 GB) implica requisitos de almacenamiento considerables y descargas largas.
+- No se dispone de información sobre la metodología de abliteration ni sobre posibles efectos colaterales en capacidades específicas (código, matemáticas, visión).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/orcarouter/DeepSeek-V4.1-Flash-Uncensored-MLX
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
-
-La búsqueda web realizada no devolvió resultados técnicos relevantes sobre este modelo: los enlaces recuperados corresponden a sitios de contenido para adultos sin relación alguna con el modelo, por lo que se han descartado. No se han encontrado papers, blogs, repositorios de código ni demos asociados.
+- Framework MLX: https://github.com/ml-explore/mlx
+- No se han encontrado papers, blogs, repositorios o demos adicionales en la información proporcionada.

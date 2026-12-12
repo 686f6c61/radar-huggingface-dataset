@@ -2,90 +2,85 @@
 
 ## Resumen
 
-King of the Hill voice models es una colección de cinco modelos de conversión de voz (RVC v2, 40k) entrenados por el usuario mojonk a partir de episodios de la serie animada *King of the Hill*. Cada modelo reproduce la voz de un personaje distinto (Peggy Hill, Cotton Hill, Buck Strickland, Kahn Souphanousinphone y Minh Souphanousinphone) y se distribuye como un archivo `.pth` junto con su índice de características `.index`, pensado para cargarse en RVC WebUI o cualquier herramienta compatible con RVC v2.
+King of the Hill voice models es una coleccion de cinco modelos de conversion de voz (voice conversion) entrenados con RVC v2 a 40 kHz, derivados de personajes de la serie animada King of the Hill. El autor, mojonk, los entreno en GPUs alquiladas en RunPod entre octubre y noviembre de 2026 y los publica como archivos `.pth` acompanados de su indice de caracteristicas `.index`, listos para cargar en RVC WebUI o cualquier herramienta compatible con RVC v2. No es un modelo de lenguaje: es un conjunto de checkpoints de sintesis y conversion de voz.
 
-No se trata de un modelo de lenguaje ni de un modelo fundacional: es un conjunto de pesos de conversión de voz (voice-to-voice) de tipo RVC, una arquitectura de inferencia de voz basada en HuBERT/ContentVec para la extracción de características y un decoder tipo VITS, con un sample rate de 40 kHz. El repositorio ocupa 1,7 GB y no registra descargas ni likes en el momento de la consulta.
+Cada voz se entreno con un dataset propio de audio extraido de la serie, con tamanos que van de los 4,8 minutos (Minh) a los 17,8 minutos (Cotton), y entre 100 y 300 epocas segun el caso. El autor documenta en la model card las decisiones de seleccion de checkpoint, tomadas en buena parte "de oido" sobre canciones o frases habladas. El repositorio ocupa 1,7 GB y no registra descargas ni likes en el momento de la consulta.
 
-Su relevancia es acotada: sirve como ejemplo de fine-tuning de RVC sobre un corpus pequeño (entre 4,8 y 17,8 minutos por personaje) y de las decisiones prácticas de entrenamiento (epochs, selección de checkpoint por escucha, limitaciones de generalización). No hay información publicada sobre benchmarks, idiomas ni pipeline en la model card.
+La relevancia es acotada: se trata de un artefacto de aficionado para doblaje, covers musicales y experimentacion con conversion de voz, no de un modelo con benchmarks publicados ni con garantias de calidad medibles. La licencia "other" sin texto adjunto impide asumir permisos de uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RVC v2 (conversion de voz, sample rate 40k) |
+| Arquitectura | RVC v2 (Retrieval-based Voice Conversion), muestreo de 40k |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de voz, no de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (los datasets son lineas de doblaje en ingles) |
-| Licencia | other |
-| Formato de pesos | `.pth` (modelo) + `.index` (indice de caracteristicas) |
+| Longitud de contexto | no disponible (no es un modelo de texto) |
+| Tipos de cuantizacion | no disponible (checkpoints `.pth` en precision de entrenamiento) |
+| Idiomas soportados | no disponible (la conversion depende del audio de entrada, no del idioma) |
+| Licencia | other (sin texto de licencia publicado) |
+| Formato de pesos | `.pth` (checkpoint) + `.index` (indice de caracteristicas), empaquetados en ZIP por voz |
 
 ## Arquitectura y entrenamiento
 
-Cada uno de los cinco modelos es un checkpoint RVC v2 a 40 kHz, entrenado con la herramienta RVC WebUI sobre clips extraidos de episodios de la serie. El entrenamiento se realizo en GPUs alquiladas en RunPod entre octubre y noviembre de 2026: RTX 3090 para Peggy Hill y Cotton Hill, y RTX A4000 para Buck Strickland, Kahn Souphanousinphone y Minh Souphanousinphone. Los tamanos de dataset y las epochs varian por personaje:
+RVC v2 es una arquitectura de conversion de voz basada en recuperacion (retrieval): un codificador extrae caracteristicas del audio de entrada, un indice FAISS (el archivo `.index`) recupera fragmentos acusticos del hablante objetivo y un decoder genera el audio convertido preservando el contenido linguistico y la prosodia del origen. Los modelos se entrenaron a 40 kHz, lo que situa el techo de calidad por encima de los modelos RVC clasicos a 32k o 40k con datasets mayores.
 
-| Personaje | Dataset | Entrenamiento | Checkpoint |
-|---|---|---|---|
-| Peggy Hill | 264 clips, 11,7 min | 300 epochs, RTX 3090 | e250 (elegido por escucha en canciones) |
-| Cotton Hill | 392 clips, 17,8 min | 100 epochs, RTX 3090 | e100 |
-| Buck Strickland | 215 lineas, 9,4 min | 250 epochs, RTX A4000 | e200 (mejor que e250 segun el autor) |
-| Kahn Souphanousinphone | 449 lineas, 16,4 min | 250 epochs, RTX A4000 | e250 |
-| Minh Souphanousinphone | 123 lineas, 4,8 min | 250 epochs, RTX A4000 | e250 |
-
-La model card no detalla la composicion exacta del dataset (fuente de los clips, limpieza, separacion de voces) ni hiperparametros como batch size, learning rate o funcion de perdida. Tampoco indica si se aplico aumento de datos o filtrado de silencios. La seleccion de checkpoint se hizo de forma subjetiva ("picked by ear"), no mediante metricas objetivas.
+Los datos de entrenamiento son exclusivamente recortes de la serie, con volumen muy dispar: Peggy 264 clips (11,7 min, 300 epocas en RTX 3090, checkpoint e250), Cotton 392 clips (17,8 min, 100 epocas en RTX 3090, e100), Buck Strickland 215 lineas (9,4 min, 250 epocas en RTX A4000, e200), Kahn 449 lineas (16,4 min, 250 epocas en RTX A4000, e250) y Minh 123 lineas (4,8 min, 250 epocas en RTX A4000, e250). No se documenta aumento de datos, limpieza del dataset ni validacion objetiva; la seleccion de checkpoint se hizo por escucha subjetiva.
 
 ## Capacidades
 
-- Conversion de voz (voice-to-voice) de una fuente hablada o cantada hacia la voz del personaje entrenado.
-- Peggy Hill: uso validado tanto en habla como en canto; el autor recomienda pitch 0 e index rate 0,95 como punto de partida para canciones.
-- Cotton Hill, Buck Strickland, Kahn Souphanousinphone y Minh Souphanousinphone: entrenados para lineas habladas (TTS convertidos a cada voz); el canto no esta probado.
-- Integracion con RVC WebUI y otras herramientas compatibles con RVC v2 cargando el `.pth` y el `.index`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-step ni procesamiento de texto: es exclusivamente un modelo de audio.
-- Capacidades multilingues: no documentadas; los datos de entrenamiento son lineas en ingles.
+- Conversion de voz many-to-one: transforma una locucion o una pista cantada de entrada en la voz del personaje objetivo manteniendo el contenido y la melodia.
+- Cambio de tono (pitch shift) configurable, con el valor 0 recomendado por el autor como punto de partida para canto en Peggy.
+- Control de "index rate" (peso de la recuperacion del indice), con 0,95 como ajuste inicial sugerido para Peggy en canciones.
+- Uso en TTS indirecto: el autor entreno Cotton, Buck, Kahn y Minh convirtiendo salidas de TTS a cada voz, de modo que funcionan como capa de estilo sobre un sintetizador externo.
+- Compatibilidad con RVC WebUI y herramientas RVC v2 de terceros mediante la carga conjunta de `.pth` e `.index`.
+- No soporta tool calling, agentes, razonamiento multi-paso, vision ni audio de entrada en formato texto; no es un modelo generativo de lenguaje.
 
 ## Casos de uso
 
-- Doblaje amateur y fan films: convertir la voz de un actor o de una sintesis TTS a la de un personaje concreto para escenas de parodia o proyectos no comerciales, cargando el `.pth` y el `.index` en RVC WebUI.
-- Modding de videojuegos: sustituir lineas de audio de personajes en mods de PC o emuladores, usando los modelos de habla (Cotton, Buck, Kahn, Minh) para dialogos y el de Peggy para canciones.
-- Produccion de contenido para redes: generar voces de personaje para sketches, podcasts o videos cortos, con la advertencia de que la calidad depende de la limpieza del audio de entrada.
-- Investigacion sobre clonacion de voz con pocos datos: los tamanos de dataset (4,8 a 17,8 minutos) permiten estudiar el efecto del numero de clips y epochs en la calidad percibida, replicando la seleccion de checkpoint por escucha.
-- Pruebas de pipeline RVC: validar la carga de `.pth` + `.index`, el ajuste de pitch y el index rate en distintas herramientas compatibles antes de entrenar modelos propios.
-- Demostraciones educativas de conversion de voz: ilustrar el funcionamiento de RVC v2 con personajes reconocibles en talleres o clases, siempre con material no comercial y respetando los derechos de la serie.
+- Doblaje de aficionado de clips animados: cargar el `.pth` e `.index` del personaje en RVC WebUI y convertir las lineas originales para reemplazar la pista de voz en un montaje.
+- Covers musicales con la voz de Peggy: el autor documenta uso real en canciones con pitch 0 e index rate 0,95, lo que permite reutilizar una pista vocal existente y recolorearla.
+- Prototipado de personajes para contenido corto: generar variantes de voz sobre una base TTS para videos de humor o parodia, usando los cuatro modelos entrenados para habla.
+- Pruebas de conversion de voz en investigacion de aficionado: comparar el efecto del numero de epocas y del tamano del dataset (4,8 min frente a 17,8 min) sobre la calidad percibida.
+- Creacion de mods o contenido derivado para comunidades de fans: el repositorio se distribuye como ZIP por voz, lo que simplifica su integracion en pipelines de edicion ya existentes.
+- Demostraciones educativas de RVC v2: sirve para explicar el funcionamiento del indice de recuperacion y del ajuste de pitch e index rate en un caso con parametros documentados por el autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye valoraciones subjetivas del autor sobre la calidad percibida (por ejemplo, que Buck Strickland con e200 "sonaba mejor" que con e250) y advertencias cualitativas sobre la perdida de consonantes finales en Cotton Hill.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas objetivas (MOS, similitud de hablante, error de prosodia) ni comparaciones cuantitativas; la unica evaluacion mencionada es la seleccion de checkpoint por escucha.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card; el repositorio pesa 1,7 GB, lo que sugiere que la inferencia cabe en GPUs de consumo, pero no hay cifras oficiales.
-- GPU de entrenamiento documentadas: RTX 3090 (24 GB) y RTX A4000 (16 GB), alquiladas en RunPod.
-- GPU recomendadas para inferencia: no especificadas; por el tipo de modelo (RVC v2) es habitual que funcione en GPUs consumer, pero no se confirma en la informacion disponible.
-- Opciones de despliegue: RVC WebUI y "cualquier herramienta RVC v2" segun el autor; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- VRAM estimada para inferencia: no disponible de forma oficial; los modelos RVC de este tipo suelen ejecutarse en GPUs de consumo con varios GB de VRAM, pero el autor no publica cifras.
+- GPU empleadas en entrenamiento: RTX 3090 (Peggy y Cotton) y RTX A4000 (Buck, Kahn y Minh), segun la model card.
+- GPU de consumo: no hay confirmacion oficial; por el tipo de checkpoint cabe esperar que quepan en tarjetas consumer medias, pero debe validarse en la practica.
+- Opciones de despliegue: RVC WebUI y "cualquier herramienta RVC v2", segun el autor. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Sample rate | Epochs | Dataset | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| King of the Hill voice models (mojonk) | RVC v2 | 40k | 100-300 | 4,8-17,8 min por personaje | other | Hugging Face |
-| Hank Hill - Mike Judge (voice-models.com) | RVC v2 | 48k | 1200 | no disponible | no disponible | voice-models.com / EasyAIVoice |
+| Modelo | Tipo | Muestreo | Dataset | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| King of the Hill voice models (mojonk) | RVC v2, 5 voces | 40k | 4,8 a 17,8 min por voz | other | Hugging Face, 1,7 GB |
+| RVC v2 base (RVC-Project) | RVC v2 | 32k/40k | no aplica (herramienta) | MIT (proyecto) | GitHub y WebUI |
+| Voces RVC comunitarias de personajes | RVC v2 | variable | variable | variable, a menudo sin especificar | repositorios de la comunidad |
 
-La busqueda web solo devuelve un modelo comparable (la voz de Hank Hill en voice-models.com), del que no se detallan parametros, licencia ni composicion del dataset. No hay informacion suficiente para comparar rendimiento objetivo entre ambos.
+No se dispone de datos de rendimiento comparables entre estas opciones en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al entrenarse sobre un unico personaje de ficcion, la voz resultante puede no generalizar fuera del dominio de la serie.
-- Riesgo de artefactos: el autor advierte que en Cotton Hill se pierden consonantes duras al final de las palabras y que el canto no esta probado en Cotton, Buck, Kahn ni Minh.
-- Contaminacion del dataset: el dataset de Minh puede incluir algo de Connie (misma actriz de doblaje), lo que puede filtrar rasgos de otra voz.
-- Licencia "other": no se especifican los terminos; es imprescindible revisar las condiciones antes de cualquier uso comercial. Ademas, las voces derivan de una serie con derechos de autor, lo que restringe el uso comercial y la distribucion.
-- Idiomas: no documentados; los datos son lineas en ingles, por lo que el rendimiento en otros idiomas no esta validado.
-- Seleccion de checkpoint subjetiva: los checkpoints se eligieron por escucha, sin metricas objetivas, lo que limita la reproducibilidad.
-- Sin benchmarks ni evaluacion formal: no hay datos de calidad objetiva (MOS, similitud de hablante) en la informacion disponible.
-- Repositorio sin descargas ni likes: no hay evidencia de validacion por parte de la comunidad.
+- Sesgos y calidad: los datasets son muy pequenos (Minh, 4,8 min) y proceden de una unica fuente audiovisual, por lo que la similitud de hablante y la naturalidad pueden degradarse fuera del dominio de entrenamiento.
+- Cotton esta entrenado solo para habla y el autor advierte de que las consonantes duras al final de palabra pueden perderse; el canto no esta probado en Cotton, Buck, Kahn ni Minh.
+- El dataset de Minh puede contener algo de Connie, ya que comparten actriz de voz, lo que introduce contaminacion en la identidad vocal.
+- Riesgo de artefactos y alucinacion acustica: la conversion puede producir ruidos, inestabilidad en tonos sostenidos y perdida de diccion en pasajes rapidos.
+- Licencia "other" sin texto publicado: no se puede asumir permiso para uso comercial, redistribucion ni para el entrenamiento de modelos derivados. Los personajes son propiedad de sus titulares y el uso de las voces puede plantear problemas de derechos de imagen y de doblaje.
+- Idiomas: no se documenta ningun soporte linguistico concreto; el comportamiento dependera del audio de entrada.
+- Sin benchmarks ni validacion objetiva: cualquier evaluacion de calidad es subjetiva y depende del ajuste de pitch e index rate.
+- Repositorio sin descargas ni likes en el momento de la consulta: no hay evidencia de uso comunitario ni de mantenimiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mojonk/king-of-the-hill-rvc
-- Modelo comparable (Hank Hill, RVC v2, 1200 epochs, RMVPE, 48k): https://voice-models.com/model/1lX884Hqc7V
+- RVC WebUI (proyecto RVC): no disponible en la informacion proporcionada
+- Paper o blog del autor: no disponible
+- Demos: no disponible

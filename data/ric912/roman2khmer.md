@@ -2,100 +2,88 @@
 
 ## Resumen
 
-roman2khmer es un sistema de transliteración inversa que convierte texto jemer escrito con caracteres latinos (romanización informal, sin ortografía fija) de vuelta a escritura jemer. Lo desarrolla el autor independiente ric912 y se publica como una *research preview* (v0.1.0) bajo licencia CC BY-SA 4.0. El problema que aborda es cotidiano en Camboya: muchos usuarios escriben jemer con letras latinas al chatear, y no existe una norma de romanización, por lo que la conversión automática a escritura nativa es ambigua.
+roman2khmer es un sistema de transliteracion inversa que convierte texto jemer escrito con caracteres latinos (romanizacion informal de chat) a escritura jemer nativa. Lo desarrolla el autor independiente ric912 y se publica como research preview v0.1.0. Resuelve un problema cotidiano: muchos hablantes de jemer escriben en latin sin ortografia fija al conversar, y este sistema reconstruye la palabra jemer correcta eligiendo cada termino en funcion de su contexto.
 
-No es un checkpoint de Transformers ni un modelo de lenguaje generativo al uso, pese a la etiqueta `text2text-generation`. Se compone de tres piezas pequeñas ejecutadas con NumPy en CPU: un modelo de palabras carácter a carácter (transformer encoder–decoder de 2,6 M de parámetros), un modelo inverso de rescoring (jemer → latín) y un modelo de bigramas de palabras jemer extraído de texto web que selecciona la mejor combinación para la frase completa. El paquete completo ocupa unos 27 MB en tres ficheros `.npz`.
+No es un checkpoint de Transformers ni un modelo de lenguaje generativo al uso, sino un pipeline de tres componentes pequenos ejecutados con NumPy sobre CPU: un encoder-decoder Transformer a nivel de caracter (2,6 M de parametros) que propone hasta 8 grafias por palabra latina, un modelo inverso (jemer a latin) que re-puntua los candidatos mediante un esquema de canal ruidoso, y un modelo de bigramas de palabras jemer que selecciona una candidata por palabra para el mensaje completo mediante programacion dinamica.
 
-Es relevante ahora por su enfoque de "modelo diminuto + canal ruidoso + bigramas" frente a la tendencia de usar LLM grandes para tareas de normalización lingüística, y porque documenta con transparencia sus límites: evaluación sobre mensajes generados por LLM, un único anotador nativo y ausencia de un conjunto de test de chat real multi-escritor.
+Es relevante por su enfoque ligero y desplegable en CPU (unos 300 MB de RAM y menos de un segundo por mensaje), y por documentar con honestidad sus limites: evaluacion sobre mensajes generados por LLM y un unico anotador nativo, sin conjunto de test de chat real multi-escritor. Los ficheros de modelo se liberan bajo CC BY-SA 4.0 y el codigo bajo MIT.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder–decoder a nivel de carácter (modelo de palabras) + modelo inverso de rescoring + modelo de bigramas de palabras |
-| Parámetros totales | 2,6 M (modelo de palabras `translit.npz`); `reverse.npz` misma arquitectura; `khmer_bigram.npz` estadísticas de bigramas |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa mensajes de chat de 2 a 15 palabras según la documentación) |
-| Tipos de cuantización | no aplica (pesos en `.npz` de NumPy, sin cuantización publicada) |
-| Idiomas soportados | jemer (km); entrada en romanización latina informal |
-| Licencia | CC BY-SA 4.0 para los ficheros del modelo; MIT para el código (wheel) |
-| Formato de pesos | `.npz` (NumPy): `translit.npz` (10 MB), `reverse.npz` (10 MB), `khmer_bigram.npz` (7 MB) |
+| Arquitectura | Pipeline de tres piezas: Transformer encoder-decoder a nivel de caracter (translit.npz), Transformer inverso jemer-latin (reverse.npz) y modelo de bigramas de palabras jemer (khmer_bigram.npz) |
+| Parametros totales | 2,6 M en el modelo de palabras (width 192, 3 + 3 capas, 4 cabezas); el modelo inverso replica la arquitectura; el bigrama es un modelo estadistico, no neuronal |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (opera por mensaje de chat, tipicamente 2 a 15 palabras) |
+| Tipos de cuantizacion | No aplica; pesos en formato npz (NumPy), sin cuantizacion |
+| Idiomas soportados | Jemer (km) como salida; entrada en romanizacion latina informal de jemer |
+| Licencia | Modelos: CC BY-SA 4.0; codigo (wheel): MIT |
+| Formato de pesos | NPZ (NumPy): translit.npz (10 MB), reverse.npz (10 MB), khmer_bigram.npz (7 MB) |
 
 ## Arquitectura y entrenamiento
 
-El sistema combina tres etapas. Primero, un transformer encoder–decoder carácter a carácter entrenado desde cero (anchura 192, 3 capas de encoder y 3 de decoder, 4 cabezas, 2,6 M de parámetros) que propone 8 grafías jemer por palabra latina mediante búsqueda por haz (*beam search*). Segundo, un modelo de la misma arquitectura entrenado en la dirección inversa (jemer → latín) que reescala cada candidato con `1.0 × log P(latín tecleado | candidato)`, de modo que las propuestas no respaldadas por las letras escritas pierden prioridad (rescoring por canal ruidoso). Tercero, un modelo de bigramas de palabras jemer contado a partir de texto web que elige un candidato por palabra para toda la frase mediante programación dinámica, y que puede fusionar dos palabras latinas contiguas en una sola palabra jemer (*pon man* → ប៉ុន្មាន). El jemer ya presente en el mensaje se conserva y se usa como contexto.
+El modelo de palabras es un Transformer encoder-decoder a nivel de caracter entrenado desde cero, con anchura 192, 3 capas de encoder y 3 de decoder, y 4 cabezas de atencion (2,6 M de parametros). Genera hasta 8 grafias candidatas por palabra latina mediante busqueda por haz. El modelo inverso comparte arquitectura y se entrena en la direccion contraria (jemer a latin); su puntuacion se suma a la del candidato con peso 1,0 x log P(latin tecleado | candidato), de modo que las candidatas no respaldadas por las letras introducidas pierden terreno. El tercer componente es un modelo de bigramas de palabras jemer contado sobre texto web, que elige una candidata por palabra para todo el mensaje mediante programacion dinamica y puede fusionar dos palabras latinas vecinas en una sola palabra jemer (por ejemplo, pon man a ប៉ុន្មាន). El jemer ya presente en el mensaje se conserva y se usa como contexto.
 
-Los datos de entrenamiento son pares (grafía romanizada, palabra jemer): pares públicos de romanización Chhunneng (MIT), pares de nombres y préstamos extraídos de Wikipedia en jemer (CC BY-SA 4.0) y de FineWeb-2 (ODC-By 1.0), grafías romanizadas de palabras jemer comunes generadas con Gemini y GPT y filtradas por reglas fijas, y grafías tecleadas y revisadas por el propio autor. Una tarea auxiliar usó el léxico de pronunciación jemer de Google (CC BY 4.0). `khmer_bigram.npz` contiene estadísticas de palabras y pares derivadas de FineWeb-2 (sin texto). Se excluyeron las grafías generadas solo por Claude y los borradores de LLM sin modelo generador registrado. No se documenta uso de RLHF ni DPO.
+Los datos de entrenamiento combinan pares (grafia romanizada, palabra jemer) de los pares publicos de romanizacion Chhunneng (MIT), pares de nombres y prestamos extraidos de Wikipedia en jemer (CC BY-SA 4.0) y de FineWeb-2 (ODC-By 1.0), grafias romanizadas de palabras jemer comunes generadas con Gemini y GPT y filtradas por reglas fijas, y grafias tecleadas y verificadas por el propio autor. Una tarea auxiliar durante el entrenamiento uso el lexico de pronunciacion jemer de Google (CC BY 4.0). El fichero de bigramas contiene estadisticas de palabras y pares de palabras derivadas de FineWeb-2, sin texto. Se excluyeron las grafias generadas solo por Claude y los borradores de LLM sin modelo generador registrado; las grafias que tambien produjeron Gemini o GPT se conservaron, y los mensajes escritos por Claude se usaron para elegir tres ajustes de decodificacion y para evaluar, no para entrenar.
 
 ## Capacidades
 
-- Conversión de texto jemer romanizado informal a escritura jemer, palabra a palabra y a nivel de frase.
-- Propuesta de múltiples candidatos por palabra (`candidates("mok", 3)` devuelve grafías con sus puntuaciones).
-- Rescoring por canal ruidoso para descartar candidatos incompatibles con las letras tecleadas.
-- Selección contextual mediante bigramas de palabras que elige una grafía por palabra para toda la frase.
-- Fusión de dos palabras latinas contiguas en una única palabra jemer.
-- Conservación y uso como contexto del jemer ya presente en el mensaje (entrada mixta latín + jemer).
-- Ejecución en CPU con NumPy, sin GPU ni framework de deep learning.
-- Caché de palabras repetidas para acelerar la conversión.
-- Modo sin rescoring (`gamma=0`) para mayor velocidad.
-- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Transliteracion inversa de romanizacion informal de jemer a escritura jemer, con desambiguacion por contexto de palabra y de frase.
+- Generacion de multiples candidatas de grafia por palabra con puntuaciones (metodo `candidates`).
+- Re-puntuacion por canal ruidoso mediante el modelo inverso (jemer a latin), activable o desactivable con el parametro `gamma`.
+- Seleccion global de candidatas por mensaje mediante bigramas de palabras y programacion dinamica.
+- Fusion de dos palabras latinas vecinas en una sola palabra jemer cuando corresponde.
+- Conservacion del jemer nativo presente en el mensaje y uso como contexto.
+- Cache de palabras repetidas para acelerar la conversion.
+- Ejecucion en CPU con NumPy, sin GPU ni framework de deep learning.
+- No soporta tool calling, function calling, agentes, vision ni audio; no es un modelo de chat generativo.
 
 ## Casos de uso
 
-- Normalización de mensajes de chat: convertir mensajes escritos en romanización informal a escritura jemer antes de almacenarlos o mostrarlos, aprovechando el modelo de bigramas para resolver ambigüedades entre palabras vecinas.
-- Moderación y búsqueda de contenido: transformar texto romanizado a jemer para que los sistemas de filtrado y búsqueda que operan sobre escritura nativa puedan indexarlo y compararlo.
-- Preprocesado para pipelines de PLN en jemer: usar la salida como paso previo a análisis morfológico, etiquetado o traducción, dado que el sistema es ligero y ejecutable en CPU.
-- Herramientas de accesibilidad para teclados latinos: integrar el conversor en entradas de texto donde el usuario no dispone de teclado jemer y escribe en transliteración.
-- Enriquecimiento de corpus: generar pares (romanización, jemer) para entrenar o evaluar otros sistemas de transliteración, con la advertencia de que la calidad está medida sobre datos sintéticos.
-- Aplicaciones de bajo recurso: desplegar en dispositivos sin GPU (portátiles, servidores modestos) gracias a su consumo de unos 300 MB de RAM y su latencia de aproximadamente 0,9 s por mensaje.
-- Investigación en transliteración: servir como línea base reproducible para comparar enfoques de canal ruidoso y bigramas frente a LLM grandes.
+- Normalizacion de mensajes de chat para moderacion y analisis: el sistema convierte romanizacion latina a jemer nativo antes de aplicar clasificadores o busquedas, con un coste de CPU bajo y sin GPU.
+- Procesamiento previo en pipelines de NLP jemer: restaurar la escritura nativa de textos informales para alimentar tokenizadores, modelos de sentimiento o sistemas de busqueda que esperan jemer en script nativo.
+- Herramientas de accesibilidad y teclado: ofrecer conversion automatica mientras el usuario escribe en latin, mostrando candidatas por palabra para que el hablante elija la grafia correcta.
+- Limpieza de corpus para investigacion linguistica: reconstruir grafias jemer de transcripciones romanizadas y estudiar variacion ortografica, dado que el sistema expone candidatas con puntuaciones.
+- Sistemas de mensajeria y foros locales: integrar la conversion en el cliente o en el backend para mostrar mensajes en jemer nativo a lectores que prefieren el script, manteniendo la entrada en latin.
+- Prototipado rapido en entornos sin GPU: al ejecutarse con NumPy en CPU y ocupar unos 300 MB de RAM, permite desplegar la conversion en servidores modestos o en portatiles para pruebas de concepto.
 
 ## Benchmarks y rendimiento
 
 | Medida | Resultado |
 |---|---|
-| Tasa de error de carácter (CER) en 450 mensajes de chat escritos por LLM (sin espacios; referencias también escritas por LLM y sin revisar; conjunto de desarrollo, cifra optimista) | 8,95 % |
-| Mensajes exactos, mismo conjunto | 36,9 % |
-| Test de palabras nuevas: 148 palabras poco comunes tecleadas por un anotador nativo (179 grafías), cada una convertida aisladamente; media sobre palabras de la proporción de grafías escritas exactamente | 58,2 % |
-| Rescoring activado vs. desactivado, modelo de palabras anterior, 165 mensajes puntuados una vez antes de cualquier decisión de release | CER 10,56 % → 9,37 %; preferencia a ciegas 17 a 7 (5 iguales, 11 ambos malos) |
+| Tasa de error de caracter (CER) en 450 mensajes de chat escritos por LLM (espacios eliminados; referencias tambien de LLM, sin revisar; conjunto de desarrollo, cifra optimista) | 8,95% |
+| Mensajes exactos, mismo conjunto | 36,9% |
+| Test de palabras nuevas: 148 palabras menos comunes tecleadas por un anotador nativo (179 grafias), cada una convertida aislada; media sobre palabras de la proporcion de grafias escritas exactamente | 58,2% |
+| Recheck activado frente a desactivado, modelo de palabras anterior, 165 mensajes puntuados una vez antes de cualquier decision de release | CER 10,56% a 9,37%; preferencia ciega 17 a 7 (5 empates, 11 ambos malos) |
 
-No se han publicado resultados en benchmarks públicos estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; no aplican a este tipo de sistema.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; la inferencia se ejecuta en CPU con NumPy.
-- RAM estimada: unos 300 MB al cargar el conversor.
-- GPU: no necesaria; no se documenta soporte de aceleración por GPU.
-- Cabe en cualquier equipo de consumo; las mediciones se hicieron en un portátil con Intel i7-8750H.
-- Despliegue: paquete Python `roman2khmer` (wheel incluido en el repositorio), que instala solo `roman2khmer` y `numpy`; no es compatible con vLLM, llama.cpp, Ollama ni TGI al no ser un checkpoint de Transformers.
-- Latencia: aproximadamente 0,9 s por mensaje de chat (2 a 15 palabras) con todas las palabras nuevas; 0,4 s sin rescoring; la carga tarda menos de un segundo; las palabras repetidas se cachean.
+- RAM estimada para inferencia: unos 300 MB al cargar el convertidor; los ficheros de modelo suman unos 27 MB en disco.
+- GPU: no necesaria; el sistema se ejecuta con NumPy en CPU.
+- Cabe en cualquier equipo de consumo; medido en un portatil con Intel i7-8750H.
+- Despliegue: paquete Python `roman2khmer` (wheel incluido en el repositorio) mas NumPy; no usa vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: aproximadamente 0,9 s por mensaje de chat (2 a 15 palabras) con todas las palabras nuevas; 0,4 s sin el recheck; las palabras repetidas se cachean.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| roman2khmer | Transformer carácter + rescoring + bigramas | 2,6 M por modelo | no disponible | CC BY-SA 4.0 (pesos), MIT (código) | Hugging Face, wheel en el repo |
-| Alternativas de transliteración jemer | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone en la información proporcionada de modelos comparables de transliteración romanizado → jemer con los que establecer una comparación cuantitativa.
+No disponible. La informacion proporcionada no incluye modelos comparables de transliteracion inversa jemer-latin ni datos de rendimiento de alternativas.
 
 ## Limitaciones y advertencias
 
-- Un único anotador: todos los juicios humanos y las palabras de test tecleadas proceden de un solo hablante nativo.
-- Sin conjunto de test de chat real multi-escritor: los resultados de mensajes usan mensajes y referencias generados por LLM.
-- Persisten errores de contexto, por ejemplo ព្រុស "ladrar" frente a la más común ព្រោះ "porque".
-- Abreviaturas de chat que representan palabras o nombres completos (*fb*, *BKK*) no se resuelven correctamente.
-- Las palabras en inglés no siempre se escriben en jemer (*ok*).
-- Pueden aparecer no-palabras: alrededor del 2 % de las palabras de salida en los mensajes de desarrollo quedan fuera de la lista de palabras jemer y del vocabulario de pares (estar fuera de una lista no prueba que una palabra sea incorrecta).
-- La coincidencia exacta subestima las grafías aceptables.
-- Es una *research preview* v0.1.0; no se recomienda como componente crítico de producción sin evaluación propia sobre datos reales.
-- Licencia CC BY-SA 4.0 en los pesos: obliga a atribución (repositorio y `NOTICE.md`), indicación de cambios y compartir adaptaciones bajo la misma licencia; cubre solo los derechos del autor, ya que las fuentes originales mantienen sus propios términos.
-- El código (wheel) es MIT, con condiciones distintas de las de los pesos.
+- Un unico anotador: todos los juicios humanos y las palabras de test tecleadas provienen de un solo hablante nativo.
+- Sin conjunto de test de chat real: los resultados de mensajes usan mensajes y referencias generados por LLM.
+- Persisten errores de contexto, por ejemplo ព្រុស "ladrar" frente a la mas comun ព្រោះ "porque"; abreviaturas de chat que representan palabras o nombres completos (fb, BKK); las palabras en ingles no siempre se escriben en jemer (ok).
+- Pueden aparecer no-palabras: alrededor del 2% de las palabras de salida en los mensajes de desarrollo quedan fuera de la lista de palabras jemer y del vocabulario de pares de palabras (estar fuera de una lista no prueba que una palabra sea incorrecta).
+- El match exacto infravalora grafias aceptables.
+- Licencia CC BY-SA 4.0 en los ficheros de modelo: al compartirlos o adaptarlos hay que dar atribucion (repositorio y NOTICE.md), indicar cambios y compartir adaptaciones bajo la misma licencia; cubre solo los derechos del autor, las fuentes originales mantienen sus propios terminos.
+- Es un research preview v0.1.0; no se ha validado en produccion con multiples escritores.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ric912/roman2khmer
-- Repositorio con wheel y ficheros del modelo: https://huggingface.co/ric912/roman2khmer (revisión `67eacafe5bb9592622ebcdd6d64695eb3b6b69f6`)
-- Informe técnico: `technical-report.pdf` (incluido en el repositorio)
-- Avisos de licencia y fuentes: `NOTICE.md` (incluido en el repositorio)
-- Dataset de referencia: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
+- Informe tecnico: technical-report.pdf (incluido en el repositorio)
+- Avisos de fuentes y licencias: NOTICE.md (incluido en el repositorio)
+- Dataset FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2

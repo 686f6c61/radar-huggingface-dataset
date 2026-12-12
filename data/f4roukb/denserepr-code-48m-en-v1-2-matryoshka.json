@@ -1,0 +1,105 @@
+{
+  "schema": 2,
+  "id": "f4roukb/denserepr-code-48M-EN-v1.2-matryoshka",
+  "slug": "f4roukb-denserepr-code-48m-en-v1-2-matryoshka",
+  "author": "f4roukb",
+  "url": "https://huggingface.co/f4roukb/denserepr-code-48M-EN-v1.2-matryoshka",
+  "created_at": "2026-12-08T07:56:47.000Z",
+  "updated_at": "2026-12-12T17:38:35.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": "sentence-transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "onnx",
+    "safetensors",
+    "openvino",
+    "modernbert",
+    "feature-extraction",
+    "sentence-similarity",
+    "code",
+    "code-search",
+    "code-retrieval",
+    "embeddings",
+    "matryoshka",
+    "mteb",
+    "en",
+    "dataset:lightonai/cornstack",
+    "dataset:codefuse-ai/F2LLM-v2",
+    "dataset:CoIR-Retrieval/apps",
+    "dataset:CoIR-Retrieval/codefeedback-mt",
+    "dataset:CoIR-Retrieval/codefeedback-st",
+    "dataset:CoIR-Retrieval/CodeSearchNet",
+    "dataset:CoIR-Retrieval/CodeSearchNet-ccr",
+    "dataset:CoIR-Retrieval/codetrans-contest",
+    "dataset:CoIR-Retrieval/codetrans-dl",
+    "dataset:CoIR-Retrieval/cosqa",
+    "dataset:CoIR-Retrieval/synthetic-text2sql",
+    "dataset:mteb/StackOverflowQA",
+    "dataset:seeklhy/SynSQL-2.5M",
+    "dataset:microsoft/rStar-Coder",
+    "dataset:thinkerhui/CoSQA_Plus",
+    "dataset:deepmind/code_contests",
+    "dataset:BAAI/TACO",
+    "dataset:open-r1/codeforces",
+    "base_model:f4roukb/denserepr-code-48M-pretrain-EN-v1",
+    "base_model:finetune:f4roukb/denserepr-code-48M-pretrain-EN-v1",
+    "license:apache-2.0",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 5,
+  "trending_score": 0,
+  "parameters": 47662464,
+  "parameters_human": "47.7M",
+  "storage_bytes": 575870207,
+  "storage_human": "576 MB",
+  "context_length": null,
+  "base_model": "f4roukb/denserepr-code-48M-pretrain-EN-v1",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Calculateur de code couleur des résistances à 4 anneaux",
+      "url": "https://www.digikey.fr/fr/resources/conversion-calculators/conversion-calculator-resistor-color-code",
+      "snippet": "Cet outil permet de décoder les informations pour les résistances à sorties axiales à anneaux de couleur. Sélectionnez le nombre …Read more"
+    },
+    {
+      "title": "Code couleur des résistances : calculateur + tableau complet",
+      "url": "https://abscomaterials.com/code-couleur-resistance-calculateur-interactif/",
+      "snippet": "Apr 6, 2026 · Calculez la valeur de n'importe quelle résistance, consultez le tableau de référence et maîtrisez la lecture des bandes …Read more"
+    },
+    {
+      "title": "Valeur d'une résistance par code couleur (en ohms)",
+      "url": "https://www.ma-calculatrice.fr/calculer-valeur-resistance-couleur",
+      "snippet": "Pour connaître la valeur en ohms d’une résistance, il faut observer le code des anneaux de couleurs. Cet outil convertit les …Read more"
+    },
+    {
+      "title": "Code de couleurs des composants — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Code_de_couleurs_des_composants",
+      "snippet": "Les couleurs employées pour le marquage de valeurs des résistances, rangées par ordre croissant de valeur en partant de zéro sont …Read more"
+    },
+    {
+      "title": "Code Couleur de Résistance de 3,4,5,6 Anneaux - Calcul en Ligne",
+      "url": "https://www.dcode.fr/code-couleur-resistance",
+      "snippet": "Outil pour calculer le code couleur d'une résistance. Les composants électroniques, comme les résistances, ont leurs valeurs …Read more"
+    }
+  ]
+}

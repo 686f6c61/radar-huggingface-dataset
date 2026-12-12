@@ -2,92 +2,81 @@
 
 ## Resumen
 
-SmolVLA es un modelo compacto de vision-lenguaje-accion (VLA) desarrollado por Hugging Face dentro del ecosistema LeRobot, disenado para controlar robots manipuladores a partir de observaciones visuales y del estado de las articulaciones. Este checkpoint concreto, publicado por el usuario tonifuc3m, es un ajuste fino del modelo base `lerobot/smolvla_base` sobre un dataset propio de 125 episodios grabados con un robot SO-101 equipado con tres camaras, para la tarea especifica de recoger un bloque de Lego y depositarlo dentro de una caja fija.
+SmolVLA es un modelo compacto de visión-lenguaje-acción (VLA) desarrollado por Hugging Face, disenado para control robótico mediante aprendizaje por imitación. Esta ficha concreta corresponde a un fine-tuning del checkpoint base `lerobot/smolvla_base`, entrenado por el usuario tonifuc3m sobre el dataset `so101-three-cams-v0-id-stratified` para una tarea específica de manipulación con el robot SO-101: recoger un bloque de Lego y colocarlo dentro de un contenedor fijo. El checkpoint seleccionado de la historia de entrenamiento es el paso 006000.
 
-El modelo resuelve el problema de la politica de imitacion (imitation learning) en robotica de bajo coste: aprende una funcion que mapea observaciones (tres imagenes RGB de 480x640 y un vector de estado de 6 dimensiones) a acciones de 6 dimensiones a 30 FPS. Su relevancia radica en que SmolVLA esta pensado para ejecutarse en hardware de consumo, lo que democratiza el entrenamiento y despliegue de politicas VLA sin necesidad de clusters de GPU.
+El modelo combina un codificador visual, un modelo de lenguaje compacto y un decodificador de acciones, lo que permite mapear observaciones multimodales (tres cámaras a 640x480 más el estado de las articulaciones) directamente a comandos de acción de 6 dimensiones. Con 450 millones de parámetros, está pensado para ejecutarse en hardware de consumo, lo que reduce la barrera de entrada para experimentación en robótica.
 
-Con 450 millones de parametros, el modelo emplea una arquitectura que combina un codificador visual-lenguaje preentrenado con un modulo de accion, y se distribuye bajo licencia Apache 2.0. El repositorio ocupa 16,1 GB, lo que refleja la presencia de multiples checkpoints o artefactos de entrenamiento ademas de los pesos finales.
+Este fine-tuning es relevante como ejemplo de política de imitación reproducible y de bajo coste: parte de un modelo base abierto (Apache 2.0), se entrena con LeRobot 0.6.2 sobre 125 episodios y 97.825 fotogramas a 30 FPS, y se publica con la configuración completa de entrenamiento. No obstante, es una política específica de una tarea y un robot, no un modelo de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje-accion (VLA) sobre codificador VLM y modulo de accion, segun SmolVLA |
+| Arquitectura | Vision-Language-Action (SmolVLA): codificador visual + modelo de lenguaje + decodificador de acciones |
 | Parametros totales | 450.046.176 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (modelo orientado a control robótico, no a texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Libreria | LeRobot 0.6.2 |
-| Tipo de robot | so_follower (SO-101) |
-| Camaras | top, wrist, front (3 x RGB 480x640) |
-| Entrada de estado | vector (6,) |
-| Salida de accion | vector (6,) |
-| Frecuencia de grabacion | 30 FPS |
+| Formato de pesos | safetensors (librería LeRobot) |
 
 ## Arquitectura y entrenamiento
 
-SmolVLA sigue la arquitectura descrita en el paper arXiv:2506.01844: un modelo VLA compacto que acopla un codificador vision-lenguaje preentrenado con un cabezal de prediccion de acciones, optimizado para inferencia en hardware de consumo. El modelo consume tres flujos de imagen (camara superior, de muneca y frontal) junto con el estado de las articulaciones, y produce directamente comandos de accion de 6 dimensiones. El nombre del checkpoint indica un chunk de 100, es decir, prediccion de secuencias de accion en bloques de 100 pasos.
+SmolVLA es un modelo VLA compacto que integra percepción visual y comprensión del lenguaje en un único transformer para generar acciones motoras. La política recibe tres flujos de imagen de 3x480x640 píxeles (cámaras `top`, `wrist` y `front`) junto con un vector de estado de 6 dimensiones, y produce un vector de acción de 6 dimensiones. El entrenamiento se realizó mediante aprendizaje por imitación supervisado sobre el dataset `so101-three-cams-v0-id-stratified`, que contiene 125 episodios y 97.825 fotogramas a 30 FPS de la tarea "Pick up the Lego block and place it fully inside the fixed bin".
 
-El ajuste fino se realizo sobre el dataset `tonifuc3m/so101-three-cams-v0-id-stratified`, compuesto por 125 episodios y 97.825 frames a 30 FPS, con una unica tarea: "Pick up the Lego block and place it fully inside the fixed bin". La configuracion de entrenamiento fue de 20.000 pasos, batch de 32, optimizador AdamW, tasa de aprendizaje 0,0001 y semilla 1000, usando LeRobot 0.6.2. No se documenta en la informacion disponible si hubo RLHF, DPO ni detalles sobre la composicion exacta del dataset mas alla de los episodios y la tarea.
+La configuración de entrenamiento documentada es: 20.000 pasos, batch size de 32, optimizador AdamW, learning rate de 1e-4, semilla 1000 y LeRobot 0.6.2. El checkpoint publicado corresponde al paso 006000, seleccionado como el mejor de la historia de entrenamiento. No se documentan detalles sobre el número total de tokens de entrenamiento, la composición del dataset más allá de la tarea, ni si se aplicaron técnicas de RLHF o DPO (no aplicables en este contexto de imitación). La innovación principal es la eficiencia: un modelo de 450 M de parámetros desplegable en hardware de consumo.
 
 ## Capacidades
 
-- Control robotico de manipulacion: genera comandos de accion de 6 dimensiones para un robot SO-101 a partir de observaciones multimodales.
-- Percepcion visual multi-camara: procesa simultaneamente tres imagenes RGB de 480x640 (superior, muneca y frontal).
-- Fusion de estado propioceptivo: integra el vector de estado de 6 dimensiones de las articulaciones con las observaciones visuales.
-- Politica de imitacion end-to-end: mapea observaciones a acciones sin planificacion explicita intermedia.
-- Prediccion por chunks: el sufijo chunk100 sugiere generacion de secuencias de accion en bloques de 100 pasos, lo que reduce la frecuencia de inferencia.
-- Ejecucion en hardware de consumo: segun la model card, disenado para desplegarse en hardware de gama consumer.
-- Integracion con LeRobot: compatible con el CLI `lerobot-rollout` y `lerobot-train`.
-- No se documentan capacidades de tool calling, agentes multi-paso, vision general, audio ni modo thinking.
+- Control robótico por imitación: genera comandos de acción de 6 dimensiones para el robot SO-101 a partir de observaciones visuales y de estado.
+- Percepción visual multimodal: procesa simultáneamente tres cámaras (superior, muñeca y frontal) a 640x480 y 30 FPS.
+- Ejecución de una tarea específica: "Pick up the Lego block and place it fully inside the fixed bin".
+- Integración con el ecosistema LeRobot: roll-out y entrenamiento mediante comandos CLI (`lerobot-rollout`, `lerobot-train`).
+- Despliegue en hardware de consumo gracias a su reducido tamaño (450 M de parámetros).
+- No soporta tool calling, function calling, agentes multi-paso ni generación de texto general; su ámbito es exclusivamente el control motor.
 
 ## Casos de uso
 
-- Manipulacion pick-and-place en laboratorio: el modelo ejecuta la tarea de recoger un bloque de Lego y colocarlo en una caja fija, sirviendo como politica de referencia para experimentos de imitacion con el SO-101.
-- Prototipado rapido de politicas roboticas: investigadores pueden partir de `lerobot/smolvla_base` y ajustar con sus propios datasets usando `lerobot-train`, reduciendo el coste de entrenamiento desde cero.
-- Educacion en robotica: al ejecutarse en hardware de consumo y con licencia Apache 2.0, es adecuado para cursos y talleres donde se ensena imitation learning con robots de bajo coste.
-- Benchmark de pipelines de datos: el dataset estratificado por ID permite evaluar como afecta la composicion del dataset al rendimiento de la politica en tareas de picking.
-- Despliegue en entornos controlados de fabricacion ligera: para tareas repetitivas de recogida y deposito de piezas donde la variabilidad visual es baja.
-- Base para investigacion en VLA compactos: permite comparar el rendimiento de SmolVLA frente a modelos VLA de mayor tamano en tareas de manipulacion concretas.
-- Validacion de configuraciones multi-camara: el uso de tres camaras permite estudiar la contribucion de cada vista (superior, muneca, frontal) a la robustez de la politica.
+- Manipulación pick-and-place en laboratorio: la política ejecuta la tarea de recoger un bloque de Lego y depositarlo en un contenedor fijo, útil como banco de pruebas para experimentos de aprendizaje por imitación.
+- Base para fine-tuning en nuevas tareas: partiendo de `lerobot/smolvla_base`, se puede reentrenar con un dataset propio para otras tareas de manipulación, siguiendo el flujo `lerobot-train` documentado.
+- Docencia y formación en robótica: su tamaño reducido y su licencia Apache 2.0 permiten desplegarlo en aulas con GPUs de consumo para enseñar VLA e imitación.
+- Investigación en eficiencia de modelos VLA: sirve como referencia reproducible para comparar técnicas de compresión, cuantización o destilación en robótica.
+- Prototipado rápido de pipelines de robot learning: la integración con LeRobot y la publicación de la configuración completa facilitan reproducir el entrenamiento y validar variantes.
+- Evaluación de robustez visual: al usar tres cámaras, permite estudiar cómo afectan cambios de iluminación, oclusión o posición de objetos al rendimiento de la política.
+- Automatización de tareas repetitivas de bajo coste: en entornos controlados, puede desplegarse sobre el SO-101 para tareas de clasificación o traslado de piezas pequeñas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se han proporcionado resultados de evaluacion para esta politica y sugiere una tabla de tasa de exito por tarea que no ha sido rellenada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que aún no se han proporcionado resultados de evaluación en robot real para esta política. El autor menciona en la historia de entrenamiento que en el testset físico quedaron 14 de 42 episodios, pero no se detalla la métrica de éxito ni el protocolo, por lo que no se presenta como benchmark formal.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; con 450 millones de parametros, la inferencia en precision completa requeriria del orden de 2-3 GB, y en cuantizacion de 8 bits alrededor de 1 GB (estimacion orientativa, no confirmada por el autor).
-- GPU recomendadas: no disponible; la model card afirma que el modelo puede desplegarse en hardware de consumo.
-- GPU de consumo: previsiblemente compatible con RTX 3060, RTX 4060, RTX 4090 y similares, dado el tamano del modelo y la afirmacion de la model card, aunque no se aportan medidas concretas.
-- Opciones de despliegue: LeRobot CLI (`lerobot-rollout`, `lerobot-train`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo de accion robotica.
-- Latencia y throughput: no disponibles. La grabacion se realiza a 30 FPS y el modelo predice chunks de 100 acciones, lo que sugiere inferencia menos frecuente que el control, pero no se aportan cifras.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 450 M de parámetros, en FP16 rondaría 1-2 GB de pesos, más el coste de procesar tres imágenes de 640x480.
+- GPU recomendadas: no especificadas por el autor; por tamaño, cabría en GPUs de consumo como RTX 3060, RTX 4060 o superiores.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con 8 GB o más, aunque no hay confirmación oficial.
+- Opciones de despliegue: LeRobot (`lerobot-rollout`), con soporte de dispositivos CUDA según la configuración de entrenamiento (`--policy.device=cuda`).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tonifuc3m/hf_smolvla_policy_so101-three-cams-v0-chunk100 | 450 M | no disponible | Pick-and-place SO-101 | Apache 2.0 | Hugging Face |
-| lerobot/smolvla_base | no disponible | no disponible | VLA general para robotica | Apache 2.0 | Hugging Face |
-| OpenVLA | no disponible en la informacion | no disponible | VLA general | no disponible | no disponible |
-| pi0 (Physical Intelligence) | no disponible en la informacion | no disponible | VLA general | no disponible | no disponible |
+| Este fine-tuning (SmolVLA SO-101) | 450 M | no disponible | Pick-and-place Lego en SO-101 | Apache 2.0 | Hugging Face |
+| lerobot/smolvla_base | 450 M (aprox.) | no disponible | VLA base para fine-tuning | Apache 2.0 | Hugging Face |
+| Políticas ACT / Diffusion Policy en LeRobot | no disponible | no disponible | Imitación robótica genérica | según checkpoint | Hugging Face / LeRobot |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada; la comparativa se limita a categoria, licencia y disponibilidad.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada. La comparación se limita a parámetros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado para una unica tarea y un unico tipo de robot (SO-101); no generaliza a otras tareas ni morfologias sin reentrenamiento.
-- No se han publicado resultados de evaluacion, por lo que se desconoce la tasa de exito real de la politica.
-- El dataset de entrenamiento es pequeno (125 episodios), lo que puede limitar la robustez ante variaciones de iluminacion, posicion de objetos o distractores.
-- Las camaras deben coincidir con los nombres y la configuracion (480x640, 30 FPS) usados en el entrenamiento; discrepancias en la configuracion pueden degradar el rendimiento.
-- Riesgo de sobreajuste al entorno de grabacion; no se documenta evaluacion en entornos distintos.
-- No se documentan sesgos conocidos, pero al ser una politica de imitacion hereda los sesgos y limitaciones del dataset de demostracion.
-- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad de validar la seguridad del despliegue robotico recae en el integrador.
-- No se documentan limitaciones de idioma porque el modelo no procesa lenguaje natural de forma general, solo la instruccion de tarea asociada.
-- El repositorio de 16,1 GB incluye artefactos adicionales ademas de los pesos; conviene revisar que ficheros se descargan.
+- Especialización extrema: la política está entrenada únicamente para la tarea "Pick up the Lego block and place it fully inside the fixed bin" con el robot SO-101 y tres cámaras concretas; no generaliza a otras tareas sin reentrenamiento.
+- Sin evaluación formal publicada: no hay tasa de éxito documentada en robot real, lo que impide estimar su fiabilidad en producción.
+- Dependencia del hardware: requiere el robot SO-101 y la configuración exacta de cámaras (`top`, `wrist`, `front`) con las que se entrenó; cambios en la disposición o calibración degradarán el rendimiento.
+- Riesgo de sobreajuste al dataset: con 125 episodios y una sola tarea, es probable que la política sea sensible a variaciones de iluminación, posición de objetos o distractores.
+- Sesgos: no se documentan sesgos específicos, pero al ser un modelo entrenado con datos limitados de un entorno concreto, hereda las condiciones de ese entorno.
+- Licencia Apache 2.0: permite uso comercial, pero el usuario debe verificar el cumplimiento de las licencias de los componentes base y del dataset.
+- No apto para generación de texto ni tareas de lenguaje general: es un modelo de control motor, no un LLM.
 
 ## Enlaces
 
@@ -95,12 +84,8 @@ No se dispone de datos de rendimiento comparativo entre estos modelos en la info
 - Modelo base: https://huggingface.co/lerobot/smolvla_base
 - Dataset de entrenamiento: https://huggingface.co/datasets/tonifuc3m/so101-three-cams-v0-id-stratified
 - Paper SmolVLA: https://huggingface.co/papers/2506.01844
-- Guia SmolVLA en LeRobot: https://huggingface.co/docs/lerobot/main/en/smolvla
-- Documentacion LeRobot: https://huggingface.co/docs/lerobot/index
 - Repositorio LeRobot: https://github.com/huggingface/lerobot
-- Instalacion de LeRobot: https://huggingface.co/docs/lerobot/main/en/installation
-- Guia de hardware: https://huggingface.co/docs/lerobot/main/en/hardware_guide
-- Grabacion de datos y entrenamiento: https://huggingface.co/docs/lerobot/en/il_robots
-- Referencia de comandos CLI: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
-- Documentacion de inferencia: https://huggingface.co/docs/lerobot/main/en/inference
+- Guía SmolVLA en LeRobot: https://huggingface.co/docs/lerobot/main/en/smolvla
+- Documentación LeRobot: https://huggingface.co/docs/lerobot/index
 - Visualizador del dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=tonifuc3m/so101-three-cams-v0-id-stratified
+- Documentación de inferencia: https://huggingface.co/docs/lerobot/main/en/inference

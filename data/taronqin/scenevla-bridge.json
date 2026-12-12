@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "taronqin/scenevla-bridge",
+  "slug": "taronqin-scenevla-bridge",
+  "author": "taronqin",
+  "url": "https://huggingface.co/taronqin/scenevla-bridge",
+  "created_at": "2026-12-01T17:48:13.000Z",
+  "updated_at": "2026-12-12T16:05:28.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 277856010277,
+  "storage_human": "277.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

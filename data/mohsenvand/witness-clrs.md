@@ -2,58 +2,58 @@
 
 ## Resumen
 
-Witness-clrs es una coleccion de 125 modelos pequenos (aproximadamente 150.000 parametros por configuracion) entrenados de forma independiente sobre las 30 tareas algorítmicas del benchmark CLRS-30 de DeepMind. El autor, mohsenvand, los publica como material de investigacion para estudiar una variante de atencion denominada "cold attention", en la que la capa de atencion suma evidencia sobre sus "testigos" y lee el resultado a una temperatura que tiende a cero, conservando solo dos magnitudes exactas: la puntuacion del mejor testigo y el numero de testigos que la alcanzan.
+Witness-clrs es una coleccion de 125 modelos pequenos (aproximadamente 150.000 parametros cada uno) entrenados sobre las 30 tareas algoritmicas del benchmark CLRS-30 de DeepMind. El autor, mohsenvand, los publica como material de reproduccion del articulo "Attention at absolute zero" (arXiv:2611.11937), donde se propone un mecanismo de atencion denominado cold attention: una capa que suma evidencia sobre sus testigos y lee la suma a una temperatura; al descender la temperatura a cero, la suma conserva dos cantidades exactas (la puntuacion del mejor testigo y el numero de testigos que la alcanzan) y solo transmite al resto de la red sus comparaciones.
 
-El interes del trabajo no esta en el rendimiento bruto sino en la generalizacion de longitud: los modelos se entrenan con entradas de como maximo 16 elementos y se evaluan con 64, sin pistas intermedias. La configuracion `census` alcanza una precision media del 97,04 % en las 30 tareas, ligeramente por encima del 96,64 % de FloydNet, lo que convierte este repositorio en una referencia util para quien investiga razonamiento algoritmico, generalizacion fuera de distribucion y arquitecturas con estado exacto.
+Cada modelo se entrena por separado en una tarea concreta, con entradas de como maximo 16 elementos y evaluacion a 64, lo que convierte al repositorio en un banco de pruebas de generalizacion en longitud sobre razonamiento algoritmico. El bloque `census` (configuracion general) alcanza un 97,04 % de precision media en las 30 tareas, superando ligeramente a FloydNet (96,64 %) segun los datos de la model card.
 
-Los pesos se distribuyen en formato safetensors float32 y el codigo de carga esta en JAX, no en PyTorch, lo que limita su uso directo en los stacks de inferencia habituales (vLLM, llama.cpp) y lo orienta a experimentacion y reproduccion cientifica.
+Es relevante ahora porque ofrece una alternativa interpretable y de bajo coste computacional a los transformers genericos para tareas de razonamiento algoritmico, con pesos en safetensors y codigo JAX reproducible. Este repositorio esta marcado como sustituido por `cold-attention-clrs30`, una version posterior.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Bloque de atencion con estado exacto ("cold attention"), con tests aprendidos sobre pares de items y agregacion por conteo de testigos; variantes `census` (general), `compare_first` y `pair_numbers` (cold) |
-| Parametros totales | Aproximadamente 150.000 por modelo (una configuracion por tarea y semilla) |
+| Arquitectura | Bloque de atencion con testigos (cold attention), apilado en bucle; tres configuraciones: `census`, `compare_first`, `pair_numbers` |
+| Parametros totales | Aproximadamente 150.000 por modelo (un bloque, una configuracion) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible como ventana de tokens; el modelo opera sobre grafos de items (entrenamiento con hasta 16 items, evaluacion con 64) |
-| Tipos de cuantizacion | No disponible (pesos publicados en float32) |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Longitud de contexto | Entrada de hasta 16 elementos en entrenamiento; evaluacion a 64 elementos (80 en los emparejadores de cadenas) |
+| Tipos de cuantizacion | No disponible (pesos en float32) |
+| Idiomas soportados | No disponible (modelo no linguistico) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (float32), acompanados de `config.json` y `reference_predictions.npz` |
+| Formato de pesos | safetensors (float32) + config.json + reference_predictions.npz |
 
 ## Arquitectura y entrenamiento
 
-Cada par ordenado de items (u, v) lleva un vector de 128 numeros. En cada iteracion el bloque formula dos preguntas aprendidas de tipo si/no sobre cada item intermedio k: un test sobre el par (u, k) y otro sobre (k, v). Un item que supera ambos es un testigo de (u, v). La mitad de los 128 canales cuenta exactamente sus testigos y transmite solo comparaciones entre dos recuentos ("mas", "igual"); la otra mitad conserva el mejor testigo. El bloque se itera y su respuesta se lee mediante una regla fija.
+Cada par ordenado de elementos (u, v) porta un vector de 128 numeros. En cada iteracion el bloque formula dos preguntas aprendidas de si/no a cada elemento intermedio k: un test sobre el par (u, k) y otro sobre (k, v); un elemento que supera ambos es un testigo de (u, v). La mitad de los 128 canales cuenta sus testigos de forma exacta y solo propaga comparaciones entre dos recuentos ("mas", "igual"); la otra mitad conserva el mejor testigo. El bloque se ejecuta en bucle y su respuesta se lee mediante una regla fija.
 
-Existen tres configuraciones: `census` (los numeros de entrada entran por el embedding aprendido y la lectura se hace tras 8 iteraciones), `compare_first` (los numeros permanecen en registros exactos y al estado aprendido solo llegan comparaciones, con lectura cuando los bits dejan de cambiar, como maximo n iteraciones) y `pair_numbers` (igual que la anterior mas un numero por par construido por el bloque, con lectura tras como maximo 4n iteraciones).
-
-Los datos provienen de la propia libreria dm-clrs 2.0.3: splits oficiales de test (64 items, 80 para los emparejadores de cadenas) y validacion (16), con pools de entrenamiento de tamanos 4 a 16 generados como lo hace el script oficial de la libreria. No se usan pistas (pasos intermedios). Las puntuaciones emplean el scorer de la libreria. Cada modelo incluye su configuracion de entrenamiento en `config.json`.
+La configuracion `census` (general) introduce los numeros de entrada a traves del embedding aprendido y lee tras 8 bucles. Las configuraciones `compare_first` y `pair_numbers` (cold) mantienen los numeros de entrada en registros exactos y solo reciben comparaciones en el estado aprendido; se leen cuando sus bits dejan de cambiar (como maximo n bucles, o 4n en `pair_numbers`, que ademas construye un numero por par, como una suma de camino optima o un cuello de botella). Los datos proceden de la libreria dm-clrs 2.0.3: splits oficiales de test (64 elementos, 80 en los emparejadores) y validacion (16), y pools de entrenamiento de tamano 4 a 16. No se usan pistas (pasos intermedios). Se entrenaron tres semillas por tarea y bloque (menos en algunos casos).
 
 ## Capacidades
 
-- Resolucion de 30 algoritmos clasicos del benchmark CLRS-30: ordenacion (bubble, insertion, heapsort, quicksort, quickselect), busqueda (BFS, DFS, binary search), caminos minimos (Bellman-Ford, Dijkstra, DAG shortest paths, Floyd-Warshall), arboles de expansion (Kruskal, Prim), componentes (SCC, articulation points, bridges), geometria (Graham scan, Jarvis' march, segments intersect), cadenas (KMP, naive string match, LCS length) y otros (activity selector, matrix chain order, optimal BST, task scheduling, topological sort, minimum, find max subarray).
-- Generalizacion de longitud: entrenado con hasta 16 items y evaluado con 64.
-- Agregacion exacta de evidencia mediante conteo de testigos y comparaciones, sin aritmetica aproximada en las variantes cold.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso en el sentido de los LLM; la iteracion del bloque es el mecanismo de computo.
-- No tiene capacidades multilingues ni de generacion de texto.
-- No dispone de modo thinking, vision ni audio.
+- Razonamiento algoritmico sobre 30 tareas de CLRS-30: ordenacion (bubble, insertion, heapsort, quicksort), busqueda (BFS, DFS, binary search, quickselect), caminos minimos (Bellman-Ford, Dijkstra, Floyd-Warshall, DAG shortest paths), arboles de expansion (Kruskal, Prim), geometria (Graham scan, Jarvis march, segments intersect), cadenas (KMP, naive string match, LCS length), grafos (articulation points, bridges, SCC, topological sort) y otros.
+- Generalizacion en longitud: entrenado con hasta 16 elementos, evaluado a 64.
+- Dos modos de computo: general (`census`, con embedding aprendido) y cold (numeros en registros exactos, solo comparaciones en el estado aprendido).
+- No soporta tool calling, agentes, vision, audio ni capacidades multilingues: es un modelo de investigacion por tarea, no un modelo de lenguaje.
+- Lectura determinista mediante regla registrada (`registered_read`), con salida por bucle y por lectura final.
 
 ## Casos de uso
 
-- Investigacion en generalizacion de longitud: usar los modelos como linea base reproducible para medir cuanto degrada un mecanismo de atencion al pasar de 16 a 64 items en tareas algorítmicas.
-- Estudio de atencion con estado exacto: comparar `census`, `compare_first` y `pair_numbers` sobre las mismas tareas para aislar el efecto de mantener los numeros en registros exactos frente a introducirlos por embedding.
-- Reproduccion de resultados academicos: los `reference_predictions.npz` permiten verificar predicciones sobre los splits oficiales sin reentrenar, util para replicas de papers.
-- Docencia de algoritmos y redes neuronales: modelos de 150.000 parametros que se ejecutan en CPU y permiten visualizar como una red aprende BFS, Dijkstra o Kruskal paso a paso.
-- Pruebas de infraestructura de evaluacion: servir como suite ligera para validar pipelines de scoring sobre CLRS-30 antes de escalar a modelos mayores.
-- Demos interactivos en navegador: la pagina de demo asociada ejecuta estos modelos en el cliente, lo que facilita divulgacion y experimentacion sin GPU.
-- Analisis de fallos por tarea: las tareas con precision baja (DFS con 72,97 %, optimal BST con 82,71 %, find max subarray con 87,86 %) sirven como casos de estudio de operaciones inherentemente secuenciales o dependientes de sumas no comparativas.
+- Investigacion en generalizacion en longitud: usar los 125 modelos como referencia reproducible para medir como distintas arquitecturas mantienen precision al pasar de 16 a 64 elementos en tareas algoritmicas.
+- Estudio de mecanismos de atencion interpretables: el diseno de testigos y comparaciones exactas permite analizar que informacion retiene una capa de atencion cuando la temperatura tiende a cero.
+- Docencia de algoritmos: ejecutar los modelos sobre entradas concretas y comparar sus predicciones con la traza del algoritmo de referencia en CLRS-30.
+- Benchmarking de arquitecturas alternativas: emplear los resultados por tarea (por ejemplo, 100,00 en BFS o 72,97 en DFS con `census`) como linea base frente a nuevos disenos de bloques.
+- Validacion de implementaciones JAX: el repositorio incluye `reference_predictions.npz` por modelo, generado en una NVIDIA L4, para verificar que una reimplementacion reproduce las salidas.
+- Demostracion interactiva en navegador: la pagina del repositorio companero ejecuta estos modelos en el cliente, util para talleres y presentaciones sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-Precision (%) sobre el split oficial de test de CLRS-30 (64 items; 80 para los emparejadores de cadenas), media sobre semillas, leida con la regla registrada de cada bloque y puntuada con el scorer de la libreria.
+Precision (%) en el split oficial de test de CLRS-30 (64 elementos; 80 en los emparejadores de cadenas), media sobre semillas (3 salvo indicacion entre parentesis), con la regla de lectura registrada de cada bloque y el scorer de la libreria. FloydNet: arXiv 2601.19094, tabla 9.
 
-| Tarea | FloydNet | Census block | Compare-first | Exact pair numbers |
+| Metrica | FloydNet | Census block |
+|---|---:|---:|
+| Precision media en 30 tareas (64 elementos) | 96,64 | 97,04 (semillas 97,14 / 97,07 / 96,91) |
+| Tareas por encima / igual / por debajo de FloydNet | - | 10 / 7 / 13 |
+
+| Tarea | FloydNet | Census | Compare-first | Exact pair numbers |
 |---|---:|---:|---:|---:|
 | Activity Selector | 95,30 | 99,40 | 99,94 |  |
 | Articulation Points | 100,00 | 100,00 |  |  |
@@ -86,42 +86,37 @@ Precision (%) sobre el split oficial de test de CLRS-30 (64 items; 80 para los e
 | Task Scheduling | 91,05 | 89,00 |  |  |
 | Topological Sort | 100,00 | 99,99 |  |  |
 
-| Metrica global | FloydNet | Census block |
-|---|---:|---:|
-| Precision media en 30 tareas (64 items) | 96,64 | 97,04 (semillas 97,14 / 97,07 / 96,91) |
-| Tareas por encima / igual / por debajo de FloydNet | | 10 / 7 / 13 |
-
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB por modelo en float32 (aproximadamente 150.000 parametros, unos 0,6 MB de pesos), mas el estado intermedio del grafo de items.
-- GPU recomendadas: innecesarias; los modelos se entrenaron en una NVIDIA L4, pero la inferencia cabe en CPU.
-- Cabe en cualquier GPU consumer e incluso en entornos sin GPU (CPU, navegador mediante la demo).
-- Opciones de despliegue: JAX con el paquete `witness_clrs` (funciones `load_hub`, `registered_read`, `score`); no hay soporte publicado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; dependen del tamano del grafo de entrada y del numero de iteraciones del bloque.
+- VRAM estimada para inferencia: inferior a 1 GB por modelo (aproximadamente 150.000 parametros en float32, unos 0,6 MB de pesos), mas el estado intermedio del bucle, que escala con el numero de pares de elementos.
+- GPU recomendadas: cualquier GPU moderna es suficiente; los modelos de referencia se generaron en una NVIDIA L4. Tambien funcionan en CPU y en el navegador mediante el demo del repositorio companero.
+- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) e incluso en entornos integrados.
+- Opciones de despliegue: JAX como libreria principal; no hay soporte nativo en vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo de lenguaje.
+- Latencia y throughput: no disponible; el coste depende del tamano de entrada (maximo n bucles en `compare_first`, 4n en `pair_numbers`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Precision media CLRS-30 (64 items) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / tamano de entrada | Precision media CLRS-30 (64) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Witness-clrs (census) | ~150.000 | Grafos de items, entrenado hasta 16, evaluado a 64 | 97,04 | Apache 2.0 | Hugging Face (JAX, safetensors) |
+| Witness-clrs (census) | ~150.000 | 16 en entrenamiento, 64 en test | 97,04 | Apache 2.0 | Hugging Face (este repo) |
 | FloydNet | No disponible | No disponible | 96,64 | No disponible | Referencia en arXiv 2601.19094 |
-| Compare-first (misma familia) | ~150.000 | Igual, con numeros en registros exactos | Solo cubre las tareas listadas en la tabla | Apache 2.0 | Hugging Face |
-| Exact pair numbers (misma familia) | ~150.000 | Igual, mas un numero por par | Solo cubre las tareas listadas en la tabla | Apache 2.0 | Hugging Face |
+| Cold-attention-clrs30 | No disponible | No disponible | No disponible | No disponible | Hugging Face (version posterior que sustituye a esta) |
 
 ## Limitaciones y advertencias
 
-- Las tareas cuya respuesta depende de sumas de numeros que no son comparaciones (optimal BST, max subarray, LCS) y la busqueda en profundidad, inherentemente secuencial, se mantienen por debajo del 100 %.
-- Las variantes `compare_first` y `pair_numbers` solo cubren las tareas indicadas en la tabla de resultados; no estan entrenadas para las 30.
-- El modelo no es un modelo de lenguaje: no genera texto, no responde a prompts en lenguaje natural y no tiene capacidades multilingues.
-- No hay datos publicados sobre sesgos; al operar sobre datos sinteticos de CLRS-30, el riesgo de sesgo social es irrelevante, pero si existe riesgo de sobreajuste a la distribucion del benchmark.
-- El rendimiento fuera de CLRS-30 no esta evaluado; no se recomienda extrapolar a grafos reales de produccion sin validacion propia.
-- La licencia Apache 2.0 permite uso comercial, pero la ausencia de pipeline, de soporte en frameworks de inferencia estandar y de documentacion de despliegue limita su aplicabilidad industrial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es material de investigacion reciente, sin comunidad establecida ni garantias de mantenimiento.
-- El codigo, el entrenamiento y la demo se anuncian en un repositorio companion cuyo enlace se indicaba como "anadido en el lanzamiento" y no aparece en la informacion disponible.
+- Repositorio sustituido: la model card indica que esta version queda superada por `cold-attention-clrs30`; conviene usar la nueva para trabajo en produccion o comparativas.
+- Tareas con precision baja en `census`: DFS (72,97), Optimal BST (82,71), Find Max. Subarray (87,86) y Task Scheduling (89,00). El autor senala que las tareas cuya respuesta depende de sumas de numeros no reducibles a comparaciones (Optimal BST, subarray maximo, LCS) y DFS (inherentemente secuencial) quedan fuera del alcance del diseno.
+- `compare_first` falla de forma marcada en Quickselect (16,19 con 2 semillas), lo que evidencia que la configuracion cold no cubre todas las tareas.
+- Modelo de investigacion por tarea: no es un modelo de lenguaje general, no genera texto libre ni admite instrucciones en lenguaje natural.
+- Sin datos de sesgo, alucinacion o comportamiento multilingue; no aplica en el sentido habitual, pero tampoco hay evaluaciones al respecto.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo no esta pensado para produccion; no hay garantias de soporte ni mantenimiento.
+- No se han publicado resultados de benchmarks fuera de CLRS-30 en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mohsenvand/witness-clrs
-- Referencia de FloydNet: arXiv 2601.19094 (segun la model card)
-- Libreria de datos CLRS: dm-clrs 2.0.3 (benchmark CLRS-30 de DeepMind)
-- Repositorio companion con codigo, entrenamiento y demo: no disponible en la informacion proporcionada
+- Version posterior: https://huggingface.co/mohsenvand/cold-attention-clrs30
+- Paper: https://arxiv.org/abs/2611.11937
+- Codigo, entrenamiento y demo: https://github.com/NeoVand/cold-attention
+- Referencia FloydNet: arXiv 2601.19094
+- Libreria de datos: dm-clrs 2.0.3

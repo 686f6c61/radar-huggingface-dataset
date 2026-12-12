@@ -2,76 +2,97 @@
 
 ## Resumen
 
-`diqueran/autodecoder-1.5b` es un modelo publicado en Hugging Face por el usuario diqueran bajo licencia AGPL-3.0. Por el identificador se deduce que se trata de un modelo de aproximadamente 1.500 millones de parametros, presumiblemente orientado a generacion de texto, aunque la model card publicada no incluye ninguna descripcion funcional, arquitectonica ni de entrenamiento que lo confirme.
+autodecoder-1.5b es un ajuste fino (fine-tune) de Qwen2.5-Coder-1.5B-Instruct especializado en una tarea muy concreta: escribir decoders XML para Wazuh 4.x, el SIEM de codigo abierto, para formatos de log que Wazuh no sabe interpretar de serie. Lo desarrolla el usuario diqueran y es el modelo que alimenta la herramienta autodecoder, que lo ejecuta en la CPU de un gestor Wazuh, valida cada decoder con `wazuh-logtest` y eleva el resultado como alerta para que un administrador lo aplique.
 
-La informacion disponible es minima: el repositorio no tiene descargas ni interacciones, no declara pipeline ni idiomas soportados, y la model card se limita a la linea de licencia. Esto impide verificar la arquitectura, el volumen de datos de entrenamiento, el contexto maximo o las capacidades reales del modelo.
+El modelo no es un asistente generalista: esta entrenado para recibir un conjunto de lineas de log que comparten formato y devolver unicamente el XML del decoder (un decoder padre que reconoce el formato y decoders hijo que extraen los campos). Esta pensado para formatos clave=valor, con o sin cabecera syslog; los formatos de texto libre quedan fuera de su alcance segun el propio autor.
 
-En la practica, este modelo debe tratarse como un artefacto sin documentar. Su relevancia actual es nula para produccion y su evaluacion requeriria inspeccionar directamente los pesos y la configuracion del repositorio, algo que queda fuera del alcance de esta ficha.
+Con 1.543.714.304 parametros y una ventana de contexto de 4096 tokens, su interes practico esta en que resuelve una tarea de ingenieria de seguridad tradicionalmente manual con un modelo pequeno que cabe en CPU. El repositorio incluye pesos GGUF (Q8_0 y Q4_K_M), un adaptador LoRA de rango 16 y una gramatica GBNF que restringe la salida a la forma canonica del decoder. La licencia es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | aproximadamente 1.500 millones (inferido del nombre, no confirmado) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | AGPL-3.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer decoder-only (derivado de Qwen2.5-Coder-1.5B-Instruct) |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 4096 tokens (configurado en el ejemplo de despliegue) |
+| Tipos de cuantizacion | GGUF Q8_0 (1,6 GB) y Q4_K_M (1,0 GB); adaptador LoRA PEFT en bfloat16 |
+| Idiomas soportados | en (segun model card); no disponibles mas datos |
+| Licencia | Apache 2.0 (modelo); GPL-2.0 (herramienta autodecoder en GitHub) |
+| Formato de pesos | GGUF, safetensors (adaptador LoRA PEFT), gramatica GBNF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no especifica si se trata de un transformer denso, un modelo MoE, una arquitectura hibrida o cualquier otra variante, ni incluye detalles sobre atencion, tokenizador o funcion de activacion.
+El modelo parte de Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only denso de la familia Qwen2.5. El ajuste se hizo con LoRA de rango 16 y alpha 16 aplicado a todas las capas lineales, con tasa de aprendizaje 2e-4, 3 epocas, tamano de lote 8 con 2 pasos de acumulacion, secuencias de hasta 4096 tokens y precision bfloat16, usando el `SFTTrainer` de TRL. El entrenamiento completo duro aproximadamente una hora en una unica RTX 5090. Posteriormente el adaptador se fusiono con el modelo base, se convirtio con `convert_hf_to_gguf.py` de llama.cpp y se cuantizo con `llama-quantize`.
 
-Tampoco hay datos sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, uso de RLHF, DPO u otras tecnicas de alineamiento, ni innovaciones tecnicas destacables. Toda la informacion de esta seccion debe considerarse no disponible.
+El dataset consta de 6137 ejemplos: 3132 tareas de generacion (lineas de log de entrada, decoder verificado de salida) y 3005 tareas de reparacion (un decoder roto por un error conocido mas los mensajes del filtro de entrada, y el decoder corregido como salida). Los formatos proceden de un generador programatico (3200 formatos) y de Qwen3.6-35B-A3B (246 formatos, sobremuestreados tres veces). Todos los decoders del dataset cargan y decodifican sus lineas en Wazuh 4.14.11. La innovacion tecnica clave no esta en la arquitectura sino en el pipeline: la gramatica GBNF restringe la generacion a la forma canonica del decoder y el bucle de reparacion con el filtro de aceptacion convierte un modelo con un 36,7% de acierto a la primera en un sistema util en produccion.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la model card.
-- No hay confirmacion de generacion de texto, razonamiento, codigo o matematicas.
-- No se indica soporte de tool calling ni function calling.
-- No se indica soporte de agentes ni razonamiento multi-paso.
-- No se declaran capacidades multilingues ni idiomas cubiertos.
-- No se mencionan modos especiales como thinking mode, vision o audio.
+- Generacion de decoders XML de Wazuh 4.x a partir de lineas de log que comparten formato.
+- Extraccion de campos en formatos clave=valor, con o sin cabecera syslog.
+- Tareas de reparacion: dado un decoder defectuoso y los mensajes de error del filtro, devuelve una version corregida.
+- Salida restringida mediante gramatica GBNF a la forma canonica del decoder.
+- Integracion con tooling externo: el modelo no ejecuta acciones, pero la herramienta autodecoder lo orquesta junto con `wazuh-logtest`.
+- Capacidades multilingues: no disponibles; la model card solo declara ingles.
+- No soporta de forma fiable formatos de texto libre (frases, layouts entre corchetes o mixtos).
 
 ## Casos de uso
 
-- Evaluacion exploratoria: cargar los pesos en un entorno aislado para inspeccionar la configuracion (`config.json`), el tokenizador y la arquitectura real antes de considerar cualquier uso.
-- Experimentacion academica: utilizar el modelo como objeto de estudio para analizar decisiones de entrenamiento si se dispone de acceso a los ficheros del repositorio.
-- Pruebas de robustez y seguridad: someterlo a baterias de prompts para medir alucinacion, sesgos y comportamiento en dominios sensibles, dado que no hay garantias documentadas.
-- Fines de comparacion interna: incluirlo como linea base en experimentos propios de evaluacion, siempre que se documenten los resultados obtenidos.
-- No se recomienda su uso en atencion al cliente, generacion de codigo en produccion, pipelines de CI/CD, analisis documental ni ninguna aplicacion con requisitos de calidad, trazabilidad o cumplimiento, al no existir informacion verificable sobre su comportamiento.
-- Cualquier caso de uso comercial requiere antes una auditoria tecnica y legal completa por la licencia AGPL-3.0 y la ausencia de documentacion.
+- Onboarding de nuevas fuentes de log en un SIEM Wazuh: cuando una aplicacion emite un formato que Wazuh no reconoce, el modelo genera el decoder XML en segundos en lugar de que un analista lo escriba a mano, y la herramienta lo valida antes de aplicarlo.
+- Parsing de logs de appliances de red y VPN: los formatos clave=valor con cabecera syslog (por ejemplo, eventos de conexion y desconexion de un demonio de VPN) son el caso de uso principal y el que mejor resuelve el modelo.
+- Automatizacion de la gestion de decoders en produccion: el bucle propose-validate-repair permite procesar lotes de formatos nuevos sin intervencion manual, dejando al administrador solo la revision y aplicacion de la alerta generada.
+- Reparacion de decoders existentes: cuando un decoder falla en `wazuh-logtest`, el modelo recibe el decoder roto y los mensajes del filtro y propone una correccion, reduciendo el tiempo de depuracion.
+- Despliegue en entornos con recursos limitados: al ejecutarse en CPU con llama.cpp (Q8_0 de 1,6 GB), puede correr directamente en el propio gestor Wazuh sin GPU dedicada, lo que encaja en infraestructuras de seguridad on-premise.
+- Formacion y auditoria de reglas de deteccion: el modelo sirve como generador de ejemplos de decoders correctos para revisar la cobertura de parsing de un despliegue Wazuh.
+- Prototipado de pipelines de normalizacion de logs en equipos de SecOps que quieran evaluar la viabilidad de automatizar el parsing antes de invertir en desarrollo propio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados medidos contra Wazuh 4.14.11 sobre 60 formatos de log escritos a mano, ninguno presente en los datos de entrenamiento. Un formato se considera resuelto cuando el decoder pasa el filtro de aceptacion, carga en Wazuh, decodifica todas las lineas (incluidas las reservadas) y extrae al menos el 80% de los valores de referencia. Hasta tres intentos, cada uno reparando los problemas reportados por el filtro.
+
+| Sistema | Carga | Valores extraidos | Solved@1 | Solved@3 |
+|---|---|---|---|---|
+| Qwen2.5-Coder-1.5B-Instruct, con notas de sintaxis | 0,0 | 0,0 | 0,0 | 0,0 |
+| Qwen2.5-Coder-14B-Instruct, con notas de sintaxis | 3,3 | 2,2 | 1,7 | 1,7 |
+| autodecoder-1.5b, Q8_0 | 61,7 | 53,0 | 36,7 | 36,7 |
+
+Prueba de extremo a extremo en una VM limpia con Ubuntu 24.04 y el paquete oficial `wazuh-manager 4.14.11`: tras proponer y aplicar decoders, el gestor en vivo decodifico 22 de los 26 formatos clave=valor (84,6%) y extrajo el 69,6% de los valores esperados de lineas reservadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo denso de aproximadamente 1.500 millones de parametros, en FP16 se situaria en torno a 3 GB de pesos mas overhead de activaciones y cache KV; en cuantizacion de 8 bits, alrededor de 1,5-2 GB; en 4 bits, alrededor de 1 GB. Estas cifras son estimaciones genericas y no estan confirmadas para este modelo.
-- GPU recomendadas: no disponible. Para un modelo de ese tamano bastaria una GPU consumer con 8 GB o mas de VRAM en cuantizacion, pero no hay datos oficiales.
-- Cabe en GPU consumer: probablemente si, en tarjetas con 8-12 GB de VRAM y cuantizacion, pero no confirmado.
-- Opciones de despliegue: no se especifican. Habria que verificar el formato de pesos del repositorio para determinar si es compatible con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no requiere GPU; el modelo esta pensado para ejecutarse en CPU con llama.cpp.
+- Memoria RAM: aproximadamente 1,6 GB para Q8_0 y 1,0 GB para Q4_K_M, mas el overhead del runtime.
+- GPU recomendadas: no aplica para el caso de uso previsto; el entrenamiento se realizo en una RTX 5090 (una hora aproximadamente).
+- Cabe en cualquier GPU de consumo si se desea acelerar la inferencia, aunque el diseno apunta a CPU del gestor Wazuh.
+- Opciones de despliegue: llama.cpp (`llama-server`), con soporte de gramatica GBNF; la herramienta autodecoder orquesta el flujo completo con `uv run autodecoder propose`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre este modelo (arquitectura, contexto, rendimiento) para establecer una comparacion rigurosa con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| autodecoder-1.5b | 1,5B | 4096 | 36,7 Solved@1 (Q8_0) | Apache 2.0 | Hugging Face (GGUF + LoRA) |
+| Qwen2.5-Coder-1.5B-Instruct | 1,5B | no disponible | 0,0 Solved@1 con notas de sintaxis | Apache 2.0 | Hugging Face |
+| Qwen2.5-Coder-14B-Instruct | 14B | no disponible | 1,7 Solved@1 con notas de sintaxis | Apache 2.0 | Hugging Face |
+
+La comparativa se limita a los modelos evaluados por el autor en la misma prueba; no se han publicado comparaciones con otros fine-tunes especializados en Wazuh.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe arquitectura, datos, capacidades ni limitaciones, lo que impide evaluar el modelo con criterios tecnicos.
-- Riesgo elevado de alucinacion y comportamiento impredecible al no existir informacion sobre alineamiento o evaluaciones.
-- Sesgos desconocidos: no hay informacion sobre la composicion del dataset ni sobre analisis de sesgo.
-- Idiomas no declarados: no se puede garantizar soporte ni calidad en castellano ni en ningun otro idioma.
-- Licencia AGPL-3.0: impone obligaciones copyleft fuertes; el uso en servicios en red puede requerir la publicacion del codigo fuente derivado. Es imprescindible revision legal antes de cualquier despliegue comercial.
-- Sin descargas ni interacciones: no hay evidencia de uso por parte de la comunidad ni de validacion externa.
-- No apto para produccion sin una auditoria tecnica completa de pesos, tokenizador y comportamiento.
+- Formatos de texto libre (frases, layouts entre corchetes y mixtos): el modelo decodifica menos de un tercio de ellos.
+- Valores entrecomillados que contienen espacios, como `door="Main Entrance"`, suelen extraerse solo parcialmente.
+- Un decoder cuya raiz solo coincide con una clave comun, como `<prematch>time=</prematch>`, tambien decodifica formatos posteriores que empiezan por la misma clave; hay que revisar la raiz antes de instalar un decoder.
+- El modelo se equivoca en aproximadamente un tercio de los formatos no vistos, por lo que es imprescindible validar con `wazuh-logtest` antes de instalar cualquier decoder.
+- Entrenado y probado sobre Wazuh 4.14.11; Wazuh 5 cambia el motor de decoders y el modelo no es compatible con esa version.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: presente en la generacion de XML; se mitiga con la gramatica GBNF y el filtro de aceptacion, no con el modelo por si solo.
+- Restricciones de licencia: el modelo es Apache 2.0 (uso comercial permitido); la herramienta autodecoder del repositorio GitHub es GPL-2.0, lo que condiciona su integracion en productos propietarios.
+- El proyecto no esta afiliado ni respaldado por Wazuh, Inc.; Wazuh es una marca registrada de Wazuh, Inc.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/diqueran/autodecoder-1.5b
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/diqueran/autodecoder-1.5b
+- Dataset de entrenamiento: https://huggingface.co/datasets/diqueran/autodecoder-dataset
+- Repositorio de la herramienta autodecoder: https://github.com/JetBerri/wazuh-autodecoder
+- Wazuh: https://wazuh.com

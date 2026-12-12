@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Facebook",
-      "url": "https://www.facebook.com/",
-      "snippet": "Connect and share with friends, family, and the world on Facebook."
-    },
-    {
-      "title": "Meta for Business (formerly Facebook for Business)",
-      "url": "https://business.facebook.com/",
-      "snippet": "By logging in, you can navigate to all business tools like Meta Business Suite, Ads Manager and more to help you connect with your …"
-    },
-    {
-      "title": "Facebook",
-      "url": "https://www.facebook.com/login/identify/",
-      "snippet": "Enter your mobile number or email. Mobile number or email"
-    },
-    {
-      "title": "Graph API - Meta for Developers",
-      "url": "https://developers.facebook.com/docs/graph-api/",
-      "snippet": "The Graph API is the primary way for apps to read and write to the Facebook social graph. All of our SDKs and products interact with …"
-    },
-    {
-      "title": "Creator Studio - Facebook",
-      "url": "https://creatorstudio.facebook.com/install/",
-      "snippet": "Creator Studio lets you manage posts, insights and messages from all of your Facebook Pages in one place."
-    }
-  ]
+  "sources": []
 }

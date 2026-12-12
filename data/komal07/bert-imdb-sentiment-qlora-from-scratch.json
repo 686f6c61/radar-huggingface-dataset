@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "KOMAL07/bert-imdb-sentiment-qlora-from-scratch",
+  "slug": "komal07-bert-imdb-sentiment-qlora-from-scratch",
+  "author": "KOMAL07",
+  "url": "https://huggingface.co/KOMAL07/bert-imdb-sentiment-qlora-from-scratch",
+  "created_at": "2026-12-12T11:08:55.000Z",
+  "updated_at": "2026-12-12T13:11:33.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "qlora",
+    "lora",
+    "rslora",
+    "4-bit",
+    "nf4",
+    "sentiment-analysis",
+    "from-scratch",
+    "text-classification",
+    "en",
+    "dataset:stanfordnlp/imdb",
+    "base_model:google-bert/bert-base-uncased",
+    "base_model:adapter:google-bert/bert-base-uncased",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 444342800,
+  "storage_human": "444 MB",
+  "context_length": null,
+  "base_model": "bert-base-uncased",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Google News",
+      "url": "https://newsstand.google.com/",
+      "snippet": "Comprehensive up-to-date news coverage, aggregated from sources all over the world by Google News."
+    }
+  ]
+}

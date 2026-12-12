@@ -2,105 +2,103 @@
 
 ## Resumen
 
-en-km-phonetic-byt5-lora es un adaptador LoRA sobre google/byt5-small desarrollado por el usuario ric912 que convierte palabras y nombres en ingles a su representacion fonetica en escritura jemer (khmer). No traduce: transcribe como suena el termino ingles usando el silabario jemer, de forma analoga a como se escriben prestamos y nombres propios en textos jemeres reales. El modelo se distribuye como adaptador (no como modelo autonomo) y requiere el paquete Python `khmer-translit` para su ejecucion, ya que no es cargable mediante `AutoModel` ni PEFT.
+en-km-phonetic-byt5-lora es un adaptador LoRA sobre el modelo base google/byt5-small, desarrollado por el usuario ric912 (Richard Cheam), que convierte una palabra o nombre en ingles en su representacion fonetica en escritura jemer. No traduce: escribe como suena la palabra usando el alfabeto jemer. Por ejemplo, "coffee" produce ខូហ្វី y "london" produce ឡុនដុន.
 
-El modelo resuelve un problema muy concreto de normalizacion linguistica: la transliteracion fonetica inversa ingles-jemer, util para glosarios, sintesis de voz y localizacion de nombres propios. Se entrena sobre 4.764 pares ingles-jemer extraidos de texto web jemer y del corpus ALT, con un total de 3.585 palabras inglesas distintas. La ventana de entrada esta limitada a 32 letras y el modelo rechaza explicitamente entradas vacias, multi-palabra, con digitos o caracteres no latinos.
+El modelo resuelve un problema concreto de transcripcion fonetica para prestatarios ingleses en contextos jemeres, como glosarios, subtitulos o sintesis de voz. Se distribuye como adaptador LoRA que requiere la libreria `khmer-translit` y el modelo base google/byt5-small (aproximadamente 1,2 GB), y funciona en CPU convencional sin necesidad de GPU.
 
-Se trata de una "research preview" sin validacion independiente, con evaluacion humana interna sobre dos muestras de 120 palabras (64% y 75% de aceptabilidad). Su relevancia actual es acotada: es un componente especializado, ligero (unos 2 GB de memoria en CPU), pensado para borradores que un revisar humano jemer debe validar, no para produccion autonoma.
+Es relevante por su enfoque especializado y sus limitaciones explicitas: es una vista previa de investigacion con calidad no validada de forma independiente, entrenada con 4.764 pares de palabras ingles-jemer extraidos de web jemer y del corpus ALT. Su licencia CC BY-SA 4.0 permite uso comercial con atribucion, y su evaluacion humana reporta entre un 64% y un 75% de aceptabilidad en palabras no vistas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA adapter sobre google/byt5-small (transformer encoder-decoder byte-level T5) |
-| Parametros totales | no disponible (el adaptador LoRA; el base byt5-small ronda los 300M, dato no confirmado en la informacion) |
+| Arquitectura | Adaptador LoRA sobre google/byt5-small (transformer encoder-decoder byte-level) |
+| Parametros totales | no disponible (adaptador LoRA; el modelo base byt5-small tiene aproximadamente 300M) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible; entrada limitada a una palabra de hasta 32 letras |
-| Tipos de cuantizacion | no disponible (ejecucion en CPU con PyTorch; sin variantes GGUF/INT8 documentadas) |
-| Idiomas soportados | en (entrada), km (salida en escritura jemer) |
-| Licencia | CC BY-SA 4.0 (desde 2026-11-13; antes CC BY-NC-SA 4.0). Base google/byt5-small bajo Apache 2.0 |
-| Formato de pesos | adaptador LoRA (cargado via paquete `khmer-translit`, no safetensors estandar ni GGUF) |
+| Longitud de contexto | no disponible (entrada limitada a 32 letras por palabra) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (entrada), km (salida) |
+| Licencia | CC BY-SA 4.0 (adaptador); Apache 2.0 (modelo base google/byt5-small) |
+| Formato de pesos | adaptador LoRA; requiere la libreria `khmer-translit` (no compatible con AutoModel ni PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA acoplado a google/byt5-small, un transformer encoder-decoder de tipo T5 que opera a nivel de bytes en lugar de tokens subword. Esta eleccion es coherente con la tarea: la escritura jemer no se segmenta en espacios y un tokenizador byte-level evita problemas de vocabulario para el silabario jemer y para grafias inglesas irregulares. El adaptador se carga a traves de la libreria `khmer-translit`, que gestiona la inferencia sobre PyTorch en CPU y expone una API de prediccion con soporte para top-k alternativas.
+El modelo es un adaptador LoRA montado sobre google/byt5-small, un transformer encoder-decoder byte-level de Google. El adaptador no es un modelo independiente: se carga exclusivamente mediante la libreria `khmer-translit` (version 0.3.0 o superior, licencia MIT), que descarga tanto el adaptador como el modelo base con verificacion sha256. No puede cargarse con `AutoModel` ni con PEFT.
 
-Los datos de entrenamiento constan de 4.764 pares ingles-jemer (3.585 palabras inglesas unicas). La mayoria se minaron de texto web jemer donde una grafia jemer aparece seguida de la palabra inglesa entre parentesis (por ejemplo, "ចនសុន (Johnson)"), usando FineWeb-2 (subconjunto jemer) y Wikipedia en jemer. El resto proviene de nombres y prestamos en las traducciones humanas del ALT Parallel Corpus. Los pares se validaron automaticamente contra la pronunciacion inglesa; no se emplearon grafias generadas por LLM ni escritas a mano. No se documenta en la informacion disponible el uso de RLHF, DPO ni un recuento de tokens de entrenamiento.
+El entrenamiento utilizo 4.764 pares de palabras ingles-jemer (3.585 palabras inglesas distintas). La mayoria de los pares se extrajeron de texto web jemer donde una grafia jemer aparece seguida de la palabra inglesa entre parentesis, usando FineWeb-2 (subconjunto jemer) y Wikipedia en jemer. El resto proviene de nombres y prestamos en las traducciones humanas del corpus paralelo ALT. Los pares se validaron automaticamente contra la pronunciacion inglesa; no se usaron grafias generadas por LLM ni escritas a mano. No se menciona uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Transliteracion fonetica de una palabra o nombre ingles a escritura jemer (por ejemplo, coffee → ខូហ្វី, london → ឡុនដុន, taxi → តាក់ស៊ី).
-- Generacion de hasta N alternativas de grafia mediante `--top-k N`, ordenadas por puntuacion (no son valores de confianza).
-- Normalizacion de entrada: ignora mayusculas, acentos, apostrofes y guiones (O'Neil → oneil).
-- Rechazo controlado de entradas invalidas: texto vacio, varias palabras, digitos, caracteres no latinos y palabras de mas de 32 letras devuelven un estado en lugar de una conjetura.
-- Procesamiento por lotes: entrada por stdin en formato JSONL y salida estructurada en JSON.
-- Ejecucion offline en CPU, sin GPU ni conexion de red tras la descarga inicial.
-- No soporta traduccion, frases completas, jemer romanizado ni lectura de nombres en su idioma original.
+- Transliteracion fonetica de una palabra o nombre ingles a escritura jemer (no traduccion).
+- Generacion de hasta N alternativas de grafia con `--top-k N`, ordenadas por puntuacion (no son valores de confianza).
+- Procesamiento por lotes mediante entrada JSONL y modo offline.
+- Normalizacion de entrada: ignora mayusculas, acentos, apostrofes y guiones (por ejemplo, "O'Neil" se trata como "oneil").
+- Rechazo controlado de entradas invalidas: texto vacio, varias palabras, digitos, caracteres no latinos o palabras de mas de 32 letras devuelven un estado en lugar de una suposicion.
+- Ejecucion en CPU convencional sin GPU.
+- No soporta tool calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Creacion de glosarios de prestamos y nombres propios: el modelo genera un borrador de grafia jemer para cada termino ingles, que un revisor jemer valida antes de publicar; adecuado por su velocidad (unas 0,5 s por palabra) y su capacidad de ofrecer alternativas con top-k.
-- Preprocesado para sintesis de voz (TTS) en jemer: convertir nombres y marcas en ingles a una grafia jemer pronunciable para que el motor TTS los articule de forma inteligible.
-- Localizacion de interfaces y documentacion: generar propuestas de transliteracion para terminos tecnicos y nombres de producto en la version jemer de un producto, con revision humana obligatoria.
-- Normalizacion de entidades en pipelines de datos: dado un listado de nombres en ingles, producir candidatos de grafia jemer para enlazarlos con menciones en corpus jemeres, usando el modo por lotes JSONL.
-- Apoyo a traductores y editores: obtener rapidamente varias opciones de grafia para un termino dudoso y elegir la mas adecuada, reduciendo el tiempo de busqueda manual.
-- Prototipado de herramientas linguisticas: al ejecutarse en CPU con unos 2 GB de memoria y cargar en unos 6 s, sirve para integrar la transliteracion en scripts y utilidades de escritorio sin infraestructura GPU.
-- Investigacion sobre transliteracion fonetica: el adaptador y su informe tecnico permiten reproducir y comparar enfoques sobre un conjunto de pares documentado.
+- Elaboracion de glosarios de prestamos y nombres: el modelo genera borradores de grafia jemer para terminos ingleses que un revisor jemer valida antes de publicar, agilizando el trabajo lexicografico.
+- Sintesis de voz (TTS) en jemer: convertir nombres propios ingleses a su forma fonetica jemer para que un motor TTS los pronuncie de forma comprensible.
+- Localizacion de subtitulos y doblaje: obtener una primera aproximacion de como suenan nombres y marcas extranjeras para el publico jemer, sujeta a revision humana.
+- Normalizacion de nombres en bases de datos: generar representaciones foneticas jemeres de nombres de clientes o contactos para busquedas o visualizacion.
+- Preprocesamiento en pipelines NLP multilingues: producir variantes jemeres de terminos ingleses para indexacion o comparacion de cadenas.
+- Herramienta educativa: mostrar a estudiantes de jemer como se representa foneticamente una palabra inglesa, con alternativas para comparar.
+- Prototipado rapido en CPU: al ejecutarse sin GPU (aproximadamente 2 GB de memoria y 0,5 s por palabra en un i7-8750H), sirve para validar ideas antes de invertir en infraestructura.
 
 ## Benchmarks y rendimiento
 
-Evaluacion humana interna sobre dos muestras independientes de 120 palabras no vistas (40 cotidianas, 40 con ortografia inglesa irregular, 40 nombres), con juez afiliado al proyecto y a ciegas respecto al modelo:
+Evaluacion humana sobre dos muestras separadas de 120 palabras no vistas, con 40 palabras cotidianas, 40 con ortografia inglesa irregular y 40 nombres. El juez estaba afiliado al proyecto y evaluo a ciegas.
 
 | Muestra | Aceptables | Cotidianas | Ortografia irregular | Nombres |
 |---|---|---|---|---|
 | 1 | 64% (77/120) | 27/40 | 14/40 | 36/40 |
 | 2 | 75% (90/120) | 34/40 | 20/40 | 36/40 |
 
-Cada cifra tiene una incertidumbre de aproximadamente ±8 puntos. No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, lo cual es esperable dado que el modelo no es de proposito general.
+Cada cifra tiene una incertidumbre de aproximadamente ±8 puntos. Las muestras contienen mas palabras dificiles y nombres que el texto cotidiano. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
-Rendimiento medido en CPU de portatil (Intel i7-8750H): carga de unos 6 s, 0,5 s por palabra, aproximadamente 14 palabras por segundo en lotes y unos 2 GB de memoria.
+Rendimiento en CPU (Intel i7-8750H): carga en unos 6 s, 0,5 s por palabra, aproximadamente 14 palabras por segundo en lotes y unos 2 GB de memoria.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; la inferencia esta disenada para CPU con PyTorch (build CPU-only).
-- Memoria RAM estimada: unos 2 GB durante la inferencia.
-- GPU: no requerida ni documentada; no se describen aceleraciones por GPU.
-- Cabe en cualquier equipo consumer: el ejemplo del autor usa un Intel i7-8750H de portatil.
-- Despliegue: paquete Python `khmer-translit` con extra `[byt5]`, invocable por CLI (`khmer-translit predict`) o por API (`ByT5Transliterator`). No compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 0,5 s por palabra individual; unas 14 palabras por segundo en modo lote.
-- Almacenamiento: descarga del modelo base google/byt5-small de aproximadamente 1,2 GB, mas el adaptador.
+- VRAM: no requiere GPU; funciona en CPU con aproximadamente 2 GB de memoria RAM.
+- GPU recomendadas: no aplica; el modelo esta disenado para CPU. Cualquier GPU compatible con PyTorch podria ejecutarlo, pero no es el objetivo.
+- Cabe en cualquier ordenador de consumo: el modelo base ocupa aproximadamente 1,2 GB y el adaptador es de tamano reducido (repositorio de 0,0 GB).
+- Despliegue: exclusivamente mediante la libreria `khmer-translit` (backend `byt5`); no es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: aproximadamente 0,5 s por palabra y 14 palabras por segundo en lotes en el hardware de referencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ric912/en-km-phonetic-byt5-lora | LoRA sobre byt5-small | no disponible (adaptador) | una palabra (max. 32 letras) | CC BY-SA 4.0 | Requiere paquete `khmer-translit`; evaluacion humana interna 64-75% |
-| ric912/en-km-phonetic-transliterator | Modelo autonomo pequeno, sin PyTorch | no disponible | no disponible | no disponible en la informacion | Alternativa mas pequena y rapida del mismo autor |
-| google/byt5-small | Modelo base byte-level T5 | no disponible en la informacion | no disponible | Apache 2.0 | Modelo general; no especializado en transliteracion ingles-jemer |
+| en-km-phonetic-byt5-lora | Adaptador sobre byt5-small (~300M) | 32 letras por palabra | Transliteracion fonetica en-km con LoRA | CC BY-SA 4.0 | Hugging Face, requiere `khmer-translit` |
+| ric912/en-km-phonetic-transliterator | No disponible (mas pequeno y rapido, sin PyTorch) | No disponible | Transliteracion fonetica en-km standalone | No disponible en la informacion | Hugging Face |
+| google/byt5-small | ~300M | No disponible | Modelo base byte-level multilingue | Apache 2.0 | Hugging Face |
 
-No se dispone en la informacion proporcionada de otros modelos publicos comparables especificamente en transliteracion fonetica ingles-jemer para ampliar la comparativa.
+No se dispone de datos de benchmarks comparativos entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Calidad no validada de forma independiente: es una research preview con evaluacion interna de un juez afiliado al proyecto.
-- Debilidad en ortografia inglesa irregular: letras mudas se pronuncian a veces y algunas palabras se leen letra a letra; la mayoria de errores se concentran en las vocales.
-- Pronunciacion basada en ingles estadounidense: palabras con dos pronunciaciones (record, live) reciben una sola.
-- No produce formas jemer establecidas: genera la grafia del sonido ingles (coffee → ខូហ្វី) en lugar de la forma convencional (កាហ្វេ).
-- Puede reproducir habitos del corpus web, como nombres escritos segun la lectura de su idioma original.
-- Ambito restringido: no traduce, no procesa frases, no maneja jemer romanizado y rechaza entradas de mas de 32 letras, multi-palabra, digitos o caracteres no latinos.
-- Licencia CC BY-SA 4.0: permite uso comercial con atribucion, pero obliga a compartir las adaptaciones bajo la misma licencia.
-- El modelo base google/byt5-small es de Google bajo Apache 2.0 y no se incluye en el repositorio del adaptador.
-- No cargable con `AutoModel` ni PEFT; la integracion depende del paquete `khmer-translit`, lo que limita su portabilidad a otros ecosistemas de inferencia.
-- En produccion se recomienda revision por un lector jemer antes de publicar cualquier grafia.
+- Vista previa de investigacion: la calidad no ha sido validada de forma independiente.
+- Las palabras con ortografia inglesa irregular son el grupo mas debil; a veces se pronuncian letras mudas o se leen letras individuales.
+- La mayoria de los errores se concentran en las vocales.
+- La pronunciacion sigue una lectura del ingles estadounidense; palabras con dos pronunciaciones ("record", "live") reciben solo una.
+- No genera formas jemeres establecidas: escribe el sonido ingles ("coffee" da ខូហ្វី, no la forma habitual កាហ្វេ).
+- Puede reproducir habitos del corpus web, como nombres escritos segun su idioma original.
+- No sirve para traduccion, frases completas, jemer romanizado ni nombres leidos en su idioma original.
+- No debe publicarse una grafia sin revision de un lector jemer.
+- Licencia CC BY-SA 4.0: permite uso comercial con atribucion y obliga a compartir adaptaciones bajo la misma licencia. El modelo base google/byt5-small es de Google bajo Apache 2.0 y no se incluye en el repositorio.
+- La libreria `khmer-translit` es MIT desde la version 0.3.0; la version 0.2.0 tenia otra licencia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ric912/en-km-phonetic-byt5-lora
 - Modelo base: https://huggingface.co/google/byt5-small
-- Modelo autonomo alternativo del mismo autor: https://huggingface.co/ric912/en-km-phonetic-transliterator
-- Informe tecnico: technical-report.pdf (11 paginas, en el repositorio del modelo; no revisado por pares)
-- Dataset FineWeb-2 (subconjunto jemer): https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
-- ALT Parallel Corpus: https://www2.nict.go.jp/astrec-att/member/mutiyama/ALT/
+- Modelo standalone alternativo: https://huggingface.co/ric912/en-km-phonetic-transliterator
+- Codigo y datos de entrenamiento: https://github.com/richardcheam/khmer-transliterator
+- Informe tecnico: technical-report.pdf (11 paginas, no revisado por pares)
+- Dataset FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
+- Corpus ALT: https://www2.nict.go.jp/astrec-att/member/mutiyama/ALT/
 - Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
-- Paquete `khmer-translit` (MIT): https://huggingface.co/ric912/en-km-phonetic-transliterator/resolve/v0.2.0/khmer_translit-0.2.0-py3-none-any.whl
-- PyTorch CPU-only: https://download.pytorch.org/whl/cpu
+- Licencia MIT: https://opensource.org/license/mit

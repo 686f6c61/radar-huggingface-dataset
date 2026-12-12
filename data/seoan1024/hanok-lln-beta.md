@@ -2,87 +2,97 @@
 
 ## Resumen
 
-Hanok-LLN-Beta es un modelo de lenguaje de 1.000 millones de parametros desarrollado por el autor independiente seoan1024 dentro del proyecto Hanok LLM, una pila modular de investigacion centrada en el idioma coreano. Se trata de un transformer decoder-only nativo en PyTorch con 33 capas, dimension oculta de 1.280, 10 cabezas de atencion y embeddings atados, entrenado sobre un conjunto de datos coreanos que abarca texto web educativo, Wikipedia, GSM8K traducido al coreano, conversaciones y datos de instrucciones.
+Hanok LLN Beta es un modelo de lenguaje de tipo decoder-only Transformer, desarrollado por el autor independiente seoan1024 en el contexto del proyecto Hanok LLM, una pila modular de investigacion centrada en el idioma coreano. Se presenta como una version beta experimental de un modelo de aproximadamente 1.000 millones de parametros, con una arquitectura nativa en PyTorch que incorpora RMSNorm, RoPE, SwiGLU y embeddings atados, disenada para flujos de trabajo de entrenamiento, inferencia y exportacion sobre Windows 11 y CUDA.
 
-El modelo se publica en estado beta y, segun su propia model card, ha completado aproximadamente el 50 por ciento de la carga de entrenamiento prevista. El autor advierte explicitamente de que puede producir salidas repetitivas, frases rotas, respuestas inexactas y calidad inestable, y lo restringe a fines de prueba y experimentacion, no para produccion.
+El modelo aborda la necesidad de contar con una base de investigacion en coreano que sea inspeccionable y reproducible, con separacion estricta de responsabilidades entre modelo, datos, entrenamiento, evaluacion y exportacion. Su entrenamiento combina datos web coreanos, Wikipedia, conversaciones de AI Hub, instrucciones de KoAlpaca y un conjunto de matematicas en coreano (gsm8k-ko), lo que apunta a un uso orientado a generacion de texto y ajuste supervisado en dicho idioma.
 
-Su relevancia actual es la de un artefacto de investigacion abierto: un stack completo y auditable (modelo, datos, entrenamiento, inferencia, evaluacion y exportacion) para quien quiera estudiar o reproducir el entrenamiento de un LLM coreano de escala pequena, con licencia MIT y pesos en safetensors.
+Es relevante ahora porque el autor ha publicado pesos en formato safetensors bajo licencia MIT, con 251 descargas en Hugging Face, aunque la propia model card advierte de que se trata de una version experimental con respuestas potencialmente inexactas o inestables. La ficha se basa exclusivamente en la informacion disponible en el repositorio y en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (RMSNorm, RoPE, SwiGLU, pre-norm, embeddings atados, KV cache) |
-| Parametros totales | 1.000.000.000 (1B) |
+| Arquitectura | Transformer decoder-only nativo (`KoreanLLM`) con RMSNorm, RoPE, SwiGLU, embeddings atados y KV cache |
+| Parametros totales | 1.000.000.000 (aproximado, embeddings atados, vocabulario 30.004) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1.024 tokens por defecto en entrenamiento, inferencia y exportacion; tabla RoPE de 4.096 en el constructor directo del modelo |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (se menciona exportacion a GGUF para llama.cpp y Ollama) |
-| Idiomas soportados | Coreano (ko) |
+| Longitud de contexto | no disponible (longitud de secuencia de entrenamiento por defecto: 1.024 tokens) |
+| Tipos de cuantizacion | no disponible (se menciona exportacion a GGUF y Ollama, sin detallar cuantizaciones) |
+| Idiomas soportados | coreano (ko); resto no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (repo); exportacion a bundle Llama de Transformers, GGUF y Ollama |
-
-Otros datos tecnicos: 33 bloques, dimension oculta 1.280, 10 cabezas de atencion, dimension de cabeza 128, intermedio SwiGLU 5.881, vocabulario 30.004, epsilon de RMSNorm 1e-6, theta de RoPE 10.000. Tamano del repositorio: 4,0 GB.
+| Formato de pesos | safetensors (repo); exportacion a `.pth`, GGUF y Ollama segun la model card |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only escrito en PyTorch nativo, con normalizacion RMSNorm en estilo pre-norm, codificacion posicional rotatoria RoPE con theta de 10.000, activacion SwiGLU en la capa feed-forward y pesos de embedding y de salida atados. El modelo soporta KV cache por capa y esta disenado para un flujo de trabajo local en Windows 11 con CUDA 12.x.
+La arquitectura es un Transformer decoder-only con 33 bloques, dimension oculta de 1.280, 10 cabezas de atencion con dimension de cabeza de 128, capa intermedia SwiGLU de 5.881 y vocabulario de 30.004 tokens. Usa normalizacion RMSNorm con epsilon 1e-6, codificacion posicional rotatoria RoPE con theta de 10.000, estilo residual pre-norm y embeddings de entrada y salida atados. Soporta KV cache por capa y una longitud de secuencia de entrenamiento por defecto de 1.024 tokens. El stack incluye carga de datasets de Hugging Face, cache en Parquet, enmascaramiento de tipo response-only para SFT, orquestacion pretrain a SFT, acumulacion de gradientes y schedule coseno.
 
-El entrenamiento sigue un esquema pretrain y posterior SFT (supervised fine-tuning) con enmascaramiento de solo respuesta, acumulacion de gradientes, schedule coseno y reanudacion desde checkpoint. Los datos declarados son eliceai/korean-webtext-edu, wikimedia/wikipedia, kuotient/gsm8k-ko, BCCard/gemma-4-31B-korean-on-policy-150k, beomi/KoAlpaca-v1.1a y mkd-chanwoo/aihub_conversation. No se especifica en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. El autor indica que solo se ha completado cerca del 50 por ciento de la carga de entrenamiento objetivo.
+Los datos de entrenamiento declarados incluyen `eliceai/korean-webtext-edu`, `wikimedia/wikipedia`, `kuotient/gsm8k-ko`, `BCCard/gemma-4-31B-korean-on-policy-150k`, `beomi/KoAlpaca-v1.1a` y `mkd-chanwoo/aihub_conversation`. No se especifica el numero total de tokens, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card indica que los pesos principales se publicaran a medida que avance el entrenamiento y que las tres repositorios asociados (Hanok-LLM, Hanok-LLM-Base y Hanok-LLM-Beta) contenian inicialmente solo documentacion; el repositorio Beta ya dispone de safetensors segun los metadatos de Hugging Face.
 
 ## Capacidades
 
-- Generacion de texto en coreano: el modelo esta orientado de forma nativa al idioma coreano, no como capacidad secundaria.
-- Razonamiento aritmetico basico: incluye gsm8k-ko en el entrenamiento, lo que sugiere entrenamiento sobre problemas matematicos de primaria traducidos.
-- Instrucciones y conversacion: los datasets KoAlpaca y aihub_conversation apuntan a capacidad de seguir instrucciones y mantener dialogos.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Agentes y razonamiento multi-paso: no disponible; el estado beta y la calidad inestable lo hacen desaconsejable.
-- Capacidades multilingues: limitadas al coreano segun la model card; no se declaran otros idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
-- Inferencia con KV cache y muestreo configurable (temperatura, top-k, top-p, penalizacion por repeticion).
+- Generacion de texto en coreano, con soporte de temperatura, top-k, top-p y penalizacion por repeticion en la inferencia nativa.
+- Ajuste supervisado (SFT) sobre instrucciones y conversaciones en coreano.
+- Razonamiento matematico basico en coreano, segun la inclusion de gsm8k-ko en el dataset.
+- Capacidad de exportacion a formato estandar de Transformers tipo Llama, GGUF para llama.cpp y modelo Ollama.
+- Soporte de KV cache para generacion autoregresiva.
+- Evaluacion reproducible mediante perplejidad y un benchmark de eleccion multiple en coreano.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo coreano confirmado; el resto no disponible.
+- Capacidades especiales (vision, audio, thinking mode): no disponible.
 
 ## Casos de uso
 
-- Investigacion sobre entrenamiento de LLMs coreanos: el stack permite inspeccionar y modificar cada subsistema (datos, entrenamiento, evaluacion, exportacion) de forma independiente, lo que lo hace util como banco de pruebas academico.
-- Reproduccion de pipelines de preentrenamiento y SFT: sirve para validar recetas de enmascaramiento de solo respuesta, schedules cosenos y reanudacion de checkpoints en un modelo de 1B ejecutable en hardware modesto.
-- Evaluacion comparativa de tokenizadores coreanos: con un vocabulario de 30.004 y datos coreanos, permite estudiar el efecto del tokenizador en la perplejidad y en tareas de eleccion multiple.
-- Pruebas de exportacion a GGUF y Ollama: el proyecto incluye comandos de exportacion a llama.cpp y Ollama, util para validar cadenas de despliegue local con modelos pequenos.
-- Generacion de texto experimental en coreano: para analisis de salidas repetitivas, roturas de frase y estabilidad, siempre en entornos de prueba.
-- Docencia y demostraciones de arquitectura transformer: la configuracion explicita (33 capas, 1.280 ocultas, 10 cabezas, SwiGLU 5.881) facilita explicar el dimensionado de un modelo de 1B con embeddings atados.
+- Investigacion academica en modelos de lenguaje coreanos: el stack modular permite inspeccionar y sustituir subsistemas de modelo, datos y entrenamiento de forma independiente, lo que facilita experimentos controlados de ablacion.
+- Prototipado de asistentes conversacionales en coreano: el modelo se ha ajustado con KoAlpaca y conversaciones de AI Hub, por lo que puede emplearse en dialogos multi-turno de baja exigencia con contexto de hasta 1.024 tokens.
+- Generacion de texto educativo: el dataset `korean-webtext-edu` sugiere utilidad para redaccion y explicaciones en coreano, siempre con revision humana por tratarse de una beta.
+- Evaluacion comparativa de tecnicas de exportacion: el pipeline de exportacion a GGUF y Ollama permite medir latencia y calidad en distintos formatos sobre un mismo checkpoint.
+- Fines docentes: el codigo nativo en PyTorch y la documentacion explicita de hiperparametros lo hacen adecuado para ensenar el ciclo completo pretrain-SFT-inferencia.
+- Pruebas de integracion en pipelines de CI: dado su tamano de 1.000 millones de parametros, puede ejecutarse en entornos con GPU consumer para pruebas de regresion de generacion de texto.
+- Experimentacion con datos sinteticos en coreano: el conjunto `gemma-4-31B-korean-on-policy-150k` sugiere que el modelo puede usarse para estudiar el efecto de datos generados por modelos mayores en el ajuste de modelos pequenos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una evaluacion de regresion de eleccion multiple en coreano reproducible y calculo de perplejidad como parte del stack, pero no se aportan cifras concretas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en precision completa (fp32) el modelo de 1B ocupa aproximadamente 4 GB de pesos; en fp16/bf16 unos 2 GB; en cuantizacion de 8 bits alrededor de 1 GB y en 4 bits en torno a 0,5-0,7 GB, mas overhead de KV cache y activaciones (estimaciones orientativas, no publicadas por el autor).
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para fp16 con contexto de 1.024 tokens; A100, H100 o RTX 4090 para entrenamiento y evaluacion a mayor escala.
-- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080 y RTX 4090, especialmente con cuantizacion.
-- Opciones de despliegue: carga nativa de `.pth` en PyTorch, bundle Llama de Transformers, llama.cpp mediante GGUF y Ollama mediante creacion de modelo. No se mencionan vLLM ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial; para 1.000 millones de parametros en FP16 se estiman aproximadamente 2 GB de pesos, y en cuantizacion de 8 bits o 4 bits el requisito seria menor, aunque no se confirman cuantizaciones soportadas.
+- GPU recomendadas: no disponible en la model card; por tamano, una GPU consumer moderna con al menos 8 GB de VRAM seria suficiente en FP16.
+- Cabe en GPU consumer: previsiblemente si, dado el tamano de 1.000 millones de parametros, aunque el autor no lo confirma.
+- Opciones de despliegue: carga nativa de `.pth`, exportacion a Transformers tipo Llama, llama.cpp (GGUF) y Ollama.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Estado | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hanok-LLN-Beta | 1B | 1.024 (por defecto) | MIT | Beta, ~50% de entrenamiento | Coreano nativo, stack de investigacion |
-| Modelos coreanos de ~1B de otros autores | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
+| Hanok LLN Beta | 1.000 millones | no disponible (entrenamiento a 1.024) | coreano | MIT | Pesos safetensors en HF |
+| Alternativas de ~1B en coreano | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de informacion suficiente para establecer una comparativa cuantitativa con alternativas concretas de la misma categoria; los datos de rendimiento del modelo no se han publicado.
+No se dispone de informacion suficiente para establecer una comparativa con modelos concretos de la misma categoria; los datos de rendimiento y contexto de este modelo no estan publicados.
 
 ## Limitaciones y advertencias
 
-- Modelo en estado beta con aproximadamente el 50 por ciento del entrenamiento completado: el propio autor advierte de salidas repetitivas, frases rotas, respuestas inexactas y calidad inestable.
-- No apto para produccion ni para despliegue en entornos reales segun la model card.
-- Riesgo elevado de alucinacion y de respuestas incorrectas, especialmente fuera del dominio de los datos de entrenamiento.
-- Contexto efectivo limitado a 1.024 tokens en la configuracion por defecto, aunque la tabla RoPE admita 4.096 en el constructor directo.
-- Cobertura linguistica restringida al coreano; no se declaran capacidades en castellano ni en otros idiomas.
-- Sesgos desconocidos: no se documenta analisis de sesgos ni de datos de alineacion.
-- Licencia MIT: permite uso comercial segun los terminos de la licencia, pero el estado beta y la falta de garantias hacen desaconsejable cualquier uso en produccion.
-- Sin datos publicados de benchmarks, por lo que no es posible verificar su calidad de forma objetiva.
+- Version beta experimental: el autor advierte explicitamente de que las respuestas pueden ser inexactas o inestables y de que la calidad puede variar.
+- Riesgo de alucinacion: inherente a un modelo de 1.000 millones de parametros entrenado con datos web y conversacionales, sin datos publicados sobre mitigacion.
+- Contexto limitado: la longitud de secuencia de entrenamiento por defecto es de 1.024 tokens, lo que restringe tareas de contexto largo.
+- Cobertura idiomatica: solo se confirma coreano; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Sesgos conocidos: no disponible; los datasets web y conversacionales pueden introducir sesgos no documentados.
+- Restricciones de licencia: licencia MIT, que permite uso comercial, pero el autor no ofrece garantias sobre el modelo.
+- Caveat para produccion: la model card indica que los pesos principales se publicarian tras completar el entrenamiento; conviene verificar el estado real del checkpoint antes de desplegar.
+- Documentacion incompleta: no se detallan cuantizaciones, benchmarks ni composicion exacta del dataset.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/seoan1024/Hanok-LLN-Beta
-- Repositorio del proyecto: https://github.com/seoan1024/Hanok-LLM.git
-- Repositorio de investigacion base: https://github.com/seoan1024/Korean-llm.git
+- Hugging Face: https://huggingface.co/seoan1024/Hanok-LLN-Beta
+- Repositorio principal Hanok-LLM: https://github.com/seoan1024/Hanok-LLM.git
+- Base de investigacion Korean-llm: https://github.com/seoan1024/Korean-llm.git
+- Repositorio Hanok-LLM en Hugging Face: https://huggingface.co/seoan1024/Hanok-LLM
+- Repositorio Hanok-LLM-Base en Hugging Face: https://huggingface.co/seoan1024/Hanok-LLM-Base
+- Repositorio Hanok-LLM-Beta en Hugging Face: https://huggingface.co/seoan1024/Hanok-LLM-Beta
+- Dataset eliceai/korean-webtext-edu: https://huggingface.co/datasets/eliceai/korean-webtext-edu
+- Dataset wikimedia/wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
+- Dataset kuotient/gsm8k-ko: https://huggingface.co/datasets/kuotient/gsm8k-ko
+- Dataset BCCard/gemma-4-31B-korean-on-policy-150k: https://huggingface.co/datasets/BCCard/gemma-4-31B-korean-on-policy-150k
+- Dataset beomi/KoAlpaca-v1.1a: https://huggingface.co/datasets/beomi/KoAlpaca-v1.1a
+- Dataset mkd-chanwoo/aihub_conversation: https://huggingface.co/datasets/mkd-chanwoo/aihub_conversation

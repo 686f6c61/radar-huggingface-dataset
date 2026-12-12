@@ -90,11 +90,11 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 49,
   "trending_score": 0,
   "parameters": 6773124144,
   "parameters_human": "6.77B",
-  "storage_bytes": 13591802304,
+  "storage_bytes": 13591212826,
   "storage_human": "13.6 GB",
   "context_length": null,
   "base_model": "OVHaiLLM/Olala-v1.0-mini-7A1B-base",

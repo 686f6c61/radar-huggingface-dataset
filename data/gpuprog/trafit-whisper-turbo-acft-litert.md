@@ -2,87 +2,91 @@
 
 ## Resumen
 
-Trafit Whisper Turbo ACFT LiteRT es una conversión a formato LiteRT (TFLite) del modelo de reconocimiento automático de voz MahmoudAshraf/acft-whisper-large-v3-turbo, que a su vez es un ajuste fino de OpenAI Whisper large-v3-turbo orientado a ventanas de audio cortas mediante la herramienta futo-org/whisper-acft. Lo publica el usuario gpuprog con el objetivo de permitir inferencia en dispositivo (on-device) sobre GPU, empaquetando el encoder y el decoder como dos grafos TFLite independientes con pesos en int8.
+`gpuprog/trafit-whisper-turbo-acft-litert` es una conversión al formato LiteRT (antes TensorFlow Lite) del modelo de reconocimiento automático del habla `MahmoudAshraf/acft-whisper-large-v3-turbo`, que a su vez es un ajuste fino de OpenAI Whisper large-v3-turbo. El desarrollador gpuprog publica esta conversión para inferencia en dispositivo (GPU y CPU) dentro de la aplicación trafit, empaquetando los pesos en un contenedor propio con cuantización NVFP4 y builds derivados en int8 y fp16.
 
-El modelo resuelve el problema de ejecutar un sistema ASR de calidad cercana a Whisper large-v3 en entornos con recursos limitados, sin depender de un servidor. La conversión separa el encoder (con firmas para ventanas de 300, 500 y 1500 posiciones) del decoder autorregresivo de un solo paso, de modo que el llamante gestiona la decodificación greedy, el fallback de temperatura y la caché de autoatención.
+El modelo resuelve el problema de ejecutar Whisper large-v3-turbo en hardware de consumo sin depender de frameworks de servidor. Para ello aplica una ventana de encoder fija de 200 posiciones (4 s de audio: hasta 2,72 s de voz más 1,28 s de relleno), de modo que las frases más largas se reconocen por fragmentos. La variante CPU (`int8/`) incluye cuatro ventanas (200, 300, 400 y 500 posiciones, es decir, 4, 6, 8 y 10 s) y ocupa 0,84 GB.
 
-Es relevante porque demuestra un patrón de despliegue de Whisper en LiteRT con pesos cuantizados a int8 y activaciones en coma flotante, orientado a aplicaciones móviles y embebidas. El repositorio ocupa 0,8 GB y se distribuye bajo licencia Apache 2.0.
+La relevancia actual está en el despliegue on-device de ASR de alta calidad con licencia permisiva (Apache 2.0 sobre el ajuste, MIT sobre los pesos originales) y en el formato de empaquetado reproducible con verificación SHA-256, que permite reconstruir builds bit-exactos a partir de un único fichero de descarga.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper large-v3-turbo), convertido a LiteRT/TFLite |
-| Parametros totales | no disponible (el modelo base es Whisper large-v3-turbo; el autor no declara el recuento) |
+| Arquitectura | Transformer encoder-decoder (Whisper large-v3-turbo) convertido a LiteRT |
+| Parametros totales | no disponible (el repo pesa 8,0 GB e incluye varios builds y pesos NVFP4) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | Ventanas de audio de 300, 500 y 1500 posiciones (50 posiciones por segundo); caché de autoatención del decoder de 128 tokens |
-| Tipos de cuantizacion | Pesos int8 (encoder con dynamic range, decoder int8); activaciones en coma flotante |
-| Idiomas soportados | no disponible (heredados del modelo base; no declarados en la model card) |
-| Licencia | Apache 2.0 (pesos originales de Whisper bajo MIT) |
-| Formato de pesos | TFLite (.tflite), mas mel_filters.bin (float32 [128,201]), tokens.txt y whisper.json |
+| Longitud de contexto | Ventana de audio fija: 200 posiciones de encoder = 4 s (hasta 2,72 s de voz + 1,28 s de pad); variante CPU con ventanas de 200, 300, 400 y 500 posiciones (4, 6, 8 y 10 s); cache de decoder de 128 tokens |
+| Tipos de cuantizacion | NVFP4 (E2M1 en bloques de 16 con escala E4M3 y escala tensorial fp64), int8 por canal con activaciones float, fp16 |
+| Idiomas soportados | no disponible en la informacion proporcionada (heredados de Whisper large-v3-turbo, multilingue) |
+| Licencia | Apache 2.0 (pesos originales de Whisper bajo MIT de OpenAI) |
+| Formato de pesos | `.tflite` (int8 y fp16), contenedor propietario `.trwb` / `.trw4` con pesos NVFP4, `mel_filters.bin`, `tokens.txt`, `whisper.json` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es Whisper large-v3-turbo, un transformer encoder-decoder con atención completa en el encoder y decoder autorregresivo. El ajuste fino ACFT (whisper-acft, de futo-org) adapta el modelo a ventanas de audio cortas, lo que permite trocear el audio en segmentos de duración variable en lugar de forzar siempre la ventana de 30 segundos. El modelo base es MahmoudAshraf/acft-whisper-large-v3-turbo.
+La arquitectura subyacente es el transformer encoder-decoder de Whisper large-v3-turbo, ajustado por MahmoudAshraf para ventanas de audio cortas mediante `futo-org/whisper-acft`. La conversión a LiteRT no reentrena el modelo: transforma los pesos y fija firmas de entrada y salida concretas. El encoder recibe `mel [1,128,400]` y produce claves de cross-attention `[4,20,64,200]` y valores `[4,20,200,64]`; el paso de decoder recibe `token [1,1]`, `pos [1]`, cache `k_cache [4,20,64,128]` y `v_cache [4,20,128,64]`, más las claves y valores de cross-attention, y devuelve logits `[1,51866]` junto con la cache actualizada de 128 tokens.
 
-La conversión a LiteRT produce dos artefactos. El encoder (`whisper_encoder.tflite`) acepta log-mel de forma [1,128,2P] y devuelve claves de atención cruzada [4,20,64,P] y valores [4,20,P,64], con firmas `enc_300`, `enc_500` y `enc_1500` para distintas longitudes de ventana. El decoder (`whisper_decoder.tflite`) ejecuta un único paso `dec_<P>(token, pos, k_cache, v_cache, cross_k, cross_v)` con caché de autoatención de 128 tokens y devuelve los logits junto con la caché actualizada. La decodificación greedy, el cálculo de probabilidades por token y el fallback de temperatura estilo whisper.cpp quedan a cargo del código llamante. No se detallan en la información disponible los datos de entrenamiento, el número de tokens ni si hubo RLHF o DPO.
+El empaquetado es la innovación técnica destacable. El fichero `whisper.trwb` guarda los pesos una sola vez en NVFP4 y el resto de cada build; la aplicación reconstruye de forma bit-exacta los builds que necesita su hardware y verifica su SHA-256. Se generan `whisper_encoder.int8.tflite` y `whisper_decoder.int8.tflite` (pesos int8 por canal, activaciones float, para XNNPACK o GPU compatible con int8) y `whisper_encoder.f16.tflite` (fp16 para GPUs que no ejecutan el encoder int8). La reconstrucción de pesos sigue `w = e2m1 * (e4m3 * g)` en float64; para int8, `q = floor(w / channel_scale + 0.5)` recortado a -127..127; para fp16, redondeo al par más cercano.
+
+Hay dos correcciones numéricas documentadas para GPUs fp16: LayerNorm calcula `(x - mean) / 16` porque el flujo residual de Whisper tiene un canal atípico con `|x - mean|` de unos 290 cuya raíz cuadrada desborda fp16, y el decoder emite la posición en 4D porque el delegado GPU de LiteRT calcula mal el broadcast rank-1 de un escalar de entrada contra un vector constante. El decoder usa decodificación greedy con probabilidades por token y fallback de temperatura al estilo whisper.cpp, ejecutado por la aplicación llamante.
 
 ## Capacidades
 
-- Reconocimiento automático de voz (ASR) sobre audio troceado en ventanas cortas, con selección de la ventana más corta que contenga la frase más 128 posiciones.
-- Inferencia en dispositivo sobre GPU mediante LiteRT, sin necesidad de servidor.
-- Pesos cuantizados a int8 para reducir huella de memoria y ancho de banda.
-- Decodificación greedy con probabilidades por token y fallback de temperatura gestionados por el llamante.
-- Soporte de tres tamaños de ventana (300, 500 y 1500 posiciones), lo que permite equilibrar latencia y cobertura de audio.
-- Capacidades multilingües: no disponibles de forma explícita en la model card (dependen del modelo base).
-- No se declaran capacidades de tool calling, agentes, visión ni audio más allá del propio ASR.
+- Reconocimiento automático del habla (ASR) sobre audio corto, con ventana de encoder de 4 s en el build principal y de hasta 10 s en la variante CPU.
+- Reconstrucción de frases largas por fragmentos cuando se usa la ventana de 4 s, o en una sola pasada de 10 s con la descarga int8.
+- Inferencia en dispositivo en CPU (XNNPACK) y GPU (delegado GPU de LiteRT), con builds int8 y fp16.
+- Salida de logits sobre un vocabulario de 51.866 tokens, con tokens especiales, listas de supresión y configuración de ventanas en `whisper.json`.
+- Decodificación greedy con probabilidades por token y fallback de temperatura implementada por el llamante.
+- Capacidades multilingües heredadas de Whisper large-v3-turbo (idiomas concretos no disponibles en la información proporcionada).
+- No se documenta soporte de tool calling, agentes, visión ni audio más allá del propio ASR.
 
 ## Casos de uso
 
-- Transcripción en aplicaciones móviles: el formato TFLite y los pesos int8 permiten ejecutar el encoder y el decoder en la GPU del dispositivo, transcribiendo notas de voz sin enviar audio a la nube.
-- Subtitulado en tiempo casi real de fragmentos cortos: usando la ventana `enc_300`, el llamante puede trocear el audio en segmentos de pocos segundos y decodificar con la caché de 128 tokens para mantener baja la latencia.
-- Asistentes de voz embebidos: la separación encoder/decoder facilita integrar el ASR en pipelines donde el texto transcrito alimenta un NLU local.
-- Procesamiento por lotes de audios cortos en el borde (edge): la firma `enc_1500` cubre ventanas más largas para locuciones de mayor duración sin recompilar.
-- Investigación en despliegue de ASR: sirve como referencia para estudiar el equilibrio entre cuantización int8 de pesos, activaciones float y calidad de transcripción en LiteRT.
-- Transcripción offline en entornos sin conectividad: al no requerir servidor, encaja en escenarios de campo, vehículos o dispositivos industriales.
-- Integración en apps Android/iOS con aceleración GPU: LiteRT ofrece delegados de GPU que aprovechan el hardware del dispositivo para el encoder y el decoder.
+- Transcripción en tiempo casi real en aplicaciones móviles: el build int8 de 0,84 GB y las ventanas de 4 a 10 s permiten transcribir dictado por frases en CPU sin conexión, seleccionando la ventana según la duración de la frase.
+- Subtitulado de notas de voz y mensajes cortos: la ventana de 4 s (2,72 s de voz útil) encaja con fragmentos de mensajería y el llamante encadena fragmentos para audios más largos.
+- Asistentes de voz integrados en el dispositivo: la inferencia local con LiteRT evita enviar audio a servidores y la licencia Apache 2.0 facilita la integración en productos comerciales.
+- Procesamiento por lotes en servidores sin GPU dedicada: la variante int8 con XNNPACK permite transcribir en CPU, con la ventana de 10 s reduciendo el número de pasadas por frase.
+- Aplicaciones de accesibilidad (transcripción de conversaciones presenciales): el modelo cabe en hardware de consumo y funciona sin red, requisito habitual en entornos con conectividad limitada.
+- Evaluación y prototipado de ASR on-device: el contenedor `.trwb` con verificación SHA-256 y la reconstrucción bit-exacta de builds facilitan reproducir resultados y comparar variantes int8 frente a fp16 en el mismo hardware.
+- Integración en pipelines de aplicaciones Android/escritorio con LiteRT: las firmas `enc_<p>` y `dec_<p>` permiten invocar directamente el encoder y el paso de decoder desde el runtime.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta una comparación cualitativa interna: con una única ventana de 4 s que empalma frases largas por piezas, los errores de palabra en FLEURS se duplicaban; usar una ventana por frase iguala a whisper.cpp. Además, el recorrido de cuantización a 4 bits degrada la precisión en frases largas (32 de 32 frases largas de prueba con todos los números correctos, frente a 26), motivo por el que la descarga CPU no usa 4 bits.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 0,8 GB y los pesos están en int8, por lo que la huella de memoria es sustancialmente menor que la del modelo original en float16.
-- GPU recomendadas: el destino es GPU integrada o discreta de dispositivos móviles y embebidos mediante delegados de LiteRT; no se especifican modelos de escritorio.
-- Cabe en GPU de consumo: previsiblemente sí en GPU de consumo modernas, dado el tamaño del repositorio, aunque el autor no publica requisitos de VRAM ni listas de GPU verificadas.
-- Opciones de despliegue: LiteRT/TFLite con delegado de GPU; el llamante debe implementar la decodificación greedy, la gestión de caché y el fallback de temperatura.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repo completo ocupa 8,0 GB, pero la descarga CPU int8 es de 0,84 GB y los builds fp16 son mayores que sus equivalentes int8.
+- GPU recomendadas: no disponibles en la información proporcionada; se documenta compatibilidad con GPUs que aceptan pesos int8 y con GPUs fp16 que no ejecutan el encoder int8.
+- CPU: variante int8 con XNNPACK, pensada para ejecución en CPU sin GPU.
+- ¿Cabe en GPU de consumo? No se especifica; el tamaño reducido de la variante int8 (0,84 GB) sugiere que sí en GPUs de consumo con soporte int8, pero no hay confirmación en la información disponible.
+- Opciones de despliegue: runtime LiteRT (antes TensorFlow Lite) con delegado GPU o XNNPACK en CPU; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto de audio | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Trafit Whisper Turbo ACFT LiteRT | no disponible (base large-v3-turbo) | Ventanas de 300/500/1500 posiciones; caché de 128 tokens | TFLite int8 | Apache 2.0 | Hugging Face (gpuprog) |
-| MahmoudAshraf/acft-whisper-large-v3-turbo | large-v3-turbo | Ventanas cortas ACFT | Pesos originales (safetensors) | no disponible en la informacion | Hugging Face |
-| OpenAI Whisper large-v3-turbo | large-v3-turbo | 30 s de audio | PyTorch/safetensors | MIT | OpenAI / Hugging Face |
-| whisper.cpp (implementación) | large-v3-turbo | 30 s de audio | GGUF | MIT | GitHub |
+| gpuprog/trafit-whisper-turbo-acft-litert | no disponible (base large-v3-turbo) | Ventana fija de 4 s (hasta 10 s en int8 CPU) | LiteRT `.tflite`, contenedor `.trwb` | Apache 2.0 (pesos base MIT) | Hugging Face, 158 descargas |
+| MahmoudAshraf/acft-whisper-large-v3-turbo | large-v3-turbo | Ventanas cortas (ACFT) | safetensors (formato del modelo base) | no disponible en la informacion | Hugging Face |
+| OpenAI Whisper large-v3-turbo | large-v3-turbo | 30 s | PyTorch, safetensors, conversiones a GGUF/CTranslate2 | MIT | Hugging Face, OpenAI |
+
+La comparación cuantitativa de rendimiento entre estas alternativas no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo realiza ASR; no cubre otras tareas multimodales.
-- La decodificación no está incluida en los grafos TFLite: el llamante debe implementar greedy, probabilidades por token y fallback de temperatura, lo que añade complejidad de integración.
-- Los idiomas soportados no se declaran en la model card; deben verificarse contra el modelo base antes de usarlo en producción multilingüe.
-- La cuantización int8 de pesos con activaciones float puede degradar la precisión respecto al modelo original; no hay métricas publicadas que cuantifiquen esa pérdida.
-- Riesgo de alucinación inherente a Whisper en segmentos con silencio o ruido; el fallback de temperatura mitiga parcialmente el problema pero no lo elimina.
-- La licencia Apache 2.0 del artefacto convive con la licencia MIT de los pesos originales de OpenAI; conviene revisar ambas para uso comercial.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay evidencia comunitaria de validación.
-- No se documentan sesgos específicos; los heredados del corpus de entrenamiento de Whisper no están cuantificados en la información disponible.
+- Ventana de audio limitada: el build principal solo cubre 4 s por pasada (2,72 s de voz); las frases más largas requieren segmentación por parte del llamante y pueden degradar la precisión si se empalman piezas.
+- La cuantización NVFP4 a 4 bits reduce la precisión en frases largas, según reconoce el autor; por eso la descarga CPU usa int8 sin paso por 4 bits.
+- El decoder necesita que el llamante implemente la decodificación greedy, el fallback de temperatura y la gestión de la cache de 128 tokens; no es un pipeline ASR autónomo.
+- Correcciones numéricas específicas para fp16 (`/16` en LayerNorm y posición en 4D) indican sensibilidad del modelo a la precisión y al delegado GPU de LiteRT; cambios de runtime pueden alterar resultados.
+- Idiomas soportados no documentados en esta ficha; deben verificarse contra el modelo base.
+- Riesgo de alucinación y sesgos: no se documentan en la información proporcionada, pero son conocidos en la familia Whisper y deben evaluarse en producción.
+- El repositorio contiene ficheros de versiones anteriores de la aplicación (varias ventanas, descargas separadas), lo que puede confundir la selección de artefactos.
+- Licencia Apache 2.0 para el ajuste y el empaquetado, MIT para los pesos originales de OpenAI; conviene conservar los avisos de ambas licencias en uso comercial.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/gpuprog/trafit-whisper-turbo-acft-litert
 - Modelo base: https://huggingface.co/MahmoudAshraf/acft-whisper-large-v3-turbo
-- Herramienta de ajuste fino ACFT: https://github.com/futo-org/whisper-acft
-- Repositorio de OpenAI Whisper: no disponible en la informacion proporcionada
-- Documentación de LiteRT: no disponible en la informacion proporcionada
+- Herramienta de ajuste ACFT: https://github.com/futo-org/whisper-acft
+- Pesos originales de OpenAI Whisper: no se proporciona enlace en la información disponible
+- Scripts de conversión (`tool/gpu/whisper_litert.py`, `tool/gpu/whisper_pack.py`): referenciados en la model card dentro de la aplicación trafit, sin URL pública en la información disponible

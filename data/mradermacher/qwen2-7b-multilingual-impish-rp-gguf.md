@@ -2,48 +2,49 @@
 
 ## Resumen
 
-Qwen2-7B-Multilingual-Impish-RP-GGUF es una cuantizacion estatica del modelo Qwen2-7B-Multilingual-Impish-RP, publicada por el usuario mradermacher. Se trata de un fine-tune del conocido modelo base Qwen2-7B de Alibaba, orientado a conversacion multilingue y a role-play (RP), segun indica el propio nombre del modelo. El repositorio contiene unicamente los pesos en formato GGUF, generados con la herramienta de cuantizacion de llama.cpp, y no incluye informacion adicional sobre el proceso de entrenamiento del modelo original.
+Qwen2-7B-Multilingual-Impish-RP-GGUF es una cuantizacion estatica en formato GGUF del modelo fengpeisheng1/Qwen2-7B-Multilingual-Impish-RP, un merge de tipo SLERP construido sobre la arquitectura Qwen2 de Alibaba. El modelo original es un fine-tuning orientado a roleplay, escritura creativa y narrativa multilingue, y esta version ha sido producida por mradermacher, un conocido publicador de cuantizaciones GGUF en Hugging Face, para facilitar su ejecucion en hardware de consumo mediante llama.cpp y herramientas compatibles.
 
-El modelo base Qwen2-7B es un transformer decoder-only de aproximadamente 7.600 millones de parametros, con una ventana de contexto nativa de 32.768 tokens (ampliable mediante RoPE scaling) y soporte para multiples idiomas, incluyendo espanol, ingles y chino. Este fine-tune concreto no aporta informacion publica sobre su dataset de entrenamiento, hiperparametros o evaluaciones, por lo que su comportamiento especifico debe validarse empiricamente.
+El modelo cuenta con 7.615.616.512 parametros (aproximadamente 7,6 mil millones) y esta etiquetado para los idiomas chino, ingles, coreano y japones, lo que lo hace especialmente interesante para aplicaciones de narrativa y conversacion en entornos multilingues asiaticos. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, lo que reduce la friccion para integraciones en producto.
 
-La relevancia de esta ficha radica en que permite desplegar un modelo conversacional de 7B en hardware de consumo gracias a las cuantizaciones GGUF incluidas (desde Q2_K hasta Q8_0), lo que facilita su uso en entornos con recursos limitados mediante llama.cpp u Ollama. No obstante, la ausencia de licencia explicita y de datos de evaluacion limita su adopcion en produccion sin una validacion previa.
+La relevancia actual de esta ficha radica en que combina tres factores practicos: un tamano que cabe en GPUs de consumo, un conjunto amplio de cuantizaciones (desde Q2_K de 3,1 GB hasta f16 de 15,3 GB) y una orientacion clara a generacion creativa y conversacional. No obstante, conviene subrayar que se trata de un modelo de roleplay sin benchmarks publicados, por lo que su evaluacion debe basarse en pruebas cualitativas y no en metricas estandarizadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2-7B) |
-| Parametros totales | 7.615.616.512 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card (el base Qwen2-7B soporta 32.768 tokens) |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible (el nombre sugiere multilingue, sin lista oficial) |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer decoder-only (familia Qwen2) con merge SLERP |
+| Parametros totales | 7.615.616.512 (aproximadamente 7,6 B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (Qwen2 base soporta hasta 32.768 tokens, pero no confirmado para este merge) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 (estaticas); versiones ponderadas/imatrix en repo separado |
+| Idiomas soportados | Chino (zh), ingles (en), coreano (ko), japones (ja) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base original en safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde a Qwen2-7B, un transformer decoder-only con atencion de causalidad estandar, normalizacion RMSNorm, activacion SwiGLU y sesgos de atencion QKV. El modelo base emplea atencion con GQA (grouped-query attention) y una ventana de contexto de 32.768 tokens. Sin embargo, la model card de este repositorio no documenta ninguna modificacion arquitectonica respecto al base, ni tampoco el proceso de fine-tuning aplicado para convertirlo en un modelo de role-play multilingue.
+La arquitectura subyacente es un transformer decoder-only de la familia Qwen2, con 7,6 mil millones de parametros. El modelo original se ha construido mediante un merge de tipo SLERP (spherical linear interpolation), una tecnica que combina los pesos de dos o mas modelos fine-tuneados para fusionar capacidades sin necesidad de reentrenamiento. En este caso, el resultado esta orientado a roleplay y escritura de historias, y el autor lo etiqueta explicitamente como "Impish-RP", lo que sugiere un ajuste deliberado hacia un tono jugueton y personajes con personalidad marcada.
 
-No se dispone de informacion sobre el dataset de entrenamiento del fine-tune (composicion, numero de tokens, idiomas, uso de RLHF o DPO), ni sobre tecnicas de alineacion. La unica informacion tecnica confirmada es la derivada del proceso de cuantizacion: el autor indica `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que confirma que los pesos se convirtieron desde el formato Hugging Face original mediante la herramienta de llama.cpp.
+No se dispone de informacion detallada sobre el volumen de tokens de entrenamiento, la composicion del dataset ni la existencia de fases de RLHF o DPO en la informacion proporcionada. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. La contribucion tecnica de esta ficha concreta es la cuantizacion GGUF realizada por mradermacher, que emplea el formato estatico (no imatrix) y ofrece un espectro de tamanos que va desde 3,1 GB hasta 15,3 GB para adaptarse a distintos presupuestos de VRAM y RAM.
 
 ## Capacidades
 
-- Generacion de texto conversacional multilingue, orientada a dialogos de role-play y personajes.
-- Razonamiento basico y respuesta a instrucciones, heredado del modelo base Qwen2-7B.
-- Generacion de codigo y matematicas a nivel de un modelo de 7B (sin garantia de rendimiento especifico en este fine-tune).
-- Soporte de conversaciones multi-turno con contexto largo (hasta 32.768 tokens en el base, no confirmado en este fine-tune).
-- Capacidad multilingue segun el nombre del modelo, sin lista oficial de idiomas verificada.
-- No se confirma soporte de tool calling, function calling, agentes ni modo thinking en la informacion disponible.
+- Generacion de texto narrativo y creativo, con enfasis en roleplay, dialogos de personajes y escritura de historias.
+- Conversacion multi-turno con mantenimiento de personaje y tono, adecuada para asistentes de ficcion interactiva.
+- Capacidades multilingues en chino, ingles, coreano y japones, segun la model card del autor.
+- Generacion de texto general y respuesta a instrucciones, heredada del modelo base Qwen2.
+- Soporte de cuantizaciones GGUF para ejecucion local en CPU y GPU mediante llama.cpp y derivados.
+- No se documenta soporte explicito de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
 
-- Role-play y personajes conversacionales: el fine-tune esta explicitamente orientado a RP, por lo que puede emplearse en chatbots de entretenimiento o narrativa interactiva, ejecutandose localmente con llama.cpp u Ollama gracias a las cuantizaciones GGUF.
-- Prototipado rapido en hardware de consumo: las variantes Q4_K_M e IQ4_XS permiten ejecutar el modelo en GPUs con 6-8 GB de VRAM, ideal para pruebas de concepto sin infraestructura dedicada.
-- Asistentes conversacionales multilingues: si el fine-tune conserva el multilingueismo del base, puede usarse para atencion al cliente en varios idiomas, aunque requiere validacion previa por la falta de evaluaciones.
-- Generacion creativa de ficcion y dialogos: util para escritores que necesiten generar conversaciones entre personajes con estilos definidos, aprovechando el ajuste hacia role-play.
-- Despliegue en entornos sin conectividad: al ser GGUF, puede ejecutarse totalmente offline en portatiles o estaciones de trabajo, util para demos en ferias o entornos aislados.
-- Experimentacion academica con fine-tunes: sirve como caso de estudio para comparar el comportamiento de un fine-tune de RP frente al Qwen2-7B base en tareas de dialogo.
+- Ficcion interactiva y novelas visuales: el modelo puede interpretar personajes con personalidad definida y mantener coherencia de tono a lo largo de conversaciones largas, gracias a su orientacion explicita a roleplay y a su ventana de contexto heredada de Qwen2.
+- Generacion de dialogos para videojuegos: se puede integrar en motores de dialogo ramificado para producir respuestas dinamicas de NPCs en chino, ingles, coreano o japones, con cuantizaciones Q4_K_M (4,8 GB) que caben en GPUs de consumo.
+- Escritura creativa asistida: util para autores que necesitan generar borradores de escenas, descripciones o dialogos en varios idiomas, ejecutando el modelo en local con Ollama o llama.cpp sin depender de APIs externas.
+- Chatbots de entretenimiento y compania: el ajuste "Impish" sugiere un tono jugueton y desenfadado, adecuado para asistentes conversacionales de ocio o aplicaciones de rol.
+- Prototipado rapido de aplicaciones conversacionales multilingues: al ser Apache 2.0, se puede desplegar en entornos de desarrollo y produccion sin coste de licencia, usando la cuantizacion Q5_K_M (5,5 GB) para un equilibrio entre calidad y recursos.
+- Traduccion creativa y localizacion de contenido narrativo: aunque no es un modelo de traduccion especializado, su cobertura de zh, en, ko y ja permite generar adaptaciones de dialogos y textos creativos con matices estilisticos.
+- Educacion y talleres de IA: su tamano moderado y su licencia permisiva lo hacen util para demostraciones de fine-tuning, cuantizacion y despliegue local en cursos y laboratorios.
 
 ## Benchmarks y rendimiento
 
@@ -51,37 +52,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4-5 GB para Q2_K, 5-6 GB para Q4_K_M, 7-8 GB para Q6_K y 8-9 GB para Q8_0 (estimaciones para 7.6B parametros en GGUF, sin contar overhead de contexto).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090 para cuantizaciones altas; A100 o H100 para despliegues con contexto largo y multiples usuarios.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas para cuantizaciones Q4 y superiores; las variantes Q2_K y Q3 pueden caber en 6 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, kobold.cpp; vLLM y TGI no soportan GGUF de forma nativa sin conversion.
-- Latencia y throughput: no disponible; dependera de la GPU y de la cuantizacion elegida.
+- VRAM estimada para inferencia: aproximadamente 3,5-4 GB para Q2_K, 5-6 GB para Q4_K_M, 6-7 GB para Q5_K_M, 8-9 GB para Q8_0 y 16 GB o mas para f16 (incluyendo overhead de contexto y cache KV).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB y RTX 4070 para cuantizaciones Q4-Q5; RTX 4090 o A100/H100 para f16 o Q8_0 con contextos largos.
+- Cabe en GPU de consumo: si, practicamente todas las cuantizaciones hasta Q8_0 caben en GPUs con 8-12 GB de VRAM; las versiones Q2_K y Q3_K_S pueden ejecutarse incluso en GPUs de 4-6 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y servidores compatibles con la API de OpenAI (el tag endpoints_compatible sugiere compatibilidad con endpoints). vLLM y TGI no soportan GGUF de forma nativa, por lo que requeririan el modelo base en safetensors.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Orientacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen2-7B-Multilingual-Impish-RP-GGUF | 7.615.616.512 | no disponible (base: 32.768) | GGUF | no disponible | Hugging Face |
-| Qwen2-7B-Instruct | 7.615.616.512 | 32.768 | safetensors, GGUF | Apache 2.0 | Hugging Face, Ollama |
-| Mistral-7B-Instruct-v0.3 | 7.248.000.000 | 32.768 | safetensors, GGUF | Apache 2.0 | Hugging Face, Ollama |
-| Llama-3.1-8B-Instruct | 8.030.000.000 | 131.072 | safetensors, GGUF | Llama 3.1 Community | Hugging Face, Ollama |
+| Qwen2-7B-Multilingual-Impish-RP-GGUF (este) | 7,6 B | No disponible | Roleplay multilingue (zh/en/ko/ja) | Apache 2.0 | GGUF en Hugging Face |
+| Qwen2-7B-Instruct | 7,6 B | 32.768 tokens (segun Qwen2) | Instrucciones generales | Apache 2.0 | Safetensors y GGUF de terceros |
+| Mistral-7B-Instruct | 7,2 B | 32.768 tokens | Instrucciones generales | Apache 2.0 | Safetensors y GGUF |
+| Llama-3-8B-Instruct | 8,0 B | 8.192 tokens | Instrucciones generales | Llama 3 Community License | Safetensors y GGUF |
 
-La comparativa se limita a parametros, contexto y licencia, ya que no hay datos de rendimiento publicados para este fine-tune. Frente a Qwen2-7B-Instruct, este modelo ofrece un ajuste especifico para role-play pero carece de licencia explicita y de evaluaciones, lo que supone una desventaja para uso comercial.
+La comparativa se limita a modelos de tamano similar y licencia permisiva; no se dispone de datos de rendimiento comparativo para este merge especifico, por lo que la eleccion frente a alternativas debe basarse en pruebas cualitativas de roleplay y cobertura idiomatica.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; se recomienda contactar con el autor antes de desplegarlo en produccion.
-- Ausencia total de benchmarks: no hay evidencia publica de su rendimiento en tareas estandar, por lo que cualquier afirmacion sobre su calidad es especulativa.
-- Riesgo de alucinacion: como todo modelo de 7B, puede generar informacion falsa con aparente seguridad, especialmente en dominios especializados.
-- Sesgos conocidos: no documentados, pero heredados del modelo base y del dataset de fine-tuning, que no se ha publicado.
-- Limitaciones de contexto e idioma: aunque el base soporta 32.768 tokens, no se confirma que este fine-tune conserve esa ventana; la lista de idiomas tampoco esta verificada.
-- Orientado a role-play: su ajuste puede degradar el rendimiento en tareas de razonamiento formal, codigo o matematicas frente al Qwen2-7B base.
-- Repositorio con 0 descargas y 1 like: indica que el modelo no ha sido ampliamente validado por la comunidad.
-- Formato GGUF unicamente: no se ofrecen pesos en safetensors, lo que limita el reentrenamiento o la conversion a otros formatos sin partir del modelo original.
+- No se han publicado benchmarks, por lo que no hay evidencia cuantitativa de su calidad frente a modelos comparables.
+- Al ser un merge orientado a roleplay, puede mostrar sesgos de estilo, tono o contenido derivados de los datasets de fine-tuning de los modelos combinados, no documentados en la informacion disponible.
+- Riesgo de alucinacion inherente a los modelos de 7 B, especialmente en tareas factuales o de razonamiento complejo.
+- La longitud de contexto no esta confirmada para este merge; conviene verificar el valor real antes de disenar aplicaciones con contextos largos.
+- La cobertura idiomatica se limita a zh, en, ko y ja; el rendimiento en castellano no esta garantizado ni documentado.
+- Aunque la licencia es Apache 2.0, el modelo base y los modelos fusionados pueden arrastrar obligaciones adicionales; se recomienda revisar las licencias de los componentes del merge antes de un uso comercial.
+- El tag "Impish" sugiere un tono jugueton que puede no ser adecuado para aplicaciones profesionales o de atencion al cliente sin un ajuste adicional del prompt.
+- Las cuantizaciones Q2_K y Q3_K_S sacrifican calidad de forma notable; para produccion se recomienda Q4_K_M o superior.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Qwen2-7B-Multilingual-Impish-RP-GGUF
-- Modelo original del fine-tune: https://huggingface.co/fengpeisheng1/Qwen2-7B-Multilingual-Impish-RP
-- Modelo base Qwen2-7B: https://huggingface.co/Qwen/Qwen2-7B
-- Repositorio de llama.cpp (herramienta de cuantizacion): https://github.com/ggerganov/llama.cpp
+- Repositorio GGUF en Hugging Face: https://huggingface.co/mradermacher/Qwen2-7B-Multilingual-Impish-RP-GGUF
+- Modelo base original: https://huggingface.co/fengpeisheng1/Qwen2-7B-Multilingual-Impish-RP
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Qwen2-7B-Multilingual-Impish-RP-i1-GGUF
+- Pagina de overview del modelo: https://hf.tst.eu/model#Qwen2-7B-Multilingual-Impish-RP-GGUF
+- Solicitudes de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Perfil de GitHub de mradermacher: https://github.com/mradermacher
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis sobre tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

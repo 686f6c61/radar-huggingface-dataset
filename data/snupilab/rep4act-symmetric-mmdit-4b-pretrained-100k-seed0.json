@@ -5,7 +5,7 @@
   "author": "snupilab",
   "url": "https://huggingface.co/snupilab/Rep4Act-Symmetric-MMDiT-4B-Pretrained-100k-seed0",
   "created_at": "2026-11-11T18:04:44.000Z",
-  "updated_at": "2026-11-11T18:06:42.000Z",
+  "updated_at": "2026-12-12T08:29:44.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "robotics",
@@ -14,6 +14,7 @@
   "tags": [
     "safetensors",
     "robotics",
+    "actiondit",
     "rep4act",
     "pretraining",
     "region:us"
@@ -36,8 +37,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "snupilab/ActionDiT-Symmetric-MMDiT-4B-Pretrained-100k-seed0",
+  "renamed_at": "2026-12-12T13:36:46.305Z",
   "benchmarks": [],
   "sources": []
 }

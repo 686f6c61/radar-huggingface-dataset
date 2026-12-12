@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AI Models | Civitai",
-      "url": "https://civitai.com/models",
-      "snippet": "Browse thousands of free Stable Diffusion & Flux models, LoRAs, checkpoints, and embeddings. The largest collection of AI image generation resources."
-    },
-    {
-      "title": "moonshotai/Moonlight-16B-A3B · Hugging Face",
-      "url": "https://huggingface.co/moonshotai/Moonlight-16B-A3B",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "GitHub - 2dust/v2rayN: A GUI client for Windows, Linux and macOS ...",
-      "url": "https://github.com/2dust/v2rayN",
-      "snippet": "A GUI client for Windows, Linux and macOS, support Xray and sing-box and others - 2dust/v2rayN"
-    },
-    {
-      "title": "moonshotai/Moonlight-16B-A3B-Instruct · Hugging Face",
-      "url": "https://huggingface.co/moonshotai/Moonlight-16B-A3B-Instruct",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Starry Arch Lampshade V2 by Papy Jim | Download free STL model ...",
-      "url": "https://www.printables.com/model/1692355-starry-arch-lampshade-v2",
-      "snippet": "Starry Arch bedside lampshade version 2 for E14 socket, made of diffusing white PETG."
-    }
-  ]
+  "sources": []
 }

@@ -2,78 +2,95 @@
 
 ## Resumen
 
-Oversample bat-call denoiser v1 es una red neuronal convolucional de muy pequeño tamaño (264 KB, 64.513 pesos) diseñada específicamente para reducir el ruido en grabaciones ultrasónicas de llamadas de ecolocación de murciélagos. Lo desarrolla pengowray y se distribuye en formato ONNX (opset 17) como parte del flujo de trabajo de la aplicación Oversample, que lo descarga automáticamente al pulsar "Make Denoised Copy" en su menú de ruido.
+Oversample bat-denoise v1 es una red neuronal convolucional de muy pequeno tamano (64.513 pesos, 264 KB en ONNX) disenada para reducir el ruido en grabaciones ultrasonicas de llamadas de ecolocalizacion de murcielagos. Lo desarrolla pengowray como componente del flujo de trabajo de la aplicacion Oversample (app.oversample.com), donde se descarga automaticamente al pulsar "Make Denoised Copy" en el menu de ruido. No es un modelo de lenguaje: es un estimador de ganancia espectral que opera sobre la STFT de la senal de audio.
 
-El modelo no es un LLM ni un modelo generativo de texto: es un denoiser de audio de dominio muy específico que opera sobre el espectrograma STFT. Dada una señal de audio, estima una ganancia por cada bin de una STFT de 512 puntos (hop 128, ventana Hann periódica) y la aplica para atenuar el ruido de fondo preservando las llamadas de murciélago. La entrada y la salida tienen forma (1, 1, 257, frames) en float32.
+La relevancia de este modelo es practica y acotada: resuelve el problema de la relacion senal-ruido en bioacustica de alta frecuencia, donde las llamadas de murcielago (250-500 kHz en los datos de entrenamiento) suelen quedar enterradas bajo ruido de fondo de la grabacion. Su arquitectura es una CNN pequena que predice una ganancia por bin de frecuencia, con un suelo de 0,1 que limita la atenuacion maxima a 20 dB.
 
-Su relevancia es práctica para la bioacústica: permite limpiar grabaciones de campo de murciélagos (típicamente muestreadas entre 192 y 500 kHz) sin resamplear y conservando las llamadas débiles, que en el entrenamiento se ponderaron 8 veces más en la función de pérdida. Es una herramienta de nicho, no un modelo de propósito general.
+Importante: el autor marca explicitamente este modelo como **superseded** (sustituido). El modelo [oversample-denoise](https://huggingface.co/pengowray/oversample-denoise) lo reemplaza con la misma forma y tamano de red, entrenado con grabaciones de murcielagos y aves. Este repositorio se mantiene unicamente porque versiones antiguas de Oversample siguen descargando el fichero desde aqui.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red convolucional pequeña (CNN) sobre STFT; detalles de capas no disponibles |
+| Arquitectura | Red neuronal convolucional (CNN) pequena sobre STFT; salida de ganancia por bin |
 | Parametros totales | 64.513 pesos |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica; procesa bloques de 1.024 frames con 64 frames de contexto a cada lado |
-| Tipos de cuantizacion | no disponible (pesos en float32 dentro del ONNX) |
+| Tipos de cuantizacion | no disponible (fichero ONNX float32) |
 | Idiomas soportados | no aplica (modelo de audio) |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (opset 17), fichero `oversample-bat-denoise-v1.onnx` (264 KB) |
+| Formato de pesos | ONNX (opset 17), fichero `oversample-bat-denoise-v1.onnx` de 264 KB |
+| Entrada | tensor `feat`, forma (1, 1, 257, frames), float32 |
+| Salida | tensor `logit`, misma forma que la entrada |
+| Resolucion espectral | STFT de 512 puntos, hop 128, ventana Hann periodica |
+| Frecuencia de muestreo | sin remuestreo; opera a la tasa nativa del audio |
+| Fecha de creacion | 14 de noviembre de 2026 |
+| Ultima actualizacion | 16 de noviembre de 2026 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una red convolucional pequeña que opera sobre características espectrales. La entrada `feat` tiene forma (1, 1, 257, frames) y la salida `logit` la misma forma. Las características se construyen a partir de una STFT de 512 puntos con hop 128 y ventana Hann periódica: se calcula `log(|Z| + 0.1)` y se resta la mediana temporal de cada bin, procesando en bloques de 1.024 frames con 64 frames de contexto a cada lado. La ganancia aplicada es `max(2 * sigmoid(logit) - 1, 0.1)`, con un suelo de 0,1 que garantiza retener al menos el 10 % de la señal de entrada en todo momento (atenuación máxima de 20 dB).
+La red es una CNN convolucional que recibe una representacion logaritmica de magnitud de la STFT y devuelve un logit por bin tiempo-frecuencia, del que se deriva una ganancia multiplicativa. El preprocesado es especifico: primero se divide el audio por una escala de ruido calculada como la raiz cuadrada de la mediana de la potencia STFT sobre todos los frames y bins desde el bin 20, dividida por 11,536; despues se toma la STFT y se calculan las caracteristicas como `log(|Z| + 0,1)` menos la mediana temporal de cada bin, en bloques de 1.024 frames con 64 frames de contexto por lado. La ganancia final es `max(2 * sigmoid(logit) - 1, 0,1)`, se multiplica por la STFT, se invierte y se reescala por la escala de ruido. El suelo de 0,1 garantiza que se conserva el 10% de la entrada en todo momento, limitando la reduccion de ruido a 20 dB.
 
-El entrenamiento se realizó con grabaciones de murciélagos de xeno-canto muestreadas entre 250 y 500 kHz. La estrategia de aumento de datos consistió en pegar llamadas fuertes (atenuadas para que su propio ruido quedase muy por debajo del ruido añadido) en fragmentos sin llamadas de otras grabaciones, y entrenar la red para reconstruir las llamadas pegadas. En la función de pérdida, una estimación más silenciosa que la llamada limpia contaba 8 veces más, lo que favorece la conservación de llamadas débiles. No se documenta el uso de RLHF, DPO ni técnicas de decodificación especulativa, que no aplican a este tipo de modelo.
+El entrenamiento uso grabaciones de murcielagos de xeno-canto a 250-500 kHz. La estrategia de sintesis de datos consistio en pegar llamadas fuertes (atenuadas para que su propio ruido quedase muy por debajo del ruido anadido) sobre tramos sin llamadas de otras grabaciones, y entrenar la red para recuperar las llamadas pegadas. En la funcion de perdida, una estimacion mas silenciosa que la llamada limpia contaba ocho veces mas, lo que sesga el modelo a preservar llamadas debiles. No se documenta uso de RLHF, DPO ni tecnicas de decodificacion especulativa, lo cual es coherente con la naturaleza del modelo.
 
 ## Capacidades
 
-- Reducción de ruido en grabaciones ultrasónicas de ecolocación de murciélagos.
-- Procesamiento de audio a su frecuencia de muestreo nativa, sin resampling.
-- Estimación de ganancia por bin espectral sobre STFT de 512 puntos (hop 128, ventana Hann periódica).
-- Funciona con audio muestreado al menos a 192 kHz (verificado a 192, 256, 384 y 500 kHz).
-- Preservación de llamadas débiles gracias a la ponderación 8x en la pérdida.
-- Conservación de sonidos intermitentes como insectos (no los elimina, en su mayoría).
-- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio generativo ni capacidades multilingües.
+- Reduccion de ruido en grabaciones ultrasonicas de llamadas de ecolocalizacion de murcielagos.
+- Estimacion de ganancia por bin tiempo-frecuencia sobre STFT de 512 puntos con hop 128.
+- Operacion a la frecuencia de muestreo nativa del audio, sin remuestreo.
+- Verificado visualmente a 192, 256, 384 y 500 kHz.
+- Preservacion de sonidos intermitentes (insectos y otros) en lugar de eliminarlos.
+- Conservacion preferente de llamadas debiles gracias al sesgo de la funcion de perdida.
+- Integracion directa en la aplicacion Oversample mediante el fichero ONNX.
+- No soporta tool calling, agentes, razonamiento multi-paso, texto, vision ni audio en sentido generativo.
 
 ## Casos de uso
 
-- Limpieza de grabaciones de campo de murciélagos: el modelo se integra en el flujo de Oversample y genera una copia denoised de la grabación original, útil para análisis acústico posterior sin alterar la tasa de muestreo.
-- Análisis de actividad de murciélagos en estudios de biodiversidad: al atenuar el ruido de fondo hasta 20 dB, facilita la detección y clasificación de llamadas en grabaciones nocturnas de larga duración.
-- Monitorización pasiva en parques eólicos o infraestructuras: permite procesar grabaciones ultrasónicas continuas para identificar presencia de murciélagos antes de análisis manual.
-- Preparación de datasets de bioacústica: sirve como paso de preprocesado para mejorar la relación señal-ruido antes de entrenar clasificadores de especies.
-- Investigación en ecolocación: al preservar llamadas débiles (ponderación 8x), es adecuado para estudiar llamadas de baja intensidad o de individuos lejanos.
-- Docencia y divulgación: su tamaño reducido (264 KB) y formato ONNX permiten ejecutarlo en entornos ligeros y demostrar técnicas de denoising espectral en grabaciones ultrasónicas.
+- Limpieza de archivos de bioacustica de murcielagos: aplicar el modelo sobre grabaciones de campo para reducir el ruido de fondo antes del analisis manual o automatico, aprovechando que opera a la tasa nativa sin remuestrear.
+- Preprocesado en pipelines de deteccion de especies: usar la salida denoised como entrada a clasificadores de llamadas de murcielago, ya que el suelo de ganancia de 0,1 evita artefactos extremos que romperian detectores posteriores.
+- Analisis de actividad de murcielagos en estudios de conservacion: mejorar la relacion senal-ruido de grabaciones nocturnas largas para facilitar el conteo de pasadas y la identificacion de especies.
+- Uso dentro de la aplicacion Oversample: el flujo "Make Denoised Copy" del menu de ruido descarga y ejecuta este fichero ONNX directamente, sin configuracion adicional por parte del usuario.
+- Investigacion sobre ruido en ultrasonidos: servir como referencia ligera (64.513 pesos) para comparar tecnicas de denoising espectral en el rango de 192-500 kHz.
+- Despliegue en entornos con recursos limitados: al ser un ONNX de 264 KB, puede ejecutarse en CPU o en dispositivos embebidos junto a la captura de audio, sin necesidad de GPU.
+- Preservacion de llamadas debiles en inventarios acusticos: el sesgo de la perdida hacia llamadas silenciosas lo hace adecuado para estudios donde las llamadas de baja amplitud son las que mas informacion aportan.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta una validacion cualitativa: comprobacion visual a 192, 256, 384 y 500 kHz, perdida de aproximadamente 2-3 dB en llamadas cercanas al nivel de ruido, y conservacion mayoritaria de sonidos intermitentes como insectos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: mínima; el modelo pesa 264 KB y los tensores de entrada son pequeños (257 x frames), por lo que cabe en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no se especifican; cualquier GPU con soporte ONNX Runtime es suficiente. No requiere A100 ni H100.
-- Cabe en GPU consumer: sí, en cualquier modelo (incluidas GTX/RTX de gama baja) y en CPU.
-- Opciones de despliegue: ONNX Runtime (formato nativo del modelo); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: practicamente nula; el modelo tiene 64.513 pesos en float32 (unos 258 KB) y cabe en cualquier GPU, e incluso en CPU.
+- GPU recomendadas: no requiere GPU; cualquier GPU moderna (RTX 4090, A100, H100) lo ejecuta con holgura, pero no aporta ventaja frente a CPU para este tamano.
+- Cabe en GPU de consumo: si, en cualquier GPU de consumo e incluso en dispositivos embebidos.
+- Opciones de despliegue: ONNX Runtime (formato nativo del fichero), integracion dentro de la aplicacion Oversample; no se documentan otros runners.
+- Latencia y throughput estimados: no disponibles; dependen del numero de frames de audio y del backend ONNX elegido.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de denoising de llamadas de murciélago con los que establecer una comparativa de parámetros, contexto, rendimiento o licencia.
+| Modelo | Parametros | Formato | Dominio | Licencia | Estado |
+|---|---|---|---|---|---|
+| oversample-bat-denoise (este) | 64.513 | ONNX | Murcielagos, 192-500 kHz | no disponible | Sustituido por oversample-denoise |
+| oversample-denoise | misma forma y tamano | ONNX | Murcielagos y aves | no disponible | Activo, reemplaza a este |
+| Otras alternativas de denoising bioacustico | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La unica comparacion documentada es con su sucesor directo, oversample-denoise, que mantiene la misma arquitectura y tamano pero amplia el entrenamiento a grabaciones de aves ademas de murcielagos. No se dispone de informacion sobre otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Verificado visualmente a 192, 256, 384 y 500 kHz; no probado por debajo de 192 kHz.
-- Las llamadas cercanas al nivel de ruido pierden aproximadamente 2 a 3 dB.
-- Insectos y otros sonidos intermitentes se conservan en su mayoría, no se eliminan.
-- El suelo de ganancia de 0,1 limita la atenuación máxima a 20 dB.
-- Licencia no disponible: no se puede confirmar el uso comercial sin consultar al autor.
-- No hay información sobre sesgos, alucinaciones (no aplica a este tipo de modelo) ni restricciones adicionales de producción.
-- El modelo está pensado para el flujo de Oversample; su uso fuera de ese contexto requiere implementar el preprocesado STFT y la normalización descritos en la model card.
+- Modelo sustituido: el autor indica explicitamente que oversample-denoise lo reemplaza; no deberia elegirse para nuevos desarrollos.
+- No probado por debajo de 192 kHz; su comportamiento fuera del rango 192-500 kHz es desconocido.
+- Las llamadas cercanas al nivel de ruido pierden aproximadamente 2-3 dB, lo que puede afectar a la deteccion de senales muy debiles.
+- Insectos y otros sonidos intermitentes se conservan en su mayoria en lugar de eliminarse; no es un eliminador selectivo de ruido no-murcielago.
+- La reduccion de ruido esta acotada a 20 dB por el suelo de ganancia de 0,1, lo que limita su eficacia en grabaciones con ruido extremo.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; conviene contactar con el autor antes de integrarlo en productos.
+- Entrenado con grabaciones de xeno-canto a 250-500 kHz; puede generalizar mal a otras especies, regiones o condiciones de grabacion no representadas.
+- No es un modelo de lenguaje ni un modelo generativo de audio: no admite prompts, tool calling ni razonamiento; cualquier expectativa en ese sentido es erronea.
+- Riesgo de alucinacion no aplica en el sentido textual, pero la red puede reconstruir estructura espectral inexistente en pasajes dominados por ruido.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/pengowray/oversample-bat-denoise
-- Aplicación Oversample: https://app.oversample.com
-- xeno-canto (fuente de datos de entrenamiento): no se proporciona enlace directo en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/pengowray/oversample-bat-denoise
+- Modelo sucesor: https://huggingface.co/pengowray/oversample-denoise
+- Aplicacion Oversample: https://app.oversample.com
+- Fuente de grabaciones de entrenamiento: https://xeno-canto.org

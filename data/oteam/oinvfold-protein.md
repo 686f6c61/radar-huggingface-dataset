@@ -2,52 +2,55 @@
 
 ## Resumen
 
-OInvFold es un conjunto de modelos de grafos geométricos disenados para la predicción de identidades en biología estructural, concretamente para *inverse folding* de polímeros (proteínas, ADN y ARN) y para la asignación provisional de elementos atómicos en ligandos a partir de coordenadas fijas. El modelo lo desarrollan los autores de ODesign (The Institute for AI Molecular Design) y esta ficha concreta corresponde a la variante de proteínas, publicada en Hugging Face por el equipo OFoldX como implementación no oficial bajo la librería `ofoldx`.
+OInvFold es un conjunto de modelos preentrenados para el diseno inverso de polimeros (inverse folding) y la asignacion provisional de elementos atomicos en ligandos a partir de coordenadas fijas. Lo desarrolla el equipo Valhalla (Odin Zhang et al.) y se distribuye como parte del proyecto OFoldX, con implementacion en la libreria `ofoldx`. La variante descrita aqui, `oteam/oinvfold-protein`, predice la secuencia de identidad de una proteina dada su estructura tridimensional de backbone.
 
-El problema que resuelve es el inverso al plegamiento: dado un esqueleto tridimensional fijo, predecir la secuencia de aminoácidos que lo genera. Esto es útil en diseno computacional de proteínas, donde se parte de una estructura deseada y se necesita una secuencia viable. La variante de proteínas emplea un modelo de grafos con paso de mensajes geométrico, 12 bloques de encoder, tamaño oculto de 128 y 4 cabezas de atención, con un total de 8.374 millones de parámetros (8.390.209 según los pesos en safetensors).
+El modelo resuelve el problema inverso al plegamiento: en lugar de predecir estructura a partir de secuencia, recupera la secuencia que es compatible con una geometria molecular concreta. Esto resulta util en diseno de proteinas de novo, optimizacion de estabilidad y rediseno de motivos funcionales. Se apoya en modelos de grafos geometricos con paso de mensajes, con un tamano muy contenido: 8,39 millones de parametros totales, 128 de dimension oculta, 12 bloques de encoder y 4 cabezas de atencion.
 
-Es relevante ahora porque forma parte del ecosistema ODesign, presentado como un *world model* para diseno de interacciones biomoleculares, y porque la implementación OFoldX expone operaciones diferenciables de `encode` y `forward` que permiten integrar el modelo en pipelines de diseno y evaluación. La licencia AGPL-3.0 y el aviso explícito del equipo OFoldX sobre discrepancias en la preparación de features son factores críticos a considerar antes de usarlo en producción.
+La relevancia actual radica en su caracter ligero y su integracion en un ecosistema mas amplio (ODesign) que cubre proteinas, DNA, RNA y ligandos, lo que permite pipelines de diseno biomolecular completos con un coste computacional minimo. La licencia AGPL-3.0 condiciona su uso en productos derivados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de grafos geométricos con paso de mensajes (12 bloques de encoder, hidden size 128, 4 cabezas de atención, 32 átomos virtuales) |
-| Parametros totales | 8.390.209 (aproximadamente 8,39 M) |
+| Arquitectura | Modelo de grafo geometrico con paso de mensajes (geometric message passing), encoder de 12 bloques |
+| Parametros totales | 8.390.209 (8,374 M) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo sobre estructura, no sobre secuencia de texto) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje; opera sobre estructuras moleculares) |
+| Longitud de contexto | No disponible (opera sobre estructuras moleculares, no sobre secuencias de texto) |
+| Tipos de cuantizacion | No disponible (pesos safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | No aplica (modelo biologico, no linguistico) |
 | Licencia | AGPL-3.0 |
 | Formato de pesos | safetensors |
+| Dimension oculta | 128 |
+| Cabezas de atencion | 4 |
+| Atomos virtuales | 32 |
+| Clases de salida | 25 (variante polimero) |
+| Libreria | ofoldx |
 
 ## Arquitectura y entrenamiento
 
-OInvFold emplea un modelo de grafos geométricos con paso de mensajes sobre las coordenadas atómicas. Cada bloque del encoder aplica corrupción de grafo durante el entrenamiento, lo que actúa como regularización y obliga al modelo a reconstruir información estructural a partir de vecindarios parciales. La variante de polímeros produce 25 clases de salida (los tipos de residuo) y decodifica secuencias moleculares mediante búsqueda greedy o beam search, devolviendo candidatos con sus log-probabilidades totales y medias.
+OInvFold emplea un modelo de grafo geometrico con paso de mensajes sobre las coordenadas atomicas de la estructura de entrada. La variante de polimero comparte configuracion con la de ligando (128 de dimension oculta, 12 bloques de encoder, 4 cabezas de atencion, 32 atomos virtuales), diferenciandose en el numero de clases de salida: 25 para polimeros frente a 37 para ligandos. La decodificacion de polimeros es autorregresiva condicionada por la geometria, mientras que la de ligandos es una prediccion paralela de tipos atomicos.
 
-El entrenamiento se realizó como parte del proyecto ODesign; los detalles de composición del dataset, número de tokens o estructuras y el proceso de curado de datos no se especifican en la model card y remiten al paper de ODesign. La librería OFoldX expone operaciones diferenciables de `encode` y `forward`, así como `OInvFoldLoss` para verosimilitud negativa enmascarada de polímeros, pero la orquestación completa del entrenamiento y la construcción del dataset quedan a cargo de la aplicación. No se documenta RLHF, DPO ni decodificación especulativa.
-
-Un caveat técnico relevante: OFoldX usa nodos globales virtuales basados en centroides con rotaciones y traslaciones relativas reales, mientras que la preparación de polímeros publicada suministra features globales constantes de identidad/cero. Esto altera las predicciones del checkpoint y exige una evaluación separada de la calidad de inferencia.
+En cuanto a los datos, la model card indica que el paper de ODesign describe estructuras experimentales del PDB y estructuras predichas usadas en el marco ODesign, pero no especifica por separado los conjuntos de datos empleados para entrenar OInvFold. Tampoco se reporta un calendario de entrenamiento independiente ni detalles sobre RLHF/DPO (no procede en este dominio). La innovacion tecnica destacable es el uso de decodificacion con beam search (hasta 4 beams en el ejemplo de uso) que devuelve candidatos ordenados con sus log-probabilidades totales y medias, lo que facilita el filtrado y la seleccion de disenos.
 
 ## Capacidades
 
-- Predicción de secuencia de proteínas (*inverse folding*) a partir de un esqueleto tridimensional fijo en formato CIF.
-- Decodificación greedy (un candidato) y beam search (varios candidatos ordenados por rango) con log-probabilidades.
-- Modelos separados para ADN y ARN (variantes `oinvfold-dna` y `oinvfold-rna`) con la misma arquitectura de polímero.
-- Asignación provisional de elementos atómicos en ligandos (variante `oinvfold-ligand`, 37 clases de salida, 6,429 M de parámetros).
-- Operaciones diferenciables de `encode` y `forward` para integración en pipelines de entrenamiento o evaluación.
-- Ejecución por etapas con `prepare`, `forward` y `postprocess` en la pipeline de OFoldX.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
+- Diseno inverso de proteinas: predice la secuencia de aminoacidos compatible con un backbone estructural dado.
+- Decodificacion codiciosa y con beam search, devolviendo candidatos ordenados por log-probabilidad.
+- Diseno inverso de acidos nucleicos (variantes DNA y RNA del mismo conjunto).
+- Asignacion provisional de elementos atomicos en ligandos a partir de coordenadas fijas.
+- Manejo de atomos con identificadores definidos por el usuario (`slot_ids`) para estructuras sin grafo molecular canonico.
+- Salida con probabilidades por posicion, util para analisis de incertidumbre.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades linguisticas: es un modelo biologico especializado.
 
 ## Casos de uso
 
-- Diseno computacional de proteínas *de novo*: partiendo de una estructura backbone deseada, el modelo genera secuencias candidatas que pueden filtrarse por log-probabilidad y validarse posteriormente con predictores de plegamiento.
-- Rediseno de secuencias manteniendo el esqueleto: útil para aumentar estabilidad o solubilidad de una proteína sin alterar su arquitectura tridimensional.
-- Generación de librerías de variantes: el beam search con `num_beams` configurable permite producir múltiples candidatos ordenados por probabilidad para cribados experimentales.
-- Integración en pipelines de diseno con evaluación diferenciable: las operaciones `encode`/`forward` y `OInvFoldLoss` permiten usar el modelo dentro de bucles de optimización o *fine-tuning* supervisado.
-- Diseno de ácidos nucleicos (variantes ADN/ARN): generación de secuencias compatibles con estructuras tridimensionales fijas para aplicaciones en biología sintética.
-- Asignación provisional de elementos en ligandos: a partir de coordenadas atómicas conocidas, obtener una hipótesis inicial de identidad elemental que después debe completarse con topología de enlaces y cargas formales.
-- Prototipado e investigación en *inverse folding*: al ser una implementación no oficial con código abierto, sirve como base para reproducir y extender los experimentos de ODesign.
+- Diseno de proteinas de novo: dado un backbone generado por un modelo de difusion estructural, OInvFold recupera secuencias candidatas compatibles, sirviendo como paso intermedio en pipelines de diseno computacional.
+- Rediseno de motivos funcionales: sustituir la secuencia de un sitio activo manteniendo la geometria del esqueleto para explorar variantes con actividad alterada.
+- Optimizacion de estabilidad: generar multiples secuencias para una misma estructura y seleccionar las de mayor log-probabilidad como indicio de compatibilidad estructural.
+- Diseno de acidos nucleicos: con las variantes DNA y RNA, disenar secuencias compatibles con estructuras de doble helice o motivos de RNA en contextos de terapeutica o nanotecnologia.
+- Anotacion provisional de ligandos: asignar elementos atomicos a coordenadas de ligandos sin topologia resuelta, como paso previo a la determinacion de enlaces y cargas formales.
+- Filtrado en cribado virtual: usar las probabilidades por posicion para descartar disenos con baja compatibilidad antes de simulaciones de dinamica molecular costosas.
+- Investigacion en plegamiento inverso: banco de pruebas ligero (8,4 M de parametros) para experimentar con decodificacion autorregresiva y beam search en grafos moleculares.
 
 ## Benchmarks y rendimiento
 
@@ -55,42 +58,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 8,39 M de parámetros en precisión nativa, el modelo es muy ligero (del orden de decenas de MB de pesos), pero el consumo real depende del tamaño de la estructura de entrada y del grafo construido.
-- GPU recomendadas: no se especifican. Dado el tamano, cualquier GPU moderna debería poder ejecutarlo; no se documenta soporte específico para A100, H100 o RTX 4090.
-- Cabe en GPU de consumo: muy probablemente sí, por el reducido número de parámetros, aunque no hay confirmación oficial ni cifras de memoria pico.
-- Opciones de despliegue: la librería `ofoldx` (instalable con `pip install ofoldx`) es la vía documentada. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB para los pesos en precision nativa (8,4 M de parametros en safetensors); el consumo real dependera del tamano de la estructura de entrada y del numero de beams.
+- GPU recomendadas: cualquier GPU moderna es suficiente; no se requiere A100 ni H100. Una RTX 4090 o incluso una GPU integrada puede ejecutar el modelo.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer e incluso en CPU.
+- Opciones de despliegue: la libreria `ofoldx` (pip install ofoldx) con su pipeline `design`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo se espera baja latencia, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OInvFold (protein) | 8,39 M | No aplica | Inverse folding de proteínas | AGPL-3.0 | Hugging Face (implementación no oficial OFoldX) |
-| OInvFold (ligand) | 6,43 M | No aplica | Asignación de elementos en ligandos | AGPL-3.0 | Hugging Face (implementación no oficial OFoldX) |
-| OInvFold (DNA/RNA) | No disponible | No aplica | Inverse folding de ácidos nucleicos | AGPL-3.0 | Hugging Face (implementación no oficial OFoldX) |
+| OInvFold (protein) | 8,4 M | No aplica | Inverse folding de proteinas | AGPL-3.0 | Hugging Face (oteam) |
+| ProteinMPNN | No disponible en la informacion | No aplica | Inverse folding de proteinas | MIT (segun conocimiento general, no verificado aqui) | Codigo abierto |
+| ESM-IF1 | No disponible en la informacion | No aplica | Inverse folding de proteinas | No disponible en la informacion | Codigo abierto |
+| LigandMPNN | No disponible en la informacion | No aplica | Inverse folding con ligandos | No disponible en la informacion | Codigo abierto |
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos de la misma categoría en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa con otras herramientas de *inverse folding*.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada; la comparativa se limita a la categoria de tarea y a la disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Implementación no oficial: la model card la escribe el equipo OFoldX, no los autores originales de OInvFold, y la calidad de inferencia requiere evaluación independiente.
-- Discrepancia en features globales: OFoldX usa nodos virtuales con rotaciones/traslaciones reales, mientras que la preparación publicada usa features constantes; esto cambia las predicciones del checkpoint.
-- La salida de ligandos es provisional: no resuelve topología de enlaces, cargas formales ni identidad canónica de componentes químicos.
-- Sin datos de benchmarks publicados: no hay evidencia cuantitativa de rendimiento en la información disponible.
-- Licencia AGPL-3.0: impone obligaciones de copyleft fuerte; el uso comercial en servicios en red requiere liberar el código modificado, lo que puede ser incompatible con productos propietarios.
-- Sesgos y alucinación: no documentados; al ser un modelo estructural, el riesgo principal es generar secuencias no plegables o no funcionales, no "alucinación" en sentido lingüístico.
-- Limitaciones de idioma y contexto: no aplica, pero tampoco hay soporte para tareas de texto.
-- Detalles de entrenamiento y datos no disponibles en la model card; dependen del paper de ODesign.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema y validación comunitaria muy limitados.
+- La salida de la variante de ligando es provisional: no resuelve topologia de enlaces, cargas formales ni identidad de componente canonico.
+- La model card no detalla los datasets de entrenamiento especificos de OInvFold, lo que dificulta evaluar sesgos de composicion estructural.
+- Riesgo de alucinacion estructural: secuencias de alta log-probabilidad no garantizan plegamiento ni funcion in vivo; requieren validacion experimental o con predictores de estructura.
+- Licencia AGPL-3.0: el uso en productos o servicios en red puede obligar a liberar el codigo derivado; revisar implicaciones antes de uso comercial.
+- Dependencia de la libreria `ofoldx` y de su ecosistema; no hay soporte documentado para formatos estandar de inferencia como GGUF u ONNX.
+- El modelo esta especializado en biologia molecular; no procesa texto ni lenguaje natural.
+- Descargas muy bajas (15) y ausencia de likes: ecosistema joven, con poca validacion comunitaria independiente.
+- No se documentan limites de tamano de estructura de entrada ni comportamiento con estructuras de muy alta resolucion o con atomos faltantes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/oteam/oinvfold-protein
-- Variante ADN: https://huggingface.co/oteam/oinvfold-dna
-- Variante ARN: https://huggingface.co/oteam/oinvfold-rna
+- Variante DNA: https://huggingface.co/oteam/oinvfold-dna
+- Variante RNA: https://huggingface.co/oteam/oinvfold-rna
 - Variante ligando: https://huggingface.co/oteam/oinvfold-ligand
-- Paper ODesign: https://arxiv.org/abs/2510.22304
-- Repositorio oficial ODesign: https://github.com/The-Institute-for-AI-Molecular-Design/ODesign
-- Código OFoldX del modelo: https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/oinvfold
-- Guía de pipelines OFoldX: https://github.com/OTeam-AI4S/OFoldX/blob/main/ofoldx/pipelines/README.md
-- Documentación de la librería: https://ofoldx.valtech.ai/
+- Paper (arXiv): https://arxiv.org/abs/2510.22304
+- Codigo del modelo en OFoldX: https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/oinvfold
+- Repositorio original ODesign: https://github.com/The-Institute-for-AI-Molecular-Design/ODesign
+- Documentacion de la libreria ofoldx: https://ofoldx.valtech.ai/
+- Issues de OFoldX: https://github.com/OTeam-AI4S/OFoldX/issues
+- Licencia: https://github.com/OTeam-AI4S/OFoldX/blob/main/license.md

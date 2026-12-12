@@ -2,90 +2,93 @@
 
 ## Resumen
 
-TraceWeave es un modelo de difusión en PyTorch de 16,8 millones de parámetros que genera trayectorias de ratón en 2D entre un punto de inicio y un punto final dados. No es un modelo de lenguaje: es un generador de coordenadas `N × 2` orientado a la síntesis de movimiento de puntero, desarrollado por el usuario Manfufu como reproducción independiente del método DMTG (Liu, Cui, Ge y Zhan, 2024), descrito en el paper arXiv:2410.18233. Los pesos son entrenados de novo por el autor del repositorio y no proceden del checkpoint original de los autores del paper.
+TraceWeave es un modelo de difusión de 16,8 millones de parámetros implementado en PyTorch que genera trayectorias de ratón en 2D entre un punto de inicio y un punto final dados. Lo desarrolla Manfufu como una reproducción independiente del método DMTG (DMTG: A Human-Like Mouse Trajectory Generation Bot Based on Entropy-Controlled Diffusion Networks, arXiv:2410.18233), cuyos autores originales son Jiahua Liu, Zeyuan Cui, Wenhan Ge y Pengxiang Zhan. No se trata del checkpoint de los autores del paper, sino de pesos entrenados de nuevo a partir de una reconstrucción de la arquitectura y la receta de entrenamiento.
 
-El modelo resuelve un problema concreto: producir trayectorias de ratón con apariencia humana, controlando el número de puntos (32–256), la semilla aleatoria y la complejidad geométrica de la ruta mediante un ratio entre longitud de polilínea y distancia recta entre extremos. Esto resulta relevante para investigación en interacción persona-ordenador, generación de datos sintéticos de comportamiento y evaluación de sistemas anti-bot que dependen de la dinámica del puntero.
+El modelo resuelve un problema muy concreto: sintetizar movimientos de ratón con geometría plausible, controlando el número de puntos (32-256), la complejidad geométrica de la ruta (ratio 1-64) y la semilla aleatoria. La salida es un array de coordenadas de tamaño N x 2, con los extremos impuestos exactamente mediante proyección. Esto lo hace útil para pruebas de interfaz, generación de datos sintéticos de interacción y estudios de biometría conductual.
 
-La arquitectura es un U-Net residual 1D con atención lineal en cada nivel y self-attention en el cuello de botella, condicionado por el paso de difusión y por un embedding de complejidad geométrica de 128 bins. El repositorio es pequeño (0,1 GB), se ejecuta en CPU y CUDA, y no es compatible con `transformers.AutoModel` ni con los pipelines genéricos de Hugging Face.
+Es relevante ahora porque la generación realista de trayectorias de ratón tiene aplicaciones directas en detección de bots, aumento de datos para modelos de comportamiento y simulación de usuarios en entornos de test. La arquitectura es una U-Net residual 1D con muestreo DDIM, y el checkpoint seleccionado corresponde a la actualización 119.954 del entrenamiento. El modelo no predice marcas de tiempo, clics ni estados de teclado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | U-Net residual 1D con atención lineal por nivel y self-attention en el cuello de botella; difusión con schedule coseno y predicción de epsilon |
-| Parametros totales | 16.799.170 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica; entrada condicionada por inicio, fin, número de puntos (32–256), ratio de complejidad (1–64) y semilla |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (metadatos del modelo); la salida son coordenadas, no texto |
+| Arquitectura | U-Net residual 1D con difusión (DDIM para muestreo) |
+| Parámetros totales | 16.799.170 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; genera secuencias de 32-256 puntos) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | en (inglés, en documentación y metadatos) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (librería pytorch) |
+| Formato de pesos | safetensors, PyTorch |
 
 ## Arquitectura y entrenamiento
 
-El backbone es un U-Net residual 1D con niveles de 64, 128, 256 y 512 canales y dos bloques residuales por nivel. La atención es lineal en cada nivel y self-attention en el cuello de botella. El condicionamiento combina el paso de difusión con un embedding de complejidad geométrica de 128 bins. El proceso de difusión usa schedule coseno, predicción de epsilon y 1.000 pasos de entrenamiento; el sampler por defecto es DDIM determinista de 50 pasos con proyección de extremos.
+El backbone es una U-Net residual 1D con 16.799.170 parámetros y niveles de canal 64, 128, 256 y 512, con dos bloques residuales por nivel. El modelo se entrena como un modelo de difusión y se muestrea con DDIM, condicionado por los puntos de inicio y fin, el número de puntos y el ratio de complejidad geométrica solicitado. La complejidad se define como la longitud total de la polilínea dividida por la distancia en línea recta entre extremos.
 
-Las coordenadas se centran en el punto medio entre inicio y fin y se dividen por un sexto de la distancia entre extremos, sin rotación. Las máscaras de longitud distinguen puntos válidos de padding. El entrenamiento se realizó el 7 de diciembre de 2026 en una NVIDIA A100 de 40 GB en Modal, con AdamW, learning rate inicial 0,0002, batch de 256, BF16 y EMA. Duró 9.082,86 segundos y 119.954 actualizaciones, seleccionando los mejores pesos EMA por validación y deteniéndose por criterio de meseta. El sampler conserva la primera ruta del proceso inverso dentro de una tolerancia absoluta de ratio de 0,02; en caso contrario devuelve la más cercana encontrada, por lo que el ratio solicitado no está garantizado.
+Los pesos son una reproducción independiente y no el checkpoint de los autores del paper original. La receta exacta de entrenamiento y el checkpoint de referencia no estaban disponibles en los materiales usados para esta reproducción, por lo que las decisiones de implementación están documentadas por el autor. El checkpoint publicado corresponde al estado EMA en la actualización 119.954. El repositorio incluye una evaluación independiente sobre 2.000 muestras y una comparación cualitativa sobre 64 muestras retenidas.
 
 ## Capacidades
 
-- Generación de trayectorias de ratón 2D entre un inicio y un fin dados, con salida en array `N × 2` de coma flotante.
-- Control del número de puntos generados en el rango 32–256.
-- Control de complejidad geométrica mediante un ratio de 1 a 64 (longitud de polilínea dividida por distancia recta entre extremos).
-- Reproducibilidad acotada al entorno software/dispositivo mediante semilla; una misma semilla no garantiza coordenadas idénticas entre CPU y CUDA.
-- Proyección exacta de los extremos de inicio y fin en la trayectoria generada.
-- Ejecución en CPU y en CUDA automáticamente si está disponible.
-- Salida acompañada de metadatos JSON con ratio solicitado, ratio real, error y detalles de muestreo.
-- No predice timestamps, estados de clic, tecleo, scroll, pausas ni jitter de reposo.
-- No incluye encoder de capturas o vídeo ni funciona como política de streaming.
+- Generación de trayectorias de ratón 2D entre un punto de inicio y un punto final, con los extremos impuestos exactamente por proyección.
+- Control del número de puntos generados en el rango 32-256.
+- Control de la complejidad geométrica de la ruta mediante un ratio de 1-64 (longitud de polilínea dividida por distancia en línea recta).
+- Control de la semilla aleatoria para reproducibilidad acotada al entorno software/dispositivo.
+- Salida en orden de índice de evento como array N x 2 de coordenadas en coma flotante.
+- Metadatos de salida con ratio solicitado, ratio real alcanzado, error y detalles de muestreo.
+- Ejecución en CPU y uso automático de CUDA cuando está disponible.
+- No predice marcas de tiempo, estados de clic, tecleo, scroll, pausas ni jitter de reposo.
+- No incluye codificador de capturas ni de vídeo; no es una política de streaming.
+- No soporta puntos de inicio y fin idénticos (la normalización depende de la distancia entre extremos).
 
 ## Casos de uso
 
-- Generación de datos sintéticos de interacción: producir trayectorias de puntero con apariencia humana para entrenar o aumentar datasets de modelos que clasifican comportamiento de usuario, controlando la complejidad de la ruta para cubrir distintos perfiles de movimiento.
-- Evaluación de sistemas anti-bot: generar movimientos de ratón realistas para probar la robustez de detectores basados en dinámica del puntero, ajustando el ratio de complejidad para simular distintos niveles de naturalidad.
-- Investigación en interacción persona-ordenador: estudiar cómo varía la percepción de humanidad de una trayectoria en función de su longitud relativa, usando el ratio como variable experimental controlada.
-- Pruebas de interfaz y automatización: rellenar movimientos de puntero en pruebas end-to-end de aplicaciones de escritorio o web donde se requiere una ruta entre dos elementos con un número de muestras fijo.
-- Docencia y reproducción científica: servir como implementación de referencia del método DMTG para cursos o trabajos que necesiten ejecutar el pipeline completo en una sola GPU o en CPU.
-- Prototipado de animaciones de cursor: generar rutas con complejidad variable para previsualizar animaciones de puntero en demos o vídeos, teniendo en cuenta que el timing debe asignarse externamente.
-- Análisis de sensibilidad del sampler: comparar trayectorias con distintas semillas y ratios para estudiar la variabilidad del DDIM de 50 pasos con proyección de extremos.
+- Generación de datos sintéticos de interacción: el modelo produce trayectorias con geometría plausible entre dos puntos, útil para aumentar datasets de comportamiento de usuario en estudios de detección de bots o análisis de biometría conductual.
+- Pruebas de interfaz y QA: se pueden generar movimientos de ratón realistas para automatizar pruebas end-to-end de aplicaciones web o de escritorio que reaccionan a la trayectoria del puntero, controlando el número de puntos y la complejidad de la ruta.
+- Simulación de usuarios en entornos de test: con el control de ratio (1-64) se pueden generar rutas casi rectas o muy indirectas para cubrir distintos escenarios de navegación en pruebas de usabilidad sintéticas.
+- Generación de movimientos cortos: el ejemplo del repositorio con extremos a tres píxeles de distancia demuestra que el modelo genera trayectorias de pocos píxeles, útil para probar interacciones de precisión (arrastrar y soltar, selección fina).
+- Reproducción e investigación en difusión: al ser una U-Net 1D de 16,8 M de parámetros con DDIM, sirve como banco de pruebas ligero para experimentos de difusión condicionada por extremos y por atributos geométricos.
+- Evaluación de modelos de detección de bots: las trayectorias generadas pueden usarse como clase positiva en el entrenamiento y validación de clasificadores que distinguen movimiento humano de sintético, comparando con las 2.000 muestras de la evaluación independiente.
+- Integración en pipelines de automatización: la API de Python (`TrajectoryGenerator.from_pretrained`) y la CLI (`generate.py`) permiten incorporar la generación de trayectorias a scripts de automatización que necesiten movimientos con parámetros controlados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El model-index de la model card declara una entrada `TraceWeave` con la lista de resultados vacía.
+No se han publicado resultados de benchmarks en la información disponible. El model-index del autor declara una entrada para TraceWeave con la lista de resultados vacía. El repositorio incluye una evaluación independiente sobre 2.000 muestras y métricas de una instantánea visual de 64 muestras (`evaluation/visual_sample_metrics.json`), pero no se proporcionan cifras agregadas en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja por el tamaño del modelo (16,8 M de parámetros, repo de 0,1 GB); no se especifica una cifra exacta en la información disponible.
-- GPU recomendadas: cualquier GPU con soporte CUDA es suficiente; el entrenamiento se realizó en una A100 de 40 GB, pero la inferencia no requiere esa clase de hardware.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU de consumo moderna con CUDA; también funciona en CPU.
-- Opciones de despliegue: script `generate.py` incluido y clase `TrajectoryGenerator` del módulo `inference`; no es compatible con vLLM, llama.cpp, Ollama ni TGI, ni con `transformers.AutoModel`.
-- Latencia y throughput estimados: no disponibles; el sampler por defecto ejecuta 50 pasos DDIM y el autor indica que se puede ajustar `torch.set_num_threads` para rendimiento en CPU.
+- VRAM estimada para inferencia: muy baja; con 16,8 M de parámetros en precisión completa el modelo ocupa aproximadamente 67 MB, por lo que cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con CUDA, incluidas RTX 3060, RTX 4090, A100 o H100; el modelo también funciona en CPU.
+- Cabe en GPU consumer: sí, en todas las GPU consumer actuales e incluso en sistemas integrados.
+- Opciones de despliegue: PyTorch nativo mediante el paquete de inferencia incluido (`inference.TrajectoryGenerator`) o la CLI `generate.py`; no es compatible con `transformers.AutoModel` ni con los pipelines genéricos de texto/imagen de Hugging Face. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible. El repositorio menciona que funciona en CPU y usa CUDA automáticamente, y sugiere `torch.set_num_threads(4)` como ajuste opcional de rendimiento en CPU, pero no publica cifras de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / condicionamiento | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / salida | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TraceWeave | 16,8 M | Inicio, fin, 32–256 puntos, ratio 1–64, semilla | Trayectorias de ratón 2D | no disponible | Hugging Face (Manfufu/TraceWeave) |
-| DMTG (checkpoint original de los autores) | no disponible | Método original descrito en arXiv:2410.18233 | Trayectorias de ratón 2D | no disponible | No disponible en los materiales usados para esta reproducción |
+| TraceWeave | 16,8 M | Secuencias de 32-256 puntos 2D | Generación de trayectorias de ratón | no disponible | Hugging Face (Manfufu/TraceWeave) |
+| DMTG (método original, arXiv:2410.18233) | no disponible | no disponible | Generación de trayectorias de ratón | no disponible | Paper; checkpoint original no disponible en los materiales de esta reproducción |
 | Alternativas de generación de trayectorias | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos suficientes para comparar parámetros, contexto ni rendimiento con alternativas de la misma categoría. El método original DMTG es la referencia directa, pero su checkpoint y receta exacta no estaban disponibles para esta reproducción.
 
 ## Limitaciones y advertencias
 
-- Son pesos de reproducción independiente, no el checkpoint de los autores del paper; la receta exacta de entrenamiento original no estaba disponible.
-- No predice timestamps, estados de clic, tecleo, scroll, pausas ni jitter de reposo; cualquier timing debe asignarse externamente.
-- No admite extremos idénticos, porque la normalización depende de la distancia entre extremos.
-- Las coordenadas no se recortan a un rectángulo de pantalla.
-- El ratio de complejidad solicitado es aproximado y no está garantizado; los metadatos informan del ratio real y del error.
-- La reproducibilidad de la semilla está acotada al entorno software/dispositivo; CPU y CUDA pueden producir coordenadas distintas con la misma semilla.
-- No es un modelo de lenguaje ni admite texto, visión o audio; los pipelines genéricos de Hugging Face no lo cargan.
-- La licencia no está declarada, por lo que el uso comercial queda sin autorización explícita.
-- Riesgo de sesgos: no hay información sobre la composición del dataset de entrenamiento ni sobre posibles sesgos en los patrones de movimiento aprendidos.
-- Riesgo de alucinación: no aplica en el sentido habitual, pero el modelo puede generar trayectorias poco plausibles fuera de los rangos de ratio y número de puntos vistos en entrenamiento.
+- No es el checkpoint de los autores del paper original: son pesos entrenados de nuevo a partir de una reconstrucción, por lo que los resultados pueden diferir del método publicado.
+- No predice marcas de tiempo, estados de clic, tecleo, scroll, pausas ni jitter de reposo; solo genera coordenadas en orden de índice de evento.
+- No incluye codificador de capturas ni de vídeo, y no es una política de streaming; el condicionamiento por vídeo se menciona como extensión futura, no presente en estos pesos.
+- No soporta puntos de inicio y fin idénticos, porque la normalización depende de la distancia entre extremos.
+- Las coordenadas no se recortan a un rectángulo de pantalla, por lo que pueden salir fuera de los límites de una pantalla concreta.
+- El ajuste de complejidad es aproximado: el ratio solicitado no se cumple exactamente y los metadatos reportan el ratio real alcanzado junto con el error.
+- La reproducibilidad está acotada al entorno software/dispositivo: una misma semilla en CPU y en CUDA no garantiza coordenadas idénticas.
+- La licencia no está disponible, lo que impide confirmar si el uso comercial está permitido; conviene contactar con el autor antes de usarlo en producción.
+- Riesgo de sesgo: al entrenarse sobre trayectorias humanas, puede reproducir patrones de movimiento de la población de entrenamiento y no generalizar a estilos de interacción atípicos.
+- No se han publicado cifras agregadas de benchmarks en la información disponible, por lo que la evaluación cuantitativa queda pendiente de las métricas del repositorio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Manfufu/TraceWeave
-- Paper (abstract y PDF): https://arxiv.org/abs/2410.18233
-- Versión HTML usada para la reproducción: https://arxiv.org/html/2410.18233v1
-- DOI: https://doi.org/10.48550/arXiv.2410.18233
+- Modelo en Hugging Face: https://huggingface.co/Manfufu/TraceWeave
+- Paper original (abstract y PDF): https://arxiv.org/abs/2410.18233
+- Versión HTML del paper usada para la reproducción: https://arxiv.org/html/2410.18233v1
+- DOI del paper: https://doi.org/10.48550/arXiv.2410.18233
 - Perfil del autor: https://huggingface.co/Manfufu

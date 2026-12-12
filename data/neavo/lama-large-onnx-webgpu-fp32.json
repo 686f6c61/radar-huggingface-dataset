@@ -43,11 +43,5 @@
   "renamed_to": "neavo/LaMa-Large-ONNX-FP32",
   "renamed_at": "2026-11-18T09:05:58.969Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Bild-Prompts kostenlos · Portraits, Logos & Kunst",
-      "url": "https://prompta.ch/bild-prompts",
-      "snippet": "Am besten mit: ONNX Runtime (WebGPU), Browser. Verwende ONNX Runtime mit dem LaMa (Large Mask Inpainting) Modell für browser-seitiges Inpainting. Lade ein ..."
-    }
-  ]
+  "sources": []
 }

@@ -2,111 +2,94 @@
 
 ## Resumen
 
-qwen3-1.7b-banking77-intent es un ajuste fino (fine-tuning) del modelo Qwen3-1.7B publicado por el usuario nikhilwalia23 en Hugging Face. El entrenamiento se realizó con Unsloth y la librería TRL sobre el checkpoint cuantizado a 4 bits unsloth/qwen3-1.7b-unsloth-bnb-4bit, según indica la propia model card, que además afirma que el entrenamiento fue "2 veces más rápido" gracias a Unsloth. El identificador del modelo sugiere un ajuste orientado a la clasificación de intenciones del dataset Banking77 (77 intenciones del dominio bancario), aunque la model card no lo confirma explícitamente.
+`nikhilwalia23/qwen3-1.7b-banking77-intent` es un ajuste fino mediante QLoRA del modelo Qwen3-1.7B, especializado en clasificación de intenciones sobre consultas de clientes de banca minorista. Lo desarrolla nikhilwalia23 como proyecto de portafolio y aprendizaje, y resuelve un problema concreto: mapear texto libre de un cliente (por ejemplo, "mi tarjeta no ha llegado") a una de 77 intenciones predefinidas del conjunto de datos banking77, lo que permite enrutar tickets o recuperar respuestas FAQ de forma automática.
 
-El modelo hereda la arquitectura de la familia Qwen3: un transformer decoder-only denso de aproximadamente 1.700 millones de parámetros, con licencia Apache 2.0 y orientado a generación de texto. No es un modelo de mezcla de expertos (MoE), por lo que no tiene parámetros activos diferenciados. Su relevancia práctica es limitada por el momento: el repositorio registra 0 descargas y 0 "likes", y la model card no aporta información sobre dataset de entrenamiento, hiperparámetros, métricas de evaluación ni longitud de contexto.
+El modelo parte de `unsloth/qwen3-1.7b-unsloth-bnb-4bit`, una versión cuantizada a 4 bits del Qwen3-1.7B, y se entrena con Unsloth y el `SFTTrainer` de TRL sobre una GPU T4 gratuita de Google Colab. La tarea se plantea como generación instruccional: la consulta del usuario es el mensaje de usuario y la cadena de intención correcta es la respuesta del asistente. No se le proporciona al modelo la lista de las 77 intenciones válidas en el prompt, sino que aprende el espacio de etiquetas a partir de los ejemplos.
 
-Se trata, por tanto, de un artefacto experimental o de un ejercicio de ajuste fino, más útil como punto de partida reproducible que como modelo listo para producción. Cualquier evaluación seria debería empezar por verificar la integridad de los pesos (el repositorio ocupa solo 0,1 GB, un tamaño llamativamente pequeño para un modelo de 1,7 B parámetros) y por reproducir el pipeline de entrenamiento con un conjunto de validación propio.
+Es relevante como ejemplo reproducible de pipeline de ajuste fino de bajo coste para una tarea de clasificación de nicho, con una precisión reportada del 90 % sobre una muestra de 300 ejemplos del conjunto de test. No obstante, el autor lo declara explícitamente como no validado para producción, entrenado sobre un subconjunto de 4.000 ejemplos y limitado al inglés y al dominio bancario minorista.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (heredada del modelo base Qwen3-1.7B); no documentada en la model card |
-| Parámetros totales | 1.700 millones (1,7 B) nominales, según el nombre del modelo y su modelo base; no confirmado en la model card |
-| Parámetros activos | No aplica: no es un modelo MoE |
-| Longitud de contexto | No disponible en la model card. El modelo base Qwen3-1.7B documenta 32.768 tokens nativos, ampliables a 131.072 con YaRN configurado por el usuario |
-| Tipos de cuantización | El modelo base utilizado para el ajuste está cuantizado a 4 bits (unsloth-bnb-4bit). No se documentan cuantizaciones publicadas del modelo final |
-| Idiomas soportados | en (inglés), según la model card |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
-| Modelo base | unsloth/qwen3-1.7b-unsloth-bnb-4bit |
-| Autor | nikhilwalia23 |
-| Tamaño del repositorio | 0,1 GB |
-| Descargas / likes | 0 / 0 |
-| Fecha de creación en Hugging Face | 2026-09-20T19:11:30Z |
-| Última actualización en Hugging Face | 2026-09-20T19:11:53Z (32 segundos después de la creación) |
+| Arquitectura | Transformer decoder-only (Qwen3) con adaptadores LoRA sobre base cuantizada a 4 bits |
+| Parametros totales | 1.700 millones (modelo base Qwen3-1.7B); el adaptador LoRA es de rango 16 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1.024 tokens (longitud de secuencia usada en entrenamiento); contexto nativo del base no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Base en 4 bits (bitsandbytes, vía Unsloth); adaptador LoRA en precisión de entrenamiento |
+| Idiomas soportados | Ingles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador LoRA; requiere cargar el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3-1.7B: un transformer decoder-only denso de la familia Qwen3, que en su variante de 1,7 B emplea atención con caché KV y está pensado para generación de texto autoregresiva. El autor no describe en la model card ningún cambio estructural sobre el modelo base, por lo que se asume que el ajuste es un fine-tuning estándar (muy probablemente SFT con LoRA o QLoRA, dado el uso de Unsloth sobre un checkpoint de 4 bits; esto es una inferencia a partir de las herramientas citadas, no un dato confirmado en la documentación). También se etiqueta el modelo con "trl", la librería de Transformers Reinforcement Learning, aunque la model card no especifica si hubo una fase de RLHF, DPO u otro método de alineación posterior al SFT.
+El modelo es un ajuste fino por QLoRA sobre Qwen3-1.7B, un transformer decoder-only. La base se carga cuantizada a 4 bits con bitsandbytes y sobre ella se entrenan adaptadores LoRA con r=16, alpha=16, dropout=0 y módulos objetivo q/k/v/o_proj y gate/up/down_proj. El entrenamiento se realiza con Unsloth y el `SFTTrainer` de TRL, con una sola época, batch size efectivo de 16 (8 con acumulación de gradiente ×2), learning rate de 2e-4 con schedule lineal, optimizador adamw_8bit y longitud de secuencia de 1.024 tokens, todo sobre una única NVIDIA T4.
 
-No hay información publicada sobre el número de tokens de entrenamiento, la composición del dataset, la proporción de ejemplos por clase, la tasa de aprendizaje, el número de épocas ni la estrategia de enmascarado de la pérdida. Tampoco se documenta ninguna técnica de innovación propia (decodificación especulativa, atención lineal, destilación, etc.). El único elemento técnico destacado es el uso de Unsloth para acelerar el entrenamiento sobre un modelo base cuantizado a 4 bits, lo que reduce los requisitos de VRAM del proceso de ajuste pero introduce una pérdida de precisión que no se cuantifica en la documentación.
+Los datos provienen de banking77 (13.083 consultas reales de servicio al cliente de una plataforma bancaria online, etiquetadas en 77 intenciones). Se usa un subconjunto de 4.000 ejemplos del split de entrenamiento de 9.993 filas y se evalúa sobre una muestra de 300 ejemplos del split de test de 3.076 filas. Cada ejemplo se formatea con `tokenizer.apply_chat_template`, con la consulta como mensaje de usuario y la intención correcta como respuesta del asistente. No se documenta uso de RLHF ni DPO, ni innovaciones técnicas adicionales más allá del pipeline QLoRA con Unsloth.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés, heredada del modelo base Qwen3-1.7B.
-- Clasificación de intenciones del dominio bancario (77 clases de Banking77), inferida a partir del identificador del modelo; no verificada ni evaluada en la model card.
-- Instrucciones y formato de chat: no documentado específicamente para este ajuste; el modelo base Qwen3 admite plantilla de chat con tokens especiales.
-- Razonamiento multi-paso y modo "thinking": el modelo base Qwen3 incorpora modo de razonamiento explícito, pero no se confirma que se conserve ni se entrene en este ajuste.
-- Tool calling / function calling: el modelo base Qwen3 lo soporta, pero no hay ninguna evidencia documentada de que este ajuste lo mantenga.
-- Capacidades de agente: no disponibles.
-- Capacidades multilingües: la model card declara únicamente inglés. El modelo base Qwen3 es multilingüe, pero no se garantiza su preservación tras el ajuste.
-- Capacidades especiales (visión, audio, multimodalidad): no disponibles; el modelo es exclusivamente de texto.
-- Ventana de contexto efectiva del ajuste: no disponible.
+- Clasificación de consultas bancarias en 77 intenciones finas (por ejemplo, `card_arrival`, `transfer_not_received_by_recipient`, `declined_transfer`).
+- Generación de la etiqueta de intención como texto, en formato de respuesta de asistente.
+- Comprensión de texto libre en inglés dentro del dominio de banca minorista.
+- No soporta tool calling ni function calling de forma documentada.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingüe: solo inglés.
+- No se documenta modo thinking, visión ni audio, aunque el modelo base Qwen3 pueda tener capacidades adicionales.
 
 ## Casos de uso
 
-- Clasificación de intenciones bancarias: el modelo se usaría para mapear una consulta de cliente (por ejemplo, "no reconozco un cargo en mi tarjeta") a una de las 77 intenciones de Banking77, generando la etiqueta directamente como texto. Es el escenario para el que el nombre del modelo apunta, y su tamaño de 1,7 B permite inferencia barata en CPU o GPU modesta.
-- Enrutamiento de tickets en atención al cliente: integrado como primer paso de un pipeline, traduce el texto libre del ticket a una categoría que decide a qué cola o equipo se envía, reduciendo el tiempo de primera respuesta. Su latencia baja por tamaño permite ejecutarlo en línea sobre cada mensaje entrante.
-- Etiquetado asistido de datos no anotados: al ser un modelo generativo ajustado, puede usarse para preetiquetar grandes volúmenes de transcripciones de chats bancarios y reservar la revisión humana para los casos de baja confianza, reduciendo el coste de anotación.
-- Detección de urgencia y escalado: clasificar intenciones asociadas a fraude, cargos duplicados o bloqueo de tarjeta permite disparar reglas de escalado inmediato a un agente humano, sin depender de coincidencias de palabras clave.
-- Enrutamiento previo a un modelo mayor: usar este modelo de 1,7 B como clasificador rápido que decide si una consulta requiere un modelo de mayor capacidad, reduciendo el coste por consulta en arquitecturas de cascada.
-- Prototipado local y experimentación: gracias a su tamaño, puede ejecutarse en portátiles con GPU de 6-8 GB o incluso en CPU, lo que lo hace adecuado para prototipos de investigación y pruebas de concepto antes de invertir en infraestructura.
-- Punto de partida para ajustes específicos de dominio: reentrenado con Unsloth sobre un catálogo propio de intenciones (seguros, telecomunicaciones, comercio electrónico), sirve como base para clasificadores verticales con pocos datos.
-- Revisión de calidad de conversaciones: ejecutado en lote sobre históricos de chats, permite agrupar y auditar motivos de contacto recurrentes para informes de producto.
+- Enrutamiento automático de tickets de soporte: el modelo clasifica la consulta entrante en una de las 77 intenciones y el sistema la dirige al equipo o cola correspondiente, reduciendo la clasificación manual.
+- Recuperación de FAQ basada en intención: la etiqueta predicha se usa como clave para seleccionar la respuesta o artículo de ayuda adecuado en un sistema de autoservicio.
+- Etiquetado previo de grandes volúmenes de consultas históricas: permite pre-anotar conversaciones para revisión humana o para construir datasets de entrenamiento adicionales.
+- Priorización de incidencias: intenciones como `declined_transfer` o `transfer_not_received_by_recipient` pueden activar flujos de atención prioritaria.
+- Prototipado rápido en fintech: al requerir solo una T4 y un adaptador de bajo rango, sirve para validar un clasificador de intenciones antes de invertir en un modelo mayor.
+- Filtrado y análisis de voz del cliente: agregar las intenciones detectadas para obtener métricas de motivos de contacto y detectar tendencias.
+- Demostración educativa de pipelines QLoRA: ejemplo reproducible de ajuste fino de extremo a extremo con Unsloth y TRL sobre hardware gratuito.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye exactitud, F1, precisión, recall ni ninguna otra métrica de evaluación sobre Banking77 o cualquier otro conjunto. Tampoco se comparan resultados con el modelo base ni con clasificadores de referencia.
+Evaluación reportada por el autor sobre una muestra de 300 ejemplos del split de test de banking77, con coincidencia exacta contra la cadena de intención correcta:
+
+| Modelo | Precisión |
+|---|---|
+| Modelo base (zero-shot) | 0 % |
+| Este modelo ajustado | 90 % |
+
+El propio autor advierte que parte de la diferencia se debe a que el modelo base no conoce el formato exacto de las cadenas de intención, además de la precisión en la tarea, y que banking77 contiene intenciones casi duplicadas (por ejemplo, varias categorías relacionadas con tarjetas) que limitan la precisión alcanzable a esta escala. No se han publicado otros resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-Las cifras siguientes son estimaciones aritméticas a partir de un modelo denso de 1,7 B parámetros; no proceden de mediciones publicadas para este repositorio concreto.
-
-- Pesos en fp16/bf16: aproximadamente 3,4 GB de VRAM solo para pesos; con caché KV y contexto moderado, entre 4 y 6 GB según longitud de secuencia y tamaño de lote.
-- Pesos en cuantización de 8 bits: aproximadamente 1,8-2,0 GB.
-- Pesos en cuantización de 4 bits: aproximadamente 1,0-1,2 GB, lo que deja margen para contexto largo en GPUs de gama media.
-- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090) para fp16; GPUs de 4-6 GB (GTX 1650, RTX 3050) solo con cuantización de 4 bits y contextos cortos.
-- Cabe en GPU de consumo: sí, en toda la gama media y alta reciente; también es viable en CPU con llama.cpp si se convierte a GGUF.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (etiqueta del repositorio), vLLM y TGI para servicio HTTP; Ollama o llama.cpp requieren convertir previamente a GGUF, formato que el autor no publica.
-- Aceleradores empresariales: A100, H100 o L40S son sobredimensionados para este tamaño, pero permiten lotes muy grandes y alto throughput.
-- Latencia y throughput: no disponibles. No hay mediciones publicadas de tokens por segundo ni de tiempo de respuesta por petición.
-- Nota de verificación: el repositorio ocupa 0,1 GB, muy por debajo de los ~3,4 GB esperables para pesos fp16 de 1,7 B. Conviene comprobar la integridad y el formato real de los ficheros antes de planificar el despliegue.
+- VRAM estimada para inferencia: en torno a 2-3 GB con la base en 4 bits y el adaptador LoRA, más el overhead del runtime (estimación orientativa, no confirmada en la información disponible).
+- GPU recomendadas: una NVIDIA T4 es suficiente para entrenamiento e inferencia; también cabe en RTX 3060, RTX 4060, RTX 4090 y GPUs de datacenter como A100 o H100.
+- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 4-6 GB de VRAM.
+- Opciones de despliegue: la model card usa Unsloth con `FastLanguageModel`; al ser un adaptador LoRA sobre un transformer estándar, es desplegable con transformers, vLLM o TGI, aunque no se documenta una receta específica para ellos.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| nikhilwalia23/qwen3-1.7b-banking77-intent | 1,7 B (nominal) | No disponible | Apache 2.0 | Hugging Face, 0 descargas | Ajuste de dominio bancario sin métricas publicadas |
-| Qwen3-1.7B (modelo base) | 1,7 B | 32.768 tokens nativos; 131.072 con YaRN (documentación pública) | Apache 2.0 | Hugging Face y múltiples proveedores | Base generalista multilingüe, sin ajuste de dominio |
-| Qwen2.5-1.5B-Instruct | 1,54 B | 32.768 tokens (documentación pública) | Apache 2.0 | Hugging Face, ampliamente desplegado | Generación instruida con soporte de tool calling documentado |
-| SmolLM2-1.7B-Instruct | 1,7 B | 8.192 tokens (documentación pública) | Apache 2.0 | Hugging Face | Alternativa orientada a despliegue en dispositivo |
-| Llama-3.2-1B-Instruct | 1,24 B | 128.000 tokens (documentación pública) | Licencia comunitaria Llama 3.2 | Hugging Face | Contexto muy largo, con restricciones de licencia |
+| Este modelo (Qwen3-1.7B + LoRA banking77) | 1.700 M | 1.024 tokens (entrenamiento) | Clasificación de 77 intenciones bancarias | Apache 2.0 | Hugging Face |
+| Modelo base Qwen3-1.7B (zero-shot) | 1.700 M | Contexto nativo del base, no disponible | Generación general; 0 % en la tarea sin ajuste | Apache 2.0 | Hugging Face |
+| Clasificadores específicos de banking77 (por ejemplo, basados en BERT) | no disponible | no disponible | Clasificación de intenciones | variable | no disponible |
 
-Los valores de contexto y parámetros de los modelos comparados proceden de su documentación pública y deben verificarse en la model card correspondiente antes de tomar decisiones. No hay datos de rendimiento comparativo para el modelo analizado.
+No se dispone de datos de benchmarks comparativos con alternativas en la información proporcionada; la única comparación publicada es con el modelo base zero-shot.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de validación: 0 descargas y 0 "likes" en el momento de redactar esta ficha; no hay evidencia de que el modelo haya sido evaluado por terceros.
-- Model card mínima: no se documentan dataset, hiperparámetros, número de épocas, estrategia de entrenamiento ni métricas. Es imposible reproducir el ajuste con la información disponible.
-- Sesgo de dominio y de idioma: el ajuste está declarado solo en inglés y, si el objetivo es Banking77, está fuertemente sesgado hacia el vocabulario y los productos bancarios estadounidenses y europeos representados en ese corpus.
-- Riesgo de alucinación: es un modelo generativo, no un clasificador con cabeza softmax. Puede producir etiquetas inventadas, texto adicional o respuestas plausibles pero incorrectas; en producción conviene restringir la decodificación a un vocabulario cerrado de etiquetas y validar la salida.
-- Riesgo de sobreajuste: un ajuste sobre 77 clases con un modelo de 1,7 B puede memorizar patrones del conjunto de entrenamiento y degradar su comportamiento en consultas fuera de distribución.
-- Pérdida de capacidades del modelo base: el ajuste sobre un checkpoint cuantizado a 4 bits puede haber degradado la generación general, el multilingüismo y el soporte de tool calling del Qwen3-1.7B original. No hay evaluación que lo confirme o desmienta.
-- Ambigüedad del tamaño del repositorio: 0,1 GB es inconsistente con pesos completos de un modelo de 1,7 B en fp16. Verificar si se trata de un adaptador LoRA, de pesos cuantizados o de una subida incompleta.
-- Fechas anómalas: la creación y la última actualización del repositorio figuran en 2026 y con 32 segundos de diferencia, lo que sugiere metadatos poco fiables o un repositorio generado de forma automática.
-- Licencia: Apache 2.0 permite uso comercial y modificación, pero el usuario debe cumplir también las condiciones del modelo base y de las herramientas empleadas (Unsloth, TRL). No se han localizado avisos adicionales del autor.
-- Falta de formatos alternativos: no se publican GGUF, AWQ, GPTQ ni otras cuantizaciones listas para producción, lo que obliga a convertirlas por cuenta propia.
-- Contexto no documentado: se desconoce la ventana efectiva tras el ajuste; asumir 32.768 tokens por herencia del modelo base no está respaldado por el autor.
+- Entrenado sobre un subconjunto de 4.000 ejemplos (de 9.993) y una sola época, lo que limita la precisión alcanzable; el autor indica que mejoraría con el conjunto completo y más épocas.
+- Solo inglés y solo dominio de banca minorista; fuera de ese ámbito los resultados no son fiables.
+- Es un adaptador LoRA: requiere cargar el modelo base `unsloth/qwen3-1.7b-unsloth-bnb-4bit` junto con él.
+- No evaluado frente a consultas adversarias ni fuera de distribución.
+- Riesgo de alucinación en la etiqueta generada: al ser un modelo generativo, puede producir cadenas de intención no válidas o mal formadas; conviene validar la salida contra la lista de 77 intenciones.
+- No validado para producción según el propio autor; es un proyecto de portafolio.
+- Posibles sesgos heredados del modelo base y del dataset banking77, no analizados en la model card.
+- Licencia Apache 2.0 permite uso comercial, pero la falta de validación en producción desaconseja su despliegue directo sin evaluación adicional.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nikhilwalia23/qwen3-1.7b-banking77-intent
-- Modelo base utilizado para el ajuste: https://huggingface.co/unsloth/qwen3-1.7b-unsloth-bnb-4bit
-- Repositorio de Unsloth: https://github.com/unslothai/unsloth
-- Librería TRL: https://github.com/huggingface/trl
-- Documentación y blog de la familia Qwen3: https://qwenlm.github.io/blog/qwen3/
-- Dataset Banking77 (referencia del dominio, no citado por el autor): https://huggingface.co/datasets/PolyAI/banking77
-
-Nota: la búsqueda web realizada no devolvió resultados relacionados con este modelo; los enlaces devueltos correspondían a documentación de seguridad de Windows y no guardan relación con la ficha.
+- Modelo base: https://huggingface.co/unsloth/qwen3-1.7b-unsloth-bnb-4bit
+- Dataset banking77: https://huggingface.co/datasets/mteb/banking77
+- Unsloth (repositorio): https://github.com/unslothai/unsloth

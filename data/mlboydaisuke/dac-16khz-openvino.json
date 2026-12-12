@@ -42,11 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "mlboydaisuke/DAC-16kHz-LiteRT · Hugging Face",
-      "url": "https://huggingface.co/mlboydaisuke/DAC-16kHz-LiteRT",
-      "snippet": "The decoder's ConvTranspose1d are rewritten to a GPU-clean zero-stuff form (the real DAC's odd stride-5 transposed conv fails converter legalization, and TRANSPOSE_CONV is rejected by Mali)."
-    }
-  ]
+  "sources": []
 }

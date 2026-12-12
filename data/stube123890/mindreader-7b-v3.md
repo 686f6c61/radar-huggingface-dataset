@@ -2,87 +2,105 @@
 
 ## Resumen
 
-MindReader-7B-v3 es un adaptador LoRA publicado por el usuario stube123890 sobre el modelo base Qwen/Qwen2.5-Coder-7B-Instruct. No se trata de un modelo de proposito general, sino de una herramienta especializada en interpretabilidad mecanica: actua como un "descompilador" que, a partir de los metadatos de arquitectura de un circuito neuronal y de su firma de activacion conductual (incluyendo estadisticas de patrones de atencion), genera una funcion Python ejecutable `circuit_logic(tokens: list[str]) -> dict` que reproduce el algoritmo del circuito analizado.
+MindReader-7B-v3 es un adaptador LoRA de interpretabilidad mecanística construido sobre Qwen/Qwen2.5-Coder-7B-Instruct. Lo desarrolla el usuario stube123890 y su funcion es actuar como "descompilador" de circuitos neuronales: recibe metadatos de arquitectura de un circuito y su firma de comportamiento, y genera codigo PyTorch ejecutable que reconstruye el computo del circuito. El modelo esta pensado para investigadores que trabajan en interpretabilidad mecanística con herramientas como TransformerLens.
 
-El modelo se entrena mediante QLoRA en 4 bits NF4 con rango 16 y alpha 32 sobre 2.171 ejemplos en formato ChatML del dataset MindReader, durante 3 epocas y 408 pasos, alcanzando una perdida final de 0,0301 partiendo de 1,34. El entrenamiento se realizo en aproximadamente 5 horas sobre 2 GPU T4.
+Tecnicamente es un fine-tune QLoRA (cuantizacion 4-bit NF4) con adaptadores LoRA de rango 16, alpha 32 y dropout 0.05 aplicados a todas las capas lineales, entrenado sobre aproximadamente 8.000 ejemplos de descompilacion de circuitos. El mejor checkpoint por perdida de validacion fue la epoca 2 (eval loss 0.0037), deteniendose el entrenamiento por sobreajuste.
 
-Su relevancia reside en el nicho: automatiza la traduccion de hallazgos de interpretabilidad (circuitos, cabezas de atencion, patrones de activacion detectados con TransformerLens) a codigo Python verificable, lo que facilita la reproducibilidad y el analisis de mecanismos internos en modelos de lenguaje. La licencia es MIT y el repositorio ocupa 6,9 GB, incluyendo todos los checkpoints intermedios.
+El modelo es relevante por su nicho muy especifico: automatizar la traduccion de circuitos neuronales a codigo ejecutable, una tarea que normalmente requiere analisis manual. Su adopcion es todavia muy limitada (41 descargas, 0 likes) y su validacion externa es parcial: la replicacion en Kaggle sobre circuitos ciegos muestra resultados solidos en ejecucion y fidelidad, pero la evaluacion ARC independiente sigue en curso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-Coder-7B-Instruct) con adaptador LoRA (PEFT) |
-| Parametros totales | 7B en el modelo base; adaptador LoRA r=16 sobre todos los modulos de proyeccion |
+| Arquitectura | Transformer decoder-only (base Qwen2.5-Coder-7B-Instruct) con adaptador LoRA |
+| Parametros totales | 7B (modelo base); el adaptador LoRA anade un numero no especificado de parametros |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen2.5-Coder-7B-Instruct, no confirmada) |
-| Tipos de cuantizacion | Entrenamiento en 4-bit NF4 (QLoRA); el adaptador se distribuye en safetensors sin cuantizar |
-| Idiomas soportados | no disponible (el modelo base soporta multiples idiomas, pero no se declara en la model card) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-Coder-7B-Instruct) |
+| Tipos de cuantizacion | Entrenamiento en 4-bit NF4 (QLoRA); cuantizaciones de inferencia no disponibles |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (adaptador LoRA: `adapter_model.safetensors` + `adapter_config.json`) |
+| Formato de pesos | safetensors (adapter_model.safetensors) mas adapter_config.json; libreria PEFT |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA (r=16, alpha=32, dropout 0,05) aplicado sobre todas las proyecciones del transformer Qwen2.5-Coder-7B-Instruct, que se mantiene congelado y cuantizado en 4 bits NF4 durante el ajuste (QLoRA). El entrenamiento uso 2.171 ejemplos en formato ChatML del dataset MindReader, con perdida calculada solo sobre la completion, 3 epocas, learning rate 1e-4 con scheduler coseno y warmup del 5%. El proceso completo consto de 408 pasos y se ejecuto en aproximadamente 5 horas sobre 2 GPU T4, con una perdida final de 0,0301.
+El modelo es un adaptador LoRA sobre Qwen/Qwen2.5-Coder-7B-Instruct, un transformer decoder-only de 7.000 millones de parametros especializado en codigo. El fine-tune se realizo con QLoRA: el modelo base se cuantizo a 4-bit NF4 y se entrenaron adaptadores LoRA con rango 16, alpha 32, dropout 0.05 en todas las capas lineales. El conjunto de entrenamiento consta de aproximadamente 8.000 ejemplos de descompilacion de circuitos.
 
-La innovacion tecnica no esta en la arquitectura (que es la estandar de Qwen2.5) sino en la tarea: el modelo aprende a mapear descripciones estructuradas de circuitos neuronales, incluyendo estadisticas de patrones de atencion, a funciones Python ejecutables que replican el comportamiento del circuito. Se apoya en el ecosistema TransformerLens para la extraccion de las firmas de activacion que sirven como entrada.
+El entrenamiento se detuvo de forma temprana tras la epoca 2 por sobreajuste, seleccionandose ese checkpoint como mejor por perdida de validacion (0.0037). No se documentan detalles sobre la composicion exacta del dataset, el uso de RLHF/DPO ni innovaciones de decodificacion. El repositorio incluye todos los checkpoints intermedios (checkpoint-500 a checkpoint-2000) para reproducibilidad, ademas del adaptador final en `final/`.
 
 ## Capacidades
 
-- Generacion de codigo Python a partir de descripciones estructuradas de circuitos neuronales.
-- Produccion de funciones ejecutables con firma `circuit_logic(tokens: list[str]) -> dict`.
-- Interpretacion de metadatos de arquitectura de circuitos y estadisticas de patrones de atencion (`attention_pattern_stats`).
-- Tarea de "descompilacion" de mecanismos internos de modelos de lenguaje a logica de circuito reproducible.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no declaradas en la model card.
-- Modo thinking, vision o audio: no disponible.
+- Generacion de codigo PyTorch ejecutable a partir de metadatos de arquitectura de circuitos neuronales y firmas de comportamiento.
+- Descompilacion de circuitos: reconstruccion del computo de un circuito en codigo ejecutable.
+- Soporte de razonamiento multi-paso orientado a la generacion de codigo estructurado (variantes pass1 y MCTS reportadas en la evaluacion).
+- Capacidades de generacion de codigo heredadas del modelo base Qwen2.5-Coder-7B-Instruct (no validadas especificamente para este adaptador en la informacion disponible).
+- Integracion con el ecosistema de interpretabilidad mecanistica (TransformerLens).
+- Soporte de tool calling / function calling: no documentado en la informacion disponible.
+- Capacidades multilingues: no documentadas; los idiomas soportados figuran como no disponibles.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Reproducibilidad de hallazgos de interpretabilidad: dado un circuito identificado con TransformerLens, el modelo genera una funcion Python que reproduce su algoritmo, permitiendo a otros investigadores verificar el hallazgo sin reejecutar el analisis completo.
-- Documentacion automatica de circuitos: en un pipeline de investigacion, se puede invocar el modelo para producir descripciones ejecutables de cada circuito detectado, integrandolas en un repositorio versionado.
-- Educacion y divulgacion: generar implementaciones legibles del comportamiento de cabezas de atencion o subcircuitos para explicar mecanismos internos en cursos o articulos.
-- Pruebas de hipotesis mecanicistas: comparar la funcion generada por el modelo con el comportamiento observado del circuito real para validar o refutar una hipotesis sobre su algoritmo.
-- Automatizacion de pipelines de interpretabilidad: integrar el adaptador en herramientas que extraigan firmas de activacion y automaticamente produzcan codigo de circuito para su analisis posterior.
-- Generacion de tests de circuito: usar la funcion `circuit_logic` como oraculo de referencia para construir baterias de pruebas sobre el comportamiento de subcircuitos en modelos grandes.
+- Investigacion en interpretabilidad mecanistica: dado un circuito identificado en un modelo, el adaptador genera codigo que reproduce su computo, acelerando el analisis manual de circuitos.
+- Reconstruccion automatizada de circuitos en pipelines de TransformerLens: integrable en flujos de trabajo que extraen metadatos de circuitos y necesitan codigo ejecutable para validarlos.
+- Validacion de hipotesis sobre circuitos: generar implementaciones candidatas y comprobar su fidelidad frente al comportamiento observado del circuito original.
+- Reproduccion de experimentos de interpretabilidad: el codigo generado sirve como artefacto reproducible en publicaciones y revisiones.
+- Benchmarking de metodos de descompilacion: usar el modelo como linea base (pass1) o con busqueda MCTS para comparar estrategias de reconstruccion.
+- Educacion y formacion: generar ejemplos didacticos de como se traduce un circuito neuronal a codigo PyTorch comprensible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que la evaluacion independiente esta en curso (ARC via True Performance Network) y que aun no se reclaman puntuaciones. El unico dato de rendimiento reportado es la perdida de entrenamiento final de 0,0301 (partiendo de 1,34) tras 408 pasos.
+Resultados de la replicacion independiente en Kaggle (GPU T4 x2, 40 circuitos ciegos, bateria meta-llama/Llama-3.2-1B):
+
+Suite A — original 15:
+
+| Arm | Exec % | Rule % | Fidelity % |
+|---|---:|---:|---:|
+| baseline | 100 | 100 | 100 |
+| ours_pass1 | 100 | 100 | 100 |
+| ours_mcts | 100 | 100 | 100 |
+
+Suite B — blind completa 40:
+
+| Arm | Exec % | Rule % | Fidelity % |
+|---|---:|---:|---:|
+| baseline | 98 | 95 | 98 |
+| ours_pass1 | 98 | 95 | 98 |
+| ours_mcts | 100 | 98 | 100 |
+
+Compresion MDL en circuitos compuestos: compresion media de nodos AST del 1,1 % sobre 3 circuitos. La evaluacion ARC independiente via True Performance Network sigue en curso y no se reclaman puntuaciones ARC.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base Qwen2.5-Coder-7B-Instruct en 4 bits ocupa aproximadamente 4-5 GB; en 8 bits, unos 8 GB; en fp16, unos 14-15 GB. El adaptador LoRA anade una cantidad marginal (r=16 sobre todas las proyecciones).
-- GPU recomendadas: T4 (16 GB) suficiente en 4 bits; RTX 4090 (24 GB) para fp16; A100/H100 para despliegues de mayor throughput.
-- Cabe en GPU de consumo: si, en RTX 3060 12 GB o superiores con cuantizacion 4-bit; en RTX 4090 en fp16.
-- Opciones de despliegue: PEFT + transformers (carga del adaptador sobre el base), vLLM con soporte LoRA, llama.cpp/Ollama si se fusiona y cuantiza el adaptador, TGI con adaptadores.
-- Latencia y throughput: no disponible en la informacion proporcionada. El entrenamiento se realizo en 2× T4 en unas 5 horas para 408 pasos.
+- VRAM estimada: el adaptador LoRA es pequeno, pero requiere cargar el modelo base Qwen2.5-Coder-7B-Instruct. En 4-bit (NF4) el modelo base ocupa aproximadamente 4-5 GB; en fp16, aproximadamente 14-15 GB. Estimaciones orientativas, no confirmadas en la informacion disponible.
+- GPU recomendadas: T4 (usada en la replicacion con dos unidades) para inferencia en 4-bit; A100 o H100 para mayor throughput y precision.
+- Cabe en GPU de consumo: si, en 4-bit cabe en tarjetas con 8 GB o mas (por ejemplo RTX 3060/4060 Ti 8 GB, RTX 4070/4080/4090); en fp16 requiere 16 GB o mas.
+- Opciones de despliegue: PEFT para cargar el adaptador sobre el modelo base; vLLM, llama.cpp, Ollama o TGI no estan documentados para este adaptador en la informacion disponible.
+- Latencia y throughput: no disponibles. La celda de benchmark en Kaggle tuvo un tiempo de ejecucion de 3435,885 s para el conjunto de pruebas.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen en la informacion proporcionada modelos comparables de la misma categoria (descompiladores de circuitos neuronales basados en LLM). Como referencia del modelo base:
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MindReader-7B-v3 | 7B (base) + LoRA | no disponible | Descompilacion de circuitos | MIT | Hugging Face |
+| Qwen2.5-Coder-7B-Instruct | 7B | no disponible | Generacion de codigo general | no disponible | Hugging Face |
+| Alternativas especificas de descompilacion de circuitos | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| MindReader-7B-v3 | 7B (base) + LoRA | no disponible | MIT | Hugging Face (adaptador) |
-| Qwen2.5-Coder-7B-Instruct | 7B | no disponible en esta ficha | Apache 2.0 (modelo base) | Hugging Face |
-| Alternativas de interpretabilidad mecanica | no disponible | no disponible | no disponible | no disponible |
+No se conocen en la informacion proporcionada otros modelos comparables de descompilacion de circuitos neuronales.
 
 ## Limitaciones y advertencias
 
-- Modelo de nicho: solo es util para la tarea de descompilacion de circuitos; no es un modelo de proposito general ni un asistente conversacional.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad fuera del conjunto de entrenamiento; la evaluacion independiente esta pendiente.
-- Riesgo de alucinacion: al generar codigo Python, puede producir funciones sintacticamente validas pero que no reproduzcan fielmente el circuito real; requiere validacion contra el comportamiento observado.
-- Dependencia del formato de entrada: espera metadatos de arquitectura y firmas de activacion en el formato del dataset MindReader; entradas fuera de distribucion pueden degradar la calidad.
-- Sesgos: no documentados en la model card; hereda los sesgos del modelo base Qwen2.5-Coder-7B-Instruct y del dataset de entrenamiento.
-- Limitaciones de contexto e idioma: no declaradas; la model card no especifica longitud de contexto efectiva ni idiomas soportados.
-- Licencia MIT: permite uso comercial, pero el modelo base Qwen2.5-Coder-7B-Instruct tiene su propia licencia (Apache 2.0) que debe respetarse al redistribuir.
-- Repositorio con todos los checkpoints (15-408): el tamano de 6,9 GB incluye estados intermedios; para produccion conviene usar solo `final/`.
+- Sobreajuste: el entrenamiento se detuvo en la epoca 2 por sobreajuste; el rendimiento en circuitos fuera de distribucion puede degradarse.
+- Validacion parcial: la evaluacion ARC independiente esta en curso y no hay puntuaciones ARC publicadas.
+- Compresion MDL limitada: solo un 1,1 % de compresion media de nodos AST, lo que sugiere margen de mejora en la calidad de la descompilacion.
+- Adopcion muy baja: 41 descargas y 0 likes, con escasa validacion por parte de la comunidad.
+- Idiomas no documentados: no hay informacion sobre capacidades multilingues.
+- Dependencia del modelo base: hereda los sesgos, alucinaciones y limitaciones de Qwen2.5-Coder-7B-Instruct.
+- Niche muy especifico: no es un modelo de proposito general; su uso fuera de la interpretabilidad mecanistica no esta validado.
+- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del modelo base subyacente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/stube123890/MindReader-7B-v3
 - Codigo y proyecto: https://github.com/stube123890-hue/MindReader
 - Dataset: https://huggingface.co/datasets/stube123890/MindReader-10k
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
+- Replicacion en Kaggle: https://www.kaggle.com/code/syedfardeen9876zz3/mindreader-v3-benchmark-copy-3

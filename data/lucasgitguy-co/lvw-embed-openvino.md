@@ -2,116 +2,114 @@
 
 ## Resumen
 
-LvW-Embed-OpenVINO es la conversión a formato OpenVINO IR del modelo de embeddings multimodales LvW-Embed, desarrollado por Lucasgitguy-co a partir de EmbeddingGemma 2 de Google. El modelo añade a EmbeddingGemma 2 un codificador visual reentrenado específicamente para leer el texto presente en imágenes (páginas escaneadas, capturas de pantalla, diapositivas o carteles), de modo que una búsqueda por las palabras contenidas en una imagen encuentra esa imagen con mayor frecuencia. Los pesos del codificador de texto y del codificador de audio son idénticos bit a bit a los del modelo base, por lo que un índice de texto existente de EmbeddingGemma 2 sigue siendo válido y los vectores de imagen caen en el mismo espacio de 768 dimensiones.
+LvW-Embed-OpenVINO es la conversión a formato OpenVINO IR del modelo de embeddings multimodales LvW-Embed, desarrollado por Lucasgitguy-co sobre la base de google/embeddinggemma-2. El modelo parte de EmbeddingGemma 2 y sustituye su codificador visual por uno reentrenado para leer el texto contenido en imágenes: páginas escaneadas, capturas de pantalla, diapositivas o carteles. El objetivo es que una búsqueda por las palabras de una página encuentre esa imagen con más frecuencia, manteniendo intactos los embeddings de texto y audio del modelo original.
 
-El modelo resuelve el problema de la recuperación visual de documentos (visual document retrieval) y el OCR semántico: en lugar de extraer texto mediante OCR y después indexarlo, el codificador visual genera directamente un vector que representa la imagen y su contenido textual. Esta versión OpenVINO está pensada para despliegue en CPU y hardware Intel, con pesos FP16 e INT8, y se distribuye bajo licencia Apache 2.0.
+La relevancia de esta variante concreta es el empaquetado para inferencia en CPU mediante OpenVINO. Incluye los grafos del codificador visual (`vision_encoder.xml`) y del modelo de texto que agrupa características de texto e imagen en un único embedding de 768 dimensiones (`model.xml`), con pesos FP16 e INT8. Al no tocar los pesos de texto ni de audio, un índice de texto existente de EmbeddingGemma 2 sigue siendo válido y los vectores de imagen caen en el mismo espacio de 768 dimensiones.
 
-Es relevante porque el autor documenta de forma transparente un fallo en su propia puerta de calidad previa al entrenamiento: aunque la búsqueda de texto en páginas completas y párrafos mejora notablemente, la ganancia media de OCR se queda justo por debajo del objetivo de +5 puntos y el rendimiento en ViDoRe DocVQA e InfoVQA empeora en el presupuesto de 560 tokens. Esta ficha recoge esos resultados tal cual, sin ocultarlos.
+El autor declara que la puerta de calidad fijada antes del entrenamiento no se superó: la búsqueda de texto en páginas completas mejoró notablemente con presupuesto de 560 tokens de imagen y los párrafos mejoraron en ambos presupuestos, pero la ganancia media en OCR quedó justo por debajo del objetivo de +5 y el rendimiento en ViDoRe document QA empeoró con 560 tokens. La licencia es Apache 2.0 y el repositorio ocupa 2,9 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (EmbeddingGemma 2) con codificador visual reentrenado; conversión a OpenVINO IR |
-| Parametros totales | no disponible (el repo pesa 2,1 GB; componentes: audio 559 MB FP16, modelo principal 517 MB FP16, vision 320 MB FP16) |
+| Arquitectura | Transformer multimodal de embeddings (EmbeddingGemma 2 con codificador visual reentrenado); grafos OpenVINO IR separados para vision y texto |
+| Parametros totales | no disponible (pesos: modelo de texto 517 MB en FP16, codificador visual 320 MB en FP16) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP16 (carpeta `openvino/`) e INT8 para texto y audio con vision en FP16 (carpeta `openvino-int8/`) |
-| Idiomas soportados | multilingüe (17 idiomas en los conjuntos de evaluación OCR) |
+| Longitud de contexto | no disponible; presupuestos de tokens visuales de 280, 560 y 1120 por imagen |
+| Tipos de cuantizacion | FP16 (directorio `openvino/`) e INT8 para el modelo de texto con vision en FP16 (directorio `openvino-int8/`) |
+| Idiomas soportados | multilingue (sin lista cerrada en la informacion disponible) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | OpenVINO IR (`.xml` + `.bin`); también disponible en safetensors, ONNX y GGUF en repos separados |
+| Formato de pesos | OpenVINO IR (`.xml` + `.bin`); tambien existen variantes safetensors, ONNX y GGUF del mismo modelo |
+| Dimension del embedding | 768 |
+| Libreria | openvino (preprocesado via sentence-transformers) |
+| Modelo base | google/embeddinggemma-2 |
+| Tamano del repositorio | 2,9 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de EmbeddingGemma 2 (Google), un modelo de embeddings con codificadores separados de texto, audio y visión que proyectan a un espacio común de 768 dimensiones. LvW-Embed sustituye únicamente el codificador visual por uno reentrenado mediante destilación de dos profesores: Granite Embedding 748M vision r2 de IBM (multivector, fuerte en documentos renderizados) para texto renderizado y páginas, y Mistral Multimodal Embed 1B para fotografías con texto incrustado. Los codificadores de texto y audio no se tocaron, lo que garantiza compatibilidad total con índices de texto preexistentes.
+El modelo conserva la arquitectura de EmbeddingGemma 2 (modelo de embeddings multimodal con proyeccion a un espacio comun de 768 dimensiones) y sustituye únicamente el codificador visual. Ese codificador se reentrenó con dos profesores: Granite Embedding 748M vision r2 de IBM, con representacion multi-vector y buen rendimiento en documentos, para texto renderizado y páginas, y Mistral Multimodal Embed 1B para fotografías con texto incrustado. Los pesos de texto y audio no se modificaron.
 
-El entrenamiento usó los conjuntos wikimedia/wikipedia, google/docci y lmms-lab-encoder/TextCaps. La evaluación OCR se hizo sobre 400 renders retenidos por conjunto, en 17 idiomas, con fuentes DejaVu y Liberation y artículos de Wikipedia no vistos en entrenamiento; la consulta es el título del artículo (30 % de los casos) o un fragmento de 5 a 10 palabras del texto mostrado (10 a 20 caracteres en chino, japonés y coreano). La conversión a OpenVINO se generó a partir de los grafos ONNX, y el codificador visual se validó contra el modelo safetensors con coseno por token de imagen ≥ 0,99 en presupuestos de 280 y 1120 tokens. No se aplicaron pesos INT8 al codificador visual porque la cuantización simétrica degradaba el coseno por token hasta 0,39.
+Los datos de entrenamiento citados en la model card incluyen wikimedia/wikipedia, google/docci y lmms-lab-encoder/TextCaps. Los conjuntos de evaluación OCR son 400 renders retenidos por conjunto, en 17 idiomas, generados con las fuentes DejaVu y Liberation y artículos de Wikipedia no usados en entrenamiento; la consulta es el título del artículo (30 % de los casos) o un fragmento de 5 a 10 palabras del texto mostrado (10 a 20 caracteres en chino, japonés y coreano). No se detalla el número de tokens de entrenamiento ni si hubo RLHF o DPO.
+
+La conversión a OpenVINO introduce dos particularidades técnicas. Primero, OpenVINO 2026.5 lee mal los nodos `RotaryEmbedding` del grafo de texto de onnx-community (coseno de texto de 0,86 frente a ONNX Runtime), por lo que `model.xml` se convirtió desde una copia que asigna posiciones explícitas a esos nodos. Segundo, no hay codificador de audio: OpenVINO producía características de audio incorrectas (coseno medio por token de 0,62 a 0,85 frente a ONNX Runtime), así que para audio hay que usar las variantes ONNX o safetensors.
 
 ## Capacidades
 
-- Generación de embeddings de texto con los pesos originales de EmbeddingGemma 2 (sin modificar).
-- Generación de embeddings de audio con los pesos originales de EmbeddingGemma 2 (sin modificar).
-- Embeddings de imagen en el mismo espacio de 768 dimensiones que el texto, lo que permite búsqueda cruzada texto-imagen e imagen-texto.
-- OCR semántico: recuperación de imágenes por las palabras que contienen (líneas sueltas, párrafos, páginas completas).
-- Recuperación visual de documentos (ViDoRe): DocVQA, InfoVQA, ArxivQA, TabFQuAD.
-- Similitud semántica de frases (sentence-similarity).
-- Extracción de características (feature-extraction) y extracción de características de imagen.
-- Soporte multilingüe en los 17 idiomas evaluados en OCR.
-- Ejecución en CPU Intel mediante OpenVINO, sin necesidad de GPU.
+- Generación de embeddings de texto en 768 dimensiones, idénticos a los de EmbeddingGemma 2.
+- Embeddings de imagen con lectura del texto contenido: OCR implícito sobre páginas escaneadas, capturas, diapositivas y carteles.
+- Búsqueda texto-a-imagen y recuperación visual de documentos (visual document retrieval).
+- Similitud semántica de frases (sentence-similarity) y extracción de características (feature-extraction).
+- Espacio de embedding compartido entre texto e imagen, lo que permite mezclar ambos tipos en un mismo índice.
+- Soporte multilingüe heredado del modelo base, con evaluación OCR específica en 17 idiomas.
+- Preprocesado mediante sentence-transformers (tokenizador, formato de prompt y procesador de imagen) con presupuestos de tokens visuales configurables (280, 560, 1120).
+- No dispone de codificador de audio en esta variante OpenVINO.
 
 ## Casos de uso
 
-- Búsqueda en archivos escaneados: indexar un fondo documental de PDFs escaneados generando un vector por página y permitiendo consultas por palabras del contenido sin pipeline OCR separado, gracias a la mejora en recuperación de páginas completas (R@5 de 93,5 frente a 87,5 del base a 560 tokens).
-- Recuperación de capturas de pantalla y diapositivas: un buscador interno que localice la captura o diapositiva que contiene un término concreto, usando el presupuesto de 280 tokens para latencia baja.
-- Búsqueda en carteles y señalética fotografiada: el codificador visual entrenado con Mistral Multimodal Embed 1B maneja fotos con texto incrustado, útil para catálogos de imágenes de campo.
-- Deduplicación y clustering de documentos visuales: comparar vectores de páginas para agrupar documentos similares en un espacio común con el texto.
-- Enriquecimiento de índices de texto existentes: al ser los pesos de texto idénticos al base, se puede añadir la capacidad de imagen a un índice EmbeddingGemma 2 ya desplegado sin reindexar el texto.
-- Despliegue en servidores sin GPU: la versión INT8 reduce el modelo principal a 260 MB y el de audio a 280 MB, lo que permite ejecutar la búsqueda semántica completa en CPU Intel de forma económica.
-- Moderación y auditoría de contenido visual con texto: detectar imágenes que contienen determinadas cadenas mediante similitud vectorial.
+- Búsqueda en archivos escaneados: indexar páginas de PDF e imágenes de facturas o contratos y recuperarlas por el texto que contienen, usando el presupuesto de 560 tokens que mejora el R@1 en páginas completas de 62,75 a 69,75 frente al modelo base.
+- Recuperación de párrafos en documentos: localizar el párrafo exacto dentro de una página escaneada; el modelo sube el R@1 de 83,75 a 93 con 280 tokens y mantiene 92,75 con 560.
+- Búsqueda en capturas de pantalla y diapositivas: un equipo de soporte puede indexar capturas de errores y presentaciones internas y buscar por palabras visibles en la imagen.
+- Índices mixtos texto-imagen: al compartir el espacio de 768 dimensiones con EmbeddingGemma 2, se pueden añadir vectores de imagen a un índice de texto ya existente sin reindexar, útil en motores de búsqueda documental.
+- Despliegue en CPU sin GPU: la conversión OpenVINO permite ejecutar la inferencia en servidores sin acelerador dedicado, con el modelo de texto en INT8 (260 MB) para reducir memoria.
+- Digitalización con lectura de carteles o señalética: buscar fotografías de carteles por el texto que muestran, aprovechando el entrenamiento con Mistral Multimodal Embed 1B para fotos con texto.
+- Filtrado y deduplicación de documentación visual: comparar embeddings de imágenes para agrupar páginas o capturas similares en pipelines de gestión documental.
 
 ## Benchmarks y rendimiento
 
-Resultados del autor, ejecutados en un Apple M4 con el mismo código para ambos modelos. 280 y 560 son los presupuestos de tokens visuales por imagen. ViDoRe es v1, nDCG@5 con consulta simple.
+Resultados publicados por el autor, ejecutados en un Apple M4 con el mismo código para ambos modelos. Los presupuestos 280 y 560 indican tokens visuales por imagen; ViDoRe usa los subconjuntos de test v1 con consulta simple y nDCG@5.
 
 | Test | EmbeddingGemma 2 @280 | LvW-Embed @280 | EmbeddingGemma 2 @560 | LvW-Embed @560 |
 |---|---:|---:|---:|---:|
 | Líneas sueltas, query → image R@1 | 99,75 | 99,75 | 99,5 | 99,5 |
 | Párrafos, query → image R@1 | 83,75 | 93 | 85 | 92,75 |
 | Páginas completas, query → image R@1 | 54 | 55,25 | 62,75 | 69,75 |
-| Páginas completas, query → image R@5 | 82,25 | 87,75 | 87,5 | 93,5 |
-| Páginas completas, image → su texto R@1 | 91 | 95,25 | 95,75 | 95,75 |
-| ViDoRe DocVQA nDCG@5 | 35,31 | 34,55 | 36,34 | 31,75 |
-| ViDoRe InfoVQA nDCG@5 | 75,43 | 71,52 | 79,46 | 72,66 |
-| ViDoRe ArxivQA nDCG@5 | 56,82 | 64,73 | 63,93 | 66,69 |
-| ViDoRe TabFQuAD nDCG@5 | 85,49 | 89,02 | 88,25 | 87,05 |
-| TextCaps val, text → image R@1 | 95,5 | 96,1 | no ejecutado | no ejecutado |
-| TextCaps val, image → text R@1 | 94,9 | 95,9 | no ejecutado | no ejecutado |
-| COCO 1k, text → image R@1 | 75,76 | 72,78 | no ejecutado | no ejecutado |
-| COCO 1k, image → text R@1 | 87,8 | 89,6 | no ejecutado | no ejecutado |
-| DOCCI 1k, text → image R@1 | 99,2 | 99 | no ejecutado | no ejecutado |
-| DOCCI 1k, image → text R@1 | 98,6 | 98,8 | no ejecutado | no ejecutado |
-| OCR medio, query → image R@1 | 79,17 | 82,67 | 82,42 | 87,33 |
-| ViDoRe medio nDCG@5 | 63,26 | 64,95 | 67 | 64,54 |
 
-Puerta de calidad fijada antes del entrenamiento: falló en OCR a 280 (82,67 frente a 84,17 requerido), OCR a 560 (87,33 frente a 87,42), y ViDoRe a 560 (64,54 frente a 67). Pasó en ViDoRe a 280, COCO 1k a 280, TextCaps a 280 e identidad bit a bit de pesos de texto y audio.
+La model card indica además que la ganancia media en OCR quedó por debajo del objetivo de +5 y que ViDoRe document QA empeoró con 560 tokens, pero los valores numéricos de ViDoRe y del resto de conjuntos (COCO, TextCaps, DOCCI a 280 tokens) no aparecen completos en la información disponible.
+
+Pruebas de paridad de la conversión OpenVINO frente al modelo safetensors, con dos imágenes y dos textos a presupuestos 280, 560 y 1120 (coseno del embedding final): `openvino/` alcanza 0,99998 o más y `openvino-int8/` 0,9996 o más.
 
 ## Requisitos de hardware
 
-- VRAM o memoria RAM estimada: en FP16 el conjunto completo ocupa aproximadamente 1,4 GB (audio 559 MB + modelo 517 MB + visión 320 MB); en INT8, aproximadamente 860 MB (audio 280 MB + modelo 260 MB + visión 320 MB).
-- GPU recomendadas: no requiere GPU; está diseñado para CPU Intel mediante OpenVINO. Puede ejecutarse también en GPU Intel integradas o discretas compatibles con OpenVINO.
-- Cabe en cualquier equipo consumer: los pesos INT8 caben en menos de 1 GB de RAM, por lo que funciona en portátiles modestos y en placas de un solo board con CPU Intel.
-- Opciones de despliegue: OpenVINO Runtime (compilación de los `.xml`), y alternativas del mismo modelo en ONNX, GGUF y safetensors/sentence-transformers.
-- Latencia y throughput: no disponible; el autor solo indica que los benchmarks se ejecutaron en un Apple M4, sin cifras de latencia.
+- Inferencia en CPU: es el objetivo de esta variante; los grafos OpenVINO están pensados para ejecutarse en CPU con `INFERENCE_PRECISION_HINT` en f32 para `model.xml`.
+- Memoria: pesos FP16 de 517 MB (texto) más 320 MB (visión); la variante INT8 reduce el modelo de texto a 260 MB y mantiene la visión en FP16.
+- GPU: no se especifican GPU recomendadas en la información disponible; el autor ejecutó las pruebas en un Apple M4.
+- GPU de consumo: no hay datos publicados sobre encaje en RTX 4090 u otras GPU de consumo para esta variante OpenVINO.
+- Despliegue: OpenVINO Runtime con los grafos `model.xml` y `vision_encoder.xml`; el preprocesado se hace con sentence-transformers cargando la variante safetensors LvW-Embed. Alternativas del mismo modelo: ONNX (incluye audio) y GGUF.
+- Advertencia de precisión: `model.xml` debe compilarse en f32; en f16 o bf16 las activaciones desbordan y la salida es NaN. El codificador visual funciona bien con la precisión por defecto (0,999).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | OCR medio q→i R@1 | ViDoRe medio nDCG@5 | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| LvW-Embed-OpenVINO @560 | no disponible | no disponible | 87,33 | 64,54 | Apache 2.0 | OpenVINO IR |
-| EmbeddingGemma 2 @560 (base) | no disponible | no disponible | 82,42 | 67 | no disponible | safetensors |
-| Granite Embedding 748M vision r2 | 748M | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Mistral Multimodal Embed 1B | 1B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto / tokens visuales | Enfoque | Licencia | Formatos |
+|---|---|---|---|---|---|
+| LvW-Embed-OpenVINO | no disponible (pesos 517 MB + 320 MB) | 280/560/1120 tokens visuales | Embeddings multimodales con OCR, optimizado para CPU | Apache 2.0 | OpenVINO IR |
+| EmbeddingGemma 2 (google) | no disponible | 280/560 tokens visuales | Embeddings multimodales base, sin OCR reforzado | no disponible en la información | no disponible en la información |
+| Granite Embedding 748M vision r2 (IBM) | 748 M | no disponible | Embeddings visuales multi-vector, fuerte en documentos | no disponible en la información | no disponible en la información |
+| Mistral Multimodal Embed 1B | 1 B | no disponible | Embeddings multimodales para fotos con texto | no disponible en la información | no disponible en la información |
 
-Los dos profesores se citan como referencia de escala; el autor advierte que se ejecutaron una sola vez en una NVIDIA L40S con ajustes por defecto y que sus cifras no son directamente comparables con la tabla del M4. Granite en modo multivector almacena un vector por parche de imagen, con un índice mucho mayor que un único vector de 768 números.
+Los dos últimos se usaron como profesores en el entrenamiento del codificador visual, por lo que son referencias directas de la tarea, aunque no se dispone de sus cifras comparativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La puerta de calidad previa al entrenamiento falló: la mejora media de OCR no alcanza el objetivo de +5 puntos y ViDoRe a 560 tokens empeora respecto al base (64,54 frente a 67).
-- ViDoRe DocVQA e InfoVQA bajan respecto a EmbeddingGemma 2 en ambos presupuestos; el modelo no es adecuado para QA sobre documentos visuales si se prioriza esa métrica.
-- COCO text → image R@1 baja de 75,76 a 72,78: el reentrenamiento del codificador visual penaliza ligeramente la recuperación de fotografías genéricas.
-- El codificador visual no se distribuye en INT8: la cuantización simétrica degrada el coseno por token hasta 0,39, por lo que la carpeta INT8 mantiene visión en FP16 y no ahorra memoria en ese componente.
-- Los resultados se midieron en un Apple M4 con código propio del autor; no hay validación independiente ni cifras de latencia o throughput en producción.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha: no hay evidencia de uso en producción ni reportes de terceros.
-- Riesgo de alucinación inherente a los modelos de embeddings: la similitud vectorial puede devolver imágenes semánticamente próximas pero sin el texto buscado, especialmente en páginas densas.
-- La evaluación OCR se limita a 17 idiomas y a fuentes DejaVu y Liberation sobre Wikipedia; el rendimiento en otras tipografías, idiomas o dominios no está medido.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base EmbeddingGemma 2 de Google antes de uso comercial, ya que la ficha no las detalla.
+- La puerta de calidad fijada antes del entrenamiento no se superó: la ganancia media en OCR quedó por debajo del objetivo de +5.
+- ViDoRe document QA empeoró con 560 tokens visuales, lo que desaconseja ese presupuesto para preguntas sobre documentos si se prioriza esa métrica.
+- El codificador de audio no está disponible en esta variante: OpenVINO producía características de audio incorrectas (coseno medio por token de 0,62 a 0,85). Para audio hay que usar LvW-Embed-ONNX o LvW-Embed.
+- `model.xml` debe compilarse en f32; con f16 o bf16 la salida es NaN.
+- La cuantización INT8 solo se aplicó al modelo de texto; los pesos visuales en INT8 movían algunos tokens de imagen demasiado lejos del original (coseno mínimo por token de 0,95 con INT8 asimétrico y 0,39 con simétrico).
+- No hay datos publicados sobre sesgos, tasas de alucinación ni rendimiento por idioma más allá de la evaluación OCR en 17 idiomas.
+- Licencia Apache 2.0, que permite uso comercial, pero conviene verificar las condiciones del modelo base EmbeddingGemma 2.
+- El repositorio tiene pocas descargas (21) y ningún like en el momento de la consulta, lo que indica poca validación externa.
+- El uso como recuperador exige verificar la paridad de la conversión en el hardware de destino; el autor solo reporta pruebas en Apple M4.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/LvW-Embed-OpenVINO
-- Versión safetensors: https://huggingface.co/Lucasgitguy-co/LvW-Embed
-- Versión ONNX: https://huggingface.co/Lucasgitguy-co/LvW-Embed-ONNX
-- Versión GGUF: https://huggingface.co/Lucasgitguy-co/LvW-Embed-GGUF
+- Variante safetensors: https://huggingface.co/Lucasgitguy-co/LvW-Embed
+- Variante ONNX: https://huggingface.co/Lucasgitguy-co/LvW-Embed-ONNX
+- Variante GGUF: https://huggingface.co/Lucasgitguy-co/LvW-Embed-GGUF
 - Modelo base: https://huggingface.co/google/embeddinggemma-2
-- Profesor Granite: https://huggingface.co/ibm-granite/granite-embedding-748m-vision-r2
-- Profesor Mistral: https://huggingface.co/mistralai/Mistral-Multimodal-Embed-1B
+- Profesor de documentos: https://huggingface.co/ibm-granite/granite-embedding-748m-vision-r2
+- Profesor de fotos con texto: https://huggingface.co/mistralai/Mistral-Multimodal-Embed-1B
+- Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
+- Dataset DOCCI: https://huggingface.co/datasets/google/docci
+- Dataset TextCaps: https://huggingface.co/datasets/lmms-lab-encoder/TextCaps

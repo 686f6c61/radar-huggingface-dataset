@@ -48,11 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "redmars-01 (Da Hui) - Hugging Face",
-      "url": "https://huggingface.co/redmars-01",
-      "snippet": "User profile of Da Hui on Hugging Face"
-    }
-  ]
+  "sources": []
 }

@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "trackanything-hkust-loongforge/CatchAnything",
+  "slug": "trackanything-hkust-loongforge-catchanything",
+  "author": "trackanything-hkust-loongforge",
+  "url": "https://huggingface.co/trackanything-hkust-loongforge/CatchAnything",
+  "created_at": "2026-12-12T13:32:53.000Z",
+  "updated_at": "2026-12-12T13:59:17.000Z",
+  "license": "catchanything-component-licenses",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "video-object-tracking",
+    "vision-language-tracking",
+    "visual-grounding",
+    "pytorch",
+    "arxiv:2612.09833",
+    "en",
+    "base_model:nvidia/LocateAnything-3B",
+    "base_model:finetune:nvidia/LocateAnything-3B",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 11610972081,
+  "storage_human": "11.6 GB",
+  "context_length": null,
+  "base_model": "nvidia/LocateAnything-3B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

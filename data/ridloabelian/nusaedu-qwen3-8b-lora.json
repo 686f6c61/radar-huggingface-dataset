@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 27,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -55,6 +55,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Indonesian SymPy-Verified Educational & STEM Reasoning",
+      "dataset": "NusaEdu-Bench Unseen Test (360 Problems, 6 Domains)",
+      "metric": "Exact Verifiable Answer Accuracy (n=360)",
+      "value": 0.6972
+    },
+    {
+      "task": "Indonesian SymPy-Verified Educational & STEM Reasoning",
+      "dataset": "NusaEdu-Bench Unseen Test (360 Problems, 6 Domains)",
+      "metric": "Bahasa Indonesia Reasoning Purity",
+      "value": 0.9944
+    },
+    {
+      "task": "Indonesian SymPy-Verified Educational & STEM Reasoning",
+      "dataset": "NusaEdu-Bench Unseen Test (360 Problems, 6 Domains)",
+      "metric": "Non-Indonesian Drift Rate",
+      "value": 0.0028
+    },
+    {
+      "task": "Indonesian SymPy-Verified Educational & STEM Reasoning",
+      "dataset": "NusaEdu-Bench Unseen Test (360 Problems, 6 Domains)",
+      "metric": "Rubric Step Completeness",
+      "value": 0.8285
+    },
+    {
+      "task": "Indonesian SymPy-Verified Educational & STEM Reasoning",
+      "dataset": "NusaEdu-Bench Unseen Test (360 Problems, 6 Domains)",
+      "metric": "Abstention Accuracy (n=60)",
+      "value": 0.7667
+    }
+  ],
   "sources": []
 }

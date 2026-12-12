@@ -2,126 +2,161 @@
 
 ## Resumen
 
-`cold-attention-clrs30-variants` es una coleccion de bloques de atencion entrenados por el autor `mohsenvand` como material complementario de un articulo sobre "cold attention" evaluado en CLRS-30, el benchmark de razonamiento algoritmico de DeepMind. No es un modelo de lenguaje generativo, sino un conjunto de redes neuronales especializadas en tareas algoritmicas concretas (componentes fuertemente conexas, ordenacion topologica, camino mas corto, etc.) que el articulo reporta junto a sus resultados principales como controles, variantes de entrenamiento, variantes de lectura y fallos registrados.
+`cold-attention-clrs30-variants` es una colección de bloques de atención entrenados ("cold attention") que acompañan al artículo *Attention at Absolute Zero* (arXiv:2611.11937), del autor mohsenvand. No es un modelo de lenguaje generativo, sino un conjunto de modelos de razonamiento algorítmico evaluados sobre el benchmark CLRS-30 de DeepMind. Cada variante corresponde a una tarea algorítmica concreta (ordenación topológica, componentes fuertemente conexas, Dijkstra, Kruskal, LCS, etc.) y a un bloque de cómputo específico (compare_first, census, pair_numbers, dp_program, item_memory).
 
-El interes de esta publicacion es metodologico: separa deliberadamente estas variantes del repositorio principal `cold-attention-clrs30` para que las tablas del articulo reflejen unicamente los modelos elegidos. Todos los modelos se entrenan con entradas de como maximo 16 items y se evaluan en el split oficial de test de 64 items, lo que convierte a esta coleccion en una referencia util para estudiar generalizacion en longitud (length generalization) en tareas algoritmicas.
+El propósito del repositorio es alojar las variantes *auxiliares* que el artículo reporta junto a sus resultados principales: controles, entrenamientos alternativos, lecturas alternativas y fallos registrados. Se mantienen separadas del release principal (`cold-attention-clrs30`) para que las tablas de este último contengan únicamente los modelos elegidos por el artículo. Todos los modelos se entrenaron con entradas de como máximo 16 ítems (20 para los emparejadores de cadenas) y se evalúan sobre el split de test oficial (64 ítems; 80 para los emparejadores de cadenas).
 
-La implementacion esta en JAX y los pesos se distribuyen en formato `safetensors` en float32. El repositorio tiene un tamano practicamente nulo (0.0 GB reportados), lo que sugiere pesos muy pequenos, coherentes con bloques de atencion especializados y no con un transformer de gran escala.
+La relevancia es fundamentalmente de investigación: estos bloques sirven para estudiar generalización en longitud (*length generalization*) y razonamiento algorítmico con mecanismos de atención, no para despliegue en producción como asistentes conversacionales. El repositorio pesa 0,1 GB y se distribuye bajo licencia Apache-2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Bloques de atencion ("cold attention") con soporte de graph neural network; implementacion en JAX |
+| Arquitectura | Bloques de atención ("cold attention") sobre CLRS-30; librería JAX |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entradas de hasta 16 items en entrenamiento; test con 64 items) |
-| Tipos de cuantizacion | no disponible (pesos en float32) |
-| Idiomas soportados | no disponible (modelo no linguistico; opera sobre grafos y estructuras algoritmicas) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (float32) + config.json + reference_predictions.npz |
+| Longitud de contexto | entrenamiento hasta 16 ítems (20 para emparejadores de cadenas); test 64 ítems (80 para emparejadores) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (librería JAX) |
 
 ## Arquitectura y entrenamiento
 
-La coleccion se organiza en variantes (`positions_compared_only/`, `scc_multi_entry_pool/`, `random_positions/`, `deadline_units/`, `open_start/`, `first_registered_seeds/`), cada una con subdirectorios por bloque (`compare_first`, `census`, `pair_numbers`), tarea y semilla. Cada bloque es un modulo de atencion que opera sobre la representacion de un grafo o estructura algoritmica, con una regla de lectura ("read") especifica: en la mayoria de variantes se lee en el primer bucle cuyos bits igualan los del bucle anterior, con un tope de n bucles para n items; en `deadline_units/` se lee tras 8 bucles; en `open_start/` se lee en el primer bucle en que coinciden bits y numeros construidos, con tope de 4n bucles.
+La arquitectura se basa en bloques de atención denominados "cold attention", entrenados por tarea sobre el benchmark CLRS-30. Cada variante combina una tarea algorítmica con un bloque de cómputo específico: `compare_first` (comparación de posiciones), `census` (recuento de unidades o bucles), `pair_numbers` (emparejamiento de números), `dp_program` (programación dinámica) e `item_memory` (memoria por ítem). La lectura de los resultados se realiza en el primer bucle cuyos bits igualan los del bucle anterior, con un tope de n bucles para n ítems.
 
-El entrenamiento se realizo sobre entradas de hasta 16 items y la evaluacion sobre el split oficial de test de 64 items, lo que mide directamente la capacidad de generalizacion en longitud. Algunas variantes modifican el regimen de entrenamiento respecto al release principal: `random_positions/` aleatoriza las posiciones de los nodos (frente a las posiciones fijas de la libreria), `scc_multi_entry_pool/` usa un pool de entrenamiento enriquecido con componentes fuertemente conexas con multiples entradas (no el pool de la libreria), y `deadline_units/` divide los deadlines por n para expresarlos en las mismas unidades que las posiciones. No se especifica en la informacion disponible el numero total de tokens, la composicion exacta del dataset ni si se aplico RLHF o DPO (no aplicable en este dominio).
+El entrenamiento se realizó con entradas de un máximo de 16 ítems (20 para los emparejadores de cadenas) y se evaluó sobre el split de test oficial de 64 ítems (80 para los emparejadores), lo que permite medir generalización en longitud. Algunas variantes usan pools de entrenamiento modificados respecto a la librería estándar: por ejemplo, `scc_multi_entry_pool/` entrena con un pool rico en componentes fuertemente conexas a las que se entra desde varios puntos, y `recurrence_given_learned_tests/` emplea tests aprendidos en lugar de la recurrencia dada. El número de semillas varía entre 1 y 3 según la variante. No se dispone de información sobre el número total de tokens, la composición del dataset ni el uso de RLHF o DPO, ya que no se trata de un modelo de lenguaje.
 
 ## Capacidades
 
-- Razonamiento algoritmico sobre tareas de CLRS-30: SCC (componentes fuertemente conexas), ordenacion topologica, task scheduling, Bellman-Ford, DAG shortest paths, Dijkstra, MST-Kruskal y quickselect.
-- Generalizacion en longitud: entrenamiento con hasta 16 items y evaluacion con 64 items.
-- Procesamiento de estructuras de grafo mediante bloques de atencion con soporte de graph neural network.
-- Multiples regimenes de lectura configurables por variante (lectura por punto fijo de bits, lectura tras 8 bucles, lectura con tope 4n).
-- No soporta generacion de texto, tool calling, agentes, vision ni audio: es un modelo de investigacion especifico de tarea.
-- Capacidades multilingues: no aplica.
+- Razonamiento algorítmico sobre tareas de CLRS-30: ordenación topológica, componentes fuertemente conexas, Dijkstra, Bellman-Ford, DAG Shortest Paths, MST-Kruskal, MST-Prim, Floyd-Warshall, BFS, DFS, búsqueda binaria, ordenaciones (bubble, insertion, heapsort, quicksort, quickselect), LCS, Optimal BST, Matrix Chain Order, KMP, Naive String Match, Graham Scan, Jarvis' March, Segments Intersect, Activity Selector, Articulation Points, Bridges, Task Scheduling, Minimum y Find Max. Subarray.
+- Generalización en longitud: entrenado con hasta 16 ítems y evaluado con 64 ítems (hasta 20 y 80 respectivamente para emparejadores de cadenas).
+- Ejecución de bloques de cómputo especializados por tarea (`compare_first`, `census`, `pair_numbers`, `dp_program`, `item_memory`).
+- No soporta tool calling, function calling, agentes, razonamiento multi-step genérico, capacidades multilingües ni modos de pensamiento: no es un modelo de lenguaje.
+- No dispone de visión, audio ni generación de texto libre.
 
 ## Casos de uso
 
-- Investigacion en generalizacion en longitud: usar las variantes para reproducir los controles del articulo y comparar el comportamiento a 64 items frente al entrenamiento a 16.
-- Estudio de fallos de aprendizaje: la variante `first_registered_seeds/` sobre quickselect (test 32.37 y 0.00 con validacion 100.00) es un caso documentado de sobreajuste a la longitud de entrenamiento util para analizar diagnosticos.
-- Analisis de sensibilidad al regimen de posiciones: `random_positions/` permite evaluar cuanto afecta aleatorizar posiciones en task scheduling (test en torno a 98.2-98.5).
-- Evaluacion de pools de entrenamiento sesgados: `scc_multi_entry_pool/` sirve para medir el impacto de enriquecer el pool con componentes multi-entrada en SCC (test 97.46-99.17).
-- Verificacion de invariancia bajo recodificacion: los bloques `open_start/` estan entre los 41 modelos cold que el articulo comprueba para invariancia bajo recodificacion de los numeros de entrada.
-- Reproducibilidad de resultados: cada carpeta incluye `reference_predictions.npz` con predicciones sobre el test oficial, lo que permite validar una reimplementacion sin reentrenar.
-- Docencia en razonamiento algoritmico: usar los bloques como ejemplos de como una atencion especializada resuelve tareas de grafos con reglas de lectura explicitas.
+- Investigación en generalización en longitud: usar las variantes para reproducir los experimentos del artículo sobre cómo los bloques de atención mantienen el rendimiento al pasar de 16 a 64 ítems en tareas como ordenación topológica o Dijkstra.
+- Estudio de fallos registrados: analizar `first_registered_seeds/` en Quickselect (16,19 de test) o `item_memory/` en DFS (21,58) y KMP (13,33) para entender qué configuraciones de bloque no generalizan y por qué.
+- Ablación de mecanismos de lectura: comparar `recurrence_given/` frente a `recurrence_given_learned_tests/` en Find Max. Subarray (100,00 frente a 45,95) para medir el impacto de sustituir la recurrencia dada por tests aprendidos.
+- Evaluación de pools de entrenamiento: usar `scc_multi_entry_pool/` para estudiar cómo un pool rico en componentes multi-entrada eleva el test de SCC de 90,02 a 98,21 frente a `positions_compared_only/`.
+- Reproducibilidad de resultados: cargar los checkpoints con JAX y safetensors para verificar las medias de test reportadas por tarea y semilla en el split oficial.
+- Desarrollo de nuevos bloques de atención: emplear estas variantes como línea base para proponer mecanismos alternativos de atención sobre CLRS-30 y comparar contra las medias publicadas.
+- Docencia e ilustración de razonamiento algorítmico: mostrar en un curso cómo un bloque de atención resuelve tareas concretas (p. ej. `item_memory/` con 100,00 en BFS, Dijkstra o Binary Search) y dónde falla (Floyd-Warshall con 23,89).
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card (test sobre 64 items, media por variante):
+Resultados de test (media sobre semillas) reportados en la model card para las variantes incluidas:
 
 | Variante | Tarea | Bloque | Semillas | Test (media) |
 |---|---|---|---:|---:|
-| `positions_compared_only/` | SCC | compare_first | 3 | 90.02 |
-| `positions_compared_only/` | Topological Sort | compare_first | 3 | 100.00 |
-| `scc_multi_entry_pool/` | SCC | compare_first | 3 | 98.21 |
-| `random_positions/` | Task Scheduling | compare_first | 3 | 98.35 |
-| `deadline_units/` | Task Scheduling | census | 3 | 99.34 |
-| `open_start/` | Bellman-Ford | pair_numbers | 1 | 100.00 |
-| `open_start/` | DAG Shortest Paths | pair_numbers | 1 | 100.00 |
-| `open_start/` | Dijkstra | pair_numbers | 1 | 100.00 |
-| `open_start/` | MST-Kruskal | pair_numbers | 1 | 100.00 |
-| `first_registered_seeds/` | Quickselect | compare_first | 2 | 16.19 |
+| `positions_compared_only/` | SCC | compare_first | 3 | 90,02 |
+| `positions_compared_only/` | Topological Sort | compare_first | 3 | 100,00 |
+| `scc_multi_entry_pool/` | SCC | compare_first | 3 | 98,21 |
+| `random_positions/` | Task Scheduling | compare_first | 3 | 98,35 |
+| `deadline_units/` | Task Scheduling | census | 3 | 99,34 |
+| `n_loops/` | DFS | census | 3 | 86,75 |
+| `open_start/` | Bellman-Ford | pair_numbers | 1 | 100,00 |
+| `open_start/` | DAG Shortest Paths | pair_numbers | 1 | 100,00 |
+| `open_start/` | Dijkstra | pair_numbers | 1 | 100,00 |
+| `open_start/` | MST-Kruskal | pair_numbers | 1 | 100,00 |
+| `recurrence_given/` | Find Max. Subarray | dp_program | 3 | 100,00 |
+| `recurrence_given/` | LCS Length | dp_program | 3 | 100,00 |
+| `recurrence_given/` | Optimal BST | dp_program | 1 | 100,00 |
+| `recurrence_given_learned_tests/` | Find Max. Subarray | dp_program | 1 | 45,95 |
+| `recurrence_given_learned_tests/` | LCS Length | dp_program | 1 | 97,85 |
+| `recurrence_given_learned_tests/` | Optimal BST | dp_program | 1 | 74,61 |
+| `stored_count/` | KMP Matcher | dp_program | 3 | 100,00 |
+| `stored_count/` | Naive String Match | dp_program | 3 | 100,00 |
+| `product_pair_number/` | Segments Intersect | compare_first | 3 | 44,30 |
+| `item_memory/` | Activity Selector | item_memory | 1 | 99,82 |
+| `item_memory/` | Articulation Points | item_memory | 1 | 69,62 |
+| `item_memory/` | Bellman-Ford | item_memory | 1 | 100,00 |
+| `item_memory/` | BFS | item_memory | 1 | 100,00 |
+| `item_memory/` | Binary Search | item_memory | 1 | 100,00 |
+| `item_memory/` | Bridges | item_memory | 1 | 75,73 |
+| `item_memory/` | Bubble Sort | item_memory | 1 | 100,00 |
+| `item_memory/` | DAG Shortest Paths | item_memory | 1 | 100,00 |
+| `item_memory/` | DFS | item_memory | 1 | 21,58 |
+| `item_memory/` | Dijkstra | item_memory | 1 | 100,00 |
+| `item_memory/` | Find Max. Subarray | item_memory | 1 | 29,93 |
+| `item_memory/` | Floyd-Warshall | item_memory | 1 | 23,89 |
+| `item_memory/` | Graham Scan | item_memory | 1 | 77,63 |
+| `item_memory/` | Heapsort | item_memory | 1 | 99,51 |
+| `item_memory/` | Insertion Sort | item_memory | 1 | 100,00 |
+| `item_memory/` | Jarvis' March | item_memory | 1 | 81,43 |
+| `item_memory/` | KMP Matcher | item_memory | 1 | 13,33 |
+| `item_memory/` | LCS Length | item_memory | 1 | 85,25 |
+| `item_memory/` | Matrix Chain Order | item_memory | 1 | 86,78 |
+| `item_memory/` | Minimum | item_memory | 1 | 100,00 |
+| `item_memory/` | MST-Kruskal | item_memory | 1 | 85,11 |
+| `item_memory/` | MST-Prim | item_memory | 1 | 80,13 |
+| `item_memory/` | Naive String Match | item_memory | 1 | 18,85 |
+| `item_memory/` | Optimal BST | item_memory | 1 | 68,02 |
+| `item_memory/` | Quickselect | item_memory | 1 | 100,00 |
+| `item_memory/` | Quicksort | item_memory | 1 | 100,00 |
+| `item_memory/` | Segments Intersect | item_memory | 1 | 88,65 |
+| `item_memory/` | SCC | item_memory | 1 | 36,52 |
+| `item_memory/` | Task Scheduling | item_memory | 1 | 97,82 |
+| `item_memory/` | Topological Sort | item_memory | 1 | 63,23 |
+| `first_registered_seeds/` | Quickselect | compare_first | 2 | 16,19 |
 
-Detalle por semilla:
+Desglose por semilla de `positions_compared_only/`:
 
-| Variante / tarea | Seed | Test | Val |
-|---|---:|---:|---:|
-| `positions_compared_only/` SCC | 0 | 88.53 | 100.00 |
-| `positions_compared_only/` SCC | 1 | 91.31 | 100.00 |
-| `positions_compared_only/` SCC | 2 | 90.23 | 100.00 |
-| `positions_compared_only/` Topological Sort | 0 | 100.00 | 100.00 |
-| `positions_compared_only/` Topological Sort | 1 | 100.00 | 100.00 |
-| `positions_compared_only/` Topological Sort | 2 | 100.00 | 100.00 |
-| `scc_multi_entry_pool/` SCC | 0 | 98.00 | 100.00 |
-| `scc_multi_entry_pool/` SCC | 1 | 97.46 | 100.00 |
-| `scc_multi_entry_pool/` SCC | 2 | 99.17 | 100.00 |
-| `random_positions/` Task Scheduling | 0 | 98.49 | 98.05 |
-| `random_positions/` Task Scheduling | 1 | 98.37 | 97.90 |
-| `random_positions/` Task Scheduling | 2 | 98.18 | 97.59 |
-| `deadline_units/` Task Scheduling | 0 | 99.15 | 100.00 |
-| `deadline_units/` Task Scheduling | 1 | 99.46 | 100.00 |
-| `deadline_units/` Task Scheduling | 2 | 99.42 | 100.00 |
-| `open_start/` Bellman-Ford | 0 | 100.00 | 100.00 |
-| `open_start/` DAG Shortest Paths | 0 | 100.00 | 100.00 |
-| `open_start/` Dijkstra | 0 | 100.00 | 100.00 |
-| `open_start/` MST-Kruskal | 0 | 100.00 | 100.00 |
-| `first_registered_seeds/` Quickselect | 1 | 32.37 | 100.00 |
-| `first_registered_seeds/` Quickselect | 2 | 0.00 | 100.00 |
+| Tarea | Bloque | Semilla | Test | Val |
+|---|---|---:|---:|---:|
+| SCC | compare_first | 0 | 88,53 | 100,00 |
+| SCC | compare_first | 1 | 91,31 | 100,00 |
+| SCC | compare_first | 2 | 90,23 | 100,00 |
+| Topological Sort | compare_first | 0 | 100,00 | 100,00 |
+| Topological Sort | compare_first | 1 | 100,00 | 100,00 |
+| Topological Sort | compare_first | 2 | 100,00 | 100,00 |
+
+Desglose por semilla de `scc_multi_entry_pool/`:
+
+| Tarea | Bloque | Semilla | Test | Val |
+|---|---|---:|---:|---:|
+| SCC | compare_first | 0 | 98,00 | 100,00 |
+| SCC | compare_first | 1 | 97,46 | 100,00 |
+| SCC | compare_first | 2 | 99,17 | 100,00 |
+
+No se han publicado en la información disponible resultados comparativos con otros modelos más allá de las variantes internas del propio artículo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision; el tamano del repositorio reportado es 0.0 GB y los pesos estan en float32, lo que sugiere bloques pequenos que caben holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no especificadas por el autor; por tamano, cualquier GPU con soporte JAX (incluidas RTX 4090 y superiores) deberia ser suficiente. No se dispone de datos de A100/H100.
-- Cabe en GPU consumer: probablemente si, dado el tamano nulo reportado; no confirmado en la informacion disponible.
-- Opciones de despliegue: al ser JAX, el despliegue natural es mediante el propio runtime de JAX; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio completo pesa 0,1 GB, por lo que el conjunto de checkpoints es muy ligero, pero no se especifica el tamaño por variante.
+- GPU recomendadas: no disponible. Al estar implementado en JAX, puede ejecutarse en GPU NVIDIA con soporte CUDA o en TPU; no se detallan requisitos mínimos.
+- Cabe en GPU de consumo: previsiblemente sí dada la naturaleza de los bloques de atención y el tamaño del repositorio, pero no se confirma en la información disponible.
+- Opciones de despliegue: JAX con safetensors; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `cold-attention-clrs30-variants` (este) | no disponible | entradas de hasta 16 items (train) / 64 (test) | CLRS-30, variantes | apache-2.0 | Hugging Face |
-| `cold-attention-clrs30` (repositorio companero) | no disponible | mismo regimen | CLRS-30, release principal | no disponible en la informacion | Hugging Face |
-| `cold-attention-scc-committee` | no disponible | mismo regimen | SCC con entrenamiento por comite | no disponible en la informacion | Hugging Face |
+| `cold-attention-clrs30-variants` | Bloques de atención por tarea (CLRS-30) | no disponible | hasta 16 ítems en entrenamiento; 64 en test | Apache-2.0 | Hugging Face |
+| `cold-attention-clrs30` (release principal del mismo autor) | Bloques de atención por tarea (CLRS-30) | no disponible | no disponible | Apache-2.0 (presumible) | Hugging Face |
+| `cold-attention-scc-committee` (mismo autor) | Bloques de atención para SCC | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento de los repositorios companeros en la informacion proporcionada, por lo que la comparacion cuantitativa no esta disponible.
+No se dispone de información sobre otros modelos comparables de razonamiento algorítmico sobre CLRS-30 en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes; su uso esta restringido a tareas algoritmicas de CLRS-30.
-- Sesgo de longitud: todos los modelos se entrenan con hasta 16 items; el rendimiento a 64 items depende de la variante y puede degradarse drasticamente (quickselect alcanza 0.00 en una semilla).
-- Fallos registrados: la variante `first_registered_seeds/` se publica como fallo documentado; no debe interpretarse como un modelo util para produccion.
-- Pools de entrenamiento no estandar: `scc_multi_entry_pool/` no usa el pool de la libreria, lo que limita la comparabilidad directa con otros resultados.
-- Idiomas: no aplica, pero tampoco hay soporte linguistico de ningun tipo.
-- Licencia apache-2.0: permite uso comercial, pero al ser modelos de investigacion sin garantias de rendimiento fuera de CLRS-30, no se recomienda su uso en produccion sin validacion propia.
-- Sin datos de benchmarks fuera de CLRS-30 ni de latencia/throughput, lo que impide estimar costes de despliegue.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de validacion externa por la comunidad.
+- No es un modelo de lenguaje: no genera texto, no responde preguntas abiertas ni mantiene conversaciones.
+- Entrenado con entradas de hasta 16 ítems (20 para emparejadores de cadenas); la generalización a longitudes muy superiores a 64 ítems (80 en emparejadores) no está garantizada.
+- Varias variantes presentan fallos registrados con rendimiento muy bajo: Quickselect en `first_registered_seeds/` (16,19), KMP en `item_memory/` (13,33), Naive String Match en `item_memory/` (18,85), DFS en `item_memory/` (21,58) y Floyd-Warshall en `item_memory/` (23,89). No deben usarse como referencia de calidad en esas tareas.
+- El pool de entrenamiento de `scc_multi_entry_pool/` no es el de la librería estándar, lo que limita la comparabilidad directa con otras variantes.
+- Algunas variantes tienen una sola semilla (`open_start/`, `recurrence_given/` parcialmente, `item_memory/` y `first_registered_seeds/`), por lo que la varianza entre ejecuciones no está caracterizada.
+- No se han documentado sesgos, riesgos de alucinación ni limitaciones idiomáticas porque el modelo no procesa lenguaje natural.
+- Licencia Apache-2.0: permite uso comercial y modificación con atribución, pero al ser un artefacto de investigación conviene revisar los términos del artículo y del código asociado antes de integrarlo en productos.
+- No se especifican requisitos de hardware, latencia ni throughput, lo que dificulta planificar un despliegue en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mohsenvand/cold-attention-clrs30-variants
-- Repositorio companero principal: `cold-attention-clrs30` (referenciado en la model card, sin URL explicita disponible)
-- Repositorio de comite: `cold-attention-scc-committee` (referenciado en la model card, sin URL explicita disponible)
-- Paper: no disponible en la informacion proporcionada
-- Demo: no disponible
+- Paper: https://arxiv.org/abs/2611.11937 (arXiv:2611.11937)
+- Código: https://github.com/NeoVand/cold-attention
+- Paquete `witness_clrs/`: https://github.com/NeoVand/cold-attention/tree/main/witness_clrs
+- Release principal (referenciado en la model card): `cold-attention-clrs30`
+- Repositorio de comité para SCC (referenciado en la model card): `cold-attention-scc-committee`

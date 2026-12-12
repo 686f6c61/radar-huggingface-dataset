@@ -43,16 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Qwen/Qwen3-Coder-30B-A3B-Instruct · Hugging Face",
-      "url": "https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct",
-      "snippet": "Text Generation model with 31B parameters, built with Transformers. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "NVFP4/Qwen3-Coder-30B-A3B-Instruct-FP4 · Hugging Face",
-      "url": "https://huggingface.co/NVFP4/Qwen3-Coder-30B-A3B-Instruct-FP4",
-      "snippet": "Qwen3-Coder is available in multiple sizes. Today, we're excited to introduce Qwen3-Coder-30B-A3B-Instruct. This streamlined model maintains impressive performance and efficiency, featuring the following key enhancements ..."
-    }
-  ]
+  "sources": []
 }

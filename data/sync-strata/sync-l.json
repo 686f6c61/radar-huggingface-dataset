@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "sync-strata/Sync-L",
+  "slug": "sync-strata-sync-l",
+  "author": "sync-strata",
+  "url": "https://huggingface.co/sync-strata/Sync-L",
+  "created_at": "2026-12-08T15:47:24.000Z",
+  "updated_at": "2026-12-12T13:41:11.000Z",
+  "license": "qwen-community-1.0",
+  "license_family": "non-commercial",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "qwen3.8-flash-next",
+    "moe",
+    "sync-strata",
+    "experimental",
+    "base_model:Qwen/Qwen3.8-Flash-Next",
+    "base_model:quantized:Qwen/Qwen3.8-Flash-Next",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 47591446016,
+  "storage_human": "47.6 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.8-Flash-Next",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Secure Cloud Storage & Internet Storage Services | Sync",
+      "url": "https://www.sync.com/",
+      "snippet": "We started Sync in 2011 with the goal of creating a secure cloud storage platform designed to protect your privacy. Sync has grown …Read more"
+    },
+    {
+      "title": "Sync-in · Plateforme de collaboration documentaire souveraine",
+      "url": "https://sync-in.com/fr/",
+      "snippet": "Gérez, partagez et synchronisez vos fichiers avec une plateforme collaborative open source qui allie simplicité, collaboration et …Read more"
+    },
+    {
+      "title": "Sync | Stockage cloud sécurisé, partage de fichiers et collaboration ...",
+      "url": "https://www.sync.com/fr-ca/",
+      "snippet": "Aujourd’hui, Sync est votre espace sécurisé pour partager de grandes idées, stocker des informations importantes et collaborer sur …Read more"
+    },
+    {
+      "title": "Sync - Sign In",
+      "url": "https://spin.sync.com/",
+      "snippet": "Authenticate using @sync.com Sign in with a Google Account"
+    },
+    {
+      "title": "Sync-in · Sovereign Document Collaboration Platform",
+      "url": "https://sync-in.com/",
+      "snippet": "Manage, share, and sync your files with an open-source collaboration platform that combines simplicity, teamwork, and digital …Read more"
+    }
+  ]
+}

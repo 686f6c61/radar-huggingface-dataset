@@ -2,51 +2,50 @@
 
 ## Resumen
 
-CaIR_SuperGPQA_Llama-3-8B-Instruct-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo shi-rq/CaIR_SuperGPQA_Llama-3-8B-Instruct, publicada por el usuario mradermacher. El modelo base es un ajuste fino de Llama-3-8B-Instruct (Meta) orientado presumiblemente a tareas de razonamiento y respuesta a preguntas de nivel avanzado, a juzgar por el sufijo "SuperGPQA" en su nombre. Este repositorio no aporta pesos nuevos: su valor esta en ofrecer el modelo original en multiples niveles de cuantizacion para facilitar su ejecucion en hardware diverso.
+CaIR_SuperGPQA_Llama-3-8B-Instruct es un ajuste fino de Llama-3-8B-Instruct desarrollado por el usuario shi-rq, orientado a tareas de razonamiento cientifico y respuesta a preguntas de nivel experto. El modelo parte de los pesos de Meta Llama 3 8B Instruct y se ha entrenado sobre el dataset SuperGPQA (m-a-p/SuperGPQA), un conjunto de preguntas de posgrado que abarca disciplinas como matematicas, fisica, quimica, biologia, ingenieria y humanidades. La version aqui documentada es una cuantizacion estatica en formato GGUF producida por mradermacher, que permite ejecutar el modelo en hardware de consumo.
 
-El repositorio incluye 12 variantes de cuantizacion (x-f16, Q2_K hasta Q8_0, IQ4_XS), lo que permite desplegar el modelo desde entornos con muy poca VRAM hasta configuraciones de alta fidelidad. Con 8.030.261.248 parametros (8B), hereda la arquitectura transformer decoder-only de Llama 3 y una ventana de contexto de 8.192 tokens, aunque estos datos provienen del modelo base y no estan confirmados en la model card de este repositorio.
+El modelo conserva la arquitectura transformer decoder-only de Llama 3, con 8.030.261.248 parametros totales (8B) y una ventana de contexto nativa de 8.192 tokens, ampliable mediante tecnicas de RoPE scaling. Su relevancia actual radica en que ofrece un rendimiento especializado en dominios cientificos sobre una base ampliamente soportada por el ecosistema (llama.cpp, Ollama, vLLM), con cuantizaciones que van desde 3,3 GB hasta 16,2 GB, lo que facilita su despliegue local.
 
-La relevancia de esta ficha es practica: permite a desarrolladores evaluar rapidamente si esta cuantizacion concreta encaja en su infraestructura. No obstante, la informacion publicada por el autor es minima (solo metadatos de cuantizacion), por lo que muchos datos tecnicos deben marcarse como no disponibles.
+La licencia es Llama 3 Community License, lo que permite uso comercial con ciertas restricciones (por ejemplo, si el modelo supera los 700 millones de usuarios activos mensuales se requiere licencia adicional de Meta). El repositorio acumula 867 descargas y esta etiquetado como compatible con endpoints y conversacional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Llama-3-8B-Instruct) |
-| Parametros totales | 8.030.261.248 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en este repositorio (el modelo base Llama-3-8B-Instruct soporta 8.192 tokens) |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer decoder-only (Llama 3) |
+| Parametros totales | 8.030.261.248 (8B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens (nativo; ampliable con RoPE scaling) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | Ingles (segun model card) |
+| Licencia | Llama 3 Community License (llama3) |
+| Formato de pesos | GGUF (cuantizaciones estaticas); pesos originales en safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un ajuste fino de Llama-3-8B-Instruct, un transformer decoder-only con 8.030 millones de parametros, atencion multi-cabeza con RoPE y normalizacion RMSNorm. Llama 3 fue entrenado por Meta sobre aproximadamente 15 billones de tokens y posteriormente alineado mediante RLHF e instruccion. El ajuste fino especifico (shi-rq/CaIR_SuperGPQA_Llama-3-8B-Instruct) no documenta en este repositorio ni el volumen de datos de entrenamiento, ni la composicion del dataset, ni si se aplico DPO, RLHF o destilacion. El nombre sugiere un entrenamiento orientado a preguntas de nivel avanzado (SuperGPQA), pero no hay confirmacion tecnica en la informacion disponible.
+El modelo base es Llama-3-8B-Instruct, un transformer decoder-only con 32 capas, atencion multi-cabeza con GQA (Grouped Query Attention), 8 cabezas de atencion y 8 cabezas KV, embedding de 4.096 dimensiones y funcion de activacion SwiGLU. La longitud de contexto nativa es de 8.192 tokens. El ajuste fino realizado por shi-rq se llevo a cabo sobre el dataset SuperGPQA, que contiene preguntas de nivel de posgrado en 13 disciplinas principales y 285 subdisciplinas, disenado para evaluar razonamiento cientifico avanzado.
 
-Este repositorio concreto no contiene entrenamiento alguno: es una conversion a GGUF realizada con herramientas de cuantizacion (los metadatos indican quantize_version 2, output_tensor_quantised 1 y convert_type hf). No incorpora innovaciones arquitectonicas propias; su unica aportacion es la disponibilidad de pesos cuantizados en 12 variantes.
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion exacta del dataset utilizado en el ajuste ni si se emplearon tecnicas de RLHF o DPO adicionales. La model card del repositorio de cuantizacion no incluye hiperparametros de entrenamiento ni detalles sobre el proceso de fine-tuning. La cuantizacion fue realizada por mradermacher con version de cuantizacion 2 y tensor quantised output, generando exclusivamente cuantizaciones estaticas (sin imatrix/weighted quants disponibles en el momento de la publicacion).
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, heredada de Llama-3-8B-Instruct.
-- Razonamiento y respuesta a preguntas de dominio academico o avanzado (presumiblemente por el ajuste SuperGPQA).
-- Generacion de codigo y matematicas basicas a nivel de un modelo de 8B.
-- Soporte de instrucciones y formato chat de Llama 3 (cabeceras especiales de turno).
-- Capacidades multilingues: no confirmadas en este repositorio; Llama 3 esta optimizado principalmente para ingles.
-- Tool calling / function calling: no documentado en este repositorio.
-- Modo thinking o razonamiento extendido: no documentado.
-- Vision o audio: no soportado (modelo solo texto).
+- Generacion de texto y razonamiento cientifico de nivel experto, especialmente en disciplinas STEM y humanidades cubiertas por SuperGPQA.
+- Respuesta a preguntas de opcion multiple y formato abierto en contextos academicos y de investigacion.
+- Razonamiento multi-paso para problemas que requieren descomposicion logica.
+- Capacidades multilingues limitadas: la model card declara unicamente ingles, aunque el modelo base Llama 3 tiene cierto soporte multilingue no garantizado.
+- Soporte de conversacion multi-turno (etiqueta conversational en el repositorio).
+- No se documenta soporte explicito de tool calling, function calling ni modo thinking en la informacion disponible.
+- No se documentan capacidades de vision ni audio.
 
 ## Casos de uso
 
-- Evaluacion de razonamiento academico: desplegar la variante Q8_0 para medir la calidad del ajuste SuperGPQA en preguntas de nivel avanzado antes de decidir si se adopta el modelo original en fp16.
-- Prototipado en portatil: usar la cuantizacion Q4_K_M con llama.cpp u Ollama para probar el modelo en un equipo con 8-16 GB de RAM sin GPU dedicada.
-- Servicio de chat interno: montar un endpoint compatible con la API de OpenAI mediante llama.cpp server o vLLM (con soporte GGUF) para un asistente conversacional de baja latencia en una sola GPU consumer.
-- Generacion de codigo asistida: integrar la variante Q5_K_M en un plugin de editor para autocompletado y explicacion de fragmentos, aprovechando el formato chat de Llama 3.
-- Filtrado y clasificacion de preguntas: usar el modelo para etiquetar o priorizar preguntas de un banco de examenes o QA academico en un pipeline batch.
-- Experimentacion con cuantizacion: comparar las 12 variantes (Q2_K a Q8_0) para medir la degradacion de calidad frente al coste de VRAM en una tarea concreta, algo util para calibrar el punto de equilibrio en produccion.
-- Base para ajuste fino ligero: partir de la variante x-f16 para aplicar LoRA o QLoRA sobre el modelo y especializarlo en un dominio concreto.
+- Evaluacion academica automatizada: el modelo puede generar respuestas a preguntas de nivel de posgrado en fisica, quimica o matematicas, util para pre-evaluar exámenes o generar borradores de soluciones que un experto revisa despues.
+- Asistente de estudio especializado: integrado en una aplicacion de aprendizaje, puede explicar conceptos cientificos complejos y resolver problemas paso a paso, aprovechando su ajuste sobre SuperGPQA.
+- Generacion de preguntas de evaluacion: util para docentes que necesitan crear bancos de preguntas de dificultad elevada en disciplinas cientificas, con la ventaja de que el modelo ha visto el formato del dataset SuperGPQA.
+- Investigacion preliminar: como asistente de lluvia de ideas o primer borrador en revision de literatura cientifica, dado su entrenamiento en dominios especializados.
+- Despliegue local en estaciones de trabajo: gracias a las cuantizaciones GGUF (desde 3,3 GB en Q2_K hasta 8,6 GB en Q8_0), puede ejecutarse en portatiles con GPU consumer para tareas de razonamiento cientifico sin conexion.
+- Prototipado rapido de pipelines de QA cientifico: al ser compatible con llama.cpp y Ollama, se puede integrar en scripts de evaluacion o demos interactivas con latencia baja en hardware modesto.
+- Filtrado y clasificacion de contenido tecnico: el modelo puede clasificar o resumir articulos cientificos en ingles, aunque su ventana de contexto de 8K limita documentos largos.
 
 ## Benchmarks y rendimiento
 
@@ -55,43 +54,47 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 ## Requisitos de hardware
 
 - VRAM estimada para inferencia (solo pesos, sin overhead de contexto):
-  - Q2_K: ~3,0 GB
-  - Q3_K_S / Q3_K_M / Q3_K_L: ~3,5-4,3 GB
-  - IQ4_XS: ~4,3 GB
-  - Q4_K_S / Q4_K_M: ~4,6-4,9 GB
-  - Q5_K_S / Q5_K_M: ~5,4-5,7 GB
-  - Q6_K: ~6,6 GB
-  - Q8_0: ~8,5 GB
-  - x-f16: ~16 GB
-- GPU recomendadas: RTX 3060 12 GB o RTX 4060 Ti 16 GB para Q5-Q8; RTX 4090 24 GB o A100/H100 para fp16 y contextos largos.
-- Cabe en GPU consumer: si, desde GTX 1660 6 GB (Q2_K/Q3) hasta RTX 4090 (Q8_0 y fp16).
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python, servidor compatible con la API de OpenAI de llama.cpp; vLLM solo si se convierte a otro formato o se usa su soporte GGUF experimental.
-- Latencia y throughput: no disponibles; dependen fuertemente del hardware y del nivel de cuantizacion.
+  - Q2_K: ~3,3 GB
+  - Q3_K_S: ~3,8 GB
+  - Q4_K_M: ~5,0 GB
+  - Q5_K_M: ~5,8 GB
+  - Q6_K: ~6,7 GB
+  - Q8_0: ~8,6 GB
+  - f16: ~16,2 GB
+- GPU recomendadas: RTX 3060 12 GB o superior para cuantizaciones Q4/Q5; RTX 4090 24 GB para Q8_0 o f16 con contexto completo; A100/H100 para despliegues de alta concurrencia con vLLM.
+- Cabe en GPU consumer: si, desde GPUs con 6 GB (Q2_K) hasta 12 GB (Q6_K/Q8_0 con contexto moderado). Para f16 se recomienda 24 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, vLLM (con soporte GGUF), TGI (si se convierte a safetensors). El repositorio esta etiquetado como endpoints_compatible.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. En una RTX 4090 con Q4_K_M se puede esperar un throughput del orden de decenas de tokens por segundo, pero no se confirma con datos del autor.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| CaIR_SuperGPQA_Llama-3-8B-Instruct-GGUF | 8,03B | no disponible (base: 8.192) | no disponible | GGUF (12 variantes) | Ajuste fino especifico para QA avanzado |
-| Llama-3-8B-Instruct (Meta) | 8,03B | 8.192 | Llama 3 Community License | safetensors, GGUF | Modelo base generalista, ampliamente probado |
-| Mistral-7B-Instruct-v0.3 | 7,25B | 32.768 | Apache 2.0 | safetensors, GGUF | Contexto mayor y licencia permisiva |
-| Qwen2.5-7B-Instruct | 7,62B | 32.768 | Apache 2.0 | safetensors, GGUF | Multilingue y buen rendimiento en codigo |
+| CaIR_SuperGPQA_Llama-3-8B-Instruct (este) | 8B | 8.192 | Llama 3 | GGUF | Ajuste especializado en SuperGPQA |
+| Llama-3-8B-Instruct (base) | 8B | 8.192 | Llama 3 | safetensors, GGUF | Modelo generalista, sin ajuste cientifico |
+| Mistral-7B-Instruct | 7B | 32.768 | Apache 2.0 | safetensors, GGUF | Contexto mayor, licencia mas permisiva |
+| Qwen2.5-7B-Instruct | 7B | 32.768 | Apache 2.0 | safetensors, GGUF | Buen rendimiento en codigo y matematicas |
+
+No se dispone de datos de rendimiento comparativo en benchmarks para este ajuste especifico, por lo que la comparativa se limita a caracteristicas estructurales.
 
 ## Limitaciones y advertencias
 
-- La model card de este repositorio no documenta licencia; no se puede asumir uso comercial sin verificar la licencia del modelo original (shi-rq/CaIR_SuperGPQA_Llama-3-8B-Instruct) y de Llama 3.
-- No hay informacion sobre el dataset de ajuste fino ni sobre sesgos; se heredan los sesgos de Llama 3 y los del proceso de ajuste.
-- Riesgo de alucinacion tipico de modelos de 8B, especialmente en preguntas tecnicas o academicas donde el modelo puede inventar referencias o datos.
-- El idioma principal probable es el ingles; el rendimiento en castellano no esta verificado.
-- Las cuantizaciones agresivas (Q2_K, Q3_K_S) degradan la calidad de forma notable; no se recomiendan para produccion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que carece de validacion comunitaria.
-- No se documentan capacidades de tool calling ni de agentes; no asumir su disponibilidad sin pruebas.
-- El nombre sugiere un ajuste para SuperGPQA, pero no hay evidencia publica de su rendimiento en ese benchmark en este repositorio.
+- Sesgos conocidos: hereda los sesgos de Llama 3, incluyendo sesgos de genero, culturales y geograficos presentes en los datos de preentrenamiento de Meta. El ajuste sobre SuperGPQA puede reforzar sesgos academicos occidentales.
+- Riesgo de alucinacion: como todo modelo generativo, puede producir respuestas plausibles pero incorrectas, especialmente en disciplinas cientificas donde la precision es critica. No debe usarse como fuente unica de verdad en contextos medicos, legales o de ingenieria.
+- Limitaciones de contexto: 8.192 tokens nativos, insuficiente para documentos cientificos largos o conversaciones muy extensas sin tecnicas de ampliacion.
+- Limitaciones de idioma: la model card declara solo ingles; el rendimiento en castellano no esta garantizado ni documentado.
+- Restricciones de licencia: Llama 3 Community License permite uso comercial con condiciones, incluyendo la obligacion de incluir el aviso de licencia y la restriccion de superar 700 millones de usuarios activos mensuales sin licencia adicional de Meta.
+- Caveat de produccion: las cuantizaciones Q2_K y Q3_K_S degradan notablemente la calidad; para uso en produccion se recomienda Q4_K_M o superior. No hay cuantizaciones con imatrix disponibles, lo que puede afectar la perplejidad en comparacion con cuantizaciones ponderadas.
+- El repositorio tiene 0 likes y 867 descargas, lo que sugiere poca validacion comunitaria; no se han publicado evaluaciones independientes.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/CaIR_SuperGPQA_Llama-3-8B-Instruct-GGUF
-- Modelo original: https://huggingface.co/shi-rq/CaIR_SuperGPQA_Llama-3-8B-Instruct
-- Modelo base Llama 3: https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct
-- llama.cpp: https://github.com/ggerganov/llama.cpp
-- Ollama: https://ollama.com
+- Repositorio Hugging Face (cuantizacion GGUF): https://huggingface.co/mradermacher/CaIR_SuperGPQA_Llama-3-8B-Instruct-GGUF
+- Modelo base (ajuste fino): https://huggingface.co/shi-rq/CaIR_SuperGPQA_Llama-3-8B-Instruct
+- Dataset SuperGPQA: https://huggingface.co/datasets/m-a-p/SuperGPQA
+- Pagina de descargas de mradermacher para este modelo: https://hf.tst.eu/model#CaIR_SuperGPQA_Llama-3-8B-Instruct-GGUF
+- Repositorio de solicitudes de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico comparativo de cuantizaciones de ikawrakow: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- GitHub de mradermacher: https://github.com/mradermacher

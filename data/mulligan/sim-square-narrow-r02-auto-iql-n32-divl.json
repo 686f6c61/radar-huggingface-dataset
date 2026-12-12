@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Datasets - Hugging Face",
-      "url": "https://huggingface.co/datasets?other=sim-square-narrow",
-      "snippet": "mulligan/sim-square-narrow-c03-auto-iql-n32-policy-rollouts Viewer •Updated 3 days ago•21.7k• 57"
-    },
-    {
-      "title": "sim-square-broad-c02-auto-iql-success-bc-n32-policy-rollouts",
-      "url": "https://huggingface.co/datasets/mulligan/sim-square-broad-c02-auto-iql-success-bc-n32-policy-rollouts",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "sim-square-narrow-c02-auto-iql-success-bc-n32-policy-rollouts",
-      "url": "https://claru.ai/datasets/mulligan-sim-square-narrow-c02-auto-iql-success-bc-n32-policy-rollouts",
-      "snippet": "Policy rollout dataset for the sim-square-narrow task as part of the Mulligan project, containing 100 episodes of simulated robot manipulation data generated from an auto-IQL success-based behavior cloning policy."
-    },
-    {
-      "title": "Websim",
-      "url": "https://websim.com/",
-      "snippet": "Create, share, and explore interactive games and web pages using WebSim&#x27;s AI-powered simulation platform."
-    },
-    {
-      "title": "Mulligan (Pyq AI) — AI Automation Platform for Insurance",
-      "url": "https://www.arsumnc.com/products/pyq-ai",
-      "snippet": "At Pyq AI, we built Mulligan — an AI automation platform for insurance brokerages. Insurance brokers were spending 15+ hours weekly on manual data entry, policy comparisons, and commission reconciliation."
-    }
-  ]
+  "sources": []
 }

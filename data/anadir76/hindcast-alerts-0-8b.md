@@ -2,88 +2,86 @@
 
 ## Resumen
 
-Hindcast alerts 0.8B es un modelo de lenguaje especializado en generar resúmenes y recomendaciones prácticas a partir de alertas meteorológicas oficiales. Lo desarrolla el usuario anadir76 y deriva de Qwen/Qwen3.5-0.8B mediante un ajuste fino con LoRA y una cuantización posterior a 4 bits. Su propósito es muy concreto: producir el texto "Summary by Hindcast" que aparece en la pantalla de alertas de la aplicación iOS Hindcast, ejecutándose localmente en el teléfono mediante MLX Swift.
+Hindcast alerts 0.8B es un modelo de lenguaje de pequeno tamano (752 millones de parametros) afinado por el desarrollador independiente anadir76 para generar textos meteorologicos breves dentro de la aplicacion iOS Hindcast (EverWeather). Parte del modelo base Qwen/Qwen3.5-0.8B y se distribuye cuantizado en 4 bits con la libreria MLX, lo que permite ejecutarlo directamente en el dispositivo (on-device) mediante MLX Swift, sin depender de servidores externos.
 
-El modelo recibe como entrada una lista de alertas meteorológicas para una ubicación, una nota breve sobre cada tipo de alerta y las alertas vigentes en cada día, y devuelve un objeto JSON con un resumen conjunto, consejos diarios y las alertas utilizadas. Está diseñado para un contexto de aplicación móvil, no como modelo de propósito general, lo que explica su tamaño reducido (752 millones de parámetros) y su licencia permisiva Apache 2.0.
+El modelo resuelve un problema muy concreto: transformar listas estructuradas de alertas meteorologicas oficiales (NWS, MeteoAlarm, ECCC y otras fuentes) y datos de pronostico en textos cortos en ingles de nivel B1, con salida en JSON de claves fijas. Cubre cinco tareas de la app: resumen de alertas, resumen diario ("Today brief"), texto por etapa de un viaje, historia "on this day" y nota de confianza del pronostico.
 
-Su relevancia radica en el patrón de destilación: un modelo profesor mayor (Qwen3.6-35B-A3B) generó las respuestas de entrenamiento y un segundo pase del mismo modelo filtró las incorrectas, con comprobaciones programáticas adicionales. El resultado es un modelo pequeño que, según el autor, supera las verificaciones automáticas de la aplicación en el 100 % de un conjunto de 500 casos de prueba.
+Su relevancia reside en el enfoque: un modelo diminuto, cuantizado y ejecutado localmente para una tarea acotada y verificable, con comprobaciones posteriores en la app que descartan respuestas con cifras o peligros no presentes en la entrada. La licencia Apache 2.0 facilita su reutilizacion, aunque el alcance esta limitado al ingles y a un dominio muy especifico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-0.8B) |
+| Arquitectura | Transformer (derivada de Qwen3.5; detalles de la arquitectura base no disponibles en la informacion proporcionada) |
 | Parametros totales | 752.393.024 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits, group size 32 |
+| Tipos de cuantizacion | 4 bits, group size 32 (unico formato publicado) |
 | Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato MLX) |
+| Formato de pesos | safetensors (MLX, cuantizado 4-bit) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-0.8B, un transformer de 752 millones de parámetros. Sobre esa base se aplicó un ajuste fino con LoRA de rango 32 sobre todas las capas lineales, seguido de la fusión de los adaptadores y una cuantización a 4 bits con tamaño de grupo 32. El resultado se distribuye en formato MLX para su ejecución en dispositivos Apple mediante MLX Swift.
+El modelo se construye sobre Qwen/Qwen3.5-0.8B, un transformer de 0,8 mil millones de parametros. Sobre esa base se aplico un fine-tune LoRA de rango 32 en todas las capas lineales, seguido de fusion de los adaptadores y cuantizacion a 4 bits con group size 32. El resultado se empaqueta para MLX, lo que permite inferencia en hardware Apple (iPhone, iPad, Mac).
 
-Los datos de entrenamiento proceden de conjuntos de alertas de servicios meteorológicos oficiales como NWS, MeteoAlarm y ECCC, entre otros. Las respuestas de entrenamiento las generó un modelo profesor mayor, Qwen3.6-35B-A3B, y un segundo pase del mismo modelo rechazó las respuestas incorrectas. Además, se aplicaron comprobaciones programáticas que descartaban respuestas con cifras o peligros que no aparecían en la entrada. No se especifica el número de tokens de entrenamiento ni el volumen exacto del dataset.
+Los datos de entrenamiento combinan conjuntos de alertas de servicios oficiales (NWS, MeteoAlarm, ECCC y otras fuentes) para la tarea de resumen de alertas, y entradas generadas por generadores meteorologicos simples que cubren multiples climas, estaciones y ambos sistemas de unidades para el resto de tareas. Las respuestas fueron producidas por un modelo local mayor (Qwen3.6-35B-A3B), con una segunda pasada del mismo modelo para rechazar respuestas incorrectas y comprobaciones de codigo que descartan salidas con numeros o peligros ausentes en la entrada. No se especifica el numero de tokens de entrenamiento ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de resúmenes en inglés de nivel B1 a partir de conjuntos de alertas meteorológicas.
-- Producción de salida estructurada en JSON con los campos `summary`, `days` (con `day` y `advice`) y `used`.
-- Generación de entre uno y tres consejos prácticos por día.
-- Síntesis del significado conjunto de varias alertas simultáneas.
-- Ejecución local en dispositivos iOS mediante MLX Swift.
-- No se documenta soporte de tool calling, razonamiento multi-paso, visión, audio ni otras capacidades generales.
+- Generacion de texto meteorologico breve en ingles de nivel B1, orientado a lectura rapida.
+- Salida estructurada en JSON con claves fijas (`summary`, `days`, `advice`, `used`, `brief`, `note`).
+- Resumen conjunto de varias alertas meteorologicas y explicacion de su significado combinado.
+- Generacion de consejos practicos (1 a 3 por dia) a partir de alertas y pronostico.
+- Redaccion de textos por etapa de viaje y parrafos historicos "on this day".
+- Nota de confianza del pronostico basada en la coincidencia entre modelos meteorologicos.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Pantalla de alertas de la app Hindcast: el modelo genera el resumen y los consejos diarios que la aplicación muestra al usuario, ejecutándose en el propio teléfono sin conexión a servidores.
-- Aplicaciones meteorológicas móviles: integración del modelo en apps iOS que necesiten traducir alertas oficiales a lenguaje claro para el usuario final.
-- Asistentes de viaje: generación de recomendaciones prácticas por día a partir de las alertas vigentes en el destino, en formato JSON consumible por la interfaz.
-- Notificaciones resumidas: producción de textos breves en inglés B1 para avisos push que sinteticen varias alertas activas a la vez.
-- Prototipado de funciones de accesibilidad: uso del resumen en lenguaje sencillo para usuarios que necesitan una interpretación rápida de alertas complejas.
-- Investigación sobre destilación de modelos: ejemplo reproducible de ajuste fino con LoRA sobre un modelo de 0,8B para una tarea acotada, con verificación programática de salidas.
-- Filtrado previo en pipelines de alertas: generación de borradores que un sistema posterior valida antes de publicarse, dado que la app descarta las respuestas que no superan sus comprobaciones.
+- Resumen de alertas en aplicacion movil: el modelo recibe la lista de alertas activas de un lugar y genera un texto que explica que significan en conjunto, integrado en la pantalla de alertas de la app Hindcast.
+- Briefing diario del tiempo: produce de 2 a 5 frases sobre el dia y la noche, incluyendo alertas y sensacion termica, como resumen de inicio de la aplicacion.
+- Asistencia en planificacion de viajes: genera el texto meteorologico de cada etapa de un viaje a partir de los dias correspondientes, sirviendo de base para la lista de equipaje que elabora la app.
+- Contenido editorial "on this day": redacta un parrafo sobre el tiempo en una fecha concreta en anos pasados, reutilizable como contenido de engagement dentro de la app.
+- Nota de confianza del pronostico: explica en lenguaje llano cuanto coinciden los modelos meteorologicos en la temperatura maxima prevista, ayudando al usuario a calibrar la fiabilidad.
+- Inferencia on-device en iOS: al ejecutarse con MLX Swift en el telefono, permite generar estos textos sin conexion y sin enviar datos meteorologicos a servidores externos.
+- Prototipado de asistentes meteorologicos especializados: sirve como referencia para quien quiera construir un modelo de dominio acotado con salida JSON verificable sobre una base Qwen pequena.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Resultado |
-|---|---|
-| Conjunto de 500 alertas de prueba: respuestas que superan las comprobaciones de la app | 500/500 (430 tal cual, 70 tras el paso de reparación) |
-| Valoración del modelo profesor Qwen3.6-35B-A3B sobre las respuestas | 97,2 % correctas |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo cuantizado a 4 bits ocupa aproximadamente 0,5 GB en disco (tamaño del repo), por lo que la inferencia requiere muy poca memoria.
-- GPU recomendadas: no aplica en su formato nativo; está pensado para ejecutarse en Apple Silicon mediante MLX.
-- Cabe en cualquier dispositivo Apple con soporte MLX, incluidos iPhone y iPad recientes.
-- Opciones de despliegue: MLX Swift (formato nativo del repo); no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria estimada: el repo ocupa 1,9 GB en cuantizacion 4-bit; la inferencia requiere del orden de 1 a 2 GB de memoria unificada, segun el runtime y el contexto.
+- GPU recomendadas: el formato publicado es MLX, pensado para Apple Silicon (serie M) y dispositivos iOS/iPadOS; no se distribuyen pesos GGUF ni safetensors en precision completa para GPU NVIDIA.
+- Cabe en hardware de consumo: si, en iPhone, iPad y Mac con chip Apple; no se documenta soporte para GPU de consumo NVIDIA en el formato actual.
+- Opciones de despliegue: MLX y MLX Swift (unico runtime documentado). No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Hindcast alerts 0.8B | 752 M | no disponible | Apache 2.0 | Resúmenes de alertas meteorológicas en inglés, MLX |
-| Qwen/Qwen3.5-0.8B (base) | 0,8 B | no disponible | no disponible | Modelo generalista de texto |
-| Qwen3.6-35B-A3B (profesor) | 35 B totales (MoE) | no disponible | no disponible | Modelo generalista de mayor tamaño usado como profesor |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Enfoque |
+|---|---|---|---|---|---|---|
+| Hindcast alerts 0.8B | 752 M | no disponible | en | Apache 2.0 | safetensors MLX 4-bit | Dominio meteorologico, on-device |
+| Qwen/Qwen3.5-0.8B (base) | ~0,8 B | no disponible | multilingue (segun modelo base) | no disponible en la informacion | safetensors | Proposito general |
+| Qwen3.6-35B-A3B (generador de datos) | 35 B (MoE) | no disponible | no disponible | no disponible | no disponible | Proposito general, usado para sintetizar respuestas |
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo admite inglés; no se ha entrenado para otros idiomas.
-- El modelo está especializado en una única tarea (resúmenes de alertas meteorológicas) y no debe emplearse como modelo generalista.
-- La aplicación verifica cada respuesta antes de mostrarla; si la comprobación falla, la respuesta no se muestra, lo que indica que el modelo puede producir salidas inválidas.
-- No debe usarse como única fuente para decisiones de seguridad: siempre hay que leer el texto oficial de la alerta.
-- Riesgo de alucinación de cifras o peligros no presentes en la entrada, mitigado parcialmente por las comprobaciones programáticas durante el entrenamiento.
-- No se documentan sesgos específicos ni el volumen o composición exacta del dataset de entrenamiento.
-- La licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el uso de las salidas recae en el integrador.
+- Solo soporta ingles; no se ha entrenado ni evaluado en castellano ni otros idiomas.
+- Dominio muy restringido: fuera de las tareas meteorologicas previstas, la calidad no esta garantizada.
+- Riesgo de alucinacion mitigado parcialmente por comprobaciones en la app, que descartan respuestas con numeros o peligros no presentes en la entrada; si la comprobacion falla, la respuesta no se muestra.
+- No debe usarse como unica fuente para decisiones de seguridad; la model card indica leer siempre el texto oficial de la alerta.
+- Unico formato publicado: MLX 4-bit; no hay pesos en precision completa ni GGUF, lo que limita su uso fuera del ecosistema Apple.
+- No se documentan sesgos especificos, pero al derivar de un modelo base general y entrenarse con fuentes oficiales de varios paises, puede reflejar sesgos de esas fuentes.
+- No se especifican la longitud de contexto ni el numero de tokens de entrenamiento, lo que dificulta evaluar su comportamiento con entradas largas.
+- Uso comercial permitido por la licencia Apache 2.0, sujeta a las condiciones de la licencia del modelo base Qwen3.5-0.8B.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/anadir76/hindcast-alerts-0.8b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.

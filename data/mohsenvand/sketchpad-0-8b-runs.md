@@ -2,96 +2,95 @@
 
 ## Resumen
 
-Sketchpad-0.8B runs es una colección de adaptadores LoRA entrenados sobre el modelo base Qwen/Qwen3.5-0.8B, publicada por el usuario mohsenvand como material de investigación intermedio hacia el modelo Sketchpad-0.8B. No se trata de un modelo autónomo, sino de un repositorio de runs de entrenamiento con sus configuraciones, evaluaciones y registros, pensado para documentar el proceso de ajuste fino de una tarea muy concreta: la aritmética posicional por pasos.
+Sketchpad-0.8b-runs es un repositorio de adaptadores LoRA publicados por el investigador mohsenvand como material complementario del modelo Sketchpad-0.8B, un prototipo de investigación centrado en aritmética exacta. No es un modelo autónomo: cada carpeta contiene un adaptador PEFT que se carga sobre el modelo base Qwen/Qwen3.5-0.8B (0.8 mil millones de parámetros), con rango 16 y alpha 32, aplicado únicamente a las capas de lenguaje y dejando intacta la torre de visión.
 
-El modelo base es un transformer multimodal de 0,8 mil millones de parámetros con torre de visión, pero los adaptadores LoRA (rank 16, alpha 32) se aplican exclusivamente a las capas de lenguaje; la torre de visión queda intacta. La tarea aprendida consiste en leer una columna de una hoja de cálculo representada como tres celdas de 32 × 32 apiladas y escribir el siguiente paso del algoritmo, lo que permite resolver sumas y multiplicaciones de longitud arbitraria mediante pasos sucesivos.
+El objetivo del proyecto es demostrar que un modelo pequeño puede realizar sumas y multiplicaciones de forma exacta y de longitud arbitraria si se le entrena para leer una columna de una tabla aritmética (tres celdas de 32 × 32 apiladas) y escribir el siguiente paso. El conjunto de estados posibles es finito: 242 filas para la suma, 1.553 para la multiplicación y 1.795 para la unión de ambas. Una ejecución se considera correcta cuando, para cada fila, el logit de la respuesta correcta supera al de todas las incorrectas.
 
-La relevancia de este repositorio es metodológica más que de producto: documenta 19 runs con métricas de exactitud por fila de tabla, márgenes de logit, perplejidad de texto frente al base y rendimiento en cadenas largas. Es una vista previa de investigación, no un asistente general ni un modelo con ajuste de seguridad, y su licencia es propietaria.
+El repositorio es relevante porque documenta de forma transparente 19 ejecuciones de entrenamiento con sus curvas de evaluación y registros, incluyendo las que fracasaron. La licencia es propietaria (sketchpad-proprietary) y el modelo se describe explícitamente como una vista previa de investigación, no como un asistente general ni ajustado para seguridad.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base Qwen/Qwen3.5-0.8B) con adaptadores LoRA en capas de lenguaje |
-| Parámetros totales | 0,8 B (modelo base); adaptadores LoRA de rank 16 y alpha 32 |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Adaptador LoRA sobre transformer multimodal Qwen3.5-0.8B (capas de lenguaje; torre de visión sin modificar) |
+| Parametros totales | 0.8 mil millones (modelo base); adaptadores LoRA de rango 16 y alpha 32 |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
+| Tipos de cuantizacion | No disponible (los pesos se distribuyen en safetensors sin cuantizar) |
 | Idiomas soportados | No disponible |
-| Licencia | Propietaria (sketchpad-proprietary); modelo base Apache 2.0 |
-| Formato de pesos | safetensors (adapter_model.safetensors) con PEFT; incluye adapter_config.json, eval.json y train_log.json |
+| Licencia | Propietaria (sketchpad-proprietary); modelo base Qwen3.5-0.8B bajo Apache 2.0 |
+| Formato de pesos | safetensors (adapter_model.safetensors) con PEFT |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene adaptadores LoRA entrenados con PEFT sobre Qwen/Qwen3.5-0.8B. Cada carpeta de run incluye configuración del adaptador, pesos en safetensors, un archivo de evaluación con la tabla y las pruebas largas, y un registro de entrenamiento. Los adaptadores se aplican solo a las capas de lenguaje, con rank 16 y alpha 32, dejando la torre de visión sin modificar.
+Cada adaptador es un LoRA de rango 16 y alpha 32 insertado en las capas de lenguaje del modelo base Qwen3.5-0.8B; la torre de visión queda congelada. El modelo recibe como entrada una columna de una tabla aritmética compuesta por tres celdas de 32 × 32 apiladas y genera el siguiente paso de la operación. Para la suma el paso se codifica en dos tokens (o uno, en la variante e2b); para la multiplicación se emplean tres tokens por paso y cinco tipos de paso: MUL, ADD, ADZ, FLS y NXT.
 
-La tarea se formula como una tabla finita de filas: 242 para el sumador, 1.553 para el multiplicador y 1.795 para el modelo unión que cubre ambas operaciones. Cada paso del algoritmo corresponde a una fila de esa tabla; un run se considera correcto en una fila cuando el logit de la respuesta correcta supera al de todas las incorrectas, y el margen mide esa ventaja. Los runs del multiplicador y del unión emplean una función de pérdida con muestreo de toda la tabla en cada paso, un término hinge que empuja cada fila por encima de un margen y un término KL que mantiene las predicciones de texto cerca de las del modelo base. La receta v2 añade tasa de aprendizaje decreciente, batch duplicado y replay de las filas que fallaron o quedaron por debajo de la mitad del hinge en la última comprobación completa. El multiplicador descompone la operación larga en cinco tipos de paso (MUL, ADD, ADZ, FLS, NXT), escribiendo los dos dígitos del paso y el siguiente paso como tres tokens.
+El entrenamiento de las ejecuciones de multiplicación y unión utiliza una función de pérdida que muestrea la tabla completa en cada paso, empuja cada fila por encima de un margen (hinge) y mantiene las predicciones de texto cercanas a las del modelo base mediante un término KL. La receta v2 añade una tasa de aprendizaje con decaimiento, batch duplicado y replay de las filas que fallaron o quedaron por debajo de la mitad del hinge en la última comprobación completa. La nomenclatura de las carpetas codifica semilla (s), presupuesto de pasos, peso del término KL (kl1), hinge (h4), parada al superar margen 3 (stop3) y continuación desde un adaptador previo (cont). No se especifica el número de tokens de entrenamiento ni la composición del dataset más allá de la tabla aritmética descrita.
 
 ## Capacidades
 
-- Aritmética posicional por pasos: suma por columnas y multiplicación larga descompuesta en cinco tipos de paso.
-- Lectura de representaciones visuales de celdas de 32 × 32 apiladas en grupos de tres (pipeline image-text-to-text).
-- Generación de respuestas de uno, dos o tres tokens por paso según el run.
-- Ejecución de cadenas largas: productos de 4 × 4, 6 × 6 y 10 × 10, y sumas de 10, 100 y 1.000 dígitos, con resultados exactos en los runs que superan todas las filas de la tabla.
-- Modelo unión que cubre suma y multiplicación con un solo adaptador.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso general.
-- No dispone de modo thinking, audio ni capacidades multilingües documentadas.
+- Aritmética exacta de suma de columnas: las ejecuciones adder alcanzan 242/242 filas superadas y resuelven sumas de 10, 100 y 1.000 dígitos de forma exacta en las pruebas realizadas.
+- Aritmética exacta de multiplicación larga: la ejecución multiplier/e4-s1-1500-kl1 supera 1.553/1.553 filas y resuelve productos de 4 × 4, 6 × 6 y 10 × 10 dígitos de forma exacta.
+- Unión de suma y multiplicación en un único adaptador: las ejecuciones union/e5v2 y e6 superan 1.795/1.795 filas y resuelven tanto productos como sumas de 10, 100 y 1.000 dígitos.
+- Entrada multimodal imagen-texto: el pipeline declarado es image-text-to-text, aunque la tarea efectiva se limita a leer celdas de una tabla.
+- No soporta tool calling, function calling ni razonamiento multi-paso de propósito general.
+- No se documentan capacidades multilingües ni modos especiales de razonamiento (thinking mode, visión general, audio).
 
 ## Casos de uso
 
-- Investigación sobre aritmética exacta en modelos pequeños: los runs permiten estudiar cómo un adaptador LoRA de 0,8 B aprende una tabla finita de pasos y generaliza a longitudes arbitrarias, con métricas por fila y márgenes de logit registrados.
-- Reproducción de experimentos de ajuste fino: cada carpeta incluye configuración, pesos, evaluación y registro de entrenamiento, lo que facilita replicar recetas v1 y v2 y comparar semillas y presupuestos de pasos.
-- Análisis de estabilidad del entrenamiento: la tabla de runs muestra la relación entre margen mínimo, filas superadas y rendimiento en cadenas largas, útil para estudiar el efecto del hinge y del término KL.
-- Evaluación de la degradación del lenguaje: la columna de perplejidad de texto frente al base permite medir cuánto pierde el modelo en predicción de texto al especializarse en aritmética.
-- Estudio de adaptadores sobre modelos multimodales: al dejar intacta la torre de visión, sirve para analizar cómo el ajuste de las capas de lenguaje afecta a la lectura de representaciones visuales estructuradas.
-- Docencia y divulgación sobre LoRA: el repositorio es un ejemplo concreto de ajuste paramétricamente eficiente con evaluación detallada y trazabilidad completa de cada run.
+- Verificación de sumas y multiplicaciones de precisión arbitraria: el adaptador recorre paso a paso la tabla aritmética y puede validar resultados de operaciones con muchos dígitos allí donde un modelo generativo estándar alucina.
+- Investigación en aritmética exacta con modelos pequeños: sirve como banco de pruebas reproducible para estudiar cómo un LoRA de rango 16 induce un comportamiento determinista sobre un espacio finito de estados.
+- Estudio de recetas de entrenamiento: las 19 carpetas con eval.json y train_log.json permiten comparar semillas, hinges, pesos KL y estrategias de replay en condiciones controladas.
+- Generación de datos sintéticos verificables: las salidas paso a paso de la tabla pueden usarse como trazas etiquetadas para entrenar o evaluar otros sistemas aritméticos.
+- Auditoría de alineación con el modelo base: el término KL y la perplejidad de texto reportada (multiplicadores entre 0.968 y 1.095 respecto al base) permiten medir cuánto degrada el adaptador las capacidades lingüísticas originales.
+- Demostración educativa de cómputo neuronal exacto: útil para explicar en docencia o divulgación cómo se puede forzar a un transformer a operar sobre una tabla finita en lugar de aproximar.
+- Reproducción de resultados de un paper: el repositorio acompaña a arXiv:2611.04434 y facilita replicar las ejecuciones con PEFT sobre Qwen3.5-0.8B.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son evaluaciones internas por fila de tabla y pruebas de cadenas largas, no benchmarks estándar.
+Los datos disponibles son las métricas internas de la tabla aritmética (filas superadas, margen mínimo y perplejidad de texto relativa al base), no benchmarks estándar como MMLU, HumanEval o GSM8K.
 
-| Run | Filas superadas | Margen mínimo | Perplejidad de texto vs base | Cadenas largas |
+| Ejecucion | Filas superadas | Margen minimo | Perplejidad texto vs base | Pruebas largas |
 |---|---|---|---|---|
-| adder/e2-s0 | 242/242 | 1,46 | ×1,095 | + 20/20, 5/5, 2/2 |
-| adder/e2-s1-kl1 | 242/242 | 3,56 | ×1,007 | + 20/20, 5/5, 2/2 |
-| adder/e2b-s1 | 242/242 | 1,25 | ×1,009 | + 20/20, 5/5, 2/2 |
-| multiplier/e4-s1-1500-kl1 | 1.553/1.553 | 2,24 | ×0,997 | × 20/20, 10/10, 5/5 |
-| multiplier/e4-s3-1500-kl1-h4 | 1.553/1.553 | 2,86 | ×1,014 | × 20/20, 10/10, 5/5 |
-| union/e5v2-s3-4000-h4-stop3 | 1.795/1.795 | 5,21 | ×0,997 | × 20/20, 10/10, 5/5; + 20/20, 5/5, 2/2 |
-| union/e6-s3-3000-h4-stop3 | 1.795/1.795 | 3,35 | ×1,007 | × 20/20, 10/10, 5/5; + 20/20, 5/5, 2/2 |
+| adder/e2-s0 | 242/242 | 1.46 | ×1.095 | + 20/20, 5/5, 2/2 |
+| adder/e2-s1-kl1 | 242/242 | 3.56 | ×1.007 | + 20/20, 5/5, 2/2 |
+| adder/e2b-s1 | 242/242 | 1.25 | ×1.009 | + 20/20, 5/5, 2/2 |
+| multiplier/e4-s1-1500-kl1 | 1.553/1.553 | 2.24 | ×0.997 | × 20/20, 10/10, 5/5 |
+| multiplier/e4-s1-1500-kl1-h4 | 1.551/1.553 | -4.87 | ×1.004 | × 20/20, 8/10, 3/5 |
+| multiplier/e4-s2-800-kl1 | 1.513/1.553 | -7.84 | ×1.006 | × 12/20, 4/10, 0/5 |
+| multiplier/e4-s2-1500-kl1 | 1.472/1.553 | -15.10 | ×0.968 | × 10/20, 0/10, 0/5 |
+| multiplier/e4-s3-1500-kl1-h4 | 1.553/1.553 | 2.86 | ×1.014 | × 20/20, 10/10, 5/5 |
+| union/e5v2-s1-4000-h4-stop3 | 1.795/1.795 | 4.66 | ×0.989 | × 20/20, 10/10, 5/5; + 20/20, 5/5, 2/2 |
+| union/e5v2-s3-4000-h4-stop3 | 1.795/1.795 | 5.21 | ×0.997 | × 20/20, 10/10, 5/5; + 20/20, 5/5, 2/2 |
+| union/e6-s3-3000-h4-stop3 | 1.795/1.795 | 3.35 | ×1.007 | × 20/20, 10/10, 5/5; + 20/20, 5/5, 2/2 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base es de 0,8 B de parámetros; los adaptadores LoRA añaden una fracción mínima. No se especifican requisitos oficiales.
-- GPU recomendadas: las mediciones del autor se realizaron en H100 y en Apple M4 con PyTorch; no se documentan otras configuraciones.
-- Cabe en GPU de consumo: por el tamaño del modelo base (0,8 B), es previsible que quepa en GPUs de consumo, aunque no se aportan cifras oficiales.
-- Opciones de despliegue: PEFT sobre Qwen/Qwen3.5-0.8B; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- El modelo base Qwen3.5-0.8B es de 0.8 mil millones de parámetros; la inferencia en precisión completa requiere aproximadamente 2 GB de VRAM, y en cuantización de 8 bits o 4 bits puede bajar a 1-1.5 GB.
+- Los adaptadores LoRA añaden un peso despreciable (el repositorio completo ocupa 0.8 GB, incluyendo todos los adaptadores y registros).
+- Cabe en cualquier GPU de consumo moderna: RTX 3060, RTX 4060, RTX 4090, así como en Apple Silicon (las mediciones del autor se hicieron en H100 o M4).
+- Despliegue mediante PEFT sobre el modelo base con PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI para este adaptador.
+- No se publican cifras de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Sketchpad-0.8B runs | 0,8 B (base) + LoRA | No disponible | Aritmética por pasos sobre tabla finita | Propietaria | Hugging Face (adaptadores) |
-| Qwen/Qwen3.5-0.8B | 0,8 B | No disponible | Modelo base multimodal | Apache 2.0 | Hugging Face |
-| Sketchpad-0.8B | 0,8 B (base) + LoRA | No disponible | Modelo final del mismo proyecto | Propietaria | Hugging Face |
-
-No se dispone de datos de rendimiento de los modelos comparables en la información proporcionada.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (adaptadores LoRA para aritmética exacta sobre tablas finitas), y los benchmarks estándar no permiten situarlo frente a modelos generativos de propósito general.
 
 ## Limitaciones y advertencias
 
-- No es un asistente general: está especializado en una tarea aritmética concreta y no está ajustado para seguridad.
-- Solo puede operar sobre el conjunto finito de columnas de su tabla (242, 1.553 o 1.795 filas según el run); fuera de esa tabla no hay garantía.
-- Varios runs no superan todas las filas y presentan márgenes negativos, lo que implica errores en pasos concretos y, por tanto, en resultados de cadenas largas.
-- La licencia es propietaria (sketchpad-proprietary), lo que restringe el uso comercial; el modelo base es Apache 2.0 y se aplica su aviso correspondiente.
-- No hay información sobre sesgos, idiomas soportados ni longitud de contexto.
-- Es una vista previa de investigación con paper pendiente de publicación; no debe usarse en producción.
-- La perplejidad de texto varía entre runs (desde ×0,968 hasta ×1,095), lo que indica degradación variable de las capacidades lingüísticas del base.
+- Vista previa de investigación: no es un asistente general ni está ajustado para seguridad; no debe usarse en producción como chatbot.
+- Dominio extremadamente restringido: solo opera sobre la tabla aritmética descrita (242 filas para suma, 1.553 para multiplicación, 1.795 para la unión); fuera de ese espacio no hay garantía alguna.
+- Licencia propietaria (sketchpad-proprietary): el uso comercial está restringido por los términos del archivo LICENSE, aunque el modelo base Qwen3.5-0.8B sea Apache 2.0.
+- Riesgo de alucinación fuera de la tarea: el adaptador no está entrenado para generar texto libre y puede degradar las capacidades lingüísticas del modelo base, como refleja la perplejidad relativa (hasta ×1.095 en adder/e2-s0).
+- Varias ejecuciones no alcanzan la tabla completa (por ejemplo, multiplier/e4-s2-1500-kl1 con 1.472/1.553 filas y margen -15.10), por lo que no son exactas en todas las longitudes.
+- Longitud de contexto, idiomas soportados y cuantizaciones no documentados.
+- La torre de visión no se entrena; el pipeline image-text-to-text se limita a la lectura de celdas de la tabla, no a visión general.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/mohsenvand/sketchpad-0.8b-runs
-- Modelo final Sketchpad-0.8B: https://huggingface.co/mohsenvand/sketchpad-0.8b-preview
-- Modelo base Qwen/Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Repositorio Hugging Face: https://huggingface.co/mohsenvand/sketchpad-0.8b-runs
+- Modelo Sketchpad-0.8B (preview): https://huggingface.co/mohsenvand/sketchpad-0.8b-preview
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Paper: https://arxiv.org/abs/2611.04434

@@ -5,7 +5,7 @@
   "author": "trebell",
   "url": "https://huggingface.co/trebell/ministral3-8b-groundex",
   "created_at": "2026-12-06T02:29:36.000Z",
-  "updated_at": "2026-12-11T01:49:28.000Z",
+  "updated_at": "2026-12-11T14:37:07.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 179,
+  "downloads_30d": 204,
   "trending_score": 0,
   "parameters": 8918026240,
   "parameters_human": "8.92B",

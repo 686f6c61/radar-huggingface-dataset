@@ -2,97 +2,95 @@
 
 ## Resumen
 
-YOLO26 Pose (RKNN3 / RK1828) es un conjunto de modelos de estimación de pose humana derivados de Ultralytics YOLO26, convertidos al formato RKNN3 para su ejecución sobre la NPU del SoC Rockchip RK1828. El repositorio, publicado por el usuario qhddz, incluye las variantes n, s y m del modelo en cuantización int8 y fp16, junto con un demo precompilado para host x86_64 conectado por PCIe. El modelo resuelve la detección de personas y la extracción de 17 keypoints por instancia en un único pase.
+YOLO26 Pose (RKNN3 / RK1828) es un paquete de modelos de estimación de pose derivados de Ultralytics YOLO26, convertidos al formato propietario RKNN3 para su ejecución sobre la NPU del SoC Rockchip RK1828. El autor, qhddz, publica las variantes n, s y m del detector de pose (detección de persona más 17 keypoints) en cuantización int8 y fp16, junto con un demo precompilado para host x86_64 que se comunica con el acelerador por PCIe.
 
-La relevancia del artefacto es práctica: no se trata de un modelo entrenado desde cero, sino de un paquete listo para desplegar en hardware de borde con NPU. El autor indica que los ficheros `.rknn` se convirtieron con los pipelines oficiales de `rknn3-model-zoo` y se verificaron en hardware RK1828 real, de modo que el usuario no necesita compilar ni convertir nada. Esto elimina una de las fricciones habituales del despliegue en NPU, donde la cadena de conversión suele ser específica de cada versión de toolkit.
+No se trata de un modelo de lenguaje ni de un modelo generativo: es un artefacto de despliegue orientado a visión por computador en el borde. Su relevancia radica en que evita al desarrollador todo el proceso de conversión y compilación con el SDK de Rockchip, ya que los ficheros `.rknn` han sido verificados sobre hardware real RK1828. El repositorio ocupa aproximadamente 0,1 GB e incluye etiquetas COCO y una imagen de muestra para pruebas inmediatas.
 
-La información publicada es escasa: no se detallan parámetros, contexto, composición del dataset de entrenamiento ni resultados de benchmarks más allá de una medición de latencia y confianza sobre una imagen de muestra. La licencia AGPL-3.0, heredada de Ultralytics, es un factor determinante para cualquier uso en producción.
+La información disponible es escasa en cuanto a arquitectura interna, datos de entrenamiento y benchmarks: la model card se limita a indicar la procedencia (Ultralytics YOLO26), las variantes incluidas y una medición de latencia. Cualquier dato no presente en esa fuente se marca como no disponible en esta ficha.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | CNN de detección y estimación de pose (Ultralytics YOLO26 pose), cabecera de persona + 17 keypoints |
-| Parametros totales | no disponible (variantes n, s y m; recuento no publicado) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | YOLO26 Pose de Ultralytics (detector de persona + 17 keypoints), convertido a RKNN3 |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | int8 (`i8`) y fp16 |
-| Idiomas soportados | no aplica (modelo de visión) |
+| Tipos de cuantización | int8 (i8) y fp16; la variante m solo se distribuye en i8 |
+| Idiomas soportados | no aplica (no procesa texto) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | `.rknn` + fichero `.weight` (RKNN3) |
+| Formato de pesos | `.rknn` + fichero `.weight` asociado; demo x86_64 en `.tar.gz` |
+| Plataforma objetivo | Rockchip RK1828 (RKNN3, host x86_64 vía PCIe) |
+| Variantes incluidas | yolo26n-pose, yolo26s-pose, yolo26m-pose |
+| Resolución de entrada | no disponible |
+| Tamaño del repositorio | ~0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Ultralytics YOLO26 en su variante de pose, una red convolucional de una sola etapa que predice simultáneamente cajas de persona y 17 keypoints por instancia. El repositorio no aporta detalles sobre el backbone, la composición del dataset de entrenamiento, el número de tokens o imágenes vistas, ni sobre si hubo fases de ajuste fino específicas. Toda esa información debe consultarse en la documentación de Ultralytics, no en esta model card.
+La model card no describe la arquitectura interna más allá de identificar el modelo de origen como Ultralytics YOLO26 en su tarea de pose estimation, que combina detección de personas con la regresión de 17 keypoints por instancia. Se desconoce el backbone, el número de parámetros, la resolución de entrenamiento y la composición del dataset utilizado por Ultralytics; todo ello debe consultarse en la documentación oficial del modelo original.
 
-La innovación relevante de este paquete no está en el modelo sino en el pipeline de despliegue: la conversión a RKNN3 mediante `rknn3-model_zoo` y la verificación en silicio RK1828. Se incluyen además las librerías de runtime y un demo C++ para x86_64 que se comunica con la NPU a través de PCIe, lo que permite probar el modelo desde un host convencional sin integrar previamente el SDK en la placa objetivo.
+El trabajo técnico del autor se centra en la conversión: los ficheros `.rknn` se generaron con los pipelines oficiales de rknn3-model-zoo y se validaron sobre hardware RK1828 real. Se incluye un demo en C++ precompilado para x86_64 con las librerías de runtime necesarias, de modo que el flujo de uso se reduce a descomprimir, ejecutar el binario pasando el `.rknn`, el `.weight` y una imagen. La variante m en fp16 se omite porque el fichero del paquete oficial del SDK estaba corrupto (era una copia byte a byte del `.rknn`), y el i8 incluido procede del paquete de demo precompilado del SDK.
 
 ## Capacidades
 
-- Detección de personas en imagen: devuelve cajas delimitadoras con puntuación de confianza.
-- Estimación de pose: 17 keypoints por persona detectada, en el esquema estándar de COCO.
-- Ejecución sobre NPU Rockchip RK1828 mediante RKNN3.
-- Variantes de tamaño n, s y m para ajustar el compromiso entre latencia y precisión.
-- Cuantización int8 para máximo rendimiento y fp16 para mayor fidelidad numérica.
-- Inferencia por fotograma individual a través del demo C++ incluido; no se documenta soporte de vídeo en streaming ni de procesamiento por lotes.
-- No dispone de tool calling, razonamiento multi-paso, capacidades multilingües ni modalities de texto, audio o vídeo más allá del fotograma de entrada.
+- Detección de personas en imagen con estimación de 17 keypoints por instancia.
+- Ejecución sobre NPU Rockchip RK1828 mediante el runtime RKNN3, con host x86_64 conectado por PCIe.
+- Dos precisiones disponibles: int8 para máximo rendimiento y fp16 para mayor fidelidad numérica (salvo en la variante m, solo i8).
+- Tres escalas de modelo (n, s, m) para ajustar el compromiso entre latencia y precisión.
+- Incluye lista de etiquetas COCO de 80 clases y una imagen de muestra lista para probar.
+- No soporta tool calling, agentes, razonamiento multi-paso ni procesamiento de lenguaje: es exclusivamente un modelo de visión.
 
 ## Casos de uso
 
-- Análisis de postura en gimnasios y entrenamiento: el modelo entrega 17 keypoints por persona, suficientes para calcular ángulos articulares y detectar compensaciones en ejercicios; la variante int8 mantiene latencias compatibles con corrección en tiempo real.
-- Control de aforo y seguridad en espacios: la detección de personas con confianza 0.929 medida en la imagen de muestra permite contar ocupantes y filtrar detecciones espurias antes de enviar alertas.
-- Videovigilancia en borde: al ejecutarse en la NPU del RK1828 sin depender de la nube, el flujo de vídeo no sale del dispositivo, lo que simplifica el cumplimiento de protección de datos.
-- Robótica e interacción humano-robot: la pose estimada sirve para que un brazo o una plataforma móvil ajuste su comportamiento a la posición de la persona; la variante n reduce la latencia a costa de precisión.
-- Rehabilitación y seguimiento clínico: la extracción de keypoints permite registrar rangos de movimiento en sesiones grabadas o en directo, con la variante fp16 cuando se prioriza la estabilidad numérica de las articulaciones.
-- Prototipado rápido en laboratorio: el demo x86_64 precompilado permite validar el modelo desde un PC con tarjeta RK1828 por PCIe antes de portar la integración a la plataforma final.
-- Deporte y análisis de movimiento: el modelo puede alimentar pipelines de biomecánica que calculen trayectorias de extremidades fotograma a fotograma, siempre que se añada la lógica de seguimiento entre frames, que el repositorio no incluye.
+- Análisis de postura en gimnasios y entrenamiento deportivo: el modelo detecta la persona y sus 17 keypoints en cada fotograma, lo que permite calcular ángulos articulares y corregir la técnica en tiempo real sobre un dispositivo empotrado con RK1828.
+- Control de calidad ergonómico en líneas de montaje: la variante n en int8 ofrece la latencia más baja de la familia y permite monitorizar posturas de operarios con cámaras industriales conectadas al SoC.
+- Videovigilancia y análisis de ocupación: la detección de personas con keypoints sirve para contar individuos, estimar orientación y detectar caídas en entornos residenciales o comerciales sin enviar vídeo a la nube.
+- Robótica e interacción humano-máquina: los keypoints de brazos y cabeza alimentan módulos de seguimiento o gestos en robots colaborativos que embarcan el RK1828 como acelerador de percepción.
+- Rehabilitación y teleasistencia: el modelo permite registrar rangos de movimiento articulares en sesiones domésticas, procesando localmente las imágenes para preservar la privacidad del paciente.
+- Prototipado rápido de visión en el borde: el demo precompilado de x86_64 permite validar el pipeline completo (cámara, inferencia, postproceso) antes de portar la solución al dispositivo final, gracias a que los pesos ya están compilados y verificados.
+- Análisis de vídeo deportivo offline: la variante m en int8, con 152 ms por fotograma medidos, es adecuada para procesar secuencias grabadas donde la latencia no es crítica y se prioriza la calidad de los keypoints.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Condiciones |
-|---|---|---|
-| Latencia | 152 ms/fotograma | yolo26m-pose int8 sobre RK1828 |
-| Confianza de persona | 0.929 | Imagen de muestra `little_boy.jpg` |
+La única medición publicada en la información disponible es la de latencia sobre hardware RK1828:
 
-No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval, GSM8K ni métricas estándar de pose como AP de keypoints en COCO. Los dos datos de la tabla son los únicos medidos y reportados por el autor.
+| Modelo | Precisión | Latencia | Confianza de persona (imagen de muestra) |
+|---|---|---|---|
+| yolo26m-pose | int8 | 152 ms/fotograma | 0,929 |
+
+No se han publicado resultados de benchmarks estándar (COCO AP de pose, OKS, etc.) ni mediciones para las variantes n y s en la información disponible.
 
 ## Requisitos de hardware
 
-- NPU objetivo: Rockchip RK1828 con soporte RKNN3. No se documenta compatibilidad con otras NPU de Rockchip ni con versiones anteriores del toolkit.
-- Host de desarrollo: x86_64 con conexión PCIe a la tarjeta RK1828, según el demo incluido.
-- VRAM: no disponible; el modelo se ejecuta sobre la memoria de la NPU, no sobre VRAM de GPU convencional.
-- GPU: no aplica. El paquete no incluye pesos en formatos ejecutables por CUDA (safetensors, GGUF, ONNX) y no se indica que se puedan obtener desde este repositorio.
-- GPU de consumo: no aplica por el mismo motivo; para ejecutar YOLO26 pose en una RTX sería necesario obtener los pesos originales de Ultralytics y exportarlos por otra vía.
-- Despliegue: runtime RKNN3 y demo C++ incluidos en `demo_x86_64.tar.gz`; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo de visión de este tipo.
-- Latencia: 152 ms/fotograma para la variante m en int8, equivalente a unos 6.6 FPS en ese modelo concreto. No se publican cifras para las variantes n y s ni para fp16.
-- Throughput: no disponible.
+- Acelerador: NPU del SoC Rockchip RK1828, obligatorio para ejecutar los ficheros `.rknn`; no son portables a otras plataformas sin reconversión.
+- Host: máquina x86_64 con conexión PCIe al RK1828, según indica la model card.
+- Memoria: no disponible; el repositorio completo ocupa aproximadamente 0,1 GB, pero no se detalla el consumo de memoria en ejecución.
+- GPU de consumo: no aplica; el modelo no se ejecuta en CUDA ni en GPUs convencionales.
+- Opciones de despliegue: runtime RKNN3 con el demo C++ incluido (`rknn_yolo26_pose_demo`) y las librerías de `./lib`; para otras integraciones, los pipelines de rknn3-model-zoo.
+- Latencia: 152 ms/fotograma para yolo26m-pose int8 en RK1828; sin datos de throughput para el resto de variantes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Formato | Licencia | Notas |
+| Modelo | Formato / plataforma | Variantes | Precisión | Licencia | Notas |
 |---|---|---|---|---|---|
-| YOLO26 pose (este repo) | no disponible (n/s/m) | Imagen | RKNN3 | AGPL-3.0 | Verificado en RK1828; 152 ms/frame en variante m int8 |
-| YOLO11 pose (Ultralytics) | no disponible | Imagen | PyTorch, ONNX, TensorRT | AGPL-3.0 | Referencia upstream de la familia; requiere conversión propia a NPU |
-| MediaPipe Pose | no disponible | Imagen | TFLite | Apache-2.0 | Orientado a dispositivos móviles; esquema de keypoints distinto |
-| RTMPose (MMPose) | no disponible | Imagen | ONNX, TensorRT | Apache-2.0 | Familia de estimadores de pose con variantes ligeras para borde |
+| YOLO26 Pose RKNN3 (este) | RKNN3 / RK1828 | n, s, m | int8, fp16 (m solo int8) | AGPL-3.0 | Pesos compilados y verificados en hardware; demo x86_64 incluido |
+| Ultralytics YOLO26 Pose (original) | PyTorch / ONNX | n, s, m, l, x | fp32, fp16 | AGPL-3.0 | Requiere conversión propia al formato de destino; más variantes disponibles |
+| Otros paquetes RKNN de pose en la comunidad | RKNN / RK35xx | variable | int8 | variable | No disponible información concreta para comparar en esta ficha |
 
-La comparación es cualitativa: no se dispone de métricas de precisión de este paquete frente a las alternativas, por lo que no es posible establecer un ranking de exactitud. La ventaja diferencial del repositorio es la disponibilidad inmediata en formato RKNN3 para RK1828; la desventaja, la licencia AGPL-3.0 frente a las alternativas Apache-2.0.
+No se dispone de datos de rendimiento comparables entre estas opciones en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia AGPL-3.0 de Ultralytics impone obligaciones de liberación del código fuente a quien distribuya o exponga por red un servicio basado en el modelo; es un obstáculo serio para productos comerciales cerrados.
-- El repositorio solo contiene pesos en formato RKNN3; no se ofrecen safetensors, ONNX ni GGUF, lo que limita la portabilidad a otros aceleradores.
-- No se publican métricas de precisión (AP de keypoints, mAP de personas) ni el comportamiento en escenas con oclusiones, multitud o poses atípicas.
-- El modelo está entrenado para el esquema de 17 keypoints de COCO; no cubre keypoints faciales finos ni de manos.
-- La única medición de latencia corresponde a la variante m en int8; las variantes n, s y fp16 no tienen cifras publicadas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin historial de validación por parte de la comunidad.
-- No se documentan sesgos demográficos ni el equilibrio del dataset de entrenamiento original.
-- El demo incluido se distribuye como tarball porque Hugging Face no permite ejecutables directos; conviene verificar su integridad antes de ejecutarlo.
-- No se especifica la versión del toolkit RKNN3 ni del firmware RK1828 necesarios, lo que puede provocar incompatibilidades con instalaciones distintas a la del autor.
+- Solo se ejecuta en la NPU del RK1828 mediante RKNN3; no es utilizable en GPUs, CPUs genéricas ni otras NPU sin reconversión desde el modelo original.
+- La variante m no incluye pesos fp16 por corrupción del fichero en el SDK oficial; si se necesita fp16 en esa escala, hay que reconvertir desde Ultralytics.
+- No hay datos publicados de precisión (AP de keypoints, OKS) que permitan estimar la degradación introducida por la cuantización int8.
+- La licencia AGPL-3.0 de Ultralytics impone obligaciones copyleft fuertes: el uso comercial en servicios de red exige liberar el código correspondiente; conviene revisar los términos con asesoría legal antes de integrarlo en producto.
+- Riesgo de fallo en escenas con oclusiones, multitud, personas de cuerpo parcial o resoluciones muy distintas a las de entrenamiento; no hay información sobre el dataset para evaluar sesgos demográficos o de contexto.
+- El repositorio tiene cero descargas y cero likes en el momento de la consulta, por lo que no existe validación comunitaria independiente más allá de la verificación declarada por el autor.
+- El demo se distribuye como binario precompilado; la auditabilidad del código de inferencia queda limitada a lo que publique el autor.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/qhddz/yolo26-pose-rknn3-rk1828
-- Repositorio oficial de conversión: https://github.com/airockchip/rknn3_model_zoo
-- Ultralytics (modelo upstream y licencia): https://github.com/ultralytics/ultralytics
-- Documentación de Ultralytics sobre pose: https://docs.ultralytics.com/tasks/pose/
+- Modelo en Hugging Face: https://huggingface.co/qhddz/yolo26-pose-rknn3-rk1828
+- Repositorio de pipelines de conversión: https://github.com/airockchip/rknn3_model_zoo
+- Ultralytics (modelo original YOLO26): no disponible en la información proporcionada.

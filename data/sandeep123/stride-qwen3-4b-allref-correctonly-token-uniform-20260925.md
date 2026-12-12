@@ -2,106 +2,87 @@
 
 ## Resumen
 
-El modelo `sandeep123/stride-qwen3-4b-allref-correctonly-token-uniform-20260925` es un adaptador LoRA (PEFT) de investigación entrenado por el usuario sandeep123 sobre el modelo base `Qwen/Qwen3-4B-Instruct-2507`. No es un modelo completo, sino un conjunto de pesos de adaptador (0,4 GB en el repositorio) que se cargan sobre el modelo base congelado, fijado al commit `cdbee75f17c01a7cc42f958dc650907174af0554`. Forma parte de una serie de experimentos denominados STRIDE orientados a mejorar el razonamiento matemático mediante aprendizaje por refuerzo (GRPO) con una bonificación de diversidad a nivel de token.
+STRIDE Qwen3-4B es un adaptador LoRA de investigación publicado por el usuario sandeep123 sobre el modelo base Qwen/Qwen3-4B-Instruct-2507. No se trata de un modelo entrenado desde cero, sino de un experimento de aprendizaje por refuerzo (RL) centrado en matemáticas, en el que se aplica una variante propia denominada STRIDE sobre el algoritmo GRPO. El objetivo declarado es investigar la estabilidad del entrenamiento mediante token-uniform bonus, warmup lineal y una penalización KL, no demostrar superioridad frente a otros modelos.
 
-El experimento concreto se etiqueta como "token-uniform": todos los rollouts elegibles contribuyen a definir la novedad, pero únicamente los rollouts correctos reciben una bonificación uniforme por token que preserva la masa de probabilidad. El entrenamiento se realiza explícitamente en modo no-thinking (`enable_thinking=False`), lo que condiciona su uso en inferencia. Se planificaron 4 épocas sobre una partición de 2.048 preguntas, con 512 respuestas por actualización (64 preguntas x 8 rollouts), 32 actualizaciones por época y 128 actualizaciones previstas en total.
+El adaptador se entrena explícitamente en modo no-thinking (se renderiza la plantilla de chat con `enable_thinking=False`), de modo que el modelo produce respuestas directas sin las etiquetas think que Qwen3 activa por defecto. El repositorio conserva todos los checkpoints publicados, incluido el paso cero (adaptador inicial sin entrenar), con metadatos, manifiestos SHA256 y estado de reanudación completo.
 
-El modelo es relevante como artefacto de investigación reproducible: publica cada adaptador de actualización del optimizador (incluida la actualización cero sin entrenar), un contrato científico con hiperparámetros, manifiestos SHA256 y pares de reanudación completos con estado del optimizador Adam. No se publican resultados de evaluación ni se reclama superioridad frente a otros modelos. Está dirigido a investigadores que estudian estabilidad y dinámica de RL sobre modelos pequeños de matemáticas, no a despliegues de producción.
+Por su naturaleza, es un artefacto de investigación reproducible más que un modelo listo para producción: no incluye evaluación, no emite ninguna afirmación de rendimiento y su licencia no está especificada. Resulta relevante para quienes estudian metodologías de RL aplicadas a modelos pequeños (4B) con contexto de 8.192 tokens y para reproducir experimentos de ajuste fino con PEFT.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer denso Qwen3-4B-Instruct-2507 |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 4.000 millones de parametros) |
-| Parametros activos | No aplica (el modelo base es denso, no MoE) |
-| Longitud de contexto | 8.192 tokens (limite de prompt + respuesta durante el entrenamiento); el base admite mas contexto, no confirmado para el adaptador |
-| Tipos de cuantizacion | No especificados en el adaptador; depende del modelo base (bf16, int8, int4 via herramientas externas) |
-| Idiomas soportados | No disponible en la model card del adaptador; hereda los idiomas del base Qwen3-4B-Instruct-2507 |
+| Arquitectura | Transformer decoder-only (Qwen3) con adaptador LoRA (PEFT) |
+| Parámetros totales | 4B (modelo base Qwen3-4B-Instruct-2507); el adaptador LoRA no especifica recuento propio |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens (límite de prompt + respuesta durante el entrenamiento) |
+| Tipos de cuantización | No disponible (el repositorio publica pesos PEFT en safetensors; el base admite las cuantizaciones habituales de Qwen3) |
+| Idiomas soportados | No disponible |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (PEFT), con `adapter_config.json`, tokenizer y chat template por checkpoint |
-| Rank de LoRA | 16 |
-| Alpha de LoRA | 32 |
-| Dropout de LoRA | 0 |
-| Modulos LoRA | q, k, v, o, gate, up, down |
-| Tamano del repositorio | 0,4 GB |
-| Base congelado | Qwen/Qwen3-4B-Instruct-2507 (commit cdbee75f17c01a7cc42f958dc650907174af0554) |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA); el base se carga por separado |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de rango 16 y alpha 32, sin dropout ni sesgo, aplicado a las proyecciones de atención (q/k/v/o) y a las proyecciones del bloque MLP (gate/up/down) del transformer denso Qwen3-4B-Instruct-2507. No modifica la arquitectura subyacente ni el tokenizer ni la plantilla de chat del modelo base. Cada carpeta `checkpoint-NNNNNN/` contiene pesos safetensors inmutables, configuración del adaptador, metadatos de entrenamiento y un manifiesto SHA256.
+El adaptador se inicializa desde el checkpoint fijado de Qwen3-4B-Instruct-2507 (`cdbee75f17c01a7cc42f958dc650907174af0554`) con un LoRA nuevo, no como continuación de un adaptador previo. La configuración LoRA usa rango 16, alpha 32, dropout 0, sin bias, y se aplica a las proyecciones q/k/v/o y gate/up/down. El entrenamiento emplea GRPO con la variante STRIDE: todos los rollouts elegibles definen la novedad, pero solo los correctos reciben un bonus uniforme por token que preserva la masa. El STRIDE alpha es 1, independiente del alpha 32 de LoRA.
 
-El entrenamiento usa GRPO con una innovación específica llamada STRIDE en su variante "token-uniform": todos los rollouts elegibles definen la métrica de novedad, pero solo los rollouts con respuesta final correcta reciben una bonificación uniforme por token que preserva la masa. El alpha de STRIDE es 1 y es independiente del alpha de LoRA (32); GRPO no emplea la bonificación de diversidad de STRIDE. La tasa de aprendizaje máxima es 2e-5, con 10 actualizaciones de calentamiento lineal (la actualización 1 usa 2e-6 y la 10 alcanza 2e-5) y después tasa constante. Se aplica un coeficiente KL de 0,01 contra la política base congelada, usando el estimador k3 original de GRPO (`expm1(log_p_ref - log_p_policy) - (log_p_ref - log_p_policy)`), sin corrección por ratio de importancia. La semilla es 42 y los datos se limitan a una partición de 2.048 preguntas de matemáticas.
-
-El autor advierte explícitamente que no se ha establecido la eficacia de estos ajustes y que el hecho de que el repositorio exista no implica que el entrenamiento haya finalizado ni que los resultados sean mejores. La respuesta final correcta no verifica cada paso intermedio de la demostración. Se publica también el par de reanudación completo de la última época finalizada, incluido el estado del optimizador Adam y el RNG por rango, para reproducir el entrenamiento con la misma topología de cuatro aprendices.
+El plan de entrenamiento contempla 4 épocas sobre un split de 2.048 preguntas, con un batch global de 64 preguntas y 8 rollouts cada una (512 respuestas por actualización), lo que da 32 actualizaciones por época y 128 previstas. La tasa de aprendizaje máxima es 2e-5 con 10 actualizaciones de warmup lineal y después constante; se aplica una penalización KL de 0,01 con el estimador k3 original de GRPO (sin corrección por ratio de importancia), agregada sobre el mismo denominador global de tokens generados que la pérdida de política. La semilla es 42 y el contexto se limita a 8.192 tokens. El modo thinking se desactiva explícitamente en el renderizado de la plantilla.
 
 ## Capacidades
 
-- Generación de texto y razonamiento matemático: el adaptador se entrenó específicamente sobre problemas de matemáticas, por lo que su objetivo declarado es resolverlos en modo no-thinking.
-- Modo no-thinking obligatorio: el entrenamiento usa `enable_thinking=False` y la model card exige usar el mismo parámetro explícito en inferencia. No se documenta un modo thinking funcional en este adaptador.
-- Razonamiento de un solo paso: la serie a la que pertenece incluye variantes "single_step"; esta variante se orienta a respuestas sin cadena de pensamiento larga.
-- Capacidades heredadas del base: al ser un adaptador sobre Qwen3-4B-Instruct-2507, hereda las capacidades del modelo base (generación de código, multilingüismo, tool calling), aunque no han sido evaluadas ni confirmadas para el adaptador.
-- Soporte de tool calling / function calling: no evaluado ni mencionado en la model card.
-- Soporte de agentes y razonamiento multi-paso: no evaluado ni mencionado.
-- Reproducibilidad: cada checkpoint incluye hashes, metadatos de contrato científico e índice de actualizaciones, lo que permite auditar la procedencia.
-- Reanudación de entrenamiento: los adaptadores son portables para inferencia y admiten `is_trainable=True` para continuar el entrenamiento, con la salvedad de que la continuación exacta requiere los ficheros de estado locales.
+- Generación de texto y resolución de problemas matemáticos, entrenado específicamente sobre preguntas de matemáticas.
+- Modo no-thinking: respuestas directas sin etiquetas think, con la plantilla de chat renderizada con `enable_thinking=False`.
+- Ajuste fino mediante PEFT/LoRA: los adaptadores son portables para inferencia y, con `is_trainable=True`, permiten seguir entrenando con un optimizador nuevo.
+- Reanudación exacta del entrenamiento: el repositorio incluye estado del optimizador Adam, RNG por rango, contrato científico y hashes del código fuente congelado en `latest-resume/`.
+- Trazabilidad de checkpoints: cada carpeta `checkpoint-NNNNNN/` incluye pesos, configuración, tokenizador, plantilla de chat, metadatos y manifiesto SHA256.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni multilingüismo específicas en la información disponible.
 
 ## Casos de uso
 
-- Investigación en RL para razonamiento matemático: el adaptador sirve como punto de comparación reproducible frente a otras variantes STRIDE del mismo autor (por ejemplo, `stride-qwen3-4b-2048-grpo-20260915` o `stride-qwen3-4b-stabilized-2048-token-uniform-20260916`) para estudiar el efecto del bonus token-uniform y del coeficiente KL.
-- Estudio de estabilidad de entrenamiento: con solo 128 actualizaciones previstas y calentamiento de 10 pasos, es adecuado para analizar la dinámica temprana del optimizador y la divergencia respecto a la política base bajo la penalización KL k3.
-- Reproducción de experimentos con trazabilidad estricta: los manifiestos SHA256, el índice de checkpoints y la semilla fija (42) permiten reejecutar y verificar la procedencia de cada peso.
-- Evaluación de adaptadores LoRA sobre Qwen3-4B: útil para medir cuánto aporta un adaptador de bajo rango entrenado con GRPO frente al modelo base congelado, especialmente en tareas aritméticas.
-- Generación de soluciones matemáticas en modo no-thinking: para entornos donde se prefiere una respuesta directa sin cadena de pensamiento y con contexto limitado a 8.192 tokens.
-- Base para experimentos de ablación: el repositorio conserva todas las actualizaciones del optimizador, incluida la actualización cero, lo que facilita comparar el punto de partida sin entrenar con cada paso posterior.
-- Formación y docencia: por su tamaño (4B) y su naturaleza de adaptador, es viable para demostrar flujos completos de PEFT más GRPO en hardware modesto.
+- Investigación en RL para matemáticas: reproducir el experimento STRIDE y comparar la estabilidad del entrenamiento con GRPO estándar usando los checkpoints publicados y el contrato científico.
+- Estudio de estabilidad de entrenamiento: analizar el efecto del warmup lineal, la tasa 2e-5 y la penalización KL de 0,01 sobre la deriva respecto a la política base congelada.
+- Reproducibilidad de experimentos: descargar un checkpoint concreto por su commit inmutable, verificar hashes y reanudar con el mismo entorno, modelo base, datos y topología de cuatro aprendices.
+- Evaluación de metodologías de bonus por token: comparar el bonus uniforme que preserva la masa con otras variantes de asignación de recompensa en tareas de razonamiento matemático.
+- Ajuste fino posterior sobre dominio propio: partir del adaptador con `is_trainable=True` y un optimizador nuevo para adaptar el modelo a un corpus matemático específico.
+- Docencia y formación: usar los checkpoints intermedios para ilustrar cómo evoluciona un adaptador LoRA a lo largo de las actualizaciones del optimizador.
+- Inferencia de respuestas matemáticas directas: desplegar el adaptador sobre Qwen3-4B-Instruct-2507 en modo no-thinking para obtener soluciones concisas sin razonamiento extendido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del adaptador declara explícitamente que no se realiza ninguna afirmación de evaluación ni de superioridad, y que la corrección de la respuesta final no verifica cada paso intermedio.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se emite ninguna afirmación de evaluación ni de superioridad.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: depende del modelo base Qwen3-4B-Instruct-2507 y de la cuantización elegida. Estimaciones orientativas habituales para un modelo denso de 4B: aproximadamente 9-10 GB en bf16/fp16, 5-6 GB en int8 y 3-4 GB en int4. El adaptador LoRA de rango 16 añade una sobrecarga marginal.
-- Memoria de caché KV: con contexto de entrenamiento de 8.192 tokens, la caché KV aumenta la VRAM necesaria; para lotes pequeños suele ser manejable en GPUs de 12-16 GB.
-- GPU recomendadas: H100, A100 y L40S para lotes grandes o contexto largo; RTX 4090 (24 GB) como opción de gama alta de consumo.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 4090 (24 GB), RTX 3090 (24 GB) e incluso en GPUs de 12 GB como la RTX 3060 con cuantización int4 o secuencias cortas (estimación no confirmada por el autor).
-- Opciones de despliegue: PEFT más transformers (uso documentado en la model card), vLLM con soporte de LoRA, TGI. Para llama.cpp u Ollama sería necesario fusionar el adaptador con el base y convertirlo a GGUF, algo no documentado por el autor.
+- VRAM estimada: el modelo base es de 4B parámetros; en bfloat16 requiere aproximadamente 8-9 GB, y el adaptador LoRA añade una sobrecarga pequeña (rango 16). En cuantización de 8 bits cabría en torno a 5-6 GB y en 4 bits alrededor de 3-4 GB, aunque estas cifras son estimaciones y no están publicadas en el repositorio.
+- GPU recomendadas: A100 o H100 para entrenamiento o reanudación con la topología de cuatro aprendices; RTX 4090 o similar para inferencia en bfloat16.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en bfloat16 (por ejemplo RTX 3060 Ti/4060 Ti de 8 GB o superiores) y en configuraciones de 4 bits en GPUs con 4-6 GB.
+- Opciones de despliegue: transformers con PEFT (flujo documentado por el autor), y potencialmente vLLM, TGI o llama.cpp con el adaptador fusionado, aunque no se documentan en la información disponible.
 - Latencia y throughput: no disponibles.
-- Entrenamiento/reanudación: la reanudación exacta requiere el estado del optimizador local, el RNG por rango y una topología de cuatro aprendices, además del entorno original.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Foco | Licencia | Estado |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| stride-qwen3-4b-allref-correctonly-token-uniform-20260925 | Adaptador LoRA | Qwen3-4B-Instruct-2507 | RL matematicas, token-uniform, warmup y KL | No disponible | Publicado (0 descargas, 0 likes) |
-| stride-qwen3-4b-stabilized-2048-token-uniform-20260916 | Adaptador LoRA | Qwen3-4B (serie STRIDE) | RL matematicas, variante estabilizada token-uniform | No disponible | Publicado |
-| stride-qwen3-4b-2048-grpo-20260915 | Adaptador LoRA | Qwen3-4B (serie STRIDE) | GRPO sobre 2048 preguntas | No disponible | Publicado |
-| stride-qwen3-4b-stabilized-2048-single_step-20260916 | Adaptador LoRA | Qwen3-4B (serie STRIDE) | RL matematicas, variante single-step | No disponible | Publicado |
-| Qwen3-4B-Instruct-2507 | Modelo completo denso | - | Modelo base de proposito general | No disponible en la informacion proporcionada | Publicado por Qwen |
+| STRIDE Qwen3-4B (este) | 4B + LoRA | 8.192 tokens | Adaptador RL para matemáticas, modo no-thinking | No disponible | Hugging Face, 0 descargas |
+| Qwen3-4B-Instruct-2507 (base) | 4B | No disponible en esta ficha | Modelo instructivo generalista | No disponible en esta ficha | Hugging Face, modelo oficial de Qwen |
+| Otros adaptadores GRPO sobre Qwen3-4B | 4B + LoRA | Variable | RL para razonamiento | Variable | No disponible |
 
-La comparacion cuantitativa de rendimiento entre estas variantes no esta disponible: el autor no publica metricas de evaluacion en los repositorios consultados.
+No se dispone de datos de rendimiento comparativos entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sin evaluacion publicada: no existen benchmarks ni afirmaciones de rendimiento; no se debe asumir que el adaptador mejora al modelo base.
-- Entrenamiento posiblemente incompleto: se planificaron 4 epocas y 128 actualizaciones, pero la model card advierte que las epocas planificadas no implican que el entrenamiento haya finalizado; hay que comprobar `checkpoint_index.json`.
-- Modo no-thinking obligatorio: usar la plantilla por defecto que activa thinking puede degradar los resultados; es especialmente critico en Qwen3-1.7B, aunque aqui el base es 4B.
-- Contexto limitado a 8.192 tokens durante el entrenamiento: no se garantiza un comportamiento correcto con secuencias mas largas, aunque el base soporte mas.
-- Verificacion parcial: la respuesta final correcta no garantiza que los pasos intermedios de la demostracion sean validos.
-- Licencia no disponible: la ausencia de licencia explicita impide confirmar si se permite el uso comercial; hay que tratar el artefacto como restringido hasta aclararlo.
-- Idiomas no especificados: no se documenta el comportamiento multilingue del adaptador.
-- Naturaleza de investigacion: es un experimento aislado con semilla fija y particion de 2.048 preguntas, no un modelo afinado para produccion.
-- Sesgos: no documentados; puede heredar sesgos del modelo base Qwen3-4B-Instruct-2507.
-- Riesgo de alucinacion: presente como en cualquier modelo generativo; mayor en matematicas si el problema queda fuera de la distribucion de entrenamiento.
-- Reproducibilidad exacta condicionada: la reanudacion perfecta exige el estado del optimizador y la topologia de cuatro aprendices; el codigo de entrenamiento no se publica en este repositorio.
+- No se han publicado evaluaciones: el autor declara explícitamente que no se emite ninguna afirmación de superioridad ni de rendimiento.
+- Las respuestas correctas finales no verifican cada paso intermedio de la demostración; el modelo puede producir razonamientos con pasos inválidos que acaben en una respuesta correcta.
+- Entrenado exclusivamente sobre un split de 2.048 preguntas matemáticas, lo que limita su generalización fuera de ese dominio.
+- Modo no-thinking forzado: no se ha entrenado para producir cadenas de razonamiento extendidas con etiquetas think, por lo que su uso con thinking activado no está respaldado por el experimento.
+- La licencia no está especificada, lo que impide determinar las restricciones de uso comercial; además, el modelo base Qwen3-4B-Instruct-2507 tiene su propia licencia que debe consultarse por separado.
+- El repositorio no incluye el código de entrenamiento, lo que dificulta la reproducción completa sin acceso a los archivos locales de estado del optimizador y RNG.
+- La reanudación exacta exige el mismo entorno, modelo base, datos y topología de cuatro aprendices; extender el plan más allá de 4 épocas requiere `--allow-epoch-extension`.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible, pero esperables en un modelo de 4B ajustado sobre un corpus matemático limitado.
+- El repositorio tiene 0 descargas y 1 like, lo que indica que no ha sido validado por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/sandeep123/stride-qwen3-4b-allref-correctonly-token-uniform-20260925
+- Hugging Face: https://huggingface.co/sandeep123/stride-qwen3-4b-allref-correctonly-token-uniform-20260925
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Variante STRIDE estabilizada (single step): https://huggingface.co/sandeep123/stride-qwen3-4b-stabilized-2048-single_step-20260916
-- Variante STRIDE GRPO 2048: https://huggingface.co/sandeep123/stride-qwen3-4b-2048-grpo-20260915
-- Ficha de la variante token-uniform estabilizada: https://savrn.com/models/stride-qwen3-4b-stabilized-2048-token-uniform-20260916
-- Informe tecnico de Qwen3 (arXiv): https://arxiv.org/abs/2505.09388
-- Informe tecnico de Qwen3 (HTML): https://arxiv.org/html/2505.09388v1
+- Repositorio de PEFT: https://github.com/huggingface/peft
+- Repositorio de transformers: https://github.com/huggingface/transformers

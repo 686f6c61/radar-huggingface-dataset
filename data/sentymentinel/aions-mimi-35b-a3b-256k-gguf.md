@@ -2,93 +2,103 @@
 
 ## Resumen
 
-AIONS-MiMi-35B-A3B-256k-GGUF es una distribucion cuantizada en formato GGUF de un modelo de mezcla de expertos (MoE) de aproximadamente 35 000 millones de parametros totales y unos 3000 millones de parametros activos por token (de ahi la denominacion A3B). El autor identificado en el repositorio es SENTYMENTINEL, y la licencia declarada es Apache 2.0. El modelo se publica como pesos GGUF listos para inferencia con llama.cpp, con un enfoque declarado en el despliegue sobre GPU de gama profesional antigua (una Tesla P40 de 24 GB) y en ventanas de contexto de hasta 256 000 tokens mediante cache KV unificada.
+AIONS-MiMi-35B-A3B-256k-GGUF es una distribucion cuantizada en formato GGUF del modelo Qwen/Qwen3.6-35B-A3B, publicada por el usuario SENTYMENTINEL bajo licencia Apache-2.0. No se trata de un modelo entrenado desde cero, sino de una cuantizacion Q4_K_M (17 GB) del modelo base de Qwen, acompanada de un conjunto de artefactos de runtime: pesos borrador para decodificacion especulativa (MTP), configuracion de KV cache unificada para 256k tokens y un stack de voz full-duplex basado en un sidecar de audio independiente. El repositorio pesa 20,7 GB e incluye tanto los pesos principales como los componentes auxiliares.
 
-La propuesta tecnica del autor gira en torno a un arnes propio, denominado AIONS Terminator, escrito en Rust, que se apoya en un servidor llama-server local y en un complemento de navegador (Page Assist). Ademas se distribuyen pesos de borrador de 1,6 GB para decodificacion especulativa mediante prediccion multi-token (MTP), y se describe un componente externo de recuperacion en RAM llamado AIONS-Engram que no consume VRAM. El modelo se presenta como apto para conversacion y para el uso disciplinado de herramientas, con verificacion estricta de las salidas de herramientas.
+El modelo base es un transformer con arquitectura Mixture of Experts (MoE) de 34.660.610.688 parametros totales y aproximadamente 3B parametros activos por token (de ahi la denominacion A3B). La propuesta del autor es empaquetar este MoE con contexto de 256k junto a un arnes nativo en Rust (AIONS + Terminator), un almacen de hechos externo llamado AIONS-Engram que opera en RAM sin consumir VRAM, y una capa de voz que combina el MoE con el modelo de audio LFM3-Omni-2B de Liquid AI para interaccion speech-to-speech con barge-in.
 
-Es relevante ahora porque combina tres piezas que suelen aparecer por separado: una arquitectura MoE de ratio de activacion bajo (que abarata la inferencia por token), un contexto muy largo (256k) y un mecanismo de decodificacion especulativa empaquetado junto con los pesos. No obstante, conviene senalar que el repositorio no incluye model card detallada sobre datos de entrenamiento, evaluaciones estandar ni composicion del corpus, y que el modelo no cuenta con descargas ni valoraciones en el momento de redactar esta ficha.
+La relevancia practica reside en el enfoque de despliegue: el autor reporta ~30,8 tok/s en una unica GPU Tesla P40 de 24 GB con cuantizacion Q4_K_M y KV cache unificada de 262.144 tokens sin agotar la VRAM. Es, por tanto, una ficha orientada a desarrolladores que quieran ejecutar un MoE de 35B con contexto muy largo en hardware de gama profesional asequible, con soporte de voz en tiempo real y tool calling disciplinado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) tipo transformer; parametros activos ~3B por token (A3B) |
-| Parametros totales | 34 660 610 688 (~34,7 B) |
-| Parametros activos | ~3 B (segun la denominacion A3B del autor; no se detalla el numero exacto de expertos ni el top-k) |
-| Longitud de contexto | 256 000 tokens (configuracion `-c 262144` con cache KV unificada) |
-| Tipos de cuantizacion | Q4_K_M (pesos principales, ~17 GB); pesos de borrador MTP en Q4_K_M (~1,6 GB); uso de imatrix |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (libreria `gguf`) |
+| Arquitectura | Transformer Mixture of Experts (MoE), modelo base Qwen/Qwen3.6-35B-A3B |
+| Parametros totales | 34.660.610.688 |
+| Parametros activos | ~3B (denominacion A3B) |
+| Longitud de contexto | 262.144 tokens (256k, KV cache unificada multi-slot) |
+| Tipos de cuantizacion | Q4_K_M (pesos principales y pesos borrador MTP); Q4_K_M en el sidecar de audio |
+| Idiomas soportados | No disponible de forma explicita; el stack de voz menciona enrutamiento de prosodia polaco/ingles |
+| Licencia | Apache-2.0 (pesos base); LFM Open License v1.0 para el sidecar LFM3-Omni-2B |
+| Formato de pesos | GGUF (llama.cpp); pesos borrador MTP en GGUF Q4_K_M; proyector multimodal mmproj en GGUF |
+| Tamano del repositorio | 20,7 GB |
+| Descargas | 1.276 |
+| Libreria | gguf |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura de mezcla de expertos con aproximadamente 34,7 mil millones de parametros totales y alrededor de 3000 millones activos por token. Esta relacion de activacion (cerca de un 9 % de los parametros) es la que permite que la inferencia resulte viable en una unica GPU de 24 GB con cuantizacion Q4_K_M. El autor no documenta el numero de expertos, la funcion de enrutamiento ni el mecanismo de atencion empleado; tampoco se especifica si la atencion es completa o hibrida.
+El modelo base Qwen3.6-35B-A3B es un transformer con capas de mezcla de expertos: 34,66B parametros totales con aproximadamente 3B activos por token, lo que reduce el coste computacional de inferencia frente a un denso de tamano equivalente. Sobre esta base, el autor aplica cuantizacion Q4_K_M con una matriz de importancia (imatrix), generando pesos de 17 GB. No se documenta en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base.
 
-En cuanto al entrenamiento, la informacion disponible es practicamente nula: no se indica el volumen de tokens, la composicion del corpus, ni si hubo etapas de ajuste supervisado, RLHF o DPO. Lo que si se documenta es un experimento de posentrenamiento propio, etiquetado EXP-NS-02, en el que una cirugia permanente de pesos LoRA hizo colapsar la precision en una prueba interna (Gauntlet) hasta 5/25, mientras que conservar los pesos base limpios y emparejarlos con el componente externo AIONS-Engram alcanzo 26/32 con 0 MiB de VRAM adicional. Este resultado, aunque no es un benchmark publico y procede de la propia organizacion, sugiere que el autor prioriza no alterar los pesos base y delegar el conocimiento factual en un mecanismo de recuperacion externo. Tambien se menciona una disciplina anti-fabricacion (D51-B) orientada a verificar las salidas de herramientas, y se incluyen pesos de borrador MTP para decodificacion especulativa.
+La innovacion del empaquetado es de runtime, no de pesos. Se incluyen pesos borrador de Multi-Token Prediction (MTP) de 1,6 GB (AIONS-MiMi-35B-A3B-MTP-Draft.Q4_K_M.gguf) para decodificacion especulativa, y se configura llama.cpp con --kv-unified -c 262144 para compartir una unica KV cache entre multiples slots sin provocar OOM en tarjetas de 24 GB. El autor menciona un experimento con un LoRA fusionado permanentemente (EXP-NS-02) que obtuvo 5/25 en su ejecucion, frente a 26/32 con pesos base limpios mas el almacen externo AIONS-Engram (lookup en RAM de 19-52 microsegundos, 0 MiB de VRAM adicional); el propio autor advierte que los conjuntos de casos difieren y no es una comparacion equivalente. Tambien se describe una disciplina anti-fabricacion de herramientas (D51-B) orientada a verificar estrictamente las salidas de herramientas dentro del arnes aions-terminator.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, segun la etiqueta `conversational` del repositorio.
-- Razonamiento y respuesta con contexto muy largo: ventana configurada de 256 000 tokens con cache KV unificada para multiples slots.
-- Uso de herramientas (tool calling) con un modo declarado de verificacion estricta de las salidas de herramientas (D51-B).
-- Decodificacion especulativa mediante pesos de borrador MTP separados, pensada para acelerar la generacion.
-- Recuperacion externa de conocimiento mediante AIONS-Engram, con latencias declaradas de 19 a 52 microsegundos por consulta en RAM y sin consumo de VRAM.
-- Integracion con un arnes de agente (AIONS Terminator) y un panel de navegador (Page Assist) para flujos de asistencia en el navegador.
-- Capacidades multilingues: no disponible.
-- Vision, audio o modo de razonamiento explicito: no disponible.
+- Generacion de texto y razonamiento de contexto largo: ventana de 262.144 tokens con KV cache unificada, adecuada para documentos extensos y conversaciones multi-turno prolongadas.
+- Razonamiento profundo y tool calling nativo: el autor describe herramientas nativas en Rust dentro del arnes Terminator y disciplina de verificacion de salidas de herramientas (D51-B).
+- Decodificacion especulativa: pesos borrador MTP empaquetados para acelerar la generacion.
+- Almacen de hechos externo (AIONS-Engram): recuperacion en RAM con latencia de 19-52 microsegundos y sin consumo de VRAM, pensado para reducir fabricacion de datos.
+- Voz full-duplex (stack Omni): speech-to-speech en streaming por WebSocket /v1/realtime con latencia de ~0,5 s, deteccion nativa de fin de turno, interrupcion barge-in via PipeWire y enrutamiento automatico de prosodia polaco/ingles.
+- Sidecar de audio LFM3-Omni-2B: modelo de audio de 2B parametros (1,1 GB Q4_K_M + 279 MB proyector mmproj + 186 KB vector de direccionamiento de voz contrastivo), con fallback a CPU (~2,4 GiB de VRAM en GPU).
+- Integracion con navegador: barra lateral Page Assist integrada en el arnes del autor.
+- Compatibilidad con endpoints: etiqueta endpoints_compatible, lo que sugiere exposicion via API compatible con OpenAI (puerto 11434 en el ejemplo de arranque).
 
 ## Casos de uso
 
-- Asistencia conversacional de largo alcance: el modelo puede mantener conversaciones multi-turno con documentos extensos en contexto gracias a su ventana de 256 000 tokens, lo que resulta util para revision de contratos, expedientes o bases de codigo completas sin trocear.
-- Agente con uso de herramientas verificado: su disciplina anti-fabricacion declarada encaja en pipelines donde el modelo debe invocar APIs y contrastar la salida antes de responder, por ejemplo en automatizacion de soporte tecnico con acceso a sistemas internos.
-- Despliegue en hardware de gama profesional antigua: con cuantizacion Q4_K_M y unos 17 GB de pesos, cabe en una Tesla P40 de 24 GB, lo que permite reutilizar infraestructura de segunda mano en entornos con presupuesto limitado.
-- Generacion aumentada por recuperacion (RAG) con componente externo: el emparejamiento con AIONS-Engram permite consultar un indice en RAM sin cargar el indice en VRAM, adecuado para asistentes documentales sobre corpus internos.
-- Aceleracion de inferencia en produccion: el borrador MTP de 1,6 GB permite activar decodificacion especulativa y reducir la latencia por token en servicios interactivos.
-- Asistente integrado en navegador: mediante el panel Page Assist del arnes, el modelo puede resumir, extraer y responder sobre el contenido de la pagina activa, util para investigacion y lectura asistida.
-- Prototipado de agentes multi-paso: el arnes en Rust y el servidor local en `127.0.0.1:4097` facilitan montar entornos de prueba de agentes sin depender de servicios en la nube.
+- Asistente conversacional de contexto largo: con 262.144 tokens de ventana, el modelo puede mantener el hilo de conversaciones de horas o procesar manuales tecnicos completos sin truncar, usando la KV cache unificada para varios slots simultaneos.
+- Agente con tool calling verificado: la disciplina D51-B y el arnes Terminator permiten construir agentes que validan cada salida de herramienta antes de incorporarla al razonamiento, reduciendo fabricaciones en pipelines automatizados.
+- Atencion al cliente por voz en tiempo real: el stack Omni full-duplex con ~0,5 s de latencia WebSocket y barge-in permite conversaciones telefonicas naturales donde el usuario puede interrumpir, con el MoE gestionando el razonamiento de fondo y el sidecar de 2B la capa de audio.
+- Asistente de voz bilingue polaco/ingles: el enrutamiento automatico de prosodia del stack Omni resulta adecuado para entornos de atencion bilingue o para productos dirigidos a ambos mercados.
+- Generacion y revision de codigo en Rust: el arnes nativo en Rust y las herramientas integradas permiten usar el modelo como copiloto en proyectos Rust, con contexto suficiente para analizar modulos completos.
+- Investigacion documental con memoria externa: combinando el contexto de 256k con AIONS-Engram como almacen de hechos persistente, se pueden construir sistemas de pregunta-respuesta sobre corpus extensos sin recargar la ventana en cada consulta.
+- Despliegue en hardware de gama profesional: con ~30,8 tok/s en una Tesla P40 de 24 GB, encaja en laboratorios o pequenas empresas que no disponen de A100/H100 pero necesitan un MoE de 35B con contexto largo.
 
 ## Benchmarks y rendimiento
 
-El unico dato de rendimiento publicado en la informacion disponible es el throughput declarado por el autor: aproximadamente 30,8 tokens por segundo sobre una unica Tesla P40 de 24 GB con cuantizacion Q4_K_M. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
-
-| Metrica | Valor | Condiciones |
+| Metrica | Resultado | Contexto |
 |---|---|---|
-| Throughput | ~30,8 tok/s | Tesla P40 24 GB, Q4_K_M, configuracion del autor |
-| Prueba interna Gauntlet (EXP-NS-02) | 26/32 PASS | Pesos base + AIONS-Engram, 0 MiB VRAM extra |
-| Prueba interna Gauntlet (EXP-NS-02) | 5/25 | Tras cirugia de pesos LoRA permanente |
+| Throughput de inferencia | ~30,8 tok/s | Q4_K_M, KV cache unificada 262.144, Tesla P40 24 GB |
+| EXP-NS-02 (LoRA fusionado) | 5/25 | Ejecucion del arnes del autor |
+| Pesos base + AIONS-Engram | 26/32 | Ejecucion separada de 32 casos; no comparable con la anterior |
+| Latencia de lookup Engram | 19-52 microsegundos | Recuperacion en RAM, 0 MiB de VRAM adicional |
+| Latencia de voz | ~0,5 s | Streaming WebSocket /v1/realtime del stack Omni |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos anteriores son mediciones del arnes del autor y no sustituyen a evaluaciones academicas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 17 GB para los pesos Q4_K_M, mas la cache KV correspondiente al contexto configurado; con 256k tokens la cache KV crece de forma significativa y exige ajuste fino de slots.
-- GPU recomendadas: Tesla P40 de 24 GB (validada por el autor); por capacidad, tambien resultan candidatas RTX 3090, RTX 4090, A100 y H100, aunque no hay validacion publicada para ellas.
-- Cabe en GPU de consumo: si, en tarjetas con 24 GB o mas de VRAM con la cuantizacion Q4_K_M; en tarjetas de 16 GB requeriria cuantizaciones mas agresivas no publicadas en el repositorio.
-- Opciones de despliegue: llama.cpp mediante `llama-server` (script `run-llama-server-256k.sh`), arnes AIONS Terminator en Rust, y en principio cualquier runtime compatible con GGUF (vLLM, Ollama o TGI) siempre que soporte arquitectura MoE y decodificacion especulativa con borrador MTP.
-- Latencia y throughput: ~30,8 tok/s declarados en Tesla P40; no hay mediciones de latencia por peticion ni de throughput agregado con multiples slots.
+- VRAM estimada para inferencia: 17 GB de pesos Q4_K_M mas overhead de KV cache; con --kv-unified -c 262144 el autor confirma funcionamiento en 24 GB sin OOM.
+- GPU recomendadas: Tesla P40 (24 GB) validada por el autor con ~30,8 tok/s; previsiblemente A100, H100, RTX 4090 (24 GB) y RTX 3090 (24 GB) son suficientes para los pesos principales.
+- Cabe en GPU de consumo: si, en tarjetas de 24 GB (RTX 3090, RTX 4090) con la configuracion Q4_K_M; en 16 GB no cabria el modelo completo mas KV cache de 256k.
+- Stack de voz: ~2,4 GiB de VRAM adicionales para el sidecar LFM3-Omni-2B, con fallback a CPU.
+- Opciones de despliegue: llama.cpp (servidor en 127.0.0.1:11434 segun el script run-llama-server-256k.sh), arnes propietario AIONS + Terminator (companion .deb/.rpm/.exe), y por compatibilidad de formato GGUF, teoricamente Ollama y otros frontends llama.cpp.
+- Latencia y throughput: ~30,8 tok/s en Tesla P40 con decodificacion especulativa MTP; ~0,5 s de latencia en el canal de voz.
 
 ## Comparativa con modelos similares
 
-La informacion disponible no permite una comparativa rigurosa con alternativas concretas, ya que no se publican evaluaciones estandar del modelo. A modo orientativo por categoria (MoE de ~30-35B con pocos parametros activos y licencia permisiva), podrian considerarse familias como Mixtral 8x7B, Qwen MoE o DeepSeek MoE, pero no se dispone de datos verificables para establecer una comparacion de rendimiento.
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| AIONS-MiMi-35B-A3B-256k-GGUF | 34,66B | ~3B | 262.144 | Apache-2.0 | GGUF Q4_K_M | Cuantizacion + runtime + voz full-duplex |
+| Qwen/Qwen3.6-35B-A3B (base) | 34,66B | ~3B | No disponible | Apache-2.0 | Safetensors | Modelo original sin cuantizar ni arnes |
+| LFM3-Omni-2B (sidecar) | 2B | No aplica | No disponible | LFM Open License v1.0 | GGUF Q4_K_M | Modelo de audio incluido en el stack Omni |
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AIONS-MiMi-35B-A3B | ~34,7 B | ~3 B | 256k | Apache 2.0 | GGUF en HF |
-| Alternativas MoE comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks comparativos con otros MoE de tamano similar (por ejemplo, variantes de Qwen3 o Mixtral) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia de evaluaciones publicas: no hay resultados de benchmarks estandar ni comparaciones independientes; el unico dato de rendimiento procede del autor.
-- Opacidad del entrenamiento: se desconoce el corpus, el volumen de tokens y las etapas de alineacion, lo que dificulta estimar sesgos y calidad en dominios concretos.
-- Riesgo de alucinacion: aunque el autor declara una disciplina anti-fabricacion, no hay evidencia externa que la respalde; en tareas factuales conviene mantener verificacion y RAG.
-- Dependencia del ecosistema del autor: el rendimiento declarado se obtiene dentro del arnes AIONS Terminator y con AIONS-Engram; fuera de ese entorno los resultados pueden diferir.
-- Contexto muy largo y cache KV: 256k tokens exigen ajuste cuidadoso para no agotar la VRAM en tarjetas de 24 GB; la configuracion unificada es especifica del script del autor.
-- Idiomas: no se documenta el soporte multilingue, por lo que el comportamiento en castellano no esta garantizado.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los componentes auxiliares (borrador MTP, arnes y Engram) distribuidos por separado.
-- Madurez: repositorio sin descargas ni valoraciones y con fecha de creacion muy reciente; no hay historial de mantenimiento ni comunidad que valide su estabilidad en produccion.
+- El modelo no es un entrenamiento propio: hereda sesgos, alucinaciones y limitaciones del Qwen3.6-35B-A3B subyacente, sobre el que no se documentan detalles de dataset ni de alineacion.
+- La cuantizacion Q4_K_M introduce perdida de precision respecto a los pesos originales en safetensors; no se han publicado evaluaciones de degradacion.
+- El contexto de 256k con KV cache unificada requiere configuracion cuidadosa; en GPUs de menos de 24 GB puede provocar OOM.
+- El stack de voz depende de LFM3-Omni-2B, sujeto a la LFM Open License v1.0, distinta de Apache-2.0; es necesario revisar sus terminos para uso comercial.
+- El arnes AIONS + Terminator y el almacen Engram son componentes propietarios del autor; la portabilidad a otros entornos no esta garantizada.
+- Los resultados de EXP-NS-02 y del arnes no son comparables entre si segun el propio autor; no deben citarse como benchmarks estandar.
+- El enrutamiento de prosodia solo se documenta para polaco e ingles; el soporte multilingue general no esta detallado.
+- El repositorio tiene 1.276 descargas y 1 like en el momento de la consulta, lo que indica adopcion limitada y poca validacion externa.
+- La fecha de creacion (2026-12-09) y la referencia a Qwen3.6 deben tratarse con cautela: verificar la existencia y disponibilidad del modelo base antes de desplegar.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/SENTYMENTINEL/AIONS-MiMi-35B-A3B-256k-GGUF
-- Descarga del companero AIONS: https://aions.lore-arc.org/#download
-- Release de GitHub AIONS Terminator Office v0.5.0: https://github.com/Marcin-Szul/aions-terminator-office/releases/tag/v0.5.0
-- Verificador y benchmarks AIONS Cortex: https://github.com/Marcin-Szul/aions-cortex-benchmarks
+- Hugging Face: https://huggingface.co/SENTYMENTINEL/AIONS-MiMi-35B-A3B-256k-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+- Sidecar de audio: https://huggingface.co/LiquidAI/LFM3-Omni-2B
+- Descarga del companion AIONS: https://aions.lore-arc.org/#download
+- GitHub release del arnes: https://github.com/Marcin-Szul/aions-terminator-office/releases
+- Benchmarks y verificador: https://github.com/Marcin-Szul/aions-cortex-benchmarks

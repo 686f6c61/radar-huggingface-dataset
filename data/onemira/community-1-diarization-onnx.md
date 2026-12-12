@@ -2,83 +2,92 @@
 
 ## Resumen
 
-Community-1 ONNX es un conjunto de artefactos ONNX y NumPy que implementa la canalización de diarización de hablantes (speaker diarization) de pyannote `speaker-diarization-community-1`, empaquetada para su uso offline en Windows dentro del producto OneMira. No es un modelo entrenado por el autor del repositorio, sino un espejo byte a byte ("byte-preserving mirror") de exportaciones ONNX ya existentes, fijadas a commits concretos de sus repositorios de origen. El repositorio lo publica el usuario `onemira` bajo licencia CC BY 4.0, heredada del modelo original de pyannote.
+Community-1 diarization ONNX es un paquete de artefactos ONNX y NumPy que implementa la etapa de diarización de hablantes (speaker diarization) del pipeline de OneMira, una aplicación de grabación y transcripción local. No se trata de un modelo de lenguaje ni de un modelo entrenado por el autor del repositorio: es un espejo ("mirror") que preserva byte a byte los pesos exportados a ONNX del modelo original Community-1 de pyannote, junto con los tensores de proyección auxiliares necesarios para ejecutarlo.
 
-La relevancia de este paquete es operativa: permite ejecutar diarización de hablantes sin conexión a Internet y sin dependencias de PyTorch en el entorno de escritorio, consumiendo directamente grafos ONNX más ficheros de pesos en formato NumPy para la parte de segmentación y extracción de embeddings. Está pensado para integrarse en el worker `mira-diarize --backend community`, no como un modelo de propósito general.
+El repositorio lo mantiene onemira y su función es servir como dependencia fija y verificable del worker local `mira-diarize --backend community`, que corre sobre ONNX Runtime en macOS y Windows. La diarización permite separar y etiquetar automáticamente quién habla en cada momento de una grabación, una capacidad crítica en reuniones, entrevistas y llamadas.
 
-La información pública disponible es muy limitada: el repositorio tiene 0 descargas y 0 likes, un tamaño de 0.0 GB reportado (probablemente por los punteros LFS no materializados en la vista), y no se declaran idiomas, pipeline ni parámetros. Toda la caracterización técnica debe inferirse de la procedencia declarada (pyannote Community-1) y de los nombres de los artefactos listados en la model card.
+La relevancia del artefacto es de tipo operativo y de reproducibilidad: fija un commit concreto de los exportadores originales, registra tamaños y hashes SHA-256 de cada fichero en `SOURCE.json` y adjunta la atribución y el texto de la licencia en `NOTICE.txt`. El modelo subyacente es propiedad de pyannote y se distribuye bajo CC BY 4.0; este repositorio solo empaqueta los binarios para su uso offline dentro del ecosistema OneMira.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de diarización de hablantes (segmentación neuronal + extracción de embeddings + agrupamiento); grafos ONNX exportados desde pyannote Community-1 |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (se distribuyen grafos ONNX en precisión original; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no disponible (la diarización es mayormente independiente del idioma, pero no se declara) |
+| Arquitectura | Pipeline de diarizacion de hablantes (segmentacion neuronal tipo ResNet + encoder de embeddings) exportado a ONNX. Arquitectura interna exacta: no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (procesa audio, no texto) |
+| Tipos de cuantizacion | no disponible (los artefactos son ONNX y tensores .npy sin cuantizar declarada) |
+| Idiomas soportados | no disponible a nivel de modelo; la aplicacion OneMira declara separacion de hablantes en 99 idiomas |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | ONNX (`segmentation-community-1.onnx`, `embedding_encoder.onnx`) y NumPy (`.npy` para pesos y sesgos de la resnet de segmentación) |
+| Formato de pesos | ONNX (`segmentation-community-1.onnx`, `embedding_encoder.onnx`) y NumPy (`.npy` para pesos y sesgos de la capa ResNet) |
 
 ## Arquitectura y entrenamiento
 
-El paquete no entrena nada: replica la arquitectura del pipeline `pyannote/speaker-diarization-community-1`, que combina un modelo de segmentación (que produce activaciones de hablante por tramas) con un encoder de embeddings de hablante y un paso de agrupamiento para asignar etiquetas consistentes. En este repositorio, la segmentación se distribuye como un grafo ONNX (`segmentation-community-1.onnx`) procedente de `altunenes/speaker-diarization-community-1-onnx` en el commit `e2e09da94ae093a56cd5a60a09b138ae3da1959c`, y el encoder de embeddings junto con los pesos y sesgos de la primera capa resnet se distribuyen como `embedding_encoder.onnx`, `resnet_seg_1_weight.npy` y `resnet_seg_1_bias.npy`, procedentes de `welcomyou/pyannote-community-1-onnx-split` en el commit `cde44c2db938c8abb755853b9a87cb3179c47803`.
+El paquete reproduce el pipeline de diarizacion de pyannote en dos etapas: un modelo de segmentacion (`segmentation-community-1.onnx`) que detecta regiones de voz y asigna etiquetas de hablante local, y un encoder de embeddings (`embedding_encoder.onnx`) que proyecta cada segmento a un espacio vectorial para agrupar y consolidar hablantes globales. Los ficheros `resnet_seg_1_weight.npy` y `resnet_seg_1_bias.npy` contienen los parametros de la capa ResNet de segmentacion en formato NumPy, probablemente para sustitucion o ajuste en el runtime.
 
-La innovación técnica del repositorio no está en el modelo sino en el empaquetado: se fijan los commits upstream, se registran tamaños y SHA-256 de cada artefacto en `SOURCE.json` y se incluye la atribución y el texto de la licencia en `NOTICE.txt`. Esto facilita la reproducibilidad y la auditoría de la cadena de suministro en un despliegue de escritorio. No se documentan datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF/DPO en la información disponible.
+No hay informacion sobre el entrenamiento del modelo original en los datos proporcionados: no se especifican numero de horas de audio, composicion del dataset, ni si hubo fine-tuning o ajuste especifico. La innovacion tecnica de este repositorio no esta en el modelo, sino en el empaquetado: exportacion a ONNX para inferencia multiplataforma sin dependencia de PyTorch, fijado por commit (`e2e09da94...` para segmentacion, `cde44c2db9...` para el encoder y tensores), y verificacion criptografica mediante SHA-256 de cada artefacto.
 
 ## Capacidades
 
-- Diarización de hablantes: identificación de quién habla y cuándo en un audio, mediante segmentación y agrupamiento de embeddings.
-- Ejecución offline: los artefactos ONNX permiten inferencia sin conexión y sin depender de PyTorch en tiempo de ejecución.
-- Integración en producto de escritorio: diseñado para el worker `mira-diarize --backend community` en Windows.
-- Verificación de integridad: `SOURCE.json` incluye tamaños y SHA-256 de cada artefacto para validación en cadena de suministro.
-- Generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes y capacidades multilingües: no disponibles; este paquete no es un modelo de lenguaje.
+- Diarizacion de hablantes: separacion y etiquetado automatico de multiples hablantes en una grabacion de audio.
+- Segmentacion de voz: deteccion de regiones con actividad vocal frente a silencio o ruido.
+- Generacion de embeddings de hablante: representaciones vectoriales para agrupar segmentos de la misma persona.
+- Inferencia offline: ejecucion local sobre ONNX Runtime en macOS y Windows sin subida obligatoria a la nube.
+- Integracion en pipeline de transcripcion: se combina con el motor de speech-to-text de OneMira para alinear texto y hablante.
+- No soporta generacion de texto, razonamiento, codigo ni tool calling: no es un modelo de lenguaje.
+- Capacidades multilingues: no dependen del modelo de diarizacion sino del motor de transcripcion asociado; OneMira declara 99 idiomas a nivel de producto.
 
 ## Casos de uso
 
-- Transcripción con etiquetado de hablante en local: se ejecuta el pipeline ONNX sobre el audio y se combinan los turnos de habla con la salida de un motor ASR para producir transcripciones tipo "Hablante 1: ...", sin enviar audio a la nube.
-- Reuniones y actas automáticas en escritorio Windows: el worker `mira-diarize` segmenta la grabación y asigna etiquetas, que luego se alinean con la transcripción para generar actas con intervinientes identificados.
-- Entornos con requisitos de privacidad o air-gapped: al no requerir conexión ni descarga de pesos en tiempo de ejecución, encaja en equipos sin acceso a Internet o con políticas estrictas de tratamiento de datos.
-- Investigación en diarización: sirve como referencia reproducible de una exportación ONNX de Community-1, con commits y hashes fijados, para comparar implementaciones o validar portes a otros runtimes.
-- Despliegue ligero sin stack de deep learning completo: al consumir ONNX y NumPy, se puede integrar en aplicaciones .NET/C++/Python con ONNX Runtime sin arrastrar PyTorch.
-- Auditoría de cadena de suministro de modelos: los ficheros `SOURCE.json` y `NOTICE.txt` permiten verificar procedencia y licencia antes de incorporar el modelo a un producto comercial.
+- Actas de reunion con atribucion de hablante: el pipeline segmenta el audio y asigna cada intervencion a un hablante, lo que permite generar resumenes y actas donde cada conclusion queda vinculada a su autor.
+- Entrevistas y periodismo: separacion entrevistador/entrevistado en grabaciones largas para facilitar la transcripcion y el corte posterior, ejecutandose en local para preservar la confidencialidad de las fuentes.
+- Investigacion cualitativa: procesamiento por lotes de horas de entrevistas en un equipo de escritorio sin coste por minuto ni envio de audio a terceros, gracias al backend ONNX local.
+- Grabadoras de voz dedicadas: el modelo se integra en el dispositivo OneMira C1 para etiquetar hablantes durante la grabacion, con almacenamiento local y sin chip Wi-Fi.
+- Reuniones clinicas o legales: diarizacion offline en macOS/Windows para entornos con requisitos de privacidad que impiden usar APIs en la nube.
+- Aplicaciones de terceros con ONNX Runtime: cualquier desarrollador puede reutilizar los artefactos para construir su propio pipeline de diarizacion, siempre que respete la licencia CC BY 4.0 y la atribucion a pyannote.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; al no declararse el tamaño de los grafos ni de los pesos, no es posible estimar el consumo de memoria.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; al ser ONNX, podría ejecutarse en CPU o en GPU vía ONNX Runtime, pero no se documenta.
-- Opciones de despliegue: ONNX Runtime (CPU o GPU) es el runtime natural; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un pipeline de diarización.
+- VRAM estimada para inferencia: no disponible (el tamano del repositorio aparece como 0.0 GB en los metadatos, lo que sugiere que los pesos no estan incluidos en el snapshot o que el dato es erroneo; no se puede calcular la huella real).
+- GPU recomendadas: no disponible. Al ser un pipeline de diarizacion basado en ResNet y encoder de embeddings, es habitual que quepa en GPUs de consumo, pero no hay datos concretos en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada por el autor.
+- Opciones de despliegue: ONNX Runtime (macOS y Windows) es el runtime declarado. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Formato | Licencia | Contexto | Disponibilidad |
+| Modelo | Tipo | Licencia | Formato | Contexto / audio | Disponibilidad |
 |---|---|---|---|---|---|
-| onemira/community-1-diarization-onnx | Pipeline de diarización (espejo ONNX) | ONNX + NumPy | CC BY 4.0 | no disponible | Hugging Face, 0 descargas |
-| pyannote/speaker-diarization-community-1 | Pipeline de diarización original | PyTorch (pesos propios de pyannote) | CC BY 4.0 | no disponible | Hugging Face (requiere aceptar condiciones) |
-| altunenes/speaker-diarization-community-1-onnx | Exportación ONNX de segmentación | ONNX | no disponible en la información | no disponible | Hugging Face |
-| welcomyou/pyannote-community-1-onnx-split | Exportación ONNX dividida (encoder y resnet) | ONNX + NumPy | no disponible en la información | no disponible | Hugging Face |
+| Community-1 diarization ONNX (este repo) | Diarizacion (segmentacion + embeddings) | CC BY 4.0 | ONNX + NumPy | no disponible | Hugging Face (mirror) |
+| pyannote/speaker-diarization-community-1 | Diarizacion (original) | CC BY 4.0 | PyTorch | no disponible | Hugging Face |
+| altunenes/speaker-diarization-community-1-onnx | Exportacion ONNX de segmentacion | no disponible | ONNX | no disponible | Hugging Face |
+| welcomyou/pyannote-community-1-onnx-split | Exportacion ONNX dividida (encoder + tensores) | no disponible | ONNX + NumPy | no disponible | Hugging Face |
+
+Las tres alternativas son, en realidad, las fuentes upstream de este repositorio: no son modelos competidores sino los artefactos originales que se empaquetan aqui. No se dispone de datos de rendimiento comparativo.
 
 ## Limitaciones y advertencias
 
-- No es un modelo original: es un espejo de artefactos de terceros; la calidad y el comportamiento dependen de las exportaciones upstream fijadas.
-- Sin datos de rendimiento: no hay benchmarks, métricas de DER (diarization error rate) ni evaluaciones publicadas en este repositorio.
-- Idiomas no declarados: aunque la diarización suele ser relativamente independiente del idioma, no se especifica cobertura ni comportamiento en castellano.
-- Riesgo de alucinación no aplica en el sentido de un LLM, pero sí existe riesgo de errores de asignación de hablante (confusión en solapamientos, voces similares, ruido de fondo) inherente a cualquier sistema de diarización.
-- Licencia CC BY 4.0: permite uso comercial con atribución; es obligatorio conservar y mostrar la atribución incluida en `NOTICE.txt` y citar a pyannote y a los exportadores upstream.
-- Tamaño del repo reportado como 0.0 GB: probablemente los binarios están en LFS y no se han materializado en la vista; conviene verificar los tamaños reales en `SOURCE.json` antes de desplegar.
-- Madurez muy baja: 0 descargas, 0 likes y creación en 2026; no hay evidencia de uso en producción ni de mantenimiento continuado.
-- Dependencia de commits concretos: si los repositorios upstream cambian o se eliminan, la reproducibilidad futura no está garantizada más allá de los hashes registrados.
+- No es un modelo original: es un espejo de artefactos de terceros; cualquier fallo o sesgo proviene del modelo pyannote subyacente.
+- Sin benchmarks ni metricas de error de diarizacion (DER) publicadas en la informacion disponible.
+- El tamano del repositorio figura como 0.0 GB, lo que impide verificar que los pesos esten realmente alojados o calcular requisitos de disco y memoria.
+- No hay informacion sobre sesgos por idioma, acento, genero o solapamiento de voces.
+- Riesgo de confusion en conversaciones con hablantes que se interrumpen o con audio ruidoso: comportamiento no documentado.
+- Licencia CC BY 4.0: permite uso comercial con atribucion obligatoria a pyannote y a los exportadores originales; es imprescindible conservar `NOTICE.txt`.
+- La model card incluye contenido promocional del ecosistema OneMira (productos, enlaces de afiliado de Amazon, resenas) que no constituye documentacion tecnica del modelo.
+- Dependencia de ONNX Runtime y de la version concreta de los artefactos fijados por commit; actualizar sin verificar los hashes de `SOURCE.json` rompe la garantia de reproducibilidad.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/onemira/community-1-diarization-onnx
-- Modelo original de pyannote: https://huggingface.co/pyannote/speaker-diarization-community-1
-- Exportación ONNX de segmentación: https://huggingface.co/altunenes/speaker-diarization-community-1-onnx
-- Exportación ONNX dividida (encoder y resnet): https://huggingface.co/welcomyou/pyannote-community-1-onnx-split
+- Modelo original pyannote: https://huggingface.co/pyannote/speaker-diarization-community-1
+- Exportacion ONNX de segmentacion: https://huggingface.co/altunenes/speaker-diarization-community-1-onnx
+- Exportacion ONNX dividida: https://huggingface.co/welcomyou/pyannote-community-1-onnx-split
+- Producto OneMira C1: https://onemira.com/products/c1
+- Comparativa de grabadoras: https://onemira.com/compare
+- Dataset TCO de grabadoras: https://huggingface.co/datasets/onemira/ai-voice-recorder-without-subscription-2026
+- Servidor MCP OKF Wiki: https://github.com/onemira-space/okf-wiki-mcp
+- Validador OKF Markdown: https://www.npmjs.com/package/okf-markdown

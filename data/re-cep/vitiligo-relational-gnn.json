@@ -52,16 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "re-cep (Recep) - Hugging Face",
-      "url": "https://huggingface.co/re-cep",
-      "snippet": "Recent Activity updated a datasetabout 2 hours ago re-cep/vitiligo-knowledge-graph published a datasetabout 8 hours ago re-cep/vitiligo-knowledge-graph published a modelabout 9 hours ago re-cep/vitiligo-relation-extractor View all activity"
-    },
-    {
-      "title": "Transforming Vitiligo Diagnosis and Treatment Through Artificial ...",
-      "url": "https://onlinelibrary.wiley.com/doi/10.1111/sji.70076",
-      "snippet": "For AI to be fully effective in vitiligo treatment, further development of transparent, comprehensive and clinically validated systems is essential. Ultimately, AI promises to transform the treatment of vitiligo through personalised medicine, improved diagnostic accuracy and accelerated drug development."
-    }
-  ]
+  "sources": []
 }

@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "sandeep123/stride-qwen3-4b-stabilized-2048-single_step-20260916 ...",
-      "url": "https://huggingface.co/sandeep123/stride-qwen3-4b-stabilized-2048-single_step-20260916",
-      "snippet": "Instructions to use sandeep123/stride-qwen3-4b-stabilized-2048-single_step-20260916 with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "sandeep123/stride-qwen3-4b-2048-grpo-20260915 · Hugging Face",
-      "url": "https://huggingface.co/sandeep123/stride-qwen3-4b-2048-grpo-20260915",
-      "snippet": "Instructions to use sandeep123/stride-qwen3-4b-2048-grpo-20260915 with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "Qwen3 Technical Report - arXiv.org",
-      "url": "https://arxiv.org/html/2505.09388v1",
-      "snippet": "In this work, we introduce Qwen3, the latest series in our foundation model family, Qwen. Qwen3 is a collection of open-weight large language models (LLMs) that achieve state-of-the-art performance across a wide variety of tasks and domains."
-    },
-    {
-      "title": "stride-qwen3-4b-stabilized-20…uniform-20260916 by sandeep123",
-      "url": "https://savrn.com/models/stride-qwen3-4b-stabilized-2048-token-uniform-20260916",
-      "snippet": "stride-qwen3-4b-stabilized-2048-token_uniform-20260916 from sandeep123: licence, access terms, disclosed training data, reported evaluations and the…"
-    },
-    {
-      "title": "[2505.09388] Qwen3 Technical Report - arXiv.org",
-      "url": "https://arxiv.org/abs/2505.09388",
-      "snippet": "In this work, we present Qwen3, the latest version of the Qwen model family. Qwen3 comprises a series of large language models (LLMs) designed to advance performance, efficiency, and multilingual capabilities. The Qwen3 series includes models of both dense and Mixture-of-Expert (MoE) architectures, with parameter scales ranging from 0.6 to 235 billion. A key innovation in Qwen3 is the ..."
-    }
-  ]
+  "sources": []
 }

@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "aangelakis/whisper-large-v3-turbo-el",
+  "slug": "aangelakis-whisper-large-v3-turbo-el",
+  "author": "aangelakis",
+  "url": "https://huggingface.co/aangelakis/whisper-large-v3-turbo-el",
+  "created_at": "2026-12-11T19:37:21.000Z",
+  "updated_at": "2026-12-12T18:55:28.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "el"
+  ],
+  "tags": [
+    "transformers",
+    "tensorboard",
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "generated_from_trainer",
+    "el",
+    "dataset:aangelakis/STOMA",
+    "base_model:openai/whisper-large-v3-turbo",
+    "base_model:finetune:openai/whisper-large-v3-turbo",
+    "license:mit",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 808878080,
+  "parameters_human": "808.9M",
+  "storage_bytes": 22649562201,
+  "storage_human": "22.6 GB",
+  "context_length": null,
+  "base_model": "openai/whisper-large-v3-turbo",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "STOMA",
+      "metric": "Wer",
+      "value": 7.323407202216066
+    }
+  ],
+  "sources": []
+}

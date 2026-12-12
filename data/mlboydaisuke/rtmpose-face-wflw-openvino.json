@@ -42,16 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "mmpose/projects/rtmpose at main · open-mmlab/mmpose · GitHub",
-      "url": "https://github.com/open-mmlab/mmpose/tree/main/projects/rtmpose",
-      "snippet": "OpenMMLab Pose Estimation Toolbox and Benchmark. Contribute to open-mmlab/mmpose development by creating an account on GitHub."
-    },
-    {
-      "title": "RTMpose-OpenVINO (Face, Body, Hand) - GitHub",
-      "url": "https://github.com/coldchanP/RTMpose-OpenVINO",
-      "snippet": "Face models: For facial landmark detection (68 or 106 keypoints) Body models: For human body pose estimation (17 or 133 keypoints) Hand models: For hand keypoint detection (21 keypoints) Note: You need to convert RTMPose models to OpenVINO IR format (.xml/.bin) using the OpenVINO Model Optimizer or export them directly from the original framework."
-    }
-  ]
+  "sources": []
 }

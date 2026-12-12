@@ -42,16 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "yolact-resnet50-fpn-pytorch — OpenVINO™ documentationCopy to ...",
-      "url": "https://docs.openvino.ai/2023.3/omz_models_model_yolact_resnet50_fpn_pytorch.html",
-      "snippet": "yolact-resnet50-fpn-pytorch ¶ Use Case and High-Level Description ¶ YOLACT ResNet 50 is a simple, fully convolutional model for real-time instance segmentation described in “YOLACT: Real-time Instance Segmentation” paper. Model pre-trained in Pytorch* on Common Objects in Context (COCO) dataset. For details, see the repository."
-    },
-    {
-      "title": "open_model_zoo/models/public/yolact-resnet50-fpn-pytorch ... - GitHub",
-      "url": "https://github.com/openvinotoolkit/open_model_zoo/blob/master/models/public/yolact-resnet50-fpn-pytorch/README.md",
-      "snippet": "yolact-resnet50-fpn-pytorch Use Case and High-Level Description YOLACT ResNet 50 is a simple, fully convolutional model for real-time instance segmentation described in \"YOLACT: Real-time Instance Segmentation\" paper. Model pre-trained in Pytorch* on Common Objects in Context (COCO) dataset. For details, see the repository."
-    }
-  ]
+  "sources": []
 }

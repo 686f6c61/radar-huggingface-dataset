@@ -2,100 +2,102 @@
 
 ## Resumen
 
-Sketchpad-0.8B es un modelo de vision-lenguaje de 0,8 mil millones de parametros desarrollado por el usuario mohsenvand (publicado bajo el identificador `mohsenvand/sketchpad-0.8b-preview`). Se trata de un ajuste fino (finetune) del modelo Qwen/Qwen3.5-0.8B, orientado a un objetivo muy concreto: realizar aritmetica exacta leyendo una hoja de calculo visual. En lugar de mantener los numeros en su estado interno, el modelo observa una columna de tres celdas de 32 × 32 pixeles (imagen de 32 × 96) a traves de su propio torre de vision y responde en tokens con el resultado de esa columna. Un runtime fijo se encarga de estampar los digitos y desplazar la ventana de lectura, de modo que la hoja actua como unica memoria del modelo.
+Sketchpad-0.8B es un modelo de vision-lenguaje desarrollado por el usuario de Hugging Face mohsenvand, presentado como una vista previa de investigación. Se trata de un ajuste fino (finetune) del modelo base Qwen/Qwen3.5-0.8B, orientado a una tarea muy concreta: realizar aritmética exacta leyendo una hoja de cálculo de su propia "visión". El modelo no retiene números en su estado interno; en cada paso observa una columna de tres celdas (una imagen de 32 × 96 píxeles) a través de su torre de visión y responde en tokens con el resultado de esa columna.
 
-El modelo es relevante por su enfoque poco habitual: descompone la aritmetica de cualquier longitud en una cadena de pasos verificados, cada uno de los cuales ha sido comprobado exhaustivamente (242 columnas para la suma, 1.553 para la multiplicacion y 651 para resta y division). Funciona integramente en el navegador mediante ONNX y WebGPU con transformers.js 4.2.0, lo que lo convierte en una pieza interesante para experimentacion en el borde (edge). Es una vista previa de investigacion, no un asistente general ni un modelo con ajuste de seguridad.
+La propuesta es técnicamente singular: el modelo solo puede ver un conjunto finito y verificado de columnas (242 para la suma, 1.553 para la multiplicación y 651 adicionales para resta y división), de modo que cualquier operación larga se convierte en una cadena de pasos comprobados por un runtime externo que sella los dígitos y desplaza la ventana. Esto convierte al modelo en una pieza de un sistema mayor, no en un asistente general.
 
-La arquitectura subyacente es la del modelo base Qwen3.5-0.8B (transformer multimodal con torre de vision y decodificador), sobre la que se anade un adaptador LoRA de rango 16 en las capas de lenguaje. El contexto, el numero de tokens de entrenamiento y los idiomas soportados no estan disponibles en la informacion proporcionada.
+Es relevante por su enfoque híbrido entre modelo neuronal y verificación formal: demuestra aritmética exacta de hasta 1.000 dígitos en suma y productos de 10 × 10, con márgenes de logit medidos, y se ejecuta íntegramente en el navegador mediante transformers.js y WebGPU. La versión E8 añade una capacidad de chat construida sobre el mismo grafo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base Qwen3.5-0.8B) con torre de vision y decodificador; adaptador LoRA de rango 16 en capas de lenguaje |
-| Parametros totales | 0,8 mil millones (modelo base Qwen/Qwen3.5-0.8B) |
+| Arquitectura | Transformer (derivado de Qwen3.5-0.8B), con torre de visión y decoder; adaptador LoRA de rango 16 en las capas de lenguaje |
+| Parametros totales | 0,8 mil millones (modelo base Qwen3.5-0.8B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Embedding a 4 bits; torre de vision y decodificador en fp16 (ONNX para WebGPU) |
-| Idiomas soportados | no disponible |
-| Licencia | Propietaria (sketchpad-proprietary); derivado modificado de Qwen3.5-0.8B, Apache 2.0 |
-| Formato de pesos | ONNX (WebGPU), safetensors, adaptador LoRA para PEFT |
+| Tipos de cuantizacion | Embedding 4-bit; torre de visión y decoder en fp16 (ONNX para WebGPU); adaptador LoRA en PEFT |
+| Idiomas soportados | no disponible (la model card no los detalla) |
+| Licencia | sketchpad-proprietary (propietaria); derivado modificado de Qwen3.5-0.8B, Apache 2.0 (ver NOTICE) |
+| Formato de pesos | ONNX (WebGPU), safetensors, PEFT (adaptador LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-0.8B, exportado a ONNX por la ONNX Community, e incorpora un adaptador LoRA de rango 16 aplicado unicamente a las capas de lenguaje. El grafo del decodificador incluye los pesos del adaptador y expone una compuerta (`lora_gate`, float16, forma [1]) que escala todas las ramas del adaptador: con valor 0 se ejecuta exactamente el Qwen3.5-0.8B original (el modo chat de la pagina) y con valor 1 se ejecuta el programa aritmetico. El modelo devuelve el estado en cada capa y acepta un vector que se suma a la corriente de entrada de la capa 20 (el denominado "push" de la pagina).
+El modelo parte de Qwen3.5-0.8B, un transformer denso de 0,8 mil millones de parámetros, al que se le incorpora un adaptador LoRA de rango 16 aplicado únicamente a las capas de lenguaje. El entrenamiento se organiza en torno a la tarea de leer columnas de una hoja: cada prompt es texto plano sin plantilla de chat, con una imagen de una columna de tres celdas de 32 × 32 píxeles apiladas. Para la suma, el prompt es `SUM<image>=` y el token en `=` es la suma de la columna (dígitos 0-9, letras a-j para 10-19, H para detener). Para multiplicación, resta y división, el prompt es `<step><image>=??`, donde el paso es MUL, ADD, ADZ, FLS o NXT (multiplicación) o SUB, EST o DEC (calculadora); el modelo escribe sus tres respuestas en una sola pasada forward.
 
-El entrenamiento se realizo en dos fases segun la model card: primero un ajuste con el adaptador E6 sobre las 651 filas de la calculadora (resta, estimacion de digito de cociente y estimacion rebajada), y despues E7. Para la variante de chat (E8) se entreno desde E7 con destilacion on-policy hacia el modelo base sobre las respuestas que el propio modelo genera, seguida de GRPO usando el resultado de la hoja como recompensa y repitiendo todas las filas de las tablas a lo largo del proceso. La perplejidad de texto se mantiene dentro del 0,5 % de la del modelo base. No se dispone de datos sobre el numero de tokens de entrenamiento ni sobre la composicion completa del dataset.
+La innovación técnica clave es la separación entre el modelo y el runtime: el modelo solo responde a un conjunto finito y enumerado de columnas posibles, y un runtime fijo sella los dígitos y desplaza la ventana. El repositorio incluye mapas de espacio de estados (`arithmetic/inside.*`) para cada tabla (SUM, MUL/ADD/ADZ, SUB/EST/DEC) y un certificado (`arithmetic/certificate.json`) con el margen de cada fila medido en un Apple M4 con transformers.js 4.2.0. El grafo ONNX del decoder incluye una compuerta `lora_gate` (float16, forma [1]) que escala todas las ramas del adaptador: 0 ejecuta Qwen3.5-0.8B original exactamente, 1 ejecuta el programa. La versión E8 (chat) añade una entrada `input_ids` (int64) que permite consultar el embedding de 16 bits en la cabeza de salida atada, manteniendo `inputs_embeds` solo para posiciones de imagen. No se detallan en la información disponible el número de tokens de entrenamiento ni la composición del dataset ni si hubo RLHF/DPO.
 
 ## Capacidades
 
-- Aritmetica exacta verificada: suma (242 columnas comprobadas), multiplicacion (1.553), resta y division (651), incluyendo restas con llevadas, estimacion de digito de cociente y estimacion rebajada.
-- Operaciones de longitud arbitraria mediante encadenamiento de pasos: sumas de 10, 100 y 1.000 digitos; productos de 4 × 4, 6 × 6 y 10 × 10; division hasta 10 decimales y raiz cuadrada hasta 6 decimales.
-- Vision integrada: lee columnas de tres celdas de 32 × 32 pixeles mediante su propia torre de vision.
-- Modo chat (E8): cuando una pregunta requiere aritmetica exacta, abre el mismo un bloque de hoja (```` ```sheet ````), escribe la expresion y el runtime de la pagina la calcula; en caso contrario responde como el modelo base.
-- Inferencia en navegador: ejecucion completa en WebGPU con transformers.js 4.2.0.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad general; el encadenamiento de pasos esta limitado al procedimiento aritmetico fijo.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales: lectura por logit lens (norma final y filas de salida de caracteres de respuesta por capa), mapas de espacio de estados por tabla y certificado de margenes por fila.
+- Aritmética exacta de suma, multiplicación, resta (con préstamo), división larga y raíz cuadrada, mediante lectura visual de columnas.
+- Suma de hasta 1.000 dígitos (2/2 en las pruebas del servidor), productos de hasta 10 × 10 (5/5) y división a 10 posiciones decimales.
+- Respuesta multi-token en una sola pasada forward para pasos de multiplicación, resta y división (tres respuestas por paso).
+- Chat (programa E8) sobre el mismo grafo, con capacidad de responder preguntas que requieren aritmética exacta.
+- Ejecución íntegra en navegador mediante transformers.js 4.2.0 y WebGPU.
+- Soporte de visión (torre de visión propia) limitado a la lectura de columnas de tres celdas.
+- No se documenta soporte de tool calling, function calling, agentes ni multi-step reasoning general.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Verificacion aritmetica de precision en el navegador: el modelo puede integrarse en una pagina web que reciba expresiones y devuelva resultados exactos, ya que toda la inferencia ocurre en WebGPU sin enviar datos a un servidor.
-- Educacion y tutoria de aritmetica: al descomponer cada operacion en pasos verificados (suma por columnas, producto por pasos MUL/ADD/ADZ, division por SUB/EST/DEC), permite mostrar el procedimiento intermedio, no solo el resultado.
-- Procesamiento de documentos con cifras: lectura de columnas numericas en imagenes de hojas de calculo o formularios, con la garantia de que cada columna leida ha sido validada contra un conjunto exhaustivo de casos.
-- Pruebas de robustez de modelos multimodales: el certificado de margenes por fila y la comprobacion del decil mas debil en cada dispositivo nuevo lo convierten en una herramienta util para evaluar la fidelidad de la torre de vision en hardware distinto.
-- Investigacion en razonamiento externo: el diseno de "la hoja como unica memoria" sirve como banco de pruebas para estudiar hasta que punto un modelo pequeno puede delegar el estado en un soporte externo verificado.
-- Aplicaciones offline o de privacidad: al ejecutarse en el navegador con pesos ONNX, es adecuado para escenarios en los que no se permite enviar datos numericos a la nube.
-- Calculo de raices y divisiones largas en entornos con recursos limitados: con unos 7 segundos para dividir hasta 10 decimales y unos 10 segundos para una raiz hasta 6 decimales en un Apple M4, encaja en herramientas interactivas no criticas en latencia.
+- Verificación aritmética en pipelines de cálculo: el modelo puede integrarse como paso de comprobación de sumas y productos largos, ya que cada columna está certificada y el margen de logit es medible, lo que permite auditar cada paso.
+- Demostraciones educativas de aritmética exacta en el navegador: al ejecutarse con WebGPU y transformers.js, sirve para mostrar en un aula cómo un modelo lee y opera sobre una hoja sin retener números en memoria.
+- Investigación en neuro-simbólico: el diseño de modelo más runtime verificable permite estudiar la separación entre percepción neuronal y verificación formal, con certificados de margen por fila.
+- Pruebas de robustez de modelos pequeños en tareas acotadas: sus 242/1.553/651 filas enumeradas permiten medir exhaustivamente el comportamiento del modelo sobre todo el espacio de entradas posibles.
+- Evaluación de despliegue ONNX/WebGPU: el repositorio incluye grafos fp16 y embeddings 4-bit, útil para benchmarking de inferencia en navegador en hardware consumer como un Apple M4.
+- Prototipos de asistentes de cálculo con chat (E8): para preguntas que requieren aritmética exacta, el programa de chat puede combinarse con el motor aritmético subyacente.
+- Referencia para ajuste fino con LoRA en modelos de 0,8B: el adaptador de rango 16 sobre capas de lenguaje es un ejemplo reproducible de PEFT sobre Qwen3.5-0.8B.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Filas | Superadas | Margen minimo |
+| Prueba | Filas | Aprobadas | Margen mínimo |
 |---|---|---|---|
 | Suma, en servidor (PyTorch) | 242 | 242 | 3,96 |
-| Multiplicacion, en servidor | 1.553 | 1.553 | 6,39 |
-| Resta y division, en servidor | 651 | 651 | 4,51 |
+| Multiplicación, en servidor | 1.553 | 1.553 | 6,39 |
+| Resta y división, en servidor | 651 | 651 | 4,51 |
 | Suma, en M4 (WebGPU, fp16) | 242 | 242 | 3,02 |
-| Multiplicacion, en M4 | 1.553 | 1.553 | 6,52 |
-| Resta y division, en M4 | 651 | 651 | 4,61 |
+| Multiplicación, en M4 | 1.553 | 1.553 | 6,52 |
+| Resta y división, en M4 | 651 | 651 | 4,61 |
 
-Ejecuciones largas en servidor: sumas de 10 digitos 20/20, de 100 digitos 5/5 y de 1.000 digitos 2/2; productos 4 × 4 20/20, 6 × 6 10/10 y 10 × 10 5/5. La perplejidad de texto se mantiene dentro del 0,5 % de la del modelo base. En un Apple M4, un producto 6 × 6 tarda unos 6 segundos y uno de 12 × 12 unos 19 segundos; dividir hasta 10 decimales tarda unos 7 segundos y una raiz cuadrada hasta 6 decimales unos 10 segundos (medianas de 50 ejecuciones). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Pruebas largas en servidor: sumas de 10 dígitos 20/20, de 100 dígitos 5/5, de 1.000 dígitos 2/2; productos 4 × 4 20/20, 6 × 6 10/10, 10 × 10 5/5. La perplejidad de texto está dentro del 0,5 % de la del modelo base; el chat de la página corre con compuerta 0, que es el modelo base bit a bit. En un M4, un producto 6 × 6 tarda unos 6 segundos y uno de 12 × 12 unos 19; dividir a 10 posiciones unos 7 segundos y una raíz cuadrada a 6 posiciones unos 10 (medianas de 50 ejecuciones).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 2,1 GB y los pesos se sirven en ONNX con embedding a 4 bits y torre de vision y decodificador en fp16.
-- GPU recomendadas: no se especifican; la model card cita como referencia un Apple M4 con WebGPU.
-- Compatibilidad con GPU de consumo: si, al ejecutarse en navegador mediante WebGPU; no se detallan modelos concretos de GPU de escritorio.
-- Opciones de despliegue: transformers.js 4.2.0 con ONNX y WebGPU (via principal); el adaptador LoRA es compatible con PEFT sobre Qwen/Qwen3.5-0.8B. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: en Apple M4, aproximadamente 6 s para un producto 6 × 6, 19 s para 12 × 12, 7 s para division a 10 decimales y 10 s para raiz cuadrada a 6 decimales (medianas de 50). No se dispone de cifras de throughput.
+- VRAM estimada: no disponible de forma explícita; el repo ocupa 2,1 GB y el modelo base es de 0,8 mil millones de parámetros, por lo que en fp16 requiere del orden de 1,6 GB de pesos más overhead.
+- GPU recomendadas: Apple M4 (medido en la model card); cualquier GPU compatible con WebGPU para el despliegue en navegador.
+- Cabe en GPU consumer: sí, por tamaño; el despliegue previsto es WebGPU en navegador, no requiere GPU de datacenter.
+- Opciones de despliegue: transformers.js 4.2.0 con ONNX/WebGPU (vía oficial); PEFT sobre Qwen/Qwen3.5-0.8B para el adaptador LoRA; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: en M4, producto 6 × 6 unos 6 s, 12 × 12 unos 19 s, división a 10 posiciones unos 7 s y raíz cuadrada a 6 posiciones unos 10 s (medianas de 50).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sketchpad-0.8B | 0,8 mil millones | no disponible | Aritmetica exacta sobre hoja visual, ejecucion en navegador | Propietaria (derivado de Apache 2.0) | Hugging Face, demo web |
-| Qwen/Qwen3.5-0.8B (base) | 0,8 mil millones | no disponible | Modelo multimodal general | Apache 2.0 | Hugging Face |
-| Alternativas de aritmetica exacta con vision | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Sketchpad-0.8B | 0,8B | no disponible | Aritmética exacta por visión más runtime verificado | sketchpad-proprietary | Hugging Face (ONNX, WebGPU) |
+| Qwen3.5-0.8B (base) | 0,8B | no disponible | Asistente general | Apache 2.0 | Hugging Face |
+| Modelos VLM pequeños de propósito general | no disponible | no disponible | Vision-lenguaje general | variable | Hugging Face |
 
-No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparacion de rendimiento cuantitativa.
+No se dispone en la información proporcionada de resultados de benchmarks comparativos con otros modelos de la misma categoría; la comparación se limita al modelo base y a la naturaleza de la tarea.
 
 ## Limitaciones y advertencias
 
-- Es una vista previa de investigacion: no es un asistente general ni ha recibido ajuste de seguridad.
-- El alcance de la aritmetica esta acotado a las columnas verificadas (242 para suma, 1.553 para multiplicacion, 651 para resta y division); fuera de ese conjunto el comportamiento no esta garantizado.
-- El modelo no mantiene los numeros en su estado: depende de un runtime fijo que estampa los digitos y desplaza la ventana, por lo que no es autonomo fuera de ese entorno.
-- La licencia es propietaria (sketchpad-proprietary), lo que puede restringir el uso comercial; es un derivado modificado de Qwen3.5-0.8B bajo Apache 2.0, con aviso en NOTICE.
-- No hay informacion sobre sesgos, riesgo de alucinacion en el modo chat, idiomas soportados ni limitaciones de contexto.
-- En el modo chat (E8), las respuestas que no requieren aritmetica se comportan como el modelo base, con las limitaciones propias de un modelo de 0,8 mil millones de parametros.
-- No se dispone de datos sobre rendimiento en GPUs de escritorio ni sobre despliegue en servidores de produccion.
-- La latencia en el borde es alta para operaciones grandes (hasta unos 19 segundos en un producto 12 × 12 en un M4).
+- Vista previa de investigación: no es un asistente general ni está ajustado para seguridad.
+- Solo puede ver un conjunto finito de columnas (242 para suma, 1.553 para multiplicación, 651 para resta y división); fuera de ese espacio no hay garantía.
+- Depende de un runtime externo que sella dígitos y desplaza la ventana; el modelo por sí solo no completa una operación larga.
+- Licencia propietaria (sketchpad-proprietary): es un derivado modificado de Qwen3.5-0.8B (Apache 2.0); revisar LICENSE y NOTICE antes de cualquier uso comercial.
+- Riesgo de alucinación en el programa de chat (E8), aunque la parte aritmética está certificada por filas.
+- Capacidades multilingües no documentadas; los prompts son texto plano sin plantilla de chat y con formato muy específico.
+- Longitud de contexto no disponible; el diseño está pensado para ventanas de una columna, no para contexto largo.
+- No se documentan sesgos conocidos; al ser un modelo de tarea acotada, su comportamiento fuera de ella no está caracterizado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mohsenvand/sketchpad-0.8b-preview
-- Demo en navegador: https://neovand.github.io/polyformer/sketchpad
+- Página del proyecto: https://neovand.github.io/sketchpad/
+- Demostración: https://neovand.github.io/sketchpad/demo
+- Película: https://youtu.be/RTVMdf301sg
+- Paper: https://neovand.github.io/sketchpad/paper
+- PDF del paper: https://neovand.github.io/sketchpad/sketchpad.pdf
+- arXiv: https://arxiv.org/abs/2611.04434
+- Código: https://github.com/NeoVand/sketchpad
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Licencia (referenciada en la model card): LICENSE del repositorio
-- Aviso de atribucion: NOTICE del repositorio
-- Paper: anunciado como "forthcoming", no disponible

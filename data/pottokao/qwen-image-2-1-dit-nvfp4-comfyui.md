@@ -2,122 +2,94 @@
 
 ## Resumen
 
-Qwen-Image-2.1-DiT-NVFP4-ComfyUI es una cuantizacion comunitaria del transformer de difusion (DiT) del modelo de generacion de imagenes Qwen/Qwen-Image-2.1, publicada por el usuario pottokao. No se trata de un modelo nuevo ni de un fine-tune: es una conversion de pesos a NVFP4 (y parcialmente MXFP8) en el formato de checkpoint cuantizado nativo de ComfyUI. No esta afiliada ni respaldada por Alibaba o Qwen, y se redistribuye bajo la Qwen Research License, lo que restringe su uso al ambito no comercial.
+Qwen-Image-2.1-DiT-NVFP4-ComfyUI es una cuantización comunitaria del transformer de difusión (DiT) del modelo de generación de imágenes Qwen-Image-2.1, desarrollado originalmente por Alibaba Qwen. La publica el usuario pottokao en Hugging Face y su objetivo es reducir el peso del modelo de 13,25 GB en bf16 a entre 3,91 GB y 4,67 GB mediante cuantización NVFP4 de 4 bits con protección selectiva en 8 bits, para que pueda ejecutarse en GPUs de consumo dentro de ComfyUI.
 
-El problema que resuelve es de despliegue: el checkpoint bf16 original ocupa 13,25 GB, mientras que estas versiones reducen el peso del DiT a 3,91 GB (T1), 4,29 GB (T2) y 4,67 GB (T3), es decir, entre el 29,5 % y el 35,2 % del original. Esto rebaja de forma notable los requisitos de memoria del componente principal del pipeline, manteniendo en bf16 aquellas capas sensibles (el camino de condicionamiento temporal y de modulacion, ademas de las proyecciones de entrada y salida).
+El modelo base es un text-to-image de la familia Qwen-Image, del que esta ficha solo puede documentar lo que aparece en la model card del derivado: 32 bloques de transformer, cada uno con seis capas cuantizables (192 en total), y 73 tensores que se mantienen en bf16 en todas las variantes. No se dispone de datos sobre el número total de parámetros, la longitud de contexto textual ni la composición del dataset de entrenamiento original.
 
-Es relevante porque, segun la propia model card, Comfy-Org solo publica builds bf16 e int8_convrot, y no existe una version NVFP4 oficial. Se trata, por tanto, de la primera ruta NVFP4 documentada para esta familia, con una auditoria explicita de errores de cuantizacion y de integridad de tensores. El autor reporta una generacion completa a 1024x1024 en 25 pasos en unos 20-22 segundos sobre una GB10.
+Su relevancia es práctica: Comfy-Org distribuye versiones bf16 e int8_convrot del modelo, pero no existe una build oficial en NVFP4, de modo que estas tres variantes (T1, T2 y T3) son la única opción pública en ese formato. La contrapartida es una licencia de investigación de Qwen que restringe el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (Diffusion Transformer) de 32 bloques, 6 capas cuantizables por bloque (192 capas) |
-| Parametros totales | no disponible (estimacion aproximada de 6,6 x 10^9 a partir de los 13,25 GB del checkpoint bf16 a 2 bytes por parametro) |
+| Arquitectura | Diffusion Transformer (DiT) con 32 bloques; cada bloque incluye `attn.to_q/k/v/out.0`, `img_mlp.gate_up` e `img_mlp.out` |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 grupo 16; MXFP8 grupo 32 (solo en T2/T3); bf16 en capas protegidas |
-| Idiomas soportados | no disponible (el pipeline usa un codificador de texto Qwen3-VL-8B, pero la model card no lo especifica) |
-| Licencia | Qwen Research License (qwen-research); solo uso no comercial |
-| Formato de pesos | safetensors con layout de checkpoint cuantizado nativo de ComfyUI (tensores comfy_quant y metadatos _quantization_metadata) |
+| Tipos de cuantizacion | NVFP4 de 4 bits (grupo 16) y MXFP8 de 8 bits (grupo 32), con 73 tensores en bf16; tres variantes: T1 (todo 4 bits), T2 (bloques 0, 1, 30 y 31 en 8 bits) y T3 (bloques 0-3 y 28-31 en 8 bits) |
+| Idiomas soportados | no disponible |
+| Licencia | Qwen Research License (no comercial; uso comercial requiere licencia aparte de Qwen) |
+| Formato de pesos | safetensors en layout de checkpoint cuantizado nativo de ComfyUI (`comfy_quant` + `_quantization_metadata`); no carga en diffusers |
 
-Ficheros incluidos en el repositorio (tamano total del repo: 13,8 GB):
+Tamaños de los ficheros publicados:
 
-| Fichero | Tamano | Capas NVFP4 | Capas MXFP8 | Capas bf16 |
-|---|---:|---:|---|---:|
-| qwen_image_2.1_nvfp4.safetensors (T1) | 3,91 GB | 192 | — | 73 |
-| qwen_image_2.1_nvfp4_T2.safetensors | 4,29 GB | 168 | 24 (bloques 0, 1, 30, 31) | 73 |
-| qwen_image_2.1_nvfp4_T3.safetensors | 4,67 GB | 144 | 48 (bloques 0-3, 28-31) | 73 |
+| Fichero | Tamano | Porcentaje del bf16 original (13,25 GB) |
+|---|---:|---:|
+| `qwen_image_2.1_nvfp4.safetensors` (T1) | 3,91 GB | 29,5 % |
+| `qwen_image_2.1_nvfp4_T2.safetensors` | 4,29 GB | 32,4 % |
+| `qwen_image_2.1_nvfp4_T3.safetensors` | 4,67 GB | 35,2 % |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer de difusion de 32 bloques. Cada bloque contiene seis capas cuantizables: `attn.to_q`, `attn.to_k`, `attn.to_v`, `attn.to_out.0`, `img_mlp.gate_up` y `img_mlp.out`, lo que da un total de 192 capas. El autor no realiza ningun entrenamiento ni ajuste fino: unicamente cuantiza los pesos del checkpoint bf16 original de Qwen/Qwen-Image-2.1. La innovacion tecnica del repositorio esta, por tanto, en el esquema de cuantizacion y en su verificacion, no en el modelo.
+El modelo base es un transformer de difusión para texto a imagen. La model card del derivado detalla la estructura del bloque: 32 bloques, cada uno con seis capas cuantizables (`attn.to_q`, `attn.to_k`, `attn.to_v`, `attn.to_out.0`, `img_mlp.gate_up` e `img_mlp.out`), lo que suma 192 capas. Sobre ellas se aplica cuantización NVFP4 con grupo de 16 en la variante T1 y cuantización MXFP8 con grupo de 32 en los bloques de cabeza y cola de las variantes T2 y T3. Los 73 tensores restantes se conservan en bf16 en las tres variantes, de forma idéntica.
 
-El reparto de precisiones es deliberado. El 98,1 % de los parametros se cuantiza (NVFP4 con grupo de 16, o MXFP8 con grupo de 32 en los extremos del stack para T2 y T3), mientras que un 1,9 % se mantiene en bf16 con un coste de unos 240 MB. Las capas protegidas son `img_in`, `txt_in.in_layer`, `txt_in.out_layer`, `time_text_embed.timestep_embedder.linear_1` y `linear_2`, `modulation.1`, `norm_out.linear`, `proj_out` y 65 tensores de normas y sesgos no bidimensionales (73 tensores en total). El motivo declarado para proteger el camino de condicionamiento temporal es que, segun mediciones del autor sobre un modelo destilado de esta familia, reescribir esa ruta rompe el funcionamiento fuera del schedule exacto de entrenamiento. Todos los pesos bidimensionales tienen `in_features` divisible por 16, de modo que no se necesita padding en ninguna capa.
-
-La auditoria publicada indica: metadatos en `format_version 1.0` con 192 capas declaradas, cero tensores ausentes y cero sobrantes, coincidencia entre los tensores `comfy_quant` y los metadatos capa por capa, error de ida y vuelta de NVFP4 con mediana del 9,44 % y maximo del 9,49 % (muestra de 24 capas), error de MXFP8 con mediana del 2,65 % (3,6 veces mas ajustado que NVFP4), y 40 de 40 capas protegidas muestreadas byte a byte identicas al origen bf16.
+No hay información en la documentación disponible sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones de atención del modelo original. Tampoco se documenta el proceso de calibración empleado para obtener las escalas de cuantización, más allá de la mención a que el formato es el layout nativo de ComfyUI. El autor probó las tres variantes con la misma semilla, prompt y codificador de texto, y obtuvo una diferencia media por píxel de 3-4 sobre 255, sin beneficio visible del mayor tamaño en esa prueba aislada.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto (text-to-image) mediante el pipeline Qwen-Image-2.1 en ComfyUI.
-- Generacion a resoluciones altas: el autor reporta una ejecucion verificada a 1024x1024 con 25 pasos, sampler euler y cfg 1.0.
-- Tres niveles de fidelidad intercambiables (T1, T2, T3) que permiten ajustar el compromiso entre tamano en disco y precision en los extremos del stack.
-- Carga nativa en ComfyUI como tipo de modelo `QwenImage21` en las tres variantes.
-- Integracion con el ecosistema estandar del pipeline: `CLIPLoader` con `qwen3vl_8b_*` (tipo `qwen_image`), nodo `TextEncodeQwenImage21` y `VAELoader` con `qwen_image_2.1_vae_bf16.safetensors`.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo de difusion, no un modelo de lenguaje.
-- No se declaran capacidades de edicion de imagen, vision de entrada ni audio.
-- No se declaran capacidades multilingues especificas; el codificador de texto del pipeline pertenece a la familia Qwen3-VL.
+- Generación de imágenes a partir de texto (pipeline text-to-image) mediante el DiT cuantizado.
+- Ejecución dentro de ComfyUI con builds que incluyan soporte `QwenImage21` (fusionado después del 14 de septiembre de 2026).
+- Tres niveles de fidelidad de cuantización intercambiables (T1, T2, T3) según la tolerancia a artefactos y la VRAM disponible.
+- Integración con el nodo comunitario ComfyUI-QwenImage-PhotoStyles, que aplica un rewriter de prompt (PE-T2I) para generar imágenes fotorrealistas desde prompts cortos.
+- No soporta tool calling, agentes ni razonamiento multi-step: es un modelo de difusión, no un LLM.
+- Capacidades multilingües: no disponibles.
+- No se documentan modos especiales como thinking, visión o audio.
 
 ## Casos de uso
 
-- Investigacion en cuantizacion de modelos de difusion: el repositorio documenta de forma reproducible el error de ida y vuelta de NVFP4 frente a MXFP8 y permite estudiar como afecta la precision por bloques a la calidad final. Es un caso de uso directamente alineado con la licencia no comercial.
-- Generacion de imagenes en equipos con GPU de gama consumer: con un DiT de 3,91 GB, el componente principal deja de ser el cuello de botella de memoria y permite reservar VRAM para el codificador de texto y el VAE. Adecuado para prototipado visual en estaciones de trabajo modestas.
-- Flujos de trabajo de arte conceptual e iteracion rapida en ComfyUI: los 20-22 segundos por imagen a 1024x1024 y 25 pasos sobre GB10 permiten ciclos de exploracion de prompts relativamente agiles dentro de un entorno de investigacion.
-- Pruebas de regresion de cuantizacion: el autor compara las tres variantes con la misma semilla, el mismo prompt y el mismo codificador de texto, y obtiene una diferencia media por pixel de 3-4 sobre 255. Ese montaje sirve como base para disenar baterias de evaluacion propias antes de adoptar una cuantizacion en un pipeline.
-- Evaluacion de limites del formato NVFP4 en caras, texto pequeno y texturas densas: son, segun el autor, los dominios donde primero aparecerian las diferencias entre T1 y T3. Util para decidir que variante usar en investigacion sobre generacion de retratos o tipografia.
-- Docencia y demostraciones de cuantizacion en entornos academicos: el repositorio explica el layout de ComfyUI, el error `KeyError: 'F8_E8M0'` y la diferencia entre rutas de cuantizacion, lo que lo convierte en material didactico sobre formatos de pesos cuantizados.
-- Redistribucion de un modelo bajo licencia de investigacion: sirve como ejemplo practico de derivacion y redistribucion conforme a la seccion 3.a de la Qwen Research License, incluyendo la copia de la licencia en el repositorio.
+- Prototipado rápido en GPU de consumo: con 3,91 GB en T1, el DiT cabe junto al codificador de texto y el VAE en tarjetas de 8-12 GB, lo que permite iterar sobre prompts sin depender de un servicio en la nube.
+- Generación fotorrealista con estilos predefinidos: el nodo ComfyUI-QwenImage-PhotoStyles envuelve el modelo y aplica un rewriter de prompt más un estilo fotográfico, de modo que un prompt corto produce una imagen final; los ejemplos de la model card (retrato documental, still de cine, escena de fantasía) ilustran el flujo.
+- Flujos de trabajo por lotes en ComfyUI: al ser checkpoints nativos de ComfyUI, se pueden encadenar con nodos de upscaling, controlnet o postprocesado en grafos reutilizables para generar variaciones masivas de un mismo concepto.
+- Investigación sobre cuantización de modelos de difusión: las tres variantes permiten medir el impacto de mantener bloques de cabeza y cola en 8 bits frente a 4 bits, con una diferencia de tamaño de 0,4-0,8 GB entre niveles.
+- Evaluación de artefactos en materiales duros, caras y texto pequeño: el autor señala estos dominios como los primeros donde aparecería la diferencia entre T1 y T3, por lo que sirven como banco de pruebas para decidir qué variante usar en producción.
+- Creación de assets para previsualización y moodboards en estudios pequeños: el coste de inferencia en una sola GPU y la licencia no comercial encajan con uso interno de exploración visual, no con entrega comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K ni de metricas de calidad de imagen como FID, CLIP score o similares. Los unicos datos cuantitativos publicados son de auditoria interna de la cuantizacion y de latencia:
-
-| Medicion | Resultado |
-|---|---|
-| Error de ida y vuelta NVFP4 (mediana) | 9,44 % (maximo 9,49 %, muestra de 24 capas) |
-| Error de ida y vuelta MXFP8 (mediana) | 2,65 % |
-| Capas protegidas identicas al origen bf16 | 40 de 40 muestreadas |
-| Integridad de tensores | 0 ausentes, 0 sobrantes, 192 capas declaradas |
-| Diferencia entre tiers T1/T2/T3 | 3-4 sobre 255 de diferencia media por pixel (un prompt, una semilla) |
-| Latencia end-to-end | 20-22 s a 1024x1024, 25 pasos, en GB10 |
-
-El autor advierte explicitamente que la comparacion entre tiers se hizo con un unico prompt y una unica semilla, por lo que debe tratarse como un punto de partida y no como un veredicto.
+No se han publicado resultados de benchmarks en la informacion disponible. La única métrica cuantitativa de la model card es la comparación interna entre variantes: diferencia media por píxel de 3-4 sobre 255 con la misma semilla, prompt y codificador de texto, en una sola prueba.
 
 ## Requisitos de hardware
 
-- Peso del DiT cuantizado: 3,91 GB (T1), 4,29 GB (T2) o 4,67 GB (T3). Es el componente que estas variantes reducen.
-- El pipeline completo anade un codificador de texto Qwen3-VL-8B (referido en el repositorio como `qwen3vl_8b_*`) y el VAE `qwen_image_2.1_vae_bf16.safetensors`. El autor no publica la VRAM total del pipeline, por lo que la cifra agregada no esta disponible; el codificador de 8B en bf16 es, con diferencia, el mayor consumidor de memoria del conjunto.
-- Estimacion orientativa a partir del tamanio de los pesos: el DiT cuantizado necesita del orden de 4-5 GB de VRAM para pesos, mas activaciones y buffers segun resolucion, lote y backend. A eso hay que sumar el codificador de texto y el VAE. Estas cifras son una derivacion del tamanio de fichero, no un dato publicado por el autor.
-- GPU verificada por el autor: NVIDIA GB10 (Grace Blackwell), con 20-22 s por imagen a 1024x1024 y 25 pasos.
-- No hay datos publicados sobre A100, H100, RTX 4090 u otras GPU concretas. No se confirma ni se descarta su encaje en GPU de gama consumer.
-- Opciones de despliegue: exclusivamente ComfyUI, con una build que soporte `QwenImage21` (integrado despues del 14 de septiembre de 2026). Los ficheros no cargan en diffusers. No son aplicables vLLM, llama.cpp, Ollama ni TGI, al tratarse de un transformer de difusion en formato propietario de ComfyUI.
-- Throughput: no disponible.
+- VRAM estimada para el DiT: aproximadamente 4 GB para T1, 4,3 GB para T2 y 4,7 GB para T3, a los que hay que sumar el codificador de texto y el VAE del pipeline completo.
+- GPU recomendadas: no especificadas en la documentación. Por tamaño de pesos, cualquier GPU con al menos 8 GB de VRAM debería poder alojar el DiT en T1; para el pipeline completo conviene partir de 12 GB.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080 y RTX 4090; no hay confirmación oficial del autor para modelos concretos.
+- Opciones de despliegue: exclusivamente ComfyUI con soporte `QwenImage21` (posterior al 14 de septiembre de 2026). No es compatible con diffusers. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un modelo de difusión en este formato.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-Se comparan las variantes del propio repositorio con las builds conocidas del modelo base, que son las alternativas reales de la misma categoria:
-
-| Version | Formato | Tamano | Precision | Licencia | Notas |
+| Modelo | Tipo | Tamano de pesos | Formato | Licencia | Disponibilidad |
 |---|---|---:|---|---|---|
-| pottokao NVFP4 T1 | safetensors ComfyUI | 3,91 GB | 192 capas NVFP4, 73 tensores bf16 | Qwen Research (no comercial) | Opcion por defecto sugerida por el autor; 29,5 % del bf16 |
-| pottokao NVFP4 T2 | safetensors ComfyUI | 4,29 GB | 168 NVFP4 + 24 MXFP8, 73 bf16 | Qwen Research (no comercial) | Bloques 0, 1, 30, 31 en 8 bits; riesgo de fallo por el bug de `F8_E8M0` si el loader no reinterpreta uint8 |
-| pottokao NVFP4 T3 | safetensors ComfyUI | 4,67 GB | 144 NVFP4 + 48 MXFP8, 73 bf16 | Qwen Research (no comercial) | Opcion mas conservadora; bloques 0-3 y 28-31 en 8 bits |
-| Comfy-Org bf16 | safetensors | 13,25 GB | bf16 | Qwen Research | Build oficial de referencia; compatible con diffusers segun la model card |
-| Comfy-Org int8_convrot | safetensors | no disponible | int8 | Qwen Research | Build oficial en 8 bits; no hay datos comparativos publicados frente a NVFP4 |
-| Qwen/Qwen-Image-2.1 (oficial) | safetensors | 13,25 GB (bf16) | bf16 | Qwen Research | Modelo base original; el autor recomienda esta version para diffusers |
+| Qwen-Image-2.1-DiT-NVFP4-ComfyUI (T1) | Cuantizacion NVFP4 del DiT de Qwen-Image-2.1 | 3,91 GB | safetensors ComfyUI | Qwen Research (no comercial) | Hugging Face, comunidad |
+| Qwen-Image-2.1 DiT bf16 (oficial) | Modelo original en precision completa | 13,25 GB | safetensors diffusers | Qwen Research | Hugging Face, oficial |
+| Qwen-Image-2.1 int8_convrot (Comfy-Org) | Cuantizacion int8 oficial para ComfyUI | no disponible | safetensors ComfyUI | Qwen Research | Hugging Face, Comfy-Org |
+| Qwen-Image-2.1 bf16 (Comfy-Org) | Version bf16 empaquetada para ComfyUI | no disponible | safetensors ComfyUI | Qwen Research | Hugging Face, Comfy-Org |
 
-No se dispone de comparaciones con otras familias de modelos de generacion de imagen en la informacion proporcionada.
+La comparación se limita a variantes del mismo modelo base porque la documentación disponible no incluye datos de rendimiento frente a otros generadores texto-imagen.
 
 ## Limitaciones y advertencias
 
-- Licencia no comercial: la Qwen Research License restringe el uso a fines de investigacion (§1.i y §2.a). Cualquier uso comercial requiere una licencia aparte de Qwen, solicitable en model-business@notice.qwencloud.com (§2.b).
-- Dependencia exclusiva de ComfyUI: los ficheros usan el layout `comfy_quant` mas `_quantization_metadata` y no cargan en diffusers. Se necesita una build de ComfyUI con soporte de `QwenImage21` posterior al 14 de septiembre de 2026.
-- Confusion frecuente con builds antiguas: versiones antiguas de ComfyUI muestran `UNSUPPORTED DIFFUSION MODEL` para Qwen-Image-2.1 en general, incluidos los ficheros bf16 oficiales. El autor pide actualizar ComfyUI antes de sospechar de los pesos.
-- Fallo conocido en T2/T3: `TensorCoreMXFP8Layout.quantize()` devuelve la escala como `float8_e8m0`, que el cargador de safetensors de ComfyUI no puede interpretar (`KeyError: 'F8_E8M0'`). Los ficheros almacenan ese patron como uint8 y lo reinterpretan al cargar. Un error en esta ruta permanece invisible si solo se prueba T1.
-- Error de cuantizacion NVFP4 elevado en terminos relativos: mediana del 9,44 % de error de ida y vuelta. No se ha medido su impacto perceptual mas alla de la comparacion interna de 3-4 niveles sobre 255.
-- Evidencia empirica muy limitada: la comparacion entre tiers usa un solo prompt y una sola semilla. No hay veredicto sobre caras, texto pequeno ni texturas densas.
-- Ausencia de validacion de la comunidad: el repositorio registra 0 descargas y 0 likes en el momento de la consulta. No hay informes independientes de calidad ni de estabilidad.
-- Riesgo de artefactos: al ser una cuantizacion agresiva, son esperables artefactos en material dificil. El autor sugiere T2 o T3 precisamente para esos casos.
-- Codificador de texto con comportamiento de rechazo ablacionado: el repositorio asociado (`…-Text-Encoder-Heretic`) declara 5 rechazos de cada 100 peticiones con una divergencia KL de 0,0220 respecto al original. Esto implica que el filtrado de contenido del pipeline queda reducido, con las implicaciones eticas y de responsabilidad que ello conlleva.
-- Modelo no afiliado a Alibaba ni a Qwen: se trata de una derivacion comunitaria sin respaldo del proveedor original.
-- No hay informacion sobre sesgos demograficos, de representacion ni de idioma. El autor no publica evaluaciones de sesgo.
-- Longitud de contexto del prompt: no disponible.
-- Idiomas soportados: no disponibles en la documentacion del repositorio.
+- Licencia Qwen Research: uso exclusivamente no comercial según las secciones 1.i y 2.a; el uso comercial exige una licencia separada de Qwen (contacto en model-business@notice.qwencloud.com, sección 2.b).
+- Formato cerrado a ComfyUI: los ficheros no cargan en diffusers; para ese ecosistema hay que usar la release oficial bf16.
+- Dependencia de una build reciente de ComfyUI con soporte `QwenImage21`, fusionado después del 14 de septiembre de 2026; versiones anteriores no cargarán el checkpoint.
+- Riesgo de artefactos en caras, texto pequeño y texturas densas, especialmente en la variante T1; el autor recomienda T2 o T3 para esos dominios, aunque la evidencia aportada es una sola prueba con una semilla.
+- No es un derivado oficial ni está respaldado por Alibaba/Qwen; es una redistribución comunitaria sujeta a la sección 3.a de la licencia.
+- Sin datos publicados sobre sesgos, tasas de alucinación visual, idiomas soportados ni comportamiento en dominios sensibles; cualquier despliegue en producción requiere evaluación propia.
+- El repositorio tiene 0 descargas en el momento de la consulta, por lo que no hay evidencia comunitaria de estabilidad más allá de los ejemplos del autor.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/pottokao/Qwen-Image-2.1-DiT-NVFP4-ComfyUI
-- Modelo base oficial (bf16, recomendado para diffusers): https://huggingface.co/Qwen/Qwen-Image-2.1
-- Plantilla de workflow text-to-image oficial de Qwen-Image-2.1 para ComfyUI: https://github.com/Comfy-Org/workflow_templates/blob/main/templates/image_qwen_image_2_1_t2i.json
-- Repositorio del codificador de texto con rechazo ablacionado: la URL aparece truncada en la model card (`https://huggingf...`) y no es recuperable de forma completa con la informacion disponible.
-- Contacto para licencia comercial de Qwen: model-business@notice.qwencloud.com
-- Busqueda web: los resultados devueltos no guardan ninguna relacion con el modelo (contenido de television aleman sobre jardinería), por lo que no se incluye ningun enlace adicional.
+- Modelo en Hugging Face: https://huggingface.co/pottokao/Qwen-Image-2.1-DiT-NVFP4-ComfyUI
+- Modelo base oficial: https://huggingface.co/Qwen/Qwen-Image-2.1
+- Nodo ComfyUI con estilos fotográficos: https://github.com/pottokao-dotcom/ComfyUI-QwenImage-PhotoStyles
+- Licencia incluida en el repo: https://huggingface.co/pottokao/Qwen-Image-2.1-DiT-NVFP4-ComfyUI/blob/main/LICENSE

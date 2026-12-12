@@ -2,95 +2,94 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-abliterated-GSQ-RCO-IQ3_XXS-TH-Wisp-GGUF es una cuantizacion GGUF en formato IQ3_XXS (3,25 bits por peso) del modelo Qwen4-35B-A3B, un transformer de tipo MoE con 35.000 millones de parametros totales y 3.000 millones activos por token, desarrollado originalmente por el equipo Qwen. Esta variante concreta la publica el usuario bleachht y parte de la version abliterated de SC117, que a su vez deriva de la cuantizacion GSQ-RCO de ISTA-DASLab. El resultado es un modelo sin censura (abliterated) y con un parche en el espacio de pesos orientado a mejorar la generacion en tailandes.
+Este repositorio contiene una cuantización GGUF IQ3_XXS (3,25 bits por peso) del modelo Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) con capacidades de visión desarrollado por Alibaba Qwen. La build parte del modelo abliterated de SC117, que a su vez deriva de la cuantización GSQ-RCO de ISTA-DASLab, y añade un parche en el espacio de pesos mediante la herramienta Wisp para corregir la salida en tailandés. El autor del repositorio es bleachht.
 
-La innovacion principal de esta ficha es el uso de Wisp v3.3, una tecnica de parcheo de pesos que modifica unicamente el tensor `output.weight` para suprimir tokens de escrituras extranas (chino, vietnamita, malayo, cirilico) y artefactos de tokenizacion BPE que aparecen al generar en tailandes con el modelo base. El resto de los 910 tensores son identicos byte a byte a los de la cuantizacion original de SC117, lo que preserva el comportamiento del modelo salvo en la capa de salida.
+El interés principal reside en tres factores: el tamaño reducido del shard 1 (15,66 GB), que permite ejecutar un modelo de 35B parámetros totales en hardware de consumo; la eliminación de mecanismos de rechazo (abliteration) sobre 78 escritores residuales de las capas 8 a 33; y el parche Wisp v3.3 que suprime la fuga de tokens en escrituras extranjeras (hanzi, vietnamita, malayo, cirílico) y artefactos BPE en la generación en tailandés. ISTA-DASLab reporta que esta cuantización alcanza el 100,2 % del promedio de tareas del modelo BF16 original.
 
-El modelo es relevante porque demuestra que es posible ajustar el comportamiento linguistico de un modelo cuantizado a muy baja precision sin reentrenar ni recalcular toda la red, y porque ofrece vision multimodal (pipeline image-text-to-text) en un paquete de 16,6 GB que cabe en GPUs de consumo. Su licencia Apache 2.0 y su soporte de contexto de 256K lo hacen atractivo para despliegues en produccion con requisitos de privacidad o de idioma tailandes.
+El modelo soporta tailandés, inglés y chino, y su pipeline es image-text-to-text, por lo que incluye un proyector multimodal mmproj en el propio repositorio. La licencia es Apache 2.0. El repositorio tiene 3.284 descargas y fue creado el 9 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture of experts) con atencion hibrida y capa de borrador MTP |
-| Parametros totales | 35.000 millones (aproximado, segun nombre del modelo) |
-| Parametros activos | 3.000 millones (aproximado, segun nombre del modelo) |
-| Longitud de contexto | 262.144 tokens (256K) |
-| Tipos de cuantizacion | IQ3_XXS (3,25 bpw) en el cuerpo; Q8_0 en `output.weight`; tabla n-gram en Q8_0 |
-| Idiomas soportados | Tailandes (th), ingles (en), chino (zh) |
+| Arquitectura | Transformer MoE (mezcla de expertos) con vision; 78 escritores residuales en capas 8-33 modificados por abliteration |
+| Parametros totales | 35B (denominacion del modelo: 35B-A3B) |
+| Parametros activos | 3B (segun nomenclatura A3B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | IQ3_XXS (3,25 bpw) en shard 1; cabeza `output.weight` en Q8_0; shard 2 (tabla n-gram) disponible en Q8_0 (21,76 GB) o IQ4_NL (11,52 GB) |
+| Idiomas soportados | th, en, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (shard 1 de 2; shard 2 es la tabla n-gram, descargable por separado) |
+| Formato de pesos | GGUF (shard 1 de 15.661.081.024 bytes + mmproj BF16 de 902.822.624 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35.000 millones de parametros totales y 3.000 millones activos por token, disenado para equilibrar capacidad y coste de inferencia. Incorpora atencion hibrida, lo que reduce el tamano de la cache KV (unos 2,6 GiB a 256K de contexto en int8), y una capa de borrador MTP (multi-token prediction) que actua como decodificacion especulativa interna, con una tasa de aceptacion de borradores del 55-85 % segun el autor. No se dispone de informacion sobre el numero de tokens de entrenamiento ni sobre la composicion del dataset en la informacion proporcionada.
+El modelo base es un transformer de mezcla de expertos con 35B parámetros totales y aproximadamente 3B activos por token, según la convención de nomenclatura A3B. La abliteration aplicada por SC117 es de rango 2 sobre los 78 escritores residuales de las capas 8 a 33, y SC117 reporta entre un 5 y un 10 % de rechazos para esta receta en su build UD. La cuantización GSQ-RCO IQ3_XXS de ISTA-DASLab opera a 3,25 bits por peso y, según ISTA, alcanza el 100,2 % del promedio de tareas del modelo BF16.
 
-La version aqui descrita aplica tres transformaciones en cadena: primero, la abliteracion de SC117 sobre los 78 escritores residuales de las capas 8 a 33 (abliteracion de rango 2), que reduce la tasa de rechazos al 5-10 % segun las pruebas del autor de esa receta; segundo, la cuantizacion GSQ-RCO IQ3_XXS de ISTA-DASLab, que segun sus propias mediciones alcanza el 100,2 % de la media de tareas del modelo BF16 con 3,25 bits por peso; y tercero, el parche Wisp v3.3, que entrena un detector Ridge de rango 3 con una mascara de 248.320 tokens y lo fusiona en `output.weight`, reescrito como Q8_0. El parche no toca el resto de tensores, y la similitud coseno media entre la cabeza Q6_K original y la Q8_0 usada como base es de 0,99982 (minimo 0,99941), lo que confirma que la diferencia es solo redondeo de cuantizacion.
+El parche Wisp v3.3 actúa exclusivamente sobre `output.weight`, aplicando un detector Ridge de forma cerrada de rango 3 y una máscara de 248.320 tokens que se fusiona en la cabeza de salida. La versión actual (11 de diciembre de 2026) usa el commit `219b7e2` de Wisp, que decodifica K-quants, de modo que la cabeza Q6_K se lee del propio fichero de SC117 y se reescribe como Q8_0; los otros 910 tensores se copian byte a byte. La receta es `recipes/thai-v33-mask-ede6a40.wisp`, con máscara de tokens alineada con `examples/qwen4_thai_fix.wisp` tras el commit `ede6a40`: los tokens han reciben un `B[i,0] = -1.2` adicional y los tokens foráneos duros un `B[i,1] = -6.0` adicional. El cambio relativo de `output.weight` es de 0,269. La primera release carecía de esas dos reglas de máscara y se conserva en el historial de commits del repositorio.
 
 ## Capacidades
 
-- Generacion de texto en tailandes, ingles y chino, con supresion de escrituras extranas no deseadas en la salida tailandesa gracias al parche Wisp.
-- Razonamiento multi-paso con modo de pensamiento (etiquetas think), aunque el parche tambien corrige fugas de cadena de pensamiento no etiquetadas tras el cierre de dichas etiquetas.
-- Capacidades de vision: el repositorio incluye el proyector multimodal `mmproj-OpenUncensored_Qwen4-35B-A3B-Uncensored-bf16.gguf`, por lo que acepta entrada image-text-to-text.
-- Generacion de codigo y matematicas, heredada del modelo base Qwen4-35B-A3B.
-- Soporte de tool calling y function calling (heredado del modelo base; no se detalla en la model card).
-- Capacidades de agente y razonamiento multi-paso (heredadas del modelo base).
-- Modelo sin censura (abliterated): no aplica rechazos por contenido, lo que permite generar respuestas que el modelo original declinaria.
-- Decodificacion especulativa mediante capa MTP integrada en el propio archivo GGUF.
+- Generación de texto en tailandés, inglés y chino.
+- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante el proyector mmproj incluido.
+- Modo de razonamiento con etiquetas think, con corrección de fugas de cadena de pensamiento posteriores a la etiqueta de cierre.
+- Generación sin mecanismos de rechazo (abliterated), con supresión de respuestas evasivas.
+- Supresión de fugas de escrituras extranjeras (hanzi, vietnamita, malayo/indonesio, cirílico) en la salida en tailandés.
+- Corrección de artefactos BPE (camelCase, subpalabras inglesas pegadas a puntuación o en medio de sílabas).
+- Preservación de términos extranjeros intencionados cuando aparecen entre paréntesis, comillas, tablas o bloques de código.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente en tailandes: el parche Wisp elimina las fugas de caracteres chinos y los artefactos BPE que el modelo base produce al responder en tailandes, lo que permite desplegar un chatbot multi-turno con 256K de contexto para historiales largos sin necesidad de postprocesado linguistico.
-- Generacion de codigo en produccion: al conservar el soporte de tool calling y function calling del modelo base, puede integrarse en pipelines de CI/CD para autocompletar, revisar o generar pruebas, con la ventaja de que el paquete IQ3_XXS de 16,6 GB cabe en una sola GPU de consumo.
-- Procesamiento de documentos multimodal: con el proyector `mmproj` incluido, puede extraer texto de imagenes y responder preguntas sobre capturas, formularios o diagramas, util para digitalizacion de archivos en entornos con requisitos de privacidad (despliegue local, sin API externa).
-- Analisis de contratos y textos legales en tailandes: el contexto de 256K permite cargar documentos completos y hacer preguntas de detalle sin truncar, y la supresion de escrituras extranas evita contaminacion en las citas textuales.
-- Generacion de contenido sin restricciones: al ser un modelo abliterated, es adecuado para investigacion sobre seguridad, red teaming y evaluacion de sesgos, donde se necesita un modelo que no rechace peticiones por politica de contenido.
-- Asistente de desarrollo para comunidades tailandesas: puede generar documentacion tecnica, comentarios de codigo y respuestas de foro en tailandes con calidad linguistica corregida, y alternar a ingles o chino cuando el contexto lo requiera.
-- Inferencia de alto rendimiento en hardware modesto: con la configuracion recomendada por el autor (Strata, `--pool-workers 4`, `--vram-reserve-mib 960`, `--kv int8`), alcanza unos 165-170 tok/s en decodificacion, lo que lo hace viable para servicios interactivos en una estacion de trabajo con GPU parcial.
+- Generación de texto en tailandés de producción: el parche Wisp elimina la fuga de hanzi y cirílico y los artefactos BPE, lo que hace viable desplegar el modelo en aplicaciones de contenido en tailandés sin post-procesado correctivo.
+- Asistentes conversacionales multilingües th/en/zh: el modelo cubre las tres lenguas declaradas y mantiene términos extranjeros intencionados dentro de paréntesis, comillas y tablas, lo que resulta adecuado para respuestas con citas y referencias técnicas.
+- Procesamiento de documentos con imagen: al incluir el mmproj en el propio repositorio, se puede usar para image-text-to-text (descripción de capturas, extracción de texto en imágenes) sin descargar componentes adicionales.
+- Inferencia en hardware de consumo: con 15,66 GB para el shard 1, cabe en GPUs de 16 GB o superiores, y la tabla n-gram puede residir en RAM del sistema (21,76 GB en Q8_0 o 11,52 GB en IQ4_NL), nunca en VRAM.
+- Despliegue de alto rendimiento con Strata: el autor reporta aproximadamente 170 tok/s en la build principal con Strata, lo que permite servir cargas interactivas.
+- Investigación sobre alineación y abliteration: la build permite estudiar el comportamiento de un modelo con los escritores residuales de rechazo suprimidos, comparándolo con la versión no abliterated de ISTA-DASLab.
+- Evaluación de técnicas de parcheo en el espacio de pesos: las recetas Wisp y los logs de evaluación incluidos (`eval/patch-IQ3_XXS-v2.log`, `eval/ab-report.txt`) sirven como material reproducible para investigar edición de pesos en cabezas de salida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta dos datos de rendimiento: que la cuantizacion GSQ-RCO IQ3_XXS de ISTA-DASLab alcanza el 100,2 % de la media de tareas del modelo BF16 a 3,25 bits por peso, y que esta build concreta corre a unos 165-170 tok/s en decodificacion con la configuracion de Strata descrita. No se aportan cifras de MMLU, HumanEval, GSM8K ni de evaluaciones multimodales.
+No se han publicado resultados de benchmarks en la información disponible. El autor reporta únicamente que ISTA-DASLab mide un 100,2 % del promedio de tareas del modelo BF16 a 3,25 bits por peso, y una velocidad de aproximadamente 170 tok/s en Strata con la build principal. Los resultados de calidad del parche Wisp se midieron sobre la primera release; el fichero repatcheado solo se ha probado en velocidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el shard 1 ocupa 15,66 GB en disco, pero al ser un MoE con solo 3.000 millones de parametros activos, es posible mantener parte de los expertos en RAM del sistema y solo una fraccion en VRAM. El autor menciona escenarios donde la GPU contiene solo parte de los expertos.
-- Memoria del sistema: la tabla n-gram (shard 2) ocupa 21,76 GB y reside siempre en RAM del sistema, nunca en VRAM, por lo que se recomienda un equipo con al menos 32 GB de RAM.
-- GPUs recomendadas: no se especifican modelos concretos en la informacion disponible. Por el tamano del archivo y el uso de cuantizacion IQ3_XXS, es plausible en GPUs de consumo con 16-24 GB de VRAM (RTX 4090, RTX 4080, etc.), aunque el autor no lo confirma.
-- Cache KV: aproximadamente 2,6 GiB a 256K de contexto en int8 con atencion hibrida, segun la model card.
-- Opciones de despliegue: el autor prueba y recomienda Strata (version 0.2.29 con Control 0.1.78 y motor Qwen4 0.1.77 en CUDA). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible; dado el formato GGUF, llama.cpp seria teoricamente compatible, pero no se confirma.
-- Latencia y throughput: unos 165-170 tok/s en decodificacion con `--pool-workers 4`; el autor senala que `fp8` para KV resulta un 25 % mas lento en prefill sin ganancia en decodificacion, por lo que recomienda `int8`.
-- Ajustes criticos: `--vram-reserve-mib 960` para evitar que Windows mueva memoria GPU a RAM y la decodificacion caiga a unos pocos tok/s; `"drafting": "mtp"` para activar la capa de borrador; el motor Qwen4 rechaza `--threads`.
+- VRAM estimada para inferencia: aproximadamente 15,66 GB para el shard 1 en IQ3_XXS, más el mmproj BF16 (902 MB) si se usa visión.
+- La tabla n-gram (shard 2) reside en RAM del sistema, no en VRAM: 21,76 GB en Q8_0 (recomendado) o 11,52 GB en IQ4_NL (ahorra unos 10 GB de RAM, con un incremento de perplejidad de aproximadamente +0,66 % según ISTA).
+- GPU recomendadas: no disponibles de forma explícita; por el tamaño del shard 1, encaja en GPUs de 16 GB o más (por ejemplo, RTX 4090 de 24 GB, A100, H100). No se especifican modelos concretos en la información.
+- Cabe en GPU de consumo: sí, siempre que dispongan de al menos 16 GB de VRAM para el shard 1; el consumo total de RAM del sistema debe cubrir además la tabla n-gram.
+- Opciones de despliegue: el autor menciona Strata como runtime principal (aproximadamente 170 tok/s). No se detallan otras opciones como llama.cpp, Ollama, vLLM o TGI en la información disponible.
+- Latencia y throughput: aproximadamente 170 tok/s en Strata con la build principal, según el autor.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| bleachht/Qwen4-35B-A3B-abliterated-GSQ-RCO-IQ3_XXS-TH-Wisp-GGUF | 35B totales / 3B activos | 256K | IQ3_XXS (3,25 bpw) | Apache 2.0 | Parche tailandes Wisp, vision incluida, 16,6 GB |
-| SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF | 35B totales / 3B activos | 256K (heredado) | IQ3_XXS | Apache 2.0 (heredada) | Version abliterated sin parche tailandes |
-| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B totales / 3B activos | 256K (heredado) | IQ3_XXS | Apache 2.0 (heredada) | Cuantizacion original, sin abliteracion ni parche |
-| bleachht/OpenUncensored-Qwen4-35B-A3B-Uncensored-TH-Wisp-GGUF | 35B totales / 3B activos | 256K (heredado) | Q5_K_M (43 GB) | Apache 2.0 (heredada) | Hermano mayor de esta build, misma receta Wisp, mayor precision |
-
-No se dispone de datos de benchmarks comparativos entre estas variantes en la informacion proporcionada, por lo que la comparativa se limita a parametros, contexto, cuantizacion y licencia.
+| bleachht/Qwen4-35B-A3B-abliterated-GSQ-RCO-IQ3_XXS-TH-Wisp-GGUF | 35B totales / 3B activos | no disponible | IQ3_XXS + Q8_0 head | Apache 2.0 | Parche tailandés Wisp, 15,66 GB shard 1 |
+| SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF | 35B totales / 3B activos | no disponible | GSQ-RCO IQ3_XXS | Apache 2.0 (presumible) | Base abliterated sin parche tailandés |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B totales / 3B activos | no disponible | GSQ-RCO IQ3_XXS | Apache 2.0 (presumible) | Build de referencia, 100,2 % del BF16 |
+| bleachht/OpenUncensored-Qwen4-35B-A3B-Uncensored-TH-Wisp-GGUF | 35B totales / 3B activos | no disponible | Q5_K_M (43 GB) | Apache 2.0 (presumible) | Hermano mayor con parche tailandés, mayor tamaño |
 
 ## Limitaciones y advertencias
 
-- La abliteracion reduce los rechazos pero no los elimina por completo: SC117 reporta un 5-10 % de rechazos en su receta, y esta build no se ha vuelto a evaluar en ese aspecto.
-- El parche Wisp puede suprimir terminos extranjeros legitimos en contextos no delimitados; el autor indica que respeta terminos dentro de parentesis, comillas, tablas y bloques de codigo, pero no hay garantia absoluta.
-- El modelo esta optimizado para tailandes; su comportamiento en otros idiomas distintos de th, en y zh no esta documentado.
-- Riesgo de alucinacion inherente al modelo base, no mitigado por la cuantizacion ni por el parche.
-- La cuantizacion IQ3_XXS introduce perdida de precision respecto al BF16; aunque ISTA reporta un 100,2 % de la media de tareas, esto es un promedio y puede haber tareas individuales degradadas.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4 puede tener terminos adicionales que no se detallan en la informacion disponible.
-- El shard 2 (tabla n-gram) no esta incluido en el repositorio y debe descargarse por separado desde ISTA-DASLab; sin el, el modelo no funciona segun lo descrito.
-- El autor advierte que instalar dos builds personalizadas del mismo quant en Strata provoca colision de rutas, lo que puede sobrescribir configuraciones.
-- El modelo se creo en diciembre de 2026 y no tiene descargas ni likes, por lo que no hay evidencia de uso en produccion ni validacion independiente.
-- El contenido generado por un modelo sin censura puede ser inapropiado, ofensivo o legalmente problematico; se recomienda filtrado posterior en despliegues publicos.
+- La abliteration suprime los mecanismos de rechazo, lo que incrementa el riesgo de generar contenido dañino, sesgado o inapropiado sin salvaguardas; no es apto para aplicaciones que requieran moderación integrada.
+- SC117 reporta entre un 5 y un 10 % de rechazos residuales para esta receta en su build UD; el autor no ha vuelto a probar la tasa de rechazos en esta build.
+- El parche Wisp solo modifica `output.weight`; no corrige sesgos ni comportamientos en capas internas.
+- Los resultados de calidad del parche se midieron sobre la primera release (9 de diciembre); el fichero repatcheado (11 de diciembre) solo se ha probado en velocidad, por lo que la calidad de la versión actual no está verificada empíricamente.
+- El shard 2 (tabla n-gram) no está incluido en el repositorio y debe descargarse por separado desde ISTA-DASLab; sin él, el modelo no es autocontenido.
+- La ventana de contexto no está especificada en la información disponible, lo que impide planificar despliegues con requisitos de contexto largo.
+- El soporte de tool calling y de agentes no está documentado en la información disponible.
+- Riesgo de alucinación: no cuantificado en la información proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero el uso de un modelo abliterated puede incumplir políticas de plataformas o requisitos regulatorios en determinados contextos.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/bleachht/Qwen4-35B-A3B-abliterated-GSQ-RCO-IQ3_XXS-TH-Wisp-GGUF
 - Modelo base abliterated (SC117): https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF
-- Cuantizacion original (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Modelo original (Qwen): https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Hermano mayor Q5_K_M: https://huggingface.co/bleachht/OpenUncensored-Qwen4-35B-A3B-Uncensored-TH-Wisp-GGUF
-- Repositorio de Wisp: https://github.com/centillex-labs/wisp
+- Cuantización GSQ-RCO de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Hermano mayor con parche tailandés (Q5_K_M): https://huggingface.co/bleachht/OpenUncensored-Qwen4-35B-A3B-Uncensored-TH-Wisp-GGUF
+- Herramienta Wisp: https://github.com/centillex-labs/wisp
+- Commit Wisp v0.1.0 (219b7e2): https://github.com/centillex-labs/wisp/commit/219b7e2
+- Commit Wisp de máscara (ede6a40): https://github.com/centillex-labs/wisp/commit/ede6a40

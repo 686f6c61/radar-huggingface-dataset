@@ -2,98 +2,102 @@
 
 ## Resumen
 
-kai-decider-35b-qwen4 es un modelo de decisión desarrollado por rob-x-ai como cuantización GGUF del modelo base kroonen-ai/kai-decider-35b-qwen4, construido con Muse Spark Open para la competición White Circle Halo. No es un modelo generativo al uso: recibe un estado (state) y un conjunto de preguntas tipadas (choice, noul, score) y devuelve una probabilidad para cada opción, funcionando como un clasificador de decisiones estructurado en lugar de un generador de texto libre.
+kai-decider-35b-qwen4 es un modelo de decisión, no un modelo generativo al uso. Desarrollado por rob-x-ai como cuantización GGUF del modelo base kroonen-ai/kai-decider-35b-qwen4, recibe un estado (texto libre) y un conjunto de preguntas tipadas (`choice`, `noul`, `score`) y devuelve una probabilidad para cada opción de respuesta. Está construido sobre una base Qwen y empaquetado con la licencia Muse Spark Open.
 
-El modelo se distribuye exclusivamente en formato GGUF con dos cuantizaciones (Q8_0 y Q4_K_M) y está pensado para servirse mediante Ollama v0.40.21 o superior y llama.cpp b12973 o superior a través del endpoint POST /v1/systemone, sin necesidad de Modelfile. Cada fichero incorpora la plantilla de decisión (tokenizer.chat_template.systemone) y las claves decision.* con temperaturas específicas por tipo de pregunta (choice 0.973, noul 1, score 0.91).
+La relevancia de este modelo radica en su enfoque: en lugar de generar texto libre, produce decisiones estructuradas con probabilidades calibradas, lo que lo hace adecuado para sistemas de enrutamiento, clasificación y agentes que necesitan puntuar alternativas de forma determinista. Incluye una plantilla de decisión integrada (`systemone`) y temperaturas específicas por tipo de pregunta, de modo que puede servirse directamente en Ollama (v0.40.21+) y llama.cpp (b12973+) mediante el endpoint `POST /v1/systemone`.
 
-Con 56.376.690.560 parámetros reales según safetensors, el modelo está orientado a tareas de clasificación y enrutamiento con contexto largo (hasta 65.536 tokens según el ejemplo de llama-server), lo que lo hace relevante para pipelines de agentes donde se necesita decidir entre opciones discretas sobre trazas extensas en lugar de generar respuestas abiertas.
+El repositorio contiene dos cuantizaciones: Q8_0 (60 GB, en dos partes por el límite de 50 GB del Hub) y Q4_K_M (36,1 GB). El modelo base declara 56.376.690.560 parámetros reales en safetensors, aunque su nombre comercial haga referencia a "35b".
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de decisión sobre base Qwen, según nomenclatura qwen4) |
-| Parametros totales | 56.376.690.560 |
-| Parametros activos | no disponible |
-| Longitud de contexto | 65.536 tokens (valor usado en el ejemplo de llama-server con -c 65536) |
-| Tipos de cuantizacion | Q8_0 (60,0 GB, en 2 partes) y Q4_K_M (36,1 GB) |
+| Arquitectura | Transformer (base Qwen, según nomenclatura del modelo); no se detalla en la información disponible |
+| Parámetros totales | 56.376.690.560 (dato real en safetensors) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible en la model card; el ejemplo de llama.cpp usa `-c 65536` |
+| Tipos de cuantización | Q8_0 (60,0 GB, en 2 partes) y Q4_K_M (36,1 GB) |
 | Idiomas soportados | en (inglés) |
-| Licencia | muse-spark-open (license: other) |
-| Formato de pesos | GGUF (llama.cpp / Ollama) |
+| Licencia | muse-spark-open (licencia "other", enlace a LICENSE-MUSE-SPARK-OPEN.md) |
+| Formato de pesos | GGUF (llama.cpp, Ollama) |
+| Pipeline | text-classification |
+| Modelo base | kroonen-ai/kai-decider-35b-qwen4 |
+| Tamaño del repo | 96,1 GB |
+| Descargas / likes | 240 / 1 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles arquitectónicos en la información proporcionada más allá de que el modelo base es kroonen-ai/kai-decider-35b-qwen4 y que la nomenclatura sugiere una base de la familia Qwen. El modelo se presenta como un decision model que lee un estado y preguntas tipadas (choice, noul, score) y devuelve una probabilidad por opción, con temperaturas diferenciadas por tipo de pregunta configuradas en las claves decision.* del propio fichero GGUF.
+La información disponible no detalla la arquitectura interna más allá de que el modelo base es Qwen y que se distribuye en formato GGUF para llama.cpp y Ollama. El modelo es un "decision model": lee un estado y preguntas tipadas (`choice`, `noul`, `score`) y devuelve una probabilidad por cada opción. Cada archivo GGUF incluye la plantilla de decisión (`tokenizer.chat_template.systemone`) y las claves `decision.*`, con temperaturas por tipo de pregunta: `choice` 0,973, `noul` 1 y `score` 0,91.
 
-Sobre el entrenamiento, la model card remite a la del modelo base y detalla el proceso de descontaminación de benchmarks: antes del entrenamiento, cada fila de entrenamiento se comparó contra todos los ítems de los benchmarks públicos reportados (Typed Decisions, OpenDecisions, JevBench, DecisionPivot, BEV y la suite Decision Index 0.3) mediante hash exacto, MinHash de near-duplicates (5-gramas de caracteres, umbral 0,7) y coincidencia de secuencias de 13 palabras. Se descartaron 45.385 filas. Persiste solapamiento a nivel de fuente con datasets públicos como BANKING77, CLINC150, MASSIVE, GoEmotions, CUAD, SQuAD 2.0, FOLIO, RuleTaker/ProofWriter, UltraFeedback, HelpSteer2, entre otros, lo que implica que las puntuaciones en esos benchmarks no son zero-shot a nivel de dataset. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO.
+Sobre el entrenamiento, la model card remite a la del modelo base kroonen-ai/kai-decider-35b-qwen4 ("As in kroonen-ai/kai-decider-35b-qwen4"), sin aportar detalles propios sobre número de tokens, composición del dataset o si hubo RLHF/DPO. Sí se documenta un riguroso proceso de descontaminación: antes del entrenamiento, cada fila se comparó contra todos los ítems de los benchmarks públicos (Typed Decisions, OpenDecisions, JevBench, DecisionPivot, BEV y Decision Index 0.3) mediante hash exacto, MinHash de 5-gramas de caracteres (umbral 0,7) y cualquier secuencia compartida de 13 palabras; se descartaron 45.385 filas. Se reconoce solapamiento a nivel de fuente con datasets públicos como BANKING77, CLINC150, ARC, GoEmotions, UltraFeedback o SQuAD 2.0, entre otros.
 
 ## Capacidades
 
-- Clasificación de decisiones estructurada: recibe un estado y preguntas tipadas (choice, noul, score) y devuelve una probabilidad por opción.
-- Preguntas de tipo choice: selección entre un conjunto de criterios con etiquetas definidas por el usuario.
-- Preguntas de tipo noul: decisión binaria sí/no con instrucciones en lenguaje natural.
-- Preguntas de tipo score: puntuación probabilística sobre una escala.
-- Procesamiento de estados largos: validado sobre 200 preguntas de Typed Decisions cuyos estados son trazas de agente extensas, con 96,5 % de acuerdo frente a la versión bf16.
-- Servido mediante API compatible con POST /v1/systemone en Ollama (v0.40.21+) y llama.cpp (b12973+).
-- Soporte de contexto largo: el ejemplo de despliegue usa -c 65536.
-- Capacidad conversacional (tag conversational) y endpoints_compatible.
-- No se documentan capacidades de generación de texto libre, código, matemáticas, visión, tool calling ni agentes multi-paso en la información disponible.
+- Decisión estructurada: devuelve probabilidades por opción para preguntas de tipo `choice` (elección entre criterios), `noul` (sí/no) y `score` (puntuación).
+- Clasificación de texto y enrutamiento de intenciones a partir de un estado y un conjunto de opciones.
+- Puntuación calibrada de alternativas, útil para selección y ranking.
+- Servido mediante endpoint dedicado `POST /v1/systemone` en Ollama y llama.cpp, sin Modelfile.
+- Manejo de estados largos (trazas de agente): en 200 preguntas de Typed Decisions con estados largos, la coincidencia con bf16 fue del 96,5 %.
+- Capacidad conversacional declarada en los tags, aunque el uso principal es la decisión.
+- No se documentan capacidades de visión, audio, tool calling ni agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: dado el texto de un ticket como estado, plantear una pregunta choice con criterios (billing, shipping, tech) para asignar el equipo correcto, como muestra el ejemplo de la model card con el ticket 4411.
-- Decisión de reembolso: usar una pregunta noul ("Is a refund requested?") sobre el estado del ticket para determinar si procede reembolso, aprovechando la temperatura específica de 1 para este tipo.
-- Clasificación de intenciones en atención al cliente: con contexto de hasta 65.536 tokens, procesar conversaciones multi-turno completas y decidir la intención sobre conjuntos amplios de etiquetas (el modelo base se evalúa sobre BANKING77 con 77 opciones y CLINC150 con 151).
-- Moderación y análisis de sentimiento: plantear preguntas score sobre el estado de un mensaje para obtener una puntuación probabilística de toxicidad o emoción.
-- Verificación de respuestas en pipelines RAG: usar el modelo para decidir si una respuesta generada está soportada por el contexto, en línea con los benchmarks RAGTruth del ecosistema del modelo base.
-- Puntuación de preferencias en evaluación de respuestas: preguntas score para comparar la calidad de dos respuestas generadas en un pipeline de evaluación automática.
-- Decisión sobre trazas de agente: dado el historial completo de un agente como estado, decidir el siguiente paso o la clasificación final, validado sobre las 200 preguntas de Typed Decisions con trazas largas.
+- Enrutamiento de tickets de soporte: dado el texto de un ticket como estado, plantear una pregunta `choice` con criterios (facturación, envíos, técnico) para que el modelo devuelva la probabilidad de cada equipo, como muestra el ejemplo de la model card.
+- Detección de solicitudes de reembolso: usar una pregunta `noul` sobre el estado del ticket para decidir si se solicita reembolso, con probabilidad calibrada para umbralizar.
+- Clasificación de intenciones en asistentes conversacionales: aprovechar el solapamiento documentado con BANKING77 y CLINC150 para tareas de intent classification sobre conjuntos de etiquetas amplios.
+- Moderación y detección de spam: plantear preguntas `score` o `noul` sobre mensajes para puntuar su probabilidad de ser spam o contenido inapropiado.
+- Puntuación de alternativas en pipelines de agentes: dado un estado con trazas largas de agente, pedir al modelo que puntúe opciones de siguiente acción y usar las probabilidades para seleccionar.
+- Verificación de afirmaciones y respuesta a preguntas: usar preguntas tipadas sobre un estado documental para obtener probabilidades de veracidad o de respuesta correcta.
+- Evaluación de preferencias de respuesta: puntuar pares de respuestas mediante preguntas `score` para construir señales de calidad.
 
 ## Benchmarks y rendimiento
 
-La model card reporta comparaciones de la cuantización Q8_0 servida con Ollama v0.40.21 frente a transformers pipeline("decision") sobre los pesos bf16, con las mismas preguntas:
+Resultados reportados en la model card (modelo bf16 base y comparación de la cuantización Q8_0 frente a transformers):
 
-| Benchmark | Preguntas | Acuerdo en opción top | Diferencia media de probabilidad |
-|---|---:|---:|---:|
-| OpenDecisions | 40 | 100 % | 0,004 |
-| JevBench | 40 | 100 % | 0,008 |
-| Typed Decisions | 200 | 96,5 % | 0,036 (máx. 0,175) |
+| Benchmark | Métrica | Resultado |
+|---|---|---|
+| Held-out test set (modelo bf16) | Decision score | 82,09 (frente a 75,19 del modelo base) |
+| OpenDecisions (40) | Coincidencia Q8_0 vs bf16 en opción top | 100 % (gap medio de probabilidad 0,004) |
+| JevBench (40) | Coincidencia Q8_0 vs bf16 en opción top | 100 % (gap medio 0,008) |
+| Typed Decisions (200) | Coincidencia Q8_0 vs bf16 | 96,5 % (gap medio 0,036, máximo 0,175) |
+| Typed Decisions (200) | Accuracy Q8_0 vs bf16 | 0,595 vs 0,600 |
 
-En Typed Decisions, la precisión de la cuantización fue 0,595 frente a 0,600 del modelo bf16. No se han publicado en la información disponible resultados absolutos de benchmarks frente a otros modelos (MMLU, HumanEval, GSM8K u otros).
+No se han publicado en la información disponible resultados de benchmarks estándar tipo MMLU, HumanEval o GSM8K; los resultados por familia y benchmarks públicos se remiten a la model card del modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 60 GB para Q8_0 y 36 GB para Q4_K_M, más overhead de contexto KV; con -c 65536 el consumo adicional de caché es significativo.
-- GPU recomendadas: A100 80 GB o H100 80 GB para Q8_0; para Q4_K_M, GPU de 48 GB (A6000, L40S) o configuraciones multi-GPU.
-- GPU de consumo: Q4_K_M (36,1 GB) no cabe en RTX 4090 (24 GB) ni en RTX 3090 (24 GB) en una sola tarjeta; requeriría offload parcial a CPU o múltiples GPU.
-- Opciones de despliegue: Ollama v0.40.21 o superior (ollama pull hf.co/rob-x-ai/kai-decider-35b-qwen4-GGUF:Q4_K_M) y llama.cpp b12973 o superior (llama-server con -ngl 999 -c 65536 -fa on).
-- El fichero Q8_0 está dividido en 2 partes por el límite de 50 GB del Hub; deben descargarse ambas en la misma carpeta y apuntar llama.cpp a la primera parte.
+- VRAM estimada: Q4_K_M ocupa 36,1 GB en disco y requiere al menos esa cantidad de memoria (GPU o mixta); Q8_0 ocupa 60,0 GB y requiere ~60 GB o más.
+- GPU recomendadas: para Q4_K_M, una A100 40 GB o H100; para Q8_0, A100 80 GB o H100 80 GB. No cabe en GPUs de consumo de 24 GB (RTX 4090) en ninguna de las dos cuantizaciones.
+- Opciones de despliegue: Ollama v0.40.21 o superior y llama.cpp b12973 o superior, ambos con soporte del endpoint `/v1/systemone`. El ejemplo de llama.cpp usa `-ngl 999 -c 65536 -fa on`.
+- Para Q8_0 en llama.cpp hay que descargar las dos partes en una misma carpeta y apuntar al primer archivo (`...-00001-of-00002.gguf`).
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| kai-decider-35b-qwen4-GGUF (este) | 56,4 B | 65.536 | GGUF (Q8_0, Q4_K_M) | muse-spark-open | Decision model tipado |
-| kroonen-ai/kai-decider-35b-qwen4 (base) | 56,4 B | no disponible | bf16 (safetensors) | no disponible | Decision model tipado |
-| Alternativas de clasificación generativa | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone en la información proporcionada de datos de modelos comparables de la misma categoría (modelos de decisión con salida probabilística por opción). El propio modelo se compara con su base:
 
-No se dispone en la información proporcionada de otros modelos comparables de la misma categoría (decision models con API /v1/systemone) para establecer una comparativa más amplia.
+| Modelo | Parámetros | Contexto | Decision score | Licencia | Formato |
+|---|---|---|---|---|---|
+| kai-decider-35b-qwen4 (bf16) | 56,38 B | no disponible | 82,09 | muse-spark-open | safetensors |
+| kai-decider-35b-qwen4-GGUF Q8_0 | 56,38 B | no disponible | ~equivalente a bf16 (coincidencia 96,5–100 %) | muse-spark-open | GGUF |
+| kai-decider-35b-qwen4-GGUF Q4_K_M | 56,38 B | no disponible | no disponible | muse-spark-open | GGUF |
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta inglés (language: en); no se garantiza comportamiento en castellano u otros idiomas.
-- No es un modelo generativo: no produce texto libre, solo probabilidades sobre opciones; usarlo fuera de su API de decisión no es su propósito.
-- Riesgo de alucinación no evaluado de forma estándar; la validación disponible se limita al acuerdo con la versión bf16, no a la corrección absoluta de las decisiones.
-- Solapamiento a nivel de fuente con datasets de benchmark (BANKING77, CLINC150, MASSIVE, GoEmotions, CUAD, SQuAD 2.0, FOLIO, entre otros): las puntuaciones en esos benchmarks no son zero-shot a nivel de dataset y pueden estar infladas.
-- La licencia muse-spark-open es de tipo "other"; es necesario revisar el fichero LICENSE-MUSE-SPARK-OPEN.md antes de cualquier uso comercial.
-- Ollama rechaza un estado vacío ("state": ""); solo llama-server lo acepta.
-- El fichero Q8_0 requiere descargar dos partes y cargarlas desde la primera; un manejo incorrecto impide la carga.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de validación externa muy limitado.
-- El modelo base está orientado a la competición White Circle Halo; su madurez para producción general no está documentada.
+- Modelo especializado en decisión: no está pensado como generador de texto libre ni como asistente conversacional general.
+- Solo soporta inglés según la model card.
+- El nombre "35b" no coincide con los 56,38 mil millones de parámetros reales; conviene dimensionar el hardware sobre el dato real.
+- Sesgos conocidos: no documentados en la información disponible; al entrenarse con datasets públicos diversos (BANKING77, GoEmotions, Civil Comments, etc.) puede heredar sus sesgos.
+- Riesgo de alucinación: al emitir probabilidades, el riesgo se traslada a calibración incorrecta; la coincidencia con bf16 en estados largos baja al 96,5 % y la accuracy en Typed Decisions es 0,595, por lo que no es un oráculo.
+- Solapamiento a nivel de fuente con benchmarks públicos: aunque se eliminaron ítems exactos y near-duplicates, el mix de entrenamiento contiene ejemplos de datasets de los que se construyen los benchmarks, lo que puede inflar resultados.
+- Licencia muse-spark-open: es una licencia "other"; hay que revisar LICENSE-MUSE-SPARK-OPEN.md antes de uso comercial.
+- Ollama rechaza un estado vacío (`"state": ""`); llama-server sí lo acepta.
+- Requiere versiones mínimas concretas (Ollama v0.40.21+, llama.cpp b12973+) para el endpoint `/v1/systemone`.
 
 ## Enlaces
 
-- Hugging Face (este repositorio GGUF): https://huggingface.co/rob-x-ai/kai-decider-35b-qwen4-GGUF
+- Hugging Face (GGUF): https://huggingface.co/rob-x-ai/kai-decider-35b-qwen4-GGUF
 - Modelo base: https://huggingface.co/kroonen-ai/kai-decider-35b-qwen4
+- Resultados del modelo base: https://huggingface.co/kroonen-ai/kai-decider-35b-qwen4#results
 - Licencia Muse Spark Open: https://huggingface.co/rob-x-ai/kai-decider-35b-qwen4-GGUF/blob/main/LICENSE-MUSE-SPARK-OPEN.md

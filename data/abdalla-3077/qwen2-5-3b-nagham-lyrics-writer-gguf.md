@@ -2,88 +2,110 @@
 
 ## Resumen
 
-Qwen2.5-3B-NAGHAM-Lyrics-Writer-GGUF es un ajuste fino del modelo Qwen2.5-3B-Instruct de Alibaba, especializado en la generación de letras de canciones (lyrics writing) y distribuido en formato GGUF para su uso con llama.cpp y Ollama. Lo publica el usuario abdalla-3077 en Hugging Face y se apoya en la herramienta Unsloth para el ajuste fino y la conversión a GGUF. El modelo base Qwen2.5-3B-Instruct pertenece a la familia Qwen2.5, una arquitectura transformer densa de 3.085.938.688 parámetros.
+NAGHAM (نغم) es un ajuste fino del modelo Qwen2.5-3B-Instruct, desarrollado por el usuario abdalla-3077, especializado en la composición de letras de canciones en árabe egipcio coloquial. El modelo parte de la arquitectura transformer decoder-only de Qwen2.5 con 3.085.938.688 parámetros y se distribuye exclusivamente en formato GGUF cuantizado a Q4_K_M, lo que permite su ejecución en una única GPU de consumo o incluso en CPU mediante llama.cpp u Ollama.
 
-El interés de esta ficha es limitado pero concreto: se trata de un modelo pequeño (3B) cuantizado en Q4_K_M, con un único archivo GGUF publicado y un tamaño de repositorio de 1,9 GB, lo que lo hace desplegable en hardware de consumo. El ajuste fino busca adaptar las capacidades conversacionales y de generación de texto del modelo base hacia una tarea creativa específica: la escritura de letras de canciones, presumiblemente en árabe dado el nombre "NAGHAM" (que puede asociarse a melodía o canto en árabe).
+El problema que aborda es la generación creativa de letras musicales en un dialecto específico (masri) para el que los modelos generalistas suelen producir árabe estándar moderno (MSA) en lugar de la variante coloquial. El ajuste se realizó mediante supervisión fina (SFT) con Unsloth sobre el modelo base instruct, y el autor reporta una pureza dialectal del 97,5 % en su propia evaluación heurística.
 
-La información publicada por el autor es mínima: no se detallan datos de entrenamiento, licencia, idiomas ni benchmarks. Esta ficha refleja esa escasez y marca explícitamente como "no disponible" todo aquello que no consta en la model card ni en los metadatos del repositorio.
+Es relevante para desarrolladores que necesiten integrar generación de letras en árabe egipcio en aplicaciones ligeras, dado su reducido tamaño (repo de 1,9 GB), su compatibilidad con Ollama y llama.cpp, y su bajo requisito de VRAM (5,8 GB en una T4). No obstante, la evaluación publicada es un smoke test de cinco prompts y no debe confundirse con benchmarks rigurosos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen2.5, modelo base Qwen2.5-3B-Instruct) |
+| Arquitectura | Transformer decoder-only (Qwen2.5) |
 | Parametros totales | 3.085.938.688 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card (el modelo base Qwen2.5-3B-Instruct soporta hasta 32.768 tokens, dato no confirmado para este ajuste) |
-| Tipos de cuantizacion | Q4_K_M (unico archivo publicado: `Qwen2.5-3B-Instruct.Q4_K_M.gguf`) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (llama.cpp); incluye Modelfile para Ollama |
+| Longitud de contexto | no disponible (el ejemplo de uso emplea n_ctx=2048; el modelo base soporta hasta 32.768 tokens) |
+| Tipos de cuantizacion | Q4_K_M (unico archivo publicado) |
+| Idiomas soportados | Arabe, principalmente dialecto egipcio (ar) |
+| Licencia | qwen-research (other) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Qwen2.5-3B-Instruct, un transformer denso de aproximadamente 3.086 millones de parámetros. El autor indica que el ajuste fino y la conversión a GGUF se realizaron con Unsloth, una librería optimizada para fine-tuning de bajo coste de memoria y conversión rápida de pesos. No se especifica el dataset utilizado, el número de tokens de entrenamiento, la composición de los datos ni si se aplicaron técnicas de RLHF o DPO posteriores al ajuste. Tampoco se detalla si el ajuste fue completo o mediante LoRA/QLoRA, aunque el uso de Unsloth sugiere habitualmente este último enfoque.
+El modelo hereda la arquitectura Qwen2.5 de 3B parámetros: transformer decoder-only con atención de múltiples cabezas, RoPE y las mejoras de la familia Qwen2.5 sobre Qwen2. El modelo base Qwen2.5-3B-Instruct fue entrenado originalmente por Alibaba con un corpus multilingüe de hasta 18 billones de tokens y ajustado con RLHF/DPO; NAGHAM parte de ese checkpoint instruct.
 
-La model card no documenta innovaciones técnicas propias más allá del pipeline de Unsloth y la cuantización Q4_K_M. El resultado es un GGUF que conserva la arquitectura y el tokenizador del modelo base, con los pesos adaptados a la tarea de escritura de letras. La única evidencia del ajuste es el nombre del repositorio y la inclusión del término "Lyrics-Writer" en el identificador.
+El ajuste fino de NAGHAM se realizó mediante supervisión fina (SFT) con la librería Unsloth, orientado a dos tareas: composición libre de letras (balada, pop, romántico, rap/trap) y continuación de versos respetando métrica y rima. No se detalla en la información disponible el volumen ni la composición del dataset de ajuste, ni si se aplicaron etapas adicionales de RLHF o DPO sobre el modelo resultante. La model card menciona que las etiquetas de razonamiento del template ChatML estándar de Qwen2.5 se aplican automáticamente con `--jinja` y Ollama.
 
 ## Capacidades
 
-- Generación de texto conversacional, heredada del modelo base Qwen2.5-3B-Instruct.
-- Escritura de letras de canciones como tarea principal del ajuste fino (según el nombre del modelo y el propósito declarado).
-- Soporte de plantilla de chat estilo Qwen (uso con `--jinja` en llama.cpp).
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Capacidades de tool calling y function calling: no confirmadas para este ajuste; el modelo base Qwen2.5 las soporta, pero no se documenta su conservación tras el fine-tuning.
-- Capacidades multilingües: no disponibles; el modelo base es multilingüe, pero no se especifica qué idiomas conserva el ajuste.
-- Modo thinking, visión o audio: no disponibles.
+- Generación de letras de canciones en árabe egipcio coloquial para estilos como balada, pop, romántico y rap/trap.
+- Continuación de versos existentes manteniendo metro y rima (tarea de rhyme/meter-matched continuation).
+- Generación de texto creativo conversacional mediante el template ChatML de Qwen2.5.
+- Soporte de tool calling y function calling heredado del modelo base Qwen2.5-3B-Instruct (no validado específicamente en el ajuste).
+- Capacidades multilingües residuales del modelo base, aunque el ajuste se centra en árabe egipcio.
+- No se documentan capacidades de visión, audio ni thinking mode en la información disponible.
 
 ## Casos de uso
 
-- Generación de letras de canciones por temática: el ajuste está orientado a producir letras a partir de una indicación (tema, género, estado de ánimo), aprovechando la adaptación específica del modelo base hacia esta tarea creativa.
-- Asistencia a compositores y letristas: borradores rápidos de estrofas y estribillos que el autor humano revisa y pule, con un coste de inferencia bajo por tratarse de un modelo de 3B en Q4_K_M.
-- Prototipado de aplicaciones musicales: integración en herramientas de escritura creativa o generadores de contenido para músicos, dado el formato GGUF y la compatibilidad con llama.cpp y Ollama.
-- Despliegue local en hardware de consumo: al ocupar aproximadamente 1,9 GB en Q4_K_M, puede ejecutarse en portátiles y equipos sin GPU dedicada de gama alta, útil para demos y pruebas offline.
-- Experimentación con fine-tuning creativo: sirve como ejemplo de pipeline Unsloth + GGUF para investigadores que quieran replicar el flujo con otros dominios.
-- Generación de variaciones estilísticas: pedir al modelo distintas versiones de una misma letra cambiando el registro (por ejemplo, informal, poético o narrativo), aprovechando la naturaleza conversacional del modelo base.
-- Chat creativo multi-turno: mantener una conversación para refinar una letra, ya que el modelo conserva la estructura de chat instruct del base.
+- Generación de letras para artistas y productores musicales: el modelo acepta una indicación de estilo y temática (por ejemplo, "balada romántica en egipcio sobre la nostalgia") y produce letras completas en pocos segundos, gracias a su throughput de 32,5 tokens/s en T4.
+- Composición asistida en estudios de grabación: integrado vía Ollama o llama.cpp en una estación de trabajo local, permite iterar rápidamente sobre borradores de letras sin depender de servicios en la nube.
+- Continuación de versos en aplicaciones de escritura creativa: el modelo destaca en la tarea de completar líneas existentes respetando métrica y rima (puntuación de 83,2 en rhythm en el prompt de rhyme completion), lo que lo hace útil para herramientas de co-escritura.
+- Prototipado de contenido para redes sociales y campañas: generación de jingles o letras cortas en dialecto egipcio para publicaciones, con bajo coste de inferencia en GPU de consumo.
+- Educación y estudio del dialecto egipcio: uso como herramienta de ejemplo de generación de texto coloquial para estudiantes de árabe que quieran comparar registro formal y dialectal.
+- Aplicaciones móviles o de escritorio con recursos limitados: al caber en 5,8 GB de VRAM o ejecutarse en CPU, puede desplegarse en portátiles con GPU modesta (por ejemplo, RTX 3060) o incluso en entornos sin GPU mediante llama.cpp cuantizado.
+- Generación de variaciones temáticas para catálogos musicales: el modelo permite producir múltiples versiones de una letra sobre un mismo tema con temperatura ajustable, útil para sellos discográficos o bibliotecas de contenido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Los datos disponibles provienen de una evaluación automática heurística del propio autor sobre cinco prompts en una Tesla T4 con el archivo Q4_K_M. No son comparables con benchmarks publicados como MMLU o HumanEval.
+
+| Metrica | Valor |
+|---|---|
+| Throughput medio | 32,5 tokens/s |
+| VRAM pico | 5,8 GB |
+| Latencia por prompt | 1,3 s a 10,7 s según longitud de salida |
+| Overall (heurístico) | 81,7 |
+| Pureza de dialecto árabe | 97,5 |
+| Diversidad léxica | 87,6 |
+| Consistencia de ritmo y métrica | 60,0 |
+
+Desglose por prompt:
+
+| Prompt | Pureza | Diversidad | Estructura | Ritmo | Overall |
+|---|---|---|---|---|---|
+| Balada triste | 95,0 | 94,9 | 0,0 | 53,9 | 65,7 |
+| Pop animado | 92,4 | 70,6 | 100,0 | 65,5 | 80,7 |
+| Completado de rima | 100,0 | 90,9 | 100,0 | 83,2 | 93,1 |
+| Clásico romántico | 100,0 | 88,6 | 100,0 | 82,3 | 92,2 |
+| Rap / trap | 100,0 | 93,0 | 100,0 | 14,9 | 76,6 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2 GB para el archivo Q4_K_M (1,9 GB de pesos) más overhead de contexto y KV cache; en la práctica, entre 3 y 4 GB para contextos moderados.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.); también funciona en CPU.
-- Cabe en GPU de consumo: sí, en la mayoría de tarjetas gráficas modernas de gama media y en equipos con 8 GB de RAM o más para ejecución en CPU.
-- Opciones de despliegue: llama.cpp (`llama-cli -hf ... --jinja`), Ollama (Modelfile incluido), y cualquier runtime compatible con GGUF (LM Studio, koboldcpp, etc.).
-- Latencia y throughput estimados: no disponibles; dependerán del hardware y de la longitud de contexto.
+- VRAM estimada para inferencia: aproximadamente 5,8 GB en pico con Q4_K_M (medido en Tesla T4).
+- GPU recomendadas: Tesla T4, RTX 3060 12 GB, RTX 4060 Ti, RTX 4090; cualquier GPU con al menos 6 GB de VRAM libre.
+- Cabe en GPU de consumo: sí, en modelos con 6 GB o más de VRAM; también puede ejecutarse en CPU mediante llama.cpp.
+- Opciones de despliegue: llama.cpp (`llama-cli`), Ollama (`ollama run hf.co/...`), llama-cpp-python; no se documenta soporte para vLLM o TGI en la información disponible.
+- Latencia y throughput estimados: 32,5 tokens/s en T4; latencia por prompt entre 1,3 s y 10,7 s según la longitud de salida.
+- Tamaño del repositorio: 1,9 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen2.5-3B-NAGHAM-Lyrics-Writer-GGUF | 3,09 B | no disponible | GGUF Q4_K_M | no disponible | Ajuste fino para letras de canciones |
-| Qwen2.5-3B-Instruct | 3,09 B | 32.768 tokens | safetensors, GGUF | Apache 2.0 (según el modelo base original) | Modelo base generalista, sin ajuste creativo |
-| Llama 3.2 3B Instruct | 3,2 B | 128.000 tokens | safetensors, GGUF | Llama 3.2 Community License | Alternativa generalista de tamaño similar |
-| Phi-3.5-mini | 3,8 B | 128.000 tokens | safetensors, GGUF | MIT | Alternativa generalista con buen rendimiento en razonamiento |
-
-La comparativa se limita a parámetros y disponibilidad; no hay datos de rendimiento publicados para el modelo NAGHAM que permitan comparar calidad en la tarea de escritura de letras.
+| NAGHAM (este modelo) | 3,09 B | no disponible (base: 32.768) | qwen-research | GGUF Q4_K_M | Ajuste en árabe egipcio para letras |
+| Qwen2.5-3B-Instruct | 3,09 B | 32.768 tokens | qwen-research | safetensors, GGUF | Modelo base generalista, no especializado en dialecto |
+| Qwen2.5-7B-Instruct | 7,6 B | 32.768 tokens | qwen-research | safetensors, GGUF | Mayor capacidad general, requiere más VRAM |
+| Modelos de letras en árabe comparables | no disponible | no disponible | no disponible | no disponible | No se dispone de alternativas específicas documentadas en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Información muy escasa: no se documentan dataset, licencia, idiomas ni evaluación, lo que impide validar la calidad del ajuste fino.
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; el modelo base Qwen2.5-3B-Instruct suele publicarse bajo Apache 2.0, pero el autor no lo declara para este ajuste.
-- Riesgo de alucinación: como todo modelo generativo de 3B, puede producir letras incoherentes, repetitivas o con errores factuales; requiere revisión humana.
-- Contexto: no se confirma la longitud de contexto efectiva tras el ajuste; podría ser menor que la del modelo base.
-- Idiomas: no se especifica qué idiomas maneja el ajuste; el nombre sugiere árabe, pero no está confirmado.
-- Repositorio sin descargas ni likes en el momento de la consulta: no hay evidencia de uso comunitario ni de validación externa.
-- Un solo archivo GGUF (Q4_K_M): no hay opciones de cuantización alternativas para ajustar el equilibrio precisión/tamaño.
-- Fecha de creación futura (2026-12-09) en los metadatos: conviene verificar la integridad y procedencia del repositorio antes de usarlo en producción.
+- La evaluación publicada es un smoke test de cinco prompts con métricas heurísticas automáticas; no es una validación rigurosa de calidad literaria ni de coherencia.
+- El ritmo y la métrica son el punto más débil (60,0 de media, 14,9 en rap/trap); el modelo falla en mantener el compás en estilos con estructuras rítmicas estrictas.
+- La adherencia a la estructura fue de 0 en el prompt de balada triste, lo que indica que puede ignorar instrucciones de formato en algunos casos.
+- Riesgo de alucinación y de mezcla de registros: aunque la pureza dialectal es alta, puede introducir términos de árabe estándar o construcciones incoherentes.
+- Licencia qwen-research: restricciones para uso comercial; es necesario revisar los términos de la licencia de Qwen2.5-3B-Instruct antes de desplegar en producción.
+- El contexto efectivo no está documentado para este ajuste; los ejemplos de uso emplean n_ctx=2048, muy por debajo de los 32.768 del modelo base, lo que limita conversaciones o letras muy largas.
+- Solo se distribuye una cuantización Q4_K_M; no hay versiones Q8, Q5 o FP16 en el repositorio, lo que limita el ajuste fino de calidad frente a velocidad.
+- El modelo está especializado en árabe egipcio; su rendimiento en otros dialectos árabes o en otros idiomas no está validado y probablemente sea inferior al del modelo base.
+- No se documentan sesgos específicos, pero al ser un ajuste sobre Qwen2.5 hereda los sesgos del corpus original, no evaluados en esta ficha.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/abdalla-3077/Qwen2.5-3B-NAGHAM-Lyrics-Writer-GGUF
-- Unsloth (herramienta de fine-tuning y conversión): https://github.com/unslothai/unsloth
-- Modelo base Qwen2.5-3B-Instruct (referencia): https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- llama.cpp (runtime GGUF): https://github.com/ggml-org/llama.cpp
+- Repositorio Hugging Face: https://huggingface.co/abdalla-3077/Qwen2.5-3B-NAGHAM-Lyrics-Writer-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE
+- Unsloth (librería de ajuste fino): https://github.com/unslothai/unsloth
+- llama.cpp: no se proporciona enlace directo en la información disponible

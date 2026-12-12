@@ -39,16 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AI Pauper Deck Builder for Magic: The Gathering | Tutor",
-      "url": "https://tutorman.dev/deck-builder/pauper",
-      "snippet": "Budget-friendly by design: a 60-card Pauper deck made entirely of commons, with a sideboard. Free AI Pauper deck builder."
-    },
-    {
-      "title": "ChatGPT AI Deck (Pauper MTG Deck) - TappedOut.net",
-      "url": "https://tappedout.net/mtg-decks/chatgpt-ai-deck/",
-      "snippet": "Creatures: 4x Raptor Hatchling 4x Nest Robber 4x Frilled Deathspitter 4x Territorial Hammerskull 4x Sun-Collared Raptor 4x Ravenous Daggertooth 4x Bonded Horncrest 4x Charging Monstrosaur Spells: 4x Lightning Bolt 4x Shock 4x Fiery Cannonade 4x Savage Stomp Lands: 20x Mountain This deck focuses on using dinosaurs with the enrage mechanic, which triggers when they take damage, to deal damage to ..."
-    }
-  ]
+  "sources": []
 }

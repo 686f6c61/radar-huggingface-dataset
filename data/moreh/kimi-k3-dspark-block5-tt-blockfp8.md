@@ -2,79 +2,83 @@
 
 ## Resumen
 
-Kimi-K3-DSpark-Block5-TT-BLOCKFP8 es una cuantización del modelo base Inferact/Kimi-K3-DSpark-Block5, publicada por el usuario moreh en Hugging Face. Se trata de una variante cuantizada en formato BLOCKFP8 (punto flotante de 8 bits con bloques), una técnica que reduce el peso de los pesos del modelo manteniendo una precisión razonablemente alta en comparación con cuantizaciones más agresivas como INT4. El sufijo "TT" hace referencia a la integración con la plataforma de despliegue de Moreh, y "Block5" al esquema de bloques empleado en la cuantización.
+Kimi-K3-DSpark-Block5-TT-BLOCKFP8 es una cuantizacion en formato block-FP8 del modelo base Inferact/Kimi-K3-DSpark-Block5, publicada por el usuario moreh en Hugging Face. El repositorio ocupa 2,8 GB, lo que sugiere una compresion agresiva respecto al modelo original, y emplea la herramienta de cuantizacion de Moreh (TT-BLOCKFP8) para generar pesos de 8 bits organizados en bloques. El modelo esta marcado como acceso restringido (gated), por lo que es necesario aceptar condiciones en la plataforma antes de descargarlo.
 
-El modelo base pertenece a la familia Kimi-K3, desarrollada por Moonshot AI, y la variante "DSpark" sugiere una especialización o destilación orientada a eficiencia. Sin embargo, la información pública disponible en la ficha de Hugging Face es extremadamente limitada: no se especifican parámetros totales, longitud de contexto, idiomas soportados ni detalles del entrenamiento. La licencia figura como "other", lo que implica condiciones personalizadas que deben consultarse antes de cualquier uso.
+La informacion publica disponible es muy limitada: no se detalla la arquitectura del modelo base, el numero de parametros, la longitud de contexto ni los idiomas soportados. La etiqueta "K3" y el prefijo "Kimi" sugieren una relacion con la familia Kimi de Moonshot AI, y "DSpark-Block5" apunta a una variante con atencion por bloques o decodificacion especulativa, pero no hay documentacion que lo confirme.
 
-Su relevancia actual radica en el interés creciente por cuantizaciones de 8 bits con esquemas de bloques, que permiten desplegar modelos de gran tamaño en infraestructura más modesta sin sacrificar demasiada calidad. No obstante, al tratarse de una publicación con cero descargas y cero likes, y con acceso restringido (gated), debe evaluarse con cautela y verificarse la procedencia y las condiciones de uso antes de integrarla en producción.
+Esta ficha se limita a los datos verificables del repositorio y marca explicitamente como "no disponible" todo aquello que no aparece en la informacion proporcionada. Es relevante para quienes ya trabajan con el modelo base y buscan una version cuantizada para reducir requisitos de memoria, pero no debe tomarse como una evaluacion de capacidades del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (modelo base: Inferact/Kimi-K3-DSpark-Block5) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BLOCKFP8 (bloques de 8 bits) |
+| Tipos de cuantizacion | block-FP8 (TT-BLOCKFP8, herramienta de Moreh) |
 | Idiomas soportados | no disponible |
-| Licencia | other (condiciones personalizadas) |
-| Formato de pesos | no disponible (presumiblemente safetensors, no confirmado) |
+| Licencia | other (acceso restringido, requiere aceptar condiciones) |
+| Formato de pesos | no disponible (repo de 2,8 GB; presumiblemente safetensors, sin confirmar) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base Inferact/Kimi-K3-DSpark-Block5 en la información proporcionada. Por el nombre, se infiere que pertenece a la familia Kimi-K3 de Moonshot AI, pero no se confirma si emplea un transformer denso, una arquitectura MoE (Mixture of Experts) o un esquema híbrido. Tampoco se conocen el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+No se dispone de informacion sobre la arquitectura del modelo base Inferact/Kimi-K3-DSpark-Block5: no se indica si es un transformer denso, un MoE, un modelo hibrido con SSM ni si incorpora atencion lineal. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
 
-La innovación técnica destacable de esta publicación es el esquema de cuantización BLOCKFP8: en lugar de aplicar una escala global de 8 bits, se agrupan los pesos en bloques y se cuantiza cada bloque de forma independiente, lo que reduce el error de cuantización en distribuciones de pesos heterogéneas. El sufijo "TT" apunta a una integración con la plataforma de inferencia de Moreh, aunque no se detalla en la ficha qué implica exactamente (posiblemente un formato de tensor o un runtime específico).
+La unica innovacion tecnica documentada es el propio esquema de cuantizacion: TT-BLOCKFP8, que almacena los pesos en FP8 agrupados por bloques. Este formato reduce el espacio de almacenamiento y el ancho de banda de memoria en inferencia a costa de una perdida de precision controlada por bloque. No se especifican el tamano de bloque, la escala por grupo ni el metodo de calibracion empleado.
 
 ## Capacidades
 
-- Generación de texto: capacidad presumible por tratarse de un modelo de lenguaje, pero no confirmada en la información disponible.
-- Razonamiento y matemáticas: no disponible.
-- Generación de código: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (idiomas no especificados).
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Capacidad de despliegue cuantizado en 8 bits: confirmada por el propio nombre del repositorio.
+- No se han documentado capacidades especificas del modelo en la informacion disponible.
+- No hay confirmacion de soporte de tool calling ni function calling.
+- No hay confirmacion de capacidades de agente o razonamiento multi-paso.
+- No hay confirmacion de capacidades multilingues ni de idiomas cubiertos.
+- No hay confirmacion de modo thinking, vision, audio ni otras modalidades.
+- La unica capacidad verificable es la de servir como pesos cuantizados en FP8 por bloques para inferencia del modelo base.
 
 ## Casos de uso
 
-- Despliegue de inferencia en 8 bits: el modelo puede utilizarse en entornos donde el modelo base en precisión completa no cabe en la VRAM disponible, gracias a la cuantización BLOCKFP8 que reduce el peso de los pesos aproximadamente a la mitad respecto a FP16.
-- Evaluación comparativa de cuantizaciones: útil para investigadores que quieran medir la degradación de calidad de BLOCKFP8 frente a otras técnicas (INT8, INT4, GPTQ, AWQ) sobre el mismo modelo base.
-- Integración con la plataforma Moreh: si el sufijo "TT" implica compatibilidad con el runtime de Moreh, el modelo puede desplegarse en infraestructura que soporte dicho ecosistema.
-- Prototipado en hardware limitado: al ser una cuantización de 8 bits, permite probar el modelo base en GPUs consumer con VRAM suficiente, aunque el tamaño exacto del modelo no está confirmado.
-- Investigación sobre esquemas de bloques: sirve como referencia para estudiar cómo afecta el tamaño de bloque en la cuantización FP8 a la perplejidad y a tareas downstream.
-- Base para futuras cuantizaciones: al estar publicado en Hugging Face, puede servir como punto de partida para generar versiones GGUF o INT4 mediante herramientas estándar, siempre que la licencia lo permita.
+- Despliegue con memoria reducida: usar la version block-FP8 en lugar del modelo base cuando la VRAM disponible no permita cargar los pesos originales, aceptando la perdida de precision asociada a la cuantizacion.
+- Inferencia en GPU de gama alta con FP8 nativo: aprovechar el soporte de FP8 de GPUs como H100 o L40S para acelerar el throughput respecto a pesos en BF16.
+- Evaluacion comparativa de cuantizaciones: medir la degradacion de calidad de TT-BLOCKFP8 frente a otras tecnicas (GPTQ, AWQ, FP8 por tensor) sobre el mismo modelo base.
+- Prototipado interno con acceso restringido: equipos que ya han aceptado las condiciones del repositorio pueden integrar los pesos en sus pipelines de prueba.
+- Servido con frameworks compatibles con FP8: emplear vLLM o TGI si admiten el formato block-FP8 concreto generado por Moreh, previa validacion.
+- Reproduccion de experimentos del modelo base: usar esta cuantizacion como referencia secundaria para verificar que los resultados del modelo original se mantienen dentro de un margen aceptable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el número de parámetros del modelo base.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU consumer: no confirmada; dependerá del tamaño del modelo base.
-- Opciones de despliegue: no se especifican en la ficha. La cuantización BLOCKFP8 requiere un runtime que soporte dicho formato; no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: el repositorio ocupa 2,8 GB, por lo que los pesos en FP8 caben en GPUs consumer con 8 GB o mas, dejando margen para KV cache y activaciones; el requisito real depende del contexto y del modelo base, que no se detalla.
+- GPUs recomendadas: H100, H200 o L40S para aprovechar FP8 nativo; A100 no dispone de FP8 nativo y requerira conversion o kernels emulados.
+- GPUs consumer: cabe en RTX 4060 Ti 16 GB, RTX 4070, RTX 4080 y RTX 4090 por tamano de pesos, siempre que el runtime soporte block-FP8.
+- Opciones de despliegue: vLLM y TGI si soportan el formato block-FP8 de Moreh; llama.cpp y Ollama solo si existe conversion a GGUF, no confirmada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información suficiente sobre el modelo base ni sobre cuantizaciones comparables de la misma familia para establecer una comparativa rigurosa.
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Acceso |
+|---|---|---|---|---|---|
+| Kimi-K3-DSpark-Block5-TT-BLOCKFP8 (este) | no disponible | no disponible | block-FP8 | other | restringido |
+| Inferact/Kimi-K3-DSpark-Block5 (base) | no disponible | no disponible | BF16/FP16 presumible | no disponible | no disponible |
+| Otras cuantizaciones del mismo base | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de informacion suficiente para comparar con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar el modelo, lo que puede limitar su uso automatizado en pipelines.
-- Licencia "other": las condiciones de uso comercial no están especificadas en la ficha; es imprescindible revisar el texto completo de la licencia antes de cualquier despliegue en producción.
-- Procedencia no verificada: el repositorio tiene cero descargas y cero likes, y el autor (moreh) no es el desarrollador original del modelo base; conviene validar la integridad de los pesos.
-- Falta de documentación: no hay model card con detalles de entrenamiento, evaluación o limitaciones, lo que dificulta evaluar sesgos y riesgo de alucinación.
-- Idiomas no especificados: no se puede garantizar un rendimiento adecuado en castellano u otros idiomas distintos del inglés (si el modelo base está orientado a inglés).
-- Riesgo de degradación por cuantización: BLOCKFP8 introduce un error de cuantización que puede afectar a tareas sensibles a la precisión numérica, como matemáticas o código.
-- Sin benchmarks publicados: no hay evidencia empírica del rendimiento de esta cuantización frente al modelo base en precisión completa.
+- La cuantizacion block-FP8 introduce perdida de precision respecto al modelo base; no se documenta el impacto en calidad.
+- El acceso es restringido: requiere aceptar condiciones en Hugging Face antes de la descarga, lo que puede limitar el uso automatizado en CI/CD.
+- La licencia "other" no especifica permisos de uso comercial; es imprescindible revisar los terminos del modelo base antes de cualquier despliegue en produccion.
+- No hay informacion sobre sesgos, riesgo de alucinacion ni limitaciones de idioma del modelo.
+- El repositorio tiene 2 descargas y 0 likes, sin senales de validacion por parte de la comunidad.
+- No se confirma compatibilidad del formato con los runtimes de inferencia mas habituales; es necesario verificar antes de integrarlo.
+- Al ser una cuantizacion de terceros (moreh) sobre un modelo de otro autor, la trazabilidad y el soporte son limitados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/moreh/Kimi-K3-DSpark-Block5-TT-BLOCKFP8
+- Repositorio Hugging Face: https://huggingface.co/moreh/Kimi-K3-DSpark-Block5-TT-BLOCKFP8
 - Modelo base: https://huggingface.co/Inferact/Kimi-K3-DSpark-Block5
-- No se han encontrado papers, blogs, repositorios o demos adicionales en la información proporcionada.
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.

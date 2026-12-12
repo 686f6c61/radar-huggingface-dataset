@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "ekfevkvk/agentshield-guard",
+  "slug": "ekfevkvk-agentshield-guard",
+  "author": "ekfevkvk",
+  "url": "https://huggingface.co/ekfevkvk/agentshield-guard",
+  "created_at": "2026-12-12T15:49:21.000Z",
+  "updated_at": "2026-12-12T15:50:58.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "onnxruntime",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "deberta-v2",
+    "prompt-injection",
+    "ai-security",
+    "guardrails",
+    "int8",
+    "text-classification",
+    "en",
+    "base_model:microsoft/deberta-v3-small",
+    "base_model:quantized:microsoft/deberta-v3-small",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 172265162,
+  "storage_human": "172 MB",
+  "context_length": null,
+  "base_model": "microsoft/deberta-v3-small",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

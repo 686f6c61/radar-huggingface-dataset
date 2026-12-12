@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "fastbuilderai/FastMemory-SOTA",
+  "slug": "fastbuilderai-fastmemory-sota",
+  "author": "fastbuilderai",
+  "url": "https://huggingface.co/fastbuilderai/FastMemory-SOTA",
+  "created_at": "2026-03-28T21:19:38.000Z",
+  "updated_at": "2026-12-12T15:58:25.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "agent-memory",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

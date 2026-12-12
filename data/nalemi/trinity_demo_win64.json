@@ -44,16 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "New Trinity Platform Demo | Trinity Docs - docs.ability.ai",
-      "url": "https://docs.ability.ai/announcements/2026-05-12-172650",
-      "snippet": "A full platform demo walkthrough covering most of the recent Trinity features in one video — a good recap if you've been following development."
-    },
-    {
-      "title": "GitHub - Abilityai/trinity: Self-hosted AI Agents Platform for AI ...",
-      "url": "https://github.com/abilityai/trinity",
-      "snippet": "Self-hosted AI Agents Platform for AI Native companies. Claude Code, Codex, Gemini, OpenCode agents. Apache 2.0. - Abilityai/trinity"
-    }
-  ]
+  "sources": []
 }

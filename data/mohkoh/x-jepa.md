@@ -2,112 +2,99 @@
 
 ## Resumen
 
-X-JEPA es una familia de checkpoints de vision-lenguaje publicada por Mohammad Kohankhaki y colaboradores (Daniel Kusuma, Shirin Salehi, Carsten Kamp, Sigrid Brell-Cokcan y Anke Schmeink) como material asociado al articulo "Latent Prediction Needs Alignment: A Controlled Study of Joint-Embedding Predictive Vision-Language Learning", aceptado para AACL-IJCNLP 2026. No es un modelo generativo de texto, sino un encoder vision-lenguaje entrenado con prediccion en espacio latente (JEPA) y evaluado en tareas de retrieval, comprension composicional y razonamiento espacial. El repositorio ocupa 24,2 GB e incluye ocho checkpoints: dos baselines (CLIP y SigLIP), la variante de solo prediccion, la variante target-contrastive y cuatro variantes con prediccion mas alineamiento segun el peso lambda.
+X-JEPA es una familia de checkpoints preentrenados de vision-lenguaje publicados por Mohammad Kohankhaki y colaboradores (RWTH Aachen y centros asociados), que acompaña al articulo "Latent Prediction Needs Alignment: A Controlled Study of Joint-Embedding Predictive Vision-Language Learning", aceptado en AACL-IJCNLP 2026. El modelo aborda el aprendizaje predictivo en espacio latente (JEPA) aplicado a pares imagen-texto, y estudia de forma controlada como la alineacion entre las representaciones predichas y las representaciones objetivo condiciona la calidad de los embeddings resultantes.
 
-El resultado central del trabajo es que la prediccion latente por si sola colapsa: la variante X-JEPA [P] obtiene 0,10 de recall en COCO zero-shot, frente a 67,89 de CLIP. Anadir un termino de alineamiento corrige el problema, y el modelo principal X-JEPA [P,A] con lambda=0,1 supera a ambos baselines en las seis metricas reportadas (COCO ZS MR 69,39; Flickr ZS MR 81,53; SugarCrepe++ 73,30; SVO Acc 85,13; VSR AUROC 63,91; NLVR2 Token 60,11).
+La propuesta parte de una arquitectura de doble torre con un predictor latente sobre la rama visual, evaluada en tareas de retrieval zero-shot y de composicionalidad. El checkpoint principal, X-JEPA [P,A] con lambda=0.10, ronda los 398,9 M de parametros y se distribuye en safetensors. Los autores demuestran que la prediccion latente por si sola colapsa el espacio de representaciones (retrieval practicamente nulo), y que solo al anadir un termino de alineacion se superan los baselines CLIP y SigLIP de 196,5 M de parametros en la mayoria de las metricas reportadas.
 
-La relevancia actual es doble: por un lado aporta evidencia controlada sobre cuando la prediccion en espacio latente necesita alineamiento explicito; por otro, publica los pesos (licencia MIT, 3,1 GB el modelo principal) para reproducir el estudio y reutilizar los embeddings en tareas de recuperacion multimodal.
+Es relevante ahora porque ofrece una receta reproducible y un conjunto de ablaciones sobre el peso lambda, con codigo publico, para quien investigue alternativas a los objetivos contrastivos clasicos en vision-lenguaje. No es un modelo generativo ni un asistente conversacional: es un encoder dual para retrieval y evaluacion de representaciones multimodales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder vision-lenguaje basado en JEPA (joint-embedding predictive architecture); detalles de capas y dimensiones no disponibles |
-| Parametros totales | no disponible |
-| Longitud de contexto | no disponible (no aplicable en encoder de embedding) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
-| Licencia | MIT |
-| Formato de pesos | PyTorch (`.ckpt`); no hay safetensors ni GGUF |
-| Tamano del repositorio | 24,2 GB (ocho checkpoints entre 2,2 GB y 3,1 GB) |
-| Libreria | PyTorch |
-| Pipeline declarado | no disponible |
-| Fecha de creacion | 2026-09-18 |
-| Ultima actualizacion | 2026-09-18 |
+| Arquitectura | Transformer de doble torre (vision-lenguaje) con predictor latente estilo JEPA y termino de alineacion |
+| Parametros totales | 398,9 M (X-JEPA [P] y [P,A]); 400,1 M (X-JEPA [TC]); 196,5 M (baselines CLIP y SigLIP) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (solo se distribuyen pesos safetensors en precision de entrenamiento) |
+| Idiomas soportados | ingles (en) |
+| Licencia | CC BY-NC 4.0 (uso no comercial con atribucion) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La model card identifica el modelo como una arquitectura de embeddings conjuntos de tipo JEPA aplicada a vision-lenguaje. El entrenamiento se organiza como un estudio controlado con tres variantes: [P] solo prediccion en espacio latente, [TC] target-contrastive, y [P,A] prediccion mas alineamiento, con cuatro valores de lambda (0,03; 0,1; 0,3 y 1,0). El modelo principal es [P,A] con lambda=0,1. Se incluyen ademas dos baselines entrenados en el mismo marco: CLIP y SigLIP, ambos con checkpoints de 2,2 GB.
+X-JEPA se construye sobre un esquema de doble torre para imagen y texto, en el que la rama visual incorpora un predictor que opera en el espacio latente: en lugar de predecir pixeles o tokens, predice embeddings objetivo. El estudio compara tres variantes de objetivo: prediccion pura ([P]), prediccion con contraste sobre el objetivo ([TC]) y prediccion mas un termino de alineacion ([P,A]) con un coeficiente lambda que se barre en 0,03, 0,10, 0,30 y 1,00. Los checkpoints CLIP y SigLIP de 196,5 M se incluyen como baselines entrenados en el mismo marco experimental, lo que permite una comparacion controlada.
 
-No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO ni innovaciones de decodificacion. La evidencia empirica publicada si permite una lectura tecnica clara: la prediccion latente sin alineamiento provoca colapso de representacion (X-JEPA [P] baja a 0,10 en COCO ZS MR y 37,06 en SugarCrepe++), mientras que la variante target-contrastive recupera parcialmente el rendimiento (44,60 y 44,17) y la variante con alineamiento lo supera respecto a CLIP y SigLIP en todas las metricas de la tabla principal.
+El hallazgo central es que la prediccion latente sin alineacion produce colapso de representaciones: X-JEPA [P] obtiene 0,10 % en retrieval zero-shot de COCO, frente a 67,89 % de CLIP. La variante [TC] recupera parte del rendimiento (44,60 % en COCO) pero queda por debajo de los baselines. Solo la combinacion [P,A] con lambda bajo (0,10-0,30) supera a CLIP y SigLIP en todas las metricas principales. No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion exacta del dataset ni si se aplico RLHF o DPO (no procede en un encoder de retrieval).
 
 ## Capacidades
 
-- Recuperacion multimodal texto-imagen en regimen zero-shot: evaluada en COCO y Flickr30k con las metricas de recall reportadas.
-- Comprension composicional: evaluada con SugarCrepe++, que mide la sensibilidad a permutaciones de sujeto, objeto y relaciones.
-- Razonamiento espacial y de relaciones: evaluado con SVO Accuracy y VSR AUROC.
-- Razonamiento sobre pares de imagenes y lenguaje natural: evaluado con NLVR2 Token Accuracy.
-- Generacion de embeddings conjuntos imagen-texto reutilizables para busqueda y clasificacion zero-shot.
-- Entrenamiento y evaluacion reproducibles: se publican los pesos de todas las variantes y las ejecuciones de Weights & Biases asociadas a cada checkpoint.
-- Soporte de tool calling / function calling: no disponible (es un encoder, no un modelo generativo de instrucciones).
-- Soporte de agentes y razonamiento multi-paso: no aplicable.
-- Capacidades multilingues: no; el unico idioma declarado es ingles.
-- Capacidades especiales (thinking mode, vision generativa, audio): no disponibles.
+- Generacion de embeddings conjuntos imagen-texto para retrieval zero-shot en ambas direcciones (imagen a texto y texto a imagen).
+- Evaluacion de composicionalidad semantica: el modelo se evalua en SugarCrepe++ y SVO-Probes, que miden sensibilidad a orden de sujeto, verbo y objeto.
+- Razonamiento visual basico mediante probing lineal sobre las representaciones (NLVR2 en modalidad token y global).
+- Deteccion de relaciones espaciales y atributos a traves de VSR (Visual Spatial Reasoning), reportado como AUROC.
+- Capacidades multilingues: no disponibles; el modelo se entrena y evalua solo en ingles.
+- Tool calling / function calling: no disponible; el modelo no es generativo ni soporta interfaz de herramientas.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Modo thinking, vision generativa o audio: no disponible.
 
 ## Casos de uso
 
-- Busqueda visual y retrieval texto-imagen: los embeddings conjuntos permiten indexar un corpus de imagenes y recuperarlas mediante consultas en ingles, apoyandose en el recall zero-shot reportado en COCO y Flickr30k.
-- Clasificacion zero-shot de imagenes: usar las etiquetas de clase como texto y asignar la clase con mayor similitud en el espacio latente, sin reentrenamiento por dominio.
-- Filtrado y curaduria de datasets multimodales: detectar pares imagen-texto mal alineados comparando similitudes en el espacio de embeddings antes de usarlos en otros entrenamientos.
-- Motor de embeddings para RAG multimodal: generar vectores de imagenes y de fragmentos de texto para un indice vectorial que alimente busquedas documentales con componente visual.
-- Moderacion y verificacion de contenido grafico: comparar una imagen contra descripciones de referencia para comprobar coherencia entre el pie de foto y el contenido visual.
-- Investigacion en representaciones auto-supervisadas: reutilizar los checkpoints [P], [TC] y [P,A] con distintos lambda para reproducir el estudio de colapso de representacion y alineamiento en espacio latente.
-- Evaluacion de modelos de vision-lenguaje: emplear el pipeline del repositorio como banco de pruebas sobre SugarCrepe++, SVO, VSR y NLVR2 para comparar nuevas propuestas contra CLIP, SigLIP y X-JEPA.
-- Sistemas de recomendacion por similitud visual: ordenar catalogos de producto segun la distancia entre el embedding de la imagen consultada y los del catalogo.
+- Busqueda multimodal en catalogos: indexar un corpus de imagenes de producto con los embeddings visuales y recuperar por consulta textual en ingles; el modelo supera a CLIP y SigLIP en COCO ZS MR (69,39 % frente a 67,89 % y 67,67 %), lo que se traduce en mejor recall en la primera posicion.
+- Moderacion y deduplicacion de contenido visual: calcular similitud entre pares imagen-texto para detectar descripciones incoherentes o imagenes duplicadas con metadatos distintos, aprovechando la robustez en SugarCrepe++ (73,30 %).
+- Investigacion en representaciones: usar los checkpoints como ablacion controlada para estudiar el efecto del coeficiente lambda y del termino de alineacion en el colapso de representaciones; el repositorio permite lanzar la suite completa con `scripts/quantitative_eval.py`.
+- Evaluacion de sesgos en retrieval: emplear SVO-Probes (85,13 %) para medir si el encoder distingue correctamente quien realiza la accion sobre quien, util en auditorias de sistemas de busqueda.
+- Filtrado de datasets multimodales: puntuar pares imagen-caption por similitud para descartar pares mal alineados antes de entrenar modelos generativos, con un coste de inferencia bajo (398,9 M de parametros).
+- Prototipado de asistentes de accesibilidad: dado un texto en ingles, recuperar imagenes relevantes para describir escenas; la ventana de contexto no aplica porque el modelo no es autoregresivo.
+- Baseline academico en articulos de vision-lenguaje: comparar nuevos objetivos de entrenamiento contra esta familia en las mismas seis metricas reportadas, con pesos publicos y licencia de investigacion.
 
 ## Benchmarks y rendimiento
 
-Resultados de la tabla 1 del articulo, tal como se publican en la model card:
+Resultados de la Tabla 1 del articulo. Todos los valores en porcentaje; VSR es AUROC.
 
-| Modelo | COCO ZS MR | Flickr ZS MR | SugarCrepe++ | SVO Acc | VSR AUROC | NLVR2 Token |
-|---|---:|---:|---:|---:|---:|---:|
-| CLIP | 67,89 | 79,87 | 71,68 | 84,43 | 63,75 | 54,93 |
-| SigLIP | 67,67 | 80,32 | 69,79 | 84,30 | 62,77 | 55,00 |
-| X-JEPA [P] | 0,10 | 0,21 | 37,06 | 50,36 | 48,52 | 53,05 |
-| X-JEPA [TC] | 44,60 | 48,30 | 44,17 | 80,73 | 57,26 | 56,42 |
-| X-JEPA [P,A] lambda=0,1 | 69,39 | 81,53 | 73,30 | 85,13 | 63,91 | 60,11 |
-
-El checkpoint principal supera a CLIP en COCO ZS MR por 1,50 puntos, en Flickr ZS MR por 1,66, en SugarCrepe++ por 1,62, en SVO Acc por 0,70, en VSR AUROC por 0,16 y en NLVR2 Token por 5,18. No se publican resultados para los otros valores de lambda (0,03; 0,3; 1,0) en la informacion disponible.
+| Modelo | COCO ZS MR | Flickr30k ZS MR | SugarCrepe++ | SVO-Probes | VSR | NLVR2 token | NLVR2 global |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| CLIP (196,5 M) | 67,89 | 79,87 | 71,68 | 84,43 | 63,75 | 54,93 | 57,05 |
+| SigLIP (196,5 M) | 67,67 | 80,32 | 69,79 | 84,30 | 62,77 | 55,00 | 57,43 |
+| X-JEPA [P] (398,9 M) | 0,10 | 0,21 | 37,06 | 50,36 | 48,52 | 53,05 | 52,22 |
+| X-JEPA [TC] (400,1 M) | 44,60 | 48,30 | 44,17 | 80,73 | 57,26 | 56,42 | 51,08 |
+| X-JEPA [P,A] lambda=0,10 (principal) | 69,39 | 81,53 | 73,30 | 85,13 | 63,91 | 60,11 | 58,38 |
+| X-JEPA [P,A] lambda=0,30 | 69,47 | 81,66 | 72,59 | 85,19 | 64,58 | 59,67 | 58,32 |
+| X-JEPA [P,A] lambda=1,00 | 69,05 | 81,35 | 72,21 | 84,75 | 63,86 | 57,84 | 57,64 |
 
 ## Requisitos de hardware
 
-- Tamano de los pesos: el modelo principal ocupa 3,1 GB en disco; los baselines CLIP y SigLIP ocupan 2,2 GB cada uno. La precision de almacenamiento no se especifica en la model card, por lo que la VRAM necesaria en inferencia no esta documentada oficialmente.
-- VRAM estimada: partiendo del tamano del checkpoint, cabe esperar un consumo de pesos en el rango de 3-4 GB para el modelo principal, con margen adicional para activaciones y lotes. Cifras exactas: no disponibles.
-- GPU recomendadas: no disponibles. Por tamano, cualquier GPU con al menos 8 GB de VRAM deberia poder cargar los pesos en memoria; se recomienda validar con la configuracion oficial del repositorio.
-- GPU de consumo: con alta probabilidad si, dado que el checkpoint mas grande es de 3,1 GB, aunque no hay validacion publicada.
-- Opciones de despliegue: el unico camino documentado es el codigo PyTorch de github.com/mohkoh/x-jepa. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, y estos runners no estan disenados para encoders JEPA de este tipo.
-- Latencia y throughput: no disponibles. El repositorio publica ejecuciones de Weights & Biases, pero la model card no incluye medidas de velocidad.
+- VRAM estimada para inferencia: alrededor de 1,6 GB en precision de entrenamiento (fp32/fp16 segun configuracion) para el checkpoint de 398,9 M; los baselines de 196,5 M ocupan aproximadamente 1,1 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para inferencia en lote pequeno; para evaluacion a escala de COCO o Flickr30k se recomienda A100, H100 o RTX 4090 por throughput.
+- Cabe en GPU de consumo: si, en RTX 3060 12 GB, RTX 4060 Ti, RTX 4070 y superiores; tambien en GPUs integradas con suficiente memoria compartida para lotes de una imagen.
+- Opciones de despliegue: el repositorio oficial usa PyTorch e Hydra (`src/eval.py`); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que ademas no aplican a un encoder de doble torre.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-Los comparables directos son los baselines incluidos en el propio estudio, con resultados publicados en la misma tabla:
-
-| Modelo | Tamano de checkpoint | COCO ZS MR | Flickr ZS MR | SugarCrepe++ | NLVR2 Token | Licencia |
-|---|---:|---:|---:|---:|---:|---|
-| X-JEPA [P,A] lambda=0,1 | 3,1 GB | 69,39 | 81,53 | 73,30 | 60,11 | MIT |
-| X-JEPA [TC] | 3,1 GB | 44,60 | 48,30 | 44,17 | 56,42 | MIT |
-| CLIP (baseline del estudio) | 2,2 GB | 67,89 | 79,87 | 71,68 | 54,93 | no disponible en la informacion |
-| SigLIP (baseline del estudio) | 2,2 GB | 67,67 | 80,32 | 69,79 | 55,00 | no disponible en la informacion |
-
-Otros modelos de la familia JEPA (por ejemplo I-JEPA o V-JEPA) serian comparables conceptualmente, pero no se incluyen datos de parametros, contexto ni rendimiento en la informacion proporcionada: no disponible.
+| Modelo | Parametros | Contexto | COCO ZS MR | Flickr30k ZS MR | Licencia | Disponibilidad |
+|---|---:|---|---:|---:|---|---|
+| X-JEPA [P,A] lambda=0,10 | 398,9 M | no disponible | 69,39 | 81,53 | CC BY-NC 4.0 | Hugging Face y GitHub |
+| CLIP (baseline del paper) | 196,5 M | no disponible | 67,89 | 79,87 | no disponible en la ficha | checkpoint incluido en el repo |
+| SigLIP (baseline del paper) | 196,5 M | no disponible | 67,67 | 80,32 | no disponible en la ficha | checkpoint incluido en el repo |
+| X-JEPA [TC] | 400,1 M | no disponible | 44,60 | 48,30 | CC BY-NC 4.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El modelo es un encoder de embeddings, no un generador de texto: no soporta chat, instrucciones, tool calling ni razonamiento multi-paso en el sentido de un LLM.
-- Idioma unico declarado: ingles. El rendimiento fuera de ese idioma no esta evaluado.
-- La variante [P] sin alineamiento sufre colapso de representacion (COCO ZS MR 0,10), lo que la inutiliza para produccion; es un control experimental del estudio, no un checkpoint utilizable.
-- Riesgo de sesgo: no se documenta analisis de sesgos en la informacion disponible. Al ser un encoder entrenado sobre datos no especificados, puede heredar sesgos de ese corpus.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de falsos positivos en tareas de recuperacion y clasificacion cuando las similitudes latentes estan poco separadas.
-- Licencia MIT: permite uso comercial y modificacion con atribucion, aunque el autor no ofrece garantias ni soporte.
-- Repositorio sin adopcion: 0 descargas y 0 likes en el momento de la consulta, sin pipeline declarado en Hugging Face, lo que implica un ecosistema de integracion inexistente.
-- Formato `.ckpt` de PyTorch sin safetensors ni cuantizaciones: no se puede cargar directamente con runners estandar de LLM y requiere el codigo del repositorio.
-- El articulo esta marcado como "to appear" en AACL-IJCNLP 2026; los resultados deben considerarse previos a la revision final de camara.
-- Ausencia de datos de parametros, contexto, dataset de entrenamiento y coste computacional: la reproducibilidad completa depende del repositorio de codigo, no de la model card.
+- Licencia CC BY-NC 4.0: prohibido el uso comercial sin acuerdo adicional con los autores; partes del codigo derivan de I-JEPA, con la misma licencia.
+- Solo ingles: no hay soporte multilingue ni evaluacion en otros idiomas.
+- No es un modelo generativo: no produce texto, codigo ni respuestas conversacionales; su uso esta limitado a embeddings y retrieval.
+- Riesgo de colapso si se usa la variante [P] sin termino de alineacion: el retrieval zero-shot cae a 0,10 % en COCO, por lo que solo deben desplegarse los checkpoints [P,A].
+- Sensibilidad al hiperparametro lambda: el rendimiento varia entre las configuraciones (69,05-69,47 % en COCO); conviene validar en el dominio objetivo antes de produccion.
+- Sesgos: no se documentan analisis de sesgo demografico, geografico o cultural en la informacion disponible; al entrenar sobre datasets tipo COCO y Flickr30k, es probable que herede sus sesgos de representacion.
+- Alucinacion: no aplica en sentido generativo, pero el modelo puede asignar alta similitud a pares imagen-texto incorrectos, especialmente en escenas complejas con multiples objetos.
+- Sin pipeline declarado en Hugging Face ni integracion con frameworks de serving estandar; requiere cargar los pesos con el codigo del repositorio y los ficheros de configuracion YAML.
+- Fecha de publicacion futura (2026) y cero descargas en el momento de la consulta: ecosistema y soporte comunitario practicamente inexistentes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mohkoh/x-jepa
-- Repositorio de codigo: https://github.com/mohkoh/x-jepa
-- Ejecuciones de Weights & Biases: https://wandb.ai/inda/x-jepa-public
-- Articulo: "Latent Prediction Needs Alignment: A Controlled Study of Joint-Embedding Predictive Vision-Language Learning", Kohankhaki, Kusuma, Salehi, Kamp, Brell-Cokcan y Schmeink, AACL-IJCNLP 2026 (sin enlace directo en la informacion disponible).
-- Descarga directa del modelo principal: https://huggingface.co/mohkoh/x-jepa/resolve/main/xjepa_pa_lam01.ckpt
+- Repositorio de codigo: https://github.com/mohkoh19/x-jepa
+- Articulo: "Latent Prediction Needs Alignment: A Controlled Study of Joint-Embedding Predictive Vision-Language Learning", AACL-IJCNLP 2026 (to appear); sin DOI ni enlace directo en la informacion disponible.
+- Descarga directa del checkpoint principal: https://huggingface.co/mohkoh/x-jepa/resolve/main/xjepa_pa_lam01.safetensors
+- I-JEPA (codigo base del entrenamiento): no disponible en la informacion proporcionada.

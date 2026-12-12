@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "Netprime/mobilewan-5b-gguf",
+  "slug": "netprime-mobilewan-5b-gguf",
+  "author": "Netprime",
+  "url": "https://huggingface.co/Netprime/mobilewan-5b-gguf",
+  "created_at": "2026-12-12T15:17:28.000Z",
+  "updated_at": "2026-12-12T15:39:08.000Z",
+  "license": "bsd-3-clause-clear",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-video",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "video-generation",
+    "text-to-video",
+    "mobile",
+    "quantized",
+    "mobilewan",
+    "arxiv:2607.06173",
+    "base_model:Qualcomm-AI-Research/mobilewan",
+    "base_model:quantized:Qualcomm-AI-Research/mobilewan",
+    "license:bsd-3-clause-clear",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4963183424,
+  "parameters_human": "4.96B",
+  "storage_bytes": 3116486912,
+  "storage_human": "3.1 GB",
+  "context_length": null,
+  "base_model": "Qualcomm-AI-Research/mobilewan",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "NetPrime | Official Site, Net Prime, netprime.tv",
+      "url": "https://netprime.biz/",
+      "snippet": "NetPrime is a free TV shows streaming website with zero ads. It allows you to watch TV shows online, watch TV shows online free in …Read more"
+    },
+    {
+      "title": "netprime.com",
+      "url": "https://www.netprime.com/",
+      "snippet": ""
+    },
+    {
+      "title": "Netprime | Services IT, infrastructure, DevOps & IA",
+      "url": "https://netprime-europa.eu/fr/",
+      "snippet": "Netprime accompagne les entreprises et les équipes techniques avec des services IT, des opérations de data center, du DevOps, de …Read more"
+    },
+    {
+      "title": "Netprime | IT services, infrastructure, DevOps & AI",
+      "url": "http://netprime-europa.eu/en/",
+      "snippet": "Netprime delivers IT services, data center operations, DevOps, system administration, networking, robotics integration, software …Read more"
+    }
+  ]
+}

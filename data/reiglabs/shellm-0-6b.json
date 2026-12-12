@@ -57,13 +57,13 @@
       "task": "English to Linux shell commands",
       "dataset": "ShellBench v1",
       "metric": "Functional accuracy (%)",
-      "value": 92.85714285714286
+      "value": 91.96428571428571
     },
     {
       "task": "English to Linux shell commands",
       "dataset": "ShellBench Extra v1",
       "metric": "Functional accuracy (%)",
-      "value": 34.333333333333336
+      "value": 52
     }
   ],
   "sources": []

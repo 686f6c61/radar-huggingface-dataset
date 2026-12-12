@@ -2,101 +2,97 @@
 
 ## Resumen
 
-SilentVision-4B es un modelo conversacional bilingüe (inglés-árabe) publicado por el desarrollador independiente Youssef Mohamed Aly (usuario `srmortal`) y orientado a entornos de borde con memoria extremadamente limitada, en particular la Raspberry Pi Zero 2 W con 512 MiB de RAM física. Su propuesta no es un modelo nuevo entrenado desde cero, sino un sistema de inferencia por segmentos construido a partir de Qwen3-4B: los pesos se cortan por capa en ficheros `.seg` de unos 64 MB y se transmiten desde disco, de modo que solo una capa reside en RAM en cada momento.
+SilentVision-4B es un sistema de inferencia para modelos de lenguaje en dispositivos de borde extremo, publicado por el autor srmortal (Youssef Mohamed Aly). El objetivo declarado es ejecutar un modelo de 4.000 millones de parametros derivado de Qwen3-4B en una Raspberry Pi Zero 2 W con 512 MiB de RAM fisica. Para ello, el autor segmenta los pesos por capas (36 ficheros de aproximadamente 64 MB cada uno) y los transmite desde disco, manteniendo en memoria una sola capa a la vez.
 
-El repositorio de Hugging Face, sin embargo, expone un checkpoint de safetensors con 52.078.080 parámetros (aproximadamente 0,5B) cuyo modelo base declarado en los metadatos es Qwen/Qwen2.5-0.5B, lo que contrasta con la model card, que describe un sistema derivado de Qwen3-4B (36 capas, dimensión oculta 2560, 32 cabezas de atención, 8 KV heads). Esta discrepancia entre el nombre comercial, la model card y los pesos reales es el dato más relevante para cualquiera que evalúe el modelo.
+La innovacion principal no esta en los pesos del modelo, sino en el motor de inferencia: un hibrido entre GGML para la decodificacion token a token y NumPy BLAS para el procesamiento por lotes del prompt. El repositorio incluye tambien un motor simbolico AST para aritmetica, una base SQLite en disco para recuperacion factual y adaptadores LoRA opcionales de dominio (matematicas, fisica, historia).
 
-El interés actual del proyecto reside en su enfoque de ingeniería: cuantización GGUF Q4_K_M, motor híbrido GGML/NumPy, enrutado simbólico determinista para aritmética, recuperación factual desde SQLite en disco y adaptadores LoRA opcionales por dominio. Es, en la práctica, una demostración de técnicas de streaming de pesos para hardware con menos de 512 MiB de RAM, con un coste de rendimiento muy alto que el propio autor documenta.
+Es relevante como demostracion de ingenieria de sistemas en entornos con restricciones severas de memoria, aunque el coste es un rendimiento de aproximadamente 0,008 tokens por segundo. El repositorio contiene ademas pesos en safetensors de un modelo mucho menor (52.078.080 parametros), que corresponde al modelo base Qwen2.5-0.5B y que el autor usa como referencia comparativa de velocidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only derivado de Qwen (según model card, Qwen3-4B; según metadatos del repo, Qwen2.5-0.5B) |
-| Parametros totales | 52.078.080 (safetensors del repo); el sistema segmentado descrito corresponde a 4B |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (`max_seq_len` en el ejemplo de uso); entrenamiento con seguimiento de entidades limitado a 384 tokens |
-| Tipos de cuantizacion | GGUF Q4_K_M; pesos originales en safetensors; ONNX |
-| Idiomas soportados | inglés (en) y árabe (ar) |
+| Arquitectura | Transformer decoder-only (Qwen3) con GQA, segmentado por capas para streaming desde disco |
+| Parametros totales | 4.000 millones (modelo segmentado); 52.078.080 (pesos safetensors del repo, basados en Qwen2.5-0.5B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (`max_seq_len=512` en el ejemplo de uso) |
+| Tipos de cuantizacion | GGUF Q4_K_M |
+| Idiomas soportados | Ingles y arabe |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF, ONNX, formato propietario `.seg` por capa |
+| Formato de pesos | GGUF segmentado (`.seg` por capa), safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-La model card describe una arquitectura Qwen3-4B con 36 capas, dimensión oculta 2560, dimensión FFN 9728, 32 cabezas de atención, 8 KV heads con GQA, dimensión de cabeza 128 y vocabulario de 151.936 tokens. El sistema se cuantiza a GGUF Q4_K_M y se segmenta en 36 ficheros de capa (~64 MB cada uno) más un fichero compartido de 319 MB con embeddings de tokens, normalización de salida y proyección de salida. La inferencia usa un motor híbrido: NumPy BLAS para el procesamiento por lotes del prompt y GGML cuantizado para el decodificado token a token, evitando la descompresión repetida de pesos. El vocabulario y la proyección de salida se transmiten en bloques de 64 filas.
+El modelo segmentado se deriva de Qwen3-4B: 36 capas, dimension oculta de 2560, dimension FFN de 9728, 32 cabezas de atencion, 8 cabezas KV (GQA), dimension de cabeza 128 y vocabulario de 151.936 tokens. La cuantizacion es Q4_K_M en formato GGUF. La segmentacion divide los pesos en 36 ficheros de capa (aproximadamente 64 MB cada uno) mas un fichero compartido de 319 MB con embeddings y proyeccion de salida. En tiempo de inferencia, solo una capa se mapea en memoria (mmap) y el vocabulario/proyeccion de salida se transmite en bloques de 64 filas.
 
-El alineamiento se realizó mediante un currículo de cinco fases (la model card omite la fase 3): núcleo de correferencia multi-turno con enmascaramiento de pérdida en turnos de usuario, seguridad epistémica y rechazo ante consultas no fundamentadas o privadas, seguimiento estricto de restricciones negativas y estructurales, y estabilidad de cambio de código entre árabe e inglés. No se especifican el número de tokens de entrenamiento ni la composición del dataset. Se mencionan adaptadores LoRA de rango 32 opcionales para matemáticas, física e historia, compatibles con la base Qwen3-4B cuantizada.
+El motor de inferencia combina NumPy BLAS para el procesamiento por lotes del prompt y GGML cuantizado para la decodificacion token a token, lo que elimina la sobrecarga de desquantizacion. Segun el autor, con 4 hilos GGML se alcanzan 1.717 MB/s frente a 503 MB/s en un solo hilo. El sistema incorpora ademas un motor simbolico AST determinista para expresiones aritmeticas (menos de 0,7 ms de latencia y 100% de acierto exacto), recuperacion factual desde SQLite en disco con cero uso de RAM y adaptadores LoRA de rango 32 opcionales para matematicas, fisica e historia. No se detalla en la informacion disponible el volumen de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO; los pesos provienen de Qwen3-4B.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés y árabe, con seguimiento de entidades entre turnos acotado a 384 tokens.
-- Cambio de código (code-switching) estable entre árabe e inglés sin colapso de idioma, según la fase 5 de alineamiento.
-- Enrutado automático de expresiones aritméticas a un motor simbólico AST determinista, con latencia inferior a 0,7 ms y coincidencia exacta del 100 % en las pruebas del autor.
-- Recuperación factual desde una base SQLite en disco (entidades del mundo, monedas, geografía) sin consumo de RAM.
-- Rechazo calibrado ante consultas fuera de dominio o que solicitan información privada (fase 2).
-- Seguimiento de restricciones negativas y estructurales en las respuestas (fase 4).
-- Adaptadores LoRA opcionales por dominio (matemáticas, física, historia).
-- No se documentan capacidades de visión, audio, tool calling genérico ni modo de razonamiento extendido.
+- Generacion de texto conversacional bilingue (ingles y arabe).
+- Razonamiento aritmetico exacto mediante el motor simbolico AST, con enrutamiento automatico de herramientas.
+- Recuperacion factual de entidades del mundo, monedas y geografia desde una base SQLite en disco.
+- Especializacion opcional por dominio mediante adaptadores LoRA (matematicas, fisica, historia).
+- Inferencia en streaming con uso de memoria constante (una capa residente a la vez).
+- Ejecucion en dispositivos ARM de 512 MiB de RAM sin paginacion ni OOM.
+- Compatible con endpoints (tag `endpoints_compatible`).
+- No se documentan capacidades de vision, audio ni tool calling generico mas alla del enrutador AST.
 
 ## Casos de uso
 
-- Demostración educativa de streaming de pesos en hardware mínimo: ejecutar un modelo de 4B en una Raspberry Pi Zero 2 W con 512 MiB de RAM sin OOM ni paginación sostenida, útil para enseñar técnicas de segmentación por capas y mmap.
-- Asistente conversacional bilingüe árabe-inglés en dispositivos empotrados: la ventana de 512 tokens y el currículo de code-switching permiten conversaciones cortas en ambos idiomas en placas ARM de bajo consumo.
-- Aritmética fiable en el borde: el enrutado simbólico AST ofrece resultados exactos en menos de 1 ms, adecuado para calculadoras o validación de expresiones en dispositivos sin GPU.
-- Consultas factuales de geografía y monedas: la recuperación desde SQLite en disco permite responder sin cargar el modelo completo en RAM, útil en terminales de consulta con memoria restringida.
-- Investigación sobre cuantización y motores híbridos GGML/NumPy: el código de inferencia sirve como banco de pruebas para medir el impacto del I/O de tarjeta SD en el throughput de decodificado.
-- Prototipado de adaptadores LoRA por dominio: los manifiestos de compatibilidad con la base Qwen3-4B cuantizada permiten experimentar con especialización en matemáticas, física o historia sin reentrenar el modelo completo.
-- No es adecuado para atención al cliente en producción ni para generación de código en pipelines de CI/CD: a ~0,008 tok/s, una respuesta de 100 tokens tardaría más de tres horas.
+- Demostracion de inferencia de LLM en hardware de 512 MiB: util para investigacion sobre limites de memoria y para validar tecnicas de segmentacion y streaming de pesos en dispositivos ARM de bajas prestaciones.
+- Procesamiento por lotes en nodos de borde con memoria limitada: el motor NumPy BLAS permite procesar prompts largos de forma eficiente antes de la decodificacion lenta, adecuado para tareas de clasificacion o extraccion de informacion donde la latencia no es critica.
+- Asistente conversacional bilingue en ingles y arabe para entornos con conectividad intermitente, donde el modelo y la base SQLite residen en disco local.
+- Calculo aritmetico determinista integrado: el motor AST ofrece resultados exactos en menos de 0,7 ms, apropiado para aplicaciones financieras o educativas que requieran precision absoluta en operaciones.
+- Recuperacion factual sin consumo de RAM: la base SQLite en disco permite responder consultas sobre entidades, monedas y geografia en dispositivos con memoria muy restringida.
+- Especializacion por dominio bajo demanda: los adaptadores LoRA de rango 32 permiten alternar entre matematicas, fisica e historia sin recargar el modelo base completo.
+- Prototipado y educacion: el repositorio incluye scripts de instalacion y ejemplos en Python que facilitan reproducir el sistema en una Raspberry Pi Zero 2 W.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son mediciones físicas en Raspberry Pi Zero 2 W (Debian 13, 415 MiB de RAM útil), no benchmarks de calidad tipo MMLU o HumanEval.
-
-| Configuracion | RAM activa | RAM libre | Velocidad | Paginacion |
+| Configuracion | RAM activa | RAM libre | Velocidad de generacion | Paginacion |
 |---|---|---|---|---|
-| SilentVision-4B streaming (Q4_K_M, 4 hilos GGML) | ~184 MB | ~230 MB | ~0,008 tok/s (limitado por I/O de SD) | cero (0 páginas/s) |
-| SilentVision-4B streaming (Q4_K_M, 1 hilo) | ~184 MB | ~230 MB | ~0,005 tok/s | cero |
-| Baseline llama.cpp Q4_K_M (modelo de 52M) | ~95 MB | ~320 MB | 14,28 tok/s | cero |
+| SilentVision-4B streaming (Q4_K_M, 4 hilos GGML) | ~184 MB | ~230 MB | ~0,008 tok/s (limitado por I/O de SD) | Cero |
+| SilentVision-4B streaming (Q4_K_M, 1 hilo) | ~184 MB | ~230 MB | ~0,005 tok/s | Cero |
+| Baseline llama.cpp Q4_K_M | ~95 MB | ~320 MB | 14,28 tok/s | Cero |
+| Modelo previo de 52M | ~94,7 MB | ~250 MB | 14,28 tok/s | Cero |
 
-El autor documenta una lectura secuencial de 21,7 MB/s y unos 2,15 GB transmitidos por token generado, lo que explica la diferencia de aproximadamente 1.800 veces en velocidad frente al baseline de 52M. Con GGML a 4 hilos se alcanzan 1.717 MB/s frente a 503 MB/s a un hilo en la fase de decodificado. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
+Mediciones realizadas en una Raspberry Pi Zero 2 W fisica con Debian 13 (Trixie) de 64 bits y 415 MiB de RAM fisica util. El cuello de botella es la lectura secuencial de la tarjeta SD (21,7 MB/s), con aproximadamente 2,15 GB transmitidos por token. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- RAM: el sistema segmentado requiere ~184 MB de RAM activa y deja ~230 MB libres en una Pi Zero 2 W con 415 MiB útiles; el checkpoint de 52M en safetensors ocupa ~95 MB.
-- Almacenamiento: el repositorio pesa 1,8 GB; el streaming necesita una tarjeta SD con lectura secuencial sostenida de al menos 21,7 MB/s para el rendimiento declarado.
-- GPU recomendadas: no disponibles; el diseño está pensado para CPU ARM Cortex-A53 a 1,0 GHz. Para el checkpoint de 0,5B en safetensors, cualquier GPU consumer con 2-4 GB de VRAM es suficiente, aunque no se documentan pruebas.
-- GPU consumer: el checkpoint de 52M cabe en cualquier GPU integrada o dedicada; el sistema de 4B segmentado no está pensado para GPU.
-- Despliegue: runtime propio `silentvision` (instalación vía `install.sh`), backend `llama_cpp` alternativo, y uso en Python con `numpy`, `gguf` y `transformers`. No se documenta soporte para vLLM, TGI u Ollama.
-- Latencia y throughput: ~0,008 tok/s en Pi Zero 2 W con 4 hilos; 14,28 tok/s para el baseline de 52M con llama.cpp. La latencia del motor aritmético es inferior a 0,7 ms.
+- RAM: aproximadamente 184 MB de huella activa en la configuracion de streaming con Q4_K_M; cabe en dispositivos de 512 MiB.
+- Almacenamiento: el repositorio ocupa 4,2 GB; se requiere una tarjeta SD con lectura secuencial sostenida, que es el factor limitante de velocidad.
+- GPU recomendadas: no aplica para el modo streaming; el sistema esta disenado para CPU ARM. Para el modelo completo sin segmentar, se requeriria una GPU con suficiente VRAM para 4B en Q4_K_M (no especificado en la informacion disponible).
+- Cabe en GPU de consumo: no se documenta; el enfoque esta orientado a CPU ARM de borde.
+- Opciones de despliegue: motor propio de streaming (`sv chat`), backend llama.cpp (`sv chat --backend llama_cpp`), Python con `numpy`, `gguf` y `transformers`.
+- Latencia y throughput: ~0,008 tok/s en Raspberry Pi Zero 2 W con 4 hilos; 1.717 MB/s de ancho de banda efectivo con 4 hilos GGML frente a 503 MB/s con un hilo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parametros | Contexto | Velocidad en Pi Zero 2 W | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SilentVision-4B | 52M en repo; 4B en sistema segmentado | 512 tokens | Apache 2.0 | Streaming por capas para 512 MiB de RAM | Hugging Face (safetensors, GGUF, ONNX) |
-| Qwen2.5-0.5B (base declarada en metadatos) | 0,5B | 32.768 tokens | Apache 2.0 | Modelo denso estándar | Hugging Face, ampliamente soportado |
-| Qwen3-4B (base declarada en model card) | 4B | 32.768 tokens | Apache 2.0 | Modelo denso con modo de razonamiento | Hugging Face, vLLM, llama.cpp |
-| Llama 3.2 1B | 1,2B | 128.000 tokens | Llama 3.2 Community License | Modelo denso para borde | Hugging Face, llama.cpp, Ollama |
+| SilentVision-4B (streaming) | 4.000 M | 512 | ~0,008 tok/s | Apache 2.0 | Hugging Face |
+| Baseline llama.cpp Q4_K_M (repo) | 52 M | No disponible | 14,28 tok/s | Apache 2.0 | Hugging Face |
+| Qwen3-4B (original) | 4.000 M | No disponible en la informacion | No ejecutable en 512 MiB | Apache 2.0 | Hugging Face |
 
-La comparación directa es difícil porque SilentVision no compite en calidad sino en huella de memoria: ofrece un contexto de 512 tokens frente a los 32.768 de sus bases Qwen y no publica métricas de calidad. Para despliegues en dispositivos con más de 1 GB de RAM, Qwen2.5-0.5B o Llama 3.2 1B con llama.cpp son alternativas mucho más rápidas y mejor documentadas.
+La comparativa se limita a los datos aportados por el autor; no se dispone de resultados de calidad que permitan comparar el rendimiento cognitivo frente a Qwen3-4B u otros modelos de 4B.
 
 ## Limitaciones y advertencias
 
-- Discrepancia de identidad del modelo: el nombre indica 4B, la model card describe Qwen3-4B, pero los safetensors del repositorio contienen 52.078.080 parámetros y los metadatos declaran Qwen2.5-0.5B como base. Verificar los pesos antes de cualquier uso en producción.
-- Rendimiento práctico muy bajo: ~0,008 tok/s en Pi Zero 2 W implica más de dos minutos por token; no es viable para interacción en tiempo real.
-- Ventana de contexto de 512 tokens, insuficiente para documentos largos, conversaciones extensas o generación de código con contexto amplio.
-- Solo inglés y árabe; no hay evaluación de calidad en otros idiomas ni datos de sesgos lingüísticos.
-- Riesgo de alucinación no cuantificado: no se publican evaluaciones de veracidad, y la recuperación factual depende de una base SQLite cuyo contenido y cobertura no se detallan.
-- El alineamiento descrito (fases 1, 2, 4 y 5, sin fase 3) no va acompañado de métricas de seguridad ni de tasas de rechazo medidas.
-- Dependencia de la tarjeta SD: el throughput está limitado por el I/O; tarjetas lentas degradan aún más la velocidad y pueden provocar fallos.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de benchmarks de calidad hace arriesgado desplegarlo sin evaluación propia.
-- El runtime se instala mediante un script descargado con `curl` desde el repositorio; conviene auditar `install.sh` antes de ejecutarlo.
+- Rendimiento extremadamente bajo: aproximadamente 0,008 tok/s en Raspberry Pi Zero 2 W, lo que hace inviable el uso interactivo en ese hardware.
+- El cuello de botella es la E/S de la tarjeta SD; el rendimiento depende criticamente del almacenamiento.
+- Contexto limitado a 512 tokens en la configuracion documentada.
+- Solo soporta ingles y arabe; no se documentan otros idiomas.
+- No se han publicado benchmarks de calidad (razonamiento, codigo, matematicas) que permitan evaluar la fidelidad respecto al modelo base.
+- Riesgo de alucinacion inherente a los LLM; la recuperacion factual se limita a la base SQLite incluida.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no documenta garantias ni soporte.
+- Existe una discrepancia entre el nombre "4B" del modelo segmentado y los pesos safetensors del repositorio (52 millones de parametros, derivados de Qwen2.5-0.5B); conviene verificar que artefacto se descarga antes de desplegar.
+- El sistema depende de un motor de inferencia propio y de scripts de instalacion remotos (`install.sh`), lo que introduce riesgos de seguridad y mantenimiento en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/srmortal/SilentVision-4B
-- Modelo base declarado en metadatos: https://huggingface.co/Qwen/Qwen2.5-0.5B
-- Modelo base declarado en la model card: https://huggingface.co/Qwen/Qwen3-4B
-- Script de instalación: https://huggingface.co/srmortal/SilentVision-4B/resolve/main/install.sh
-- Repositorio GGML: https://github.com/ggerganov/ggml
-- Repositorio llama.cpp: https://github.com/ggerganov/llama.cpp
+- Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
+- Modelo base Qwen2.5-0.5B: https://huggingface.co/Qwen/Qwen2.5-0.5B
+- Script de instalacion: https://huggingface.co/srmortal/SilentVision-4B/resolve/main/install.sh

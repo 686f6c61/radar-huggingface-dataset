@@ -1,0 +1,97 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Llama-4-Scout-17B-16E-Instruct-GGUF",
+  "slug": "mradermacher-llama-4-scout-17b-16e-instruct-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Llama-4-Scout-17B-16E-Instruct-GGUF",
+  "created_at": "2025-04-08T14:42:25.000Z",
+  "updated_at": "2026-12-12T12:47:20.000Z",
+  "license": "llama4",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "ar",
+    "de",
+    "en",
+    "es",
+    "fr",
+    "hi",
+    "id",
+    "it",
+    "pt",
+    "th",
+    "tl",
+    "vi"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "facebook",
+    "meta",
+    "pytorch",
+    "llama",
+    "llama4",
+    "ar",
+    "de",
+    "en",
+    "es",
+    "fr",
+    "hi",
+    "id",
+    "it",
+    "pt",
+    "th",
+    "tl",
+    "vi",
+    "base_model:meta-llama/Llama-4-Scout-17B-16E-Instruct",
+    "base_model:quantized:meta-llama/Llama-4-Scout-17B-16E-Instruct",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 2,
+  "downloads_30d": 210,
+  "trending_score": 0,
+  "parameters": 107769861184,
+  "parameters_human": "107.77B",
+  "storage_bytes": 735558549248,
+  "storage_human": "735.6 GB",
+  "context_length": 10485760,
+  "base_model": "meta-llama/Llama-4-Scout-17B-16E-Instruct",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "mradermacher/Qwen3-30B-A3B-abliterated-GGUF · Hugging Face",
+      "url": "https://huggingface.co/mradermacher/Qwen3-30B-A3B-abliterated-GGUF",
+      "snippet": "Instructions to use mradermacher/Qwen3-30B-A3B-abliterated-GGUF with libraries, inference providers, notebooks, and local apps. …Read more"
+    },
+    {
+      "title": "mradermacher · GitHub",
+      "url": "https://github.com/mradermacher",
+      "snippet": "Contribution activity December 2026 mradermacher has no activity yet for this period."
+    },
+    {
+      "title": "mradermacher/model_requests · Hugging Face",
+      "url": "https://huggingface.co/mradermacher/model_requests",
+      "snippet": "Machine learning model. Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "Mradermacher - Find Top AI Models on Hugging Face",
+      "url": "https://www.aimodels.fyi/creators/huggingFace/mradermacher",
+      "snippet": "Nov 22, 2026 · Overview A static GGUF quantization of the Qwen3.8-9B-Distill-uncensored-heretic model, maintained by …Read more"
+    }
+  ]
+}

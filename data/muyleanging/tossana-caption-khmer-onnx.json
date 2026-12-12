@@ -49,9 +49,9 @@
   "benchmarks": [
     {
       "task": "Image Captioning",
-      "dataset": "Tossana test sample (300 photos, Flickr8k-Khmer + phonsobon)",
-      "metric": "CIDEr int8 (PyTorch 54.4)",
-      "value": 55.6
+      "dataset": "Tossana test sample (300 photos, COCO-Khmer + Flickr8k-Khmer + phonsobon)",
+      "metric": "CIDEr int8, 300 COCO test photos (PyTorch 126.7)",
+      "value": 124
     }
   ],
   "sources": []

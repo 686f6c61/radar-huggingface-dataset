@@ -5,7 +5,7 @@
   "author": "taronogu",
   "url": "https://huggingface.co/taronogu/parakeet-tdt-0.6b-v3-greek-onnx-int8",
   "created_at": "2026-12-11T05:33:58.000Z",
-  "updated_at": "2026-12-11T05:36:32.000Z",
+  "updated_at": "2026-12-11T05:53:32.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",

@@ -2,78 +2,99 @@
 
 ## Resumen
 
-MiniMax Music 3 concept sliders es un conjunto de adaptadores LoRA bipolares desarrollados por ntc-ai para el modelo de generación musical MiniMax Music 3 de MiniMax. Cada slider permite controlar una propiedad musical concreta (energía, género vocal, distorsión, etc.) mediante un único escalar, manteniendo fijo el prompt y las letras. Esto resuelve el problema del control fino en generación musical, donde normalmente hay que reescribir el prompt para cambiar un atributo.
+MiniMax Music 3 concept sliders es una colección de adaptadores LoRA publicada por el usuario ntc-ai sobre el modelo base MiniMaxAI/MiniMax-Music3, un sistema de generación de música a partir de texto. No se trata de un modelo independiente, sino de un conjunto de dieciséis adaptadores que actúan como "sliders" o controles de concepto: cada uno de ellos empuja la generación hacia un atributo musical concreto, como voz femenina, metal, house, piano o pulso de club, sin necesidad de reescribir el prompt. Los adaptadores se aplican sobre el modelo de lenguaje que planifica la estructura musical dentro de MiniMax Music 3, de modo que modifican la composición y la instrumentación antes de que el decodificador de audio sintetice la onda.
 
-El modelo base MiniMax Music 3 es un generador de canciones completas de hasta cinco minutos, condicionado por letras y descripciones musicales detalladas. Combina un LLM global de 8B parámetros (Qwen3) que planifica la estructura musical y un transformer de flujo de 0.6B parámetros con 36 capas que renderiza el audio. Los sliders se adjuntan a una u otra etapa según la propiedad que controlan: las relacionadas con identidad o interpretación van al modelo de lenguaje, mientras que las de timbre o dinámica van al transformer.
+El interés de esta publicación radica en su enfoque de control interpretable y desacoplado: en lugar de depender exclusivamente de la ingeniería de prompts, el usuario puede activar un adaptador con una intensidad determinada y obtener variaciones controladas manteniendo el mismo prompt, la misma letra y la misma semilla. La model card documenta pares de muestras "off/on" con semilla fija (por ejemplo, semilla 1709) para demostrar el efecto, e incluye checkpoints seleccionados mediante una auditoría por slider con pasos de entrenamiento de 1.000, 2.000, 3.000 o 3.400 según el control.
 
-La relevancia actual radica en que ofrece un control interpretable y direccional sobre la generación musical, algo poco común en modelos de audio open source, y lo hace con una licencia MIT que permite uso comercial.
+La relevancia actual del proyecto es doble: por un lado, demuestra un flujo de trabajo reproducible para entrenar y exportar adaptadores de control musical tanto en entorno nativo (PyTorch y Diffusers) como en ComfyUI; por otro, su licencia MIT y su integración con el pipeline text-to-audio lo convierten en una pieza reutilizable para prototipos de producción musical asistida. La información disponible no detalla la arquitectura interna del modelo base ni sus parámetros, por lo que varios apartados de esta ficha quedan marcados como no disponibles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA bipolares sobre MiniMax Music 3 (LLM Qwen3 8B + transformer de flujo 0.6B) |
-| Parametros totales | no disponible (el repo de sliders pesa 1.4 GB) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el modelo base soporta inglés y chino, no confirmado) |
+| Arquitectura | Adaptadores LoRA sobre el modelo base MiniMaxAI/MiniMax-Music3 (arquitectura del base no disponible) |
+| Parámetros totales | No disponible (el repositorio ocupa 7,7 GB e incluye pesos de adaptadores y exportaciones) |
+| Parámetros activos | No aplica (no es un modelo MoE según la información disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (diffusers) |
+| Formato de pesos | Pesos de adaptador LoRA para carga nativa en Diffusers y exportación convertida para ComfyUI; sidecar JSON asociado |
+| Modelo base | MiniMaxAI/MiniMax-Music3 |
+| Relación con el base | Adapter |
+| Pipeline | text-to-audio |
+| Librería | diffusers |
+| Número de adaptadores | 16 (controles de voz y género musical) |
+| Checkpoints seleccionados | Pasos 1.000, 2.000, 3.000 o 3.400 según el control |
+| Fuerza recomendada | +1 para el adaptador activo; model strength 0 y CLIP strength 1 en ComfyUI para los controles de voz y género |
 
 ## Arquitectura y entrenamiento
 
-Los sliders son LoRAs entrenados con el código de ntc-ai/sliders-conceptmod, que se adjuntan a dos etapas del modelo base. MiniMax Music 3 genera en dos fases: primero, un LLM Qwen3 de 8B escribe autoregresivamente un plan musical (quién canta, melodía, ritmo, arreglo); después, un transformer de flujo de 36 capas renderiza ese plan en audio (timbre, volumen, tono, espacio). El transformer solo ve el plan terminado concatenado a su entrada, por lo que no puede reescribirlo; cualquier propiedad relacionada con identidad o interpretación debe entrenarse en el modelo de lenguaje.
+El proyecto no entrena un modelo generativo desde cero, sino que entrena adaptadores LoRA de bajo rango que se insertan en el modelo de lenguaje planificador de MiniMax Music 3. Ese planificador es el encargado de organizar la estructura musical (secciones, instrumentación, progresión) antes de que el componente de audio produzca la señal final; al modificar sus pesos con un adaptador, se altera la planificación sin tocar el decodificador de audio. La model card describe dos rutas de carga: una nativa, que adjunta el adaptador mediante la clase `LoRANetwork` incluida junto con un fichero JSON sidecar, y una ruta ComfyUI, que emplea una exportación convertida y requiere un text encoder de Music 3 con proyecciones separadas de query, key y value.
 
-Cada slider se entrena para que un escalar mueva una propiedad manteniendo el prompt fijo: con valor 0 no cambia nada, con +2 se inclina hacia un extremo y con -2 hacia el opuesto. Los sliders de género y rap se adjuntan al modelo de lenguaje, mientras que los de energía y distorsión se adjuntan al transformer. No se han publicado detalles del dataset de entrenamiento ni del número de tokens utilizados.
+El entrenamiento se realizó con runs de cuatro prompts por control, y la selección de checkpoint se hizo mediante una auditoría por slider que eligió el paso óptimo entre 1.000, 2.000, 3.000 y 3.400. La publicación del 16 de septiembre de 2026 corresponde a dieciséis reentrenamientos completos de voz y género, con nuevas muestras y exportaciones a ComfyUI. La documentación incluye una sección matemática ("How the sliders learn") que explica el mecanismo de aprendizaje de los sliders, aunque el contenido completo de esa sección no está disponible en la información proporcionada. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Control direccional de propiedades musicales: energía (quieto ↔ fuerte), género vocal (masculino ↔ femenino), distorsión (acústico ↔ metal), rap (lento cantado ↔ flow rap), trip-hop (pop brillante ↔ trip-hop).
-- Mantiene el prompt, las letras y la semilla fijos; solo cambia el atributo controlado.
-- Funciona con el modelo base MiniMax Music 3 para generar canciones completas de hasta cinco minutos.
-- Soporta valores positivos y negativos (bipolar), lo que permite explorar ambos extremos de cada eje.
-- Se puede combinar con el modelo base para producir versiones alternativas de una misma canción.
-- Los sliders de la versión v4 añaden polos de captions estructurados y un regularizador de audio final.
+- Generación de música a partir de texto (text-to-music) mediante el pipeline text-to-audio del modelo base.
+- Control de concepto mediante sliders: dieciséis adaptadores que dirigen la salida hacia voz femenina, metal, house, piano, pulso de club y otros atributos de voz y género.
+- Modificación de la planificación musical sin reescribir el prompt: el adaptador cambia la composición y la instrumentación manteniendo prompt, letra y semilla.
+- Ajuste de intensidad del concepto: el efecto se controla con la fuerza del adaptador (por ejemplo, +1 para activación completa y 0 para el modelo base).
+- Reproducibilidad parcial: la model card documenta pares off/on con la misma semilla, aunque advierte de que la composición y el fraseo pueden variar entre pares.
+- Integración en ComfyUI mediante flujos de nodos y exportación convertida de los adaptadores.
+- Carga nativa en entornos PyTorch y Diffusers mediante `LoRANetwork` y el sidecar JSON.
+- Soporte de letras junto con el prompt de texto en el proceso de generación.
+- No se documentan capacidades de tool calling, razonamiento multi-paso, visión, audio de entrada ni modo thinking.
 
 ## Casos de uso
 
-- Producción musical: ajustar la energía de una pista sin cambiar la composición ni las letras, ideal para crear versiones más íntimas o más potentes de una misma canción.
-- Postproducción de voz: cambiar el género vocal de una interpretación manteniendo la melodía y el arreglo, útil para adaptar demos a diferentes intérpretes.
-- Creación de versiones alternativas: generar la misma canción en versión acústica o metal simplemente moviendo el slider de distorsión, sin reescribir el prompt.
-- Diseño sonoro para videojuegos: variar la distorsión o la energía de una pista según el contexto del juego (exploración, combate, cinemática) manteniendo la coherencia musical.
-- Educación musical: demostrar cómo cambia la interpretación y el timbre al modificar un único parámetro, útil para enseñar conceptos de producción y arreglo.
-- Investigación en IA musical: estudiar el efecto de intervenciones direccionales en un modelo generativo de audio, comparando salidas con y sin sliders.
+- Producción musical asistida por sliders: un compositor mantiene fija la letra y la semilla y activa el adaptador de voz femenina para obtener una versión alternativa de la misma pieza, comparando las tomas off/on documentadas en la model card.
+- Generación de maquetas para bandas de metal: se parte de un prompt con arreglo de piano y se aplica el adaptador de metal con fuerza +1 para desplazar la planificación hacia riffs y distorsión, útil en fases tempranas de preproducción.
+- Música electrónica para vídeo y publicidad: el adaptador de house permite convertir un boceto de pequeña formación en una pista con pulso de club, acelerando la entrega de variantes para sincronización con imagen.
+- Exploración de estilos en un estudio: los dieciséis adaptadores permiten generar un abanico de variantes estilísticas sobre un mismo material de partida, lo que facilita la selección de dirección artística antes de grabar.
+- Automatización en ComfyUI: integración de los adaptadores convertidos en un grafo de nodos para generar lotes de pistas con controles de estilo parametrizados, aprovechando la exportación específica y los ajustes de model strength y CLIP strength.
+- Investigación sobre control interpretable en modelos generativos de audio: los pares off/on con semilla fija y la auditoría por slider proporcionan un protocolo reproducible para estudiar cómo un adaptador de bajo rango altera la planificación musical.
+- Prototipado de herramientas de creación musical para usuarios no técnicos: la lógica de sliders con intensidad numérica se traduce de forma directa en una interfaz de perillas, con el modelo base como estado por defecto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card incluye únicamente comparaciones cualitativas mediante pares de audio off/on con semilla fija (semilla 1709) para los controles female, metal y house, sin métricas objetivas como FAD, CLAP score o precisión de estilo.
 
 ## Requisitos de hardware
 
-- No hay datos oficiales de VRAM para los sliders, pero al ser LoRAs ligeros (el repo pesa 1.4 GB), el requisito principal es el del modelo base MiniMax Music 3.
-- El modelo base combina un LLM de 8B y un transformer de 0.6B, por lo que se recomienda una GPU con al menos 24 GB de VRAM para inferencia en precisión completa (por ejemplo, RTX 4090, A100 o H100).
-- Con cuantización (si el modelo base la soporta) podría ejecutarse en GPUs de 16 GB, aunque no hay confirmación oficial.
-- Opciones de despliegue: al usar la librería diffusers, se puede integrar con pipelines de Hugging Face; el código de entrenamiento está disponible en GitHub para adaptar el despliegue.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 7,7 GB e incluye adaptadores y exportaciones, pero no se especifica el consumo del modelo base MiniMax Music 3 en inferencia.
+- GPU recomendadas: no disponible. No se indican modelos concretos (A100, H100, RTX 4090 u otros) en la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible. No se confirma si el pipeline completo cabe en tarjetas consumer.
+- Opciones de despliegue: carga nativa en PyTorch y Diffusers mediante `LoRANetwork` con el sidecar JSON, y despliegue en ComfyUI con la exportación convertida y un text encoder de Music 3 con proyecciones separadas de query, key y value. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un pipeline de audio de este tipo según la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables específicos para sliders de control musical. En el ámbito de generación musical open source, alternativas como MusicGen o Stable Audio no ofrecen un mecanismo de sliders direccionales comparable. No disponible.
+| Modelo | Tipo | Controles | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ntc-ai/minimax-music3-concept-sliders | Adaptadores LoRA sobre MiniMax Music 3 | 16 sliders de voz y género | MIT | Hugging Face y Space de demostración |
+| ntc-ai/yue2-particle-sliders | Adaptadores LoRA sobre YuE2 | Sliders de partículas sobre YuE2 | No disponible en la información | Hugging Face y Space de demostración |
+| MiniMaxAI/MiniMax-Music3 | Modelo base text-to-music | Sin sliders; control por prompt | No disponible en la información | Hugging Face |
+
+La comparación con alternativas de otros autores no está disponible: la búsqueda web no devolvió resultados relacionados con modelos de generación musical, y la información proporcionada solo permite contrastar con el modelo base y con la línea de sliders de YuE2 del mismo autor.
 
 ## Limitaciones y advertencias
 
-- Los sliders solo funcionan con el modelo base MiniMax Music 3; no son independientes.
-- Algunos sliders solo se adjuntan a una etapa (modelo de lenguaje o transformer), no a ambas; por ejemplo, el slider de género no cambia la voz si se aplica al transformer.
-- El control es direccional pero no absoluto: el resultado puede variar según el prompt, las letras y la semilla.
-- No hay garantía de que los sliders funcionen correctamente en todos los prompts o estilos musicales.
-- La licencia MIT permite uso comercial de los sliders, pero el modelo base MiniMax Music 3 tiene su propia licencia (open-weight) que debe revisarse para uso en producción.
-- Los sliders de la versión v3 y v4 pueden dar resultados ligeramente diferentes; se recomienda usar las versiones más recientes.
+- No es un modelo autónomo: requiere el modelo base MiniMaxAI/MiniMax-Music3 y un entorno compatible de PyTorch y Diffusers, o bien ComfyUI con un text encoder específico.
+- La composición y el fraseo pueden cambiar entre las tomas off y on aunque se mantengan prompt, letra y semilla, según advierte la propia model card.
+- El efecto de cada slider depende del checkpoint seleccionado (pasos 1.000, 2.000, 3.000 o 3.400), por lo que los resultados no son directamente comparables entre controles.
+- En ComfyUI es necesario ajustar model strength a 0 y CLIP strength a 1 para los controles de voz y género; una configuración incorrecta puede anular o distorsionar el efecto.
+- No se documentan sesgos conocidos, tasas de alucinación ni limitaciones de idioma para este conjunto de adaptadores.
+- La licencia MIT del repositorio no exime de verificar la licencia y las condiciones de uso del modelo base MiniMax Music 3, que no se detallan en la información disponible.
+- El repositorio registra 0 descargas en el momento de la consulta, pese a tener 21 likes, lo que sugiere una adopción todavía muy limitada y poca validación externa.
+- No hay métricas objetivas publicadas que permitan estimar la fidelidad del control de estilo en producción.
 
 ## Enlaces
 
-- Repositorio de sliders en Hugging Face: https://huggingface.co/ntc-ai/minimax-music3-concept-sliders
-- Modelo base MiniMax Music 3 en Hugging Face: https://huggingface.co/MiniMaxAI/MiniMax-Music3
-- GitHub del modelo base: https://github.com/MiniMax-AI/MiniMax-Music3
-- Código de entrenamiento de los sliders: https://github.com/ntc-ai/sliders-conceptmod
-- Modelo en ModelScope: https://www.modelscope.cn/models/MiniMax/MiniMax-Music3
+- Repositorio en Hugging Face: https://huggingface.co/ntc-ai/minimax-music3-concept-sliders
+- Space de demostración: https://huggingface.co/spaces/ntc-ai/minimax-music3-particle-sliders
+- Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-Music3
+- Pesos de sliders de YuE2: https://huggingface.co/ntc-ai/yue2-particle-sliders
+- Space de YuE2: https://huggingface.co/spaces/ntc-ai/yue2-particle-sliders
+- Ejemplo de carga nativa: usage.md (referenciado en la model card)
+- Guía de carga en ComfyUI: comfyui/README.md (referenciada en la model card)

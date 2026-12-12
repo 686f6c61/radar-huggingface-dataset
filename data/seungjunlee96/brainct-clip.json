@@ -5,7 +5,7 @@
   "author": "seungjunlee96",
   "url": "https://huggingface.co/seungjunlee96/BrainCT-CLIP",
   "created_at": "2026-12-11T03:21:41.000Z",
-  "updated_at": "2026-12-11T03:22:23.000Z",
+  "updated_at": "2026-12-11T05:16:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "zero-shot-image-classification",
@@ -14,7 +14,6 @@
     "en"
   ],
   "tags": [
-    "brainct-clip",
     "safetensors",
     "brainct_clip",
     "medical",
@@ -35,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 44,
   "trending_score": 0,
   "parameters": 214817542,
   "parameters_human": "214.8M",

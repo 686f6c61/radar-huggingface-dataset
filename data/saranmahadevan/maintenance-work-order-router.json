@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "saranmahadevan/maintenance-work-order-router",
+  "slug": "saranmahadevan-maintenance-work-order-router",
+  "author": "saranmahadevan",
+  "url": "https://huggingface.co/saranmahadevan/maintenance-work-order-router",
+  "created_at": "2026-12-12T13:39:10.000Z",
+  "updated_at": "2026-12-12T13:39:15.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "sklearn",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "sklearn",
+    "joblib",
+    "maintenance",
+    "work-orders",
+    "text-classification",
+    "en",
+    "dataset:karthe05/maintenance-work-order-triage-data",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2883323,
+  "storage_human": "3 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Say Hello to Microsoft Teams - YouTube",
+      "url": "https://www.youtube.com/watch?v=5AUOnizqALQ",
+      "snippet": "Oct 8, 2019 · This intro to Microsoft Teams will cover the basics of how to use Teams and how it can work for you. Throughout the …Read more"
+    }
+  ]
+}

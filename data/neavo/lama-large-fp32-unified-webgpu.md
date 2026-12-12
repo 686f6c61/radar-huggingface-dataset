@@ -2,89 +2,85 @@
 
 ## Resumen
 
-LaMa Large FP32 Unified WebGPU es una reexportación a ONNX del modelo de inpainting para manga y anime `dreMaz/AnimeMangaInpainting`, publicada por el usuario neavo. No se trata de un modelo de lenguaje ni de un transformer generativo de texto: es una red convolucional de image inpainting (relleno de regiones enmascaradas de una imagen) derivada de la familia LaMa (Large Mask Inpainting), orientada específicamente a ilustración japonesa y páginas de cómic. El autor no ha reentrenado ni cuantizado los pesos originales; su aportación es una optimización de exportación centrada en el cálculo de Fourier y en operaciones de formas repetidas, con el objetivo de acelerar la carga y la inferencia en CPU.
+LaMa-large-fp32-unified-webgpu es una reexportación a ONNX del modelo de reparación de imágenes (inpainting) AnimeMangaInpainting, orientada específicamente al relleno de regiones en viñetas de manga y cómics. Lo publica el usuario neavo en Hugging Face y deriva de los pesos originales de dreMaz/AnimeMangaInpainting, a su vez basado en la arquitectura LaMa (Large Mask Inpainting) de resolución completa. No se ha reentrenado ni cuantizado: el autor ha reescrito el grafo de cómputo para optimizar las operaciones de Fourier y las manipulaciones de formas repetidas, priorizando la velocidad de carga e inferencia en CPU.
 
-El resultado es un único fichero ONNX de 204,5 MB en FP32 que expone solo dos entradas (`image` y `mask`) y una salida (`inpainted`), y que puede ejecutarse tanto con el execution provider de CPU como con WebGPU mediante `onnxruntime` (recomendado `onnxruntime-node 1.31.1`). Esto lo hace relevante para herramientas de traducción y limpieza de cómics que necesitan eliminar texto de bocadillos y reconstruir el fondo dibujado en el navegador o en escritorio sin depender de PyTorch.
+El resultado es un único fichero ONNX de 204,5 MB (aproximadamente 0,2 GB de repositorio) que unifica la ejecución en CPU y en WebGPU con solo dos entradas, `image` y `mask`, y una salida, `inpainted`. Esto lo hace directamente utilizable desde JavaScript con `onnxruntime-node` o en el navegador mediante WebGPU, sin necesidad de conversiones adicionales ni de dependencias de PyTorch.
 
-Su interés práctico es acotado pero claro: empaqueta un modelo de inpainting especializado en manga en un formato portable, con soporte de tamaños dinámicos verificados entre 64 y 1024 píxeles, y con una validación numérica frente a la implementación original en PyTorch (error máximo de canal de aproximadamente 0,0342/255 en 30 escenarios). No hay información sobre arquitectura interna detallada, datos de entrenamiento ni benchmarks publicados en la documentación disponible.
+Su relevancia actual radica en que cubre un nicho muy concreto del ecosistema de herramientas de traducción y limpieza de manga (tipo BallonsTranslator): eliminar texto de los bocadillos antes de reinsertar la traducción. La licencia MIT y la ausencia de cuantización (FP32 íntegro) facilitan su integración en pipelines de producción con requisitos de fidelidad numérica.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red convolucional de image inpainting (familia LaMa), reexportada a ONNX; detalles internos no disponibles |
-| Parametros totales | no disponible |
+| Arquitectura | LaMa (Large Mask Inpainting), red convolucional con operaciones en el dominio de la frecuencia (FFC) |
+| Parametros totales | no disponible (fichero ONNX de 204,5 MB en FP32) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo de visión, no de texto) |
-| Tipos de cuantizacion | FP32 únicamente (el autor indica explícitamente que no está cuantizado) |
-| Idiomas soportados | no aplica (modelo de imagen); orientado a manga/anime |
+| Tipos de cuantizacion | ninguno; exportación FP32 sin cuantizar |
+| Idiomas soportados | no aplica (modelo de imagen) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`lama-large-fp32-unified-webgpu.onnx`, 204,5 MB) |
+| Formato de pesos | ONNX (`lama-large-fp32-unified-webgpu.onnx`, FP32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una reexportación de los pesos originales de `dreMaz/AnimeMangaInpainting`, un modelo de inpainting de la familia LaMa adaptado a ilustración de manga y anime. La arquitectura LaMa se caracteriza por el uso de convoluciones con máscaras de gran tamaño y de transformadas de Fourier para capturar contexto global en la reconstrucción de regiones faltantes. El autor de esta ficha de exportación no aporta detalles sobre el número de parámetros, la composición del dataset de entrenamiento ni si hubo fases de ajuste fino adicionales sobre el modelo base.
+El modelo subyacente es LaMa, una red de inpainting de resolución completa que combina convoluciones tradicionales con bloques de convolución en el dominio de Fourier (Fast Fourier Convolutions), lo que le permite propagar información de contexto a larga distancia dentro de la imagen y reconstruir máscaras grandes de forma coherente. La exportación a ONNX conserva la topología original, pero el autor ha optimizado las operaciones de Fourier y las manipulaciones de formas repetidas para mejorar la velocidad de carga e inferencia en CPU.
 
-La innovación de esta versión concreta es de ingeniería de exportación, no de modelado: se han optimizado los cálculos de Fourier y las operaciones con formas repetidas para mejorar la velocidad de carga e inferencia en CPU, manteniendo el cálculo principal en FP32. Se ha verificado el comportamiento con tamaños dinámicos desde 64 hasta 1024 píxeles, incluyendo rectángulos horizontales y verticales, y se ha comparado la salida frente a la implementación PyTorch original en 30 escenarios sobre CPU y WebGPU, con una desviación máxima de canal de aproximadamente 0,0342/255. El autor advierte que no se garantiza una coincidencia bit a bit en hardware distinto. La implementación de referencia para la exportación proviene de BallonsTranslator.
+No se ha realizado reentrenamiento ni ajuste fino: los pesos provienen íntegramente de dreMaz/AnimeMangaInpainting, cuyo entrenamiento original se orientó a ilustración de anime y manga. La exportación se validó contra la implementación de referencia en PyTorch (procedente de BallonsTranslator) en 30 escenarios sobre CPU y WebGPU, con un error máximo por canal de aproximadamente 0,0342/255, es decir, una discrepancia numérica prácticamente despreciable. El autor advierte que no se garantiza una coincidencia bit a bit en hardware distinto.
 
 ## Capacidades
 
-- Inpainting de imágenes: reconstruye la región indicada por una máscara binaria a partir del contexto visible de la imagen.
-- Entrada y salida en float32 con rango 0–1; entrada `image` de forma `[1,3,H,W]` y máscara `mask` de forma `[1,1,H,W]` donde el valor 1 indica la zona a reparar.
-- Salida `inpainted` de forma `[1,3,H,W]`; el pipeline recomendado recorta al tamaño original y compone solo los píxeles enmascarados, preservando el resto de la imagen.
-- Soporte de tamaños dinámicos: el autor ha verificado dimensiones entre 64 y 1024 píxeles, incluyendo rectángulos horizontales y verticales. Las dimensiones deben rellenarse a múltiplos de 64 antes de la inferencia.
-- Ejecución unificada en CPU y WebGPU con un único fichero ONNX; en modo WebGPU se mantiene un fallback a CPU para cálculos auxiliares de coeficientes y formas.
-- Especialización en manga y anime: el modelo base está orientado a este dominio, lo que favorece la reconstrucción de tramas, líneas y fondos característicos de la ilustración japonesa.
-- No dispone de tool calling, razonamiento multi-paso, capacidades multilingües, visión general, audio ni modo de pensamiento; es exclusivamente un modelo de inpainting.
+- Inpainting de imágenes RGB con máscara binaria: rellena las regiones marcadas con 1 en la máscara y conserva intactos los píxeles fuera de ella.
+- Soporte de tamaños dinámicos: se ha verificado el funcionamiento con dimensiones entre 64 y 1024 píxeles, incluidas formas rectangulares horizontales y verticales.
+- Entrada y salida en un único grafo ONNX con dos entradas (`image`, `mask`) y una salida (`inpainted`), sin estados internos ni pasos múltiples.
+- Ejecución unificada en CPU y WebGPU desde el mismo fichero, con retorno automático a CPU para cálculos auxiliares de coeficientes y formas en modo WebGPU.
+- Especialización en ilustración de manga y anime, lo que incluye líneas de trama, sombreados y texturas de semitonos.
+- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es estrictamente un modelo de visión para una tarea única.
 
 ## Casos de uso
 
-- Limpieza de bocadillos en traducción de cómics: se detecta el texto del globo, se genera una máscara y el modelo reconstruye el fondo dibujado debajo, permitiendo superponer la traducción sin restos del texto original. Es el caso de uso principal del modelo base y para el que fue entrenado.
-- Integración en pipelines de BallonsTranslator: al ser una exportación derivada de la implementación de referencia de ese proyecto, encaja de forma natural en su flujo de trabajo de traducción automática de manga, sustituyendo la inferencia PyTorch por ONNX.
-- Edición de ilustración en el navegador: gracias al soporte de WebGPU con `onnxruntime-web`, se puede ofrecer una herramienta de borrado y relleno de regiones en una aplicación web sin backend, con el modelo de 204,5 MB cargado en el cliente.
-- Herramientas de escritorio multiplataforma: con `onnxruntime-node 1.31.1` y execution provider de CPU, se puede desplegar en aplicaciones Electron o Node.js sin dependencias de CUDA ni de PyTorch, reduciendo el tamaño del instalador y la complejidad del entorno.
-- Restauración de páginas escaneadas: eliminación de sellos, marcas de agua o artefactos de escaneo sobre ilustraciones en blanco y negro o en color, aprovechando la reconstrucción de tramas y líneas del dominio manga.
-- Preprocesado para OCR y traducción: limpiar regiones de texto antes de pasarlas por un OCR o un modelo de traducción, mejorando la calidad de la detección posterior en páginas con fondos complejos.
-- Prototipado e investigación en inpainting de dominio específico: servir como referencia FP32 exportada y validada numéricamente frente a PyTorch para comparar implementaciones o como base para experimentos de cuantización posteriores.
+- Limpieza de bocadillos en traducción de manga: se detecta el texto del globo, se genera una máscara y el modelo rellena la región con el fondo coherente (trama, degradados o líneas) antes de reinsertar la traducción. Su especialización en manga lo hace más adecuado que modelos genéricos de inpainting para este dominio.
+- Restauración de páginas escaneadas: eliminación de sellos de agua, anotaciones o manchas sobre ilustraciones, aprovechando que solo se modifican los píxeles dentro de la máscara y el resto de la página queda intacto.
+- Herramientas de edición en navegador: al ejecutarse con WebGPU y `onnxruntime-node`/`onnxruntime-web`, puede integrarse en un editor web de cómics que permita al usuario pintar una máscara y ver el resultado sin enviar la imagen a un servidor.
+- Preprocesado en pipelines de OCR y traducción automática: eliminar el texto original de las viñetas antes de aplicar OCR o de componer el texto traducido, reduciendo la contaminación visual en el resultado final.
+- Limpieza de fondos en ilustraciones para impresión o merchandising: relleno de zonas no deseadas (logotipos, marcas de censura) manteniendo la textura de trama característica del medio.
+- Integración en scripts de procesamiento por lotes (Node.js): gracias a la API de `onnxruntime-node`, se puede automatizar el inpainting de cientos de páginas en un servidor sin GPU, ya que la ejecución en CPU está soportada de forma nativa.
+- Prototipado e investigación en restauración de imágenes: al ser un ONNX FP32 sin cuantizar con error verificado frente a PyTorch, sirve como referencia reproducible para comparar implementaciones de LaMa en distintos runtimes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de validación numérica aportado por el autor es la comparación frente a la implementación PyTorch original: error máximo de canal de aproximadamente 0,0342/255 en 30 escenarios sobre CPU y WebGPU. No se proporcionan cifras de latencia, throughput ni métricas de calidad de inpainting (PSNR, SSIM, FID).
+No se han publicado resultados de benchmarks en la información disponible. La única métrica aportada es la validación numérica frente a la implementación de referencia en PyTorch: error máximo por canal de aproximadamente 0,0342/255 en 30 escenarios sobre CPU y WebGPU. No se ofrecen cifras de latencia, throughput ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el fichero ONNX pesa 204,5 MB en FP32, por lo que la huella de pesos en memoria es de ese orden, más las activaciones intermedias que dependen de la resolución de entrada (hasta 1024 píxeles verificados).
-- GPU recomendadas: no se especifican modelos concretos. El soporte WebGPU permite su uso en GPUs integradas y dedicadas compatibles con dicho API a través del navegador o de `onnxruntime-node`.
-- GPU de consumo: al ser un modelo de 204,5 MB en FP32, es previsible que quepa en cualquier GPU de consumo moderna con soporte WebGPU, aunque el autor no publica requisitos mínimos ni cifras de consumo de memoria.
-- Opciones de despliegue: `onnxruntime-node 1.31.1` (CPU y WebGPU), `onnxruntime-web` para navegador, y cualquier runtime compatible con ONNX que soporte los execution providers correspondientes. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles. El autor indica que la exportación prioriza la mejora de la velocidad de carga e inferencia en CPU, pero no aporta medidas.
+- VRAM estimada para inferencia: no disponible de forma explícita; el fichero ONNX ocupa 204,5 MB en FP32, por lo que el peso de los parámetros es de ese orden y el consumo adicional depende de la resolución de entrada (hasta 1024 píxeles verificados).
+- GPU recomendadas: no se especifican. Al ejecutarse vía WebGPU, es compatible con las GPU que expongan dicho backend en el navegador o en Node.js; para CPU no se requiere GPU.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con varios cientos de MB de memoria libre, dado el tamaño del modelo, aunque el fabricante no publica requisitos mínimos.
+- Opciones de despliegue: `onnxruntime-node` (versión recomendada 1.31.1) y `onnxruntime-web` con WebGPU; también puede ejecutarse con otros runtimes compatibles con ONNX.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Formato | Licencia | Contexto de uso | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| neavo/lama-large-fp32-unified-webgpu | Inpainting CNN (LaMa) para manga | ONNX FP32 | MIT | CPU y WebGPU | Hugging Face |
-| dreMaz/AnimeMangaInpainting | Inpainting CNN (LaMa) para manga, pesos originales | PyTorch | MIT (según model card original) | GPU con PyTorch | Hugging Face |
-| LaMa (Saar et al.) | Inpainting CNN generalista | PyTorch | Apache 2.0 (según publicación original) | GPU con PyTorch | Repositorio original |
+| neavo/lama-large-fp32-unified-webgpu | no disponible (ONNX FP32, 204,5 MB) | no aplica | Inpainting de manga/anime | MIT | Hugging Face, ONNX |
+| dreMaz/AnimeMangaInpainting | no disponible | no aplica | Inpainting de manga/anime | MIT (según model card original) | Hugging Face, PyTorch |
+| LaMa (modelo original de referencia) | no disponible | no aplica | Inpainting general | no disponible en la información | no disponible |
 
-No se dispone de datos de benchmarks ni de parámetros para establecer una comparación cuantitativa de rendimiento entre estas alternativas en la información proporcionada. La diferencia principal entre la primera y la segunda es el formato (ONNX frente a PyTorch) y la optimización de exportación; la tercera es un modelo generalista del que deriva la familia.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en manga y anime: su rendimiento en fotografías reales u otros dominios no está documentado y previsiblemente será inferior al de modelos de inpainting generalistas.
-- No se garantiza coincidencia bit a bit con la implementación PyTorch en hardware distinto al usado en la validación; el error máximo medido es de aproximadamente 0,0342/255, pero puede variar.
-- Requiere rellenar las dimensiones a múltiplos de 64 y recortar después; un uso incorrecto del pipeline puede producir artefactos en los bordes.
-- Solo FP32: no se ofrece versión cuantizada, lo que limita la reducción de memoria y el aumento de velocidad que aportarían FP16 o INT8.
-- No hay información publicada sobre sesgos, tasas de alucinación visual ni comportamiento en casos límite (máscaras muy grandes, imágenes con poco contexto visible).
-- La licencia MIT del modelo base se cita en la model card original, pero conviene verificar los términos del modelo `dreMaz/AnimeMangaInpainting` y de la implementación de referencia de BallonsTranslator antes de un uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en noviembre de 2026; no hay evidencia de uso en producción ni de mantenimiento continuado.
-- El autor solo proporciona el fichero ONNX y las instrucciones de uso; no se incluyen scripts de preprocesado, detección de texto ni integración completa.
+- Modelo especializado en ilustración de manga y anime; su comportamiento en fotografías reales o imágenes médicas no está validado y probablemente sea inferior al de modelos de inpainting de propósito general.
+- No se garantiza una coincidencia bit a bit con la implementación en PyTorch en hardware distinto al usado en la validación; el error máximo observado fue de aproximadamente 0,0342/255, pero puede variar.
+- Requiere que las dimensiones se rellenen a múltiplos de 64 y recortar después la salida al tamaño original; un uso incorrecto de esta lógica produce desalineaciones.
+- Solo modifica los píxeles dentro de la máscara; si la máscara está mal definida, el resultado conservará artefactos del texto o elemento original.
+- No soporta texto, audio ni tool calling: cualquier caso de uso fuera del inpainting de imágenes queda fuera de su alcance.
+- Licencia MIT, que permite uso comercial, pero el autor remite a la model card original para los términos de los pesos base; conviene verificar la cadena de licencias antes de un despliegue comercial.
+- Riesgo de alucinación visual: en regiones grandes o con patrones complejos puede generar texturas plausibles pero incorrectas respecto al original.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria amplia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/neavo/lama-large-fp32-unified-webgpu
 - Modelo base: https://huggingface.co/dreMaz/AnimeMangaInpainting
 - Implementación de referencia (BallonsTranslator): https://github.com/dmMaze/BallonsTranslator
-- ONNX Runtime: https://onnxruntime.ai/
-- Paper original de LaMa: no disponible en la información proporcionada
-- Demo o blog del autor: no disponible en la información proporcionada

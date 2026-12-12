@@ -34,11 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Voxscribe - Offline Voice Input | F-Droid - Free and Open Source ...",
-      "url": "https://f-droid.org/packages/org.y20k.voxscribe/",
-      "snippet": "ggml-tiny-q5_1.bin (~32 MB), for older or weak devices Use a multilingual model only. The .en (English-only) variants break both language modes. Open Voxscribe, tap \"Model file\", and pick the file you downloaded."
-    }
-  ]
+  "sources": []
 }

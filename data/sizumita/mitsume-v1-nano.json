@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "sizumita/mitsume-v1-nano",
+  "slug": "sizumita-mitsume-v1-nano",
+  "author": "sizumita",
+  "url": "https://huggingface.co/sizumita/mitsume-v1-nano",
+  "created_at": "2026-12-12T06:50:56.000Z",
+  "updated_at": "2026-12-12T15:12:05.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "safetensors",
+    "japanese-ime",
+    "kana-kanji-conversion",
+    "mitsume",
+    "ja",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9951299,
+  "parameters_human": "10.0M",
+  "storage_bytes": 198032679,
+  "storage_human": "198 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

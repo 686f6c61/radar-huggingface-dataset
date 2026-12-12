@@ -2,93 +2,89 @@
 
 ## Resumen
 
-code-any-shape-4b-GGUF es la distribucion en formato GGUF del modelo Code-Any-Shape-4B, un modelo multimodal vision-lenguaje de 4.326.350.848 parametros (4,54B segun la model card) desarrollado por investigadores de Johns Hopkins University, UIUC, Lambda y Stanford, y publicado en Hugging Face por el usuario prithivMLmods. El modelo parte de Qwen/Qwen3.5-4B y se ha ajustado de extremo a extremo para una tarea muy concreta: reconstruir programas 3D parametricos y editables (programas GeoFunc en Python) a partir de una unica imagen de un objeto.
+Code-Any-Shape-4B es un modelo multimodal vision-lenguaje de 4.326 millones de parámetros (4,33B) desarrollado por investigadores de Johns Hopkins University, UIUC, Lambda y Stanford, con ajuste fino end-to-end a partir de Qwen/Qwen3.5-4B. Su tarea es reconstruir programas 3D paramétricos editables a partir de una única imagen de un objeto, generando código Python GeoFunc con constantes dimensionales nombradas que reconstruyen la malla en Blender 5.0.1. Esta versión GGUF, publicada por prithivMLmods, incorpora Multi-Token Prediction (MTP) para decodificación especulativa integrada en los propios pesos.
 
-El caso de uso central es la generacion de codigo 3D a partir de vision: recibe un renderizado en escala de grises de 518x518 de un objeto sin texturas sobre fondo negro y produce un programa Python con constantes dimensionales con nombre que reconstruye la malla en Blender 5.0.1. Se entreno con supervised fine-tuning sobre los 617K tripletes imagen-3D-programa verificados en ejecucion del dataset CAS-600K (19.8K categorias de objetos), seguido de aprendizaje por refuerzo GSPO con recompensas geometricas ejecutadas en Blender.
+El modelo se entrenó mediante supervisión fina sobre 617K tripletas imagen-3D-programa verificadas por ejecución del dataset CAS-600K, que cubre 19.8K categorías de objetos, seguidas de aprendizaje por refuerzo GSPO con recompensas geométricas ancladas en la ejecución real dentro de Blender. En el benchmark CAS-Bench (2.000 formas) recupera el 80,7% de las formas con distancia Chamfer inferior a 0,02, superando a modelos frontera de un solo paso que escriben Python de Blender (47,5%) y equiparando a agentes multi-turno de render-and-compare con un coste de inferencia unas 200 veces menor.
 
-La relevancia actual reside en su eficiencia: en el benchmark CAS-Bench (2.000 formas) recupera el 80,7% de las formas con distancia Chamfer inferior a 0,02, superando a modelos frontera de un solo paso que escriben Python para Blender (47,5%) y equiparando a agentes multi-turno de render-and-compare con un coste de inferencia unas 200 veces menor. Esta version GGUF anade decodificacion especulativa integrada mediante Multi-Token Prediction (MTP).
+La relevancia actual reside en que ofrece síntesis de programas 3D ejecutables en un único paso feedforward, con licencia Apache 2.0, pesos BF16 y un conjunto amplio de cuantizaciones GGUF (de IQ3_XXS a BF16) que permiten ejecución local en GPU de consumo. Incluye el runtime `geofunc` y la CLI `cas`, y funciona con Transformers y vLLM con el modo thinking desactivado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal vision-lenguaje (base Qwen/Qwen3.5-4B), con cabeceras MTP para decodificacion especulativa |
-| Parametros totales | 4.326.350.848 |
+| Arquitectura | Transformer multimodal vision-lenguaje (base Qwen3.5-4B) con cabezas MTP para decodificacion especulativa |
+| Parametros totales | 4.326.350.848 (4,33B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (variantes concretas no disponibles) |
+| Tipos de cuantizacion | BF16, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, IQ4_NL, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_0 (y superiores en el repo) |
 | Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (repo de 48,4 GB); el modelo base se distribuye en BF16 |
+| Licencia | Apache 2.0 (con licencias heredadas de la fuente en partes de CAS-600K) |
+| Formato de pesos | GGUF (repo de cuantizaciones); pesos originales BF16 en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer multimodal de tipo vision-lenguaje construido sobre Qwen/Qwen3.5-4B, ajustado de extremo a extremo para mapear una imagen a un programa 3D parametrico. La entrada es un renderizado en grises de 518x518 de un objeto sin texturas sobre fondo negro; la salida es un programa GeoFunc en Python con constantes dimensionales con nombre que reconstruye la malla en Blender 5.0.1. El entrenamiento consta de dos fases: primero supervised fine-tuning sobre los 617K tripletes imagen-3D-programa verificados en ejecucion del dataset CAS-600K (19.8K categorias de objetos), y despues aprendizaje por refuerzo Group Sequence Policy Optimization (GSPO) con recompensas geometricas fundamentadas en la ejecucion real dentro de Blender.
+El modelo parte de Qwen3.5-4B, un transformer multimodal vision-lenguaje, y se ajusta de extremo a extremo para la tarea image-to-3D. La entrada es un renderizado en escala de grises de 518×518 de un objeto sin texturas sobre fondo negro; la salida es un programa Python GeoFunc con constantes dimensionales nombradas que reconstruye la malla en Blender 5.0.1. El entrenamiento consta de dos fases: supervisión fina sobre 617K tripletas imagen-3D-programa verificadas por ejecución del dataset CAS-600K (19.8K categorías de objetos), seguida de aprendizaje por refuerzo Group Sequence Policy Optimization (GSPO) con recompensas geométricas ancladas en la ejecución real en Blender.
 
-La innovacion tecnica destacable en esta distribucion GGUF es la integracion de Multi-Token Prediction (MTP) directamente en los pesos: el archivo incluye cabeceras de salida adicionales que predicen varios tokens futuros en una sola pasada, lo que permite decodificacion especulativa sin necesidad de un modelo borrador separado. La model card indica que debe ejecutarse con el modo de razonamiento desactivado (enable_thinking=False).
+La innovación técnica destacable es la integración de Multi-Token Prediction (MTP) en los pesos GGUF: a diferencia de la decodificación especulativa clásica, que requiere un modelo draft separado, las cabezas MTP predicen varios tokens futuros en un único forward pass, acelerando la inferencia local. El modelo debe ejecutarse con el modo thinking desactivado (`enable_thinking=False`).
 
 ## Capacidades
 
-- Generacion de codigo 3D: produce programas GeoFunc en Python que reconstruyen mallas 3D editables y parametricas en Blender 5.0.1.
-- Vision a codigo en un solo paso: convierte una imagen de objeto (renderizado en grises 518x518) en codigo ejecutable sin iteracion multi-turno.
-- Constantes dimensionales con nombre: el codigo generado incluye parametros nombrados que permiten editar dimensiones del objeto.
-- Decodificacion especulativa integrada mediante MTP, orientada a acelerar la inferencia local.
-- Compatibilidad con Transformers, vLLM y text-generation-inference.
-- Capacidades conversacionales basicas segun los tags del repositorio.
-- No se documentan en la informacion disponible capacidades de tool calling, agentes multi-paso, audio ni otros idiomas distintos del ingles.
+- Generación de código Python GeoFunc a partir de una imagen de objeto, con constantes dimensionales nombradas.
+- Reconstrucción de mallas 3D paramétricas editables ejecutables en Blender 5.0.1.
+- Modelado procedural y síntesis de programas (program synthesis) con verificación por ejecución.
+- Procesamiento vision-lenguaje (image-text-to-text) sobre renderizados de 518×518 en escala de grises.
+- Decodificación especulativa integrada mediante MTP para acelerar la inferencia local.
+- Inferencia local en GPU de 16 GB mediante Transformers, vLLM y llama.cpp/llama-cli.
+- Capacidades multilingües: solo inglés (en).
 
 ## Casos de uso
 
-- Reconstruccion 3D desde fotografia de producto: a partir de un renderizado del objeto, el modelo genera el programa parametrico que reconstruye la malla en Blender, util para catalogos de e-commerce que necesitan modelos 3D editables.
-- Prototipado rapido en diseno industrial: el programa GeoFunc con constantes dimensionales nombradas permite ajustar medidas del objeto editando valores, sin remodelar desde cero.
-- Generacion de assets para videojuegos y simulacion: conversion de bocetos o renders de objetos en mallas parametricas que se pueden integrar en pipelines de Blender.
-- Automatizacion de pipelines CAD: sustituto de agentes multi-turno de render-and-compare con un coste de inferencia unas 200 veces menor, segun la model card.
-- Docencia y formacion en modelado 3D: el codigo generado sirve como ejemplo editable de modelado parametrico en Blender.
-- Investigacion en vision-lenguaje aplicada a 3D: base para experimentos de generacion de programas ejecutables a partir de imagenes, con pesos Apache 2.0 y runtime geofunc disponible.
-- Despliegue en hardware de gama media: la version GGUF con MTP permite ejecucion local acelerada en una GPU de 16 GB.
+- Reconstrucción de assets 3D para pipelines de videojuegos: a partir de un render de referencia, el modelo genera un programa GeoFunc editable que reconstruye la malla en Blender, integrable en un pipeline de producción de assets.
+- Generación de CAD paramétrico: el código GeoFunc con constantes dimensionales nombradas permite modificar dimensiones del objeto sin rehacer el modelado, útil en prototipado de piezas.
+- Automatización de modelado procedural en Blender: la CLI `cas` y el runtime `geofunc` permiten lanzar la reconstrucción por lotes sobre catálogos de imágenes de objetos.
+- Herramienta de autoría para artistas 3D: el modelo convierte una foto o render en un script editable, reduciendo el trabajo manual de modelado inicial.
+- Investigación en síntesis de programas y visión-lenguaje: el modelo y el dataset CAS-600K sirven como referencia para tareas image-to-3D con verificación por ejecución.
+- Despliegue local en estaciones de trabajo con GPU de 16 GB: las cuantizaciones IQ4_XS o Q4_K_M (2,6-2,8 GB) permiten ejecutar el modelo en hardware de consumo para prototipado rápido.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Metrica | Code-Any-Shape-4B | Modelos frontera de un solo paso (Python Blender) | Agentes multi-turno render-and-compare |
+| Benchmark | Metrica | Code-Any-Shape-4B | Modelos frontera de un solo paso escribiendo Python de Blender | Agentes multi-turno render-and-compare |
 |---|---|---|---|---|
-| CAS-Bench (2.000 formas) | % de formas con Chamfer < 0,02 | 80,7% | 47,5% | Equiparable (segun model card) |
-| Coste de inferencia | Relativo a agentes multi-turno | ~200x menor | no disponible | Referencia |
+| CAS-Bench (2.000 formas) | % de formas recuperadas con distancia Chamfer < 0,02 | 80,7% | 47,5% | equiparable (a ~200x menor coste de inferencia) |
 
-No se han publicado en la informacion disponible resultados de benchmarks generales (MMLU, HumanEval, GSM8K) para este modelo.
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de proposito general.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la model card indica ejecucion en una GPU NVIDIA de 16 GB; el repo GGUF ocupa 48,4 GB, por lo que las cuantizaciones de menor precision reduciran el requisito.
-- GPU recomendadas: NVIDIA con 16 GB o mas (la model card menciona 16 GB como minimo); no se detallan modelos concretos como A100, H100 o RTX 4090.
-- Cabe en GPU de consumo: si, en tarjetas con 16 GB de VRAM segun la model card.
-- Opciones de despliegue: Transformers, vLLM y text-generation-inference; el formato GGUF permite ademas runtimes compatibles con GGUF (llama.cpp, Ollama) aunque no se mencionan explicitamente en la model card.
-- Latencia y throughput: no disponibles; la model card solo indica aceleracion mediante decodificacion especulativa MTP y un coste de inferencia ~200x menor que agentes multi-turno.
-- Configuracion requerida: ejecutar con enable_thinking=False.
+- VRAM estimada para inferencia: BF16 requiere aproximadamente 8,67 GB de pesos; las cuantizaciones IQ4_XS (2,62 GB) y Q4_K_M (2,82 GB) reducen el requisito a unos 3-4 GB de VRAM.
+- GPU recomendadas: el modelo corre en una GPU NVIDIA de 16 GB según la model card; adecuado para RTX 4060 Ti 16 GB, RTX 4070 Ti Super, RTX 4080, RTX 4090, A100 y H100.
+- Cabe en GPU de consumo: sí, con cuantizaciones de 4 bits (IQ4_XS, Q4_K_M) en GPUs de 8 GB o más.
+- Opciones de despliegue: Transformers, vLLM, llama.cpp, llama-cli y la CLI `cas` con el runtime `geofunc`.
+- Latencia y throughput: no disponible; la model card indica aceleración por MTP frente a decodificación especulativa con modelo draft separado, sin cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento CAS-Bench | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| code-any-shape-4b-GGUF | 4,33B | no disponible | 80,7% (Chamfer < 0,02) | Apache 2.0 | GGUF en Hugging Face |
-| Modelos frontera de un solo paso (generacion de Python Blender) | no disponible | no disponible | 47,5% | no disponible | no disponible |
-| Agentes multi-turno render-and-compare | no disponible | no disponible | equiparable a 80,7% | no disponible | no disponible |
+| Code-Any-Shape-4B | 4,33B | no disponible | Image-to-3D / síntesis de programas GeoFunc | Apache 2.0 | GGUF y BF16 en Hugging Face |
+| Modelos frontera de un solo paso escribiendo Python de Blender | no disponible | no disponible | Generación de código Blender desde imagen | no disponible | no disponible |
+| Agentes multi-turno render-and-compare | no disponible | no disponible | Reconstrucción 3D iterativa | no disponible | no disponible |
 
-No se dispone en la informacion proporcionada de otros modelos comparables con especificaciones detalladas (parametros, contexto o licencia).
+No se dispone de datos de parámetros, contexto ni licencia de los modelos comparables en la información proporcionada; la comparación se limita a la métrica CAS-Bench recogida en la model card.
 
 ## Limitaciones y advertencias
 
-- Entrada restringida: disenado para renderizados en grises de 518x518 de objetos sin texturas sobre fondo negro; otros formatos o imagenes con fondo pueden degradar el rendimiento.
-- Dominio limitado: especializado en reconstruccion 3D y generacion de programas GeoFunc; no es un modelo de proposito general.
-- Solo ingles: el unico idioma declarado es en.
-- Riesgo de alucinacion: como modelo generativo de codigo, puede producir programas GeoFunc que no compilen o reconstruyan geometrias incorrectas; la verificacion en ejecucion (Blender) es recomendable.
-- Licencia: los pesos son Apache 2.0, pero la model card advierte de licencias heredadas de la fuente en partes del dataset CAS-600K, lo que puede afectar a usos derivados.
-- Modo de razonamiento: debe desactivarse (enable_thinking=False); su activacion no esta documentada para esta tarea.
-- Longitud de contexto y variantes de cuantizacion no documentadas, lo que complica planificar despliegues con entradas largas.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: ecosistema de validacion muy limitado.
+- Entrada restringida a renderizados en escala de grises de 518×518 de objetos sin texturas sobre fondo negro; no se ha validado con imágenes naturales o con textura.
+- Solo soporta inglés (en) según los metadatos del modelo.
+- Requiere ejecución con el modo thinking desactivado (`enable_thinking=False`); su uso con thinking activo puede degradar los resultados.
+- Dependencia del runtime `geofunc` y de Blender 5.0.1 para ejecutar y verificar los programas generados.
+- Riesgo de alucinación y de programas GeoFunc no ejecutables o geométricamente incorrectos; la verificación por ejecución en Blender es recomendable en producción.
+- Licencia Apache 2.0 con licencias heredadas de la fuente en partes del dataset CAS-600K; conviene revisar las condiciones de uso comercial de esos componentes.
+- El repo GGUF ocupa 62,5 GB por la multiplicidad de cuantizaciones; el despliegue debe seleccionar el archivo adecuado.
+- No se han publicado datos de sesgos, contexto máximo ni rendimiento en tareas de propósito general.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/prithivMLmods/code-any-shape-4b-GGUF
+- Modelo GGUF en Hugging Face: https://huggingface.co/prithivMLmods/code-any-shape-4b-GGUF
 - Modelo base: https://huggingface.co/Dyfcalid/code-any-shape-4b
-- Modelo origen de la arquitectura: https://huggingface.co/Qwen/Qwen3.5-4B (referenciado en la model card)
-- No se han encontrado en la informacion disponible enlaces a papers, blogs, repositorios de codigo ni demos adicionales.
+- Dataset CAS-600K: https://huggingface.co/datasets/Dyfcalid/CAS-600K

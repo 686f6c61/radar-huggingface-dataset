@@ -49,16 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Cosmos3-Edge Design — TensorRT Edge-LLM",
-      "url": "https://nvidia.github.io/TensorRT-Edge-LLM/developer_guide/models/cosmos3.html",
-      "snippet": "The only model-specific pieces on the export side are the Nemotron-H squared-ReLU MLP (Cosmos3ReasonerCausalLM) and the mapping from the checkpoint’s native flat schema to the shared decoder names."
-    },
-    {
-      "title": "cosmos3-edge-mlx/README.md at main · internet-projects ... - GitHub",
-      "url": "https://github.com/internet-projects/cosmos3-edge-mlx/blob/main/README.md",
-      "snippet": "cosmos3-edge-mlx: Cosmos3-Edge reasoner on Apple Silicon An MLX port of the reasoner in nvidia/Cosmos3-Edge (revision 344d602). It takes text, images and video and answers in text, with optional thinking. The published builds quantize the language model (8-bit or 6-bit, affine, group 64) and keep the SigLIP2 vision tower and projector in bf16."
-    }
-  ]
+  "sources": []
 }

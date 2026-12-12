@@ -5,7 +5,7 @@
   "author": "the-mitre-corporation",
   "url": "https://huggingface.co/the-mitre-corporation/BUSTA-BB-Nemotron-3-Nano-LoRA",
   "created_at": "2026-12-08T19:22:17.000Z",
-  "updated_at": "2026-12-08T19:22:33.000Z",
+  "updated_at": "2026-12-11T23:02:10.000Z",
   "license": "nvidia-open-model-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 15,
+  "downloads_30d": 22,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

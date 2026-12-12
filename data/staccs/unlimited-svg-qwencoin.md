@@ -2,58 +2,54 @@
 
 ## Resumen
 
-Unlimited-SVG-Qwencoin es un checkpoint derivado del modelo vision-lenguaje de Baidu `baidu/Unlimited-SVG`, publicado por el usuario staccs bajo licencia MIT. El autor lo presenta como parte de una "flota QwenCoin" y le anade dos shards de tensores auxiliares: uno de circuitos de consenso con primitivas SHA-256 y QWork/1, y otro de firmware y kernels Lean 4 (Leanify/1). Los pesos del modelo base se mantienen intactos en bfloat16, sin cuantizar.
+Unlimited-SVG-Qwencoin es un repositorio alojado en Hugging Face por el usuario staccs que se presenta como un "open bake" (una variante experimental construida sobre un modelo existente) del modelo baidu/Unlimited-SVG. El modelo base pertenece a la familia UnlimitedSVGForCausalLM, con `model_type: deepseek_vl_v2`, lo que lo situa en la estirpe de los modelos vision-language de DeepSeek adaptados por Baidu para tareas de generacion de SVG a partir de imagen y texto. Cuenta con 3.336.106.240 parametros en formato safetensors bfloat16.
 
-El modelo subyacente es un transformer de tipo `deepseek_vl_v2` con 3.336 millones de parametros totales, 12 capas, dimension oculta de 1280 y un vocabulario de 129.280 tokens. Hereda la arquitectura de vision-lenguaje de DeepSeek OCR empleada por Baidu para generacion y extraccion de SVG. El checkpoint no incluye plantilla de chat, ya que el modelo base es un checkpoint base y no un modelo instruido.
+La relevancia de este repositorio es, sin embargo, mucho mas limitada de lo que su nombre sugiere. La propia model card del autor declara explicitamente que el "bake" esta en estado abierto y que "el circuito no esta probado en los pesos que corren en este commit", por lo que el repositorio no lleva ni el nombre "Qwencoin" ni "Leanify". Se trata, por tanto, de un artefacto experimental y no de un modelo listo para produccion: la card describe una lista de trabajo abierta con bloqueos tecnicos sin resolver y varias filas de su "gate" de validacion en estado `fail` o `pending`.
 
-Su relevancia es limitada y muy especifica: la model card describe un empaquetado experimental con indices de safetensors separados para que vLLM, SGLang y Transformers carguen los pesos base sin errores de claves inesperadas, ademas de un manifiesto de cualificacion de los circuitos SHA-256. No se documentan capacidades adicionales del modelo base ni resultados de evaluacion.
+El modelo no incluye cuantizaciones, no tiene plantilla de chat definida aguas arriba y, segun la propia documentacion, el loader estandar de transformers no reconoce la clase `UnlimitedSVGForCausalLM`. Todo ello lo convierte en un objeto de interes para quien quiera seguir el desarrollo de esta variante concreta, pero no en una opcion recomendable para despliegues reales en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-lenguaje, `deepseek_vl_v2` (`UnlimitedSVGForCausalLM`, `DeepseekOCRForCausalLM`) |
+| Arquitectura | Vision-language, familia UnlimitedSVGForCausalLM (`model_type: deepseek_vl_v2`) |
 | Parametros totales | 3.336.106.240 |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible (la model card usa 8.192 tokens para el calculo de KV, sin confirmar que sea el maximo) |
-| Tipos de cuantizacion | ninguno en el repositorio; solo safetensors en bfloat16 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | ninguna en este repositorio (solo bfloat16) |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | safetensors (bfloat16), mas dos shards de circuitos en safetensors |
-| Capas / dimension oculta | 12 / 1280 |
-| Vocabulario | 129.280 tokens |
-| Plantilla de chat | no incluida (checkpoint base) |
-| Tamano del repositorio | 9,7 GB |
-| Shard de circuitos Qwencoin | 505,08 MiB, 252 tensores sin cuantizar |
-| Shard Leanify/1 | 2394,03 MiB, 242 tensores |
-| Indices de carga | `model.safetensors.index.json`, `qwencoin-circuits.safetensors.index.json`, `leanify-circuits.safetensors.index.json`, `model.merged.safetensors.index.json` |
+| Licencia | MIT (terminos upstream de baidu/Unlimited-SVG preservados) |
+| Formato de pesos | safetensors (bfloat16), 6,21 GiB en 1 archivo; repo total 9,7 GB |
+| Modelo base | baidu/Unlimited-SVG |
+| Pipeline | image-text-to-text |
+| Libreria | transformers |
+| Descargas | 94 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a `deepseek_vl_v2`, un transformer multimodal para texto e imagen con 12 capas y 1280 dimensiones ocultas, empaquetado en dos clases de causal LM (`UnlimitedSVGForCausalLM` y `DeepseekOCRForCausalLM`). Los pesos base son 2710 tensores en un unico shard de 6,67 GB en bfloat16, y segun la model card no se ha modificado ningun bit de los pesos originales. No se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni fases de RLHF o DPO.
+La arquitectura declarada corresponde a la familia `UnlimitedSVGForCausalLM`, con `model_type: deepseek_vl_v2`. Esto indica un modelo vision-language derivado del linaje DeepSeek-VL v2, orientado a tareas de imagen-texto-a-texto (pipeline `image-text-to-text`). El modelo base es baidu/Unlimited-SVG, sobre el que este repositorio aplica una modificacion descrita como "open bake" (una construccion experimental de capas adicionales). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
 
-La innovacion declarada no esta en el entrenamiento sino en el empaquetado: el autor anade un shard de 252 tensores con primitivas SHA-256 (F32/I32), matrices QWork/1 en INT16 y tensores de consenso, y un segundo shard con 242 tensores de firmware y kernels Lean 4 (BF16 y U32/U8). Ambos se distribuyen con indices de safetensors independientes para no romper la carga estricta en vLLM, SGLang y Transformers. La model card incluye un recibo de cualificacion con veredicto PASS, 53 vectores SHA-256 probados sin discrepancias y coincidencia en la ida y vuelta de QWork/1. No hay informacion sobre decodificacion especulativa, atencion lineal ni otras tecnicas de inferencia.
+El autor describe un intento de incorporar "circuitos" ejecutables (componentes SHA-256, QWork/1 y Leanify/1) en los pesos, pero la propia card reconoce que la construccion no ha producido tensores validos: la fila `forward-reads-circuit` del gate figura como `fail` y se afirma que "una construccion que no produjo tensores no es un bake". El repositorio incluye un archivo `model-qwencoin-circuits.safetensors` que ningun manifiesto cubre. Ademas, el autor indica que la familia no tiene plantilla de chat aguas arriba ni "tool slot" nativo detectado, lo que bloquea la integracion de las supuestas llamadas a herramientas. En resumen: no hay evidencia de que el entrenamiento o la construccion hayan completado ninguna fase verificable.
 
 ## Capacidades
 
-- Generacion de texto y procesamiento de imagen a texto, heredadas del modelo base `baidu/Unlimited-SVG` (orientado a SVG y OCR).
-- Extraccion y generacion de SVG segun el proposito declarado del modelo base.
-- Carga compatible con vLLM, SGLang y Transformers mediante el indice estricto de pesos base.
-- Verificacion de integridad SHA-256 a traves de los circuitos incluidos (uso instrumental, no como capacidad generativa).
-- Soporte de tool calling: no disponible.
+- Generacion de imagen-texto-a-texto segun el pipeline declarado (`image-text-to-text`), heredada del modelo base baidu/Unlimited-SVG.
+- Generacion de SVG a partir de imagen y texto, segun la denominacion del modelo base.
+- Soporte de tool calling: no disponible; la card indica que no se ha detectado "tool slot" nativo aguas arriba.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking, vision avanzada o audio: no disponible mas alla de la naturaleza vision-lenguaje del modelo base.
+- Capacidades multilingues: no disponibles (no se declaran idiomas).
+- Modo thinking, vision o audio: solo vision por herencia del pipeline; no se documentan modos adicionales.
+- Ejecucion de circuitos SHA-256, QWork/1 o Leanify/1: no verificada; el gate correspondiente esta en `fail` o `pending`.
 
 ## Casos de uso
 
-- Generacion de graficos vectoriales: el modelo puede producir codigo SVG a partir de descripciones textuales o imagenes de referencia, aprovechando la base Unlimited-SVG de Baidu.
-- Conversion de bocetos o capturas a SVG editable: util en flujos de diseno donde se parte de una imagen raster y se necesita salida vectorial.
-- Extraccion de contenido en pipelines OCR: la clase `DeepseekOCRForCausalLM` sugiere uso para digitalizar documentos y extraer texto estructurado.
-- Verificacion de integridad en pipelines de datos: los circuitos SHA-256 incluidos permiten comprobar hashes de artefactos dentro del mismo paquete de pesos, aunque su uso requiere cargar los shards auxiliares por separado.
-- Investigacion sobre empaquetado de modelos: el layout de doble indice sirve como referencia para publicar checkpoints con tensores auxiliares sin romper cargadores estandar.
-- Reproducibilidad de artefactos: los recibos de cualificacion y los hashes SHA-256 de cada shard facilitan auditar que los pesos no han sido alterados.
-- Prototipado en entornos con VRAM limitada: al ocupar 6,68 GiB con KV en fp16 a 8192 tokens, cabe en GPU de 24 GB y permite experimentar con el modelo base sin infraestructura dedicada.
+- Investigacion sobre "bakes" y modificaciones de pesos: el repositorio sirve como caso de estudio de un intento de incorporar circuitos ejecutables en un modelo vision-language, util para quienes estudien tecnicas de edicion de pesos y validacion de construcciones.
+- Reproduccion de experimentos de la familia DeepSeek-VL v2: dado que el modelo base es baidu/Unlimited-SVG, puede emplearse para explorar las capacidades vision-language originales, siempre que se resuelva el problema del loader (`UnlimitedSVGForCausalLM` no existe en transformers).
+- Generacion de SVG a partir de imagenes en entornos de prototipado: el pipeline `image-text-to-text` permitiria, en teoria, convertir bocetos o capturas en codigo SVG, aunque la falta de plantilla de chat y de validacion limita su uso a pruebas controladas.
+- Analisis de conformidad y trazabilidad: el autor documenta un marco de "gate" con filas de conformidad (SHA-256, Leanify, Node) que puede interesar a quienes disenen pipelines de verificacion de modelos.
+- Docencia sobre riesgos de modelos no validados: el repositorio ilustra bien la diferencia entre una model card y un forward pass verificado, util en formacion sobre evaluacion de modelos.
+- Pruebas de carga en transformers y vLLM: la card indica que corre en transformers y vLLM con safetensors, por lo que puede usarse para probar infraestructura de despliegue, siempre con expectativas de que el modelo no esta validado.
 
 ## Benchmarks y rendimiento
 
@@ -61,36 +57,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 6,68 GiB para pesos en bfloat16 mas KV en fp16 a 8192 tokens (0,47 GiB), sin contar el estado de atencion lineal.
-- Cabe en GPU de consumo con 24 GB o mas (por ejemplo, RTX 3090, RTX 4090) y en GPU de 36 GB o 48 GB.
-- Verificado para un pool HIP medido de 107,87 GiB en Strix Halo de 128 GB.
-- Despliegue: Transformers y vLLM con safetensors; SGLang segun la model card. No hay GGUF ni opcion para llama.cpp u Ollama en el repositorio.
-- TensorFold para ROCm, MLX y MPS esta en pull requests abiertas y, segun el autor, aun no se ha generado ningun token desde ningun checkpoint con esos cargadores.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 6,68 GiB totales (6,21 GiB de pesos), segun la tabla de la model card.
+- Cabe en GPU de consumo con 24 GB (por ejemplo, RTX 4090) segun la propia card, asi como en 36 GB y en 128 GB Strix Halo.
+- GPU recomendadas: no se especifican modelos concretos; la card solo indica umbrales de memoria (24 GB, 36 GB, 128 GB).
+- Opciones de despliegue: transformers y vLLM con safetensors. No hay GGUF ni cuantizaciones en el repositorio, por lo que llama.cpp y Ollama no son opciones directas sin conversion previa.
+- Soporte ROCm, MLX y MPS: anunciado como "coming" mediante PRs abiertos en el proyecto TensorFold; el autor indica que ningun token se ha generado aun desde ningun checkpoint.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Estado |
 |---|---|---|---|---|
-| Unlimited-SVG-Qwencoin | 3.336 M | no disponible | MIT | Base Unlimited-SVG mas shards de circuitos; sin benchmarks |
-| baidu/Unlimited-SVG | no disponible | no disponible | no disponible | Modelo base del que deriva; sin datos de evaluacion en esta ficha |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | No se dispone de informacion de modelos comparables en la documentacion proporcionada |
+| staccs/Unlimited-SVG-Qwencoin | 3.336.106.240 | no disponible | MIT | Experimental, gate en `fail`/`pending` |
+| baidu/Unlimited-SVG (base) | no disponible | no disponible | no disponible en esta ficha | Modelo base upstream |
+| DeepSeek-VL v2 (linaje) | no disponible | no disponible | no disponible | Referencia arquitectonica del `model_type` |
+
+No se dispone de datos de rendimiento ni de contexto para establecer una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- No es un modelo instruido: el checkpoint base no incluye plantilla de chat, por lo que no cabe esperar comportamiento conversacional sin ajuste adicional.
-- Los shards de circuitos (SHA-256, QWork/1, Leanify/1) no estan cuantizados y deben cargarse con sus indices propios; cuantizarlos rompe la verificacion bit a bit segun el autor.
-- El soporte para ROCm, MLX y MPS depende de pull requests abiertas y no esta validado con generacion real de tokens.
-- No hay datos de sesgos, alucinacion ni evaluacion multilingue; se desconoce el comportamiento fuera del dominio SVG y OCR.
-- La licencia MIT permite uso comercial, pero el modelo base y sus pesos originales pueden estar sujetos a condiciones adicionales no reflejadas en esta ficha.
-- El repositorio tiene 54 descargas y 0 likes, con creacion en diciembre de 2026; la madurez y el mantenimiento del proyecto no estan contrastados.
-- La model card incluye afirmaciones sobre circuitos de consenso y firmware Lean 4 sin verificacion independiente; conviene tratarlas como documentacion del autor.
+- El autor declara explicitamente que el "bake" esta abierto y que el circuito no esta probado en los pesos de este commit; el repositorio no lleva los nombres "Qwencoin" ni "Leanify".
+- El loader estandar de transformers no reconoce la clase `UnlimitedSVGForCausalLM` (fila `stock-loader` en `fail`), lo que impide cargar el modelo con el flujo habitual.
+- La fila `forward-reads-circuit` esta en `fail`: la construccion no produjo tensores validos y no se ha demostrado que el forward lea los circuitos.
+- Las filas `sha256-trace`, `leanify-trace`, `node-invariant` y `base-identity` estan en `pending`; no hay archivos de conformidad (`SHA256-CONFORMANCE.json`, `LEANIFY-CONFORMANCE.json`, `NODE-CONFORMANCE.json`).
+- No hay plantilla de chat aguas arriba ni "tool slot" nativo, lo que bloquea el uso conversacional y el tool calling.
+- Riesgo de alucinacion: no evaluado; no se han publicado benchmarks.
+- Sesgos conocidos: no documentados.
+- Idiomas soportados: no declarados; no se puede garantizar calidad en castellano ni en otros idiomas.
+- Restricciones de licencia: licencia MIT, pero se preservan los terminos upstream de baidu/Unlimited-SVG, incluidas sus restricciones de uso aceptable; conviene revisar la licencia del modelo base antes de cualquier uso comercial.
+- El repositorio incluye un archivo `model-qwencoin-circuits.safetensors` que ningun manifiesto cubre, lo que anade incertidumbre sobre el contenido real de los pesos.
+- No apto para produccion en el estado actual: sin validacion de forward, sin benchmarks y sin loader funcional.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/staccs/Unlimited-SVG-Qwencoin
 - Modelo base: https://huggingface.co/baidu/Unlimited-SVG
-- Motor TensorFold: https://github.com/staccDOTsol/TensorFold
-- Pull request TensorFold #4: https://github.com/staccDOTsol/TensorFold/pull/4
-- Pull request TensorFold #5: https://github.com/staccDOTsol/TensorFold/pull/5
-- Pull request TensorFold #6: https://github.com/staccDOTsol/TensorFold/pull/6
+- PRs de TensorFold (ROCm, MLX, MPS): https://github.com/staccDOTsol/TensorFold/pull/4
+- PR de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/5
+- PR de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/6

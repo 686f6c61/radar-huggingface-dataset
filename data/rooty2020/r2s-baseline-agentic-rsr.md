@@ -2,100 +2,99 @@
 
 ## Resumen
 
-El modelo `rooty2020/r2s-baseline-agentic-rsr` es un conjunto de políticas VLA (vision-language-action) publicadas como baseline para una comparación real-to-sim-to-real en robótica. Lo desarrolla el usuario `rooty2020` y no es un modelo de lenguaje al uso, sino un paquete de estudiantes (policies) entrenados sobre demostraciones generadas por un profesor sintético construido al estilo del método "Agentic RSR" descrito en arXiv 2610.10479. La relevancia es metodológica: sirve como referencia reproducible para evaluar pipelines de generación automática de datos de entrenamiento robótico.
+r2s-baseline-agentic-rsr es un repositorio de pesos de políticas VLA (vision-language-action) publicado por el usuario rooty2020 en Hugging Face. No se trata de un modelo fundacional nuevo, sino de un conjunto de "estudiantes" (students) entrenados para una comparación real-to-sim-to-real: un profesor generado al estilo del método Agentic RSR (arXiv 2610.10479) produce demostraciones en simulador, y sobre ellas se entrenan dos políticas robóticas, GR00T N1.5 (3B) y pi0.5 (openpi).
 
-Los estudiantes son dos políticas VLA conocidas: GR00T N1.5 (NVIDIA, aproximadamente 3B parámetros según el identificador `nvidia/GR00T-N1.5-3B`) y pi0.5 (openpi). Ambos se entrenan sobre demostraciones renderizadas en un simulador propio ("Sim R0") a partir de un programa Python `solve(view) -> Plan` desarrollado en tres pasadas con un LLM. El repositorio pesa 15,2 GB y contiene pesos en formato safetensors junto con artefactos de evaluación.
+El objetivo es servir de línea base reproducible frente al método propuesto por los autores. Cada tarea incluye el programa Python del profesor, el registro de las tres pasadas LLM, las demostraciones generadas, el coste en dólares de LLM y los resultados de evaluación en un conjunto D de 96 escenas del "mundo pseudo" (el sustituto de la realidad). El repositorio ocupa 53,1 GB y se distribuye con licencia Apache 2.0.
 
-La model card es fundamentalmente un registro experimental: buena parte de las celdas de resultados están pendientes o vacías, y el entrenamiento de pi0.5 figura como "pending" en varias tareas. Por tanto, debe interpretarse como material de investigación en curso, no como un modelo listo para producción.
+Es relevante porque documenta de forma transparente el pipeline completo de destilación sim-to-real para manipulación robótica, incluyendo los fallos (varias tareas con 0 demos generadas o 0/96 en evaluación), lo que lo convierte en material útil para investigar la fiabilidad de los profesores LLM y la transferencia de políticas VLA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA (vision-language-action); estudiantes GR00T N1.5 y pi0.5 |
-| Parametros totales | GR00T N1.5: ~3B (según `nvidia/GR00T-N1.5-3B`); pi0.5: no disponible |
+| Arquitectura | Políticas VLA: GR00T N1.5 (transformer visión-lenguaje-acción) y pi0.5 (openpi) |
+| Parametros totales | GR00T N1.5: 3B; pi0.5: no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors) |
+| Idiomas soportados | no disponible (modelo de robótica, no conversacional) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repositorio de 15,2 GB) |
+| Formato de pesos | safetensors (carpetas `params/` y `model/`) |
 
 ## Arquitectura y entrenamiento
 
-El pipeline descrito en la model card opera por tarea. Se parte de una demostración teleoperada y de la calibración de cámara y escena. Sobre un simulador propio (Sim R0, protocolo 261107, semilla `sim_init` 0 con mundo pseudo y perturbación uniforme) se construye un profesor en forma de programa Python `solve(view) -> Plan`, desarrollado en tres pasadas de LLM: vista privilegiada sobre escena nominal, vista visual (estimación ruidosa) sobre escena nominal y vista visual sobre 8 escenas aleatorizadas (±5 mm y ±3 grados en poses de objetos, con offsets articulares). Cada pasada recibe retroalimentación por escena (resultado del checker y motivo de filtrado de la demo).
+El repositorio contiene dos familias de estudiantes VLA. GR00T N1.5, de NVIDIA, es un modelo de 3B parámetros que combina percepción visual, instrucciones en lenguaje natural y salida de acciones motoras. pi0.5, del proyecto openpi, es una política VLA de manipulación. Ambos se entrenaron durante 30.000 pasos con batch 64 (presupuesto idéntico al del método de referencia: 15k + 3×5k), con learning rate 1e-4 para GR00T y 1e-5 para pi0.5.
 
-Las demostraciones finales se renderizan con las cámaras de la tarea sobre escenas nuevas y solo se conservan los rollouts que pasan el checker y el filtro de demos, hasta un máximo de 320 (probando como mucho 1280 escenas). Los estudiantes se entrenan en una sola ronda con esas demos, 30.000 pasos y batch 64 (presupuesto 15k + 3×5k). GR00T N1.5 usa learning rate 1e-4 y pi0.5 usa 1e-5. La evaluación sigue un protocolo sim2sim con 96 escenas nuevas en el mundo pseudo (nunca vistas por el método) más episodios de validación con inicios medidos en el mundo pseudo y en el mundo del método.
+El pipeline de generación de datos consta de cinco fases por tarea: (1) una demostración teleoperada y la calibración de cámara/escena; (2) un simulador Sim R0 con semilla `sim_init` 0 y perturbación uniforme; (3) un profesor LLM que desarrolla un programa `solve(view) -> Plan` en tres pasadas (vista privilegiada nominal, vista visual nominal y vista visual sobre 8 escenas aleatorizadas con ±5 mm y ±3°); (4) generación de demostraciones sobre escenas nuevas, filtrando por checker y demo filter, hasta 320 demos de un máximo de 1280 escenas; (5) entrenamiento de los estudiantes con una sola ronda. La evaluación usa un protocolo sim2sim con 96 escenas frescas del mundo pseudo.
 
 ## Capacidades
 
-- Ejecución de políticas robóticas de manipulación (pick-and-place, manipulación de toallas, uso de air fryer) en entornos simulados.
-- Control visuomotor a partir de observaciones de cámara y estado de la escena, propio de arquitecturas VLA.
-- Generación automática de datos de entrenamiento mediante un profesor sintético basado en LLM (programa `solve(view) -> Plan`).
-- Evaluación reproducible sim2sim con conjuntos de escenas fijados y métricas de éxito por tarea.
-- Registro de coste de LLM por tarea (entre 4,06 y 7,46 dólares en los casos reportados).
-- Soporte de dos backends de estudiante intercambiables (GR00T N1.5 y pi0.5) bajo el mismo pipeline.
-- No se documentan capacidades de tool calling, agentes multi-paso, multilingüismo ni modalidades de audio.
+- Generación de acciones robóticas de manipulación a partir de observaciones visuales e instrucciones de tarea.
+- Ejecución de tareas de pick-and-place (pnp_straw, pnp_banana), manipulación de toallas (towel), cocina (air_fryer) y chilgyo.
+- Aprendizaje por imitación a partir de demostraciones sintéticas generadas por un profesor LLM.
+- Dos implementaciones alternativas (GR00T N1.5 y pi0.5) para comparación controlada.
+- Registro completo del pipeline: programas del profesor, coste LLM, demos y resultados de evaluación.
+- No soporta tool calling, agentes conversacionales ni capacidades multilingües; es un modelo de robótica.
 
 ## Casos de uso
 
-- Investigación en real-to-sim-to-real: usar el paquete como baseline reproducible para comparar un método propio contra estudiantes entrenados con demos generadas por profesor LLM, fijando las mismas 96 escenas de evaluación.
-- Generación automática de datasets robóticos: replicar el pipeline de tres pasadas del profesor para producir hasta 320 demos filtradas por tarea a partir de una sola demostración teleoperada.
-- Evaluación de políticas VLA: comparar GR00T N1.5 y pi0.5 bajo idéntico presupuesto de entrenamiento (30.000 pasos, batch 64) y mismas demos, aislando el efecto del backbone.
-- Estudio de robustez a perturbaciones: las escenas aleatorizadas (±5 mm, ±3 grados) permiten medir la degradación de la política ante ruido de pose y offsets articulares.
-- Análisis de coste de datos sintéticos: el registro de coste LLM por tarea (4,06-7,46 USD) facilita estimar el coste de escalar el pipeline a nuevas tareas.
-- Docencia y reproducción de métodos: el repositorio incluye `baseline.json` con las tres pasadas, demos, coste y código fuente del programa final, lo que permite auditar paso a paso cómo se generó cada política.
-- Benchmarking de simuladores: la distancia de mundo reportada (0,306; 0,417; 0,404; 0,398 según tarea) sirve para comparar variantes de Sim R0.
+- Investigación en destilación sim-to-real: usar los estudiantes como línea base para comparar un método nuevo frente a GR00T N1.5 y pi0.5 entrenados con el mismo presupuesto de 30k pasos.
+- Reproducción de experimentos de real-to-sim-to-real: el repositorio incluye `baseline.json` con las tres pasadas del profesor y el código fuente del programa final, lo que permite auditar el pipeline.
+- Estudio de la fiabilidad de profesores LLM en robótica: los registros muestran tareas con 0 demos generadas (straw) o 0/96 en evaluación (chilgyo), útiles para analizar modos de fallo.
+- Evaluación de políticas VLA en manipulación de objetos deformables (towel) y rígidos (banana_basket, air_fryer).
+- Benchmarking de transferencia entre mundos: el conjunto D de 96 escenas y los val starts permiten medir la brecha entre el mundo pseudo y el mundo del método.
+- Formación y docencia: material de referencia para cursos sobre VLA y simulación robótica con datos y resultados reales.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card (protocolo sim2sim, conjunto D de 96 escenas):
+Resultados de evaluación sim2sim publicados en la model card (conjunto D de 96 escenas del mundo pseudo):
 
-| Tarea | Estudiante | Entrenamiento | Set D (pseudo) | Val starts (pseudo) | Val starts (mundo del método) |
-|---|---|---|---|---|---|
-| straw | pi05 | pendiente | - | - | - |
-| straw | groot | pendiente | - | - | - |
-| banana_basket | pi05 | - | - | - | - |
-| banana_basket | groot | 30.000 pasos, 1,0 h | 65/96 (67,7 %) | 5/16 (31,2 %) | 10/16 (62,5 %) |
-| towel | pi05 | - | - | - | - |
-| towel | groot | 30.000 pasos, 0,6 h | 21/96 (21,9 %) | - | - |
-| air_fryer | pi05 | 30.000 pasos, 0,1 h | - | - | - |
-| air_fryer | groot | - | - | - | - |
+| Tarea | Estudiante | Demos | Coste LLM ($) | Set D (pseudo) | Val starts (pseudo) | Val starts (mundo método) |
+|---|---|---|---|---|---|---|
+| straw | pi05 | 0 / 2560 escenas | 40,75 | - | - | - |
+| straw | groot | 0 / 2560 escenas | 40,75 | - | - | - |
+| banana_basket | pi05 | 288 / 1280 escenas | 6,37 | - | - | - |
+| banana_basket | groot | 288 / 1280 escenas | 6,37 | 65/96 (67,7%) | 5/16 (31,2%) | 10/16 (62,5%) |
+| chilgyo | pi05 | 320 / 1499 escenas | 32,60 | - | - | - |
+| chilgyo | groot | 320 / 1499 escenas | 32,60 | 0/96 (0,0%) | - | - |
+| towel | pi05 | 320 / 491 escenas | 4,06 | - | - | - |
+| towel | groot | 320 / 491 escenas | 4,06 | 21/96 (21,9%) | - | - |
+| air_fryer | pi05 | 101 / 1280 escenas | 7,46 | - | - | - |
+| air_fryer | groot | 101 / 1280 escenas | 7,46 | 44/96 (45,8%) | - | - |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ni comparaciones numéricas con otros modelos.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque no aplican a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la model card. Como referencia, GR00T N1.5 figura como modelo de ~3B parámetros; el peso del repositorio completo es de 15,2 GB, lo que incluye pesos de ambos estudiantes y artefactos de evaluación.
-- GPU recomendadas: no especificadas por el autor. Para un backbone de ~3B en precisión completa se requiere al menos una GPU de 24 GB; para cuantizaciones de 8 bits o 4 bits cabría en GPUs de consumo de 12-16 GB, aunque no hay datos publicados que lo confirmen.
-- Despliegue: no se documentan instrucciones para vLLM, llama.cpp, Ollama o TGI. El layout del repositorio (`<task>/<student>/` con `params/`, `assets/`, `model/`, `policy.json`, `baseline.json`, `world_final.json`, `train_time.json` y `eval/`) sugiere carga mediante los frameworks originales de GR00T y openpi.
+- VRAM estimada: GR00T N1.5 (3B) requiere aproximadamente 6-8 GB en fp16 para inferencia, más memoria para el procesamiento visual; pi0.5 no disponible.
+- GPU recomendadas: A100 o H100 para entrenamiento (30k pasos, batch 64); RTX 4090 o superior para inferencia.
+- Cabe en GPU de consumo: GR00T N1.5 sí, en RTX 3090/4090 con cuantización o fp16.
+- Opciones de despliegue: el repositorio no documenta un servidor de inferencia; los pesos están en safetensors y requieren el framework de GR00T N1.5 o openpi para cargarse.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| r2s-baseline-agentic-rsr (GR00T N1.5 student) | ~3B | no disponible | VLA robótica | Apache 2.0 | Hugging Face |
-| r2s-baseline-agentic-rsr (pi0.5 student) | no disponible | no disponible | VLA robótica | Apache 2.0 | Hugging Face |
-| nvidia/GR00T-N1.5-3B | ~3B | no disponible | VLA robótica | no disponible en la información | Hugging Face |
-| openpi (pi0.5) | no disponible | no disponible | VLA robótica | no disponible en la información | openpi |
-
-No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada.
+| r2s-baseline-agentic-rsr (GR00T N1.5) | 3B | no disponible | VLA manipulación | Apache 2.0 | Hugging Face |
+| r2s-baseline-agentic-rsr (pi0.5) | no disponible | no disponible | VLA manipulación | Apache 2.0 | Hugging Face |
+| nvidia/GR00T-N1.5-3B | 3B | no disponible | VLA manipulación | no disponible | Hugging Face |
+| openpi (pi0.5) | no disponible | no disponible | VLA manipulación | no disponible | openpi |
 
 ## Limitaciones y advertencias
 
-- La model card indica explícitamente que se trata de una reimplementación del pipeline dentro de un framework propio, no del código original del método Agentic RSR.
-- Muchos resultados están pendientes o vacíos: el entrenamiento de pi0.5 figura como "pending" en straw y sin datos en banana_basket, towel y air_fryer; GR00T no tiene resultados en straw ni air_fryer.
-- El profesor tuvo éxito limitado en varias tareas (0/1 en straw y air_fryer en las dos primeras pasadas, 1/8 en la tercera pasada de air_fryer), lo que condiciona la calidad y cantidad de demos generadas (101 demos en air_fryer frente a 320 en towel).
-- La evaluación se realiza en simulación (sim2sim) sobre un mundo pseudo; no hay validación en hardware real reportada.
-- El rendimiento en validación es bajo en algunas tareas: towel alcanza 21/96 (21,9 %) en el conjunto D con GR00T.
-- No se documentan sesgos, comportamiento multilingüe ni riesgos de alucinación en el sentido de modelos de lenguaje; las advertencias relevantes son de robustez y generalización en robótica.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de validación en producción y los resultados incompletos desaconsejan su uso fuera de investigación.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin señales de adopción comunitaria.
+- Es una reimplementación del pipeline, no el código original del método Agentic RSR.
+- Varias tareas fallan completamente: straw genera 0 demos y chilgyo obtiene 0/96 en el conjunto D con GR00T.
+- Los resultados de pi0.5 no se reportan en el conjunto D para la mayoría de tareas.
+- El mundo pseudo (Sim R0) no es la realidad; los resultados sim2sim no garantizan transferencia real.
+- El profesor LLM tiene coste variable (de 4,06 a 40,75 USD por tarea) y puede no converger.
+- No hay información sobre sesgos, idiomas ni alucinación porque no es un modelo de lenguaje conversacional.
+- Licencia Apache 2.0 permite uso comercial, pero los pesos derivados de GR00T N1.5 y pi0.5 pueden estar sujetos a las licencias de sus modelos base.
+- Repositorio con 0 descargas y 0 likes: no hay validación comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/rooty2020/r2s-baseline-agentic-rsr
-- Paper del método de referencia: https://arxiv.org/abs/2610.10479
-- Modelo GR00T N1.5: https://huggingface.co/nvidia/GR00T-N1.5-3B
-- openpi (pi0.5): no disponible en la información proporcionada
+- Paper Agentic RSR: https://arxiv.org/abs/2610.10479
+- Modelo base GR00T N1.5: https://huggingface.co/nvidia/GR00T-N1.5-3B
+- Proyecto openpi (pi0.5): no disponible en la información proporcionada

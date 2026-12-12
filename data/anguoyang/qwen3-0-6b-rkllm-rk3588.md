@@ -2,106 +2,105 @@
 
 ## Resumen
 
-Qwen3-0.6B para RK3588 es una conversión del modelo denso Qwen3-0.6B de Alibaba Qwen al formato RKLLM, optimizado para la NPU del SoC Rockchip RK3588. La ha publicado el usuario anguoyang con rkllm-toolkit 1.3.1 y cuantización W8A8, y su principal valor añadido es que incluye una medición de rendimiento hecha en una placa real (no en simulador ni con cifras del fabricante), con el protocolo completo documentado. El modelo base es un transformer denso de 0,6 mil millones de parámetros con ventana de contexto de 32.768 tokens, pensado para razonamiento, código y conversación multilingüe.
+Este repositorio contiene una conversión del modelo Qwen3-0.6B de Alibaba Qwen al formato RKLLM, optimizada para ejecutarse en la NPU del SoC Rockchip RK3588. La conversión la firma el usuario anguoyang, no está afiliada a Qwen ni a Rockchip, y se distribuye con licencia Apache-2.0, la misma del modelo base. El artefacto principal es un único fichero `.rkllm` de 937.450.244 bytes cuantizado en W8A8, generado con rkllm-toolkit 1.3.1.
 
-El interés de esta ficha no está en el modelo en sí, sino en el artefacto de despliegue: un único fichero `.rkllm` de 937.450.244 bytes (~0,94 GB) listo para ejecutarse en la NPU del RK3588 con el runtime rkllm-runtime 1.3.1. Es relevante para quien quiera llevar un LLM pequeño a hardware embebido de bajo consumo (placas tipo Orange Pi 5, Radxa Rock 5, tarjetas industriales con RK3588) sin pasar por el proceso de conversión, y para quien necesite cifras de latencia y throughput honestas en lugar de las tablas oficiales.
+El valor diferencial no es el modelo en sí (Qwen3-0.6B es un transformer denso de 0,6 millardos de parámetros con ventana de contexto de 32.768 tokens y modo de razonamiento), sino la publicación de una medición independiente sobre hardware real: una placa RK3588 (ztl A588) con Ubuntu 22.04.5, kernel 6.1.118, librknnrt 2.3.2, rkllm-runtime 1.3.1 y driver NPU 0.9.8, con 3 núcleos NPU activos.
 
-La licencia es Apache-2.0, heredada del modelo base, y el repo tiene un tamaño de 0,9 GB con 29 descargas en el momento de la consulta. La model card advierte explícitamente de que es una conversión comunitaria no afiliada ni a Qwen ni a Rockchip.
+El autor compara explícitamente sus cifras con la tabla oficial de Rockchip y documenta la discrepancia: el prefill medido (281 tok/s, estimación de dos puntos con ±15%) supera el oficial (199,09 tok/s), mientras que el decode medido (15,59 tok/s) es aproximadamente la mitad del oficial (32,91 tok/s). El protocolo se detalla en la model card, lo que convierte al repositorio en una referencia útil para quien despliegue LLM en RK3588.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base Qwen3-0.6B), exportado a formato RKLLM para NPU Rockchip |
-| Parametros totales | 0,6 mil millones (modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen3-0.6B soporta 32.768 tokens) |
-| Tipos de cuantizacion | W8A8 (pesos y activaciones a 8 bits), algoritmo `normal`, `optimization_level=1` |
-| Idiomas soportados | en, zh |
+| Arquitectura | Transformer denso (Qwen3-0.6B), exportado a RKLLM para NPU Rockchip |
+| Parametros totales | 0,6 millardos (modelo base Qwen3-0.6B) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen3-0.6B) |
+| Tipos de cuantizacion | W8A8 (weights 8 bits, activations 8 bits), algoritmo "normal" |
+| Idiomas soportados | ingles (en), chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.rkllm` (937.450.244 bytes); pesos originales del modelo base en safetensors |
+| Formato de pesos | `.rkllm` (formato propietario RKLLM); fichero de 937.450.244 bytes |
+| Tamano del repo | 0,9 GB |
+| Modelo base | Qwen/Qwen3-0.6B |
+| Toolkit de conversion | rkllm-toolkit 1.3.1 (torch 2.6.0+cu126, transformers 5.8.0) |
 | Plataforma objetivo | Rockchip RK3588, 3 nucleos NPU |
-| Toolkit de conversion | rkllm-toolkit 1.3.1 |
 | Runtime requerido | rkllm-runtime 1.3.1, librknnrt 2.3.2, driver NPU 0.9.8 |
-| Dataset de calibracion | 24 pares cortos `{"input", "target"}` en zh+en |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen3-0.6B, un transformer denso de 0,6 mil millones de parámetros desarrollado por Alibaba Qwen. La información proporcionada no detalla la composición del dataset de preentrenamiento, el número de tokens ni si hubo fases de RLHF o DPO; esos datos corresponden a la model card original de Qwen, no a esta conversión.
+El modelo subyacente es Qwen3-0.6B, un transformer denso de la familia Qwen3. No se ha reentrenado ni afinado: el repositorio es una conversión de pesos a formato RKLLM con cuantización post-entrenamiento W8A8. El proceso de conversión se documenta de forma reproducible mediante la API `RKLLM` del toolkit: carga del modelo Hugging Face en `cuda`, llamada a `build` con `do_quantization=True`, `optimization_level=1`, `quantized_dtype="w8a8"`, `quantized_algorithm="normal"`, `target_platform="rk3588"` y `num_npu_core=3`, y exportación con `export_rkllm`.
 
-Lo específico de este repo es el pipeline de conversión: se carga el modelo en Hugging Face con `RKLLM.load_huggingface` sobre una GPU RTX 3090 (usada para la calibración), se cuantiza a W8A8 con `quantized_algorithm="normal"` y `optimization_level=1`, se fija `target_platform="rk3588"` con `num_npu_core=3` y se exporta el binario `.rkllm`. La calibración usó 24 pares cortos chino/inglés en formato JSON de lista de objetos `{"input", "target"}`. El autor documenta que los pesos se obtuvieron de ModelScope porque las descargas desde Hugging Face fallaban de forma repetida con el safetensors de 1,5 GB, y que los pesos son idénticos al repo oficial de Qwen.
-
-Como advertencia técnica relevante, la model card señala que el mismo toolkit no puede exportar el modelo de lenguaje de Qwen2-VL-2B: falla en la optimización de código cerrado con `ERROR: layer running Error: 'mrope_section'!` tanto en w8a8 como en w8a8_g128, y w4a16 se rechaza directamente para export multimodal en rk3588. Qwen3 denso de texto, en cambio, exporta sin problemas.
+El conjunto de calibración fue un JSON de 24 pares `{"input", "target"}` cortos en chino e inglés, formato que exige la API del toolkit para modelos de texto. El autor advierte de que los pesos se obtuvieron de ModelScope porque las descargas desde Hugging Face fallaban de forma intermitente con el safetensors de 1,5 GB. También documenta que el mismo toolkit no puede exportar el modelo de lenguaje de Qwen2-VL-2B (falla con `ERROR: layer running Error: 'mrope_section'!` tanto en w8a8 como en w8a8_g128, y rechaza w4a16 para export multimodal en rk3588), mientras que Qwen3 denso de texto exporta sin problemas. No hay datos sobre el entrenamiento original de Qwen3-0.6B (número de tokens, composición del dataset, RLHF/DPO) en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en inglés y chino.
-- Razonamiento y respuesta a instrucciones heredados del modelo base Qwen3-0.6B.
-- Generación de código y resolución de problemas matemáticos básicos, limitados por el tamaño de 0,6B parámetros.
-- Ejecución local en NPU sin conexión a red ni GPU dedicada.
-- Inferencia por lotes de un solo flujo en la NPU del RK3588 (3 núcleos NPU configurados).
-- No se documenta en la información disponible soporte de tool calling, function calling, agentes, visión ni audio para esta conversión concreta.
+- Generación de texto en inglés y chino, heredadas del modelo base Qwen3-0.6B.
+- Modo de razonamiento del modelo base Qwen3 (etiquetas think), sujeto a que la conversión RKLLM las preserve; la model card no lo verifica explícitamente.
+- Ejecución en la NPU del RK3588 con cuantización W8A8, pensada para inferencia en el propio dispositivo.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso en esta conversión.
+- No se documenta soporte de visión, audio ni otras modalidades.
+- Capacidades multilingües limitadas a inglés y chino según los metadatos del repositorio.
 
 ## Casos de uso
 
-- Asistentes de voz o chat en dispositivos empotrados: el modelo corre íntegramente en la NPU del RK3588 con un consumo bajo, lo que permite integrarlo en altavoces, paneles industriales o electrodomésticos sin depender de la nube.
-- Clasificación y enrutado de texto en el borde: con una latencia de decodificación de ~15,6 tok/s se pueden generar etiquetas o respuestas cortas (menos de 64 tokens) en tiempo aceptable para triaje de tickets o moderación local.
-- Generación de resúmenes breves en inglés y chino: útil para dispositivos que capturan notas o transcripciones y necesitan un resumen local antes de sincronizar, gracias a que el modelo base maneja contextos de decenas de miles de tokens (aunque la ventana efectiva de esta conversión no está documentada).
-- Prototipado de producto con IA generativa en hardware Rockchip: sirve para validar la viabilidad de un LLM local en una placa RK3588 antes de invertir en un modelo mayor o en un acelerador dedicado, usando las cifras de latencia reales de este repo como referencia.
-- Educación y demos de IA en el borde: el fichero `.rkllm` y el `rkllm_api_demo` permiten montar una demo funcional en una placa de bajo coste para talleres o ferias, sin GPU.
-- Automatización industrial con requisitos de privacidad: al no salir los datos del dispositivo, encaja en entornos donde no se permite enviar texto a servicios externos, como mantenimiento predictivo con informes en lenguaje natural o asistentes de operario.
-- Evaluación comparativa de runtimes: las métricas publicadas (prefill 281 tok/s, decode 15,59 tok/s) sirven como baseline para medir el impacto de cambios de versión de librknnrt, del driver NPU o de la carga de la placa.
+- Asistentes locales en placas RK3588: desplegar un chatbot de texto que corra íntegramente en la NPU del SoC sin conexión a la nube, usando el runtime RKLLM y el demo `rkllm_api_demo` del repositorio airockchip/rknn-llm.
+- Dispositivos de borde con requisitos de privacidad: procesar texto sensible en el propio hardware (cajas industriales, quioscos, equipos de campo) donde enviar datos a un servicio externo no es viable.
+- Automatización industrial y domótica: generar resúmenes o respuestas cortas a partir de entradas de sensores o registros, aprovechando el bajo consumo del RK3588 frente a una GPU.
+- Prototipado y evaluación de despliegues edge: usar las cifras medidas (prefill 281 tok/s, decode 15,59 tok/s, carga de modelo 2,35 s) como referencia para dimensionar aplicaciones con latencia interactiva en RK3588.
+- Educación y laboratorios: reproducir la conversión completa con rkllm-toolkit 1.3.1 y comparar los resultados con la tabla oficial de Rockchip para entender las diferencias de rendimiento entre mediciones.
+- Traducción o generación de texto bilingüe chino-inglés en dispositivos empotrados: el modelo base cubre ambos idiomas y el conjunto de calibración de esta conversión también es zh+en.
+- Evaluación comparativa de runtimes: servir como caso de estudio de las diferencias entre prefill y decode en NPU y de cómo afecta la carga del sistema (board load ≈ 1,8–2,1 durante las pruebas).
 
 ## Benchmarks y rendimiento
 
-Mediciones del propio autor en una placa RK3588 (ztl A588) con Ubuntu 22.04.5, kernel 6.1.118, librknnrt 2.3.2, rkllm-runtime 1.3.1, driver NPU 0.9.8 y 3 núcleos NPU. Protocolo: una ejecución de calentamiento descartada, 3 ejecuciones independientes en procesos separados, mediana reportada, con recuento de tokens verificado por ejecución (64/64/64 tokens). La carga de la placa fue de ≈1,8–2,1 durante las pruebas.
+Mediciones publicadas por el autor sobre una placa RK3588 real (ztl A588), comparadas con la tabla oficial de Rockchip:
 
-| Metrica | Esta placa (rk3) | Benchmark oficial de rknn-llm |
+| Metrica | Esta placa (rk3) | Benchmark oficial rknn-llm |
 |---|---|---|
-| Prefill (tok/s, 128 in / 64 out) | 281 (estimación de dos puntos, ±~15%) | 199,09 |
+| Prefill (tok/s, 128 in / 64 out) | 281 (estimacion de dos puntos, ±15%) | 199,09 |
 | Decode (tok/s, 128 in / 64 out) | 15,59 | 32,91 |
 | End-to-end, 64 tokens, sin carga de modelo | 14,23 tok/s | no disponible |
 | End-to-end, 64 tokens, con carga de modelo | 9,35 tok/s | no disponible |
-| Carga del modelo | 2,35 s | no disponible |
+| Carga de modelo | 2,35 s | no disponible |
 
-El autor señala que el prefill es más rápido que el oficial en esta placa y el decode aproximadamente la mitad, medido con el mismo método en las mismas ejecuciones; la causa de la diferencia (sobrecarga de la demo, planificación de CPU o condiciones del test oficial) no está aislada. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
+Protocolo declarado: una ejecución de calentamiento descartada, tres ejecuciones independientes en procesos separados, mediana reportada, recuento de tokens verificado por ejecución (64/64/64 tokens, sonda de 1 token exactamente 1 token), cronometraje wall-clock en la placa y separación prefill/decode por el método de dos puntos (ejecuciones de 64 tokens frente a 1 token, con la inicialización medida aparte mediante ejecuciones solo de salida). Condiciones de la placa: RK3588 (ztl A588), Ubuntu 22.04.5, kernel 6.1.118, librknnrt 2.3.2, rkllm-runtime 1.3.1, driver NPU 0.9.8, 3 núcleos NPU, carga del sistema ≈ 1,8–2,1. El autor señala que la causa de la diferencia con las cifras oficiales (overhead del demo, planificación de CPU o condiciones de prueba oficiales) no está aislada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica GPU; el modelo se ejecuta en la NPU del RK3588. El fichero ocupa ~0,94 GB, por lo que se necesita al menos esa cantidad de memoria del sistema accesible para el runtime.
-- GPU recomendadas: ninguna para inferencia; para la conversión se usó una RTX 3090 (CUDA) en un host x86_64 con rkllm-toolkit 1.3.1, torch 2.6.0+cu126 y transformers 5.8.0.
-- ¿Cabe en GPU de consumo? Irrelevante: el destino es una NPU integrada. Para inferencia en GPU habría que usar el modelo base Qwen3-0.6B en formato safetensors o GGUF, no este `.rkllm`.
-- Placas compatibles: cualquier dispositivo con RK3588 y runtime RKLLM compatible (por ejemplo placas ztl A588, Orange Pi 5, Radxa Rock 5, según el soporte del fabricante).
-- Opciones de despliegue: `rkllm_api_demo` del repo airockchip/rknn-llm (`deploy/src/llm_demo.cpp`) con el `librkllmrt` correspondiente, o cualquier runtime compatible con RKLLM para rk3588.
-- Latencia y throughput: prefill ~281 tok/s, decode ~15,59 tok/s en las condiciones medidas; end-to-end de 64 tokens a 14,23 tok/s sin contar la carga y 9,35 tok/s incluyéndola; carga del modelo en 2,35 s.
+- Hardware objetivo: SoC Rockchip RK3588 con NPU (3 núcleos recomendados), no GPU convencional.
+- Memoria: el fichero `.rkllm` ocupa 937.450.244 bytes (≈ 0,9 GB); se necesita RAM del sistema suficiente para cargarlo y para el runtime, además del espacio de trabajo del runtime NPU.
+- Software: rkllm-runtime 1.3.1, librknnrt 2.3.2, driver NPU 0.9.8 (versiones probadas por el autor); conviene usar la versión de librkllmrt que corresponda a la placa.
+- No es compatible con GPUs de consumo tipo RTX 4090 ni con A100/H100: es un artefacto específico para NPU Rockchip.
+- Opciones de despliegue: `rkllm_api_demo` del repositorio airockchip/rknn-llm (`deploy/src/llm_demo.cpp`) o cualquier runtime compatible con RKLLM para rk3588. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput medidos: prefill 281 tok/s, decode 15,59 tok/s, end-to-end 14,23 tok/s (64 tokens, sin carga) y 9,35 tok/s (con carga), carga de modelo 2,35 s.
+- Conversión: requiere un host x86_64 con GPU (el autor usó una RTX 3090) para la calibración con rkllm-toolkit 1.3.1.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / plataforma | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / plataforma | Licencia | Notas |
 |---|---|---|---|---|---|
-| anguoyang/qwen3-0.6b-rkllm-rk3588 (este) | 0,6B | no disponible | `.rkllm` para NPU RK3588 | Apache-2.0 | Hugging Face, 29 descargas |
-| Qwen/Qwen3-0.6B (base) | 0,6B | 32.768 tokens | safetensors, GPU/CPU | Apache-2.0 | Hugging Face oficial |
-| Otras conversiones RKLLM de Qwen3-0.6B | 0,6B | no disponible | `.rkllm` | Apache-2.0 | citadas en la model card sin enlace |
-| Qwen2-VL-2B en RKLLM | 2B | no disponible | no exportable con este toolkit | Apache-2.0 | falla en la conversión (`'mrope_section'`) |
-
-La comparación de rendimiento con otras conversiones no es posible con los datos disponibles: el único punto de referencia cuantitativo es la tabla oficial de Rockchip (prefill 199,09 / decode 32,91 tok/s), ya incluida arriba.
+| anguoyang/qwen3-0.6b-rkllm-rk3588 | 0,6 B | no disponible | RKLLM W8A8 para RK3588 | Apache-2.0 | Medicion independiente publicada; decode 15,59 tok/s |
+| Qwen/Qwen3-0.6B (base) | 0,6 B | no disponible en la informacion | safetensors (Hugging Face) | Apache-2.0 | Requiere runtime generico (transformers, llama.cpp, etc.), no NPU Rockchip |
+| Otras conversiones RKLLM de Qwen3-0.6B | 0,6 B | no disponible | RKLLM para RK3588 | Apache-2.0 (presumible) | El autor indica que existen; no se aportan cifras comparativas |
+| Benchmark oficial rknn-llm (Qwen3-0.6B) | 0,6 B | no disponible | RKLLM para RK3588 | no disponible | Prefill 199,09 tok/s, decode 32,91 tok/s |
 
 ## Limitaciones y advertencias
 
-- Modelo de 0,6B parámetros: capacidad de razonamiento y conocimiento factual muy limitada en comparación con modelos de 7B o superiores; no es adecuado para tareas que exijan precisión alta sin verificación.
-- Riesgo de alucinación inherente al modelo base, agravado por la cuantización W8A8, que puede introducir degradación adicional en tareas sensibles.
-- Idiomas soportados únicamente inglés y chino según la model card; el rendimiento en castellano no está documentado y probablemente sea deficiente.
-- La ventana de contexto efectiva de esta conversión no está documentada; no se debe asumir que herede los 32.768 tokens del modelo base.
-- El throughput de decodificación medido (~15,6 tok/s) limita la generación de respuestas largas: 500 tokens tardarían del orden de 32 segundos solo en decodificación.
-- La medición de prefill es una estimación de dos puntos con ±~15% de incertidumbre, y la carga de la placa durante las pruebas fue inusualmente baja (≈1,8–2,1), lo que puede favorecer el prefill.
-- Licencia Apache-2.0 permite uso comercial, pero es una conversión comunitaria sin garantías ni soporte; no está afiliada a Qwen ni a Rockchip.
-- Dependencia estricta de versiones de runtime (rkllm-runtime 1.3.1, librknnrt 2.3.2, driver NPU 0.9.8); cambios de versión pueden alterar el rendimiento o la compatibilidad.
-- El toolkit no soporta la exportación de modelos multimodales como Qwen2-VL-2B en esta plataforma, lo que limita la evolución hacia variantes con visión.
-- La model card incluye un enlace a un servicio externo de evaluación; no es un recurso técnico del modelo y conviene tratarlo con cautela.
+- El decode medido es aproximadamente la mitad del oficial de Rockchip (15,59 frente a 32,91 tok/s); la causa no está aislada y conviene validar el rendimiento en la placa concreta antes de comprometer cifras en producción.
+- La medición de prefill es una estimación de dos puntos con ±15% de incertidumbre, no una medición directa.
+- Las condiciones de la placa (carga ≈ 1,8–2,1) pueden haber favorecido el prefill; los resultados no son necesariamente extrapolables a un sistema cargado.
+- Solo se soportan inglés y chino; no hay evidencia de otras lenguas.
+- No se documenta soporte de tool calling, agentes ni multimodalidad en esta conversión.
+- No se verifican en la model card las capacidades de razonamiento (etiquetas think) del modelo base tras la cuantización W8A8.
+- La cuantización W8A8 puede degradar la calidad respecto al modelo base en tareas sensibles; no se publican evaluaciones de calidad.
+- Es una conversión comunitaria no afiliada a Qwen ni a Rockchip; el soporte y el mantenimiento dependen del autor.
+- El toolkit no puede exportar el modelo de lenguaje de Qwen2-VL-2B en rk3588 (fallo con `mrope_section`), lo que limita la reutilización del flujo para modelos multimodales.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar también las condiciones del modelo base Qwen3-0.6B y del runtime RKLLM de Rockchip.
+- Riesgo de alucinación inherente a un modelo de 0,6 B; no apto para tareas que exijan alta fiabilidad factual sin verificación.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/anguoyang/qwen3-0.6b-rkllm-rk3588
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
-- Toolkit y demo de Rockchip: https://github.com/airockchip/rknn-llm
-- Enlace de evaluación citado en la model card: https://site-ai-gateway.com/solutions/evaluation/
+- Repositorio airockchip/rknn-llm (toolkit y demo): https://github.com/airockchip/rknn-llm
+- Solicitudes de evaluación del autor: https://forwarddeployedge.com/solutions/evaluation/

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "jay2219/adaption_indian_financial_reconciliat",
+  "slug": "jay2219-adaption_indian_financial_reconciliat",
+  "author": "jay2219",
+  "url": "https://huggingface.co/jay2219/adaption_indian_financial_reconciliat",
+  "created_at": "2026-12-12T16:08:45.000Z",
+  "updated_at": "2026-12-12T16:09:11.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "qwen3_5",
+    "lora",
+    "adapter",
+    "adaption",
+    "autoscientist",
+    "en",
+    "base_model:Qwen/Qwen3.5-4B",
+    "base_model:adapter:Qwen/Qwen3.5-4B",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 359765957,
+  "storage_human": "360 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

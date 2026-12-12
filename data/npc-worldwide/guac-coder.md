@@ -2,87 +2,87 @@
 
 ## Resumen
 
-guac-coder es un modelo publicado en Hugging Face por la organizacion npc-worldwide bajo licencia MIT. La model card asociada esta practicamente vacia: unicamente contiene la declaracion de licencia, sin descripcion, sin especificaciones tecnicas, sin datos de entrenamiento ni resultados de evaluacion. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado en la misma fecha (2026-11-07), lo que sugiere una publicacion reciente y sin traccion conocida.
+guac-coder es un adaptador de aprendizaje por refuerzo (GRPO) desarrollado por npc-worldwide orientado a la generacion de codigo Python para investigacion cientifica. No se trata de un modelo base con pesos publicados, sino de un conjunto de herramientas de entrenamiento y evaluacion que ensena a un modelo existente (por ejemplo, Qwen/Qwen2.5-Coder-7B) a escribir codigo que cumpla un conjunto opinado de convenciones de codigo de investigacion, codificadas como 13 reglas de recompensa basadas en reglas que se puntuan en el intervalo [-1, 1].
 
-Por el nombre ("coder") cabe inferir que esta orientado a tareas de generacion y asistencia de codigo, pero no hay informacion publica que confirme arquitectura, tamano de parametros, longitud de contexto ni composicion del dataset de entrenamiento. La organizacion NPC-Worldwide mantiene en GitHub la libreria npcpy, centrada en primitivas para modelos multimodales, agentes de IA y grafos de conocimiento, con soporte para proveedores locales (llama.cpp, LM Studio, Ollama) y en la nube; es plausible que guac-coder se haya disenado para integrarse en ese ecosistema, aunque la model card no lo declara explicitamente.
+El sistema se distribuye como paquete Python instalable (`pip install -e .`) con extras para Apple Silicon (mlx) y CUDA/CPU (torch). Incluye un adaptador de recompensa (GuacRewardAdapter), utilidades de entrenamiento GRPO (guac-train), evaluacion (guac-eval), puntuacion de fragmentos (guac-reward), generacion de trazas desde modelos locales de Ollama (guac-coder trace) y una herramienta de auditoria (guac-audit) para medir el acuerdo entre distintos evaluadores de recompensa.
 
-La relevancia actual del modelo es limitada desde un punto de vista tecnico: al no publicarse especificaciones ni benchmarks, no es posible evaluar su calidad frente a alternativas establecidas. Su interes potencial reside en la licencia MIT, que permite uso comercial sin restricciones adicionales, y en una posible integracion con el stack de agentes de NPC-Worldwide. Cualquier evaluacion seria requiere descargar los pesos y realizar una bateria de pruebas propia.
+Su relevancia actual radica en que aborda un problema poco tratado: alinear modelos de codigo con convenciones estilisticas y de ingenieria especificas de un dominio (codigo cientifico reproducible, con checkpoints, escritura incremental, logging en lugar de print, sin clases innecesarias ni try/except), mediante recompensas verificables y auditables, en lugar de depender unicamente de juicios generativos de LLM. La licencia es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (adaptador GRPO sobre modelos base externos; no se publican pesos de un modelo propio) |
+| Parametros totales | No disponible (depende del modelo base elegido, p. ej. Qwen2.5-Coder-7B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el modelo base puede cuantizarse segun su propio soporte) |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | No disponible (el repositorio contiene codigo Python, no pesos; los pesos resultantes del entrenamiento dependen del modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no especifica si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida con componentes SSM o cualquier otra variante. Tampoco se indica el numero de parametros, el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o instruccion supervisada.
+guac-coder no define una arquitectura de red neuronal propia: es un marco de entrenamiento y evaluacion que aplica GRPO (Group Relative Policy Optimization) sobre un modelo base de codigo (el ejemplo de la model card usa Qwen/Qwen2.5-Coder-7B). La innovacion principal reside en el diseno de la funcion de recompensa: 13 reglas implementadas en `guac_coder/grpo_rewards.py`, cada una devolviendo un escalar en [-1, 1], que se agregan mediante la media no ponderada (`combined_grpo_reward`) para formar la recompensa escalar del entrenamiento.
 
-No hay constancia de innovaciones tecnicas destacables (decodificacion especulativa, atencion lineal, ventanas deslizantes, cuantizacion nativa, etc.) ni de articulos tecnicos, informes de entrenamiento o notas de version asociados al modelo. Toda la informacion arquitectonica y de entrenamiento debe considerarse no disponible hasta que el autor publique documentacion adicional.
+Las 13 reglas cubren preferencias de estilo y estructura: preferir `chroptiks` para graficos, penalizar `seaborn` (con -1.0 descalificante), penalizar rejillas de graficos, titulos de graficos y graficos de barras/circular; preferir `pd.DataFrame.to_csv` sobre `csv.DictWriter`; penalizar comentarios narrativos, `try/except` y clases innecesarias; premiar `logging` sobre `print`; exigir escrituras incrementales, soporte de checkpoint/reanudacion y estructura de funciones con guarda `__main__`. El sistema admite tres evaluadores: `static` (regex + inspeccion AST, por defecto), `decision` (modelo de decision local via Ollama `/v1/systemone`, con 17 preguntas tipadas si/no y probabilidad calibrada) y `llm` (LLM generativo como juez que devuelve JSON). La herramienta `guac-audit` mide el acuerdo entre evaluadores y detecta huecos peligrosos (`static>0, decision<0`) donde la recompensa estatica premia codigo que otro evaluador considera violacion.
 
 ## Capacidades
 
-- Generacion de texto y codigo: el nombre del modelo sugiere orientacion a tareas de programacion, pero no hay documentacion que detalle lenguajes cubiertos ni calidad esperada.
-- Razonamiento y matematicas: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la model card; la organizacion mantiene npcpy, una libreria de agentes, lo que podria indicar compatibilidad, pero no esta confirmado.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Entrenamiento GRPO sobre modelos de codigo con recompensas verificables basadas en reglas.
+- Puntuacion de fragmentos de codigo Python con 13 reglas de recompensa en [-1, 1].
+- Tres modos de evaluacion intercambiables: estatico (regex/AST), modelo de decision local y LLM generativo como juez.
+- Generacion de trazas puntuadas desde modelos locales de Ollama (`guac-coder trace`).
+- Auditoria de cambios en recompensas con informes de acuerdo por regla y deteccion de huecos.
+- Integracion como adaptador de recompensa en Python (`GuacRewardAdapter`) y via CLI.
+- Soporte de entrenamiento en Apple Silicon (mlx) y CUDA/CPU (torch).
+- No se documentan capacidades de vision, audio, tool calling ni agentes en el modelo base; dependen del modelo sobre el que se aplique.
 
 ## Casos de uso
 
-- Asistencia de codigo en editor: si el modelo funciona como coder, podria integrarse via API local en extensiones de VS Code o Neovim para autocompletado y generacion de funciones, aunque la falta de benchmarks impide garantizar calidad.
-- Prototipado de agentes con npcpy: la organizacion mantiene una libreria de agentes con soporte para proveedores locales; guac-coder podria servir como modelo de prueba en pipelines de agentes multi-paso dentro de ese ecosistema.
-- Experimentacion academica: al ser MIT y de descarga libre, es util como banco de pruebas para estudiar comportamiento de modelos sin documentar, comparar contra lineas base conocidas o auditar sesgos.
-- Despliegue en entornos con requisitos de licencia permisiva: la licencia MIT permite incorporar el modelo en productos comerciales sin obligaciones de atribucion mas alla del aviso de copyright, lo que simplifica la integracion legal frente a licencias con restricciones.
-- Fine-tuning interno: si los pesos estan disponibles en formatos estandar, podria servir como base para ajuste fino en dominios verticales (por ejemplo, codigo de un lenguaje interno o APIs propietarias), aunque sin conocer el tamano no se puede estimar el coste de entrenamiento.
-- Evaluacion comparativa propia: util para equipos que quieran medir empiricamente un modelo recien publicado frente a alternativas consolidadas en tareas de codigo, con la cautela de que los resultados no seran reproducibles por terceros hasta que exista documentacion.
+- Estandarizacion de codigo cientifico: aplicar guac-coder para entrenar o puntuar modelos que generen scripts de analisis de datos con escritura incremental y checkpoints, reduciendo la perdida de resultados en ejecuciones largas.
+- Revision automatizada de estilo en repositorios de investigacion: usar `guac-reward` en CI para puntuar pull requests segun las 13 reglas y bloquear violaciones descalificantes como el uso de `seaborn`.
+- Construccion de pipelines de RL para codigo: emplear `guac-train` con GRPO sobre Qwen2.5-Coder-7B para adaptar un modelo a las convenciones del equipo sin necesidad de un dataset de preferencias humano.
+- Auditoria de funciones de recompensa: usar `guac-audit` para comparar evaluadores estaticos y de decision y detectar reglas que premian codigo incorrecto antes de desplegarlas en entrenamiento.
+- Generacion de datos de entrenamiento: `guac-coder trace` produce trazas puntuadas desde modelos Ollama locales, utiles para construir corpus etiquetados de codigo conforme a convenciones.
+- Evaluacion comparativa de modelos de codigo: puntuar la salida de distintos modelos locales con las mismas 13 reglas para seleccionar el que mejor respeta las convenciones del dominio.
+- Investigacion en alineacion: estudiar el efecto de recompensas basadas en reglas frente a jueces generativos en la calidad del codigo producido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas de acuerdo del evaluador sobre un corpus etiquetado: el evaluador `static` obtiene 1.00 frente a las etiquetas y `tev1:0.8b` obtiene 0.80, con casos de violaciones falsas claras. No se aportan resultados de MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no confirmadas para este modelo concreto; el ecosistema de la organizacion (npcpy) soporta llama.cpp, LM Studio, Ollama y proveedores en la nube, por lo que es probable que exista soporte si los pesos se publican en formatos compatibles.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible para un modelo propio; depende del modelo base. Para Qwen2.5-Coder-7B en FP16 se requieren aproximadamente 14-16 GB de VRAM, y en cuantizacion de 4 bits alrededor de 4-5 GB.
+- GPU recomendadas: no especificadas. El entrenamiento GRPO con torch requiere CUDA; con mlx requiere Apple Silicon. Para el modelo base de 7B se recomienda A100, H100 o RTX 4090.
+- Cabe en GPU de consumo: si, con el modelo base cuantizado (por ejemplo, RTX 3090/4090 con 24 GB para FP16 de 7B o GPUs de 8 GB con cuantizacion 4 bits).
+- Opciones de despliegue: Ollama (usado por el evaluador `decision` y por `guac-coder trace`), mlx para Apple Silicon, torch para CUDA/CPU. No se mencionan vLLM, llama.cpp ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable sin conocer el tamano, la arquitectura y el rendimiento del modelo. La siguiente tabla recoge la comparacion con alternativas de codigo de referencia, marcando los campos no disponibles para guac-coder.
+| Aspecto | guac-coder | Qwen2.5-Coder-7B (base) | Adaptadores GRPO genericos |
+|---|---|---|---|
+| Tipo | Marco GRPO + recompensas | Modelo de codigo | Entrenamiento RL |
+| Parametros | Depende del base | 7B | Depende del base |
+| Contexto | No disponible | No disponible en esta ficha | No disponible |
+| Recompensas | 13 reglas auditables | No aplica | Generativas o basadas en tests |
+| Licencia | MIT | No disponible en esta ficha | Variable |
+| Disponibilidad | Codigo en Hugging Face | Pesos publicos | Variable |
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion publica |
-|---|---|---|---|---|
-| guac-coder | no disponible | no disponible | MIT | Practicamente inexistente |
-| Qwen2.5-Coder (variantes 1.5B-32B) | 1.5B a 32B | hasta 128K en variantes grandes | Apache 2.0 (mayoria) | Completa, con benchmarks |
-| DeepSeek-Coder-V2 | MoE, 236B totales / 21B activos | 128K | Licencia propia con restricciones | Completa, con benchmarks |
-| CodeLlama | 7B a 34B | 16K (100K en variantes) | Llama 2 Community License | Completa, con benchmarks |
-
-La comparacion pone de manifiesto que guac-coder carece de la informacion minima necesaria (parametros, contexto, evaluaciones) para competir en igualdad de condiciones con estos modelos en un proceso de seleccion tecnica.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card sustantiva, paper, blog ni benchmarks, lo que impide validar cualquier afirmacion sobre su calidad.
-- Riesgo de alucinacion: desconocido, pero sin datos de alineacion ni evaluaciones no puede descartarse un comportamiento deficiente en este aspecto.
-- Sesgos: no evaluados ni documentados.
-- Limitaciones de contexto e idioma: no disponibles; se desconoce la ventana de contexto y los idiomas cubiertos.
-- Licencia: MIT permite uso comercial, modificacion y redistribucion con el unico requisito de conservar el aviso de copyright; no obstante, conviene verificar que los pesos no incorporen material de terceros con licencias incompatibles, algo que la model card no aclara.
-- Traccion nula: 0 descargas y 0 likes implican ausencia de validacion por parte de la comunidad; no hay issues, discusiones ni casos de exito documentados.
-- Fecha de creacion futura respecto a la mayoria de modelos de referencia: el repositorio data de noviembre de 2026, lo que sugiere que puede tratarse de una publicacion muy reciente o de un artefacto de prueba; conviene confirmar la integridad de los pesos antes de usarlos en produccion.
-- Para produccion: no se recomienda su adopcion sin una evaluacion interna previa que cubra calidad de codigo, latencia, consumo de memoria y robustez frente a prompts adversarios.
+- No se publican pesos de modelo; el repositorio es codigo de entrenamiento y evaluacion, por lo que no puede usarse directamente como modelo de inferencia sin entrenar sobre un base.
+- La recompensa premia la ausencia de violaciones: un fragmento que no hace nada obtiene credito positivo (`x = 1` puntua +0.077), por lo que solo son significativos los rankings dentro de un grupo GRPO, no los valores absolutos.
+- El evaluador estatico puede tener huecos que premian codigo incorrecto; la model card advierte explicitamente del riesgo de pagar al modelo por escribir mal codigo (`static>0, decision<0`).
+- El evaluador de decision local (`tev1:0.8b`) alcanza solo 0.80 de acuerdo con las etiquetas y produce violaciones falsas, por lo que no debe usarse como oraculo.
+- No se documentan sesgos, idiomas soportados ni comportamiento multilingue.
+- Licencia MIT permite uso comercial del codigo, pero las obligaciones del modelo base subyacente deben respetarse por separado.
+- No hay datos de benchmarks, latencia ni throughput que permitan estimar calidad en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/npc-worldwide/guac-coder
-- Organizacion en GitHub: https://github.com/NPC-Worldwide
-- Libreria npcpy: https://github.com/NPC-Worldwide/npcpy
+- Hugging Face: https://huggingface.co/npc-worldwide/guac-coder

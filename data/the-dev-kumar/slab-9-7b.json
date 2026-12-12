@@ -5,7 +5,7 @@
   "author": "the-dev-kumar",
   "url": "https://huggingface.co/the-dev-kumar/slab-9.7b",
   "created_at": "2026-12-11T10:05:09.000Z",
-  "updated_at": "2026-12-11T12:32:16.000Z",
+  "updated_at": "2026-12-12T03:08:25.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "theorionic/slab-9.7b",
+  "renamed_at": "2026-12-12T14:02:02.567Z",
   "benchmarks": [],
   "sources": []
 }

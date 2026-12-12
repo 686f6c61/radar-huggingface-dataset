@@ -2,97 +2,96 @@
 
 ## Resumen
 
-The Heist es un agente de aprendizaje por refuerzo entrenado con PPO (Proximal Policy Optimization) mediante la librería stable-baselines3. Lo desarrolla el Dr. Faraz Janan en el Imperial College London como parte de la práctica final del laboratorio 9 de la asignatura BIOE70077. El agente resuelve una tarea concreta de control secuencial: un ladrón debe recoger una llave, robar un diamante y volver a la casilla de salida en una cuadrícula de 19 x 19 sin ser detectado por guardias que patrullan.
+"The Heist" es un agente de aprendizaje por refuerzo entrenado con PPO (Proximal Policy Optimization) mediante la libreria Stable-Baselines3. Lo desarrolla Faraz Janan, de Imperial College London, como parte de la practica final del laboratorio BIOE70077. El agente resuelve una tarea de navegacion y planificacion en un entorno propio de rejilla de 19 x 19: un ladron debe recoger una llave, robar un diamante y volver a la salida sin ser detectado por guardias que patrullan.
 
-No es un modelo de lenguaje ni un transformer: es una política neuronal pequeña (MLP de 2 x 128 unidades ocultas) entrenada durante 3 millones de pasos de entorno en CPU, sin GPU. Su interés es fundamentalmente docente y de investigación en RL: demuestra un ciclo completo de diseño de entorno, shaping de recompensa, entrenamiento paralelo y evaluación reproducible. El repositorio incluye el entorno (`heist_env.py`), el script de entrenamiento, los registros de entrenamiento y un script de carga y ejecución.
+No es un modelo de lenguaje ni un transformer generativo, sino una politica neuronal (MLP de 2 x 128 unidades) entrenada durante 3 millones de pasos en CPU. Su interes es didactico y de investigacion: documenta de forma transparente el proceso de entrenamiento, los hiperparametros, los registros de la ejecucion y las limitaciones del resultado, algo poco habitual en repositorios de aprendizaje por refuerzo.
 
-El modelo reporta una tasa de éxito del 95 % en una comprobación de 40 intentos con la política final, y del 88 % como tasa reciente durante el entrenamiento. Estas cifras corresponden al mejor de cinco entrenamientos y deben interpretarse con cautela, tal como el propio autor advierte en la model card.
+La relevancia actual es acotada: sirve como ejemplo reproducible de un pipeline completo de RL (entorno, entrenamiento, evaluacion y carga del modelo) y como material docente, no como componente para produccion. El repositorio incluye codigo, registros y el modelo entrenado en formato de Stable-Baselines3.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MLP (MlpPolicy de stable-baselines3), 2 capas de 128 unidades ocultas, entrenada con PPO |
-| Parametros totales | no disponible (pesos en `model/heist_ppo.zip`, 495 KB) |
+| Arquitectura | Red neuronal MLP (2 x 128 unidades ocultas) como politica PPO |
+| Parametros totales | no disponible (el fichero de pesos ocupa 495 KB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; el entorno es una cuadricula de 19 x 19 con maximo de 120 pasos por intento |
-| Tipos de cuantizacion | no disponible (no se documentan cuantizaciones) |
-| Idiomas soportados | no aplica (agente de RL, no procesa lenguaje) |
-| Licencia | Codigo: MIT; pesos del modelo: CC BY 4.0 |
-| Formato de pesos | `.zip` de stable-baselines3 (`model/heist_ppo.zip`) |
+| Longitud de contexto | no aplica (entorno de rejilla de 19 x 19 celdas) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica (no procesa lenguaje) |
+| Licencia | Codigo: MIT; modelo entrenado: CC BY 4.0 |
+| Formato de pesos | `.zip` de Stable-Baselines3 (`model/heist_ppo.zip`) |
 
 ## Arquitectura y entrenamiento
 
-La política es una red neuronal de tipo perceptrón multicapa con dos capas ocultas de 128 unidades, gestionada por la implementación MlpPolicy de stable-baselines3 2.3.2 sobre PyTorch 2.7.1. El algoritmo es PPO con los siguientes hiperparámetros: 16 entornos en paralelo, 256 pasos por entorno, batch de 512, 6 épocas, tasa de aprendizaje 3e-4, gamma 0.99, GAE lambda 0.95 y coeficiente de entropía 0.02. El entrenamiento se realizó en CPU (2 núcleos sobre un nodo AMD EPYC Rome de 128 núcleos, 8 GB de memoria solicitada) con Python 3.11.18 y Gymnasium 0.29.1.
+El agente usa PPO con una politica MlpPolicy de Stable-Baselines3, con dos capas ocultas de 128 unidades. El entorno, `HeistEnv`, es una rejilla propia de 19 x 19 con guardias, llave, diamante y salida. Se entreno con 16 entornos en paralelo, 256 pasos por entorno, tamano de lote 512, 6 epocas por actualizacion, tasa de aprendizaje 0,0003, gamma 0,99 y lambda GAE 0,95. El coeficiente de entropia fue 0,02 y se aplico una recompensa guiada (shaping) con escala 0,5. El 30 % de los intentos de entrenamiento comenzaban en una celda y etapa aleatorias. El presupuesto de recompensas por evento fue: llave +2,0, diamante +10,0, salida +10,0, ser capturado -5,0 y -0,02 por cada movimiento, con un maximo de 120 pasos por intento.
 
-El entorno `HeistEnv` es propio: una cuadrícula de 19 x 19 con guardias, llave, diamante y salida. La recompensa está moldeada (shaping) con una escala de 0.5 y valores por evento: llave 2.0, diamante 10.0, salida 10.0, captura -5.0 y -0.02 por cada movimiento. El 30 % de los intentos de entrenamiento comienzan en una celda y fase aleatorias para favorecer la generalización. Se ejecutaron 3.000.000 de pasos (3.002.368 registrados) en 56.332 intentos, con 42.150 éxitos y 9.592 capturas. El entrenamiento final duró 22 minutos y 45 segundos de walltime en el run mostrado; los otros cuatro runs del lote final tardaron entre 12 y 13 minutos. Antes del lote final hubo unos 35 runs de desarrollo más cortos mientras se corregía el entorno.
+El entrenamiento se ejecuto en CPU (dos nucleos de un nodo AMD EPYC Rome, sin GPU) durante 3 millones de pasos, con 56.332 intentos registrados, 42.150 exitos y 9.592 capturas. La ejecucion mostrada tardo 22 minutos y 45 segundos de tiempo de pared PBS. Se hicieron cinco ejecuciones finales con distintas escalas de shaping y semillas, y se selecciono automaticamente la de mejor tasa de exito final. El software empleado fue Python 3.11.18, PyTorch 2.7.1, Gymnasium 0.29.1 y Stable-Baselines3 2.3.2.
 
 ## Capacidades
 
-- Navegación en cuadrícula: el agente aprende a moverse por un espacio de 19 x 19 evitando guardias con patrones de patrulla.
-- Control secuencial multiobjetivo: debe completar tres subtareas en orden (llave, diamante, salida).
-- Planificación temporal: aprende el timing de las patrullas para cruzar zonas vigiladas.
-- Generalización parcial: al entrenar con un 30 % de intentos iniciados en celdas y fases aleatorias, la política no depende exclusivamente de la posición inicial.
-- Ejecución determinista de política: carga reproducible mediante `load_and_run.py`.
-- No soporta tool calling, function calling, agentes multi-paso basados en lenguaje, capacidades multilingües ni modos de razonamiento tipo thinking. Es un agente de RL puro sobre un entorno específico.
+- Navegacion y planificacion en un entorno de rejilla 19 x 19 con obstaculos y patrullas.
+- Resolucion de una tarea secuencial de multiples etapas: recoger llave, robar diamante y volver a la salida.
+- Evasion de guardias con temporizacion de movimientos.
+- Politica determinista cargable y ejecutable con el script `load_and_run.py`.
+- No soporta tool calling, function calling, agentes multi-paso generales ni capacidades multilingues.
+- No dispone de modo de razonamiento explicito, vision ni audio.
 
 ## Casos de uso
 
-- Docencia en aprendizaje por refuerzo: el repositorio sirve como ejemplo completo y reproducible de un ciclo de RL (entorno, shaping, PPO, evaluación) para asignaturas universitarias, con logs y configuración incluidos.
-- Investigación en reward shaping: la configuración expone la escala de shaping (0.5) y los pesos por evento, lo que permite estudiar el efecto del shaping en la tasa de éxito y en la estabilidad del entrenamiento.
-- Estudio de generalización con inicio aleatorio: la fracción de exploración (0.3) y la inicialización en fase aleatoria permiten analizar cómo varía el rendimiento al cambiar la distribución de estados iniciales.
-- Benchmark de PPO en entornos de cuadrícula: sirve como referencia para comparar hiperparámetros (n_envs, batch, epochs, entropía) en tareas de navegación con obstáculos dinámicos.
-- Reproducción de experimentos: los archivos `experiment_cards.json`, `train_log.csv` y `summary.json` permiten replicar y auditar el entrenamiento en un clúster PBS.
-- Base para extensiones: el entorno `heist_env.py` es un punto de partida para añadir guardias con IA, mapas variables u objetivos adicionales en proyectos de RL.
-- Demostración de despliegue ligero: el modelo pesa 495 KB y se ejecuta en CPU, lo que facilita integrarlo en demos o notebooks sin infraestructura GPU.
+- Docencia de aprendizaje por refuerzo: sirve como ejemplo completo y reproducible de entrenamiento con PPO, con registros e hiperparametros documentados para que el alumnado lo replique.
+- Investigacion en recompensas guiadas: permite estudiar el efecto del shaping (escalas 0,3, 0,5 y 1,0) sobre la tasa de exito y la estabilidad del entrenamiento.
+- Estudio de inicializacion aleatoria: el 30 % de intentos con celda y etapa aleatorias permite analizar la generalizacion de la politica a estados iniciales no vistos.
+- Benchmark de entornos de rejilla: puede usarse como referencia para comparar algoritmos de RL (PPO frente a DQN, A2C, etc.) en un entorno controlado y de bajo coste computacional.
+- Demostracion de entrenamiento en CPU: con 22 minutos y dos nucleos, es adecuado para talleres donde no hay GPU disponible.
+- Prueba de pipelines de evaluacion: el script de carga y las 40 partidas de comprobacion sirven para validar infraestructura de evaluacion de politicas.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Contexto |
-|---|---|---|
-| Tasa de exito (politica final) | 95 % (38 de 40 intentos) | Comprobacion de 40 intentos al construir el repositorio |
-| Tasa de exito reciente (entrenamiento) | 88 % | Cifra indicada en la pelicula del entrenamiento |
-| Exitos / intentos totales | 42.150 / 56.332 | Registro de entrenamiento (3.002.368 pasos) |
-| Capturas totales | 9.592 | Registro de entrenamiento |
-| Ruta final | 46 movimientos | Pelicula del mejor run |
-| Duracion del run mostrado | 22 min 45 s | Walltime PBS en CPU |
+| Metrica | Resultado |
+|---|---|
+| Tasa de exito (comprobacion de 40 intentos, politica final) | 95 % (38 exitos, 2 capturas) |
+| Tasa de exito reciente durante el entrenamiento (segun el video) | 88 % |
+| Exitos / intentos en entrenamiento | 42.150 / 56.332 |
+| Capturas en entrenamiento | 9.592 |
+| Ruta final optima | 46 movimientos |
+| Partida sin argumento (una sola) | exito en 48 movimientos |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que no es un modelo de lenguaje.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) porque el modelo no es un modelo de lenguaje. Los datos anteriores son las unicas metricas disponibles en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; el modelo (495 KB) se ejecuta en CPU.
-- GPU recomendadas: no aplica; el entrenamiento y la inferencia se hicieron en CPU.
-- Cabe en cualquier equipo consumer: cualquier CPU con Python 3.11 y las dependencias de stable-baselines3 es suficiente.
-- Opciones de despliegue: carga directa con stable-baselines3 (`PPO.load`) mediante `load_and_run.py`; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: no disponibles de forma agregada; el run de ejemplo completa un intento en 48 movimientos y la comprobación de 40 intentos se ejecuta con el script incluido.
+- Inferencia en CPU: suficiente; el modelo es una MLP de 495 KB y no requiere GPU.
+- VRAM estimada: no aplica (inferencia en CPU); en GPU seria inferior a 1 GB.
+- GPU recomendadas: no necesarias; cualquier GPU consumer serviria para acelerar la inferencia, pero no aporta ventaja practica.
+- Cabe en cualquier equipo consumer: si, incluidos portatiles modestos.
+- Despliegue: carga mediante Stable-Baselines3 (`load_and_run.py`) con Python 3.11 y las dependencias de `requirements.txt`; no hay soporte de vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles de forma agregada; la comprobacion de 40 intentos se ejecuta en CPU en segundos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entorno | Algoritmo | Licencia | Disponibilidad |
+| Modelo | Tipo | Entorno | Entrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| The Heist (farazjanan/bioe70077-lab9-heist) | Agente RL (MLP) | Cuadricula 19 x 19 propia | PPO | Codigo MIT / pesos CC BY 4.0 | Hugging Face |
-| stable-baselines3 PPO (referencia) | Implementacion de algoritmo | Cualquiera compatible con Gymnasium | PPO | MIT | GitHub / PyPI |
-| CleanRL PPO | Implementacion de algoritmo | Cualquiera compatible con Gymnasium | PPO | MIT | GitHub |
+| The Heist (este modelo) | PPO + MLP | Rejilla 19 x 19 propia | 3 M pasos, CPU | MIT (codigo) / CC BY 4.0 (modelo) | Hugging Face |
+| Politicas PPO de referencia de Stable-Baselines3 | PPO + MLP | CartPole, LunarLander, etc. | Variable | MIT | Documentacion oficial de SB3 |
+| Agentes de RL para entornos de rejilla (p. ej. MiniGrid) | PPO / DQN | Rejillas estandar | Variable | MIT / Apache 2.0 | Repositorios de investigacion |
 
-No se dispone de comparativas publicadas frente a otros agentes entrenados especificamente para este entorno, ya que `HeistEnv` es un entorno propio del curso. La comparacion relevante es con implementaciones de referencia de PPO, no con otros modelos entrenados.
+La comparacion directa con otros modelos no esta disponible en la informacion proporcionada. Los alternativas anteriores son referencias genericas de la misma categoria (RL con Stable-Baselines3), no modelos equivalentes con metricas comparables publicadas.
 
 ## Limitaciones y advertencias
 
-- El run mostrado es el mejor de cinco segun la tasa de éxito final, por lo que sus cifras son optimistas frente a un run tipico.
-- La cifra del 95 % proviene de solo 40 intentos, por lo que es una estimacion aproximada con alta incertidumbre estadistica.
-- Hubo unos 35 runs de desarrollo mas cortos mientras se corregia el entorno; ninguno se muestra, lo que puede ocultar problemas de estabilidad del entrenamiento.
-- El entrenamiento incluyo una recompensa guia (shaping 0.5) y un 30 % de intentos iniciados en celda y fase aleatorias, lo que condiciona el comportamiento aprendido y su comparabilidad.
-- El modelo solo funciona en el entorno `HeistEnv` para el que fue entrenado; no generaliza a otros mapas, tamanos de cuadricula ni reglas distintas sin reentrenamiento.
-- No procesa lenguaje, no tiene capacidades multilingues ni de razonamiento simbolico general.
-- No se ha verificado el modelo exacto de CPU del nodo de entrenamiento.
-- Licencia: el codigo es MIT y los pesos CC BY 4.0; el uso comercial de los pesos requiere atribucion a Dr. Faraz Janan, Imperial College London.
-- Al ser un artefacto docente, no hay garantias de mantenimiento ni soporte.
+- El resultado mostrado corresponde a la mejor de cinco ejecuciones finales, por lo que sus cifras son optimistas respecto a una ejecucion tipica.
+- La cifra del 95 % procede de solo 40 intentos, por lo que es una estimacion aproximada con alta varianza.
+- El 30 % de intentos de entrenamiento partian de estados aleatorios y se uso recompensa guiada; el rendimiento en un entorno sin shaping o con distribucion de estados distinta no esta caracterizado.
+- No es un modelo de lenguaje: no genera texto, no razona en lenguaje natural y no tiene capacidades multilingues.
+- No se han documentado sesgos, pero al ser una politica entrenada en un entorno sintetico, su comportamiento esta limitado a esa rejilla y a las reglas de `HeistEnv`.
+- La licencia del codigo es MIT y la del modelo CC BY 4.0, que permite uso comercial con atribucion a Faraz Janan, Imperial College London; conviene revisar los terminos exactos en los ficheros de licencia del repositorio.
+- El modelo exacto de CPU del nodo de entrenamiento no pudo verificarse.
+- No hay garantias de robustez ante cambios en el entorno (tamano de rejilla, numero de guardias, reglas de recompensa).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/farazjanan/bioe70077-lab9-heist
-- Repositorio del curso (referenciado en la model card como origen de `experiment_cards.json`): no disponible como URL directa en la informacion proporcionada
-- stable-baselines3: https://github.com/DLR-RM/stable-baselines3
+- Modelo en Hugging Face: https://huggingface.co/farazjanan/bioe70077-lab9-heist
+- Repositorio del curso BIOE70077 (referenciado en la model card, sin URL directa disponible): no disponible
+- Stable-Baselines3: https://github.com/DLR-RM/stable-baselines3
 - Gymnasium: https://github.com/Farama-Foundation/Gymnasium
-- PyTorch: https://pytorch.org
+- Imperial College London: https://www.imperial.ac.uk

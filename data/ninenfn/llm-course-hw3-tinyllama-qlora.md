@@ -2,92 +2,90 @@
 
 ## Resumen
 
-`ninenfn/llm-course-hw3-tinyllama-qlora` es un checkpoint publicado en Hugging Face por el usuario `ninenfn`, presumiblemente como entrega de un trabajo practico (hw3) de un curso sobre modelos de lenguaje. El identificador del repositorio indica que se trata de un ajuste fino de TinyLlama mediante QLoRA, una tecnica de fine-tuning eficiente en parametros que combina cuantizacion de 4 bits del modelo base con adaptadores LoRA entrenables. El modelo se distribuye en formato `safetensors` bajo la libreria `transformers` y ocupa aproximadamente 0,1 GB en el Hub.
+`ninenfn/llm-course-hw3-tinyllama-qlora` es un ajuste fino mediante QLoRA del modelo base TinyLlama-1.1B-Chat-v1.0, publicado por el usuario ninenfn como entrega de la tarea 3 del curso "Large Language Models". El objetivo declarado no es un modelo generalista, sino un clasificador de sentimiento sobre tuits, entrenado sobre el dataset `cardiffnlp/tweet_eval`. Se trata, por tanto, de un artefacto academico y experimental, no de un modelo pensado para produccion.
 
-La model card es la plantilla autogenerada por Hugging Face y no contiene informacion sustantiva: no se documentan datos de entrenamiento, hiperparametros, evaluacion ni uso previsto. Tampoco se declaran licencia, idiomas ni pipeline. Por tanto, todos los detalles tecnicos que no se puedan inferir del identificador y de los metadatos del repositorio deben tratarse como no disponibles.
+La relevancia de esta ficha es limitada y conviene ser explicitos: el modelo tiene 0 descargas y 0 likes, su model card esta redactada en ruso, no declara licencia ni idiomas soportados, y el autor reporta un F1 de 0,51 en test, un resultado modesto para una tarea de tres clases. Su interes es principalmente didactico: documenta un flujo completo de cuantizacion 4-bit nf4, adaptadores LoRA sobre proyecciones de atencion y MLP, y evaluacion sobre un benchmark publico de sentimiento.
 
-Su relevancia es limitada fuera del contexto academico del curso: se trata de un artefacto de aprendizaje sin documentacion, sin benchmarks publicados y con cero descargas en el momento de redactar esta ficha. Resulta util unicamente como referencia de como se publica un adaptador QLoRA sobre TinyLlama, no como modelo para produccion.
+El repositorio ocupa 0,1 GB, lo que sugiere que contiene unicamente los pesos de los adaptadores LoRA (y posiblemente el tokenizer), no los pesos completos del modelo base de 1,1B parametros. La arquitectura subyacente es la de TinyLlama: un transformer decoder-only de tipo Llama con 1,1B parametros y contexto de 2048 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de TinyLlama; detalles no disponibles) |
-| Parametros totales | no disponible (el modelo base TinyLlama tiene 1,1 mil millones; el checkpoint publicado no lo especifica) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (TinyLlama soporta 2048 tokens; el ajuste no lo declara) |
-| Tipos de cuantizacion | no disponible (el nombre sugiere entrenamiento con QLoRA en 4 bits, pero no se documenta el formato de pesos publicado) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only (familia Llama), ajuste fino con QLoRA (adaptadores LoRA) |
+| Parametros totales | 1,1B (modelo base TinyLlama-1.1B-Chat-v1.0); numero de parametros del adaptador no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2048 tokens (heredada de TinyLlama-1.1B-Chat-v1.0) |
+| Tipos de cuantizacion | Entrenamiento en 4-bit nf4 con `bnb_4bit_compute_dtype=torch.bfloat16`; pesos publicados en safetensors (precision del adaptador no especificada) |
+| Idiomas soportados | no disponible (los ejemplos de la model card son en ingles; la model card esta en ruso) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 0,1 GB |
-| Libreria | transformers |
-| Pipeline declarado | no disponible |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El identificador del repositorio indica un ajuste fino de TinyLlama con QLoRA. TinyLlama es un transformer decoder-only de aproximadamente 1,1 mil millones de parametros, entrenado sobre unos 3 billones de tokens segun su documentacion publica, con arquitectura derivada de Llama 2 (RoPE, SwiGLU, RMSNorm). QLoRA congela los pesos del modelo base cuantizados a 4 bits (NF4) e inserta adaptadores LoRA de bajo rango en las capas lineales, lo que permite ajustar el modelo con una huella de memoria muy reducida.
+El modelo parte de TinyLlama-1.1B-Chat-v1.0, un transformer decoder-only con atencion causal, RoPE y normalizacion RMSNorm, de 1,1B parametros y ventana de contexto de 2048 tokens. Sobre esa base se aplica QLoRA: el modelo se carga cuantizado en 4 bits con el esquema nf4 de bitsandbytes y los calculos se realizan en bfloat16, mientras que solo se entrenan los adaptadores de bajo rango, manteniendo congelados los pesos base.
 
-Sin embargo, la model card no aporta ningun dato verificable sobre el procedimiento real: no se especifican el dataset, el numero de pasos, el rango de los adaptadores, la tasa de aprendizaje, la precision mixta ni si se aplico RLHF o DPO. Tampoco se aclara si el repositorio contiene solo los adaptadores LoRA o los pesos fusionados, ni si se publicaron los pesos en 4 bits o en otro formato. Toda esta informacion debe considerarse no disponible.
+Los hiperparametros declarados son `lora_r=16`, `lora_alpha=32`, `lora_dropout=0`, con modulos objetivo `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`. El entrenamiento se realizo durante 1 epoca sobre 3000 ejemplos equilibrados del split de train de `cardiffnlp/tweet_eval`, con `batch_size=8`, `learning_rate=5e-5`, optimizador AdamW con `weight_decay=0.01`, y se justifica la restriccion del dataset por los limites de una GPU T4. No se menciona RLHF, DPO ni ninguna innovacion arquitectonica adicional; el modelo se formula como clasificador generativo que emite una etiqueta (`positive`, `neutral`, etc.) como texto.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva, heredada del modelo base TinyLlama.
-- Razonamiento basico y respuesta a instrucciones, en la medida en que el ajuste QLoRA las haya incorporado (no documentado).
-- Soporte de tool calling / function calling: no disponible.
+- Clasificacion de sentimiento de tuits en tres clases (positivo, neutral, negativo), formulada como generacion de la etiqueta en texto.
+- Generacion de texto y conversacion basicas, heredadas del modelo base TinyLlama-1.1B-Chat-v1.0.
+- Razonamiento limitado: al tratarse de un modelo de 1,1B parametros, su capacidad de razonamiento multi-paso es reducida.
+- Soporte de tool calling / function calling: no disponible de forma nativa.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (TinyLlama se entreno principalmente en ingles).
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
-- Generacion de codigo y matematicas: no disponible su nivel real sin evaluacion.
+- Capacidades multilingues: no declaradas; los ejemplos de la model card son en ingles y el entrenamiento se realizo sobre un dataset en ingles.
+- Capacidades especiales: ninguna declarada (sin vision, audio ni modo de razonamiento explicito).
 
 ## Casos de uso
 
-- Experimentacion docente: reproducir el flujo completo de QLoRA sobre TinyLlama en un entorno de curso, comparando el checkpoint con el modelo base para ilustrar el efecto del ajuste fino.
-- Prueba de concepto de fine-tuning en hardware de consumo: servir el modelo en una GPU consumer para validar pipelines de entrenamiento e inferencia antes de escalar a modelos mayores.
-- Evaluacion de tecnicas de cuantizacion: convertir el checkpoint a GGUF y medir la degradacion de calidad respecto al modelo base en tareas sencillas de generacion.
-- Base para experimentos de adaptadores: inspeccionar la estructura de los pesos publicados para estudiar como se organizan los adaptadores LoRA en un repositorio de transformers.
-- Generacion de texto de baja latencia en prototipos: usar el modelo como generador rapido en demos internas donde la calidad no sea critica y el coste computacional sea la prioridad.
-- Comparativa de checkpoints academicos: incluirlo como referencia en estudios sobre reproducibilidad de trabajos practicos publicados en el Hub.
+- Clasificacion de sentimiento en redes sociales a pequena escala: el modelo puede etiquetar tuits en ingles como positivo, neutral o negativo, aunque con un F1 de 0,51 el resultado es orientativo y requiere validacion humana.
+- Prototipado academico de pipelines QLoRA: sirve como referencia reproducible para montar un flujo de cuantizacion 4-bit, adaptadores LoRA y evaluacion con F1 sobre `tweet_eval`.
+- Analisis de opinion en volumenes pequenos de texto corto: util para explorar tendencias en un corpus de tuits de un dominio concreto, siempre con supervision posterior.
+- Filtrado previo de contenido en herramientas de monitorizacion social: puede actuar como primera pasada para separar mensajes potencialmente negativos antes de una revision manual.
+- Docencia y ejercicios de ajuste fino eficiente: el repositorio documenta hiperparametros y resultados, lo que lo hace util como ejemplo en cursos de LLM.
+- Base para experimentos de destilacion o comparacion de tecnicas PEFT: al ser un adaptador pequeno sobre un modelo publico, es facil de reentrenar con otros rangos, datasets o esquemas de cuantizacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Benchmark | Metrica | Resultado | Notas |
+|---|---|---|---|
+| `cardiffnlp/tweet_eval` (sentimiento) | F1 | 0,51 | Split de test; 1 epoca, 3000 ejemplos de train, QLoRA 4-bit |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. No se dispone de comparaciones con otros modelos dentro de la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de ~1,1 mil millones de parametros en fp16 se requieren aproximadamente 2-3 GB, y en cuantizacion de 4 bits alrededor de 1 GB, pero el formato real de los pesos publicados no esta documentado.
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para fp16 (RTX 3060, RTX 4060, T4); para cuantizacion 4 bits bastaria una GPU integrada o una GTX 1650 con 4 GB.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano del modelo base, aunque no hay confirmacion del autor.
-- Opciones de despliegue: transformers (libreria declarada), y potencialmente llama.cpp, Ollama o vLLM si se convierte a los formatos correspondientes; no hay configuracion publicada.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el modelo base en 4 bits ocupa aproximadamente 0,7-0,9 GB; en bfloat16 completo, alrededor de 2,2 GB. Sumando el adaptador, el consumo es marginal.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para inferencia en 4 bits; una T4 (16 GB) fue suficiente para el entrenamiento descrito.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o incluso GPUs integradas con suficiente memoria compartida.
+- Opciones de despliegue: transformers con bitsandbytes (4-bit), llama.cpp u Ollama si se fusionan los adaptadores y se convierten a GGUF, y vLLM o TGI para servir el modelo fusionado.
+- Latencia y throughput estimados: no disponibles; por el tamano del modelo, la latencia por token deberia ser baja en GPU moderna, pero no hay datos publicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ninenfn/llm-course-hw3-tinyllama-qlora | no disponible (base ~1,1 B) | no disponible | no disponible | Hugging Face, 0 descargas |
-| TinyLlama/TinyLlama-1.1B-Chat-v1.0 | 1,1 B | 2048 | Apache 2.0 | Hugging Face, ampliamente usado |
-| Qwen/Qwen2.5-1.5B-Instruct | 1,5 B | 32 768 | Apache 2.0 | Hugging Face, muy usado |
-| meta-llama/Llama-3.2-1B-Instruct | 1,2 B | 131 072 | Llama 3.2 Community License | Hugging Face, muy usado |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `ninenfn/llm-course-hw3-tinyllama-qlora` | 1,1B (base) + adaptador | 2048 | Clasificacion de sentimiento | no disponible | Hugging Face (0 descargas) |
+| TinyLlama/TinyLlama-1.1B-Chat-v1.0 | 1,1B | 2048 | Chat general | Apache 2.0 (segun el modelo base) | Hugging Face |
+| `cardiffnlp/twitter-roberta-base-sentiment-latest` | ~125M | 512 | Clasificacion de sentimiento | no disponible en esta ficha | Hugging Face |
+| Modelos de sentimiento especializados tipo RoBERTa-base | ~125M | 512 | Clasificacion de sentimiento | variable | Hugging Face |
 
-La comparacion es estructural: el checkpoint de `ninenfn` no publica resultados que permitan comparar rendimiento real con estas alternativas.
+La comparacion debe tomarse con cautela: el modelo aqui descrito no declara licencia y su rendimiento (F1 0,51) es inferior al de clasificadores dedicados de menor tamano, que suelen superar holgadamente ese umbral en `tweet_eval`. La ventaja del enfoque QLoRA es la flexibilidad para reentrenar sobre dominios concretos con recursos minimos.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card sustantiva, ni datos de entrenamiento, ni evaluacion.
-- Licencia no declarada: no se puede asumir uso comercial permitido; ademas, la licencia del modelo base TinyLlama (Apache 2.0) deberia respetarse, pero el autor no lo indica.
-- Riesgo de alucinacion: inherente a modelos de ~1 B de parametros, agravado por la falta de evaluacion.
-- Sesgos conocidos: no documentados; los del modelo base (principalmente corpus en ingles) probablemente se heredan.
-- Limitaciones de contexto e idioma: no documentadas; TinyLlama esta orientado al ingles y a contextos de 2048 tokens.
-- Reproducibilidad: sin hiperparametros ni dataset publicados, el resultado no es reproducible.
-- Idoneidad para produccion: nula sin evaluacion previa; se recomienda tratarlo solo como artefacto de aprendizaje.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso o validacion por parte de la comunidad.
+- Rendimiento modesto: F1 de 0,51 en test, entrenado solo con 1 epoca y 3000 ejemplos, lo que limita su uso en produccion sin validacion adicional.
+- Sesgos conocidos: no documentados; al entrenarse sobre `tweet_eval`, hereda los sesgos de ese corpus (ingles, dominio Twitter, posible desbalance de temas).
+- Riesgo de alucinacion: relevante, ya que el modelo genera texto libre y puede emitir etiquetas no validas o justificaciones inventadas si se le pide razonamiento.
+- Limitaciones de contexto e idioma: contexto de 2048 tokens y entrenamiento exclusivamente en ingles; no se declaran capacidades multilingues.
+- Restricciones de licencia: la licencia no esta declarada, lo que impide asumir uso comercial; ademas, el modelo base TinyLlama se distribuye bajo Apache 2.0, pero el adaptador no especifica terminos.
+- Caveat de produccion: el repositorio parece contener solo los adaptadores LoRA (0,1 GB), por lo que es necesario descargar el modelo base por separado y aplicar el adaptador.
+- Model card en ruso y sin documentacion de evaluacion detallada: dificulta la reproducibilidad y la auditoria del resultado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ninenfn/llm-course-hw3-tinyllama-qlora
-- TinyLlama (modelo base presumible): https://huggingface.co/TinyLlama/TinyLlama-1.1B-Chat-v1.0
-- Paper de QLoRA: https://arxiv.org/abs/2305.14314
-- Calculadora de impacto de ML citada en la model card: https://mlco2.github.io/impact
-- Paper de Lacoste et al. (2019) citado en la model card: https://arxiv.org/abs/1910.09700
+- Hugging Face: https://huggingface.co/ninenfn/llm-course-hw3-tinyllama-qlora
+- Modelo base: https://huggingface.co/TinyLlama/TinyLlama-1.1B-Chat-v1.0
+- Dataset de entrenamiento: https://huggingface.co/datasets/cardiffnlp/tweet_eval
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.

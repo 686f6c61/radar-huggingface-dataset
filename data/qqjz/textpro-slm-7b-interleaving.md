@@ -2,102 +2,94 @@
 
 ## Resumen
 
-TextPro-SLM-7B-Interleaving es un modelo de lenguaje de habla (speech LLM) desarrollado por qqjz que combina el backbone de texto Qwen2.5-7B-Instruct, afinado completamente, con el encoder de voz WhisperPro. Su tesis central es que un LLM de texto puede convertirse en un modelo consciente de la prosodia sin abandonar su formato de entrada nativo: los tokens de transcripcion aportan el contenido linguistico y unos embeddings compactos de prosodia aportan la informacion acustica complementaria. Esta version concreta usa una fusion por intercalado en proporcion 5:1 (un marcador de prosodia antes de cada grupo de cinco tokens de texto).
+TextPro-SLM-7B-Interleaving es un modelo de lenguaje de voz (speech LLM) desarrollado por qqjz que combina un backbone de texto Qwen2.5-7B-Instruct completamente afinado con un encoder de voz denominado WhisperPro, derivado de Whisper large-v3. El modelo resuelve la tarea audio-text-to-text: recibe un clip de audio en ingles y devuelve una respuesta textual, incorporando informacion de prosodia (entonacion, ritmo, energia) junto al contenido linguistico de la transcripcion.
 
-El modelo resuelve el problema del desajuste de modalidad desde el lado de la entrada, en lugar de proyectar el audio a un espacio denso de tokens acusticos. Segun el autor, esto preserva las capacidades semanticas del LLM base mientras aprende comprension paralinguistica con aproximadamente 1.000 horas de audio de entrenamiento. La arquitectura es un transformer denso de 7B parametros con contexto de 32.768 tokens y entrada de audio limitada a 30 segundos.
+La innovacion central es la factorizacion en la entrada: en lugar de prepender embeddings acusticos globales, el modelo intercala un marcador de prosodia cada cinco tokens de texto (fusion 5:1). Los tokens de transcripcion aportan el contenido linguistico y los embeddings compactos de prosodia aportan la informacion paralinguistica complementaria. El entrenamiento de la etapa de LLM emplea aproximadamente 1.000 horas de audio, segun la model card.
 
-Es relevante porque propone una via alternativa y de bajo coste computacional para dotar de percepcion prosodica a un LLM de texto ya entrenado, con licencia Apache-2.0 y pesos publicados. El checkpoint corresponde a la etapa 2 del entrenamiento (step 1272) y esta emparejado con la revision original de WhisperPro.
+El checkpoint publicado es la etapa 2 (interleaving, step 1272) y acepta clips de hasta 30 segundos. Forma parte de una familia que incluye variantes Global, 3B y 30Plus para audio largo segmentado. Es relevante porque demuestra que un LLM de texto puede adquirir comprension paralinguistica manteniendo sus capacidades semanticas, con una licencia Apache-2.0 permisiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (backbone Qwen2.5-7B-Instruct) + encoder WhisperPro con fusion por intercalado 5:1 |
-| Parametros totales | 7B (backbone de texto); proyector 1280 → 3584 → 3584 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Transformer decoder-only (Qwen2.5-7B-Instruct) + encoder de voz WhisperPro (derivado de Whisper large-v3) + proyector MLP |
+| Parametros totales | 7B en el backbone de texto; parametros del encoder y proyector no disponibles |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens (LLM); audio de entrada limitado a 30 segundos |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16/safetensors) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (llm/ + projector.safetensors), configuracion en textpro_config.json |
-| Encoder de voz | WhisperPro, caracteristicas de prosodia de la capa 16 del decoder |
-| Proyector | 1280 → 3584 → 3584, GELU, BF16 |
-| Fusion | Intercalado texto-prosodia 5:1 |
-| Audio de entrada | Mono, 16 kHz, maximo 30 segundos |
-| Salida | Texto |
-| Marcador de prosodia | `<|repo_name|>` (ID 151663) |
-| Modelo base | Qwen/Qwen2.5-7B-Instruct, qqjz/WhisperPro |
-| Tamano del repo | 15,3 GB |
+| Formato de pesos | safetensors (llm/ y projector.safetensors), tokenizer incluido |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-7B-Instruct, que se afina completamente, y de WhisperPro, un encoder derivado de OpenAI Whisper large-v3 del que se extraen caracteristicas de prosodia de la capa 16 del decoder. Un proyector de dos capas (1280 → 3584 → 3584, activacion GELU, precision BF16) transforma esas caracteristicas al espacio de embeddings del LLM. La innovacion principal es la politica de fusion por intercalado: antes de cada grupo de cinco tokens de texto se inserta un marcador de prosodia `<|repo_name|>` (ID 151663); las caracteristicas de WhisperPro a nivel de token se dividen en el numero correspondiente de grupos, se agregan por media (mean-pooling) y se proyectan para ocupar la posicion del marcador.
+El modelo sigue un esquema speech-LLM clasico de tres piezas: un encoder de voz (WhisperPro, que expone caracteristicas de prosodia de la capa 16 del decoder de Whisper large-v3), un proyector con dimensiones 1280 → 3584 → 3584 con activacion GELU en BF16, y un LLM de texto Qwen2.5-7B-Instruct completamente afinado. La fusion es la parte diferencial: cada grupo de cinco tokens de texto se precede de un marcador de prosodia (token ID 151663), y las caracteristicas de WhisperPro se dividen en el numero correspondiente de grupos y se agregan mediante mean pooling antes de la proyeccion. El audio se procesa en mono a 16 kHz con un maximo de 30 segundos.
 
-El entrenamiento se realizo con aproximadamente 1.000 horas de audio para el LLM, segun indica la model card. El checkpoint publicado corresponde a la etapa 2 del entrenamiento (step 1272) y esta emparejado con la revision original de WhisperPro, fijada en `textpro_config.json`. No se detalla en la informacion disponible la composicion exacta del dataset, el numero total de tokens de texto ni si se aplicaron tecnicas de RLHF o DPO. El articulo asociado se titula "Minimizing Modality Gap from the Input Side: Your Speech LLM Can Be a Prosody-Aware Text LLM" y fue aceptado en NeurIPS 2026.
+El entrenamiento de la etapa de LLM utiliza aproximadamente 1.000 horas de audio, segun la model card. No se detalla en la informacion disponible la composicion exacta del dataset, el numero de tokens de texto, ni si se aplicaron tecnicas de RLHF o DPO. El paper asociado (NeurIPS 2026) estudia como esta factorizacion en la entrada preserva las capacidades semanticas del LLM mientras aprende comprension paralinguistica. La model card indica que se realizaron verificaciones de equivalencia de artefactos (hashes de parametros, proyecciones con entradas sinteticas, logits y generacion con semilla fija), pero no nuevas mediciones de benchmarks.
 
 ## Capacidades
 
-- Comprension de habla con salida de texto: recibe audio de hasta 30 segundos y genera una respuesta textual.
-- Percepcion prosodica: captura informacion paralinguistica (entonacion, ritmo, energia) mediante los embeddings de prosodia intercalados.
-- Razonamiento y generacion de texto heredados del backbone Qwen2.5-7B-Instruct, incluyendo codigo y matematicas, en la medida en que se preserven tras el ajuste fino.
-- Capacidad multilingue limitada al ingles segun la model card (language: en).
-- No se documenta soporte de tool calling, function calling ni comportamiento agentico en la informacion disponible.
-- No se documenta modo de razonamiento explicito (thinking mode).
-- La salida es exclusivamente texto; el modelo no sintetiza voz.
+- Generacion de texto condicionada por audio: responde en texto a partir de un clip de voz en ingles.
+- Comprension paralinguistica: incorpora informacion de prosodia (entonacion, ritmo, energia) mediante los embeddings intercalados.
+- Razonamiento y conocimiento general heredados del backbone Qwen2.5-7B-Instruct.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Soporte de tool calling / function calling: no documentado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion disponible.
+- Capacidades especiales: fusion texto-prosodia 5:1 con marcador dedicado; salida exclusivamente textual (no sintetiza voz).
 
 ## Casos de uso
 
-- Analisis de llamadas de atencion al cliente: el modelo puede transcribir y responder sobre el contenido de una llamada de hasta 30 segundos por fragmento, usando la prosodia para detectar frustracion o urgencia en el tono del cliente y priorizar la respuesta.
-- Triaje de mensajes de voz en centros de soporte: al procesar clips cortos con informacion paralinguistica, permite clasificar el estado emocional del hablante y enrutar la incidencia al equipo adecuado.
-- Asistentes de voz para entornos educativos: el modelo puede evaluar la fluidez y la entonacion de un estudiante en ingles a partir de un clip corto, generando retroalimentacion textual sobre pronunciacion y ritmo.
-- Investigacion en linguistica computacional: sirve como banco de pruebas para estudiar como la factorizacion en la entrada (texto + prosodia) afecta a la comprension paralinguistica frente a enfoques de proyeccion densa de audio.
-- Moderacion de contenido en audio: analisis de clips de hasta 30 segundos para detectar tono agresivo o alterado combinando transcripcion y senales prosodicas.
-- Prototipado de interfaces voz-texto en ingles: integracion en pipelines de investigacion que necesiten un speech LLM con backbone de texto conocido y licencia permisiva, aprovechando el contexto de 32.768 tokens para concatenar multiples turnos.
+- Analisis de atencion al cliente con deteccion de emocion: el modelo puede procesar grabaciones de llamadas de hasta 30 segundos y responder preguntas sobre el tono del cliente, aprovechando los embeddings de prosodia para distinguir enfado, duda o satisfaccion mas alla de la transcripcion literal.
+- Evaluacion de entrevistas o sesiones de coaching: dado un clip de audio, el modelo puede describir el ritmo, las pausas y la entonacion del hablante, util para herramientas de formacion en comunicacion.
+- Moderacion de contenido en audio: clasificar clips cortos de audio generado por usuarios y responder si el tono es agresivo o inapropiado, combinando transcripcion y prosodia en una sola pasada.
+- Investigacion en linguistica computacional: banco de pruebas para estudiar como un LLM de texto adquiere comprension paralinguistica con un presupuesto de entrenamiento reducido (unas 1.000 horas de audio).
+- Asistentes de accesibilidad: responder preguntas sobre mensajes de voz cortos para usuarios con dificultades auditivas, describiendo no solo el contenido sino tambien el estado emocional del hablante.
+- Prototipado de pipelines audio-texto en produccion: al estar bajo Apache-2.0 y basarse en Qwen2.5, puede integrarse en infraestructura existente de vLLM o TGI para el backbone de texto, anadiendo el encoder y el proyector como preprocesado.
+- Analisis de reuniones cortas o notas de voz: extraer resumenes y senales de prosodia de fragmentos de hasta 30 segundos, encadenando segmentos para audios mas largos mediante la variante 30Plus.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que las comprobaciones realizadas son de equivalencia de artefactos (hashes de parametros, proyecciones con entradas sinteticas, embeddings inyectados, logits de siguiente token y tokens generados con semilla fija), no nuevas mediciones de rendimiento. Los resultados de evaluacion se remiten al articulo (NeurIPS 2026).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que las comprobaciones realizadas son de equivalencia de artefactos y no nuevas mediciones de benchmarks, y remite al paper para los resultados de evaluacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo ocupa 15,3 GB, lo que sugiere pesos en BF16 (aproximadamente 14 GB para el LLM de 7B mas el proyector y artefactos). En cuantizacion de 8 bits se estimarian unos 8-9 GB y en 4 bits unos 5-6 GB, aunque no se documentan cuantizaciones oficiales.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, cabria esperar ejecucion en GPUs de 24 GB o mas (RTX 4090, A100 40/80 GB, H100) en BF16.
-- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) en BF16 y en GPUs de 8-16 GB con cuantizacion, si bien esto no esta confirmado por el autor.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI. El autor indica que el codigo de inferencia, dependencias y ejemplos de uso se preparan por separado en el repositorio de GitHub; cargar solo el backbone de texto no realiza inferencia de habla consciente de prosodia.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el repositorio ocupa 15,3 GB en safetensors; en BF16 el backbone de 7B requiere aproximadamente 14-16 GB, mas el encoder WhisperPro y el proyector. En cuantizacion de 8 bits se estima en torno a 8-10 GB, y en 4 bits en torno a 5-6 GB (estimaciones, no confirmadas en la model card).
+- GPU recomendadas: A100 40/80 GB o H100 para despliegue en BF16 con contexto largo; RTX 4090 (24 GB) para BF16 con contexto moderado; RTX 3090/4080 para cuantizacion.
+- Cabe en GPU de consumo: si, en GPUs con 16 GB o mas en cuantizacion, y en 24 GB en BF16.
+- Opciones de despliegue: el backbone de texto puede servirse con vLLM, TGI o llama.cpp, pero la inferencia prosodica requiere el codigo del proyecto GitHub (no incluido en el repo de Hugging Face). Ollama no esta documentado.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Entrada de audio | Fusion | Licencia |
+| Modelo | Parametros | Contexto | Audio maximo | Idiomas | Licencia |
 |---|---|---|---|---|---|
-| TextPro-SLM-7B-Interleaving | 7B | 32.768 tokens | ≤30 s, 16 kHz mono | Intercalado 5:1 | Apache-2.0 |
-| TextPro-SLM-7B-Global | 7B | 32.768 tokens (segun familia) | ≤30 s | Prepend global | Apache-2.0 |
-| TextPro-SLM-3B-Global | 3B | no disponible | ≤30 s | Prepend global | Apache-2.0 |
-| TextPro-SLM-7B-30Plus | 7B | no disponible | Audio largo segmentado | Prepend global | Apache-2.0 |
+| TextPro-SLM-7B-Interleaving | 7B (texto) + encoder | 32.768 tokens | 30 s | en | Apache-2.0 |
+| TextPro-SLM-7B-Global | 7B (texto) + encoder | 32.768 tokens | 30 s | en | Apache-2.0 |
+| TextPro-SLM-3B-Global | 3B (texto) + encoder | no disponible | 30 s | en | Apache-2.0 |
+| TextPro-SLM-7B-30Plus | 7B (texto) + encoder | no disponible | audio largo segmentado | en | Apache-2.0 |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada. Las alternativas de otros desarrolladores (por ejemplo, speech LLMs de la familia Qwen-Audio o similares) no se detallan en la documentacion consultada.
+Las variantes de la misma familia comparten encoder y backbone, diferenciandose en la estrategia de fusion (Global frente a interleaving), el tamano del LLM (3B frente a 7B) y el manejo de audio largo (30Plus). No se dispone de datos de benchmarks para comparar rendimiento entre ellas ni con modelos externos.
 
 ## Limitaciones y advertencias
 
 - Los errores de transcripcion pueden propagarse a la respuesta final.
-- El rendimiento puede variar segun el idioma, las condiciones de grabacion, las caracteristicas del hablante y el dominio.
-- El pooling de prosodia comprime el detalle temporal, lo que puede perder matices acusticos finos.
+- El rendimiento varia segun idioma, condiciones de grabacion, caracteristicas del hablante y dominio; solo se ha entrenado en ingles.
+- El pooling de prosodia comprime el detalle temporal, por lo que se pierde informacion fina de la evolucion acustica.
 - Las respuestas generadas pueden contener alucinaciones.
-- La entrada de audio esta limitada a 30 segundos; la extension para audio largo requiere los checkpoints 30Plus, que son artefactos separados.
-- El modelo solo devuelve texto, no sintetiza habla.
-- El soporte de idiomas se limita al ingles segun la model card.
-- No se documentan sesgos especificos, pero al derivar de Qwen2.5-7B-Instruct y Whisper large-v3 hereda los sesgos de sus datos de entrenamiento.
-- La licencia Apache-2.0 permite uso comercial, pero el componente WhisperPro deriva de OpenAI Whisper large-v3 y tiene su propia licencia Apache-2.0; conviene revisar `LICENSE`, `NOTICE` y `MODIFICATIONS.md`.
-- Es necesario preservar el tokenizer y los ajustes de fusion de `textpro_config.json`; cargar solo el backbone de texto no reproduce el comportamiento del modelo.
+- El modelo devuelve texto, no sintetiza voz.
+- El audio de entrada esta limitado a 30 segundos en este checkpoint; la model card no reclama duracion ilimitada ni nuevas precisiones de benchmark.
+- El repositorio contiene solo pesos, configuraciones y tokenizer; el codigo de inferencia esta en el proyecto GitHub y cargar solo el backbone de texto no realiza inferencia prosodica.
+- Es necesario preservar el tokenizer proporcionado (marcador de prosodia ID 151663) y la configuracion de fusion en `textpro_config.json`.
+- El encoder WhisperPro deriva de OpenAI Whisper large-v3 y tiene su propia licencia Apache-2.0; consultar `MODIFICATIONS.md` para los cambios de exportacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/qqjz/TextPro-SLM-7B-Interleaving
-- Articulo (OpenReview): https://openreview.net/forum?id=Jsjmo8eX29
+- Paper: https://huggingface.co/papers/2605.05927
+- Paper en OpenReview: https://openreview.net/forum?id=Jsjmo8eX29
 - Repositorio GitHub: https://github.com/dreamtheater123/TextPro-SLM
 - Encoder WhisperPro: https://huggingface.co/qqjz/WhisperPro
 - Variante Global 7B: https://huggingface.co/qqjz/TextPro-SLM-7B-Global
 - Variante Global 3B: https://huggingface.co/qqjz/TextPro-SLM-3B-Global
 - Variante 30Plus: https://huggingface.co/qqjz/TextPro-SLM-7B-30Plus
 - Encoder WhisperPro-30Plus: https://huggingface.co/qqjz/WhisperPro-30Plus
-- Modelo base de texto: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct

@@ -2,89 +2,92 @@
 
 ## Resumen
 
-`niels-c/resnet50_supervised_linhead` es un checkpoint publicado en Hugging Face por el usuario niels-c. Por el nombre del repositorio y el tamano del mismo (0,1 GB), se trata de una ResNet-50 con una cabeza lineal entrenada de forma supervisada, presumiblemente para una tarea de clasificacion o extraccion de caracteristicas sobre un dataset concreto que el autor no documenta. No es un modelo de lenguaje: es una red neuronal convolucional (CNN) de vision.
+ResNet-50 supervisado con una cabeza lineal para las 1000 clases de ImageNet-1k, empaquetado específicamente para Brain-Score. Lo desarrolla Niels Thiemann (usuario `niels-c`) como control supervisado de sus envíos de ResNet-50 al benchmark de neurociencia computacional Brain-Score. El backbone es `timm/resnet50.a1_in1k`, congelado, y la cabeza de clasificación original se sustituye por una sonda lineal entrenada sobre la salida del promedio global del último stage (2048 dimensiones).
 
-La model card publicada es practicamente vacia: solo contiene la declaracion de licencia MIT, sin descripcion, sin dataset, sin metricas ni instrucciones de uso. El repositorio no registra descargas ni likes en el momento de la consulta, y no consta pipeline declarado en Hugging Face.
+El modelo no es un clasificador de propósito general: su función principal es servir de referencia supervisada frente a los ResNet-50 auto-supervisados del proyecto neuro-jepas, de modo que todas las variantes difieran únicamente en el backbone y puedan compararse en benchmarks neuronales (V1, V2, V4, IT) y conductuales de Brain-Score. La relevancia es metodológica: proporciona los logits de ImageNet-1k que esos benchmarks requieren y permite aislar el efecto del régimen de entrenamiento (supervisado frente a auto-supervisado) sobre la alineación con datos del sistema visual de primates.
 
-Su relevancia actual es limitada y de nicho: sirve como ejemplo de fine-tuning ligero de una ResNet-50 con cabeza lineal sobre un backbone preentrenado, pero carece de la documentacion necesaria para evaluar su calidad o reproducibilidad. Cualquier uso en produccion requeriria una validacion independiente por parte del integrador.
+Arquitectura convolucional clásica ResNet-50 (He et al., 2015), con aproximadamente 25,6 millones de parámetros, entrada de 224 × 224 RGB y licencia MIT. El repositorio ocupa 0,2 GB y no registra descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ResNet-50 (CNN con conexiones residuales) con cabeza lineal supervisada; detalles de la cabeza no disponibles |
-| Parametros totales | no disponible (ResNet-50 estandar: aproximadamente 25,6 M) |
+| Arquitectura | ResNet-50 (CNN con conexiones residuales), backbone `timm/resnet50.a1_in1k` congelado + cabeza lineal de 1000 clases |
+| Parametros totales | aproximadamente 25,6 millones (ResNet-50 estándar; no confirmado explícitamente en la model card) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de texto) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de imagen 224 × 224 RGB) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (vision); etiquetas de salida no disponibles |
-| Licencia | MIT |
-| Formato de pesos | no disponible (el repo ocupa 0,1 GB, compatible con pesos PyTorch `state_dict` en FP32) |
+| Idiomas soportados | no aplica (clasificación de imágenes en 1000 clases de ImageNet-1k) |
+| Licencia | MIT (los pesos del backbone están además sujetos a la licencia de su repositorio de origen) |
+| Formato de pesos | safetensors (`resnet50_supervised_linhead.safetensors`), cargable en `torchvision.models.resnet50` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada por el nombre del repositorio es ResNet-50, una CNN de 50 capas con bloques residuales de cuello de botella (1x1, 3x3, 1x1) y conexiones de identidad, ampliamente utilizada como backbone en vision por computador. Sobre ese backbone se anade una cabeza lineal (`linhead`) entrenada de forma supervisada.
+El backbone es una ResNet-50 entrenada de forma supervisada sobre ImageNet-1k con el procedimiento A1 de "ResNet strikes back": 600 épocas, optimizador LAMB, entropía cruzada binaria, RandAugment, Mixup y CutMix. Sus pesos, incluidas las estadísticas de batch normalization, se mantienen congelados y se descarta la cabeza de clasificación original. Sobre la salida del promedio global del último stage (2048 dimensiones) se entrena una nueva cabeza lineal con pérdida de entropía cruzada para las 1000 clases de ImageNet-1k, usando exactamente la misma receta que las cabezas de los ResNet-50 auto-supervisados del proyecto, de modo que todas las variantes difieran solo en el backbone.
 
-No hay informacion sobre el dataset de entrenamiento, el numero de epochs, la resolucion de entrada, las tecnicas de aumento de datos, la funcion de perdida ni si el backbone se congelo o se ajusto durante el entrenamiento. Tampoco se documenta si se partio de pesos preentrenados en ImageNet o de inicializacion aleatoria. Toda esta informacion figura como no disponible.
+El entrenamiento de la cabeza usa el split de entrenamiento de ImageNet-1k (ILSVRC 2012; 1.281.167 imágenes, 1000 clases) del dataset `ILSVRC/imagenet-1k`, mediante el trainer del repositorio `neuro-jepas`. No se emplean RLHF, DPO ni técnicas de alineación; tampoco hay innovaciones de inferencia como decodificación especulativa, al tratarse de un clasificador convolucional. El preprocesado de evaluación de la sonda es redimensionado a 256 píxeles y recorte central a 224, con normalización estándar de ImageNet.
 
 ## Capacidades
 
-- Extraccion de caracteristicas visuales mediante el backbone ResNet-50.
-- Clasificacion de imagenes segun la cabeza lineal entrenada; el numero y la semantica de las clases no estan documentados.
-- No dispone de generacion de texto, razonamiento, codigo ni matematicas: no es un modelo de lenguaje.
-- No soporta tool calling, function calling ni comportamiento de agente.
-- No soporta modo thinking, vision multimodal, audio ni ninguna capacidad generativa.
-- Capacidades multilingues: no aplica.
-- Uso potencial como backbone congelado para transfer learning, sujeto a validacion.
+- Clasificación de imágenes en las 1000 clases de ImageNet-1k, devolviendo logits por clase.
+- Extracción de activaciones de las capas intermedias como referencia supervisada para comparación con datos neuronales y conductuales del sistema visual de primates.
+- Evaluación en Brain-Score sobre benchmarks neuronales (V1, V2, V4, IT) y conductuales mediante el plugin `resnet50_supervised_linhead`.
+- Integración con `torchvision` y carga directa de pesos en safetensors.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto.
+- No tiene capacidades multilingües, de visión-lenguaje, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Prototipado rapido de clasificacion de imagenes: cargar el checkpoint en PyTorch y evaluar su comportamiento sobre un conjunto de validacion propio antes de decidir si sirve para la tarea objetivo.
-- Base para transfer learning: congelar el backbone y reentrenar la cabeza lineal sobre un dataset propio, aprovechando que el repositorio ocupa solo 0,1 GB y cabe en cualquier GPU consumer.
-- Extraccion de embeddings visuales: usar la salida de la penultima capa como descriptor para busqueda por similitud o clustering, siempre que se valide la calidad de las representaciones.
-- Referencia academica o docente: ejemplo minimo de fine-tuning supervisado de una ResNet-50 con cabeza lineal para ilustrar el flujo de trabajo en cursos o tutoriales.
-- Baseline en experimentos de vision: punto de partida rapido para comparar contra arquitecturas mas modernas (ViT, ConvNeXt, EfficientNet) en tareas de clasificacion.
-- Despliegue en dispositivos con recursos limitados: al ser una CNN de ~25 M de parametros, es viable en CPU y en GPUs de gama baja, aunque la falta de documentacion obliga a medir latencia y precision en el entorno real.
+- Control supervisado en estudios de alineación cerebro-modelo: se usa como referencia frente a ResNet-50 auto-supervisados en Brain-Score para aislar el efecto del régimen de entrenamiento sobre la similitud con respuestas neuronales de V1, V2, V4 e IT.
+- Extracción de características para experimentos de neurociencia computacional: las activaciones de sus capas sirven como banco de comparación frente a grabaciones de primates, gracias a que el backbone está congelado y es reproducible.
+- Clasificación rápida de imágenes dentro de la distribución ImageNet-1k en entornos de investigación, con la ventaja de que la carga en `torchvision` es directa y el checkpoint pesa solo 0,2 GB.
+- Baseline en proyectos de representación visual: al compartir receta de cabeza con las variantes auto-supervisadas, permite comparaciones controladas en estudios de JEPA y modelos auto-supervisados.
+- Validación de pipelines de evaluación de Brain-Score: el plugin asociado permite comprobar que la infraestructura de scoring funciona antes de evaluar modelos propios.
+- Docencia y experimentación con sondas lineales: ilustra el procedimiento de congelar un backbone y entrenar solo una cabeza lineal sobre características preentrenadas, con un ejemplo de código completo en la model card.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de exactitud top-1 ni top-5 para la sonda lineal, ni resultados numéricos de Brain-Score; solo advierte de que la exactitud difiere ligeramente de la publicada para `resnet50.a1_in1k` porque la cabeza original fue sustituida.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32 para el modelo completo (~100 MB de pesos); con batch pequeno, menos de 1 GB adicional para activaciones.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 3060, RTX 4090, A100 o H100 son mas que suficientes.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna e incluso en CPU para inferencia por lotes pequenos.
-- Opciones de despliegue: PyTorch nativo, TorchScript, ONNX Runtime, TensorRT; no se documenta compatibilidad con vLLM, llama.cpp u Ollama (no aplican a modelos de vision de este tipo).
-- Latencia y throughput: no disponibles; dependen del hardware y del tamano de lote.
+- VRAM estimada para inferencia: menos de 1 GB en FP32 para un único lote de una imagen de 224 × 224; el checkpoint ocupa 0,2 GB.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria; funciona en CPU para inferencia puntual.
+- Cabe en cualquier GPU de consumo, incluidas GTX 1050, RTX 2060, RTX 3060, RTX 4090 y superiores.
+- Opciones de despliegue: PyTorch y torchvision nativos (carga con `load_file` de safetensors), exportación a TorchScript u ONNX no documentada en la model card; el plugin de Brain-Score se carga con `brainscore_vision.load_model("resnet50_supervised_linhead")`.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; al ser una ResNet-50 estándar, el coste por imagen es bajo en GPU moderna.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto/entrada | Régimen | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| niels-c/resnet50_supervised_linhead | ~25,6 M (ResNet-50 estandar) | Clasificacion de imagenes (clases no documentadas) | no aplica | MIT | Hugging Face, sin descargas |
-| ResNet-50 preentrenada en ImageNet (torchvision) | ~25,6 M | Clasificacion ImageNet (1000 clases) | no aplica | BSD-3-Clause | torchvision, ampliamente validada |
-| ResNet50 de Qualcomm AI Hub | ~25,6 M | Clasificacion ImageNet y backbone | no aplica | no disponible en la informacion consultada | Qualcomm AI Hub, optimizada para dispositivos Snapdragon |
-| ConvNeXt-T | ~28 M | Clasificacion ImageNet y backbone | no aplica | MIT (implementacion oficial) | Disponible en repositorios oficiales |
+| `niels-c/resnet50_supervised_linhead` | aproximadamente 25,6 M | imagen 224 × 224 | supervisado (A1) + sonda lineal | MIT | Hugging Face, 0 descargas |
+| `niels-c/resnet50_untrained_linhead` | aproximadamente 25,6 M | imagen 224 × 224 | backbone sin entrenar + sonda lineal | no disponible en la información | Hugging Face (citado en la model card) |
+| ResNet-50 auto-supervisados de neuro-jepas | aproximadamente 25,6 M | imagen 224 × 224 | auto-supervisado + sonda lineal | no disponible en la información | envíos de Brain-Score del mismo autor |
+| `timm/resnet50.a1_in1k` | aproximadamente 25,6 M | imagen 224 × 224 | supervisado (A1), cabeza original | licencia del repositorio de origen | Hugging Face |
 
-La diferencia clave frente a las alternativas es la ausencia de documentacion y de validacion publica: las ResNet-50 de torchvision y de Qualcomm AI Hub cuentan con metricas conocidas en ImageNet, mientras que este checkpoint no permite comparar su rendimiento sin evaluarlo.
+La comparación relevante es interna al proyecto neuro-jepas: mismo backbone, misma receta de cabeza y distinto régimen de entrenamiento. Frente a `timm/resnet50.a1_in1k`, la diferencia es que aquí la cabeza original se reemplaza por una sonda lineal, lo que altera ligeramente la exactitud.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no hay informacion sobre dataset, clases, metricas ni procedimiento de entrenamiento, lo que impide evaluar su calidad a priori.
-- Riesgo de sobreajuste o de rendimiento deficiente fuera del dominio de entrenamiento, imposible de cuantificar sin datos.
-- Sesgos desconocidos: al no documentarse el dataset, no se pueden identificar sesgos de clase, demograficos o de dominio.
-- Riesgo de clasificacion erronea con alta confianza: sin curvas de calibracion ni metricas, no se puede confiar en las probabilidades de salida.
-- Restricciones de licencia: la licencia MIT permite uso comercial, pero el autor no ofrece garantias ni soporte; el integrador asume todo el riesgo.
-- Sin garantia de reproducibilidad: no se especifican versiones de librerias, semillas ni hiperparametros.
-- No apta para tareas generativas ni de lenguaje: cualquier uso en ese sentido es un error de categoria.
-- Antes de usarla en produccion, es imprescindible evaluarla sobre un conjunto de validacion propio y comparar con un backbone preentrenado estandar.
+- Hereda los sesgos de ImageNet-1k: selección de clases, sesgo geográfico y demográfico de las fotografías y ruido en las etiquetas.
+- El backbone se entrenó con etiquetas y con una receta moderna y muy aumentada (A1: 600 épocas, LAMB, entropía cruzada binaria, RandAugment, Mixup, CutMix), no con la receta original de ResNet-50; las comparaciones con literatura antigua deben tenerlo en cuenta.
+- La cabeza original se descartó y sustituyó por la sonda lineal, por lo que la exactitud difiere de la publicada para `resnet50.a1_in1k`.
+- No está pensado para producción ni para clasificación crítica en seguridad: la cabeza es una sonda lineal sobre un backbone congelado y no se ajustó para robustez ni calibración.
+- Rendimiento degradado fuera de la distribución de ImageNet-1k (imágenes médicas, satelitales o sintéticas) y para etiquetas fuera de las 1000 clases.
+- No debe usarse para tomar decisiones sobre personas: las clases de ImageNet-1k no están diseñadas para describirlas.
+- Discrepancia de preprocesado: la sonda se evaluó con redimensionado a 256 y recorte central a 224, mientras que Brain-Score redimensiona la imagen completa a 224 × 224, lo que cambia la relación de aspecto.
+- Licencia MIT, pero los pesos del backbone están además sujetos a la licencia de su repositorio de origen; conviene verificarla para uso comercial.
+- El repositorio no registra descargas ni likes, por lo que no hay evidencia de validación por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/niels-c/resnet50_supervised_linhead
-- Perfil del autor: https://huggingface.co/niels-c
-- Modelos del autor: https://huggingface.co/niels-c/models
-- ResNet50 en Qualcomm AI Hub: https://aihub.qualcomm.com/models/resnet50
-- ResNet50 (compute) en Qualcomm AI Hub: https://aihub.qualcomm.com/compute/models/resnet50
-- Articulo sobre instruction tuning y fine-tuning supervisado (contexto general): https://www.unite.ai/what-is-instruction-tuning-how-supervised-fine-tuning-makes-models-useful/
+- Backbone de origen: https://huggingface.co/timm/resnet50.a1_in1k
+- Baseline sin entrenar: https://huggingface.co/niels-c/resnet50_untrained_linhead
+- Repositorio del plugin de Brain-Score: https://github.com/niels-c/neuro-jepas-submissions
+- Código de entrenamiento: https://github.com/niels-c/neuro-jepas
+- Paper de ResNet: https://arxiv.org/abs/1512.03385
+- Paper del procedimiento de entrenamiento: https://arxiv.org/abs/2110.00476
+- Brain-Score: https://www.brain-score.org/vision/
+- Dataset ImageNet-1k: https://huggingface.co/datasets/ILSVRC/imagenet-1k

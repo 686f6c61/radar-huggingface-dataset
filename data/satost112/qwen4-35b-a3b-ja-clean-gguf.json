@@ -5,7 +5,7 @@
   "author": "satost112",
   "url": "https://huggingface.co/satost112/Qwen4-35B-A3B-ja-clean-GGUF",
   "created_at": "2026-12-11T05:08:02.000Z",
-  "updated_at": "2026-12-11T05:09:53.000Z",
+  "updated_at": "2026-12-11T12:02:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 3995,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",

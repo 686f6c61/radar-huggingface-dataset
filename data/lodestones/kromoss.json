@@ -25,9 +25,9 @@
     "diffusers:MOSSImagePipeline",
     "region:us"
   ],
-  "likes": 464,
+  "likes": 467,
   "downloads_30d": 49050,
-  "trending_score": 13,
+  "trending_score": 15,
   "parameters": 5082308624,
   "parameters_human": "5.08B",
   "storage_bytes": 284104547097,

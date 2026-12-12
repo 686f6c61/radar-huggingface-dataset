@@ -2,13 +2,13 @@
 
 ## Resumen
 
-El repositorio `poor7/Models` es un espacio de Hugging Face creado por el usuario `poor7` el 16 de febrero de 2024. La model card asociada está vacía, y no se proporciona ninguna información sobre la arquitectura, el propósito, los parámetros o las capacidades del modelo. El repositorio ocupa aproximadamente 1082.3 GB, lo que sugiere que podría contener pesos de modelos de gran tamaño, pero no hay forma de confirmarlo a partir de los datos disponibles.
+El repositorio `poor7/Models` alojado en Hugging Face no constituye un modelo de lenguaje con una ficha tecnica definida, sino un contenedor de gran tamano (1260,6 GB) publicado por el usuario poor7 en febrero de 2024 y actualizado por ultima vez en diciembre de 2026. La model card asociada no contiene mas informacion que una declaracion de licencia como "unknown", sin descripcion, sin autores identificables y sin documentacion tecnica alguna.
 
-En el momento de la consulta, el repositorio registra cero descargas y un único "like", lo que indica que no hay adopción pública conocida. No se ha publicado ningún benchmark, paper o documentación técnica asociada. Por tanto, cualquier evaluación de capacidades o rendimiento es imposible con la información actual.
+No se dispone de datos sobre arquitectura, numero de parametros, longitud de contexto, datos de entrenamiento ni capacidades. El pipeline no esta declarado y no hay idiomas especificados. Cualquier uso en produccion requeriria una inspeccion manual del contenido del repositorio, que por su volumen (mas de 1,2 TB) sugiere la presencia de multiples artefactos de pesos o datasets empaquetados sin estructura documentada.
 
-Dada la ausencia total de datos, esta ficha debe interpretarse como un registro de estado del repositorio, no como una evaluación de un modelo. Se recomienda contactar con el autor o esperar a que publique documentación antes de considerar su uso en cualquier proyecto.
+Por tanto, esta ficha se limita a reflejar los metadatos disponibles y a advertir de que no es posible evaluar el modelo sin informacion adicional verificable. No se han publicado resultados de benchmarks ni existe documentacion que permita compararlo con alternativas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
@@ -18,44 +18,59 @@ Dada la ausencia total de datos, esta ficha debe interpretarse como un registro 
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | unknown |
-| Formato de pesos | no disponible |
+| Licencia | unknown (sin especificar) |
+| Formato de pesos | no disponible (repositorio de 1260,6 GB sin estructura documentada) |
 
 ## Arquitectura y entrenamiento
 
-No hay información disponible sobre la arquitectura del modelo, el proceso de entrenamiento, los datos utilizados o cualquier innovación técnica. El repositorio no contiene un modelo card con contenido, ni se ha publicado documentación complementaria.
+No disponible. La model card no describe arquitectura, datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de alineacion (RLHF, DPO u otros). Tampoco se indican innovaciones tecnicas como decodificacion especulativa, atencion lineal o arquitecturas hibridas.
+
+El unico dato objetivo es el tamano del repositorio (1260,6 GB), compatible con multiples checkpoints de pesos en precision completa o con un conjunto de artefactos heterogeneos, pero sin metadatos que permitan confirmarlo.
 
 ## Capacidades
 
-No se puede determinar ninguna capacidad del modelo. No hay información sobre generación de texto, razonamiento, código, matemáticas, visión, tool calling, soporte de agentes, capacidades multilingües o modos especiales de funcionamiento.
+- No disponible. No hay documentacion que confirme generacion de texto, razonamiento, codigo, matematicas, vision u otras capacidades.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Modos especiales (thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-No se pueden identificar casos de uso concretos, ya que se carece de datos sobre las capacidades y el ámbito de aplicación del modelo. Cualquier aplicación práctica sería especulativa y no recomendable en el estado actual de la información.
+- No es posible recomendar casos de uso concretos sin informacion sobre arquitectura, licencia y capacidades.
+- Cualquier integracion en atencion al cliente, generacion de codigo, analisis documental o pipelines de agentes requeriria primero una evaluacion manual del contenido del repositorio.
+- El volumen del repositorio (1260,6 GB) hace inviable su despliegue en infraestructura convencional sin un inventario previo de los artefactos que contiene.
+- La ausencia de licencia definida impide su uso comercial sin aclaracion legal previa.
+- No se recomienda su uso en entornos de produccion hasta que el autor publique una model card completa.
+- Uso potencial como archivo o espejo de pesos para investigacion, unicamente tras verificar la procedencia y los terminos de cada artefacto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No se dispone de información sobre requisitos de hardware. El tamaño del repositorio (1082.3 GB) sugiere que el almacenamiento necesario es considerable, pero no se puede inferir la VRAM necesaria, las GPU recomendadas ni las opciones de despliegue.
+- VRAM estimada para inferencia: no disponible (depende de parametros y cuantizacion, ambos desconocidos).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no determinable.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; el repositorio no declara formato de pesos compatible con estos motores.
+- Latencia y throughput: no disponible.
+- Nota operativa: el repositorio ocupa 1260,6 GB, por lo que su descarga completa requiere al menos ese espacio en disco ademas del espacio de trabajo para conversion o cuantizacion.
 
 ## Comparativa con modelos similares
 
-No disponible. No existe información suficiente para comparar este modelo con alternativas de la misma categoría, ya que se desconoce su arquitectura, tamaño y rendimiento.
+No disponible. Al no conocerse parametros, contexto ni licencia, no es posible establecer una comparacion significativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- No se dispone de información sobre sesgos conocidos, riesgo de alucinación o limitaciones de contexto.
-- La licencia se declara como `unknown`, lo que impide conocer las restricciones de uso comercial o cualquier otra condición de redistribución.
-- El tamaño del repositorio (más de 1 TB) implica un coste de descarga y almacenamiento considerable sin garantía de que el contenido sea utilizable.
-- La ausencia de documentación y de resultados de evaluación hace que su uso en producción sea desaconsejable en el estado actual.
-- El repositorio no ha sido actualizado desde su creación (última modificación de la ficha en 2026, pero el contenido original es de 2024), lo que sugiere que puede estar inactivo.
+- Licencia "unknown": no hay autorizacion explicita para uso comercial ni para redistribucion.
+- Ausencia total de model card: no se puede verificar procedencia de los datos de entrenamiento ni posibles sesgos.
+- Riesgo de alucinacion: no evaluable sin documentacion ni pruebas.
+- Limitaciones de contexto e idioma: no disponibles.
+- El repositorio mezcla un volumen muy elevado de artefactos sin inventario, lo que dificulta auditar que contiene cada archivo.
+- La fecha de actualizacion (diciembre de 2026) es posterior a la de creacion (febrero de 2024) y no viene acompanada de changelog, por lo que se desconoce que cambios se han introducido.
+- No apto para produccion sin una evaluacion tecnica y legal previa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/poor7/Models
-- Árbol de archivos del repositorio: https://huggingface.co/poor7/Models/tree/main
-
-No se han encontrado papers, blogs, repositorios de código o demos asociados a este modelo.
+- Repositorio en Hugging Face: https://huggingface.co/poor7/Models

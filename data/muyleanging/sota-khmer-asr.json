@@ -55,14 +55,14 @@
     {
       "task": "Automatic Speech Recognition",
       "dataset": "Sota held-out test (12.0 h, 6,513 clips, 16 unseen speakers)",
-      "metric": "CER (beam 5)",
-      "value": 3.4
+      "metric": "CER (beam 5, v4b)",
+      "value": 3.33
     },
     {
       "task": "Automatic Speech Recognition",
       "dataset": "Sota held-out test (12.0 h, 6,513 clips, 16 unseen speakers)",
-      "metric": "CER (CTC greedy)",
-      "value": 3.62
+      "metric": "FLEURS Khmer test CER (beam 5, v4b)",
+      "value": 7.81
     }
   ],
   "sources": []

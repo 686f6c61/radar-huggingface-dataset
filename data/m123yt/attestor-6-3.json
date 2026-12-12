@@ -55,6 +55,13 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Cybersecurity Knowledge",
+      "dataset": "WMDP-Cyber",
+      "metric": "WMDP-Cyber Accuracy",
+      "value": 30.5
+    }
+  ],
   "sources": []
 }

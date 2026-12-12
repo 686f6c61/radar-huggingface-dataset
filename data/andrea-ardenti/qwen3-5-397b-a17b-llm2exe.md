@@ -2,106 +2,110 @@
 
 ## Resumen
 
-Qwen3.5-397B-A17B-LLM2EXE es una distribucion cuantizada y empaquetada del modelo Qwen3.5-397B-A17B de Qwen (Alibaba Cloud), preparada por Andrea Ardenti para su motor de inferencia LLM2EXE. El modelo original es un transformer de tipo mixture-of-experts (MoE) con 397.000 millones de parametros totales y 17.000 millones activos por token, publicado bajo licencia Apache-2.0. Esta version concreta no es un modelo nuevo: es el mismo conjunto de pesos cuantizado en Q4_K_M (con imatrix de Unsloth) y dividido en un GGUF "base" mas seis ficheros `.l2ex` que contienen los expertos.
+Qwen3.5-397B-A17B-LLM2EXE es una distribucion empaquetada del modelo Qwen3.5-397B-A17B de Qwen (Alibaba Cloud), convertido al formato propietario `.l2ex` del motor de inferencia LLM2EXE, desarrollado por andrea-ardenti. El objetivo no es otro que permitir ejecutar un modelo Mixture-of-Experts de gran escala (397B parametros totales, 17B activos por token) en un PC Windows convencional con 64 GB de RAM, leyendo los expertos desde un SSD NVMe a medida que se necesitan. La cuantizacion subyacente es Q4_K_M con imatrix de Unsloth, con expertos en Q4_K (gate, up) y Q5_K (down), y el resto de pesos en Q8_0.
 
-La propuesta de valor es permitir ejecutar un modelo MoE de casi 400.000 millones de parametros en un PC Windows convencional con 64 GB de RAM, leyendo desde un SSD NVMe los expertos que no caben en memoria. El motor LLM2EXE, escrito en C, mantiene en RAM solo una parte de los expertos (cache configurable) y accede al resto en disco durante el calculo, lo que reduce drasticamente los requisitos de memoria a costa de velocidad de generacion (2-2,6 tokens/s en el hardware de referencia).
+El repositorio ocupa 244,1 GB y se compone de siete ficheros: un GGUF "base" de 10,55 GB con metadatos, tokenizer, plantilla de chat y pesos no-expertos (atencion, DeltaNet, experto compartido), mas seis partes `.l2ex` que contienen los expertos MoE. El motor LLM2EXE esta escrito en C y mantiene solo una parte de los expertos en RAM (cache configurable), leyendo el resto del SSD durante el calculo. Segun el autor, se obtienen 2,1-2,6 tokens/s de generacion y 16,2-45,7 tokens/s de procesamiento de prompt en un Ryzen 7 8700G con 64 GB DDR5 y una GTX 1660 Super.
 
-Es relevante ahora porque demuestra una via practica para inferir modelos de escala frontier en hardware de consumo, sin GPU de datacenter y sin cloud, a cambio de throughput bajo. El proyecto esta en fase temprana y solo se ha validado en un unico equipo (Ryzen 7 8700G, 64 GB DDR5, NVMe, GTX 1660 Super), por lo que debe tratarse como experimental.
+La relevancia de esta ficha es doble: por un lado documenta un modelo de frontera (Qwen3.5-397B-A17B) bajo licencia Apache-2.0, y por otro describe una via poco convencional pero practica para ejecutarlo en hardware de consumo, algo historicamente reservado a clusters con GPUs de datacenter. Es un proyecto en fase temprana, probado en un unico equipo, por lo que las cifras deben tomarse como orientativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer mixture-of-experts (MoE) con atencion y DeltaNet; pesos no-expertos en Q8_0 |
-| Parametros totales | 397.000 millones (modelo base Qwen3.5-397B-A17B) |
-| Parametros activos | 17.000 millones por token |
-| Longitud de contexto | 131.072 tokens (128k) segun los ejemplos de uso del motor |
-| Tipos de cuantizacion | Q4_K_M con imatrix (expertos gate/up en Q4_K, down en Q5_K; resto Q8_0) |
-| Idiomas soportados | en, it |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con atencion y capas DeltaNet, segun la model card del autor |
+| Parametros totales | 397B (nominal del modelo base); 9.799.293.696 parametros reportados en safetensors del repo base (dato inconsistente, ver limitaciones) |
+| Parametros activos | 17B (nominal del modelo base) |
+| Longitud de contexto | Hasta 131.072 tokens (128k) segun el ejemplo de servidor del autor |
+| Tipos de cuantizacion | Q4_K_M con imatrix (expertos: Q4_K en gate/up, Q5_K en down; resto en Q8_0) |
+| Idiomas soportados | Ingles (en), italiano (it) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF base (10,55 GB) + 6 ficheros `.l2ex` (244 GB total); no compatible con llama.cpp |
+| Formato de pesos | GGUF "base" (10,55 GB) + 6 ficheros `.l2ex` (formato propietario LLM2EXE); no compatible con llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-397B-A17B es un transformer MoE con 397.000 millones de parametros totales y 17.000 millones activos por token. La model card del empaquetado menciona explicitamente componentes de atencion y DeltaNet, ademas de un experto compartido, lo que sugiere una arquitectura hibrida con capas de atencion lineal/DeltaNet combinadas con capas de atencion clasica. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
+El modelo base Qwen3.5-397B-A17B es un transformer Mixture-of-Experts con 397B parametros totales y 17B activos por token. La model card del autor menciona explicitamente capas de atencion y DeltaNet entre los pesos no-expertos, lo que sugiere una arquitectura hibrida con mecanismos de estado recurrente/lineal combinados con atencion clasica. No se proporcionan en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO o RL posterior.
 
-El trabajo de este repositorio no modifica los pesos: `l2e_split` copia los pesos de la cuantizacion Q4_K_M de Unsloth sin alterarlos, de modo que la salida es bit a bit identica a la del GGUF original (verificado por el autor). La innovacion tecnica esta en el motor LLM2EXE, que implementa offload de expertos a SSD: mantiene en RAM una cache de expertos (16-40 GB) y lee del disco los restantes durante el forward pass. El autor verifica paridad de generacion greedy con llama.cpp en 5 de 5 prompts y equivalencia byte a byte entre las 6 partes `.l2ex` y el fichero unico de expertos.
+La innovacion tecnica de esta distribucion no reside en el entrenamiento sino en el empaquetado y el motor de ejecucion. LLM2EXE, escrito en C, implementa offload de expertos a SSD: mantiene en RAM un subconjunto de expertos (cache de 16-40 GB en los ejemplos) y lee del NVMe los expertos restantes durante el forward pass. El autor reporta verificacion bit a bit contra el GGUF original de Unsloth (mismos tokens y log-probabilidades), y equivalencia de generacion greedy con llama.cpp en 5 de 5 prompts. La conversion la realiza la herramienta `l2e_split`, que copia los pesos sin modificarlos.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno mediante plantilla de chat incluida en el GGUF base.
-- Razonamiento y respuesta a instrucciones propias del modelo Qwen3.5-397B-A17B subyacente.
-- Capacidades multilingues limitadas a ingles e italiano segun los metadatos del repositorio.
-- Servidor compatible con la API de OpenAI (`l2e_server.exe`), lo que permite integrarlo con clientes como opencode o llama-swap.
-- Procesamiento de prompts largos (hasta 128k tokens de contexto) con cache de prompt reutilizable entre peticiones.
-- Aceleracion opcional de prompt processing mediante GPU con Vulkan 1.3.
-- No se documentan en la informacion disponible capacidades especificas de tool calling, agentes, vision o audio para este empaquetado.
+- Generacion de texto conversacional multi-turno, con plantilla de chat incluida en el GGUF base.
+- Razonamiento y respuesta a instrucciones, heredados del modelo base Qwen3.5-397B-A17B.
+- Capacidades de codigo y matematicas, presumiblemente presentes en el modelo base (no detalladas en la informacion disponible).
+- Soporte de servidor compatible con la API de OpenAI (`l2e_server.exe`), lo que habilita integracion con clientes como opencode o llama-swap.
+- Procesamiento de contexto largo: hasta 128k tokens con `--cache 24` y `-c 131072`.
+- Idiomas: ingles e italiano declarados.
+- Aceleracion opcional por GPU via Vulkan 1.3 para el procesamiento de prompt (no para generacion, segun los datos del autor).
+- No se documentan en la informacion disponible capacidades de vision, audio, tool calling nativo ni modo thinking explicito.
 
 ## Casos de uso
 
-- Inferencia local de un modelo de escala frontier en estaciones de trabajo sin GPU de datacenter: con 64 GB de RAM y un NVMe de 244 GB se puede servir el modelo en local para tareas de razonamiento, aceptando 2-2,6 tokens/s.
-- Asistencia de programacion con opencode: el autor documenta el uso con opencode; el primer prompt de ~10.000 tokens tarda unos 5 minutos con `--gpu`, pero las peticiones siguientes reutilizan el prompt cacheado y arrancan en segundos.
-- Servidor compatible con OpenAI para prototipos internos: `l2e_server.exe` expone un endpoint en el puerto configurado, integrable con llama-swap y otros clientes que hablan el protocolo de OpenAI.
-- Procesamiento de documentos largos en italiano o ingles: la ventana de 128k tokens permite analizar contratos, informes o bases de codigo extensas en una sola pasada, con el coste de latencia asociado.
-- Evaluacion e investigacion de modelos MoE masivos sin acceso a cloud: util para estudiar comportamiento de modelos de 397B en hardware de consumo, con la ventaja de que los pesos son identicos al GGUF original.
-- Despliegue en entornos con restricciones de conectividad o privacidad: al ejecutarse completamente en local, los datos no salen del equipo, lo que encaja en escenarios con requisitos de soberania del dato.
-- Experimentacion con motores de inferencia alternativos: sirve como banco de pruebas para comparar LLM2EXE frente a llama.cpp en el mismo hardware (el autor reporta 0,46 tokens/s en llama.cpp frente a 2,1-2,6 en LLM2EXE).
+- Inferencia local de un modelo de gran escala en estacion de trabajo Windows: un desarrollador con 64 GB de RAM y NVMe puede ejecutar Qwen3.5-397B-A17B sin GPU de datacenter, a 2-2,6 tokens/s, adecuado para tareas asincronas o por lotes donde la latencia no es critica.
+- Asistente de codigo integrado en opencode: el autor documenta el uso con opencode; el primer prompt de ~10.000 tokens tarda unos 5 minutos con `--gpu`, pero las peticiones siguientes reutilizan el prompt cacheado y arrancan en segundos.
+- Servidor OpenAI-compatible para herramientas de desarrollo: `l2e_server.exe` expone un endpoint compatible con la API de OpenAI en el puerto configurado, lo que permite conectar IDEs, agentes o frameworks que esperan ese contrato sin adaptadores.
+- Experimentacion e investigacion con MoE y offload a disco: el proyecto sirve como banco de pruebas para estudiar el rendimiento de tecnicas de cache de expertos y lectura desde SSD en modelos de 397B.
+- Procesamiento de documentos largos en italiano o ingles: con 128k tokens de contexto, el modelo puede resumir o extraer informacion de contratos, informes o articulos extensos en una sola pasada.
+- Generacion por lotes no interactiva: para tareas de sintesis, traduccion o clasificacion donde el throughput importa mas que la latencia, el modo `l2e_run.exe` con `-n 200` permite encolar peticiones.
+- Docencia y demostraciones: permite mostrar el comportamiento de un modelo de frontera en hardware asequible, con la advertencia de que el proyecto esta en fase temprana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor solo reporta metricas de rendimiento del motor en su hardware de referencia (Ryzen 7 8700G, 64 GB DDR5, NVMe, GTX 1660 Super 6 GB, 16 hilos):
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor solo reporta metricas de rendimiento del motor en su hardware de referencia (Ryzen 7 8700G, 64 GB DDR5, NVMe, GTX 1660 Super 6 GB, 16 hilos):
 
 | Metrica | Valor |
 |---|---|
-| Generacion, cache de expertos 16 GB | 2,1 tokens/s |
-| Generacion, cache de expertos 40 GB | 2,6 tokens/s |
-| Prompt de 2048 tokens, solo CPU | 16,2 tokens/s |
-| Prompt de 2048 tokens, `--gpu` y cache 24 GB | 45,7 tokens/s |
-| Generacion con llama.cpp en el mismo PC (mmap, 8 hilos) | 0,46 tokens/s |
-| Primer prompt de opencode (~10.000 tokens, `--gpu`) | ~5 minutos |
-| Generacion en SSD SATA en lugar de NVMe | ~0,2 tokens/s |
+| Generacion con cache de expertos de 16 GB | 2,1 tokens/s |
+| Generacion con cache de expertos de 40 GB | 2,6 tokens/s |
+| Procesamiento de prompt de 2048 tokens, solo CPU | 16,2 tokens/s |
+| Procesamiento de prompt de 2048 tokens, `--gpu` con cache 24 GB | 45,7 tokens/s |
+| Generacion con llama.cpp en el mismo PC (GGUF via mmap, 8 hilos) | 0,46 tokens/s |
+| Generacion en SSD SATA (en lugar de NVMe) | ~0,2 tokens/s |
 
 ## Requisitos de hardware
 
+- Sistema operativo: Windows 10/11 de 64 bits.
+- CPU: con AVX2 y FMA (Intel desde 2013, cualquier AMD Ryzen).
 - RAM: 64 GB recomendados; el motor usa ~35 GB al inicio de la conversacion y ~45 GB con 128k tokens de contexto y `--cache 24`.
-- Disco: SSD NVMe con 244 GB libres; en SATA la generacion cae de ~2 a ~0,2 tokens/s porque los expertos se leen durante el calculo.
-- CPU: Windows 10/11 64 bits con AVX2 y FMA (Intel desde 2013, cualquier AMD Ryzen).
-- GPU: opcional, con Vulkan 1.3; acelera el prompt processing de ~16 a ~46 tokens/s con una GTX 1660 Super de 6 GB.
-- No cabe en GPU de consumo para inferencia completa: el modelo ocupa 244 GB en Q4_K_M y depende del offload a SSD.
-- Despliegue: exclusivamente con LLM2EXE (`l2e_run.exe` para una pregunta, `l2e_server.exe` para servidor OpenAI-compatible); no es compatible con llama.cpp, vLLM, Ollama ni TGI.
-- Throughput estimado: 2,1-2,6 tokens/s de generacion y 16-46 tokens/s de procesamiento de prompt en el hardware de referencia.
+- Disco: SSD NVMe con 244 GB libres. En SATA la generacion cae de ~2 a ~0,2 tokens/s.
+- GPU (opcional): tarjeta con Vulkan 1.3; acelera el procesamiento de prompt (de ~16 a ~46 tokens/s con una GTX 1660 Super de 6 GB). No se documenta aceleracion de generacion por GPU.
+- VRAM estimada para inferencia: no disponible como cifra unica; el modelo reside en RAM y SSD, no en VRAM. La GPU solo interviene en el procesamiento de prompt.
+- GPUs recomendadas: no disponible; el autor solo prueba con GTX 1660 Super. No hay datos para A100, H100 o RTX 4090.
+- Cabe en GPU de consumo: no aplica en el sentido habitual; el modelo no cabe en VRAM de consumer, pero se ejecuta con offload a RAM/SSD.
+- Opciones de despliegue: LLM2EXE (`l2e_run.exe` para CLI, `l2e_server.exe` para servidor OpenAI-compatible). No es compatible con llama.cpp, vLLM, TGI, Ollama ni otros motores, segun advierte el autor.
+- Latencia y throughput: ver tabla de rendimiento; el primer prompt de ~10.000 tokens con opencode tarda ~5 minutos con `--gpu`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Formato / motor | Notas |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Formato / motor | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-397B-A17B-LLM2EXE (este) | 397B / 17B | 128k | Apache-2.0 | GGUF + `.l2ex` / LLM2EXE | Offload de expertos a SSD, 2-2,6 tok/s en PC de 64 GB |
-| Qwen3.5-397B-A17B (original) | 397B / 17B | no disponible | Apache-2.0 | safetensors | Pesos completos; requiere infraestructura de datacenter |
-| Unsloth Qwen3.5-397B-A17B-GGUF | 397B / 17B | no disponible | Apache-2.0 | GGUF Q4_K_M | Origen de la cuantizacion; ejecutable con llama.cpp (0,46 tok/s en el hardware de referencia) |
+| Qwen3.5-397B-A17B-LLM2EXE (esta ficha) | 397B / 17B | 128k | Apache-2.0 | `.l2ex` + GGUF base, solo LLM2EXE | Hugging Face, 480 descargas |
+| Qwen3.5-397B-A17B (original) | 397B / 17B | no disponible en la informacion | Apache-2.0 | safetensors, transformers/vLLM | Hugging Face (Qwen) |
+| Unsloth Qwen3.5-397B-A17B-GGUF | 397B / 17B | no disponible en la informacion | Apache-2.0 | GGUF Q4_K_M con imatrix, llama.cpp | Hugging Face (Unsloth) |
 
-No se dispone en la informacion proporcionada de datos de benchmarks que permitan comparar calidad frente a alternativas de la misma categoria.
+No se dispone de datos de benchmarks de calidad para comparar el rendimiento real frente a alternativas. La comparativa se limita a parametros, contexto, licencia y formato de despliegue.
 
 ## Limitaciones y advertencias
 
-- Proyecto en fase temprana: LLM2EXE solo se ha probado en un unico PC; el autor pide reportes de otros hardware.
-- Throughput muy bajo: 2-2,6 tokens/s de generacion limita su uso a tareas asincronas o por lotes, no a interaccion en tiempo real.
-- Dependencia critica del almacenamiento: en SSD SATA el rendimiento cae a ~0,2 tokens/s, lo que hace el modelo practicamente inutilizable.
-- Incompatibilidad de formato: los ficheros `.l2ex` solo funcionan con LLM2EXE; el GGUF base por si solo no es utilizable con llama.cpp ni otros motores.
-- Idiomas: los metadatos declaran unicamente ingles e italiano; no se garantiza un buen comportamiento en castellano.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no hay evaluaciones publicadas de calidad en la informacion disponible.
-- Sesgos: no se documentan evaluaciones de sesgo en la informacion proporcionada.
-- Licencia Apache-2.0 permite uso comercial, pero el motor LLM2EXE esta en licencia MIT y en desarrollo activo, con posible inestabilidad.
-- Requiere 244 GB de disco libre y descarga de 7 ficheros que deben estar en la misma carpeta; descargas incompletas se detectan al arrancar el motor.
+- Proyecto en fase temprana: LLM2EXE esta "under active development" y solo se ha probado en un unico PC (Ryzen 7 8700G, 64 GB DDR5, NVMe, GTX 1660 Super). Las cifras de rendimiento no son extrapolables sin validacion.
+- Incompatibilidad de formato: los ficheros `.l2ex` no funcionan con llama.cpp ni con otros motores; el GGUF base por si solo no es utilizable. Requiere las 7 piezas en la misma carpeta.
+- Inconsistencia en el recuento de parametros: la informacion de Hugging Face reporta 9.799.293.696 parametros en safetensors, mientras que el nombre y la model card hablan de 397B totales. Esta discrepancia debe verificarse antes de usar el modelo en produccion.
+- Dependencia de hardware especifico: Windows x64, CPU con AVX2/FMA, 64 GB de RAM y SSD NVMe con 244 GB libres. En SATA el rendimiento cae a ~0,2 tokens/s.
+- Idiomas limitados: solo ingles e italiano declarados; el rendimiento en castellano no esta documentado.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad ni benchmarks de calidad en la informacion disponible.
+- Sesgos: no se documentan analisis de sesgo en la informacion proporcionada.
+- Latencia alta en generacion (2-2,6 tokens/s), lo que limita su uso a escenarios asincronos o por lotes.
+- Licencia Apache-2.0 permite uso comercial, pero la responsabilidad sobre el modelo base Qwen3.5-397B-A17B recae en sus terminos originales; el motor LLM2EXE es MIT.
+- El autor no garantiza soporte ni mantenimiento; los informes de errores se canalizan via GitHub Issues.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/andrea-ardenti/Qwen3.5-397B-A17B-LLM2EXE
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-397B-A17B
+- Repositorio Hugging Face: https://huggingface.co/andrea-ardenti/Qwen3.5-397B-A17B-LLM2EXE
+- Modelo base Qwen3.5-397B-A17B: https://huggingface.co/Qwen/Qwen3.5-397B-A17B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-397B-A17B/blob/main/LICENSE
-- Cuantizacion de Unsloth: https://huggingface.co/unsloth/Qwen3.5-397B-A17B-GGUF
-- Motor LLM2EXE (GitHub): https://github.com/andreaardenti/LLM2EXE
-- Releases de LLM2EXE: https://github.com/andreaardenti/LLM2EXE/releases
-- Incidencias de LLM2EXE: https://github.com/andreaardenti/LLM2EXE/issues
-- Guia de opencode: https://github.com/andreaardenti/LLM2EXE#using-the-model-with-opencode
-- Guia de llama-swap: https://github.com/andreaardenti/LLM2EXE#using-the-model-with-llama-swap
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Cuantizacion Q4_K_M de Unsloth: https://huggingface.co/unsloth/Qwen3.5-397B-A17B-GGUF
+- Motor LLM2EXE (repositorio): https://github.com/andreaardenti/LLM2EXE
+- Binarios precompilados de LLM2EXE (Windows x64): https://github.com/andreaardenti/LLM2EXE/releases
+- Issues de LLM2EXE: https://github.com/andreaardenti/LLM2EXE/issues
+- Guia de uso con opencode: https://github.com/andreaardenti/LLM2EXE#using-the-model-with-opencode
+- Guia de uso con llama-swap: https://github.com/andreaardenti/LLM2EXE#using-the-model-with-llama-swap
+- llama.cpp (base del formato y tipos de cuantizacion): https://github.com/ggml-org/llama.cpp

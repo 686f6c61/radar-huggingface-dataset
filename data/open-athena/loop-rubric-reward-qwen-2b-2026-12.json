@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "open-athena/loop-rubric-reward-qwen-2b-2026.12",
+  "slug": "open-athena-loop-rubric-reward-qwen-2b-2026-12",
+  "author": "open-athena",
+  "url": "https://huggingface.co/open-athena/loop-rubric-reward-qwen-2b-2026.12",
+  "created_at": "2026-12-12T19:36:17.000Z",
+  "updated_at": "2026-12-12T19:36:54.000Z",
+  "license": "openmdw-1.1",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5",
+    "text-classification",
+    "marin",
+    "reward-model",
+    "regression",
+    "en",
+    "base_model:Qwen/Qwen3.5-2B",
+    "base_model:finetune:Qwen/Qwen3.5-2B",
+    "license:openmdw-1.1",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2213243712,
+  "parameters_human": "2.21B",
+  "storage_bytes": 8873044950,
+  "storage_human": "8.9 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-2B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

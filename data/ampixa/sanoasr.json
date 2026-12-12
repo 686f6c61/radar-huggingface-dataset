@@ -1,0 +1,101 @@
+{
+  "schema": 2,
+  "id": "ampixa/sanoasr",
+  "slug": "ampixa-sanoasr",
+  "author": "ampixa",
+  "url": "https://huggingface.co/ampixa/sanoasr",
+  "created_at": "2026-12-12T16:12:39.000Z",
+  "updated_at": "2026-12-12T16:18:58.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "icefall",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "icefall",
+    "speech-recognition",
+    "streaming",
+    "zipformer",
+    "transducer",
+    "on-device",
+    "webassembly",
+    "automatic-speech-recognition",
+    "en",
+    "dataset:openslr/librispeech_asr",
+    "arxiv:2310.11230",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 74149454,
+  "storage_human": "74 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "LibriSpeech dev-clean",
+      "metric": "streaming 320 ms",
+      "value": 6.72
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech dev-clean",
+      "metric": "second pass",
+      "value": 4.98
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech dev-other",
+      "metric": "streaming 320 ms",
+      "value": 16.11
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech dev-other",
+      "metric": "second pass",
+      "value": 12.01
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech dev-clean",
+      "metric": "streaming 320 ms",
+      "value": 11.29
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech dev-clean",
+      "metric": "second pass",
+      "value": 8.89
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech dev-other",
+      "metric": "streaming 320 ms",
+      "value": 23.47
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech dev-other",
+      "metric": "second pass",
+      "value": 19.08
+    }
+  ],
+  "sources": []
+}

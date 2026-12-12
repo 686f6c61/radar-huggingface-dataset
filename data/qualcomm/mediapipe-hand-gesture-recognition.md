@@ -2,133 +2,118 @@
 
 ## Resumen
 
-MediaPipe-Hand-Gesture-Recognition es un pipeline de visión por computador en tiempo real publicado por Qualcomm en Hugging Face. No es un modelo de lenguaje: encadena tres redes convolucionales ligeras —un detector de palma (palm_detector, 1,76 M de parámetros), un detector de 21 puntos de referencia de la mano (hand_landmark_detector, 2,72 M) y un clasificador de gestos predefinidos (canned_gesture_classifier, 143 K)— para localizar manos en una imagen, estimar su esqueleto, determinar la lateralidad (izquierda/derecha) y asignar una etiqueta gestual. En total suma unos 4,62 M de parámetros y aproximadamente 17,7 MB en precisión float, que se reducen a unos 5,35 MB con cuantización w8a8.
+MediaPipe-Hand-Gesture-Recognition es un pipeline de vision por computador en tiempo real que detecta manos, predice 21 puntos clave (landmarks) por mano, determina la lateralidad (izquierda/derecha) y clasifica gestos de un conjunto predefinido. El modelo original es un desarrollo de Google dentro de MediaPipe, y esta ficha corresponde a la version reempaquetada y optimizada por Qualcomm para ejecutarse en dispositivos con SoC Snapdragon y otros aceleradores de la compania.
 
-El modelo no es original de Qualcomm: es una reexportación optimizada de la implementación de MediaPipe de Google, compilada y perfilada con Qualcomm AI Hub Workbench para ejecutarse en la NPU Hexagon de los chips Snapdragon y Dragonwing. Su interés práctico actual es servir como componente listo para producción en aplicaciones Android, XR y de borde donde se necesita inferencia por debajo del milisegundo, licencia Apache 2.0 y funcionamiento sin dependencia de la nube.
+El pipeline se compone de tres submodelos: un detector de palmas (palm_detector, 1,76 M de parametros), un detector de landmarks de mano (hand_landmark_detector, 2,72 M de parametros) y un clasificador de gestos predefinidos (canned_gesture_classifier, 143 K de parametros). La entrada se resuelve a 256x256 y los pesos se distribuyen en formato ONNX, QNN_DLC y TFLite, tanto en precision float como cuantizados w8a8.
 
-Se distribuye en tres formatos (ONNX, QNN_DLC y TFLite) en precisiones float y w8a8, con resolución de entrada de 256x256 píxeles y soporte de exportación personalizada mediante la librería `qai_hub_models`.
+Es relevante para desarrolladores que necesitan inferencia de gestos de mano de baja latencia en el propio dispositivo (on-device), sin enviar video a la nube. Las latencias publicadas en NPU son del orden de decimas de milisegundo para el clasificador y de pocos milisegundos para el detector de landmarks, lo que permite procesar video en tiempo real en movil, XR o IoT industrial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de visión en tres etapas: detector de palma, detector de 21 landmarks y clasificador de gestos; la model card no detalla la topología interna de cada red |
-| Parametros totales | ~4,62 M (143 K canned_gesture_classifier + 2,72 M hand_landmark_detector + 1,76 M palm_detector) |
-| Parametros activos | no aplica (no es una arquitectura de mezcla de expertos) |
-| Longitud de contexto | no aplica (modelo de visión; la entrada es una imagen de 256x256 píxeles) |
-| Tipos de cuantizacion | float y w8a8 (8 bits en pesos y activaciones) |
-| Idiomas soportados | no aplica (modelo de visión; no procesa lenguaje natural) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX, QNN_DLC (Qualcomm AI Engine Direct / QAIRT) y TFLite; exportable desde PyTorch con la librería qai_hub_models |
-| Resolucion de entrada | 256x256 píxeles |
-| Componentes | 3 (palm_detector, hand_landmark_detector, canned_gesture_classifier) |
-| Tamano en disco (float) | ~17,7 MB (6,75 MB + 10,4 MB + 577 KB) |
-| Tamano en disco (w8a8) | ~5,35 MB (2,05 MB + 3,12 MB + 180 KB) |
-| Puntos de referencia | 21 landmarks por mano |
-| Clases de gesto | conjunto predefinido ("canned"); la model card no enumera las etiquetas |
-| Unidad de calculo objetivo | NPU Hexagon de Qualcomm |
-| Runtime / SDK | QAIRT 2.45 y ONNX Runtime 1.27.1 |
-| Idiomas de la ficha | no aplica |
+| Arquitectura | Pipeline MediaPipe con tres submodelos (palm_detector, hand_landmark_detector, canned_gesture_classifier); arquitectura interna de cada submodelo no detallada en la informacion disponible |
+| Parametros totales | 4,62 M (suma de los tres submodelos: 1,76 M + 2,72 M + 143 K) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | float y w8a8 (pesos y activaciones de 8 bits) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX, QNN_DLC y TFLite (float y w8a8) |
+| Resolucion de entrada | 256x256 |
+| Tamano en disco (float) | palm_detector 6,75 MB; hand_landmark_detector 10,4 MB; canned_gesture_classifier 577 KB |
+| Tamano en disco (w8a8) | palm_detector 2,05 MB; hand_landmark_detector 3,12 MB; canned_gesture_classifier 180 KB |
+| Pipeline | object-detection |
+| Libreria | pytorch (exportado a ONNX, QNN_DLC y TFLite) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una cascada de detección y clasificación típica de MediaPipe: primero un detector de palma localiza la región de la mano en el fotograma; a partir de ese recorte, el detector de landmarks estima 21 puntos anatómicos (articulaciones y puntas de los dedos) y determina si la mano es izquierda o derecha; finalmente, el clasificador de gestos trabaja sobre esa representación y asigna una etiqueta de un conjunto cerrado definido por el pipeline original. La model card no especifica el detalle de las capas, la función de pérdida ni el mecanismo de anclaje del detector de palma.
+El modelo es un pipeline de vision en cascada. Primero, un detector de palmas localiza la mano en la imagen de entrada (256x256). A continuacion, el detector de landmarks predice 21 puntos clave sobre la region recortada de la mano, lo que permite estimar la pose y la lateralidad. Finalmente, el clasificador de gestos predefinidos asigna una etiqueta de gesto a partir de los landmarks. Los tres submodelos suman 4,62 M de parametros y estan pensados para ejecutarse en NPU de Qualcomm mediante el runtime QAIRT (Qualcomm AI Runtime).
 
-Qualcomm no ha entrenado este modelo: el repositorio contiene artefactos pre-exportados y compilados por Qualcomm AI Hub Workbench para distintas combinaciones de precision (float, w8a8), chipset y runtime. No hay información sobre el dataset de entrenamiento, el número de imágenes, la composición de datos reales frente a sintéticos ni si hubo ajuste fino posterior. La cuantización w8a8 es una optimización de inferencia, no una fase de entrenamiento, y no se documentan técnicas de calibración concretas. El tag `arxiv:2006.10214` del repositorio apunta al artículo asociado a la pipeline de MediaPipe Hands, cuyo contenido no se reproduce en la model card.
+La informacion proporcionada no detalla el dataset de entrenamiento, el numero de tokens (no aplica) ni si hubo etapas de ajuste fino con RLHF o DPO. Tampoco se especifica la composicion del conjunto de gestos predefinidos ni el numero exacto de clases. La innovacion principal de este reempaquetado es la exportacion a multiples runtimes (ONNX, QNN_DLC, TFLite) con cuantizacion w8a8, lo que reduce el tamano de los pesos entre 3 y 4 veces y habilita la ejecucion en NPU con latencias sub-milisegundo para el clasificador.
 
 ## Capacidades
 
-- Detección de manos en imágenes o fotogramas de vídeo en tiempo real.
-- Predicción de 21 landmarks por mano (articulaciones y puntas de los dedos).
-- Clasificación de lateralidad de la mano (izquierda o derecha).
-- Clasificación de gestos pertenecientes a un conjunto predefinido ("canned"); la lista exacta de etiquetas no se detalla en la model card.
-- Ejecución acelerada en la NPU Hexagon de SoC Qualcomm (Snapdragon, Dragonwing) con latencias del orden de décimas de milisegundo en el clasificador de gestos.
-- Exportación a tres runtimes (ONNX, QNN_DLC, TFLite) y posibilidad de recompilar con pesos ajustados, resoluciones de entrada personalizadas y otros dispositivos objetivo.
-- No genera texto, no dispone de tool calling ni function calling, no implementa agentes ni razonamiento multi-paso y no tiene capacidades multilingües: es exclusivamente un modelo de percepción visual.
+- Deteccion de manos en imagenes y video en tiempo real.
+- Prediccion de 21 landmarks por mano (pose de la mano).
+- Determinacion de lateralidad (mano izquierda o derecha).
+- Clasificacion de gestos de un conjunto predefinido (canned gestures); el listado exacto de gestos no esta disponible en la informacion proporcionada.
+- Inferencia on-device en NPU de Qualcomm (Snapdragon y Dragonwing) y en CPU/GPU via ONNX Runtime y TFLite.
+- Soporte de cuantizacion w8a8 para despliegue con bajo consumo de memoria.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Control por gestos en aplicaciones Android y XR: el clasificador de gestos a 0,037-0,193 ms en NPU permite ejecutar el reconocimiento en cada fotograma de una cámara a 60 fps sin afectar al presupuesto térmico del dispositivo.
-- Interacción sin contacto en automoción: integrado en el sistema de infoentretenimiento sobre un SoC Snapdragon, permite subir el volumen, aceptar llamadas o cambiar de pista con gestos de la mano, reduciendo la carga visual del conductor.
-- Accesibilidad: conversión de gestos en comandos para personas con movilidad reducida o con dificultades de habla, usando la lateralidad y los 21 landmarks como señales de control personalizables.
-- Realidad aumentada y filtros sociales: superposición de efectos anclados a los landmarks de la mano en aplicaciones de cámara, con latencia suficientemente baja para mantener el efecto pegado a la mano en movimiento.
-- Entornos clínicos y estériles: control de visores de imágenes médicas (PACS) o de equipos quirúrgicos mediante gestos, evitando el contacto físico con superficies.
-- Robótica y teleoperación: uso de los landmarks como vector de entrada de baja dimensión para mapear la pose de la mano humana a una pinza o mano robótica en lazos de control en el borde.
-- Domótica: encendido de luces, control de persianas o activación de escenas mediante gestos reconocidos localmente, sin enviar vídeo a la nube.
-- Analítica de interacción y estudios de usabilidad: registro agregado de gestos y número de manos presentes en un espacio (por ejemplo, en retail o museos) para métricas de atención, procesando el vídeo en el dispositivo.
+- Control por gestos en movil y XR: el pipeline procesa fotogramas de camara a 256x256 y clasifica gestos en menos de 0,1 ms en NPU, lo que permite interacciones sin contacto en gafas de realidad aumentada o cascos de realidad virtual.
+- Automocion y HMI en vehiculo: deteccion de gestos del conductor o pasajeros para controlar funciones del salpicadero sin tocar pantallas, aprovechando la latencia de decimas de milisegundo del clasificador.
+- Domotica sin contacto: activacion de luces, persianas o electrodomesticos mediante gestos predefinidos capturados por una camara integrada en un dispositivo IoT con SoC Qualcomm.
+- Rehabilitacion y seguimiento clinico: extraccion de los 21 landmarks para medir rangos de movimiento de la mano y los dedos en sesiones de fisioterapia, con procesamiento local que evita enviar video del paciente a la nube.
+- Robotica colaborativa: interpretacion de gestos humanos para dar ordenes simples (parar, avanzar, senalar) a brazos robotizados en lineas de fabricacion, con inferencia en el propio controlador.
+- Sistemas de accesibilidad: traduccion de gestos a comandos de interfaz para personas con movilidad reducida, ejecutandose en dispositivos de bajo consumo sin conexion.
+- Analisis de interaccion en retail: conteo y clasificacion de gestos de clientes frente a expositores o pantallas interactivas, con procesamiento on-device que reduce costes de ancho de banda y mejora la privacidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión en la informacion disponible. La model card solo incluye perfilado de latencia y memoria pico por chipset para el componente `canned_gesture_classifier` con runtime ONNX.
+La model card incluye una tabla de rendimiento por dispositivo para el submodelo `canned_gesture_classifier` en runtime ONNX. No se han publicado resultados de benchmarks de precision (accuracy, mAP) en la informacion disponible. Los datos de latencia y memoria son los siguientes:
 
-| Componente | Runtime | Precision | Chipset | Tiempo de inferencia (ms) | Memoria pico (MB) | Unidad de calculo |
+| Modelo | Runtime | Precision | Chipset | Inferencia (ms) | Memoria pico (MB) | Unidad de computo |
 |---|---|---|---|---|---|---|
-| canned_gesture_classifier | ONNX | float | Snapdragon X2 Elite | 0,042 | 1 - 1 | NPU |
-| canned_gesture_classifier | ONNX | float | Snapdragon X Elite | 0,054 | 1 - 1 | NPU |
-| canned_gesture_classifier | ONNX | float | Snapdragon 8 Gen 3 Mobile | 0,066 | 0 - 27 | NPU |
-| canned_gesture_classifier | ONNX | float | Snapdragon 8 Gen 1 Mobile | 0,119 | 0 - 32 | NPU |
-| canned_gesture_classifier | ONNX | float | Dragonwing IQ-8275 | 0,152 | 0 - 4 | NPU |
-| canned_gesture_classifier | ONNX | float | Dragonwing QCS8550 (Proxy) | 0,077 | 0 - 2 | NPU |
-| canned_gesture_classifier | ONNX | float | QCS8450 | 0,119 | 0 - 32 | NPU |
-| canned_gesture_classifier | ONNX | float | Dragonwing IQ-9075 | 0,193 | 0 - 3 | NPU |
-| canned_gesture_classifier | ONNX | float | Dragonwing IQ-X7181 | 0,054 | 1 - 1 | NPU |
-| canned_gesture_classifier | ONNX | float | Dragonwing Q-8750 | 0,049 | 0 - 22 | NPU |
-| canned_gesture_classifier | ONNX | float | Snapdragon 8 Elite Mobile | 0,049 | 0 - 22 | NPU |
-| canned_gesture_classifier | ONNX | float | Snapdragon 8 Elite Gen 5 Mobile | 0,06 | 0 - 19 | NPU |
-| canned_gesture_classifier | ONNX | w8a8 | Snapdragon X2 Elite | 0,037 | 1 - 1 | NPU |
-| canned_gesture_classifier | ONNX | w8a8 | Snapdragon X Elite | 0,048 | 1 - 1 | NPU |
-| canned_gesture_classifier | ONNX | w8a8 | Snapdragon 8 Gen 3 Mobile | 0,062 | 0 - 29 | NPU |
-| canned_gesture_classifier | ONNX | w8a8 | (resto de chipsets) | no disponible (tabla truncada en la informacion proporcionada) | no disponible | NPU |
+| canned_gesture_classifier | ONNX | float | Snapdragon 8 Elite Gen 5 for Galaxy | 0,061 | 0-24 | NPU |
+| canned_gesture_classifier | ONNX | float | Snapdragon 8 Elite for Galaxy | 0,056 | 0-27 | NPU |
+| canned_gesture_classifier | ONNX | float | Snapdragon X2 Elite | 0,047 | 1-1 | NPU |
+| canned_gesture_classifier | ONNX | float | Snapdragon X Elite | 0,053 | 1-1 | NPU |
+| canned_gesture_classifier | ONNX | float | Snapdragon 8 Gen 3 Mobile | 0,069 | 0-32 | NPU |
+| canned_gesture_classifier | ONNX | float | Snapdragon 8 Gen 1 Mobile | 0,102 | 0-39 | NPU |
+| canned_gesture_classifier | ONNX | float | Dragonwing IQ-8275 | 0,084 | 0-4 | NPU |
+| canned_gesture_classifier | ONNX | float | Dragonwing QCS8550 (proxy) | 0,082 | 0-2 | NPU |
+| canned_gesture_classifier | ONNX | float | QCS8450 | 0,102 | 0-39 | NPU |
+| canned_gesture_classifier | ONNX | float | Dragonwing IQ-9075 | 0,087 | 0-4 | NPU |
+| canned_gesture_classifier | ONNX | float | Dragonwing IQ-X7181 | 0,053 | 1-1 | NPU |
+| canned_gesture_classifier | ONNX | float | Dragonwing Q-8750 | 0,056 | 0-27 | NPU |
+| canned_gesture_classifier | ONNX | float | Snapdragon 8 Elite Extreme Gen 6 | 0,047 | 0-24 | NPU |
+| canned_gesture_classifier | ONNX | float | Snapdragon 8 Elite Gen 6 | 0,049 | 0-24 | NPU |
+| canned_gesture_classifier | ONNX | w8a8 | Snapdragon 8 Elite Gen 5 for Galaxy | 0,058 | no disponible | NPU |
 
-Los datos de latencia y memoria de `palm_detector` y `hand_landmark_detector` no estan disponibles en la informacion proporcionada, por lo que no es posible estimar la latencia extremo a extremo del pipeline completo. Tampoco hay metricas de exactitud, precision, recall ni IoU para la deteccion de manos o la clasificacion de gestos.
+No se han publicado resultados de benchmarks de precision ni de latencia para `palm_detector` y `hand_landmark_detector` en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: los tres componentes suman unos 17,7 MB en float y unos 5,35 MB en w8a8. La memoria pico medida por componente oscila entre 1 MB y 32 MB según el chipset, de modo que cualquier dispositivo con decenas de megabytes libres es suficiente.
-- GPU recomendadas: no aplica el catálogo de datacenter (A100, H100). El objetivo son las NPU Hexagon integradas en SoC Qualcomm Snapdragon (8 Gen 1, 8 Gen 3, 8 Elite, 8 Elite Gen 5, X Elite, X2 Elite) y Dragonwing (IQ-8275, IQ-9075, IQ-X7181, Q-8750, QCS8550, QCS8450).
-- Cabe en GPU de consumo: sí. Al ser un modelo de pocos megabytes, puede ejecutarse en cualquier GPU de consumo e incluso en CPU mediante ONNX Runtime o TFLite, aunque sin las latencias de NPU reportadas.
-- Opciones de despliegue: ONNX Runtime 1.27.1, QAIRT 2.45 (QNN_DLC), TFLite/LiteRT, la librería `qai_hub_models` para exportación y compilación personalizada, y el ecosistema MediaPipe en Android. Los frameworks de servidor para LLM (vLLM, TGI) no aplican.
-- Latencia: 0,037-0,193 ms para `canned_gesture_classifier` en NPU según chipset y precisión. La latencia extremo a extremo del pipeline no está disponible.
-- Throughput: no disponible.
+- VRAM estimada: no aplica en el sentido tradicional; el modelo esta pensado para memoria unificada de SoC. Los pesos ocupan entre 2,8 MB (w8a8, suma de los tres submodelos) y 17,7 MB (float, suma de los tres submodelos).
+- GPU recomendadas: no requiere GPU dedicada; se ejecuta en NPU Hexagon de Qualcomm, CPU o GPU integrada del SoC. Para escritorio, puede ejecutarse via ONNX Runtime en CPU o GPU.
+- Cabe en cualquier dispositivo movil moderno: el submodelo mas grande en float ocupa 10,4 MB y en w8a8 3,12 MB.
+- Opciones de despliegue: QAIRT (Qualcomm AI Runtime) con QNN_DLC, ONNX Runtime 1.30.0, TFLite; exportacion personalizada mediante la libreria `qai-hub-models` v0.68.0.
+- Latencia: 0,047-0,102 ms para `canned_gesture_classifier` en NPU segun chipset (precision float); latencia de los otros dos submodelos no disponible en la informacion proporcionada.
+- Throughput: no disponible de forma explicita; a partir de las latencias del clasificador se puede inferir un throughput muy alto en NPU, pero el cuello de botella real sera el detector de palmas y el de landmarks.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Gestos | Licencia | Formatos | Optimizado para NPU Qualcomm |
-|---|---|---|---|---|---|---|
-| qualcomm/MediaPipe-Hand-Gesture-Recognition (esta ficha) | ~4,62 M (3 componentes) | 256x256 | conjunto predefinido | Apache 2.0 | ONNX, QNN_DLC, TFLite | Si |
-| MediaPipe Gesture Recognizer (Google, pipeline original) | no disponible | no disponible | conjunto predefinido | Apache 2.0 | TFLite / .task | No documentado |
-| MediaPipe Hand Landmarker (Google) | no disponible | no disponible | no incluye clasificacion de gestos | Apache 2.0 | TFLite / .task | No documentado |
-| MediaPipe Hands (implementacion de referencia en google-ai-edge/mediapipe) | no disponible | no disponible | no disponible | Apache 2.0 | TFLite | No documentado |
+| Modelo | Parametros | Entrada | Formatos | Licencia | Enfoque |
+|---|---|---|---|---|---|
+| MediaPipe-Hand-Gesture-Recognition (Qualcomm) | 4,62 M (pipeline) | 256x256 | ONNX, QNN_DLC, TFLite | Apache-2.0 | Deteccion de manos + landmarks + gestos, optimizado para NPU Qualcomm |
+| MediaPipe Hands (Google, original) | No disponible | No disponible | TFLite | Apache-2.0 | Deteccion de manos y landmarks, sin clasificador de gestos integrado |
+| MediaPipe Gesture Recognizer (Google, original) | No disponible | No disponible | TFLite | Apache-2.0 | Pipeline completo equivalente, sin optimizacion especifica para Qualcomm |
 
-La comparativa se limita a datos verificables en la model card y en el repositorio de referencia; no se dispone de cifras de parámetros, exactitud ni latencia de las alternativas de Google para establecer una comparación cuantitativa.
+La comparativa con modelos de terceros (por ejemplo, detectores de manos genericos tipo YOLO-hand o BlazePalm) no esta disponible en la informacion proporcionada. La diferencia principal frente al MediaPipe original de Google es la exportacion a QNN_DLC y la cuantizacion w8a8 optimizada para NPU de Qualcomm, con latencias documentadas por chipset.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes. Cualquier evaluación tipo MMLU, HumanEval o GSM8K no aplica.
-- Sesgos conocidos: no disponibles. La model card no documenta la composición del dataset de entrenamiento, por lo que no es posible evaluar sesgos por tono de piel, tamaño de mano, lateralidad o condiciones de iluminación.
-- Riesgo de fallo en detección: previsible en oclusiones parciales, manos fuera de encuadre, movimiento rápido, poca luz o manos muy pequeñas respecto al encuadre. No se publican tasas de error.
-- Cobertura gestual cerrada: solo se clasifican los gestos del conjunto predefinido. Cualquier gesto fuera de ese conjunto se etiquetará incorrectamente o como clase nula.
-- Limitaciones de idioma: no aplica, al no procesar texto ni audio.
-- Rendimiento dependiente de la plataforma: las cifras de latencia y memoria se han medido exclusivamente en hardware Qualcomm con QAIRT y ONNX Runtime. En otras CPU, GPU o NPU los valores no son extrapolables.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificación, pero conviene revisar también las condiciones del proyecto MediaPipe original, del que deriva este pipeline.
-- Tracción mínima del repositorio: a fecha de consulta la ficha registra 0 descargas y 1 like, por lo que no existe validación comunitaria ni informes de fallos.
-- Información incompleta: la model card proporcionada está truncada, y faltan los datos de rendimiento de dos de los tres componentes, así como cualquier métrica de exactitud.
+- Solo clasifica gestos de un conjunto predefinido; el listado exacto de clases no esta disponible en la informacion proporcionada, por lo que no se puede garantizar cobertura de gestos personalizados sin reentrenamiento.
+- No se han publicado metricas de precision (accuracy, mAP, F1) en la informacion disponible; no es posible evaluar la calidad de la clasificacion sin pruebas propias.
+- Dependencia de la iluminacion y de la oclusion: al ser un pipeline de vision clasico, el rendimiento puede degradarse con manos parcialmente ocultas, guantes o condiciones de luz adversas.
+- Resolucion de entrada fija de 256x256: manos muy pequenas o muy lejanas pueden no detectarse.
+- La latencia publicada corresponde solo al clasificador de gestos; el rendimiento end-to-end del pipeline dependera de los otros dos submodelos, cuyas latencias no se detallan.
+- Licencia Apache-2.0: permite uso comercial y modificacion, pero se debe conservar el aviso de licencia y el aviso de copyright.
+- El modelo esta optimizado para hardware Qualcomm; en otras plataformas se puede usar la version ONNX o TFLite, pero sin las optimizaciones de NPU.
+- No es un modelo de lenguaje: no soporta generacion de texto, tool calling, agentes ni capacidades multilingues.
+- Riesgo de alucinacion no aplica en el sentido de LLM, pero si existe riesgo de falsos positivos en la clasificacion de gestos, especialmente con manos en movimiento o fuera de encuadre.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/qualcomm/MediaPipe-Hand-Gesture-Recognition
-- Página del modelo en Qualcomm AI Hub: https://aihub.qualcomm.com/models/mediapipe_hand_gesture
-- Repositorio qai_hub_models (código del modelo, v0.62.0): https://github.com/qualcomm/ai-hub-models/blob/v0.62.0/src/qai_hub_models/models/mediapipe_hand_gesture
-- Repositorio de Qualcomm AI Hub Models: https://github.com/qualcomm/ai-hub-models
-- Implementación original de MediaPipe: https://github.com/google-ai-edge/mediapipe
-- Artículo referenciado por el tag del repositorio: https://arxiv.org/abs/2006.10214
+- Hugging Face: https://huggingface.co/qualcomm/MediaPipe-Hand-Gesture-Recognition
+- Qualcomm AI Hub (modelo): https://aihub.qualcomm.com/models/mediapipe_hand_gesture
+- Repositorio GitHub de ai-hub-models (MediaPipe Hand Gesture): https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/mediapipe_hand_gesture
+- Implementacion original de MediaPipe (Google): https://github.com/google-ai-edge/mediapipe
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Descarga ONNX float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/mediapipe_hand_gesture/releases/v0.62.0/mediapipe_hand_gesture-onnx-float.zip
-- Descarga ONNX w8a8: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/mediapipe_hand_gesture/releases/v0.62.0/mediapipe_hand_gesture-onnx-w8a8.zip
-- Descarga QNN_DLC float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/mediapipe_hand_gesture/releases/v0.62.0/mediapipe_hand_gesture-qnn_dlc-float.zip
-- Descarga QNN_DLC w8a8: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/mediapipe_hand_gesture/releases/v0.62.0/mediapipe_hand_gesture-qnn_dlc-w8a8.zip
-- Descarga TFLite float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/mediapipe_hand_gesture/releases/v0.62.0/mediapipe_hand_gesture-tflite-float.zip
-- Descarga TFLite w8a8: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/mediapipe_hand_gesture/releases/v0.62.0/mediapipe_hand_gesture-tflite-w8a8.zip
-- Sitio corporativo de Qualcomm: https://www.qualcomm.com/
-- Información corporativa de Qualcomm: https://www.qualcomm.com/company
-- Relaciones con inversores de Qualcomm: https://investor.qualcomm.com/overview/default.aspx
+- Paper de referencia citado en los tags (arXiv:2006.10214): https://arxiv.org/abs/2006.10214
+- Web de Qualcomm: https://www.qualcomm.com/
+- Catalogo de productos Qualcomm: https://www.qualcomm.com/products

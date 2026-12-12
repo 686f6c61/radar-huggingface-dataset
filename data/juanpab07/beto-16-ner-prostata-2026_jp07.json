@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "Juanpab07/beto-16-ner-prostata-2026_JP07",
+  "slug": "juanpab07-beto-16-ner-prostata-2026_jp07",
+  "author": "Juanpab07",
+  "url": "https://huggingface.co/Juanpab07/beto-16-ner-prostata-2026_JP07",
+  "created_at": "2026-12-12T16:10:24.000Z",
+  "updated_at": "2026-12-12T16:10:47.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "token-classification",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "bert",
+    "token-classification",
+    "generated_from_trainer",
+    "base_model:dccuchile/bert-base-spanish-wwm-uncased",
+    "base_model:finetune:dccuchile/bert-base-spanish-wwm-uncased",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 109276437,
+  "parameters_human": "109.3M",
+  "storage_bytes": 437134357,
+  "storage_human": "437 MB",
+  "context_length": null,
+  "base_model": "dccuchile/bert-base-spanish-wwm-uncased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Frontend Frameworks for Responsive Web Design - GeeksforGeeks",
+      "url": "https://www.geeksforgeeks.org/blogs/best-frontend-frameworks-for-responsive-web-design/",
+      "snippet": "Oct 9, 2026 · Frontend frameworks simplify the development of responsive websites that adapt to different screen sizes and devices. …"
+    },
+    {
+      "title": "Top frontend frameworks for modern web development - Hostinger",
+      "url": "https://www.hostinger.com/tutorials/frontend-frameworks/",
+      "snippet": "Apr 30, 2026 · Discover the leading frontend frameworks, their features, and use cases to choose the best one for your web …"
+    },
+    {
+      "title": "19 Best Frontend Frameworks in 2026, Compared",
+      "url": "https://visionvix.com/best-frontend-frameworks/",
+      "snippet": "What are Fronted Frameworks? Frontend frameworks are pre-written collections of code, tools, and libraries that help developers …"
+    },
+    {
+      "title": "Top 7 Frontend Frameworks to Use in 2026: Pro Advice",
+      "url": "https://roadmap.sh/frontend/frameworks",
+      "snippet": "Get expert advice on frontend frameworks for 2026. Elevate your web development process with these top picks."
+    }
+  ]
+}

@@ -2,91 +2,92 @@
 
 ## Resumen
 
-`sd15-naruto-lora-run2` es un adaptador LoRA de rango 16 entrenado sobre Stable Diffusion 1.5 para generar imágenes con estética del universo Naruto. Lo publica el usuario nikhilkhaneja como parte de la asignatura DATA 266 Lab 2 (Team 42), utilizando el dataset `lambdalabs/naruto-blip-captions`, compuesto por aproximadamente 1.200 imágenes con leyendas generadas por BLIP. No es un modelo completo, sino un conjunto de pesos delta que se aplican sobre el UNet y las capas de atención del modelo base.
+sd15-naruto-lora-run2 es un adaptador LoRA de rango 16 entrenado sobre Stable Diffusion 1.5 para generar imagenes con el estilo visual del anime Naruto. Lo desarrolla nikhilkhaneja en el contexto de la asignatura DATA 266 Lab 2 (equipo 42), y esta marcado por el autor como la ejecucion final seleccionada entre varias. El repositorio ocupa aproximadamente 0,1 GB y contiene unicamente los pesos del adaptador, no el modelo base completo.
 
-El entrenamiento consistió en 1.200 pasos con una tasa de aprendizaje de 1e-4, sin que la model card detalle el optimizador, el tamaño de lote, la resolución de entrenamiento ni el hardware empleado. El resultado es un adaptador de dominio estrecho: funciona razonablemente bien con prompts cercanos al estilo y los personajes del dataset, y puede ignorar o degradar prompts fuera de dominio.
+El modelo resuelve un problema de personalizacion estilistica: adaptar un modelo text-to-image generico a un dominio visual concreto (personajes y estetica de Naruto) con un coste de entrenamiento minimo. Segun la model card, el entrenamiento completo consumio 0,362 GPU-horas en una RTX 4090 con un pico de 4,15 GB de VRAM, lo que lo situa en la categoria de fine-tunes asequibles para investigacion y docencia.
 
-Su interés es fundamentalmente educativo y metodológico: sirve como ejemplo reproducible de ajuste fino de bajo coste sobre un modelo de difusión latente de 860 M de parámetros (UNet), y como caso de estudio de sobreajuste con datasets pequeños. A fecha de la información disponible, el repositorio no tiene descargas ni valoraciones, y no se han publicado evaluaciones cuantitativas.
+Su relevancia es fundamentalmente academica y experimental: demuestra que un LoRA de 3,19 millones de parametros entrenables sobre 1.098 imagenes puede reducir el KID de 0,118 a 0,023 en prompts del dominio. No es un modelo de produccion ni un modelo de lenguaje: es un adaptador de difusion para generacion de imagenes 512x512.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rango 16) sobre Stable Diffusion 1.5, modelo de difusión latente con UNet, text encoder CLIP ViT-L/14 y VAE |
-| Parametros totales | Adaptador: no disponible. Modelo base SD 1.5: ~860 M en el UNet (dato del modelo base, no de la model card) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (generación text-to-image). Resolución nativa y resolución de entrenamiento: no disponibles en la model card |
-| Tipos de cuantizacion | No especificados por el autor; el adaptador se usa junto al base en fp16/fp32. Otras conversiones no documentadas |
-| Idiomas soportados | No disponible. El dataset emplea leyendas en inglés y el text encoder de SD 1.5 está entrenado principalmente en inglés |
-| Licencia | CreativeML OpenRAIL-M |
-| Formato de pesos | Adaptador LoRA para diffusers (repositorio de 0,1 GB); formato de serialización concreto no indicado en la model card |
+| Arquitectura | LoRA sobre Stable Diffusion 1.5 (UNet de difusion latente, transformer convolucional) |
+| Parametros totales | no disponible (adaptador de 3.188.736 parametros entrenables) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo text-to-image; prompts de texto, sin ventana de contexto definida) |
+| Tipos de cuantizacion | no disponible (el autor no documenta cuantizaciones; al ser LoRA fp16 se puede combinar con el base en fp16/fp32) |
+| Idiomas soportados | no disponible (los prompts dependen del codificador de texto CLIP de SD 1.5, predominantemente ingles) |
+| Licencia | creativeml-openrail-m |
+| Formato de pesos | no disponible en la informacion proporcionada (repositorio de 0,1 GB; tipicamente safetensors o binarios de LoRA, no confirmado) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre Stable Diffusion 1.5, un modelo de difusión latente que combina un autoencoder variacional (VAE) para comprimir imágenes a un espacio latente de menor dimensión, un UNet que predice el ruido en ese espacio y un text encoder CLIP ViT-L/14 que proyecta el prompt a embeddings de condicionamiento. La técnica LoRA introduce matrices de baja dimensión en las capas de atención, de modo que solo se entrenan esos parámetros adicionales mientras el resto del modelo permanece congelado. En este caso el rango es 16, un valor moderado que permite capturar estilo y rasgos del dominio sin un coste de almacenamiento elevado.
+El adaptador aplica LoRA de rango 16 sobre Stable Diffusion 1.5, un modelo de difusion latente con un UNet y un codificador de texto CLIP. El entrenamiento se realizo a resolucion 512x512 sobre el dataset lambdalabs/naruto-blip-captions, con 1.098 imagenes de entrenamiento y 123 de test tras eliminar 0 corruptas y 0 duplicadas, con un split 90/10 y semilla 266. Se usaron 1.200 pasos, batch efectivo de 4 (batch 1 con acumulacion de gradientes 4), learning rate constante de 0,0001, precision mixta fp16 y gradient checkpointing.
 
-El entrenamiento se realizó sobre `lambdalabs/naruto-blip-captions`, con aproximadamente 1.200 imágenes y leyendas BLIP, durante 1.200 pasos y con una tasa de aprendizaje de 1e-4. La model card no documenta el número de épocas, el tamaño de lote, la resolución de las imágenes, el optimizador, el scheduler de ruido ni si se aplicaron técnicas como *dropout* de texto o aumento de datos. Tampoco se indica si hubo validación, *early stopping* o selección de *checkpoints*; el repositorio contiene un único resultado de la ejecución ("run2"). No se emplearon técnicas de alineación tipo RLHF o DPO, habituales en modelos de lenguaje pero no aplicables de forma directa a este pipeline de difusión.
+No se documenta el numero total de tokens de texto ni la composicion detallada del dataset mas alla de las captions BLIP genericas. No consta RLHF ni DPO, algo esperable en un fine-tune de difusion. La innovacion tecnica destacable es la eficiencia: 0,362 GPU-horas y 4,15 GB de pico de memoria en una RTX 4090 para obtener una mejora sustancial de fidelidad al dominio (KID 0,023 frente a 0,118 del base).
 
 ## Capacidades
 
-- Generación de imágenes text-to-image condicionada por prompts en inglés, aplicando un sesgo estilístico y de personajes propio del dataset Naruto.
-- Aplicación como adaptador LoRA sobre Stable Diffusion 1.5, combinable con otros LoRA del ecosistema diffusers (con los conflictos habituales cuando se solapan estilos).
-- Personalización ligera de estilo: reproducción de rasgos visuales presentes en el dataset de entrenamiento (paleta, composición, diseño de personajes).
-- Integración en pipelines de generación por lotes mediante `diffusers` y `peft`, así como en interfaces como ComfyUI, Automatic1111 o SD.Next.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso, agentes ni planificación.
-- No procesa texto libre como un LLM: no hay generación de lenguaje, código ni matemáticas.
-- No dispone de modo *thinking*, visión de entrada, audio ni vídeo.
-- Capacidades multilingües: no documentadas; el condicionamiento efectivo se limita, en la práctica, al inglés.
+- Generacion de imagenes text-to-image a 512x512 en el estilo visual de Naruto.
+- Personalizacion estilistica: reproduce personajes y estetica del anime a partir de prompts en lenguaje natural.
+- Mejora de fidelidad al dominio: KID de 0,023 frente a 0,118 del SD 1.5 base en prompts in-domain.
+- Mantiene cierta diversidad entre semillas: LPIPS de 0,661 entre las semillas 0 y 1.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no documentadas; hereda el comportamiento del codificador CLIP de SD 1.5.
+- Capacidades especiales: no dispone de modo thinking, vision ni audio; es exclusivamente generativo de imagen.
 
 ## Casos de uso
 
-- Prácticas docentes de ajuste fino: el adaptador sirve para ilustrar el flujo completo de entrenamiento LoRA sobre un modelo de difusión, desde la carga del dataset hasta la inferencia, con un coste de cómputo bajo y un repositorio de 0,1 GB.
-- Prototipado rápido de estética anime: para equipos que necesitan explorar un estilo concreto antes de invertir en un *fine-tuning* completo o en un modelo propietario, el LoRA permite generar variaciones en minutos sobre una GPU de consumo.
-- Generación de *placeholders* visuales en desarrollo de interfaces: ilustraciones de relleno para maquetas de videojuegos, aplicaciones o demostraciones internas donde no se requiere calidad de producción.
-- Investigación sobre sobreajuste en datasets pequeños: con unas 1.200 imágenes y 1.200 pasos, el modelo es un caso útil para medir deriva de estilo, olvido de conceptos y sensibilidad al prompt.
-- Experimentos de composición de LoRA: combinarlo con adaptadores de estilo o de personaje para estudiar interferencias entre pesos de bajo rango en el UNet.
-- Demostraciones educativas de sesgos y derechos de autor: permite discutir en el aula por qué un dataset con personajes protegidos condiciona el uso comercial del resultado, incluso cuando la licencia del adaptador lo permitiría en principio.
-- Generación de imágenes de referencia para documentación interna o pruebas de *pipeline* de imagen (redimensionado, recorte, etiquetado), sin vocación de distribución pública.
+- Investigacion academica sobre fine-tuning eficiente: sirve como referencia reproducible de un LoRA de rango 16 con hiperparametros y metricas documentados, util para comparar tecnicas de adaptacion en cursos y laboratorios.
+- Generacion de arte conceptual de fan art: permite crear ilustraciones de personajes con estetica Naruto para prototipos no comerciales, con prompts in-domain y 30 pasos de muestreo a guidance 7.5.
+- Experimentos de evaluacion de modelos generativos: su tabla de KID, CLIP score y LPIPS con semillas fijas facilita estudiar la relacion entre fidelidad y diversidad en adaptadores pequenos.
+- Docencia en difusion: el bajo coste (0,362 GPU-horas, 4,15 GB de pico) permite que estudiantes reproduzcan el entrenamiento completo en una unica GPU consumer.
+- Pruebas de composicion de prompts: los 5 prompts composicionales del conjunto de evaluacion sirven para analizar como un LoRA de dominio estrecho degrada o mantiene la capacidad composicional del modelo base.
+- Generacion de assets para prototipos de videojuegos o narrativa visual: util en fases tempranas de diseño donde se necesita volumen de variaciones estilisticas rapidas y sin requisitos de produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye FID, CLIP score, evaluaciones humanas ni comparaciones cuantitativas con otros adaptadores o con el modelo base.
+Evaluacion con 20 prompts fijos (10 in-domain, 5 out-of-domain, 5 composicionales), semillas 0 y 1, 30 pasos y guidance 7.5.
+
+| Metrica | SD 1.5 base | Este LoRA |
+|---|---|---|
+| KID vs imagenes de test, prompts in-domain (menor es mejor) | 0,118 | 0,023 |
+| CLIP score, prompt vs imagen | 0,312 | 0,304 |
+| LPIPS entre las dos semillas (diversidad) | 0,686 | 0,661 |
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: el adaptador en sí ocupa 0,1 GB, pero requiere cargar el pipeline completo de Stable Diffusion 1.5. En fp16, el conjunto UNet + VAE + text encoder se sitúa típicamente en el entorno de 4 GB de VRAM; con resolución 512x512 y *batch* 1, 6-8 GB son suficientes.
-- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM. Una RTX 3060, RTX 4060 o RTX 4070 es adecuada; una RTX 4090 o A100 aportan margen para lotes mayores y mayores resoluciones, aunque están sobredimensionadas para este modelo.
-- Cabe en GPU de consumo: sí, en la mayoría de tarjetas con 6 GB o más. También es posible ejecutarlo en CPU, con latencias muy superiores y no cuantificadas en la información disponible.
-- Opciones de despliegue: `diffusers` + `peft` (carga del adaptador con `load_lora_weights`), ComfyUI, Automatic1111/Forge, SD.Next e InvokeAI. Para entornos sin GPU, existen alternativas de ejecución en CPU no documentadas por el autor.
-- Latencia y throughput: no disponibles. Dependen de la GPU, de la resolución, del número de pasos y del scheduler, parámetros que la model card no especifica.
+- VRAM estimada para inferencia: el adaptador es ligero (3,19 M de parametros entrenables); el consumo dominante es el del SD 1.5 base, tipicamente entre 4 y 8 GB en fp16 segun resolucion y pipeline.
+- GPU recomendadas: NVIDIA RTX 4090 (usada en el entrenamiento), A100 o H100 para lotes mayores; cualquier GPU con al menos 6-8 GB de VRAM para inferencia a 512x512.
+- Cabe en GPU consumer: si, incluidas RTX 3060, RTX 4060 y superiores, siempre que se cargue el base en fp16.
+- Opciones de despliegue: Diffusers (carga del LoRA sobre el pipeline de SD 1.5), Automatic1111/Forge, ComfyUI; no aplica vLLM, llama.cpp ni Ollama por no ser un modelo de lenguaje.
+- Latencia y throughput: no disponibles en la informacion proporcionada; el autor solo reporta tiempos de entrenamiento (0,362 GPU-horas).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Resolucion / contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / resolucion | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sd15-naruto-lora-run2 | LoRA r=16 sobre SD 1.5 (~860 M en UNet) | No especificada; base SD 1.5 nativa 512x512 | Sin benchmarks publicados | CreativeML OpenRAIL-M | Hugging Face, 0 descargas |
-| LoRA generico sobre SD 1.5 | LoRA de rango variable sobre el mismo UNet | 512x512 nativa | Depende del dataset; habitualmente con evaluaciones informales | CreativeML OpenRAIL-M | Amplia disponibilidad en Hugging Face y Civitai |
-| Fine-tuning completo de SD 1.5 | ~860 M en UNet, todos los pesos actualizados | 512x512 nativa | Mayor capacidad de ajuste, mayor riesgo de sobreajuste | CreativeML OpenRAIL-M | Requiere GPU de mayor VRAM y checkpoints de 2-4 GB |
-| LoRA sobre SDXL | LoRA sobre un UNet de ~2,6 B (dato del modelo base) | 1024x1024 nativa | Mayor fidelidad y adherencia al prompt en general | CreativeML OpenRAIL++-M | Amplia disponibilidad; requiere más VRAM |
+| sd15-naruto-lora-run2 | 3,19 M entrenables (LoRA r16) | 512x512 | KID 0,023 in-domain | creativeml-openrail-m | Hugging Face, 0 descargas |
+| Stable Diffusion 1.5 base | ~860 M (UNet) | 512x512 | KID 0,118 in-domain | creativeml-openrail-m | Ampliamente disponible |
+| Otros LoRA de estilo anime sobre SD 1.5 | no disponible | 512x512 | no disponible | variable | no disponible |
 
-Las cifras de parámetros y resolución de los modelos base provienen de la documentación pública de Stability AI y no están verificadas en esta model card. Para este adaptador concreto no existe ninguna comparación cuantitativa publicada.
+No se dispone de datos de benchmarks de terceros comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dataset de dominio muy estrecho (~1.200 imágenes): los prompts fuera del estilo o de los personajes de Naruto pueden ignorarse o producir resultados estilísticamente incoherentes, tal como advierte el propio autor.
-- Riesgo alto de sobreajuste: 1.200 pasos sobre 1.200 imágenes puede provocar memorización parcial de las imágenes de entrenamiento y escasa variabilidad.
-- Sesgos no evaluados: no se ha analizado el sesgo de representación de personajes, géneros, edades o corporalidades presente en el dataset original.
-- Riesgo de alucinación visual: el modelo puede generar anatomías incorrectas, texto ilegible y artefactos propios de SD 1.5, especialmente con prompts complejos o composiciones con múltiples sujetos.
-- Propiedad intelectual: Naruto es una obra protegida. El propio autor indica que el dataset es de uso exclusivamente no comercial y que el adaptador es para investigación y educación.
-- Restricciones de licencia: CreativeML OpenRAIL-M permite uso comercial con condiciones, pero las restricciones de uso del modelo base y los derechos sobre los personajes representados limitan de facto la explotación comercial del resultado.
-- Idiomas: no hay soporte multilingüe documentado; los prompts en castellano probablemente rindan peor que en inglés.
-- Ausencia de evaluación: sin métricas, sin comparaciones y con cero descargas, no hay evidencia externa de calidad ni de mantenimiento futuro.
-- Sin garantías de producción: no hay versionado semántico, ni pruebas de regresión, ni documentación de parámetros de inferencia recomendados (CFG, scheduler, *negative prompt*).
+- Entrenado con aproximadamente 1.100 imagenes de un unico estilo anime: los prompts fuera de dominio derivan hacia ese estilo o se ignoran parcialmente.
+- Las captions BLIP del dataset son genericas, lo que limita el control fino sobre atributos concretos.
+- El KID calculado sobre 20 imagenes es ruidoso; las cifras deben interpretarse como indicativas, no como conclusiones robustas.
+- Riesgo de memorizacion: en 10 generaciones in-domain, los 3 pares mas cercanos a imagenes de entrenamiento por similitud CLIP puntuaron 0,90-0,92, lo que sugiere cierta reproduccion de contenido del dataset.
+- Naruto es una obra con derechos de autor: el dataset y el adaptador son solo para investigacion y educacion no comercial, aunque la licencia del repositorio sea creativeml-openrail-m.
+- Las imagenes se generaron con el safety checker de Stable Diffusion activado; no se garantiza un filtrado equivalente en todos los pipelines de terceros.
+- No hay documentacion sobre sesgos, idiomas soportados ni comportamiento en produccion; no se recomienda su uso comercial ni en sistemas criticos.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/nikhilkhaneja/sd15-naruto-lora-run2)
-- [Modelo base: stable-diffusion-v1-5](https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5)
-- [Dataset: lambdalabs/naruto-blip-captions](https://huggingface.co/datasets/lambdalabs/naruto-blip-captions)
-- [Licencia CreativeML OpenRAIL-M](https://huggingface.co/spaces/CompVis/stable-diffusion-license)
+- Hugging Face: https://huggingface.co/nikhilkhaneja/sd15-naruto-lora-run2
+- Modelo base: https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5
+- Dataset: https://huggingface.co/datasets/lambdalabs/naruto-blip-captions
+- Licencia CreativeML OpenRAIL-M: https://huggingface.co/spaces/CompVis/stable-diffusion-license

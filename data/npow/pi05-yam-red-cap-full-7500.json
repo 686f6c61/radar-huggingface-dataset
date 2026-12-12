@@ -40,31 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "File Explorer in Windows | Microsoft Support",
-      "url": "https://support.microsoft.com/en-us/windows/experience/fileexplorer/file-explorer-in-windows",
-      "snippet": "Find and open File Explorer in Windows, and customize Quick access by pinning and removing files and folders."
-    },
-    {
-      "title": "Explorateur de fichiers dans Windows | Microsoft Support",
-      "url": "https://support.microsoft.com/fr-fr/windows/experience/fileexplorer/file-explorer-in-windows",
-      "snippet": "Recherchez et ouvrez Explorateur de fichiers dans Windows, puis personnalisez Accès rapide en épinglant et en supprimant des …"
-    },
-    {
-      "title": "Open File Explorer in Windows 11",
-      "url": "https://www.elevenforum.com/t/open-file-explorer-in-windows-11.20591/",
-      "snippet": "Dec 11, 2023 · This tutorial will show you different ways to open File Explorer in Windows 11. File Explorer …"
-    },
-    {
-      "title": "Add or Remove Recent Files in File Explorer Home in Windows 11",
-      "url": "https://www.elevenforum.com/t/add-or-remove-recent-files-in-file-explorer-home-in-windows-11.6825/",
-      "snippet": "Jun 1, 2022 · This tutorial will show you how to add or remove showing Recent files in File Explorer Home for your account in …"
-    },
-    {
-      "title": "Free up drive space in Windows | Microsoft Support",
-      "url": "https://support.microsoft.com/en-us/windows/experience/storage-filemanagement/free-up-drive-space-in-windows",
-      "snippet": "If your PC is running out of storage space, you may notice slower performance or trouble installing Windows updates. Freeing up …"
-    }
-  ]
+  "sources": []
 }

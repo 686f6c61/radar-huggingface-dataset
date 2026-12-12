@@ -2,91 +2,95 @@
 
 ## Resumen
 
-ASH PRIME es un adaptador LoRA de rango 16 entrenado sobre Qwen/Qwen3-8B (commit fijado de la release Qwen3-8B-Instruct-2507) por el desarrollador independiente vectolith (Ganiyu). No es un modelo completo, sino un ajuste fino de estilo e identidad: su objetivo declarado es imponer una voz de asistente "directa y basada en evidencia" (respuesta primero, razonamiento después, una sola advertencia relevante, sin cifras inventadas) y hacer que el modelo se identifique como "Ash Prime". El adaptador pesa 174,7 MB y se distribuye en formato PEFT/safetensors.
+ASH PRIME v0.1.0 es un ajuste fino mediante LoRA del modelo Qwen/Qwen3-8B, publicado por el usuario vectolith en Hugging Face. Se distribuye en dos formatos: los pesos ya fusionados en bf16 (cinco shards de safetensors) y el adaptador LoRA original (rango 16, alpha 32) para poder aplicarlo sobre la base o continuar el entrenamiento. El objetivo declarado del autor es dotar al modelo de una voz de asistente directa y orientada a la evidencia: responder primero, razonar después, incluir una única advertencia relevante y no inventar cifras.
 
-El entrenamiento se realizó sobre un corpus de identidad de 1700 registros en inglés, 3 épocas, 1275 pasos completos, en una única GPU Colab T4 con precisión fp16 y una longitud máxima de secuencia de 1024 tokens. La pérdida final registrada es de 0,00015 en el paso 1275 (media de los últimos 20 pasos registrados: 0,0742), un valor que el propio autor advierte que indica saturación de la capa de identidad, no calidad general.
+El modelo conserva la arquitectura Qwen3 causal LM de 36 capas, 4096 de dimensión oculta, 32 cabezas de atención y 8 cabezas KV, con 151936 tokens de vocabulario y 8.190 millones de parámetros. La ventana de contexto nativa de la base es de 40960 posiciones, aunque el entrenamiento del adaptador se realizó con secuencias de solo 1024 tokens.
 
-Es relevante ahora como ejemplo de adaptador de estilo de bajo coste sobre un modelo base Apache-2.0, y como caso práctico de las limitaciones de este tipo de ajustes: no añade conocimiento, no corrige errores de razonamiento del base, solo se entrenó en inglés y no se reclama ninguna puntuación de benchmark. El repositorio incluye los tres últimos checkpoints con estados del optimizador y el log de entrenamiento completo.
+Es relevante ahora porque ejemplifica un patrón habitual en el ecosistema open source: adaptaciones de bajo coste (una única ejecución en una Colab T4, 1275 pasos, 477 minutos) sobre modelos base potentes, publicadas con transparencia sobre el corpus, el protocolo de evaluación y los ficheros de resultados. Su utilidad práctica es limitada y muy específica: ajustar el tono y el comportamiento conversacional, no mejorar capacidades generales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen3-8B; r=16, alpha=32, dropout=0.05, 7 módulos de proyección, tarea CAUSAL_LM |
-| Parametros totales | Adaptador: 174.655.536 bytes en safetensors (aprox. 87 M parámetros en fp16); modelo base: 8B (no incluido en el repo) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | La del modelo base Qwen3-8B; el entrenamiento usó secuencias de 1024 tokens y el autor advierte de que no debe asumirse comportamiento de contexto largo |
-| Tipos de cuantizacion | El adaptador se distribuye sin cuantizar (safetensors); para llama.cpp se convierte a GGUF f16 mediante `convert_lora_to_gguf.py` y se aplica sobre un base cuantizado (ejemplo del autor: Q4_K_M) |
-| Idiomas soportados | Inglés (corpus de entrenamiento solo en inglés); el multilingüismo del base no se ve reforzado por el adaptador |
-| Licencia | Apache-2.0 (adaptador, Copyright 2026 Ganiyu / vectolith); obra derivada de Qwen/Qwen3-8B, también Apache-2.0 |
-| Formato de pesos | safetensors (PEFT: `adapter_model.safetensors` + `adapter_config.json`); sin GGUF publicado para v0.1.0 |
+| Arquitectura | Qwen3 causal LM (transformer decoder-only): 36 capas, hidden 4096, 32 cabezas de atencion, 8 cabezas KV, head_dim 128 |
+| Parametros totales | 8.190.735.360 (8,2B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 40960 posiciones en la base; 1024 tokens de contexto de entrenamiento del adaptador |
+| Tipos de cuantizacion | GGUF f16, Q8_0, Q6_K, Q5_K_M, Q4_K_M en vectolith/ash-prime-GGUF; pesos fusionados en bf16 |
+| Idiomas soportados | ingles (declarado) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (5 shards bf16 fusionados, 16.381.516.769 bytes) y adaptador PEFT (adapter_model.safetensors, 174.655.536 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 con alpha 32 y dropout 0.05 aplicado a 7 módulos de proyección del transformer Qwen3-8B, configurado como CAUSAL_LM mediante PEFT. El tokenizador y la plantilla de chat se toman sin cambios del modelo base. El repositorio incluye además una carpeta `4b-legacy/` con un run anterior sobre Qwen/Qwen3-4B-Instruct-2507 que no forma parte de la versión 0.1.0 y tiene un base distinto.
+La arquitectura es la de Qwen3-8B sin modificaciones estructurales: un transformer decoder-only con atención por grupos (GQA) de 32 cabezas de consulta y 8 cabezas KV, dimensión de cabeza 128, 36 capas y vocabulario de 151936 tokens. El modelo base corresponde a la revisión `b968826d9c46dd6066d109eabc6255188de91218`, etiquetada por el autor como release Qwen3-8B-Instruct-2507. El ajuste se aplica como un adaptador LoRA de rango 16, alpha 32, dropout 0,05, sobre siete módulos de proyección (q, k, v, o, gate, up, down), con PEFT 0.22 y tipo CAUSAL_LM.
 
-El entrenamiento consistió en una sola ejecución sobre el corpus `training/identity-v2-sft.jsonl` (1700 registros), 3 épocas, 1275 pasos completos, batch 4 con acumulación de gradiente 2 (efectivo 8), longitud máxima 1024, learning rate 1e-4 con 10 pasos de calentamiento, precisión fp16 en una Colab T4 y semilla 1337. Tiempo total: 28.644 s (477 min). La pérdida pasó de 5,3877 en el paso 1 a 0,00015 en el 1275. No se documenta RLHF, DPO ni ninguna innovación de decodificación; el pipeline y la elección del profesor se describen en el repositorio `distillation-lab`. Los pesos se sincronizaron cada 10 pasos por si la VM se reclamaba; tras finalizar se reconstruyó la release desde el checkpoint final, se verificó y se eliminaron 130 checkpoints intermedios (63,4 GB), conservando ckpt-01260, ckpt-01270 y ckpt-01275 con sus estados del optimizador.
+El entrenamiento consistió en una única ejecución sin reinicios sobre un corpus de identidad de 1700 registros (`training/identity-v2-sft.jsonl`, no distribuido), 3 épocas, 1275 pasos completados, batch efectivo de 8 (4 x grad_accum 2), longitud máxima de secuencia 1024, learning rate 1e-4 con 10 pasos de calentamiento, precisión fp16 en una sola GPU Colab T4 y semilla 1337. La pérdida pasó de 5,3877 en el paso 1 a 0,00015 en el paso 1275, con una media de 0,0742 en los últimos 20 pasos registrados. El propio autor advierte que una pérdida tan baja sobre un corpus de identidad pequeño indica saturación de la capa de identidad, no calidad general del modelo. No se documentan fases de RLHF ni DPO, ni innovaciones técnicas adicionales más allá del ajuste LoRA.
 
 ## Capacidades
 
-- Generación de texto conversacional con un estilo impuesto: respuesta primero, razonamiento después, una advertencia que cambia la decisión y sin cifras inventadas.
-- Identidad fija: responde a preguntas de identidad con "Ash Prime".
-- Herencia de las capacidades del base Qwen3-8B (razonamiento, código, matemáticas, tool calling), sin que el adaptador las añada ni las mejore.
-- Soporte de plantilla de chat propia (`chat_template.jinja`) usada durante el entrenamiento.
-- Integración con `transformers` + `peft` y con `llama.cpp` mediante conversión manual del adaptador a GGUF y `--lora-scaled`.
-- Capacidades multilingües: solo inglés en entrenamiento; el resto de idiomas depende del base y no está validado.
-- No incluye visión, audio ni modo de razonamiento extendido propio.
+- Generación de texto conversacional en inglés con un estilo declarado de "respuesta primero, razonamiento después" y una única advertencia relevante.
+- Ajuste de identidad: responde a preguntas de identidad con el nombre "Ash Prime".
+- Conserva las capacidades del modelo base Qwen3-8B (razonamiento, código, matemáticas, multilingüismo), aunque no se han evaluado de forma específica tras el ajuste.
+- Soporte de plantilla de chat propia (`chat_template.jinja`), aplicable mediante `apply_chat_template` y, en llama.cpp u Ollama, con el flag `--jinja`.
+- Tool calling y function calling: no documentado en la información disponible para este ajuste.
+- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Capacidades especiales (modo thinking, visión, audio): no documentadas para este ajuste; dependen de lo que herede de la base.
+- Multilingüe: limitado a inglés según la model card.
 
 ## Casos de uso
 
-- Asistente conversacional con tono controlado: útil cuando se necesita una voz consistente y concisa (respuesta directa, sin rodeos) sobre un base ya capable, aplicando el adaptador con `PeftModel.from_pretrained` en un servicio de chat.
-- Prototipado rápido de personalidad de marca: al ser un adaptador de 174,7 MB, se puede cargar y descargar sobre el base sin duplicar los 8B de pesos, lo que facilita comparar variantes de estilo en un mismo despliegue.
-- Despliegue en local con llama.cpp: convertir el adaptador a GGUF f16 y aplicarlo sobre Qwen3-8B en Q4_K_M permite ejecutar el modelo con el estilo Ash Prime en hardware de consumo, con `--jinja` para la plantilla de chat.
-- Evaluación de adaptadores de identidad en investigación: el repositorio incluye log completo de entrenamiento (130 filas), tres checkpoints con estados del optimizador y transcripciones de evaluación, lo que sirve como caso de estudio reproducible de sobreajuste a un corpus pequeño.
-- Base para ajustes posteriores de estilo: al ser Apache-2.0 y un derivado declarado, se puede fusionar con el base y volver a ajustar manteniendo LICENSE y NOTICE, declarando los cambios.
-- Filtro de respuestas con "una advertencia": en flujos donde se quiere que el asistente señale un único riesgo relevante por respuesta en lugar de enumerar condicionales, el adaptador impone ese patrón de forma explícita.
+- Asistentes conversacionales con tono directo: el adaptador está entrenado para responder antes de razonar y evitar cifras inventadas, lo que encaja en interfaces de soporte donde se prima la concisión sobre la verbosidad.
+- Prototipado de personajes o voces de marca: al fijar una identidad concreta ("Ash Prime") y un estilo definido, sirve para experimentar con el diseño de personalidad de un asistente sin reentrenar la base completa.
+- Base para ajustes posteriores: el adaptador LoRA se puede aplicar sobre Qwen3-8B y continuar el entrenamiento con nuevos corpus, gracias a su tamaño reducido (174,7 MB) y a la configuración PEFT incluida.
+- Despliegue local en hardware de consumo: las cuantizaciones GGUF Q4_K_M y Q5_K_M permiten ejecutar el modelo en equipos con GPU modestas mediante Ollama o llama.cpp, útil para demos y pruebas offline.
+- Evaluación de metodologías de ajuste: el repositorio incluye protocolo de calificación (`eval/GRADING.md`), transcripción de control y fichero de notas por ítem, lo que lo convierte en un caso de estudio sobre evaluación reproducible de adaptaciones pequeñas.
+- Filtrado y reformulación de respuestas en pipelines internos: su sesgo hacia respuestas breves y con una sola advertencia puede aprovecharse en capas de post-procesado que exigen salidas concisas, siempre con validación humana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor declara explícitamente que no reclama ninguna puntuación de benchmark: la transcripción en `eval/run42-outputs.json` no tiene calificaciones por rúbrica y la evaluación v2 descrita en `eval/GRADING.md` no se ha ejecutado. El único dato cuantitativo publicado es la curva de pérdida del entrenamiento (5,3877 en el paso 1; 0,00015 en el 1275; media de los últimos 20 pasos registrados: 0,0742), que el propio autor advierte que no debe interpretarse como medida de calidad general.
+El autor publica una evaluación propia de 30 ítems con rúbrica, calificada por un asistente que lee las respuestas contra el criterio de cada ítem (no por un panel humano ni por un modelo juez). El resultado declarado es de 20 aprobados y 10 fallidos sobre 30. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+
+| Evaluacion | Resultado | Metodo |
+|---|---|---|
+| Rubrica propia de 30 items | 20 aprobados / 10 fallidos | Calificacion por asistente segun eval/GRADING.md; fichero eval/v2-grades.json |
+| MMLU, HumanEval, GSM8K | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: el adaptador requiere el base Qwen3-8B completo. En fp16, aproximadamente 16 GB de VRAM para los pesos más overhead de activaciones; en cuantización Q4_K_M, alrededor de 5-6 GB.
-- GPU recomendadas: A100 o H100 para fp16 con lotes grandes; RTX 4090 (24 GB) para fp16 con lote moderado; RTX 3090/4080 (16-24 GB) para fp16 ajustado o cuantizado.
-- Cabe en GPU de consumo: sí, con el base cuantizado (Q4_K_M o similar) en tarjetas de 8-12 GB; el adaptador en sí ocupa 174,7 MB.
-- Opciones de despliegue: `transformers` + `peft` (referencia del autor), `llama.cpp`/`llama-server` con `--lora-scaled` y `--jinja`, y por extensión cualquier stack compatible con PEFT (vLLM y TGI requieren verificar soporte de adaptadores LoRA en la versión concreta; no documentado por el autor).
-- Latencia y throughput: no disponibles. El único dato de cómputo publicado es el tiempo de entrenamiento (28.644 s en una T4 para 1275 pasos).
+- VRAM estimada en bf16: en torno a 16,4 GB solo para pesos, más overhead de activaciones y caché KV; requiere GPU de 24 GB o superior para inferencia cómoda.
+- VRAM estimada en Q8_0: aproximadamente 8,7 GB; en Q4_K_M: en torno a 5 GB, lo que lo hace viable en GPUs de consumo.
+- GPU recomendadas: A100 40/80 GB, H100 o L40S para bf16 con contexto largo; RTX 4090 (24 GB) para bf16 ajustado o cuantizaciones altas; RTX 3090, 4080 o 4070 Ti para GGUF Q5/Q4.
+- Cabe en GPU de consumo: sí, mediante las cuantizaciones GGUF del repositorio vectolith/ash-prime-GGUF.
+- Opciones de despliegue: transformers (pesos fusionados o adaptador con PEFT), llama.cpp (`llama-server -hf ... --jinja`), Ollama (`ollama run hf.co/vectolith/ash-prime-GGUF:Q4_K_M`), y text-generation-inference por los tags del repositorio.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tipo | Licencia | Rendimiento benchmark | Disponibilidad |
-|---|---|---|---|---|---|---|
-| vectolith/ash-prime | Adaptador LoRA sobre 8B (174,7 MB) | El del base; entrenado a 1024 | Adaptador de estilo/identidad | Apache-2.0 | No reclamado | Hugging Face + GitHub release |
-| Qwen/Qwen3-8B (base) | 8B | El declarado por Qwen para Qwen3-8B (no disponible en la información proporcionada) | Modelo completo | Apache-2.0 | No disponible en la información proporcionada | Hugging Face |
-| Qwen/Qwen3-4B-Instruct-2507 | 4B | No disponible en la información proporcionada | Modelo completo (base del run legacy) | Apache-2.0 | No disponible en la información proporcionada | Hugging Face |
-
-La comparación relevante es contra el propio base: el adaptador no cambia parámetros, contexto ni licencia, solo el estilo y la identidad. Frente a un fine-tuning completo del mismo base, el adaptador reduce el artefacto distribuible de ~16 GB a 174,7 MB, a costa de requerir el base por separado y de no poder modificar conocimiento.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| vectolith/ash-prime | 8,2B | 40960 (base); 1024 de entrenamiento | Apache 2.0 | Ajuste LoRA de identidad y estilo sobre Qwen3-8B |
+| Qwen/Qwen3-8B | 8,2B | 40960 | Apache 2.0 | Modelo base; capacidades generales sin el sesgo de estilo de Ash Prime |
+| Qwen/Qwen3-8B-Instruct | 8,2B | 40960 | Apache 2.0 | Variante instructiva oficial, con evaluación publicada por el desarrollador |
+| Llama 3.1 8B Instruct | 8B | 131072 | Llama 3.1 Community License | Alternativa de tamaño similar con licencia no Apache |
 
 ## Limitaciones y advertencias
 
-- Es un adaptador de identidad y estilo: no añade conocimiento ni corrige errores de razonamiento o factuales del base.
-- Entrenado solo con registros en inglés; el comportamiento en otros idiomas no está validado.
-- Secuencias de entrenamiento de 1024 tokens: no debe asumirse que el comportamiento de contexto largo del base se conserva con el adaptador.
-- El comportamiento de seguridad es el heredado del base, sin cambios por parte del adaptador.
-- Riesgo de alucinación: el adaptador impone "no inventar cifras" como estilo, pero no garantiza corrección factual; la alucinación del base persiste.
-- Comportamiento conocido a verificar antes de producción: ante una pregunta poco especificada puede formular una pregunta aclaratoria en lugar de comprometerse con una respuesta.
-- La pérdida final extremadamente baja (0,00015) indica saturación del corpus de identidad; el autor recomienda juzgar por comportamiento, no por la curva de pérdida.
-- Licencia: Apache-2.0, pero al ser obra derivada de Qwen/Qwen3-8B, cualquier redistribución de pesos fusionados, conversiones GGUF o nuevos fine-tunes debe conservar LICENSE y NOTICE y declarar los cambios.
-- El corpus de entrenamiento no se distribuye y su licencia está sin definir; hay que revisar cada profesor en `training/manifest.json` antes de redistribuir los registros.
-- `4b-legacy/` deriva de Qwen/Qwen3-4B-Instruct-2507, no del base de 8B, y no forma parte de v0.1.0.
-- No hay GGUF publicado para v0.1.0; la conversión con `convert_lora_to_gguf.py` corre a cargo del usuario.
-- El repositorio ocupa 65,5 GB por los checkpoints y estados del optimizador conservados.
+- Corpus de entrenamiento muy pequeño (1700 registros) y de un solo dominio (identidad); la pérdida casi nula indica saturación de esa capa, no mejora general.
+- Contexto de entrenamiento de solo 1024 tokens: el rendimiento más allá de esa longitud no está validado, aunque la base soporte 40960 posiciones.
+- Solo inglés declarado; el uso en castellano u otros idiomas no está evaluado y probablemente degrade la calidad.
+- Riesgo de alucinación heredado de la base, agravado por el sesgo del adaptador hacia respuestas directas que pueden sonar más seguras de lo que justifican los datos.
+- La evaluación es una rúbrica de 30 ítems calificada por un asistente, no por humanos ni por un modelo juez; el propio autor reconoce discrepancias del juez de 1,5B con etiquetas humanas en casos ambiguos.
+- Licencia Apache 2.0 permisiva para uso comercial, pero el repositorio incluye un fichero NOTICE con atribución y lista de cambios que conviene revisar y conservar.
+- Modelo con muy poca tracción (117 descargas, 1 like en el momento de la consulta): no hay validación independiente de su comportamiento en producción.
+- El repositorio principal no incluye GGUF; es necesario acudir al repositorio separado vectolith/ash-prime-GGUF.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/vectolith/ash-prime
-- Release v0.1.0 (notas y evaluación): https://github.com/vectolith/ash-prime/releases/tag/ash-prime-v0.1.0
-- Repositorio del release, evaluación y scripts: https://github.com/vectolith/ash-prime
-- Pipeline y elección del profesor: https://github.com/vectolith/distillation-lab
+- Cuantizaciones GGUF: https://huggingface.co/vectolith/ash-prime-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
+- Repositorio del modelo base en GitHub: https://github.com/QwenLM/Qwen3
+- PEFT: https://github.com/huggingface/peft
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Ollama: https://ollama.com

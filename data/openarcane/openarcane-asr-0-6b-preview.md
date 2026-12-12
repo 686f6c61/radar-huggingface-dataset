@@ -2,94 +2,97 @@
 
 ## Resumen
 
-OpenArcane ASR 0.6B es un modelo experimental de reconocimiento automático del habla (ASR) para lenguas de la India, desarrollado por la organización openarcane. Esta primera versión, etiquetada como "preview", se centra en cuatro lenguas dravídicas: kannada, malayalam, tamil y telugu, un segmento donde los modelos ASR generalistas suelen rendir por debajo de lo esperado.
+OpenArcane ASR 0.6B es un modelo experimental de reconocimiento automatico del habla (ASR) especializado en cuatro lenguas dravidicas de la India: kannada, malayalam, tamil y telugu. Lo desarrolla el usuario independiente openarcane a partir de Qwen/Qwen3-ASR-0.6B, sobre el que aplica un ajuste fino con adaptadores LoRA y una extension del tokenizador para cubrir los cuatro alfabetos nativos.
 
-El modelo es un ajuste fino (fine-tune) de Qwen3-ASR-0.6B de Alibaba, realizado mediante un adaptador LoRA con un tokenizador extendido para los cuatro alfabetos (kannada, malayalam, tamil y telugu). Su aportación principal es llevar la capacidad de transcripción multilingüe de la familia Qwen3-ASR a estas lenguas con salida en escritura nativa, manteniendo el peso reducido del modelo base (0.6B de parámetros), lo que lo hace accesible para hardware modesto.
+El modelo resuelve un problema concreto: la mayoria de sistemas ASR multilingues de proposito general rinden de forma desigual en lenguas indias del sur, con alfabetos propios y escasez relativa de datos de calidad. Esta ficha se publica como preview experimental, orientada a pruebas y a recoger feedback, y el propio autor desaconseja explicitamente su uso en produccion en este estado.
 
-Es relevante ahora porque los recursos ASR de calidad abierta para estas lenguas son escasos, y porque aprovecha datasets públicos indios como IndicVoices, Kathbath y SPRING-INX. Los propios autores advierten que se trata de una versión temprana de prueba, no apta para producción, con errores esperables y mejoras planificadas (más lenguas, puntuación consistente y números en dígitos).
+Con 0.6 mil millones de parametros, el modelo es lo bastante pequeno para ejecutarse en hardware modesto, lo que lo hace interesante para prototipos de transcripcion en entornos con recursos limitados. La licencia Apache-2.0, heredada del modelo base, facilita su evaluacion y experimentacion sin fricciones legales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ASR basado en Qwen3-ASR (transformer multimodal audio-texto); detalles no disponibles |
-| Parametros totales | 0.6B (modelo base) |
-| Parametros activos | no disponible (no se indica si es MoE; no aplica) |
+| Arquitectura | no disponible (derivada de Qwen3-ASR; ajuste fino con LoRA) |
+| Parametros totales | 0.6 mil millones (modelo base) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Kannada (kn), Malayalam (ml), Tamil (ta), Telugu (te); hindi, ingles, chino y japones del modelo base siguen funcionando |
+| Idiomas soportados | Kannada (kn), malayalam (ml), tamil (ta), telugu (te); hindi, ingles, chino y japones del modelo base siguen funcionando pero no son el foco |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA sobre Qwen3-ASR-0.6B) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-ASR-0.6B, un modelo de reconocimiento de habla de la familia Qwen3 de Alibaba. Sobre él se aplica un ajuste fino eficiente mediante LoRA (PEFT), con la particularidad de que se extiende el tokenizador para cubrir los cuatro alfabetos de las lenguas objetivo, algo necesario porque los scripts dravídicos no estaban bien representados en el vocabulario original. La salida del modelo es texto en la escritura nativa de cada lengua.
+El modelo parte de Qwen/Qwen3-ASR-0.6B, un sistema ASR de 0.6 mil millones de parametros, y se adapta mediante un ajuste fino con LoRA. Ademas del adaptador, se amplia el tokenizador para cubrir los cuatro sistemas de escritura objetivo (kannada, malayalam, tamil y telugu), de modo que la salida se genera directamente en escritura nativa.
 
-El entrenamiento se realizó con una combinación de datasets públicos: IndicVoices, Kathbath, SPRING-INX, FLEURS, LibriTTS-R, IndicTTS English, AISHELL-1 y MUSAN. Esta mezcla incluye habla leída y conversacional en lenguas indias, ingles, chino (AISHELL-1) y ruido (MUSAN), lo que sugiere un esfuerzo por robustecer el modelo frente a condiciones acústicas variadas. No se especifican detalles como el número de tokens/horas de audio, hiperparámetros del entrenamiento ni el uso de técnicas adicionales como RLHF o DPO (no aplicables en ASR tradicional).
+El entrenamiento combina un conjunto amplio de corpus publicos: IndicVoices, Kathbath, SPRING-INX, FLEURS, Rasa, SYSPIN, IndicTTS (en variantes ingles, tamil y telugu), LibriTTS-R, AISHELL-1 y MUSAN. No se especifican en la informacion disponible el numero total de horas de audio, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detalla la arquitectura interna del modelo base (tipo de encoder/decoder, atencion, etc.).
 
 ## Capacidades
 
-- Transcripción de voz a texto en kannada, malayalam, tamil y telugu, con salida en la escritura nativa de cada lengua.
-- Transcripción en hindi, ingles, chino y japonés heredada del modelo base Qwen3-ASR-0.6B, aunque sin ser el foco del ajuste fino.
-- Detección automática de lengua cuando no se especifica (menos fiable, especialmente en telugu y clips muy cortos).
-- Acepta como entrada tanto rutas de fichero de audio como tuplas `(numpy_array, sample_rate)`, lo que facilita la integración en pipelines de procesamiento de audio en tiempo real.
-- Interfaz de línea de comandos incluida (`python inference.py clip.wav --language Telugu`).
-- Selección explícita de lengua recomendada para maximizar la precisión.
-- No es un modelo de generación de texto general: no soporta tool calling, razonamiento ni capacidades de agente.
+- Transcripcion de voz a texto en kannada, malayalam, tamil y telugu, con salida en escritura nativa.
+- Deteccion automatica del idioma, aunque el autor recomienda indicar el idioma explicitamente cuando se conoce.
+- Entrada de audio como ruta de fichero o como tupla `(numpy_array, sample_rate)`.
+- Interfaz de linea de comandos (`python inference.py clip.wav --language Telugu`) ademas de la API Python.
+- Conserva cierta capacidad en hindi, ingles, chino y japones heredada del modelo base, aunque no es su objetivo.
+- Insercion de puntuacion en los cuatro idiomas, con calidad irregular.
+- No se documentan capacidades de tool calling, agentes, vision ni audio mas alla de la transcripcion.
 
 ## Casos de uso
 
-- Transcripción de medios y archivos en lenguas dravídicas: puede convertir grabaciones en kannada, malayalam, tamil o telugu a texto en escritura nativa, útil para subtitulado o archivo de contenido audiovisual regional.
-- Construcción de corpora de habla: al ser abierto y manejar escrituras nativas, sirve para generar transcripciones iniciales que luego se corrigen manualmente, acelerando la creación de datasets para lenguas con pocos recursos.
-- Sistemas de voz interactivos en prototipo: su tamaño de 0.6B permite ejecutarlo en hardware modesto, adecuado para pruebas de asistentes de voz en estados del sur de India (Karnataka, Kerala, Tamil Nadu, Andhra Pradesh).
-- Análisis de llamadas y audio de contacto center (fase experimental): puede transcribir grabaciones de llamadas en estas lenguas, aunque los autores advierten que el habla conversacional y con ruido es su punto débil actual.
-- Investigación en ASR multilingüe: al publicar un adaptador LoRA con tokenizador extendido, es una base útil para estudiar cómo adaptar modelos ASR generalistas a scripts no latinos.
-- Accesibilidad: generación de transcripciones para personas sordas o con dificultades auditivas en lenguas indias donde apenas existen herramientas abiertas.
-- Procesamiento por lotes de clips cortos: la API en Python acepta arrays de NumPy, lo que permite integrarlo en pipelines de preprocesamiento de audio sin pasar por ficheros intermedios.
+- Prototipado de transcripcion para kannada, malayalam, tamil y telugu: el modelo permite montar un pipeline ASR funcional con muy pocos recursos y evaluar la viabilidad antes de invertir en un sistema mayor.
+- Investigacion linguistica sobre lenguas dravidicas: util para generar transcripciones preliminares de corpus orales que luego se revisan manualmente, dado su tamano reducido y su licencia permisiva.
+- Subtitulado experimental de contenido audiovisual en lenguas del sur de la India: el modelo produce texto en escritura nativa que puede servir como borrador para revision humana.
+- Evaluacion comparativa de modelos ASR: al ser un ajuste LoRA sobre Qwen3-ASR, sirve como punto de referencia para medir el efecto del ajuste fino en lenguas de bajos recursos.
+- Despliegue en entornos con GPU modestas o incluso CPU: con 0.6B de parametros y un repo de 0.2 GB, es viable en estaciones de trabajo sin aceleradores de gama alta para pruebas internas.
+- Educacion y accesibilidad: transcripcion de material didactico o conversaciones en estas lenguas para generar apuntes o textos buscables, siempre con supervision humana por tratarse de un preview.
+- Integracion en herramientas de investigacion via Python: la funcion `transcribe` y el cargador `load` permiten incorporar el modelo en cuadernos y scripts de analisis de audio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card muestra únicamente ejemplos seleccionados a mano de los conjuntos de test FLEURS y de validación IndicVoices donde la salida coincide palabra por palabra con la referencia, y advierte explícitamente que no son representativos del rendimiento típico. No hay cifras de WER/CER publicadas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye ejemplos de audio seleccionados manualmente (FLEURS test e IndicVoices valid) en los que la salida coincide palabra por palabra con la referencia, pero el propio autor advierte que no son representativos del rendimiento tipico.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con exactitud; con 0.6B de parámetros, el modelo completo en precisión completa debería ocupar del orden de 1.5-2.5 GB, por lo que GPUs de consumo modestas (8 GB o menos) deberían ser suficientes. El código de inferencia incluido usa GPU si está disponible y hace fallback a CPU en caso contrario.
-- GPU recomendadas: no disponible; dado el tamaño, cualquier GPU moderna (por ejemplo RTX 3060/4060 o superiores) debería bastar para inferencia.
-- Consumer GPU: sí, por tamaño del modelo debería funcionar en GPUs de consumo de gama media; no hay confirmación oficial.
-- Opciones de despliegue: mediante el script `inference.py` incluido en el repositorio con las librerías `qwen-asr==0.0.6`, `peft==0.17.1` y `soundfile`. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI; al ser un adaptador LoRA sobre Qwen3-ASR, su despliegue requiere cargar el modelo base más el adaptador.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma explicita; con 0.6B de parametros, la inferencia en precision completa deberia caber holgadamente en GPU de consumo, aunque no se confirman cifras.
+- GPU recomendadas: no especificadas; el codigo de inferencia usa GPU si esta disponible y, en caso contrario, CPU.
+- Cabe en GPU de consumo: previsiblemente si, dado el tamano del modelo, aunque no se documentan requisitos minimos.
+- Opciones de despliegue: script `inference.py` propio del repositorio, con dependencias `qwen-asr==0.0.6`, `peft==0.17.1` y `soundfile`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Lenguas | Licencia | Notas |
-|---|---|---|---|---|
-| OpenArcane ASR 0.6B (preview) | 0.6B (LoRA sobre base) | kn, ml, ta, te (+hi, en, zh, ja del base) | Apache-2.0 | Experimental, sin benchmarks publicados |
-| Qwen/Qwen3-ASR-0.6B (base) | 0.6B | Multilingüe, incl. hi, en, zh, ja | no disponible | Modelo base sin adaptación a scripts dravídicos |
-| AI4Bharat Indic ASR (IndicConformer/IndicWhisper) | no disponible | 22 lenguas indias | no disponible | Alternativa consolidada para lenguas indias, con benchmarks publicados |
+| Modelo | Parametros | Idiomas foco | Contexto | Licencia | Estado |
+|---|---|---|---|---|---|
+| OpenArcane ASR 0.6B | 0.6B | Kannada, malayalam, tamil, telugu | no disponible | Apache-2.0 | Preview experimental |
+| Qwen/Qwen3-ASR-0.6B | 0.6B | Multilingue general | no disponible | no disponible en la informacion | Modelo base estable |
+| Otros ASR especializados en lenguas indias | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación con IndicWhisper/IndicConformer de AI4Bharat es la más pertinente por categoría de tarea, aunque no se dispone de cifras que permitan comparar precisión directamente.
+La comparacion directa con alternativas especializadas en lenguas dravidicas no esta disponible en la informacion proporcionada. El referente inmediato es el modelo base Qwen3-ASR-0.6B, del que este modelo hereda arquitectura y licencia, y al que anade cobertura de escritura nativa para los cuatro idiomas objetivo.
 
 ## Limitaciones y advertencias
 
-- Versión experimental: los propios autores indican que es una preview temprana para pruebas y feedback, y que no debe usarse en producción.
-- Puntuación parcial: la salida en malayalam incluye puntuación razonable, pero kannada, tamil y telugu se transcriben mayoritariamente sin puntuación.
-- Los números se escriben como palabras (por ejemplo, "1200" se transcribe como "ಸಾವಿರದ ಇನ್ನೂರು" en kannada) en lugar de dígitos.
-- El habla conversacional y con ruido es notablemente más difícil para el modelo que el habla leída.
-- La detección automática de lengua es menos fiable que la especificación manual, especialmente en telugu y en clips muy cortos; se recomienda indicar la lengua siempre que se conozca.
-- Los ejemplos publicados en la model card están seleccionados a mano y no representan el rendimiento típico.
-- Riesgo de alucinaciones en ASR: no hay datos de WER publicados, por lo que la tasa de error real es desconocida.
-- Licencia Apache-2.0, que permite uso comercial; sin restricciones relevantes documentadas, aunque los datasets de entrenamiento tienen sus propias licencias y créditos (por ejemplo, IndicTTS con copyright del TTS Consortium, TDIL, MeitY).
-- Cero descargas registradas en Hugging Face en el momento de la ficha: falta validación comunitaria.
+- Es un preview experimental: el autor advierte explicitamente de que pueden aparecer errores y desaconseja su uso en produccion.
+- La puntuacion puede faltar o ser incorrecta, especialmente en las comas.
+- Los numeros se generan como palabras en lugar de cifras (por ejemplo, "1200" se transcribe como "ಸಾವಿರದ ಇನ್ನೂರು").
+- El habla conversacional y con ruido es mas dificil que el habla leida.
+- La deteccion automatica de idioma es menos fiable, sobre todo en telugu y en clips muy cortos; se recomienda indicar el idioma.
+- La extension del tokenizador y el ajuste LoRA pueden degradar el rendimiento en los idiomas del modelo base (hindi, ingles, chino, japones), que no son el foco.
+- No se documentan sesgos especificos, pero al entrenar sobre corpus publicos de dominios concretos es probable que herede sus sesgos de dominio y de hablantes.
+- Riesgo de alucinacion en audio ruidoso o fuera de dominio: no se cuantifica.
+- Licencia Apache-2.0: permite uso comercial, pero el estado experimental hace arriesgado desplegarlo sin evaluacion propia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/openarcane/openarcane-asr-0.6b-preview
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
-- Datasets de entrenamiento:
-  - https://huggingface.co/datasets/ai4bharat/IndicVoices
-  - https://huggingface.co/datasets/ai4bharat/kathbath
-  - https://huggingface.co/SPRINGLab (SPRING-INX)
-  - https://huggingface.co/datasets/google/fleurs
-  - https://huggingface.co/datasets/mythicinfinity/libritts_r
-  - https://huggingface.co/datasets/SPRINGLab/IndicTTS-English
-  - https://huggingface.co/datasets/AISHELL/AISHELL-1
+- Dataset IndicVoices: https://huggingface.co/datasets/ai4bharat/IndicVoices
+- Dataset Kathbath: https://huggingface.co/datasets/ai4bharat/kathbath
+- Dataset Rasa: https://huggingface.co/datasets/ai4bharat/Rasa
+- SPRINGLab (SPRING-INX e IndicTTS): https://huggingface.co/SPRINGLab
+- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
+- Dataset SYSPIN: https://vaani.iisc.ac.in/dataset/syspindataset
+- IndicTTS English: https://huggingface.co/datasets/SPRINGLab/IndicTTS-English
+- IndicTTS Tamil: https://huggingface.co/datasets/SPRINGLab/IndicTTS_Tamil
+- IndicTTS Telugu: https://huggingface.co/datasets/SPRINGLab/IndicTTS_Telugu
+- Dataset LibriTTS-R: https://huggingface.co/datasets/mythicinfinity/libritts_r
+- Dataset AISHELL-1: https://huggingface.co/datasets/AISHELL/AISHELL-1

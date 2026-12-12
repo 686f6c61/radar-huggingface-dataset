@@ -2,112 +2,102 @@
 
 ## Resumen
 
-Domyn-Edge-4B-Turkish-Legal-QA-v1 es un ajuste fino (fine-tuning) supervisado del modelo base `domyn/Domyn-Edge-Teacher-IF-delooped` (3.930 millones de parametros, licencia Apache-2.0), especializado en dominio juridico turco. Lo publica el usuario sinanelms y resuelve el problema de adaptar un modelo pequeno de proposito general a preguntas y respuestas legales en turco, con enfasis en la legislacion turca vigente (codigo penal, civil, de procedimiento, etc.).
+Domyn-Edge-4B-Turkish-Legal-QA-v1 es un ajuste fino (fine-tuning) del modelo base `domyn/Domyn-Edge-Teacher-IF-delooped` (3.930 millones de parametros, licencia Apache-2.0), orientado a la respuesta de preguntas sobre derecho turco. Lo desarrolla el usuario de Hugging Face `sinanelms` y se distribuye bajo licencia Apache-2.0 con pesos en safetensors y versiones GGUF cuantizadas.
 
-El modelo se ha entrenado mediante LoRA de segunda etapa (r=64, lora_alpha=128) sobre un subconjunto equilibrado y sin fuga de datos de 24.000 registros del dataset `sinanelms/hukukisorularV2`, compuesto por 21.500 ejemplos de 10 leyes turcas fundamentales, 1.570 pares de QA limpios y 930 ejemplos de razonamiento y prevencion de alucinaciones. Los pesos LoRA se han fusionado en BF16, dando un checkpoint de 3.93B parametros con licencia Apache-2.0.
+El modelo parte de un transformer denso de aproximadamente 3,93B de parametros y aplica un ajuste LoRA de Stage 2 (`r=64`, `lora_alpha=128`) sobre 24.000 registros de un corpus juridico turco, posteriormente fusionado en pesos BF16. El entrenamiento se realizo sobre un subconjunto equilibrado y sin fuga de datos (zero-leakage) del dataset `sinanelms/hukukisorularV2`, que combina ejemplos de diez leyes turcas fundamentales, pares de pregunta-respuesta limpios y ejemplos de razonamiento para mitigar alucinaciones.
 
-Su relevancia actual radica en que demuestra que un modelo de menos de 4B parametros, especializado con datos de calidad y tecnicas de anti-alucinacion, puede superar en tareas juridicas turcas a alternativas de mayor tamano en benchmarks especificos (TRLawBench, arena de modelos pequenos), con velocidades de inferencia superiores a 100 tok/s en cuantizacion Q5_K_M. Se distribuye tambien en versiones GGUF para despliegue local.
+Su relevancia actual radica en que ofrece un modelo de ~4B especializado en dominio juridico turco, con un rendimiento competitivo frente a alternativas como Qwen3-4B-2507 en pruebas de derecho turco (TRLawBench, benchmarks de QA juridico), y con versiones cuantizadas ligeras (Q4_K_M, Q5_K_M, Q8_0) que permiten su despliegue en hardware modesto. El contexto maximo no esta documentado en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con codigo custom `domynedge` (atencion con `torch.nn.attention.varlen`) |
-| Parametros totales | 3.928.787.968 (3.93B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrenamiento con `max_seq_len=1536`) |
-| Tipos de cuantizacion | BF16 (original), GGUF Q8_0, Q5_K_M, Q4_K_M |
+| Arquitectura | Transformer denso (derivado de `domyn/Domyn-Edge-Teacher-IF-delooped`); detalles internos no disponibles |
+| Parametros totales | 3.928.787.968 (~3,93B) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF: Q8_0, Q5_K_M, Q4_K_M (repo separado); pesos BF16 en safetensors |
 | Idiomas soportados | Turco (tr) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (original), GGUF (repositorio separado) |
+| Formato de pesos | safetensors (BF16) y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura `domynedge` del modelo base `Domyn-Edge-Teacher-IF-delooped`, un transformer decoder-only con atencion variable-length (`torch.nn.attention.varlen`), lo que requiere PyTorch >= 2.10 y `trust_remote_code=True` para cargarlo con transformers. El ajuste fino se realizo con LoRA de rango 64 y alpha 128 sobre 252 capas lineales (66,06M parametros entrenables), con dropout 0.05, durante 750 pasos con batch efectivo de 32 y longitud maxima de secuencia de 1536 tokens, tasa de aprendizaje 1e-4.
+El modelo es un transformer denso de ~3,93B de parametros construido sobre el checkpoint `domyn/Domyn-Edge-Teacher-IF-delooped`. Sobre esa base se aplico un ajuste fino LoRA de Stage 2 con rango `r=64` y `lora_alpha=128`, que posteriormente se fusiono en los pesos BF16 finales. No se dispone de informacion sobre el numero total de tokens de entrenamiento del modelo base ni sobre su composicion de dataset original.
 
-El entrenamiento se ejecuto en una NVIDIA A100-SXM4 de 40 GB durante 3621,18 segundos (aproximadamente una hora), con un pico de VRAM de 33,86 GB. El dataset de entrenamiento (`stage2_train_24k`) se construyo con muestreo estratificado y sin fuga de datos a partir de 10 leyes turcas fundamentales, e incluye ejemplos especificos de razonamiento juridico y de prevencion de alucinaciones. Los pesos LoRA se fusionaron en BF16 para producir el checkpoint final. No se menciona en la informacion disponible el uso de RLHF o DPO en esta version.
+El ajuste especifico se realizo sobre 24.000 registros extraidos del dataset `sinanelms/hukukisorularV2` (un pool bruto de ~282K registros), seleccionados de forma estratificada y sin fuga de datos. La composicion reportada es: 21.500 ejemplos procedentes de diez leyes turcas fundamentales, 1.570 pares de QA limpios y 930 ejemplos de razonamiento/anti-alucinacion. No se documenta el uso de RLHF o DPO en esta version (a diferencia de otras variantes del mismo autor). La model card no detalla innovaciones arquitectonicas adicionales del modelo base.
 
 ## Capacidades
 
-- Generacion de texto en turco con registro juridico formal y estructura argumentativa (hechos, fundamentos, conclusion).
-- Respuesta a preguntas sobre legislacion turca: codigo penal (TCK), codigo civil, procedimiento civil (HMK), entre otras materias.
-- Razonamiento juridico multi-paso: aplicacion de articulos, concurso de delitos, condiciones de aplicacion de normas.
-- Prevencion de alucinaciones mediante ejemplos especificos de entrenamiento orientados a reducir invenciones normativas.
-- Formato conversacional con plantilla de chat (`apply_chat_template`) y soporte de modo sin razonamiento explicito (`enable_thinking=False`).
-- Capacidad de integracion en pipelines RAG (se han publicado resultados con `bge-reranker-v2-m3-turkish-legal` y una base de articulos legales).
-- No se documentan capacidades de vision, audio, tool calling ni function calling en la informacion disponible.
+- Generacion de texto conversacional en turco, orientada a preguntas y respuestas.
+- Respuesta a preguntas de derecho turco: identificacion de articulos legales, conceptos juridicos y procedimientos.
+- Razonamiento juridico multi-paso sobre supuestos y casos practicos.
+- Recuperacion aumentada (RAG): el modelo se ha evaluado tanto en modo No-RAG como en configuracion Hybrid RAG v2, lo que indica compatibilidad con pipelines de recuperacion.
+- Capacidad de responder con y sin etiquetas think (se evalua explicitamente la variante Not-Think del modelo base).
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Capacidades de vision o audio: no disponibles (modelo solo texto).
+- Capacidades multilingues: limitadas al turco segun la model card.
+- Capacidad de agente y razonamiento multi-paso: no documentada de forma explicita.
 
 ## Casos de uso
 
-- Asistencia juridica a profesionales: el modelo responde consultas sobre articulos concretos del TCK, HMK u otros codigos, con estructura de respuesta razonada, adecuado para despachos que necesitan un primer borrador rapido en turco.
-- Atencion al ciudadano en portales legales: integrado en un chatbot que responde preguntas frecuentes sobre derechos y procedimientos, con la ventaja de que el modelo cabe en una GPU consumer y responde a mas de 100 tok/s en Q5_K_M.
-- Generacion de borradores de escritos y dictamenes: el modelo produce texto juridico estructurado en turco que un abogado puede revisar y adaptar, gracias a su entrenamiento sobre 21.500 ejemplos de 10 leyes.
-- Sistemas RAG sobre bases de legislacion: los resultados publicados muestran que al combinarlo con recuperacion de articulos (`kanun_maddeleri.db`) y un reranker turco, la tasa de parseo sube a 72/72 y reduce la tasa de alucinacion del 85,37% al 94,28% (segun la metrica reportada).
-- Investigacion academica en NLP juridico turco: sirve como baseline pequeno y reproducible (Apache-2.0) para comparar tecnicas de fine-tuning, LoRA y anti-alucinacion en dominio legal.
-- Despliegue en entornos con recursos limitados: las versiones GGUF Q4_K_M y Q5_K_M permiten ejecucion en CPU o GPU de gama media mediante llama.cpp u Ollama, util para prototipos y demos locales.
-- Filtrado y clasificacion de consultas legales: el modelo puede etiquetar o reformular preguntas de usuarios antes de enviarlas a un sistema mayor, aprovechando su velocidad de inferencia (100,06 tok/s en Q5_K_M).
+- Asistencia juridica a ciudadanos: responder consultas sobre derechos y obligaciones conforme a la legislacion turca, citando articulos concretos de las diez leyes cubiertas en el entrenamiento.
+- Atencion al cliente en despachos de abogados: gestionar conversaciones multi-turno de clasificacion inicial de casos y derivacion al especialista adecuado.
+- Generacion de borradores de documentos juridicos: redactar resumenes, escritos y explicaciones de conceptos legales en turco a partir de indicaciones breves.
+- Integracion en pipelines RAG juridicos: combinado con un recuperador (por ejemplo, BGE-M3, usado en las evaluaciones del autor), el modelo alcanza un 81,26% en QA juridico abierto con Hybrid RAG v2, lo que lo hace apto como generador final en sistemas de consulta sobre corpus legales.
+- Formacion y docencia juridica: generar preguntas tipo test (MCQ) y explicaciones razonadas para estudiantes de derecho, con un 88,46% de acierto en el conjunto de 26 preguntas MCQ del arena del autor.
+- Preprocesamiento y triaje documental: clasificar y resumir consultas legales entrantes en un bufete o departamento juridico interno, aprovechando su velocidad (74 tok/s en Q5_K_M segun las pruebas del autor).
+- Despliegue en entornos con hardware limitado: las versiones GGUF Q4_K_M y Q5_K_M permiten ejecutar el modelo en GPUs de consumo o incluso CPU, lo que facilita prototipos y demos locales.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (Small-Model Arena Stage 2, 120 tareas y 500 ejemplos de validacion):
+Resultados reportados por el autor (no verificados de forma independiente):
 
-| Modelo | Val BPB (antes -> despues) | Val PPL (FT) | MCQ (26) | Si/No (24) | QA Exact Art F1 | RAFT Art F1 | CJK / Repeticion |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Domyn-Edge-4B-v1 (este modelo) | 0.91077 -> 0.56728 | 2.7812 | 23/26 (88,46%) | 18/24 (75,00%) | 0.5542 | 0.6329 | 1 |
-| Gemma4-E2B-v4 | 1.38309 -> 0.54775 | 3.7438 | 21/26 (80,77%) | 19/24 (79,17%) | 0.5116 | 0.6265 | 2 |
-| Qwen3-4B-2507-v4 | 1.20076 -> 0.60115 | 3.4647 | 22/26 (84,62%) | 17/24 (70,83%) | 0.5116 | 0.6133 | 2 |
+| Benchmark | Metrica | Domyn-Edge-4B-v1 | Gemma4-E2B-v4 | Qwen3-4B-2507-v4 |
+|---|---|---:|---:|---:|
+| Small-Model Arena Stage 2 | Val PPL (FT) | 2,7812 | 3,7438 | 3,4647 |
+| Small-Model Arena Stage 2 | MCQ (26) | 23/26 (88,46%) | 21/26 (80,77%) | 22/26 (84,62%) |
+| Small-Model Arena Stage 2 | Si/No (24) | 18/24 (75,00%) | 19/24 (79,17%) | 17/24 (70,83%) |
+| Small-Model Arena Stage 2 | QA Exact Art F1 | 0,5542 | 0,5116 | 0,5116 |
+| Small-Model Arena Stage 2 | RAFT Art F1 | 0,6329 | 0,6265 | 0,6133 |
+| TRLawBench Stage 1 (97 preguntas, No-RAG) | Aciertos | 34/97 (35,05%) Q5_K_M / Q4_K_M; 32/97 (32,99%) Q8_0 | no disponible | no disponible |
+| QA juridico abierto (200 test) | Score % (Hybrid RAG v2) | 81,26% | 79,11% (Q8_0-think) | 81,89% (v4) |
+| QA juridico abierto (200 test) | Score % (No-RAG) | 70,54% | 70,62% (Q8_0-think) | 69,39% (v4) |
+| Master-1000 (1000 preguntas) | Score general (No-RAG) | 71,04% | no disponible | 70,99% (v4) |
+| Master-1000 | Velocidad (tok/s) | 74,0 | no disponible | 79,1 (v4) |
+| Non-OSYM 649 (No-RAG) | Score general | 54,06% | no disponible | 60,82% (v4) |
 
-TRLawBench (97 preguntas OSYM, sin RAG):
-
-| Version | Aciertos | Porcentaje |
-|---|---:|---:|
-| Base sin ajuste (Not-Think) | 25/97 | 25,77% |
-| Stage 2 GGUF Q5_K_M / Q4_K_M | 34/97 | 35,05% (+9,28 puntos) |
-| Stage 2 GGUF Q8_0 | 32/97 | 32,99% (+7,22 puntos) |
-
-Benchmark juridico turco de 649 casos (sin OSYM, Q5_K_M):
-
-| Modelo | LawChatAI (No-RAG) | Enes Bilgi (100) | Enes Vaka (100) | Legal-NLI (150) | MMLU Derecho (227) | Puntuacion general | Velocidad (tok/s) |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Base sin ajuste | 0,00% (parse 0/72) | 39,00% | 45,00% | 12,00% | 33,04% | 25,81% | 24,31 |
-| Domyn-Edge-4B v1 (Q5_K_M) | 7,48% | 82,00% | 88,00% | 33,33% | 59,47% | 54,06% | 100,06 |
-| Qwen3-4B-2507 v4 (Q5_K_M) | 6,48% | 80,00% | 92,00% | 58,67% | 66,96% | 60,82% | 53,94 |
-| Qwen3-4B-2507 v5 (Q5_K_M) | 3,89% | 76,00% | 94,00% | 56,67% | 63,00% | 58,71% | 122,92 |
-
-Resultados RAG (LawChatAI HMK, 72 casos, con `bge-reranker-v2-m3-turkish-legal`): recall de articulo obligatorio del 5,88% (sin RAG, parse 68/72) al 6,71% (con RAG, parse 72/72, 159,38 tok/s); la tasa de alucinacion pasa del 85,37% al 94,28% (metrica tal como se reporta en la model card).
+Nota: el modelo base sin ajustar obtiene 25/97 (25,77%) en TRLawBench Stage 1, por lo que el ajuste aporta entre +7,22 y +9,28 puntos segun la cuantizacion.
 
 ## Requisitos de hardware
 
-- Inferencia en BF16: aproximadamente 7,9 GB de pesos, por lo que requiere del orden de 10-12 GB de VRAM con overhead de activaciones y cache KV.
-- Cuantizacion Q8_0: en torno a 4,2 GB; Q5_K_M: en torno a 2,8 GB; Q4_K_M: en torno a 2,4 GB (estimaciones segun el tamano del repositorio y los formatos GGUF habituales).
-- GPU recomendadas: A100 40GB o H100 para entrenamiento y evaluacion completa; RTX 4090 (24 GB) para BF16; RTX 3090, 4080 o 4070 Ti para cuantizaciones GGUF.
-- Cabe en GPU consumer: si, en tarjetas de 8 GB o mas con Q5_K_M o Q4_K_M; en CPU tambien es viable con llama.cpp.
-- Opciones de despliegue: transformers (>= 2.10 de PyTorch y `trust_remote_code=True`) para BF16; llama.cpp y Ollama para GGUF; vLLM y TGI no estan documentados para esta arquitectura custom en la informacion disponible.
-- Rendimiento medido: 100,06 tok/s en Q5_K_M (frente a 24,31 tok/s del modelo base) y 159,38 tok/s en configuracion RAG segun la model card.
-- Entrenamiento de referencia: A100-SXM4 40GB, pico de 33,86 GB de VRAM, 3621,18 segundos para 750 pasos.
+- VRAM estimada para inferencia en BF16: aproximadamente 7,9 GB de pesos, por lo que se necesitan ~8-10 GB de VRAM (incluyendo overhead de activaciones y cache KV).
+- VRAM estimada en Q8_0: ~4,2 GB; en Q5_K_M: ~2,8 GB; en Q4_K_M: ~2,4 GB (estimaciones a partir del tamano del repo y de la relacion de cuantizacion estandar).
+- GPU recomendadas: A100, H100 o L40S para despliegue en BF16 con alta concurrencia; RTX 4090, RTX 3090 o RTX 4080 para BF16 en un solo usuario; RTX 3060 (12 GB) o incluso GPUs de 8 GB para cuantizaciones Q4/Q5.
+- Cabe en GPU de consumo: si, en RTX 3060/4060 Ti (8-16 GB) con Q4_K_M o Q5_K_M; tambien puede ejecutarse en CPU con llama.cpp.
+- Opciones de despliegue: transformers (safetensors), llama.cpp / Ollama (GGUF), vLLM (safetensors, si el modelo base es compatible), TGI. El autor publica un repo GGUF separado con Q8_0, Q5_K_M y Q4_K_M.
+- Latencia y throughput estimados: 74,0 tok/s en Q5_K_M segun las pruebas del autor (entorno no especificado); el modelo comparable Qwen3-4B-2507-v4 alcanza 79,1 tok/s en el mismo benchmark.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Puntuacion general (649 casos) | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Domyn-Edge-4B-Turkish-Legal-QA-v1 | 3,93B | no disponible | 54,06% | Apache-2.0 | Hugging Face (safetensors + GGUF) |
-| Qwen3-4B-2507-Turkish-Legal-QA-v4 | ~4B | no disponible | 60,82% | no disponible en la informacion | Hugging Face (GGUF) |
-| Qwen3-4B-2507-Turkish-Legal-QA-v5 | ~4B | no disponible | 58,71% | no disponible en la informacion | Hugging Face (GGUF) |
-| Gemma4-E2B-v4 | no disponible | no disponible | no disponible en la tabla de 649 casos | no disponible | Hugging Face |
-
-El modelo destaca en la categoria "Enes Bilgi" (82,00%, primer puesto entre los modelos comparados) y en velocidad (100,06 tok/s), mientras que las variantes Qwen3-4B obtienen mejor puntuacion global y mejor rendimiento en Legal-NLI y MMLU Derecho.
+| Modelo | Parametros | Contexto | Licencia | Especializacion | Rendimiento juridico turco (No-RAG) |
+|---|---:|---|---|---|---:|
+| Domyn-Edge-4B-Turkish-Legal-QA-v1 | 3,93B | no disponible | Apache-2.0 | Derecho turco | 71,04% (Master-1000) / 54,06% (Non-OSYM 649) |
+| Qwen3-4B-2507-Turkish-Legal-QA-v4 | ~4B | no disponible | Apache-2.0 (base Qwen) | Derecho turco | 70,99% (Master-1000) / 60,82% (Non-OSYM 649) |
+| Gemma4-E2B-v4 (variante juridica turca) | ~2B (efectivos) | no disponible | no disponible | Derecho turco | 70,62% (QA abierto No-RAG) |
+| Qwen3-4B-Instruct-2507 (base sin ajustar) | ~4B | no disponible | Apache-2.0 | Generalista | 54,20% (Non-OSYM 649) |
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente en turco; no se garantiza un comportamiento correcto en otros idiomas.
-- Especializado en derecho turco; no debe usarse para asesoramiento juridico en otras jurisdicciones.
-- Riesgo de alucinacion persistente: la propia model card reporta tasas elevadas de alucinacion en configuracion sin RAG (85,37%) y solo mejora parcial con RAG.
-- El rendimiento en LawChatAI sin RAG es bajo (7,48% de parseo correcto), lo que sugiere fragilidad en formatos de respuesta muy estructurados.
-- Requiere `trust_remote_code=True` y una version reciente de PyTorch (>= 2.10) por la arquitectura custom `domynedge`; esto limita la compatibilidad con algunos frameworks de inferencia.
-- El contexto maximo no esta documentado; el entrenamiento uso `max_seq_len=1536`, por lo que secuencias mas largas pueden degradar la calidad.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo no sustituye la supervision de un profesional del derecho; conviene incluir avisos legales y validacion humana en produccion.
-- El dataset de entrenamiento tiene 24.000 registros, un volumen moderado que puede limitar la cobertura de materias legales menos representadas.
-- No se documentan capacidades de tool calling, agentes ni vision, por lo que no es adecuado para flujos que las requieran.
+- Modelo especializado exclusivamente en turco; no se garantiza un rendimiento adecuado en otros idiomas.
+- Entrenado sobre un subconjunto de 24.000 registros de diez leyes turcas; puede no cubrir normativa fuera de ese corpus o reformas legales posteriores a la fecha de creacion de los datos.
+- Riesgo de alucinacion en citas de articulos o jurisprudencia; el autor incluye ejemplos anti-alucinacion en el entrenamiento, pero no elimina el riesgo. En el benchmark Non-OSYM 649 el modelo obtiene un 33,33% en Legal-NLI, inferior al 58,67% de Qwen3-4B-2507-v4.
+- No debe usarse como sustituto del asesoramiento juridico profesional; las respuestas requieren validacion humana.
+- La longitud de contexto no esta documentada, lo que dificulta planificar su uso en documentos largos.
+- Los benchmarks son reportados por el autor y no han sido verificados de forma independiente; los conjuntos de evaluacion son propiedad del mismo autor, lo que puede introducir sesgo.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base (`domyn/Domyn-Edge-Teacher-IF-delooped`) debe verificarse por separado para confirmar compatibilidad.
+- El modelo tiene 0 likes y 717 descargas en el momento de la consulta; es un proyecto de autor individual, sin soporte corporativo ni garantias de mantenimiento.
+- No se documentan capacidades de tool calling ni de agente, por lo que no debe asumirse su disponibilidad en produccion.
 
 ## Enlaces
 
@@ -115,5 +105,7 @@ El modelo destaca en la categoria "Enes Bilgi" (82,00%, primer puesto entre los 
 - Version GGUF: https://huggingface.co/sinanelms/Domyn-Edge-4B-Turkish-Legal-QA-v1-GGUF
 - Dataset de entrenamiento: https://huggingface.co/datasets/sinanelms/hukukisorularV2
 - Modelo base: https://huggingface.co/domyn/Domyn-Edge-Teacher-IF-delooped
-- Modelo comparable Qwen3-4B-2507 v4: https://huggingface.co/sinanelms/Qwen3-4B-2507-Turkish-Legal-QA-v4-GGUF
-- Modelo comparable Qwen3-4B-2507 v5: https://huggingface.co/sinanelms/Qwen3-4B-2507-Turkish-Legal-QA-v5-GGUF
+- Benchmark QA juridico abierto: https://huggingface.co/datasets/sinanelms/turkish-legal-tum-hukuk-bench
+- Benchmark Master-1000: https://huggingface.co/datasets/sinanelms/turkish-legal-eval-master-1000
+- Benchmark Non-OSYM 649: https://huggingface.co/datasets/sinanelms/turkish-legal-non-osym-bench-649
+- Modelo comparable Qwen3-4B-2507-Turkish-Legal-QA-v4: https://huggingface.co/sinanelms/Qwen3-4B-2507-Turkish-Legal-QA-v4-GGUF

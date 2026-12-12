@@ -2,49 +2,49 @@
 
 ## Resumen
 
-Repvale Coach es un modelo de lenguaje de pequeno tamano derivado de google/gemma-3-1b-it, afinado por el usuario r9485 para responder preguntas sobre ejercicios y guias de la aplicacion de entrenamiento Repvale. El modelo esta pensado para ejecutarse localmente en el propio telefono del usuario, dentro del navegador, mediante MediaPipe LLM Inference, lo que implica que no requiere conexion a servidores externos ni envio de datos a terceros.
+Repvale Coach es un ajuste fino (fine-tuning) del modelo google/gemma-3-1b-it, desarrollado por el usuario r9485 para la aplicación de entrenamiento Repvale. El modelo resuelve un problema muy concreto: ofrecer respuestas sobre ejercicios y ayuda de la propia aplicación ejecutándose de forma local en el teléfono del usuario, dentro del navegador, mediante MediaPipe LLM Inference. No es un modelo de propósito general, sino un asistente de dominio cerrado entrenado sobre las guías de ejercicios y páginas de ayuda de Repvale.
 
-El modelo base es Gemma 3 1B en su version instruction-tuned, por lo que hereda la arquitectura y el preentrenamiento de Google, mientras que el ajuste fino se ha realizado sobre el contenido propio de Repvale (guias de ejercicios y paginas de ayuda). El resultado se distribuye en formato MediaPipe `.task` con cuantizacion int4, lo que reduce el peso a aproximadamente 0,6 GB, coherente con el tamano del repositorio.
+La relevancia de este modelo radica en su enfoque de despliegue en el dispositivo (on-device): con solo 1.000 millones de parámetros y cuantización int4, el artefacto principal ocupa 469 MB y está pensado para funcionar sin conexión ni servidores externos. El repositorio pesa 1,6 GB e incluye tres versiones del modelo en formato MediaPipe `.task` (v4, v2 y la inicial), conservando las antiguas para compatibilidad con copias previas de la aplicación.
 
-Su relevancia radica en el patron de despliegue: un modelo afinado de dominio especifico que cabe en un dispositivo movil y se ejecuta en el navegador sin infraestructura de inferencia dedicada. Es un ejemplo de asistente vertical de bajo coste para una app concreta, no un modelo de proposito general.
+Se trata de un modelo de nicho, con cero descargas y cero likes en el momento de la consulta, orientado exclusivamente al ecosistema de la app Repvale. No se dispone de información sobre idiomas soportados, benchmarks ni detalles del proceso de entrenamiento más allá de lo indicado en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de google/gemma-3-1b-it); detalles especificos no disponibles |
-| Parametros totales | 1B (segun el modelo base Gemma 3 1B) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no especificada en la model card) |
+| Arquitectura | Transformer decoder-only (heredada de Gemma 3 1B) |
+| Parametros totales | 1.000 millones (aproximado, segun modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | int4 (formato MediaPipe `.task`) |
-| Idiomas soportados | no disponible (la model card no los enumera; el modelo base Gemma 3 es multilingue) |
-| Licencia | Gemma Terms of Use (licencia `gemma`) |
-| Formato de pesos | MediaPipe `.task` (int4); no se distribuyen safetensors ni GGUF |
+| Idiomas soportados | no disponible (la model card menciona que la lista de palabras conserva solo palabras en ingles) |
+| Licencia | Gemma Terms of Use |
+| Formato de pesos | MediaPipe `.task` (no se distribuyen safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-3-1b-it, un transformer decoder-only instruction-tuned de aproximadamente mil millones de parametros desarrollado por Google. Sobre esa base, r9485 ha realizado un ajuste fino supervisado utilizando las guias de ejercicios y las paginas de ayuda de la aplicacion Repvale. La model card no especifica el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO adicionales; tampoco detalla hiperparametros del ajuste.
+El modelo parte de google/gemma-3-1b-it, un transformer decoder-only de 1.000 millones de parámetros ya ajustado con instrucciones. Sobre esa base, el autor ha realizado un fine-tuning con las guías de ejercicios y las páginas de ayuda de Repvale, según indica la model card. No se especifican el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO adicionales.
 
-La innovacion tecnica relevante no esta en la arquitectura sino en el pipeline de despliegue: el modelo se exporta a formato MediaPipe `.task` con cuantizacion int4 para ejecutarse mediante MediaPipe LLM Inference en el navegador del telefono. Esto implica una conversion y compresion del modelo original de Hugging Face a un artefacto optimizado para inferencia en dispositivo, con las limitaciones de precision que conlleva la cuantizacion a 4 bits. No se documentan tecnicas adicionales como decodificacion especulativa o atencion lineal.
+La innovación técnica destacable no está en la arquitectura, sino en el empaquetado y despliegue: el modelo se distribuye en formato MediaPipe `.task` con cuantización int4 y una lista de palabras reducida que conserva únicamente las palabras en inglés necesarias. La versión v4 ocupa 469 MB y reduce el consumo de memoria respecto a versiones anteriores. El modelo se ejecuta en el navegador del propio teléfono mediante MediaPipe LLM Inference, lo que elimina la dependencia de infraestructura en la nube.
 
 ## Capacidades
 
-- Generacion de texto conversacional en el dominio del fitness y el entrenamiento, limitada al contenido de las guias y paginas de ayuda de Repvale.
-- Respuesta a preguntas sobre ejercicios, presumiblemente con base en la documentacion propia de la aplicacion.
-- Ejecucion local en el navegador del dispositivo mediante MediaPipe LLM Inference, sin dependencia de servidores.
-- Capacidades multilingues: no disponibles de forma explicita; el modelo base Gemma 3 es multilingue, pero el ajuste fino se ha hecho sobre contenido de Repvale sin que se documenten los idiomas cubiertos.
-- Tool calling / function calling: no disponible (no documentado).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
-- Capacidades especiales (vision, audio, thinking mode): no disponibles en esta variante.
+- Respuesta a preguntas sobre ejercicios y contenido de ayuda de la aplicación Repvale, a partir de sus propias guías.
+- Sugerencia de botones de la aplicación (capacidad introducida en la versión v4).
+- Redirección a un médico ante dolor, lesiones o malestar, como salvaguarda de seguridad.
+- Ejecución local en el dispositivo mediante MediaPipe LLM Inference, sin conexión a servidores.
+- Generación de texto conversacional en inglés (la model card no documenta otros idiomas).
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Asistente integrado en la app Repvale: el modelo responde dudas del usuario sobre ejercicios dentro de la propia aplicacion movil, usando las guias de Repvale como fuente, sin salir del dispositivo.
-- Consulta offline de rutinas y tecnica: al ejecutarse en local, funciona sin conexion a internet, util en gimnasios o entornos con cobertura limitada.
-- Privacidad de datos del usuario: al no enviar consultas a un servidor, las preguntas sobre habitos de entrenamiento o condiciones fisicas no salen del telefono.
-- Soporte de primer nivel en la app: respuestas rapidas a preguntas frecuentes sobre uso de la aplicacion y ejercicios, reduciendo la carga de atencion al cliente.
-- Demostracion de despliegue on-device con MediaPipe: sirve como referencia tecnica para equipos que quieran integrar un LLM afinado de dominio en una app web movil.
-- Prototipado de asistentes verticales: el patron (Gemma 1B + ajuste fino + exportacion a `.task` int4) es replicable para otras apps de nicho con documentacion propia.
+- Asistente integrado en la app Repvale: el modelo responde dudas sobre ejercicios usando las guías propias de la aplicación, sin salir del teléfono ni enviar datos a la nube.
+- Guía de uso de la interfaz: la versión v4 puede sugerir qué botón de la aplicación pulsar en cada momento, reduciendo la fricción para usuarios nuevos.
+- Detección de riesgo y derivación médica: ante consultas sobre dolor, lesiones o malestar, el modelo responde derivando a un profesional sanitario, lo que ayuda a cumplir salvaguardas básicas en una app de fitness.
+- Funcionamiento sin conexión: al ejecutarse en el navegador con MediaPipe, resulta adecuado para usuarios en gimnasios o entornos con conectividad limitada.
+- Compatibilidad con versiones antiguas de la app: las versiones v2 y la inicial se conservan para que copias previas de la aplicación sigan funcionando.
+- Privacidad por diseño: al no requerir backend, las consultas del usuario sobre su entrenamiento permanecen en el dispositivo, lo que simplifica el cumplimiento de normativa de datos.
+- Prototipado de asistentes de dominio cerrado: sirve como referencia de cómo empaquetar un Gemma 3 1B ajustado en formato `.task` int4 para despliegue móvil.
 
 ## Benchmarks y rendimiento
 
@@ -52,32 +52,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el sentido tradicional; el modelo esta pensado para ejecucion en dispositivo con cuantizacion int4 y un peso de repositorio de aproximadamente 0,6 GB.
-- GPU recomendadas: no disponible. El despliegue objetivo es MediaPipe LLM Inference en el navegador de un telefono, no en GPU de servidor.
-- Compatibilidad con GPU de consumo: no documentada; el modelo esta empaquetado para el runtime de MediaPipe, no para vLLM, llama.cpp u Ollama.
-- Opciones de despliegue: MediaPipe LLM Inference (formato `.task`). No se distribuyen pesos en safetensors ni GGUF, por lo que vLLM, TGI, llama.cpp u Ollama no son aplicables directamente sin conversion.
+- VRAM estimada para inferencia: no disponible de forma explícita; el artefacto v4 pesa 469 MB en int4 y la model card indica que reduce el uso de memoria respecto a versiones previas.
+- GPU recomendadas: no aplica; el despliegue objetivo es en el propio teléfono mediante MediaPipe LLM Inference en el navegador.
+- Cabe en GPU de consumo: no disponible; el modelo está pensado para ejecución móvil, no para GPU de escritorio.
+- Opciones de despliegue: MediaPipe LLM Inference (formato `.task`). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, ya que no se distribuyen pesos en safetensors ni GGUF.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| Repvale Coach | 1B | no disponible | MediaPipe `.task` int4 | Gemma | Asistente de fitness on-device |
-| google/gemma-3-1b-it | 1B | no disponible en la informacion | safetensors y otros | Gemma | Modelo base instruction-tuned de proposito general |
-| Otros Gemma 3 (4B, 12B, 27B) | 4B-27B | no disponible en la informacion | safetensors y otros | Gemma | Mayor capacidad, no orientados a ejecucion movil |
+| Repvale Coach (este modelo) | ~1.000 M | no disponible | MediaPipe `.task` int4 | Gemma Terms of Use | Asistente de fitness on-device para una app concreta |
+| google/gemma-3-1b-it | ~1.000 M | no disponible en la informacion | safetensors, GGUF y otros | Gemma Terms of Use | Modelo base de propósito general ajustado con instrucciones |
+| Gemma 3 270M | 270 M | no disponible en la informacion | safetensors y otros | Gemma Terms of Use | Modelo más pequeño de la familia, orientado a tareas ligeras on-device |
 
-La comparativa se limita al modelo base y a otras variantes de la familia Gemma 3, ya que no se dispone de datos de benchmarks ni de modelos directamente comparables en el mismo nicho (asistente de fitness on-device). No disponible informacion adicional sobre alternativas equivalentes.
+La comparación se limita a la familia Gemma porque no se dispone de datos de benchmarks ni de otros ajustes finos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte de que las respuestas pueden ser incorrectas y que el modelo no constituye consejo medico.
-- Al estar afinado sobre las guias de Repvale, su conocimiento fuera de ese dominio es limitado y puede alucinar respuestas sobre temas no cubiertos por la documentacion.
-- La cuantizacion int4 puede degradar la calidad de las respuestas frente al modelo base en precision completa.
-- No se documentan sesgos conocidos, idiomas soportados ni evaluaciones de seguridad.
-- La licencia Gemma Terms of Use impone restricciones de uso; debe consultarse la politica de usos prohibidos de Gemma antes de cualquier despliegue comercial.
-- El modelo ha sido modificado respecto al Gemma original, tal como indica la model card.
-- No se distribuyen pesos en formatos estandar (safetensors, GGUF), lo que limita la portabilidad a otros runtimes de inferencia.
-- No hay informacion sobre el contexto maximo soportado, lo que impide planificar conversaciones largas con garantias.
+- La model card advierte explícitamente de que las respuestas pueden ser erróneas y que el modelo no constituye consejo médico.
+- Dominio muy restringido: está entrenado sobre las guías y páginas de ayuda de Repvale, por lo que su utilidad fuera de ese contexto es limitada.
+- Idiomas: la model card solo menciona la conservación de palabras en inglés en la lista de vocabulario de la v4; no se documentan capacidades multilingües.
+- Riesgo de alucinación en recomendaciones de ejercicio o interpretación de síntomas, con implicaciones de seguridad para el usuario.
+- Licencia Gemma Terms of Use: el uso comercial y la redistribución están sujetos a dichos términos y a la Gemma Prohibited Use Policy; el modelo ha sido modificado respecto al Gemma original.
+- No se distribuyen pesos en safetensors ni GGUF, lo que limita la reutilización, la inspección y el despliegue fuera de MediaPipe.
+- Sin datos publicados de benchmarks, contexto máximo ni evaluación de sesgos; no se recomienda su uso en producción sin una validación propia.
+- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de validación por parte de la comunidad.
 
 ## Enlaces
 
@@ -85,4 +85,3 @@ La comparativa se limita al modelo base y a otras variantes de la familia Gemma 
 - Modelo base: https://huggingface.co/google/gemma-3-1b-it
 - Gemma Terms of Use: https://ai.google.dev/gemma/terms
 - Gemma Prohibited Use Policy: https://ai.google.dev/gemma/prohibited_use_policy
-- MediaPipe LLM Inference: no disponible en la informacion proporcionada

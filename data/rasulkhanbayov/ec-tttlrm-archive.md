@@ -2,85 +2,88 @@
 
 ## Resumen
 
-`ec-tttlrm-archive` es un archivo de investigación publicado por rasulkhanbayov que contiene el registro completo de un proyecto de fine-tuning sobre tttLRM-AR (la variante autorregresiva de tttLRM, un modelo de reconstrucción 3D presentado como Highlight en CVPR 2026). El trabajo introduce una actualización correctiva de errores sobre los pesos rápidos (*fast weights*) del modelo, orientada a flujos largos de observaciones de imagen. No es un modelo listo para usar en producción, sino un repositorio de artefactos científicos: checkpoints de todas las ejecuciones (incluidas las fallidas), código, logs de evaluación, resultados por escena en CSV, scripts SLURM y notas de decisión.
+`rasulkhanbayov/ec-tttlrm-archive` no es un modelo generativo al uso, sino un archivo de investigación completo del proyecto "Error-corrective fast-weight updates for long-stream tttLRM". El autor, rasulkhanbayov, publica aquí todos los checkpoints (incluidos los fallidos), el código, los logs de evaluación, los resultados por escena en CSV, los scripts SLURM y las notas de decisión de un proyecto que ajusta finamente el modelo autorregresivo tttLRM (tttLRM-AR) mediante una actualización correctora de errores de sus pesos rápidos (*fast weights*).
 
-El modelo base, tttLRM, emplea una capa de Test-Time Training (TTT) que comprime múltiples observaciones de imagen en los pesos rápidos de dicha capa, formando una representación 3D implícita en el espacio latente. Esto permite reconstrucción 3D autorregresiva con contexto largo y complejidad computacional lineal. El archivo aquí descrito parte de los pesos públicos `dl3dv_ar.pt` y entrena en tres etapas (baja resolución, alta resolución y resolución nativa) sobre DL3DV-10K/DL3DV-140 y ScanNet++.
+El modelo base tttLRM se orienta a reconstrucción 3D y síntesis de vistas noveles (*novel-view synthesis*) usando *Gaussian splatting* y entrenamiento en tiempo de test (*test-time training*). Este archivo contiene los checkpoints de las distintas rondas de entrenamiento (`r1`, `r2`, `r3`, `pilot`, `smoke`, `debug`) y los modelos finales evaluados en las tablas del paper, como `r3/nat_ec05_s0` (EC, propuesta del autor) y `r3/nat_ctl_s0` (control de ajuste fino emparejado).
 
-La relevancia del repositorio es metodológica: documenta de forma trazable (con hashes SHA-256 por fichero, linaje de checkpoints y criterios de éxito fijados antes de ver resultados) una comparación entre la regla EC propuesta y controles como fine-tuning emparejado, actualización solo direccional, consolidación elástica (regla FSM) y pérdida interna L2. El tamaño del repositorio es de 127,5 GB y los pesos están bajo licencia Adobe Research, restringida a investigación no comercial.
+Es relevante para investigadores que quieran reproducir o auditar el proyecto: incluye trazabilidad completa (`provenance/MANIFEST_sha256.tsv`, `provenance/lineage.tsv`, `provenance/third_party_commits.tsv`), el entorno software (`env_fwf27.yml`, `pip_freeze_fwf27.txt`) y los criterios de éxito/fracaso fijados antes de obtener resultados. El repositorio ocupa 178,9 GB y no incluye los datos de entrenamiento ni los pesos originales de tttLRM, que deben obtenerse de sus fuentes.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer autorregresivo con capa de Test-Time Training (TTT) para reconstrucción 3D; pesos rápidos actualizados en test time |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (diseñado para flujos largos de observaciones de imagen) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de visión/reconstrucción 3D, no de texto) |
-| Licencia | Adobe Research License (uso exclusivo de investigación no comercial) |
-| Formato de pesos | PyTorch state dict (`final.pt`); no se distribuyen GGUF ni safetensors |
+| Arquitectura | tttLRM-AR (modelo autorregresivo con pesos rápidos y actualización correctora de errores); reconstrucción 3D y *novel-view synthesis* con Gaussian splatting |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (checkpoints en `final.pt`, sin GGUF ni safetensors) |
+| Idiomas soportados | no disponible |
+| Licencia | Adobe Research License (uso exclusivamente no comercial para investigación) |
+| Formato de pesos | `final.pt` (state dict de PyTorch); `depth_head.pt` para el warm start |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de tttLRM-AR, un transformer autorregresivo en el que una capa TTT comprime secuencias de observaciones de imagen en sus pesos rápidos, generando una representación 3D implícita en el latente. La reconstrucción se realiza de forma autorregresiva con complejidad lineal respecto a la longitud del contexto, lo que permite procesar flujos de vistas más largos que los enfoques cuadráticos habituales. La contribución del proyecto es una regla de actualización correctiva de errores (EC) sobre esos pesos rápidos durante el fine-tuning, comparada contra una actualización solo direccional, la regla de consolidación elástica FSM, una pérdida interna L2 y una variante de paso simple / delta rule.
+El proyecto parte de tttLRM-AR, un modelo autorregresivo con pesos rápidos que se actualizan durante la inferencia (*test-time training*) para reconstruir escenas 3D y sintetizar vistas noveles. La contribución del autor es una regla de actualización correctora de errores (*error-corrective*, EC) de los pesos rápidos, comparada contra un ajuste fino emparejado (control), una variante solo de dirección (`ecdir`), la regla de consolidación elástica de FSM y una pérdida interna L2.
 
-El entrenamiento se estructura en tres etapas: (1) partiendo de `dl3dv_ar.pt` se entrena a resolución baja (`r2/{ctl,ec05,l2}_s0_n256`, `r3/{ecdir,fsm}_s0_n256`); (2) se entrena a resolución alta (`r3/hr_*`); (3) se entrena a resolución nativa (`r3/nat_*`), que son los modelos evaluados en las tablas del paper. Los datos provienen de DL3DV-10K / DL3DV-140 y ScanNet++, que no se redistribuyen por sus términos de uso; el repositorio incluye listas de escenas, scripts de preparación y listados de ficheros con rutas y tamaños para verificar la reconstrucción exacta de los inputs. El entorno software está fijado en `provenance/env_fwf27.yml` y `pip_freeze_fwf27.txt`, y se documentan los commits exactos de los repositorios upstream (tttLRM, Long-LRM, herramientas DL3DV-10K, FSM, ReCoSplat).
+Cada modelo principal se entrena en tres etapas: (1) partiendo de `dl3dv_ar.pt` liberado, primera etapa a baja resolución (`r2/{ctl,ec05,l2}_s0_n256`, `r3/{ecdir,fsm}_s0_n256`); (2) entrenamiento a mayor resolución (`r3/hr_*`); (3) entrenamiento a resolución nativa (`r3/nat_*`), que son los modelos evaluados. Los datos de entrenamiento son DL3DV-10K / DL3DV-140 y ScanNet++ (no redistribuidos en el repo; deben obtenerse de sus propietarios). Se realizaron ablaciones (`tune30`) y ejecuciones posteriores al 2026-11-03 con tamaño de escritura constante aprendido por capa (`*const*`) y un calendario de decaimiento `(1 + A/tau)^(-gamma)` con `tau = 16`, `gamma = 0.25` aplicado solo en inferencia.
 
 ## Capacidades
 
-- Reconstrucción 3D de escenas a partir de múltiples observaciones de imagen, con salida de representación implícita en el latente.
-- Síntesis de vistas noveles (*novel-view synthesis*) sobre las reconstrucciones generadas.
-- Procesamiento de flujos largos de observaciones con coste lineal gracias a la capa TTT.
-- Reconstrucción autorregresiva: el modelo puede ir incorporando vistas de forma incremental.
-- Fine-tuning reproducible con linaje completo de checkpoints y argumentos de entrenamiento exactos (`args.json` por ejecución).
-- Evaluación por escena con resultados exportados a CSV y generación automática de tablas del paper mediante `main_analyze.py` y `make_paper_tables.py`.
-- No se documentan capacidades de texto, tool calling, agentes ni multilingüismo; es un modelo puramente visual/3D.
+- Reconstrucción 3D de escenas a partir de secuencias de imágenes.
+- Síntesis de vistas noveles (*novel-view synthesis*) con representación de Gaussian splatting.
+- Entrenamiento en tiempo de test con actualización de pesos rápidos.
+- Variantes de investigación: corrección de errores (EC), solo dirección, paso plano, regla delta, consolidación elástica (FSM) y pérdida L2.
+- Ajuste fino sobre ScanNet++ (`spp/`).
+- No se documentan capacidades de generación de texto, código, matemáticas, visión general, tool calling, agentes ni multilingüismo.
 
 ## Casos de uso
 
-- Investigación en reconstrucción 3D con TTT: el archivo permite reproducir la comparación entre la regla EC y los controles (fine-tuning emparejado, actualización direccional, FSM, L2) usando los checkpoints `r3/nat_*` y el linaje documentado en `provenance/lineage.tsv`.
-- Estudio de la dinámica de pesos rápidos: los checkpoints de ejecuciones fallidas (`r1`, `pilot`, `pilots`, `smoke`, `debug`) y las notas en `project/04_results/notes.md` permiten analizar qué reglas de actualización divergen y por qué.
-- Replicación de experimentos con SLURM: los scripts numerados en `project/07_slurm_jobs/` con sus logs `.out`/`.err` permiten reconstruir la secuencia exacta de ejecución en un clúster.
-- Auditoría de resultados científicos: `provenance/MANIFEST_sha256.tsv` y `provenance/data_listing/*.tsv.gz` permiten verificar la integridad de cada artefacto y comprobar que los inputs reconstruidos coinciden con los originales.
-- Desarrollo de métodos de consolidación de memoria en modelos autorregresivos: la comparación EC vs FSM vs delta rule sirve como base para experimentos sobre olvido catastrófico en flujos largos.
-- Docencia y formación en investigación reproducible: el repositorio ilustra un flujo completo desde la hipótesis y los criterios de éxito prefijados hasta las tablas generadas automáticamente desde los logs.
+- Reproducción de experimentos de reconstrucción 3D: usar `provenance/lineage.tsv` y los scripts de `project/07_slurm_jobs/` para reentrenar cada etapa partiendo de los checkpoints intermedios.
+- Auditoría de resultados del paper: regenerar las tablas con `project/02_code/fwf_torch/jobs/main_analyze.py` y `make_paper_tables.py` a partir de los logs de `project/04_results`.
+- Comparación de reglas de actualización de pesos rápidos: contrastar `r3/nat_ec05_s0` (EC) con `r3/nat_ctl_s0` (control), `r3/nat_ecdir_s0` (solo dirección), `r3/nat_fsm_s0` (FSM) y `r3/nat_l2_s0` (L2).
+- Investigación sobre *test-time training* en visión 3D: usar los checkpoints `r3/nat_ecconst_s0` y `r3/nat_ecconst_s1` para estudiar el tamaño de escritura constante aprendido y el calendario de decaimiento en inferencia.
+- Estudio de robustez y fallos: los checkpoints de `r1`, `pilot`, `pilots`, `smoke` y `debug` documentan variantes exploradas o fallidas con sus notas en `project/04_results/notes.md`.
+- Reutilización del pipeline de datos: los scripts en `project/02_code/fwf_torch/data_prep/` y las listas de escenas en `project/04_results/scene_lists/` permiten reconstruir los inputs exactos sobre DL3DV y ScanNet++.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica que las cifras del paper se generan desde `project/04_results` mediante `main_analyze.py` y `make_paper_tables.py`, que escriben `project/01_paper/ec_results.tex` y `project/01_paper/tables/`, pero no se incluyen los valores numéricos en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que las tablas del paper se generan desde los logs de `project/04_results`, pero no incluye cifras concretas (PSNR, SSIM, LPIPS u otras) en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el repositorio pesa 127,5 GB, pero incluye checkpoints de múltiples ejecuciones, código, logs y datos auxiliares, no un único modelo).
-- GPU recomendadas: no disponible en la información proporcionada.
+- VRAM estimada para inferencia: no disponible.
+- GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no se documentan vLLM, llama.cpp, Ollama ni TGI; el flujo previsto es PyTorch con scripts SLURM (`project/07_slurm_jobs/NN_*.sh`).
+- Opciones de despliegue: no se documentan vLLM, llama.cpp, Ollama ni TGI; el proyecto usa PyTorch, SLURM y scripts propios (`project/07_slurm_jobs/`).
 - Latencia y throughput: no disponibles.
+- Espacio en disco: el repositorio completo ocupa 178,9 GB, lo que condiciona el almacenamiento necesario para descargar todos los checkpoints.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ec-tttlrm-archive (este) | Fine-tuning de tttLRM-AR con actualización EC de pesos rápidos | Flujos largos, coste lineal (sin cifra publicada) | Adobe Research (solo investigación no comercial) | Pesos en HF (127,5 GB) |
-| tttLRM (base) | Reconstrucción 3D autorregresiva con capa TTT | Largo, coste lineal | Según repositorio original (no especificada aquí) | Pesos públicos `dl3dv_ar.pt` en su origen |
-| Long-LRM | Reconstrucción 3D de contexto largo | No disponible | No disponible | Repositorio upstream referenciado |
-| ReCoSplat | Reconstrucción/splatting (referenciado como upstream) | No disponible | No disponible | Repositorio upstream referenciado |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ec-tttlrm-archive (este) | no disponible | no disponible | Reconstrucción 3D / NVS con TTT | Adobe Research (no comercial) | Hugging Face, 178,9 GB |
+| tttLRM (base) | no disponible | no disponible | Reconstrucción 3D / NVS con TTT | según su fuente original | Pesos públicos en su origen, no incluidos aquí |
+| Long-LRM | no disponible | no disponible | Reconstrucción 3D de secuencias largas | según su fuente original | Referenciado en `provenance/third_party_commits.tsv` |
+| ReCoSplat | no disponible | no disponible | Reconstrucción 3D | según su fuente original | Referenciado en `provenance/third_party_commits.tsv` |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia Adobe Research: uso exclusivo para investigación no comercial; los checkpoints son obras derivadas de tttLRM y heredan esa restricción.
-- El repositorio no incluye los datos (DL3DV-10K/DL3DV-140, ScanNet++) ni los pesos originales de tttLRM; hay que obtenerlos de sus propietarios bajo sus términos, lo que complica la reproducción.
-- Es un archivo de investigación, no un modelo empaquetado: contiene ejecuciones fallidas y variantes descartadas, por lo que no debe tratarse como un checkpoint único listo para desplegar.
-- No hay información sobre sesgos, tasas de alucinación geométrica ni robustez fuera de las escenas evaluadas.
-- No se documentan idiomas, cuantizaciones ni formatos de despliegue estándar (GGUF, ONNX), lo que limita su uso fuera de un entorno PyTorch de investigación.
-- El tamaño de 127,5 GB y la dependencia de SLURM implican requisitos de infraestructura considerables para cualquier replicación.
+- Licencia Adobe Research: uso exclusivamente no comercial para investigación; los checkpoints son obras derivadas de tttLRM.
+- Los datos de entrenamiento (DL3DV-10K / DL3DV-140 y ScanNet++) no se redistribuyen y deben obtenerse bajo los términos de sus propietarios.
+- Los pesos originales de tttLRM no están incluidos; solo se identifican por sha256 en `provenance/released_tttlrm/sha256.txt`.
+- El repositorio contiene checkpoints fallidos o descartados; no todos los modelos son útiles para producción.
+- No hay información sobre sesgos, alucinación, idiomas ni rendimiento en producción.
+- El tamaño del repositorio (178,9 GB) y la dependencia de SLURM y de un entorno software concreto (`env_fwf27.yml`) complican su despliegue fuera de un clúster de investigación.
+- Es un archivo de investigación, no un modelo listo para uso comercial ni para integración en productos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/rasulkhanbayov/ec-tttlrm-archive
-- Licencia Adobe Research: https://huggingface.co/rasulkhanbayov/ec-tttlrm-archive/blob/main/LICENSE_tttLRM_Adobe_Research.md
-- Repositorio tttLRM (CVPR 2026 Highlight): https://github.com/cwchenwang/tttLRM
-- Paper tttLRM: https://arxiv.org/abs/2602.20160
+- Hugging Face: https://huggingface.co/rasulkhanbayov/ec-tttlrm-archive
+- Licencia: https://huggingface.co/rasulkhanbayov/ec-tttlrm-archive/blob/main/LICENSE_tttLRM_Adobe_Research.md
+- Manifiesto de integridad: `provenance/MANIFEST_sha256.tsv` (dentro del repositorio)
+- Linaje de ejecuciones: `provenance/lineage.tsv` (dentro del repositorio)
+- Commits de terceros: `provenance/third_party_commits.tsv` (dentro del repositorio)
+- Notas de resultados: `project/04_results/notes.md` (dentro del repositorio)

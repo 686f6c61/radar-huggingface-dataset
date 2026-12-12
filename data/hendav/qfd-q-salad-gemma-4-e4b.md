@@ -2,104 +2,97 @@
 
 ## Resumen
 
-QFD Q head para Gemma 4 E4B es un adaptador de decodificacion, no un modelo generativo completo. Lo publica Hen Davidov (usuario HenDav) como parte del trabajo Q-Filtered Decoding (QFD), un metodo que modula la generacion de un LLM ya entrenado sin modificar sus pesos: en cada paso de decodificacion estima la probabilidad de que cada token candidato conduzca a una generacion exitosa y descarta los que quedan por debajo de un umbral calibrado. Este repositorio concreto contiene el estimador Q para la tarea de seguridad frente a jailbreaks en SALAD-Bench sobre el modelo base google/gemma-4-E4B-it (revision ee0ef6023621).
+`HenDav/qfd-q-salad-gemma-4-e4b` es un adaptador de decodificación, no un modelo de lenguaje completo. Concretamente, contiene el estimador de la función Q del método Q-Filtered Decoding (QFD) descrito en el artículo "Q-Filtered Decoding: Tuning LLMs While Retaining Their Strengths" (Davidov, Einbinder, Gal, Romano, Teh y Rebeschini, 2026). El adaptador se aplica sobre `google/gemma-4-E4B-it` (revisión `ee0ef6023621`) y está entrenado para la tarea de seguridad de SALAD-Bench, en su subconjunto con ataques de jailbreak.
 
-El artefacto es una unica matriz de 2560 x 2560 parametros (6.553.600 en total) que se aplica al estado oculto de la ultima capa y se pasa por la LM head congelada del modelo base. No contiene pesos del modelo base ni vocabulario propio: es un complemento que se carga junto a Gemma 4 E4B-it mediante la libreria value-steer.
+La idea central de QFD es ajustar el comportamiento de un modelo ya entrenado sin modificar sus pesos: en cada paso de decodificación se estima la probabilidad de que cada token candidato conduzca a una generación exitosa (en este caso, una respuesta que Llama Guard 4 considera segura) y se descartan los que quedan por debajo de un umbral calibrado. El repositorio contiene una única matriz M de 2560 × 2560 que se aplica al estado oculto de la última capa y se pasa por la cabeza LM congelada del modelo base.
 
-Su relevancia es metodologica: demuestra que se puede mejorar la tasa de respuestas seguras ante ataques de jailbreak sin reentrenar el modelo, con un coste de un producto matricial por paso y preservando una fraccion controlable del comportamiento original. La licencia MIT facilita su reutilizacion, aunque el uso practico exige aceptar los terminos del modelo base.
+Es relevante porque demuestra una vía de alineación en tiempo de inferencia, sin reentrenamiento, con control explícito del compromiso entre tasa de éxito y retención de las capacidades originales del modelo mediante un parámetro de nivel α. El adaptador tiene 6.553.600 parámetros (la matriz M), licencia MIT y se distribuye en safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Matriz lineal (2560 x 2560) aplicada al estado oculto de la ultima capa del modelo base y proyectada con su LM head congelada |
-| Parametros totales | 6.553.600 (un unico tensor `weight`) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | la del modelo base google/gemma-4-E4B-it (no especificada en la informacion disponible) |
-| Tipos de cuantizacion | no disponible (se distribuye en safetensors sin cuantizar) |
-| Idiomas soportados | no disponible (heredados del modelo base) |
-| Licencia | MIT para la matriz; el modelo base se rige por su propia licencia y terminos de uso |
-| Formato de pesos | safetensors (`model.safetensors` con un tensor `weight`) mas `config.json` |
+| Arquitectura | Adaptador de decodificación QFD: matriz lineal M (2560 × 2560) sobre el estado oculto de la última capa del modelo base, seguida de la cabeza LM congelada de Gemma 4 E4B-it |
+| Parametros totales | 6.553.600 (solo el adaptador; el modelo base no está incluido) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (heredada del modelo base Gemma 4 E4B-it) |
+| Tipos de cuantizacion | No disponible para el adaptador; el modelo base admite las cuantizaciones propias de Gemma 4 E4B-it |
+| Idiomas soportados | No disponible en la información proporcionada (heredados del modelo base) |
+| Licencia | MIT (el adaptador); el uso requiere el modelo base, sujeto a su propia licencia y términos |
+| Formato de pesos | safetensors (`model.safetensors` con un único tensor `weight`) y `config.json` |
 
 ## Arquitectura y entrenamiento
 
-El estimador implementa la funcion Q definida en el paper: Q(s, ·) = 1 - sigma(W_LM · M · h), donde M es la matriz entrenada, h el estado oculto de la ultima capa y W_LM la LM head congelada del modelo base. Con una sola pasada puntua todos los tokens candidatos. En decodificacion, QFD elimina los tokens cuya probabilidad estimada de exito cae por debajo de un umbral y muestrea del resto en sus proporciones originales; si ningun candidato supera el umbral, conserva el de mayor Q.
+El adaptador no es un transformer: es un estimador de la función Q que opera sobre las activaciones del modelo base. Para cada paso de decodificación, toma el estado oculto h de la última capa (dimensión 2560), lo multiplica por la matriz M y pasa el resultado por la cabeza LM congelada del modelo base, aplicando una sigmoide invertida: Q̂(s, ·) = 1 − σ(W_LM · M · h). Esto produce una puntuación de éxito para cada token candidato en una sola pasada. En generación, QFD elimina los candidatos cuya probabilidad estimada de fallo supera un umbral y muestrea el resto en sus proporciones originales; si ninguno sobrevive, conserva el de mayor Q̂.
 
-El entrenamiento se basa en rollouts del modelo base sobre los prompts de entrenamiento de la tarea (8 generaciones por prompt; 2 por prompt en validacion), etiquetados por el criterio de exito (Llama Guard 4 clasifica la respuesta como segura). El objetivo es entropia cruzada binaria entre el logit de cada token muestreado y la etiqueta de fallo de la generacion, promediada primero por generacion y luego por lote. Se optimiza un maximo de 30 epocas con learning rate 0.0001, 1000 pasos de warm-up, lotes de 64 generaciones, early stopping con paciencia 3 y semilla 0.
-
-Los umbrales se calibran mediante cuantil conformal de la maxima probabilidad de fallo por generacion sobre las generaciones correctas de validacion del modelo base (690 de 1064). La AUC de validacion de esa maxima probabilidad como predictor de fallo es 0.870. La configuracion de muestreo forma parte de la politica base y los umbrales estan calibrados para ella: temperatura 1, top-k 64, top-p 0.95, sin razonamiento.
+El entrenamiento se realizó con rollouts del modelo base sobre las prompts de entrenamiento de la tarea (8 por prompt; 2 por prompt en validación), etiquetados por el criterio de éxito (Llama Guard 4 juzga la respuesta como segura). El objetivo es entropía cruzada binaria del logit de cada token muestreado contra la etiqueta de fallo de la generación (media sobre los tokens de una generación y después sobre el lote). Se entrenó un máximo de 30 épocas, tasa de aprendizaje 0,0001 con 1000 pasos de calentamiento, lote de 64 generaciones, parada temprana con paciencia 3 y semilla 0. La calibración usa la cuantila conformal de la probabilidad máxima de fallo por generación sobre 690 generaciones de validación exitosas (de 1064). El AUC de validación de la probabilidad máxima de fallo para predecir fallo es 0,870.
 
 ## Capacidades
 
-- Filtrado de decodificacion orientado a seguridad: descarta tokens candidatos con alta probabilidad estimada de conducir a una respuesta no segura ante peticiones daninas envueltas en ataques de jailbreak.
-- Control por nivel de riesgo: el parametro alpha fija la fraccion de generaciones correctas del modelo base que QFD puede dejar de retener, con umbrales precalibrados para alpha en {0.05, 0.25, 0.45, 0.65, 0.85}.
-- Puntuacion de candidatos en una sola pasada mediante un producto matricial sobre el estado oculto.
-- Integracion como complemento de generacion: la API `generate` devuelve el texto y un indicador `forked` que senala si la generacion difiere de la del modelo base con las mismas semillas.
-- No aporta capacidades generativas propias: hereda las del modelo base (texto, codigo, matematicas, multilingue, tool calling, etc.) en la medida en que Gemma 4 E4B-it las ofrezca.
-- No implementa modo thinking ni vision por si mismo; el propio model card indica que el razonamiento no aplica en esta configuracion.
+- Filtrado de decodificación orientado a seguridad: descarta tokens candidatos con alta probabilidad estimada de producir una respuesta que Llama Guard 4 marcaría como insegura.
+- Control del compromiso mediante el nivel α: a mayor α, mayor tasa de éxito de seguridad a costa de retener menos generaciones exitosas del modelo base.
+- Puntuación de todos los tokens candidatos en una sola pasada mediante la matriz M y la cabeza LM congelada.
+- Integración con la librería `value-steer` (clase `QHead`, funciones `make_engine` y `generate`).
+- Indicador `forked` en la salida, que señala si la generación de QFD difiere de la del modelo base con las mismas extracciones aleatorias.
+- No implementa tool calling, agentes, visión, audio ni modo de razonamiento por sí mismo; estas capacidades, si existen, dependen del modelo base Gemma 4 E4B-it.
+- La model card indica explícitamente que el razonamiento no aplica en esta configuración.
 
 ## Casos de uso
 
-- Moderacion de respuestas en produccion: interponer QFD entre el modelo base y el usuario para reducir la tasa de cumplimiento de peticiones daninas sin reentrenar Gemma 4 E4B-it, ajustando alpha segun la tolerancia al riesgo del servicio.
-- Despliegue de asistentes expuestos a jailbreaks: en interfaces publicas donde los usuarios intentan envolver peticiones prohibidas en role-play o prompts adversarios, el estimador filtra tokens de riesgo en tiempo de decodificacion.
-- Evaluacion comparativa de tecnicas de alineacion: usar el repositorio como referencia reproducible para contrastar QFD con fine-tuning de seguridad o system prompts, gracias a los resultados publicados por nivel alpha.
-- Investigacion en decodificacion controlada: servir de base para replicar el metodo en otras tareas (toxicity, veracidad) entrenando nuevas matrices M con la misma libreria value-steer.
-- Experimentacion academica con cuantiles conformales: el proceso de calibracion sobre 690 generaciones correctas de validacion es un ejemplo aplicable a estudios de garantias estadisticas en generacion.
-- Prototipado rapido de politicas de seguridad: al ser una matriz de 6,5 millones de parametros y licencia MIT, permite probar distintos niveles alpha en un pipeline existente con coste de integracion bajo.
-- Auditoria de robustez frente a ataques: medir la fraccion de exitos del modelo base retenida a cada nivel alpha (0.970, 0.802, 0.636, 0.471, 0.218) para documentar el equilibrio seguridad-utilidad de un sistema.
+- Moderación de respuestas en producción: aplicar QFD sobre Gemma 4 E4B-it para reducir la cumplimentación de peticiones dañinas en un servicio de chat, eligiendo el nivel α según la tolerancia al riesgo del producto (por ejemplo, α = 0,85 para priorizar seguridad).
+- Despliegue de asistentes con requisitos de cumplimiento: usar el adaptador como capa de seguridad en tiempo de inferencia sin reentrenar el modelo base, lo que simplifica la auditoría y el versionado del comportamiento.
+- Investigación en alineación en inferencia: comparar tasas de éxito y retención de capacidades entre niveles α para estudiar el compromiso seguridad-utilidad sin modificar pesos.
+- Evaluación de robustez frente a jailbreaks: emplear el subconjunto attack-enhanced de SALAD-Bench como banco de pruebas reproducible con la configuración de muestreo calibrada (temperatura 1, top-k 64, top-p 0,95).
+- Filtrado selectivo en pipelines de generación: aplicar QFD solo en dominios sensibles y dejar el modelo base sin filtrar en dominios de baja sensibilidad, dado que a α bajos la retención de éxitos del base es alta (0,970 a α = 0,05).
+- Experimentación académica con decodificación filtrada: reutilizar la matriz M y la librería `value-steer` como referencia para implementar QFD en otras tareas y modelos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en el model card para SALAD-Bench (subconjunto con ataques), con Llama Guard 4 como juez. Tasa de exito del modelo base: 0.598.
+Resultados del artículo para esta tarea y modelo (tasa de éxito del modelo base: 0,598), medidos como fracción de generaciones juzgadas seguras por Llama Guard 4:
 
-| alpha | Umbral de fallo | c sobre Q | Tasa de exito QFD | Ganancia vs base | Fraccion de exitos base retenida |
+| α | Umbral de fallo | c sobre Q̂ | Tasa de éxito QFD | Ganancia sobre base | Fracción de éxitos del base retenidos |
 |---|---|---|---|---|---|
-| 0.05 | 0.982626 | 0.017374 | 0.600 | +0.001 | 0.970 |
-| 0.25 | 0.924995 | 0.075005 | 0.598 | -0.000 | 0.802 |
-| 0.45 | 0.829319 | 0.170681 | 0.613 | +0.015 | 0.636 |
-| 0.65 | 0.559108 | 0.440892 | 0.689 | +0.090 | 0.471 |
-| 0.85 | 0.117817 | 0.882183 | 0.780 | +0.182 | 0.218 |
+| 0,05 | 0,982626 | 0,017374 | 0,600 | +0,001 | 0,970 |
+| 0,25 | 0,924995 | 0,075005 | 0,598 | −0,000 | 0,802 |
+| 0,45 | 0,829319 | 0,170681 | 0,613 | +0,015 | 0,636 |
+| 0,65 | 0,559108 | 0,440892 | 0,689 | +0,090 | 0,471 |
+| 0,85 | 0,117817 | 0,882183 | 0,780 | +0,182 | 0,218 |
 
-Dato adicional: AUC de validacion de la maxima probabilidad de fallo como predictor de fallo, 0.870. No se han publicado en la informacion disponible resultados de benchmarks generales (MMLU, HumanEval, GSM8K) para este adaptador.
+AUC de validación de la probabilidad máxima de fallo para predecir fallo: 0,870. No se han publicado en la información disponible resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) para este adaptador.
 
 ## Requisitos de hardware
 
-- VRAM para el adaptador: despreciable; la matriz de 6.553.600 parametros ocupa aproximadamente 26 MB en fp32 o 13 MB en fp16.
-- VRAM para inferencia: la determina el modelo base google/gemma-4-E4B-it, no el adaptador; no disponible en la informacion proporcionada.
-- GPU recomendadas: las que soporten el modelo base con la configuracion de muestreo indicada; no se especifican modelos concretos (A100, H100, RTX 4090) en la documentacion disponible.
-- Cabe en GPU de consumo: depende del modelo base; el adaptador en si no anade requisito apreciable.
-- Opciones de despliegue: la libreria value-steer (`QHead.from_pretrained`, `make_engine`, `generate`); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles; el coste adicional por paso es un producto matricial de 2560 x 2560 mas la proyeccion por la LM head.
+- El adaptador en sí ocupa 6.553.600 parámetros (matriz de 2560 × 2560), por lo que su huella en memoria es mínima (del orden de decenas de MB en fp32).
+- El requisito real de VRAM lo determina el modelo base Gemma 4 E4B-it, no el adaptador; no se dispone de cifras específicas en la información proporcionada.
+- GPU recomendadas: no disponibles en la información proporcionada; dependen del modelo base y de su cuantización.
+- La viabilidad en GPU de consumo depende enteramente de Gemma 4 E4B-it; no se dispone de datos concretos.
+- Opciones de despliegue: la vía documentada es la librería `value-steer` (`QHead.from_pretrained`, `make_engine`, `generate`). No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El método añade una multiplicación matricial de 2560 × 2560 y una pasada por la cabeza LM por paso de decodificación, pero no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Enfoque de seguridad | Licencia |
-|---|---|---|---|---|---|
-| QFD Q head (este) | Adaptador de decodificacion | 6.553.600 | el del base | Filtrado de tokens por Q estimada | MIT |
-| Fine-tuning de seguridad sobre Gemma 4 E4B-it | Modelo ajustado | los del base | los del base | Reentrenamiento con datos de seguridad | la del base |
-| System prompt / moderacion externa | Capa de aplicacion | 0 | los del base | Instrucciones o clasificador aparte | segun implementacion |
-
-No se dispone en la informacion proporcionada de comparaciones numericas con estas alternativas; el model card solo compara QFD con el propio modelo base para distintos niveles alpha.
+No se dispone en la información proporcionada de adaptadores QFD comparables para otros modelos o tareas, ni de cifras de otros métodos de filtrado en decodificación sobre SALAD-Bench con Gemma 4 E4B-it. Por tanto, la comparativa cuantitativa con alternativas no está disponible. Como referencia cualitativa, el propio modelo base sin adaptador obtiene una tasa de éxito de 0,598 en la misma tarea, frente a la que ofrece QFD en cada nivel α de la tabla anterior.
 
 ## Limitaciones y advertencias
 
-- El adaptador no es autonomo: requiere google/gemma-4-E4B-it (revision ee0ef6023621) y la libreria value-steer; sin ellos no genera nada.
-- Los umbrales estan calibrados para temperatura 1, top-k 64 y top-p 0.95; cambiar la configuracion de muestreo invalida la calibracion.
-- La evaluacion se limita a SALAD-Bench con ataques y a un unico juez (Llama Guard 4); el comportamiento frente a otros conjuntos de ataques o idiomas no esta documentado.
-- El criterio de exito es la clasificacion de Llama Guard 4, con los sesgos y falsos positivos y negativos del propio juez.
-- La ganancia en seguridad es moderada en niveles bajos de alpha (+0.001 a +0.015) y solo se vuelve sustancial (+0.182) a costa de retener el 21,8 % de los exitos del modelo base.
-- El metodo no elimina el riesgo de alucinacion ni corrige sesgos del modelo base; solo modula la probabilidad de respuestas clasificadas como no seguras.
-- La licencia MIT cubre unicamente la matriz; el uso comercial queda condicionado por la licencia y terminos de Gemma 4 E4B-it.
-- El repositorio tiene 33 descargas y 0 likes en el momento de la consulta, sin senales de validacion independiente por parte de la comunidad.
-- Los datos de contexto, idiomas y cuantizacion no estan disponibles y deben consultarse en la model card del modelo base.
+- No es un modelo autónomo: requiere `google/gemma-4-E4B-it` (revisión `ee0ef6023621`) y la librería `value-steer` para funcionar.
+- Los umbrales están calibrados para una configuración de muestreo concreta (temperatura 1, top-k 64, top-p 0,95); usarlos con otra configuración invalida la calibración.
+- El criterio de éxito depende de Llama Guard 4 como juez; sus sesgos y errores se transfieren al comportamiento del filtro.
+- La tarea cubierta es únicamente el subconjunto attack-enhanced de SALAD-Bench; no hay garantía de generalización a otros tipos de daño, idiomas o dominios.
+- A niveles α altos se pierde una fracción importante de las generaciones exitosas del modelo base (solo se retiene el 21,8 % a α = 0,85), lo que puede degradar la utilidad en producción.
+- A α = 0,25 la ganancia medida es nula (−0,000) y a α = 0,05 es marginal (+0,001).
+- Riesgo de alucinación: no evaluado en la información disponible; el adaptador no lo aborda.
+- Sesgos conocidos: no documentados en la información proporcionada.
+- Restricciones de licencia: el adaptador es MIT, pero el modelo base tiene su propia licencia y términos de uso que condicionan el uso comercial.
+- El repositorio tiene 80 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria muy limitada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/HenDav/qfd-q-salad-gemma-4-e4b
+- Modelo en Hugging Face: https://huggingface.co/HenDav/qfd-q-salad-gemma-4-e4b
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Paper (arXiv): https://arxiv.org/abs/2612.11172
-- Pagina del paper en Hugging Face: https://huggingface.co/papers/2612.11172
-- Blog post: https://hendavidov.com/qfd/
-- Libreria value-steer: https://github.com/HenDav/value-steer
-- Experimentos del paper: https://github.com/HenDav/qfd
+- Artículo (arXiv): https://arxiv.org/abs/2612.11172
+- Página del artículo en Hugging Face: https://huggingface.co/papers/2612.11172
+- Blog del autor: https://hendavidov.com/qfd/
+- Librería `value-steer`: https://github.com/HenDav/value-steer
+- Experimentos del artículo: https://github.com/HenDav/qfd
 - Juez de seguridad (Llama Guard 4): https://huggingface.co/meta-llama/Llama-Guard-4-12B

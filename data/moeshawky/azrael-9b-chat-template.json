@@ -47,16 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "moeshawky/Azrael-ternary-9B · Hugging Face",
-      "url": "https://huggingface.co/moeshawky/Azrael-ternary-9B",
-      "snippet": "moeshawky / Azrael-ternary-9B Like 0 GGUF English ternary quantization mimo qwen3.5 torchtpu tpu License:apache-2.0 Model card FilesFiles and versions xet Community Deploy Copy to bucket Use this model"
-    },
-    {
-      "title": "moeshawky/Azrael-ternary-9B at main - Hugging Face",
-      "url": "https://huggingface.co/moeshawky/Azrael-ternary-9B/tree/main",
-      "snippet": "moeshawky / Azrael-ternary-9B Like 0 GGUF English ternary quantization mimo qwen3.5 torchtpu tpu License:apache-2.0 Model card FilesFiles and versions xet Community Deploy Copy to bucket Use this model"
-    }
-  ]
+  "sources": []
 }

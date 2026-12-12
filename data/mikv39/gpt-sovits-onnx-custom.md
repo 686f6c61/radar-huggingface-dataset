@@ -2,86 +2,102 @@
 
 ## Resumen
 
-El repositorio mikv39/gpt-sovits-onnx-custom es una publicacion de pesos alojada en Hugging Face por el usuario mikv39, con licencia MIT y sin pipeline declarado. La model card asociada no contiene mas que la linea de licencia, por lo que no hay informacion oficial sobre arquitectura, tamano, datos de entrenamiento ni capacidades. El repositorio registra 0 descargas y 0 likes, y fue creado y actualizado el 4 de octubre de 2026 sin cambios posteriores.
+GPT-SoVITS v2Pro ONNX for CPU es un conjunto de pesos convertidos y cuantizados del modelo de sintesis de voz GPT-SoVITS v2Pro, empaquetados en formato ONNX para su ejecucion en CPU sin GPU. Lo publica el usuario mikv39 en Hugging Face y esta pensado para el runtime en Rust GPT-SoVITS ONNX RS, construido sobre ONNX Runtime. El modelo resuelve el problema de desplegar clonacion de voz zero-shot de calidad en entornos sin acelerador grafico, incluyendo dispositivos Android arm64.
 
-El propio identificador del repositorio sugiere que se trata de una conversion a formato ONNX de GPT-SoVITS, un sistema open source de sintesis de voz (texto a voz) con clonacion de voz zero-shot y few-shot. Conviene subrayar que esta interpretacion procede unicamente del nombre del repositorio y no esta confirmada por ninguna declaracion del autor ni por documentacion adjunta, de modo que debe tratarse como una hipotesis de trabajo y no como un dato verificado.
+El repositorio incluye dos variantes: `quality/` (2,45 GB, dirigida a CPU de escritorio, con BERT y G2PW en INT8 y T2S/VITS en FP32) y `mobile/` (1,95 GB, para Android arm64, con frontend de texto y T2S cuantizados, decodificador T2S en INT4 y KV cache compartida). Ambas sintetizan voz a 32 kHz mono a partir de un WAV de referencia y su transcripcion, y soportan sintesis en streaming adaptativo o por utterance completa.
 
-La relevancia de esta ficha es, por tanto, limitada y de caracter preventivo: sirve para dejar constancia de que el artefacto existe, de su licencia y de la ausencia total de documentacion tecnica. Cualquier evaluacion de produccion exige contactar con el autor o inspeccionar directamente los ficheros del repositorio antes de asumir comportamiento alguno.
+La relevancia actual reside en que permite clonar una voz con 3-10 segundos de audio de referencia en hardware de consumo, sin dependencia de CUDA, con latencias medidas de 396 ms hasta el primer PCM en un Galaxy S25 Ultra. El modelo base es lj1995/GPT-SoVITS, y los pesos convertidos se distribuyen bajo licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | GPT-SoVITS v2Pro (T2S autoregresivo + VITS + SSL + speaker encoder + frontend de texto BERT/G2PW) exportado a grafos ONNX |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible (el identificador del repositorio menciona ONNX, sin confirmacion en la model card) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (sintesis por utterance; streaming adaptativo por bloques) |
+| Tipos de cuantizacion | INT8 (BERT y G2PW en `quality/`), INT4 (decodificador T2S en `mobile/`), FP32 (T2S y VITS en `quality/`) |
+| Idiomas soportados | chino (zh) e ingles (en) |
+| Licencia | Apache-2.0 (pesos convertidos); modelo base con licencia declarada MIT |
+| Formato de pesos | ONNX (grafos `vits.onnx`, `vits_non_streaming.onnx`, `vits_ref.onnx`, mas frontend, T2S, SSL, speaker encoder y G2P) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe la arquitectura del modelo, el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF, DPO o fine-tuning supervisado. Tampoco se indica si los pesos derivan de un modelo base publico, de un entrenamiento propio o de una conversion de un checkpoint previo.
+El modelo es una conversion a ONNX del GPT-SoVITS v2Pro original, que combina un modulo T2S (texto a tokens semanticos) de tipo autoregresivo con un decodificador VITS que genera la forma de onda, apoyado por un modelo SSL y un speaker encoder para la condicion de voz de referencia. Cada bundle incluye grafos separados para el frontend de texto, el T2S, el SSL, el speaker encoder, el G2P de ingles y la sintesis de onda. Se ofrecen tres grafos VITS: `vits.onnx` para streaming adaptativo (emite PCM mientras se decodifican los tokens semanticos), `vits_non_streaming.onnx` para sintesis completa y `vits_ref.onnx` para condicionamiento de referencia con entrada `ge` cacheada.
 
-Si se confirma la hipotesis sugerida por el nombre del repositorio, el artefacto corresponderia a una exportacion ONNX de un sistema de sintesis de voz basado en la combinacion de un modulo autorregresivo de tipo GPT y un decoder de tipo VITS, orientado a clonacion de voz con pocos segundos de audio de referencia. En ese caso, la exportacion a ONNX tendria como objetivo facilitar la inferencia en entornos sin PyTorch, habitualmente mediante ONNX Runtime. No obstante, no hay ningun documento, configuracion ni fichero descrito en la informacion disponible que permita confirmar esta descripcion.
+Los pesos proceden de los checkpoints oficiales `s1v3.ckpt` y `v2Pro/s2Gv2Pro.pth` del repositorio lj1995/GPT-SoVITS. No se detalla en la informacion disponible el volumen de datos de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO; se trata de un modelo de TTS, por lo que el ajuste fino por preferencias no es el mecanismo habitual. La innovacion tecnica destacable es la cuantizacion selectiva por modulo (INT8 solo en BERT y G2PW, INT4 solo en el decodificador T2S en movil) y el diseno de streaming adaptativo con KV cache compartida para reducir latencia en CPU.
 
 ## Capacidades
 
-- No se documenta ninguna capacidad de forma explicita en la informacion disponible.
-- No se confirma soporte de generacion de texto, razonamiento, codigo ni matematicas.
-- No se confirma soporte de tool calling ni de function calling.
-- No se confirma soporte de agentes ni de razonamiento multi-paso.
-- No se confirma soporte multilingue ni se enumeran idiomas.
-- No se confirma ninguna capacidad especial (modo de razonamiento, vision, audio, sintesis de voz).
-- Si el repositorio es efectivamente una exportacion de GPT-SoVITS, la capacidad esperable seria sintesis de voz y clonacion de voz a partir de audio de referencia, pero esto no esta verificado.
+- Sintesis de voz (text-to-speech) a 32 kHz mono con clonacion de voz zero-shot a partir de un WAV de referencia y su transcripcion exacta.
+- Streaming adaptativo: emision de PCM mientras se decodifican los tokens semanticos, con time to first PCM bajo.
+- Sintesis por utterance completa mediante el grafo no streaming.
+- Soporte bilingue chino e ingles, con frontend de texto dedicado (BERT y G2PW para el chino, G2P especifico para el ingles).
+- Ejecucion en CPU sin GPU, incluyendo dispositivos Android arm64.
+- Condicionamiento de referencia mediante speaker encoder y grafos VITS con entrada `ge` cacheada.
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio de entrada ni modo de razonamiento.
 
 ## Casos de uso
 
-Ninguno de los siguientes casos esta respaldado por documentacion del autor; se enumeran como escenarios condicionales, supeditados a que el artefacto corresponda a un sistema de sintesis de voz y a que su licencia MIT se aplique efectivamente a todos los componentes derivados.
-
-- Sintesis de voz para narracion de contenidos: generacion de audio a partir de texto en aplicaciones de audiolibros, boletines o podcasts automatizados, siempre que se verifique la calidad y la cobertura idiomatica del modelo exportado.
-- Clonacion de voz con fines de accesibilidad: reproduccion de la voz de un usuario con dificultades del habla a partir de muestras de referencia, sujeto a consentimiento explicito y a las limitaciones legales aplicables en la Union Europea.
-- Doblaje y localizacion de video: integracion en pipelines de postproduccion para generar pistas de voz sincronizadas, previa validacion de la naturalidad y de la prosodia en castellano.
-- Asistentes de voz embebidos: despliegue en dispositivos con recursos limitados mediante ONNX Runtime si el modelo resulta lo bastante ligero, algo que no puede confirmarse sin conocer el tamano de los pesos.
-- Prototipado de interfaces conversacionales: generacion de respuestas habladas en demos y pruebas de concepto de agentes de voz, combinando el modelo con un motor de reconocimiento de voz y un LLM.
-- Servicios de atencion telefonica automatizada: sintesis de respuestas en arboles de decision IVR, condicionado a una evaluacion previa de latencia y de estabilidad en produccion.
-- Investigacion en sintesis de voz: uso como punto de partida para experimentos de destilacion, cuantizacion o comparacion de exportaciones ONNX frente a implementaciones nativas en PyTorch.
+- Clonacion de voz en aplicaciones de escritorio sin GPU: usando el bundle `quality/` y el runtime GPT-SoVITS ONNX RS, se puede generar voz personalizada a partir de una grabacion de 3-10 segundos, adecuado para prototipos y demos en equipos sin CUDA.
+- Audiolibros y narracion automatizada: la sintesis a 32 kHz mono y el soporte de utterance completa permiten generar locuciones largas en lote en CPU de servidor, sin coste de GPU.
+- Asistentes de voz en Android: el bundle `mobile/` con decodificador T2S en INT4 y streaming adaptativo (RTF 0,265 y 396 ms hasta el primer PCM en un Galaxy S25 Ultra) encaja en apps moviles que necesitan respuesta hablada de baja latencia.
+- Localizacion de contenido zh-en: el frontend bilingue con G2PW y G2P de ingles permite doblar o narrar contenido en chino e ingles con una misma voz de referencia.
+- Accesibilidad y lectura de pantalla: integracion en lectores de pantalla o sistemas de asistencia que requieren TTS local, offline y con voz personalizable.
+- Investigacion en TTS y evaluacion de cuantizacion: los grafos ONNX separados por modulo permiten medir el impacto de INT8 e INT4 en calidad y latencia, y comparar streaming frente a no streaming.
+- Integracion en pipelines Rust: el runtime es una libreria Rust sobre ONNX Runtime, lo que facilita incorporar el TTS en servicios backend ya escritos en Rust.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas objetivas ni subjetivas, y los resultados de la busqueda web no aportan ninguna evaluacion relacionada con este repositorio.
+Los unicos datos publicados en la informacion disponible son mediciones de latencia del bundle `mobile` en un Galaxy S25 Ultra con ONNX Runtime 1.30.0 y pool de CPU compartido de cuatro hilos, tres ejecuciones en caliente con semilla fija 42 y primer bloque de 16 tokens:
+
+| Metrica | Valor |
+|---|---|
+| Time to first PCM (mediana) | 396 ms |
+| RTF de sintesis (mediana) | 0,265 |
+| Plataforma de medida | Galaxy S25 Ultra, Android arm64, CPU |
+| Runtime | ONNX Runtime 1.30.0, 4 hilos |
+
+No se han publicado resultados de benchmarks de calidad (MOS, similitud de hablante, WER) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no conocerse el numero de parametros ni el tamano de los ficheros de pesos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; no puede afirmarse ni descartarse sin datos de tamano.
-- Opciones de despliegue: si el artefacto es efectivamente un modelo ONNX, las vias tecnicas habituales serian ONNX Runtime y sus execution providers (CPU, CUDA, TensorRT, DirectML), pero no hay confirmacion ni ficheros de configuracion publicados en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM: no aplica; el modelo esta disenado para inferencia en CPU.
+- Almacenamiento: 2,45 GB para `quality/` y 1,95 GB para `mobile/` (directorio sin comprimir en el dispositivo).
+- CPU de escritorio: bundle `quality/`, con BERT y G2PW en INT8 y T2S/VITS en FP32; no se especifican requisitos minimos de nucleos.
+- Android arm64: bundle `mobile/`, validado en Galaxy S25 Ultra con cuatro hilos de CPU.
+- GPU: no requerida; no se documenta soporte de aceleracion por GPU en la informacion disponible.
+- Despliegue: runtime GPT-SoVITS ONNX RS (revision `b0f2c5a` o posterior) sobre ONNX Runtime; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: mediana de 396 ms hasta el primer PCM y RTF de 0,265 en el dispositivo movil de referencia; no hay datos de throughput para escritorio.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no permite identificar el modelo base, el numero de parametros ni la tarea concreta, por lo que no es posible establecer una comparacion rigurosa con alternativas de la misma categoria sin incurrir en especulacion.
+| Modelo | Tipo | Parametros | Contexto | Idiomas | Licencia | Despliegue CPU |
+|---|---|---|---|---|---|---|
+| GPT-SoVITS v2Pro ONNX (este) | TTS zero-shot con clonacion | no disponible | no aplica | zh, en | Apache-2.0 (convertidos) / MIT (base) | Si, ONNX Runtime en escritorio y Android |
+| GPT-SoVITS v2Pro original (lj1995) | TTS zero-shot con clonacion | no disponible | no aplica | zh, en, ja, ko, yue (segun version) | MIT declarada | Requiere conversion; orientado a PyTorch/CUDA |
+| XTTS v2 (Coqui) | TTS zero-shot multilingue | no disponible | no aplica | multilingue | Coqui Public Model License (no comercial) | Posible via exportacion, no es el objetivo |
+| Piper | TTS ligero por voces | no disponible | no aplica | multiples voces | MIT | Si, orientado a CPU y dispositivos embebidos |
+
+La comparativa se limita a caracteristicas generales porque no hay datos de benchmarks de calidad compartidos en la informacion disponible. Frente a Piper, este modelo ofrece clonacion de voz zero-shot en lugar de voces preentrenadas fijas; frente a XTTS v2, la licencia Apache-2.0 de los pesos convertidos facilita el uso comercial, aunque la licencia del modelo base debe verificarse.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo contiene la linea de licencia, sin descripcion, ejemplos de uso ni instrucciones de carga.
-- Cero descargas y cero likes: no existe evidencia de uso, validacion por parte de la comunidad ni reporte de errores.
-- Fecha de creacion posterior a la fecha de referencia habitual de muchos entornos de produccion, sin actualizaciones registradas.
-- Riesgo de atribucion incorrecta: el nombre del repositorio sugiere GPT-SoVITS y ONNX, pero nada lo confirma; el contenido real podria diferir.
-- Riesgo de alucinacion: no aplicable o indeterminado, ya que no se conoce la tarea del modelo; en el caso de un sistema de sintesis de voz, el riesgo equivalente seria la generacion de prosodia o pronunciacion incorrecta.
-- Idiomas: sin datos. No puede asumirse un rendimiento adecuado en castellano de Espana.
-- Licencia: se declara MIT, lo que en principio permitiria uso comercial, pero debe verificarse la procedencia de los pesos y de cualquier modelo base subyacente, ya que una licencia permisiva en el repositorio no garantiza que los datos o checkpoints de origen no impongan restricciones adicionales.
-- Riesgos eticos y legales: cualquier uso de clonacion de voz debe cumplir el RGPD, el Reglamento de IA de la Union Europea y la normativa sobre derechos de imagen y voz, con consentimiento explicito de la persona cuya voz se reproduce.
-- Recomendacion para produccion: no desplegar este artefacto sin inspeccion previa de los ficheros, validacion de integridad, pruebas de calidad y aclaracion por parte del autor del origen de los pesos.
+- Solo soporta chino e ingles; no se documentan otros idiomas.
+- Requiere un WAV de referencia mono PCM16 y su transcripcion exacta; transcripciones imprecisas degradan la clonacion.
+- No hay datos publicados de calidad (MOS, similitud de hablante) ni de robustez ante ruido en la referencia.
+- El bundle `mobile` usa INT4 en el decodificador T2S, lo que puede reducir la calidad frente al bundle `quality` en FP32.
+- Depende de un runtime especifico (GPT-SoVITS ONNX RS, revision `b0f2c5a` o posterior) y de ONNX Runtime; no es compatible directamente con otros motores de inferencia habituales.
+- La licencia del modelo base figura como MIT en su model card, pero los modelos auxiliares conservan sus terminos upstream; conviene revisarlos antes de uso comercial.
+- Riesgo de uso indebido de clonacion de voz: no se documentan mecanismos de consentimiento ni marcas de agua en la informacion disponible.
+- El repositorio tiene 0 descargas y 2 likes en el momento de la consulta, por lo que la validacion por la comunidad es muy limitada.
+- No se documentan sesgos linguisticos especificos ni tasas de alucinacion; en TTS el riesgo analogo es la mala pronunciacion o prosodia inadecuada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mikv39/gpt-sovits-onnx-custom
-- Model card: no disponible mas alla de la declaracion de licencia MIT
-- Paper: no disponible
-- Repositorio de codigo: no disponible
-- Demo: no disponible
-- Nota sobre la busqueda web: los resultados obtenidos corresponden a paginas generales de Google (Traduction, busqueda, Scholar, Images, Earth) y no guardan relacion con el modelo, por lo que no se incluye ningun enlace adicional como fuente tecnica.
+- Runtime GPT-SoVITS ONNX RS: https://github.com/bailu-dev/gpt-sovits-onnx-rs
+- Guia de compilacion y uso en Android: https://github.com/bailu-dev/gpt-sovits-onnx-rs#android-真机构建与使用
+- Metodologia de benchmark del motor: https://github.com/bailu-dev/gpt-sovits-onnx-rs/blob/main/doc/perf_record.md
+- Pesos preentrenados GPT-SoVITS: https://huggingface.co/lj1995/GPT-SoVITS
+- Repositorio upstream GPT-SoVITS: https://github.com/RVC-Boss/GPT-SoVITS

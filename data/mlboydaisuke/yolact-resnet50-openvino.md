@@ -2,107 +2,96 @@
 
 ## Resumen
 
-YOLACT-ResNet50-OpenVINO es una conversión y empaquetado del modelo de segmentación de instancias YOLACT con backbone ResNet-50, orientada a su despliegue sobre la NPU integrada (Intel AI Boost) de los procesadores Intel Core Ultra y, en general, sobre hardware Intel (CPU, iGPU y NPU). El autor del repositorio, mlboydaisuke, parte de la versión LiteRT publicada por litert-community (litert-community/YOLACT-ResNet50-LiteRT), que a su vez deriva del modelo original de dbolya (dbolya/yolact-resnet50). No se trata de un modelo entrenado desde cero, sino de un artefacto de despliegue: pesos convertidos a ONNX, a formato intermedio OpenVINO IR en fp32 y a un blob precompilado para NPU.
+YOLACT-ResNet50-OpenVINO es una conversión del modelo de segmentación de instancias YOLACT con backbone ResNet-50, empaquetada en formato OpenVINO IR (fp32) y con un blob precompilado para la NPU Intel (Intel AI Boost). El autor, mlboydaisuke, parte del modelo `litert-community/YOLACT-ResNet50-LiteRT` y lo exporta a ONNX (tf2onnx 1.17.0, opset 17) para después generar el IR de OpenVINO y el blob de NPU. Su relevancia radica en que permite ejecutar segmentación de instancias en hardware Intel (NPU, iGPU y CPU) sin necesidad de GPU dedicada, con una latencia medida de 16,29 ms por inferencia en la NPU de un Core Ultra 9 386H.
 
-YOLACT (You Only Look At Coefficients) es un modelo totalmente convolucional de segmentación de instancias en tiempo real, presentado en el artículo «YOLACT: Real-time Instance Segmentation». Genera máscaras de instancia combinando prototipos de máscara con coeficientes por detección, lo que evita etapas de refinamiento y permite inferencia de una sola pasada. La relevancia de este repositorio concreto es la aceleración en NPU: según la model card, el blob precompilado se ejecuta en 16,29 ms por inferencia en la NPU de un Core Ultra 9 386H, con una verificación de salida que alcanza coseno ≥ 0,9999 frente a la referencia en CPU.
+El modelo resuelve la tarea de segmentación de instancias (detección de objetos más máscaras por instancia) y no es un modelo de lenguaje: no genera texto ni razona. Se trata de un artefacto de despliegue orientado a inferencia en el borde (edge) sobre plataformas Intel, con pesos fp32 y un blob específico para una versión concreta de OpenVINO (2026.4.1) y del driver de NPU (32.0.100.4841).
 
-El paquete incluye el grafo ONNX (opset 17, generado con tf2onnx 1.17.0), el IR de OpenVINO con pesos fp32 y el blob de NPU, además de scripts y registros de medición en un repositorio GitHub complementario. Está pensado para desarrolladores que quieran ejecutar segmentación de instancias en equipos con Intel Core Ultra sin GPU dedicada, con licencia MIT.
+La ficha se basa exclusivamente en la información publicada en la model card; los datos no presentes se indican como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLACT (segmentación de instancias totalmente convolucional) con backbone ResNet-50 y FPN |
-| Parametros totales | no disponible (pesos fp32 del IR: 124.471.816 bytes; ONNX: 124.705.334 bytes) |
+| Arquitectura | YOLACT con backbone ResNet-50 (segmentación de instancias) |
+| Parametros totales | no disponible (pesos ONNX de 124.705.334 bytes; IR fp32 de 124.471.816 bytes) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | fp32 (IR de OpenVINO); blob de NPU precompilado (tamaño 71.868.566 bytes); no se documentan otros formatos cuantizados |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Longitud de contexto | no aplica (modelo de visión, no de texto) |
+| Tipos de cuantizacion | fp32 (IR de OpenVINO); blob de NPU precompilado; no se documentan otros formatos cuantizados |
+| Idiomas soportados | no disponible (no aplica, modelo de visión) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (opset 17), OpenVINO IR (.xml + .bin), blob de NPU precompilado; modelo base en LiteRT (.tflite) |
-| Entrada / salida | Entradas y salidas numpy float32; formas definidas por el grafo compilado (no detalladas en la model card) |
-| Pipeline | image-segmentation |
-| Tamaño del repositorio | 0,3 GB |
-| Runtime medido | OpenVINO 2026.4.1, driver NPU 32.0.100.4841 |
+| Formato de pesos | ONNX (opset 17), OpenVINO IR (`yolact.xml` + `yolact.bin`) y blob de NPU (`yolact.blob`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es YOLACT con backbone ResNet-50 y FPN, un detector-segmentador de instancias de una sola etapa. El modelo predice cajas, clases y coeficientes de máscara por instancia, y combina esos coeficientes con un conjunto de prototipos de máscara generados por una rama paralela, produciendo máscaras de instancia sin necesidad de un segundo paso de refinamiento (como en Mask R-CNN). El backbone ResNet-50 extrae características multiescala mediante FPN, lo que permite detectar objetos de distintos tamaños en la misma pasada.
+YOLACT (You Only Look At Coefficients) es un detector de instancias de una sola etapa que predice, por cada objeto detectado, un conjunto de coeficientes que se combinan linealmente con prototipos de máscara para generar la segmentación por instancia. En esta conversión el backbone es ResNet-50, según el nombre del modelo y el modelo base `litert-community/YOLACT-ResNet50-LiteRT`.
 
-No se dispone de información sobre el proceso de entrenamiento en la documentación proporcionada más allá de que el modelo original fue preentrenado en PyTorch sobre el dataset COCO (Common Objects in Context). El repositorio no entrena el modelo: convierte los pesos del modelo base LiteRT a ONNX con tf2onnx 1.17.0 (opset 17), genera el IR de OpenVINO con pesos fp32 y compila un blob específico para la NPU de Intel. La verificación de fidelidad de la conversión se realizó comparando las salidas del ONNX frente al .tflite original con el intérprete LiteRT en CPU, obteniendo coseno ≥ 0,9999 en todas las salidas. No se documentan innovaciones de entrenamiento adicionales (RLHF, DPO, decodificación especulativa, etc.), ya que no es un modelo generativo.
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens o imágenes, ni sobre procesos de ajuste (RLHF, DPO u otros), ya que la model card se centra en el proceso de conversión y despliegue. La innovación técnica documentada es la exportación a ONNX con tf2onnx 1.17.0 (opset 17), la generación de IR de OpenVINO con pesos fp32 y la compilación de un blob para la NPU Intel con OpenVINO 2026.4.1 y driver de NPU 32.0.100.4841. Se verificó que la salida del ONNX coincide con la del `.tflite` original (coseno ≥ 0,9999 en todas las salidas).
 
 ## Capacidades
 
-- Segmentación de instancias de imágenes: genera máscaras por instancia además de cajas y clases, en una sola pasada (modelo totalmente convolucional).
-- Detección de objetos con clases del dataset COCO (el modelo original se entrenó sobre COCO; la lista exacta de clases no se detalla en la model card).
-- Inferencia en tiempo real: 16,29 ms por ejecución en la NPU de un Core Ultra 9 386H (mediana de 30 ejecuciones cronometradas tras calentamiento), de numpy a numpy.
-- Ejecución en múltiples procesadores Intel: NPU (AI Boost), CPU e iGPU mediante OpenVINO; el blob está precompilado para evitar la compilación en carga (0,04 s de carga).
-- Compatibilidad con ONNX Runtime: el archivo ONNX es cargable por ONNX Runtime 1.31.1 en CPU (usado como referencia), aunque no en la NPU a través del EP de OpenVINO.
-- No soporta tool calling, agentes, razonamiento multi-step ni capacidades multilingües: es un modelo puramente visual de segmentación.
+- Segmentación de instancias: genera máscaras por instancia además de las detecciones de objetos.
+- Detección de objetos: salidas de cajas, puntuaciones de clase y coeficientes de máscara.
+- Inferencia en hardware Intel: NPU (Intel AI Boost), iGPU (Intel Graphics) y CPU mediante OpenVINO.
+- Ejecución con blob precompilado en NPU, sin compilación en tiempo de carga (`import_model`).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-step.
+- No tiene capacidades multilingües ni de generación de texto.
+- No dispone de modo thinking, visión general, audio ni otras capacidades especiales más allá de la segmentación.
 
 ## Casos de uso
 
-- Segmentación de instancias en tiempo real en portátiles con Intel Core Ultra: el blob de NPU permite procesar imágenes en 16,29 ms por inferencia sin GPU dedicada, adecuado para aplicaciones de visión en el propio dispositivo (edge).
-- Análisis de imágenes en aplicaciones de escritorio: integración mediante OpenVINO en herramientas de edición o análisis de imágenes que necesiten separar objetos del fondo con máscaras por instancia.
-- Preprocesado para pipelines de visión artificial: uso de las máscaras como entrada para tareas posteriores (medición, conteo de objetos, seguimiento) en entornos industriales o de inspección con hardware Intel.
-- Prototipado rápido en CPU: el IR fp32 de OpenVINO permite ejecutar el modelo en cualquier CPU x86 con OpenVINO 2026.4.1, sin necesidad de NPU, para validación y desarrollo.
-- Automatización de anotación de datasets: generación de máscaras iniciales sobre imágenes COCO-like para revisión humana, aprovechando la velocidad de inferencia en NPU.
-- Despliegue en dispositivos con restricciones de consumo: al ejecutarse en la NPU integrada, libera la CPU y la GPU para otras tareas y reduce el consumo frente a inferencia en GPU dedicada.
-- Evaluación comparativa de runtimes: el repositorio incluye scripts y registros para reproducir la comparación entre OpenVINO, ONNX Runtime y LiteRT en el mismo hardware.
+- Segmentación de instancias en el borde: desplegar el blob en la NPU de un portátil o mini-PC con Core Ultra para separar objetos en imágenes en tiempo real (16,29 ms por inferencia), sin GPU dedicada.
+- Visión artificial industrial: inspección de piezas o conteo de objetos en líneas de producción usando la NPU para liberar la CPU y la GPU del sistema.
+- Robótica y vehículos autónomos ligeros: percepción de obstáculos y segmentación de escenas en plataformas Intel de bajo consumo, donde la latencia de 16 ms es adecuada para bucles de control.
+- Análisis de imágenes en aplicaciones de escritorio: integrar el IR de OpenVINO en herramientas Windows que necesiten segmentar imágenes sin depender de CUDA.
+- Prototipado rápido en CPU: usar el IR fp32 con OpenVINO en CPU como referencia para validar pipelines antes de pasar a la NPU.
+- Investigación y evaluación de despliegue: comparar latencia y precisión entre NPU, iGPU y CPU con el mismo grafo y las mismas entradas, gracias a los scripts y registros publicados en el repositorio del autor.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica la medición de latencia en NPU; el resto de configuraciones figuran como «did not run». No se han publicado resultados de benchmarks de precisión (mAP, mask AP) en la información disponible.
-
-| Procesador | Runtime | Archivo | Latencia (ms) | Carga (s) | Verificación de salida |
+| Procesador | Runtime | Fichero | Latencia (ms) | Carga (s) | Verificación de salida |
 |---|---|---|---|---|---|
-| Intel AI Boost NPU | OpenVINO 2026.4.1 | blob de NPU (`import_model`) | 16,29 | 0,04 | PASS (cos ≥ 0,9999) |
-| Intel AI Boost NPU | ONNX Runtime 1.31.1 + OpenVINO EP 1.8.1 | `.onnx` | no ejecutado | no ejecutado | no ejecutado |
-| Intel Graphics (iGPU) | ONNX Runtime 1.31.1 + OpenVINO EP 1.8.1 | `.onnx` | no ejecutado | no ejecutado | no ejecutado |
-| RTX 5080 Laptop (límite 95 W) | ONNX Runtime 1.31.1, CUDA EP | copia fp16 del `.onnx` | no ejecutado | no ejecutado | no ejecutado |
-| RTX 5080 Laptop (límite 95 W) | ONNX Runtime 1.31.1, CUDA EP | `.onnx` | no ejecutado | no ejecutado | no ejecutado |
-| Core Ultra 9 386H CPU | ONNX Runtime 1.31.1, CPU EP | `.onnx` | no ejecutado | no ejecutado | no ejecutado |
-| Core Ultra 9 386H CPU | OpenVINO 2026.4.1 | `.onnx` f32 | no ejecutado | no ejecutado | referencia |
+| Intel AI Boost NPU | OpenVINO 2026.4.1 | blob de `npu/` (`import_model`) | 16,29 | 0,04 | PASS (cos ≥ 0,9999) |
+| Intel AI Boost NPU | ONNX Runtime 1.31.1 + OpenVINO EP 1.8.1 | `.onnx` | no ejecutado | no disponible | no ejecutado |
+| Intel Graphics (iGPU) | ONNX Runtime 1.31.1 + OpenVINO EP 1.8.1 | `.onnx` | no ejecutado | no disponible | no ejecutado |
+| RTX 5080 Laptop (95 W) | ONNX Runtime 1.31.1, CUDA EP | copia fp16 del `.onnx` (no incluida) | no ejecutado | no disponible | no ejecutado |
+| RTX 5080 Laptop (95 W) | ONNX Runtime 1.31.1, CUDA EP | `.onnx` | no ejecutado | no disponible | no ejecutado |
+| Core Ultra 9 386H CPU | ONNX Runtime 1.31.1, CPU EP | `.onnx` | no ejecutado | no disponible | no ejecutado |
+| Core Ultra 9 386H CPU | OpenVINO 2026.4.1 | `.onnx`, f32 | referencia | no disponible | referencia (ONNX Runtime no carga el fichero) |
 
-Hardware de medición: MSI Stealth 16 AI+ con Core Ultra 9 386H, RTX 5080 Laptop a 95 W, Windows 11 build 26200.9711, alimentación de red, fecha 2026-11-06. Metodología: un proceso por fila, carga, una ejecución, 5 de calentamiento y mediana de 30 ejecuciones cronometradas (2 de calentamiento + 10 cronometradas cuando la primera ejecución supera los 3 s). La verificación de salida compara cada salida frente a la salida en CPU en fp32 con el mismo input (OpenVINO en CPU como referencia, ya que ONNX Runtime 1.31.1 no puede cargar el archivo).
+No se han publicado resultados de benchmarks de precisión (mAP, mask AP, etc.) en la información disponible. La comparación de salidas frente al `.tflite` original dio coseno ≥ 0,9999 en todas las salidas.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: el IR fp32 ocupa unos 124 MB de pesos; el blob de NPU ocupa unos 72 MB. La memoria de trabajo adicional depende de las formas de entrada y salida, no detalladas en la model card.
-- NPU: Intel AI Boost integrada en procesadores Intel Core Ultra (medido en Core Ultra 9 386H). Requiere OpenVINO 2026.4.1 y driver NPU 32.0.100.4841 (NPU_DRIVER_VERSION 1004841, NPU_COMPILER_VERSION 524292) para importar el blob precompilado.
-- CPU: cualquier CPU x86 compatible con OpenVINO 2026.4.1; también es posible ejecutar el ONNX con ONNX Runtime 1.31.1 en CPU.
-- GPU: el repositorio no publica mediciones en GPU; la model card menciona pruebas previstas en RTX 5080 Laptop (95 W) con ONNX Runtime CUDA EP, pero figuran como «did not run».
-- Cabe en hardware de consumo: sí, en portátiles y equipos con Intel Core Ultra (NPU o CPU) sin GPU dedicada; también en equipos con GPU dedicada, aunque sin datos de rendimiento publicados.
-- Opciones de despliegue: OpenVINO (Python API, `import_model` para el blob o `compile_model` para el IR), ONNX Runtime 1.31.1 (CPU EP; el EP de OpenVINO 1.8.1 falla al cargar el ONNX en NPU con el error `Load model from ... failed: Node (__main__.Wrap/yolact.`), y LiteRT para el modelo base .tflite.
-- Latencia: 16,29 ms por inferencia en NPU (numpy a numpy, mediana de 30 ejecuciones). Throughput estimado: aproximadamente 61 inferencias por segundo en NPU, calculado a partir de la latencia medida. No hay datos de latencia para CPU, iGPU ni GPU.
+- VRAM/RAM estimada: el IR fp32 ocupa 124.471.816 bytes (~119 MiB) más 789.193 bytes de XML; el blob de NPU ocupa 71.868.566 bytes (~69 MiB). El repositorio completo pesa 0,3 GB.
+- GPU recomendadas: no se documentan requisitos de GPU dedicada; el modelo está orientado a NPU Intel AI Boost, iGPU Intel Graphics y CPU Intel.
+- Consumer GPU: el autor probó una RTX 5080 Laptop (95 W) con ONNX Runtime y CUDA EP, pero las ejecuciones figuran como "no ejecutado". No hay datos de funcionamiento en GPU de consumo.
+- Despliegue: OpenVINO 2026.4.1 (NPU, iGPU, CPU); ONNX Runtime 1.31.1 no carga el `.onnx` (error de inferencia de formas en el nodo Add `__main__.Wrap/yolact.Yolact_n/yolact.FPN_fpn;3`).
+- Latencia: 16,29 ms por inferencia en la NPU de un Core Ultra 9 386H (mediana de 30 ejecuciones tras 5 de calentamiento), con carga del blob en 0,04 s.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|---|
-| YOLACT-ResNet50-OpenVINO (este) | YOLACT + ResNet-50 + FPN | no disponible (pesos ~124 MB fp32) | no aplica | MIT | Hugging Face (ONNX, IR, blob NPU) | Optimizado para NPU Intel; 16,29 ms en Core Ultra 9 386H |
-| litert-community/YOLACT-ResNet50-LiteRT | YOLACT + ResNet-50 + FPN | no disponible | no aplica | MIT (según este repositorio) | Hugging Face (LiteRT) | Modelo base del que deriva esta conversión; formato .tflite |
-| dbolya/yolact-resnet50 | YOLACT + ResNet-50 + FPN | no disponible | no aplica | no disponible en la información proporcionada | Hugging Face | Modelo original de referencia |
-| yolact-resnet50-fpn-pytorch (Open Model Zoo) | YOLACT + ResNet-50 + FPN | no disponible | no aplica | no disponible en la información proporcionada | Open Model Zoo (Intel) | Modelo preentrenado en PyTorch sobre COCO, disponible en el catálogo de OpenVINO |
+| Modelo | Arquitectura | Formato | Licencia | Despliegue | Latencia documentada |
+|---|---|---|---|---|---|
+| YOLACT-ResNet50-OpenVINO | YOLACT + ResNet-50 | ONNX, OpenVINO IR, blob NPU | MIT | OpenVINO en NPU/iGPU/CPU Intel | 16,29 ms en NPU (Core Ultra 9 386H) |
+| litert-community/YOLACT-ResNet50-LiteRT (modelo base) | YOLACT + ResNet-50 | LiteRT (`.tflite`) | MIT | LiteRT en CPU y aceleradores compatibles | no disponible en la información |
+| dbolya/yolact-resnet50 (upstream) | YOLACT + ResNet-50 | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de precisión para comparar el rendimiento (mAP/mask AP) entre estas variantes en la información proporcionada.
+No se dispone de datos de benchmarks de precisión ni de latencia de los modelos comparables en la información proporcionada, por lo que la comparación se limita a formato, licencia y plataforma de despliegue.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no soporta generación de texto, razonamiento, código ni tool calling; cualquier uso en esos ámbitos queda fuera de su propósito.
-- El blob de NPU está compilado para una versión concreta de OpenVINO (2026.4.1) y un driver de NPU concreto (32.0.100.4841). Si `import_model` rechaza el blob en otra versión o driver, hay que recompilar el IR en la máquina destino (`compile_model`), lo que añade tiempo de carga.
-- ONNX Runtime 1.31.1 con el EP de OpenVINO 1.8.1 no consigue cargar `yolact.onnx` en la NPU (error de carga del grafo); la ruta soportada en NPU es OpenVINO directamente.
-- Solo se ha medido y verificado la ejecución en NPU; el resto de configuraciones (CPU, iGPU, GPU CUDA) figuran como «did not run», por lo que no hay garantías publicadas de latencia ni de fidelidad de salida en esas rutas.
-- No se documentan métricas de precisión (mAP, mask AP) ni el conjunto exacto de clases soportadas; el modelo base se entrenó sobre COCO, pero la model card no detalla el rendimiento.
-- Riesgo de sesgos y alucinaciones heredado del dataset COCO y del modelo original: cobertura limitada a las clases de COCO y posible degradación en dominios visuales distintos (imágenes médicas, aéreas, etc.).
-- La licencia MIT se hereda del modelo base LiteRT según la model card; conviene verificar las condiciones del modelo original dbolya/yolact-resnet50 antes de un uso comercial, ya que la información disponible no detalla su licencia.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo día (2026-11-07), por lo que se trata de un artefacto reciente y sin validación comunitaria.
+- El blob de NPU está compilado para OpenVINO 2026.4.1 y driver de NPU 32.0.100.4841; en otras versiones `import_model` puede rechazarlo y es necesario compilar el IR en la máquina destino.
+- ONNX Runtime 1.31.1 no puede cargar `yolact.onnx` (fallo de inferencia de formas en el nodo Add del FPN); es necesario usar OpenVINO.
+- No se documentan sesgos, riesgos de alucinación ni limitaciones de idioma porque no es un modelo de lenguaje; no obstante, al ser un modelo de visión, puede heredar sesgos del dataset de entrenamiento original, que no se detalla.
+- No se han publicado métricas de precisión (mAP, mask AP) en la información disponible; no se puede evaluar la calidad de la segmentación a partir de la model card.
+- La licencia MIT permite uso comercial, pero se recomienda verificar la licencia del modelo upstream `dbolya/yolact-resnet50`, que no se especifica en la información disponible.
+- El modelo está pensado para hardware Intel; en plataformas AMD, ARM o GPU NVIDIA el soporte no está documentado y las pruebas con CUDA EP figuran como no ejecutadas.
+- El repositorio tiene 0 descargas y 0 likes, por lo que no hay validación comunitaria adicional.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mlboydaisuke/YOLACT-ResNet50-OpenVINO
-- Modelo base LiteRT: https://huggingface.co/litert-community/YOLACT-ResNet50-LiteRT
-- Modelo original: https://huggingface.co/dbolya/yolact-resnet50
-- Scripts y registros de medición (Windows Zoo): https://github.com/john-rocky/windows-zoo
-- Documentación de OpenVINO sobre yolact-resnet50-fpn-pytorch: https://docs.openvino.ai/2023.3/omz_models_model_yolact_resnet50_fpn_pytorch.html
-- Open Model Zoo, yolact-resnet50-fpn-pytorch: https://github.com/openvinotoolkit/open_model_zoo/blob/master/models/public/yolact-resnet50-fpn-pytorch/README.md
+- Modelo en Hugging Face: https://huggingface.co/mlboydaisuke/YOLACT-ResNet50-OpenVINO
+- Modelo base: https://huggingface.co/litert-community/YOLACT-ResNet50-LiteRT/tree/3ecb14b9c4635cd87b515e1d12201c2c1631e19c
+- Modelo upstream: https://huggingface.co/dbolya/yolact-resnet50
+- Repositorio de scripts y registros: https://github.com/john-rocky/windows-zoo

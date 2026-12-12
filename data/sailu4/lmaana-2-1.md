@@ -2,117 +2,85 @@
 
 ## Resumen
 
-Lmaana 2.1 es un checkpoint de investigación para reconocimiento automático del habla (ASR) de darija marroquí, desarrollado por el usuario sailu4 y publicado en Hugging Face. Se trata de una adaptación del checkpoint retenido Lmaana V5 sobre la arquitectura OmniASR CTC `1b_v2` (`wav2vec2_asr`), implementada en fairseq2. El modelo resuelve la transcripción de audio en darija con mezcla de código árabe/latín, y su rasgo más distintivo es que los transcritos de entrenamiento preservan explícitamente el code-switching y corrigen expresiones francesas que antes aparecían escritas fonéticamente en árabe.
+Lmaana 2.1 es un modelo de reconocimiento automatico del habla (ASR) desarrollado por el usuario sailu4 y publicado en Hugging Face bajo acceso restringido. Se distribuye como un sistema basado en CTC sobre la libreria fairseq2 y esta especializado en dariya (arabe marroqui, codigo `ary`) y arabe estandar (`ar`), incluyendo soporte para cambios de codigo (code-switching) entre ambas variedades. Forma parte de la familia "omnilingual-asr" segun sus etiquetas, lo que sugiere un diseno orientado a cobertura multilingue amplia con especializacion en el dominio magrebi.
 
-El modelo tiene aproximadamente 1.000 millones de parámetros (variante `1b_v2`), utiliza un tokenizador de caracteres `omniASR_tokenizer_written_v2` y decodificación CTC greedy sin modelo de lenguaje externo. El entrenamiento consistió en 5.000 pasos de adaptación con una mezcla de dos corpus limpiados: Dataset13 (52.892 ejemplos, 263,76 horas, peso efectivo del 74,21%) y Lmaana clean derivado de MoulSot (74.243 ejemplos, 91,68 horas, peso del 25,79%). El checkpoint seleccionado fue el paso 5.000, elegido por ser el mejor en las cuatro tasas de error de validación.
+El modelo resuelve un problema concreto y poco cubierto por los sistemas ASR genericos: la transcripcion de dariya, una variedad oral con escasa representacion en corpus escritos, fuerte variacion dialectal y frecuente mezcla con frances y arabe estandar en el habla real. La etiqueta `code-switching` indica que el modelo esta preparado para utterances donde el hablante alterna idiomas dentro de la misma frase, un escenario habitual en Marruecos.
 
-Es relevante ahora porque la darija marroquí es un idioma con recursos ASR muy escasos, con una fuerte presencia de code-switching con francés, y la mayoría de los sistemas multilingües no lo cubren específicamente. El repositorio incluye la configuración de entrenamiento y los resúmenes de selección, validación y test, lo que lo convierte en una referencia útil para investigar estrategias de limpieza de transcripciones y de *mixed replay*. La mejora respecto a V5 es modesta y no se produce en todas las métricas.
+La informacion publica disponible es limitada: no se detallan el numero de parametros, la longitud de contexto de audio, la composicion del dataset de entrenamiento ni resultados de benchmarks. El repositorio ocupa 3,9 GB, lo que es coherente con un checkpoint de tamano medio, pero no permite inferir la arquitectura exacta ni el conteo de parametros con precision. El acceso esta restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | OmniASR CTC `1b_v2` (`wav2vec2_asr`), encoder tipo wav2vec2 con cabeza CTC |
-| Parametros totales | ~1.000 millones (variante `1b_v2`) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica en el sentido de LLM; no disponible la ventana maxima de audio. Los segmentos de entrenamiento promedian 4,4 s (Lmaana clean) y 18,0 s (Dataset13) |
-| Tipos de cuantizacion | no disponible (no se publican variantes cuantizadas) |
-| Idiomas soportados | darija marroquí (`ary`) y arabe (`ar`), con mezcla de codigo arabe/latin (spans en frances) |
-| Licencia | other (terminos no especificados en la informacion disponible) |
-| Formato de pesos | Checkpoint nativo fairseq2/OmniASR en PyTorch (`.pt`), ruta `checkpoint/model/pp_00/tp_00/sdp_00.pt`; incluye `tokenizer/` y `metadata/`. No es una exportacion Transformers `from_pretrained()`, no hay safetensors ni GGUF |
-| Framework | fairseq2 |
-| Tarea | Automatic speech recognition (pipeline: `automatic-speech-recognition`) |
-| Tamano del repositorio | 3,9 GB |
-| Metricas declaradas | WER, CER/UER |
-| Decodificacion en evaluacion | CTC greedy, sin modelo de lenguaje externo |
+| Arquitectura | no disponible (basada en CTC, framework fairseq2) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | dariya (`ary`), arabe (`ar`) |
+| Licencia | other (acceso restringido, requiere aceptar condiciones) |
+| Formato de pesos | no disponible (repositorio de 3,9 GB en fairseq2) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es `wav2vec2_asr` dentro del ecosistema OmniASR, con un encoder convolucional y transformer sobre audio crudo y una cabeza de clasificacion CTC. El tokenizador es de caracteres (`omniASR_tokenizer_written_v2`), lo que explica que fairseq2 emita la metrica `UER` y que en la model card se use como tasa de error a nivel de caracter (`CER/UER`). El checkpoint es nativo de fairseq2: se carga mediante la receta `wav2vec2_asr` correspondiente y el tokenizador incluido en el repositorio, no mediante la API estandar de Transformers.
+El modelo se presenta como un sistema ASR con funcion de perdida CTC, implementado sobre fairseq2, la libreria de secuencias de Meta. La decodificacion CTC implica una salida a nivel de frame alineada de forma no supervisada con la transcripcion, lo que simplifica el pipeline de inferencia y permite decodificacion greedy o con modelo de lenguaje externo. No se especifica si el encoder es un transformer convolucional, un conformer o una variante hibrida, ni el numero de capas o dimensiones ocultas.
 
-El entrenamiento no parte de la base oficial de OmniASR, sino del checkpoint retenido Lmaana V5, porque un experimento previo de curriculum limpio desde la base oficial rindio peor que V5. La adaptacion duro 5.000 pasos con learning rate maximo de `1e-7`, congelacion del encoder durante los primeros 500 pasos, acumulacion de gradiente de 8 lotes y `beta_corpus`/`beta_language` de `1.0`/`1.0`, con validacion y checkpoint cada 500 pasos. El paso 0 de la seleccion fue el propio V5, y se aceptaba un candidato siempre que no regresase mas de 0,05 puntos de CER/UER y 0,10 puntos de WER en la validacion de Dataset13 o de Lmaana clean. El paso 5.000 quedo primero en las cuatro tasas de error de validacion. No se menciona RLHF, DPO ni ninguna etapa de alineacion, algo esperable en un modelo CTC de ASR.
+No hay informacion publicada sobre el volumen de datos de entrenamiento, la composicion del corpus, el uso de aumentacion de datos, ni sobre tecnicas de ajuste como fine-tuning supervisado, especulacion o modelos de lenguaje para rescoring. Tampoco se documenta si hubo entrenamiento multilingue conjunto con otras variedades arabes o si el modelo parte de un checkpoint preentrenado de mayor cobertura. La etiqueta `omnilingual-asr` sugiere una base multilingue, pero el detalle no esta disponible.
 
 ## Capacidades
 
-- Transcripcion de audio en darija marroquí (`ary`) y en arabe (`ar`).
-- Manejo explicito de code-switching arabe/latin, incluyendo spans en frances transcritos en ortografia estandar en lugar de transcripcion fonetica arabe.
-- Reconocimiento sobre segmentos cortos (media de 4,4 s en el corpus Lmaana clean) y sobre segmentos largos (media de 18,0 s en Dataset13).
-- Salida a nivel de caracter mediante tokenizador de caracteres, con decodificacion CTC greedy.
-- Uso como base para adaptacion adicional en fairseq2/OmniASR con un optimizador nuevo.
-- No dispone de tool calling, function calling, capacidades de agente, vision, audio generativo ni modo de razonamiento: es un modelo puramente discriminativo de ASR.
-- El soporte multilingue se limita a `ary` y `ar` con mezcla de frances; no hay indicios de cobertura de otros idiomas.
+- Reconocimiento automatico del habla en dariya (arabe marroqui) y arabe estandar.
+- Manejo de code-switching entre dariya y arabe, y presumiblemente con prestamos del frances, segun la etiqueta del repositorio.
+- Salida CTC, adecuada para transcripcion en tiempo real o por lotes con decodificacion greedy.
+- Integracion con el ecosistema fairseq2 para entrenamiento, evaluacion e inferencia.
+- No se documentan capacidades de traduccion, diarizacion, puntuacion automatica ni marcas de tiempo a nivel de palabra.
+- No se documenta soporte de tool calling ni de agentes; es un modelo puramente ASR.
 
 ## Casos de uso
 
-- Transcripcion de grabaciones de call centers en Marruecos: el modelo esta entrenado sobre darija con mezcla de frances, un patron habitual en conversaciones telefonicas reales, por lo que puede transcribir interacciones comerciales donde aparecen terminos franceses mezclados con darija.
-- Subtitulado de contenido audiovisual marroquí: series, videos y pódcast con habla coloquial y cambios de idioma dentro de la misma frase, donde un ASR de arabe estandar fallaria o normalizaria en exceso.
-- Anotacion asistida de corpus de habla: generar transcripciones preliminares sobre las que un anotador humano corrige, reduciendo el coste de crear datos etiquetados para futuras iteraciones del propio modelo.
-- Investigacion sobre code-switching en ASR: al preservar los cambios de script, permite medir y analizar errores especificamente en los tramos bilingues, un fenomeno poco cubierto por los corpus disponibles.
-- Analisis de opinion y monitorizacion de redes sociales: transcripcion de audio de publicaciones y mensajes de voz para su posterior procesamiento de texto en un pipeline de moderacion o de escucha social orientado al mercado marroquí.
-- Interfaces de voz para productos dirigidos al usuario marroquí: dictado, busqueda por voz o asistentes internos que necesitan aceptar habla coloquial en lugar de arabe formal moderno.
-- Archivado y cumplimiento normativo: conversion a texto de grabaciones de atencion al cliente para auditoria o busqueda documental, con la advertencia de que el modelo no esta validado para decisiones automatizadas de alto impacto.
-- Linea base experimental: comparacion de estrategias de limpieza de transcripciones y de *mixed replay* dentro de la familia Lmaana V5/2.1, dado que el repositorio publica configuracion y resumenes de validacion y test.
+- Transcripcion de reuniones y entrevistas en Marruecos: el modelo puede convertir audio coloquial en texto escrito, cubriendo la mezcla habitual de dariya y arabe estandar en contextos profesionales.
+- Subtitulado de contenido audiovisual marroqui: series, videos de YouTube y podcasts en dariya se pueden transcribir para generar subtitulos, un nicho mal cubierto por ASR genericos entrenados en arabe estandar.
+- Atencion al cliente por voz: integrado en un pipeline de ASR mas NLU, permite transcribir llamadas de usuarios que hablan dariya y derivar la intencion a un sistema de gestion de tickets.
+- Investigacion linguistica y sociolinguistica: genera transcripciones a escala de corpus orales para estudiar variacion dialectal, prestamos lexicos y patrones de code-switching.
+- Accesibilidad: conversion de audio a texto para personas con discapacidad auditiva en comunidades marroquies, donde los sistemas estandar fallan con el habla coloquial.
+- Documentacion de historial clinico o legal: transcripcion de declaraciones orales en dariya para su posterior revision por un humano, reduciendo el tiempo de mecanografiado.
+- Entrenamiento de datos para otros modelos: las transcripciones generadas pueden servir para construir corpus etiquetados de dariya, un recurso escaso.
 
 ## Benchmarks y rendimiento
 
-Resultados de validacion publicados en la model card (la metrica UER se emplea como tasa de error a nivel de caracter):
-
-| Checkpoint | Dataset13 CER/UER | Dataset13 WER | Lmaana CER/UER | Lmaana WER |
-|---|---:|---:|---:|---:|
-| Retained V5 baseline | 17,3908% | 43,2622% | 13,1994% | 40,4155% |
-| Step 3.500 | 17,3347% | 43,1245% | 13,2053% | 40,4015% |
-| Lmaana 2.1, step 5.000 | 17,3252% | 43,1238% | 13,1925% | 40,3535% |
-
-Resultados sobre particiones de test retenidas, evaluadas una sola vez tras la seleccion por validacion:
-
-| Modelo | Corpus de test | CTC loss | CER/UER | WER | Ejemplos |
-|---|---|---:|---:|---:|---:|
-| Retained V5 | Dataset13 | 183,8770 | 17,7674% | 44,2243% | 6.576 |
-| Lmaana 2.1 | Dataset13 | 183,6260 | 17,7029% | 44,0393% | 6.576 |
-| Retained V5 | Lmaana clean | 75,2100 | 14,6099% | 45,1385% | 1.957 |
-| Lmaana 2.1 | Lmaana clean | 75,0515 | 14,6048% | 45,1690% | 1.957 |
-
-Frente a V5, Lmaana 2.1 mejora el CER de test de Dataset13 en 0,0645 puntos y el WER en 0,1850 puntos. En Lmaana clean mejora el CER en 0,0051 puntos pero el WER empeora en 0,0305 puntos. La propia model card advierte que los resultados de Dataset13 y Lmaana clean no deben compararse entre si como si fuesen mediciones repetidas del mismo conjunto, porque difieren en material fuente, duracion de segmento, convenciones de transcripcion y patrones de code-switching. No se han publicado comparaciones con otros modelos de ASR en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no publicada. Como referencia de orden de magnitud, un checkpoint de ~1.000 millones de parametros ocupa aproximadamente 4 GB en fp32 y unos 2 GB en fp16/bf16, sin contar activaciones ni estados del decodificador CTC. El repositorio pesa 3,9 GB, coherente con pesos en precision completa.
-- GPU recomendadas: no especificadas por el autor. Para inferencia por segmentos caben opciones de gama consumer con 8-12 GB de VRAM; para procesado por lotes de horas de audio resultan mas adecuadas RTX 3090/4090, A100, H100 o similares.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano del checkpoint, aunque no hay validacion publicada de latencias concretas en esas tarjetas.
-- Opciones de despliegue: al ser un checkpoint nativo fairseq2/OmniASR, no es compatible directamente con vLLM, llama.cpp, Ollama ni TGI. Requiere el stack fairseq2 y la receta `wav2vec2_asr` correspondiente, cargando el shard `checkpoint/model/pp_00/tp_00/sdp_00.pt` y el tokenizador de `tokenizer/`. Una conversion manual a la arquitectura wav2vec2 de Transformers seria posible en teoria, pero no esta documentada ni soportada en el repositorio.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible con precision; el repositorio pesa 3,9 GB, lo que sugiere que la inferencia en precision completa podria caber en GPUs de 8-16 GB, pero es una estimacion basada solo en el tamano del checkpoint.
+- GPU recomendadas: no disponibles. Por el tamano del repositorio, una RTX 3090 o RTX 4090 (24 GB) seria suficiente en la mayoria de escenarios, y posiblemente una RTX 3060 de 12 GB.
+- Cabe en GPU de consumo: probablemente si, dado el tamano del checkpoint, aunque no hay confirmacion oficial.
+- Opciones de despliegue: fairseq2 es el framework nativo; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI, que estan orientados a modelos de lenguaje y no a ASR CTC.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han publicado en la informacion disponible comparaciones de Lmaana 2.1 con otros sistemas de ASR. La tabla siguiente recoge unicamente los datos conocidos de este checkpoint y deja como "no disponible" cualquier celda que no pueda confirmarse con la informacion proporcionada.
+| Modelo | Idiomas | Arquitectura | Contexto | Licencia | Acceso |
+|---|---|---|---|---|---|
+| Lmaana 2.1 | dariya, arabe | CTC sobre fairseq2 | no disponible | other (gated) | restringido |
+| Whisper large-v3 | multilingue (99 idiomas) | encoder-decoder transformer | 30 s de audio | MIT | abierto |
+| MMS (Meta) | mas de 1000 idiomas | CTC (wav2vec 2.0) | no disponible | CC-BY-NC | abierto |
+| SeamlessM4T | multilingue | encoder-decoder | no disponible | CC-BY-NC | abierto |
 
-| Modelo | Parametros | Contexto / ventana | Idiomas | Licencia | Formato | Rendimiento comparable |
-|---|---|---|---|---|---|---|
-| Lmaana 2.1 | ~1.000 M (`1b_v2`) | no disponible (segmentos de entrenamiento de 4,4 s y 18,0 s) | `ary`, `ar` con code-switching | other | PyTorch `.pt` nativo fairseq2 | WER test 44,0393% (Dataset13) y 45,1690% (Lmaana clean) |
-| Retained Lmaana V5 | ~1.000 M | no disponible | `ary`, `ar` con code-switching | no disponible | PyTorch `.pt` nativo fairseq2 | WER test 44,2243% y 45,1385% |
-| Otros sistemas multilingues de ASR (Whisper, MMS, SeamlessM4T) | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-Dentro de la propia familia, la unica comparacion respaldada por datos es la de Lmaana 2.1 frente a V5, y el resultado no es uniforme: mejora CER y WER en Dataset13 y CER en Lmaana clean, pero retrocede ligeramente en WER sobre Lmaana clean.
+La comparativa es orientativa: no hay datos publicos de rendimiento de Lmaana 2.1 que permitan una comparacion cuantitativa con Whisper o MMS. La ventaja diferencial de Lmaana 2.1 es su especializacion en dariya y code-switching, frente a la cobertura amplia pero generica de los modelos multilingues.
 
 ## Limitaciones y advertencias
 
-- Los resultados se obtuvieron con decodificacion CTC greedy y sin modelo de lenguaje externo; el uso de un LM podria cambiar las tasas de error, pero no hay datos publicados al respecto.
-- Las mejoras sobre V5 son pequenas y proceden de una unica ejecucion de entrenamiento, sin replicas independientes.
-- El rendimiento puede degradarse en acentos, condiciones de grabacion, dominios y patrones de code-switching no representados en los corpus de entrenamiento.
-- Las transcripciones de test y validacion se excluyeron del entrenamiento, pero la model card advierte explicitamente que los resultados de Dataset13 y de Lmaana clean no son mediciones comparables entre si.
-- Uso previsto limitado a investigacion; el autor indica que el checkpoint no ha sido validado para decisiones automatizadas ni para escenarios de alto riesgo.
-- Licencia "other" sin terminos concretos en la informacion disponible: es imprescindible aclarar las condiciones de uso comercial con el autor antes de integrarlo en un producto.
-- Riesgo de sesgo derivado de la composicion de los corpus (Dataset13 como dominio dominante con el 74,21% del peso de muestreo), lo que puede infrarrepresentar variedades regionales o registros concretos.
-- Modelo puramente de ASR: no genera texto libre, no razona, no soporta tool calling ni agentes, y no debe evaluarse con criterios de un LLM.
-- El codigo de carga depende del stack fairseq2 y de la receta OmniASR; no existe una ruta de un solo paso mediante `from_pretrained()` de Transformers, lo que aumenta la friccion de integracion en produccion.
-- El modelo tiene cero descargas y cero likes en el momento de la consulta, y la model card disponible aparece truncada, por lo que puede faltar informacion sobre limitaciones adicionales.
+- Acceso restringido: es necesario aceptar condiciones en Hugging Face; la licencia "other" puede imponer restricciones de uso comercial no detalladas en la informacion disponible.
+- Ausencia de documentacion tecnica: no se publican parametros, datos de entrenamiento ni evaluacion, lo que dificulta la reproducibilidad y la evaluacion de riesgos.
+- Sesgos desconocidos: al no documentarse la composicion del corpus, no se puede evaluar el sesgo dialectal, de genero o de registro.
+- Riesgo de alucinacion: inherente a los sistemas ASR, especialmente en audio ruidoso o con acentos no representados; un modelo CTC puede producir transcripciones plausibles pero incorrectas.
+- Cobertura limitada a dariya y arabe: no se debe esperar un rendimiento adecuado en otras variedades arabes (egipcio, levantino, golfo) sin evaluacion previa.
+- Sin soporte documentado de puntuacion, mayusculas ni marcas de tiempo, lo que limita su uso directo en subtitulado profesional.
+- El framework fairseq2 tiene menor adopcion que otros ecosistemas, lo que puede complicar el despliegue en produccion frente a alternativas como Whisper.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sailu4/lmaana-2.1
-- Repositorio fairseq2 (framework requerido): no disponible en la informacion proporcionada
-- Paper de OmniASR: no disponible en la informacion proporcionada
-- Paper o blog de la familia Lmaana V5: no disponible en la informacion proporcionada
-- Corpus MoulSot: no disponible en la informacion proporcionada
-- Demos o espacios asociados: no disponible en la informacion proporcionada
-- Busqueda web: los resultados devueltos no guardan relacion con el modelo (contenido sobre futbol americano universitario), por lo que no se incluye ningun enlace adicional.
+- Repositorio fairseq2: https://github.com/facebookresearch/fairseq2
+- No se han encontrado papers, blogs ni demos adicionales en la informacion proporcionada.

@@ -2,89 +2,105 @@
 
 ## Resumen
 
-Metric3D-v2-OpenVINO es una conversión del modelo de estimación de profundidad métrica Metric3D v2 al ecosistema de inferencia de Intel, empaquetada por el usuario mlboydaisuke. El artefacto principal es una representación ONNX (opset 17, generada con tf2onnx 1.17.0 a partir de un archivo `.tflite` del repositorio Metric3D-v2-LiteRT), junto con un IR de OpenVINO con pesos fp32 y un blob precompilado para la NPU de Intel. El modelo resuelve la tarea de estimación de profundidad métrica y normales de superficie en régimen zero-shot, partiendo del trabajo original Metric3D v2 del grupo de investigación de Youmin (proyecto `yvanyin/metric3d`).
+Metric3D-v2-OpenVINO es una conversión y empaquetado del modelo de estimación de profundidad métrica Metric3D-v2, adaptada para ejecutarse sobre la NPU integrada de Intel (Intel AI Boost), así como sobre GPUs y CPUs de la misma plataforma mediante OpenVINO. Lo publica el usuario mlboydaisuke y deriva de su propia conversión previa Metric3D-v2-LiteRT, que a su vez envuelve el modelo original `yvanyin/metric3d`. El objetivo no es entrenar un modelo nuevo, sino ofrecer artefactos listos para desplegar (ONNX, IR de OpenVINO y blob precompilado para NPU) con una corrección explícita de un fallo de conversión de tf2onnx que eliminaba el sesgo de 24 capas FULLY_CONNECTED.
 
-La relevancia de esta ficha no reside en el modelo en sí, sino en el empaquetado: permite ejecutar un modelo de profundidad métrica en hardware de PC convencional (CPU, iGPU, NPU Intel AI Boost) sin necesidad de GPU dedicada, con latencias medidas y verificadas de salida frente a la referencia en fp32. Es un ejemplo práctico de despliegue de modelos de visión en el stack OpenVINO/ONNX Runtime para Windows.
+Se trata de un modelo de visión por computador para estimación de profundidad monocular con escala métrica, empaquetado con pesos fp32 en el IR y fp16 en el ONNX de origen. El repositorio ocupa 0,6 GB y contiene cuatro artefactos principales: el ONNX de 154 MB, el par XML/BIN del IR de OpenVINO y un blob de 106 MB precompilado para la NPU. La relevancia actual radica en que demuestra la viabilidad de ejecutar modelos de profundidad en la NPU de un portátil con latencias de decenas de milisegundos, sin depender de una GPU dedicada.
 
-El tamaño del repositorio es de 0,4 GB y el modelo se distribuye bajo licencia BSD-2-Clause, heredada del repositorio LiteRT intermedio. No se dispone de información sobre el número de parámetros, la longitud de contexto (irrelevante en una tarea de visión) ni los idiomas soportados.
+La información disponible es fundamentalmente de empaquetado y rendimiento: no se documentan aquí los detalles de entrenamiento del modelo original ni resultados de benchmarks de calidad de profundidad. La licencia es BSD-2-Clause, heredada de la conversión LiteRT intermedia.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de estimación de profundidad; el artefacto es un grafo ONNX/OpenVINO) |
+| Arquitectura | no disponible (modelo de estimación de profundidad; los artefactos son ONNX/OpenVINO IR, sin detalle de la topología interna) |
 | Parámetros totales | no disponible |
 | Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantización | fp16 (pesos del ONNX de origen), fp32 (IR de OpenVINO); blob NPU precompilado |
-| Idiomas soportados | no disponible (no aplica) |
+| Longitud de contexto | no aplica (modelo de visión, no de texto) |
+| Tipos de cuantización | fp32 (IR de OpenVINO), fp16 (ONNX de origen y blob NPU); no se documentan otras |
+| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
 | Licencia | BSD-2-Clause |
-| Formato de pesos | ONNX (opset 17), OpenVINO IR (`.xml` + `.bin`), blob de NPU Intel |
+| Formato de pesos | ONNX (opset 17), OpenVINO IR (XML + BIN), blob precompilado para Intel NPU |
+| Tamaño del repo | 0,6 GB |
+| Entrada/salida | tensores float32; formas impresas por los objetos compilados (no documentadas en la card) |
+| Versión de OpenVINO del blob | 2026.4.1 |
+| Driver NPU del blob | Intel NPU 32.0.100.4841 (NPU_DRIVER_VERSION 1004841, NPU_COMPILER_VERSION 524292) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna del modelo original Metric3D v2 más allá de lo que indica la página del proyecto: se trata de un modelo fundacional geométrico para estimación de profundidad métrica y normales de superficie en zero-shot. La innovación metodológica que menciona la fuente es la transformación de imágenes y etiquetas de profundidad a un espacio de cámara canónico, con el objetivo de eliminar la ambigüedad métrica provocada por focales variables, junto con un entrenamiento conjunto de profundidad y normales para compensar la falta de etiquetas de normales.
+La información proporcionada no describe la arquitectura interna del modelo original (número de capas, tipo de backbone, mecanismo de atención o cabeza de predicción de profundidad). Lo que sí se detalla es la cadena de conversión: el modelo fuente `metric3d_fp16` de Metric3D-v2-LiteRT se convirtió a ONNX con tf2onnx 1.17.0 en opset 17, y de ahí a IR de OpenVINO con pesos fp32 y a un blob precompilado para NPU. La card advierte de un defecto de tf2onnx 1.17.0 que descarta el sesgo de 24 capas FULLY_CONNECTED; los artefactos publicados se generaron con un parche de una línea (`convert/patch_tf2onnx.py` en el repositorio de GitHub) y sus salidas coinciden con las del `.tflite` original.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO (poco probables en un modelo de visión de este tipo). El artefacto distribuido en este repositorio no es el modelo original, sino una conversión: un `.tflite` (presumiblemente `metric3d_fp16`) convertido a ONNX con tf2onnx 1.17.0 y opset 17, con una corrección puntual del handler de `FULLY_CONNECTED` porque la versión estándar de tf2onnx descarta el bias de 24 capas totalmente conectadas. Esa corrección está documentada en `convert/patch_tf2onnx.py` del repositorio GitHub del autor. La verificación indica que las salidas del ONNX coinciden con las del `.tflite` original con coseno ≥ 0,9999 en todas las salidas.
+No se aportan datos sobre el conjunto de entrenamiento, número de imágenes, composición del dataset ni si hubo ajuste fino con RLHF/DPO (no aplicable a un modelo de profundidad). Tampoco se documentan innovaciones de decodificación o atención. La verificación de calidad se limita a comparaciones numéricas entre artefactos: el ONNX frente al `.tflite` fuente da coseno ≥ 0,9999 en todas las salidas, y las ejecuciones en NPU, iGPU y GPU dan coseno ≥ 0,9988 frente a la salida de referencia en CPU fp32.
 
 ## Capacidades
 
-- Estimación de profundidad métrica a partir de una imagen de entrada (pipeline `depth-estimation`).
-- Estimación de normales de superficie, según la descripción del proyecto Metric3D v2.
-- Funcionamiento en régimen zero-shot sobre imágenes no vistas durante el entrenamiento, según la documentación del proyecto original.
-- Inferencia en CPU, iGPU Intel y NPU Intel AI Boost mediante OpenVINO y ONNX Runtime con el execution provider de OpenVINO.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni procesamiento de lenguaje, por tratarse de un modelo de visión.
-- No se documentan capacidades multilingües (no aplica).
+- Estimación de profundidad monocular con escala métrica (pipeline `depth-estimation`), orientada a obtener mapas de profundidad a partir de una imagen de entrada.
+- Ejecución en la NPU integrada de Intel (Intel AI Boost) mediante un blob precompilado o compilando el IR en la máquina destino.
+- Ejecución en GPU integrada de Intel mediante el execution provider de OpenVINO en ONNX Runtime.
+- Ejecución en GPU NVIDIA mediante el execution provider CUDA de ONNX Runtime (con el ONNX en fp32 o una copia fp16).
+- Ejecución en CPU mediante el execution provider CPU de ONNX Runtime, usada como referencia de validación.
+- Compatibilidad con el ecosistema ONNX Runtime (versión 1.31.1 y `onnxruntime-ep-openvino` 1.8.1 en las pruebas).
+- No se documentan capacidades de generación de texto, código, matemáticas, tool calling, agentes ni multilingüismo, por tratarse de un modelo de visión.
 
 ## Casos de uso
 
-- **Reconstrucción 3D en tiempo real sobre portátiles sin GPU dedicada**: el modelo puede ejecutarse en la NPU Intel AI Boost a 80,40 ms por inferencia (unos 12,4 FPS), lo que permite pipelines de captura de profundidad en aplicaciones de escaneo o modelado ligero en equipos con Core Ultra.
-- **Procesamiento por lotes de imágenes en servidores con CPU Intel**: con 1.367,07 ms por inferencia en CPU (ONNX Runtime, CPU EP), es viable para tareas offline donde la latencia no es crítica, como la generación de mapas de profundidad para datasets de entrenamiento de otros modelos.
-- **Realidad aumentada y efectos de profundidad en aplicaciones de escritorio**: la latencia de 56,25 ms en iGPU Intel (unos 17,8 FPS) permite insertar objetos virtuales con oclusión correcta en tiempo casi real en aplicaciones de videoconferencia o edición.
-- **Robótica y navegación asistida en entornos controlados**: la estimación de profundidad métrica zero-shot permite a un robot obtener distancias absolutas sin calibración específica por escena, usando la NPU para liberar la CPU del sistema de control.
-- **Digitalización de interiores y fotogrametría ligera**: combinado con las normales de superficie, el modelo puede alimentar pipelines de reconstrucción de superficies a partir de fotografías tomadas con focales distintas, gracias a la transformación a espacio de cámara canónico del modelo original.
-- **Preprocesado en pipelines de visión por computador**: generar mapas de profundidad como característica adicional para modelos de detección o segmentación, ejecutando la inferencia en la iGPU mientras la GPU dedicada atiende el modelo principal.
-- **Validación y benchmarking de despliegues OpenVINO**: el repositorio incluye scripts y registros de medición que sirven como referencia para comparar el rendimiento de la NPU, iGPU y CPU en un mismo equipo (Core Ultra 9 386H), útil para ingenieros que evalúan hardware.
+- Reconstrucción 3D en dispositivos de borde: el modelo puede generar mapas de profundidad métrica en la NPU de un portátil con CPU Intel Core Ultra, sin GPU dedicada, a unos 80 ms por inferencia, lo que habilita flujos de captura y reconstrucción en tiempo casi real.
+- Robótica móvil y navegación: la profundidad métrica permite estimar distancias absolutas a obstáculos; la latencia de 56-80 ms en iGPU/NPU es compatible con bucles de control de decenas de hercios si se procesa a resolución reducida.
+- Realidad aumentada y medición: la escala métrica (frente a profundidad relativa) permite colocar objetos virtuales con dimensiones físicas coherentes en aplicaciones de móvil o gafas con hardware Intel.
+- Automatización industrial y metrología visual: inspección de piezas o estimación de volúmenes a partir de una sola imagen, aprovechando la ejecución en CPU/iGPU de equipos industriales sin GPU dedicada.
+- Procesamiento por lotes en servidores sin acelerador: con el execution provider CPU de ONNX Runtime se obtiene una referencia funcional (unos 1,37 s por inferencia en el Core Ultra 9 386H de las pruebas), adecuada para pipelines offline donde el throughput no es crítico.
+- Prototipado y validación de pipelines de visión: al ofrecer ONNX, IR y blob con salidas verificadas (coseno ≥ 0,999 frente a la referencia), sirve para comparar latencias entre NPU, iGPU, GPU y CPU en una misma máquina antes de elegir el destino de despliegue.
+- Integración en aplicaciones de escritorio Windows: el blob precompilado elimina el coste de compilación en el arranque (0,08 s de carga frente a 314,25 s al compilar el ONNX para NPU en la primera sesión), lo que facilita su inclusión en instaladores de usuario final.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (como métricas de error de profundidad tipo AbsRel o RMSE) en la información disponible. Sí se dispone de mediciones de latencia y verificación de salida publicadas por el autor:
+La card no publica benchmarks de calidad de profundidad (AbsRel, RMSE, δ1, etc.) frente a otros modelos. Sí incluye una tabla de latencia y verificación de salidas medida en un MSI Stealth 16 AI+ (Core Ultra 9 386H, RTX 5080 Laptop a 95 W, Windows 11 build 26200.9711, alimentación de red), con entrada y salida NumPy y la mediana de 30 ejecuciones cronometradas tras 5 de calentamiento:
 
-| Procesador | Runtime | Archivo | Latencia (ms) | Carga (s) | Verificación de salida |
+| Procesador | Runtime | Fichero | Latencia (ms) | Carga (s) | Verificación |
 |---|---|---|---|---|---|
-| Intel AI Boost NPU | OpenVINO 2026.4.1 | blob NPU (`import_model`) | 80,40 | 0,08 | PASS (cos ≥ 0,9991) |
-| Intel AI Boost NPU | ONNX Runtime 1.31.1 + OpenVINO EP 1.8.1 | `.onnx` | 69,92 | 314,25 | PASS (cos ≥ 0,9991) |
+| Intel AI Boost NPU | OpenVINO 2026.4.1 | blob `npu/` (`import_model`) | 80,40 | 0,08 | PASS (cos ≥ 0,9991) |
+| Intel AI Boost NPU | ONNX Runtime 1.31.1 + OpenVINO EP 1.8.1 | `.onnx` (compilado al cargar) | 69,92 | 314,25 | PASS (cos ≥ 0,9991) |
 | Intel Graphics (iGPU) | ONNX Runtime 1.31.1 + OpenVINO EP 1.8.1 | `.onnx` | 56,25 | 10,06 | PASS (cos ≥ 0,9988) |
-| RTX 5080 Laptop (límite 95 W) | ONNX Runtime 1.31.1, CUDA EP | copia fp16 del `.onnx` | 58,00 | 1,66 | PASS (cos ≥ 0,9991) |
-| RTX 5080 Laptop (límite 95 W) | ONNX Runtime 1.31.1, CUDA EP | `.onnx` | 57,03 | 1,67 | PASS (cos ≥ 0,9999) |
-| Core Ultra 9 386H CPU | ONNX Runtime 1.31.1, CPU EP | `.onnx` | 1.367,07 | 0,76 | referencia |
+| RTX 5080 Laptop (95 W) | ONNX Runtime 1.31.1, CUDA EP | copia fp16 del `.onnx` (no incluida) | 58,00 | 1,66 | PASS (cos ≥ 0,9991) |
+| RTX 5080 Laptop (95 W) | ONNX Runtime 1.31.1, CUDA EP | `.onnx` | 57,03 | 1,67 | PASS (cos ≥ 0,9999) |
+| Core Ultra 9 386H CPU | ONNX Runtime 1.31.1, CPU EP | `.onnx` | 1367,07 | 0,76 | referencia |
 
-Las mediciones se realizaron en un MSI Stealth 16 AI+ con Core Ultra 9 386H, RTX 5080 Laptop a 95 W, Windows 11 build 26200.9711, con alimentación de red. Cada fila corresponde a un proceso independiente: carga, una ejecución, 5 ejecuciones de calentamiento y mediana de 30 ejecuciones cronometradas (2 de calentamiento y 10 cronometradas cuando la primera ejecución supera los 3 s). La verificación compara cada salida con la salida de referencia en fp32 en CPU (ONNX Runtime CPU EP), con criterio de coseno ≥ 0,99 y ausencia de NaN/Inf.
+Criterio de verificación: comparación contra la salida en CPU fp32 del mismo input (CPU EP de ONNX Runtime); PASS exige coseno ≥ 0,99, ausencia de NaN/Inf y coincidencia top-1 ≥ 0,99 en puntuaciones de clase. El ONNX frente al `.tflite` fuente también da PASS con coseno ≥ 0,9999 en todas las salidas. No hay filas de Snapdragon porque Qualcomm AI Hub midió el fichero antes del parche de sesgos.
+
+## Requisitos de hardware
+
+- VRAM/espacio en disco: el ONNX ocupa 153.956.920 bytes, el IR 5.556.781 (XML) + 150.206.156 (BIN) y el blob NPU 105.549.953 bytes. El repositorio completo son 0,6 GB.
+- NPU: requiere una Intel NPU (Intel AI Boost) visible para OpenVINO; el blob se compiló con OpenVINO 2026.4.1 y driver NPU 32.0.100.4841. Con otro driver o versión, `import_model` puede rechazarlo y conviene compilar el IR en su lugar.
+- iGPU: funciona en la GPU integrada Intel vía OpenVINO EP con 56,25 ms por ejecución.
+- GPU dedicada: probado en RTX 5080 Laptop a 95 W con CUDA EP (57,03 ms en fp32, 58,00 ms en fp16).
+- CPU: funciona en CPU con ONNX Runtime CPU EP (1367,07 ms en el Core Ultra 9 386H), útil como referencia o para pipelines offline.
+- Despliegue: OpenVINO (`pip install openvino==2026.4.1`), ONNX Runtime 1.31.1 con `onnxruntime-ep-openvino` 1.8.1 o con CUDA EP. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia: entre 56 y 80 ms en aceleradores integrados y GPU dedicada; 1,37 s en CPU. La carga del blob NPU es de 0,08 s, frente a 314,25 s si se compila el ONNX para NPU en la primera sesión.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Metric3D-v2-OpenVINO | Profundidad métrica y normales | no disponible | no aplica | BSD-2-Clause | Hugging Face (este repo) |
-| Metric3D-v2-LiteRT | Profundidad métrica y normales | no disponible | no aplica | BSD-2-Clause | Hugging Face (repo base) |
-| Metric3D v2 original (`yvanyin/metric3d`) | Profundidad métrica y normales | no disponible | no aplica | no disponible | Proyecto original, no en Hugging Face |
+No se dispone en la información proporcionada de datos de otros modelos de estimación de profundidad (parámetros, contexto, benchmarks de calidad o licencia) que permitan una comparación rigurosa. La única comparación posible es interna, entre los propios artefactos del repositorio y sus alternativas de ejecución, ya recogida en la tabla de rendimiento.
 
-No se dispone de información suficiente para comparar parámetros, rendimiento de calidad ni otros modelos alternativos de profundidad métrica (como Depth Anything o MiDaS) dentro de la información proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Metric3D-v2-OpenVINO | no disponible | no aplica | BSD-2-Clause | Hugging Face (este repo) |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye métricas de calidad de la estimación de profundidad (AbsRel, RMSE, etc.); solo se verifica que la conversión reproduce fielmente las salidas del `.tflite` de origen, no que el modelo sea preciso en términos absolutos.
-- El blob de NPU está compilado para OpenVINO 2026.4.1 y el driver Intel NPU 32.0.100.4841; en otras versiones o drivers `import_model` puede rechazarlo, y en ese caso hay que compilar el IR en la máquina destino.
-- El ONNX se generó con una corrección manual de tf2onnx 1.17.0; usar la versión estándar de tf2onnx para reconvertir el modelo produciría pesos incorrectos en 24 capas totalmente conectadas.
-- No hay datos sobre sesgos del modelo, riesgo de alucinación (no aplica en el sentido habitual, pero sí posible error en la estimación de profundidad en escenas fuera de distribución) ni comportamiento en dominios distintos al de entrenamiento.
-- La licencia BSD-2-Clause permite uso comercial, pero se hereda del repositorio LiteRT intermedio y no se especifica la licencia del modelo original `yvanyin/metric3d`; conviene verificar la cadena de licencias antes de un despliegue comercial.
-- El modelo no procesa lenguaje ni texto; cualquier caso de uso que requiera razonamiento o generación de texto queda fuera de su alcance.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
+- La información disponible no documenta sesgos del modelo ni su comportamiento en dominios alejados de los datos de entrenamiento; no puede evaluarse el riesgo de sesgo a partir de la card.
+- No hay benchmarks de calidad de profundidad publicados aquí, por lo que no es posible cuantificar el error métrico (AbsRel, RMSE) ni comparar con el modelo original ni con alternativas.
+- El blob NPU está atado a OpenVINO 2026.4.1 y al driver Intel NPU 32.0.100.4841; en otras versiones puede fallar `import_model`, y hay que recurrir a compilar el IR, con el coste de carga asociado.
+- La compilación del ONNX para NPU en la primera sesión tarda 314,25 s en el equipo de pruebas; en producción conviene distribuir el blob precompilado o cachear la compilación.
+- La conversión original con tf2onnx 1.17.0 eliminaba el sesgo de 24 capas FULLY_CONNECTED; los ficheros de la rama `unfixed/` contienen ese defecto y no deben usarse. Los de la rama principal incorporan el parche.
+- No se documentan las formas de entrada esperadas ni el preprocesado (normalización, resolución) más allá de indicar que la entrada es float32 con las formas impresas por el objeto compilado; es necesario inspeccionarlas en tiempo de ejecución.
+- La licencia BSD-2-Clause permite uso comercial, pero se hereda de la conversión intermedia Metric3D-v2-LiteRT; conviene verificar la licencia del modelo original `yvanyin/metric3d` antes de un despliegue comercial.
+- No hay filas de rendimiento en plataformas Snapdragon/ARM: las mediciones de Qualcomm AI Hub corresponden a una versión anterior al parche de sesgos y no son representativas de los ficheros publicados.
+- El modelo no procesa texto ni lenguaje: cualquier caso de uso conversacional o multilingüe queda fuera de su alcance.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mlboydaisuke/Metric3D-v2-OpenVINO
-- Repositorio base LiteRT: https://huggingface.co/mlboydaisuke/Metric3D-v2-LiteRT
-- Página del proyecto Metric3D v2: https://jugghm.github.io/Metric3Dv2/
-- Repositorio GitHub con scripts y registros de medición: https://github.com/john-rocky/windows-zoo
-- Modelo original upstream (referenciado en la model card): `yvanyin/metric3d` (no es un repositorio de Hugging Face)
+- Modelo base de la conversión: https://huggingface.co/mlboydaisuke/Metric3D-v2-LiteRT
+- Repositorio GitHub con scripts, registros y tabla de los 52 grafos de LiteRT-Models: https://github.com/john-rocky/windows-model-zoo
+- Rama con los ficheros que ejecuta windows-model-zoo: https://huggingface.co/mlboydaisuke/Metric3D-v2-OpenVINO/tree/windows-model-zoo
+- Modelo original (mencionado en la card, no es un repositorio de Hugging Face): `yvanyin/metric3d`

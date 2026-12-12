@@ -2,89 +2,88 @@
 
 ## Resumen
 
-OpenThai2.2-Qwen4-35b-a3b-i1-GGUF es una distribucion de cuantizaciones GGUF generada por mradermacher a partir del modelo base iapp/OpenThai2.2-Qwen4-35b-a3b. No se trata de un modelo entrenado desde cero, sino de una conversion a formatos cuantizados optimizados para inferencia local con llama.cpp y ecosistemas compatibles, empleando tecnicas de imatrix (importance matrix) para preservar la calidad en cuantizaciones agresivas.
+OpenThai2.2-Qwen4-35b-a3b es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por el equipo iapp, orientado al idioma tailandés y al inglés, con capacidades declaradas de visión, razonamiento y tool calling. La ficha que nos ocupa no es el modelo original, sino la cuantización GGUF publicada por mradermacher bajo el esquema i1 (imatrix), que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y derivados.
 
-El modelo base combina la nomenclatura de Qwen (familia de referencia) con el sufijo a3b, que sugiere una arquitectura de mezcla de expertos (MoE) con aproximadamente 3 mil millones de parametros activos por token, sobre un total declarado de 56.376.690.560 parametros en safetensors (unos 56,4 mil millones). El nombre OpenThai2.2 indica un ajuste orientado al idioma tailandes, probablemente construido sobre una base Qwen.
+El modelo parte de una arquitectura Qwen4 con 56.376.690.560 parámetros totales (unos 56,4 mil millones), de los cuales solo una fracción se activa por token al tratarse de un MoE con 35b-a3b en la nomenclatura (aproximadamente 35 mil millones de parámetros y 3 mil millones activos, según la convención de nombres del autor; el dato exacto de parámetros activos no se detalla en la información disponible). El repositorio GGUF ocupa 697,8 GB e incluye 24 cuantizaciones distintas, desde IQ1_S (20,8 GB) hasta Q6_K (52,0 GB).
 
-La relevancia de esta publicacion radica en que ofrece el modelo en multiples niveles de cuantizacion (desde IQ1_S hasta Q6_K), lo que permite desplegarlo en hardware muy diverso, desde GPUs de consumo con poca VRAM hasta servidores con aceleradores de datacenter. El repositorio ocupa 89,3 GB y no registra descargas ni likes en el momento de la consulta, lo que indica una publicacion reciente y de nicho.
+La relevancia de esta ficha radica en que ofrece una vía práctica para desplegar un modelo tailandés de gran tamaño con visión y razonamiento en entornos locales, algo poco habitual en el ecosistema open source, donde los modelos centrados en tailandés suelen ser de menor escala. La licencia Apache 2.0 facilita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE tipo transformer (inferida del sufijo a3b); detalles no disponibles |
-| Parametros totales | 56.376.690.560 (56,4 mil millones) |
-| Parametros activos | aproximadamente 3 mil millones (inferido del sufijo a3b) |
+| Arquitectura | Mezcla de expertos (MoE) basada en Qwen4, con módulo de visión (vision-language) |
+| Parametros totales | 56.376.690.560 (≈56,4 mil millones) |
+| Parametros activos | ≈3 mil millones (según nomenclatura 35b-a3b; dato exacto no disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible (nombre sugiere tailandes e ingles) |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones con imatrix); el base en safetensors |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_M, i1-Q3_K_S, i1-IQ3_S, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_1, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (más fichero imatrix) |
+| Idiomas soportados | Tailandés (th) e inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura del modelo base en la documentacion proporcionada. El sufijo a3b y el recuento de parametros (56,4 mil millones totales) apuntan a una arquitectura de mezcla de expertos con activacion dispersa de aproximadamente 3 mil millones de parametros por token, patron habitual en modelos como Qwen MoE. No obstante, este dato es una inferencia a partir de la nomenclatura y no una confirmacion tecnica.
+La información disponible no detalla la composición del dataset de entrenamiento ni el número de tokens utilizados. La arquitectura se describe como MoE basada en Qwen4, con un total de 56,4 mil millones de parámetros y aproximadamente 3 mil millones activos por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamaño. El modelo incorpora un módulo de visión (vision-language) y capacidades de razonamiento y tool calling, según las etiquetas del repositorio.
 
-En cuanto al entrenamiento, la model card no aporta informacion sobre volumen de tokens, composicion del dataset ni procesos de alineacion (RLHF, DPO). El repositorio describe unicamente el proceso de cuantizacion: conversion a formato GGUF (convert_type: hf, quantize_version: 2) y generacion de cuantizaciones ponderadas con imatrix, una tecnica que calcula una matriz de importancia a partir de datos de calibracion para reducir la perdida de calidad en niveles de compresion altos.
+La cuantización i1 de mradermacher emplea un fichero imatrix (0,5 GB) para ponderar la importancia de los tensores durante la cuantización, lo que mejora la calidad de las cuantizaciones de baja precisión respecto a las estáticas. El repositorio incluye además una versión estática de las cuantizaciones en un repositorio separado y advierte de que los ficheros mmproj para la parte de visión, si existen, se encuentran en el repositorio estático, no en el i1.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta conversational sugiere ajuste para dialogos multi-turno.
-- Razonamiento y generacion de codigo: capacidades heredadas del modelo base Qwen, si bien no se documentan explicitamente.
-- Soporte multilingue: el nombre OpenThai2.2 indica enfasis en tailandes; el resto de idiomas no esta confirmado.
-- Inferencia local: al estar en formato GGUF, es compatible con llama.cpp, Ollama y otros motores que consumen este formato.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible.
-- Vision o audio: no disponible.
+- Generación de texto conversacional en tailandés e inglés.
+- Razonamiento multi-paso, con soporte de etiquetas think para modos de pensamiento explícito.
+- Tool calling y function calling, orientado a integración con agentes.
+- Capacidades de visión (vision-language), con módulo mmproj disponible en el repositorio estático.
+- Soporte multilingüe limitado a tailandés e inglés.
+- Compatible con endpoints de inferencia (etiqueta endpoints_compatible).
 
 ## Casos de uso
 
-- Despliegue en hardware de consumo: las cuantizaciones IQ2 e IQ3 permiten ejecutar un modelo de 56,4 mil millones de parametros en GPUs con 16-24 GB de VRAM, algo inviable con los pesos completos en FP16.
-- Asistente conversacional en tailandes: el ajuste OpenThai2.2 lo hace adecuado para atencion al cliente o chatbots orientados al mercado tailandes, aunque la calidad debe validarse empiricamente.
-- Prototipado rapido con Ollama: al publicarse en GGUF, puede cargarse directamente en Ollama para pruebas de concepto sin infraestructura dedicada.
-- Servicio de inferencia con llama.cpp server: permite exponer una API compatible con OpenAI para integrar el modelo en aplicaciones existentes.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye mas de 20 variantes, lo que facilita estudios de degradacion de calidad frente a tamano en un mismo modelo.
-- Procesamiento por lotes en CPU o GPU mixta: las cuantizaciones Q4_0 y Q4_1 son adecuadas para entornos sin aceleracion dedicada completa.
-- Investigacion sobre modelos MoE con activacion dispersa: el modelo permite experimentar con tecnicas de inferencia eficiente en arquitecturas de expertos.
+- Atención al cliente en tailandés: el modelo puede gestionar conversaciones multi-turno en tailandés con calidad superior a modelos pequeños, aprovechando su naturaleza MoE para mantener un coste de inferencia contenido pese al tamaño total.
+- Asistente de documentación bilingüe th/en: traducción y resumen de documentos técnicos entre tailandés e inglés, con soporte de contexto conversacional.
+- Análisis de imágenes con texto en tailandés: al incorporar visión, puede describir capturas, diagramas o documentos escaneados y responder preguntas sobre ellos en tailandés.
+- Agentes automatizados con tool calling: integración en pipelines que requieran llamadas a funciones externas (APIs, bases de datos) con razonamiento intermedio.
+- Despliegue local en estaciones de trabajo: con cuantizaciones Q4_K_M (37,0 GB) o IQ4_XS (32,0 GB) puede ejecutarse en GPUs de consumo de gama alta o en configuraciones multi-GPU.
+- Investigación en modelos tailandeses: base para experimentos de ajuste fino o evaluación comparativa de modelos MoE centrados en lenguas de bajos recursos.
+- Generación de código con comentarios en tailandés: útil para equipos de desarrollo en Tailandia que documentan en su idioma.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun cuantizacion (aproximada, para 56,4 mil millones de parametros):
-  - IQ1_S / IQ2_XXS: en torno a 16-20 GB.
-  - Q3_K_M / IQ3_M: en torno a 24-28 GB.
-  - Q4_K_M: en torno a 32-36 GB.
-  - Q6_K: en torno a 46-50 GB.
-- GPU recomendadas: RTX 4090 (24 GB) para cuantizaciones Q3 o inferiores; A100 40 GB o H100 80 GB para Q4_K_M y Q6_K con contexto amplio.
-- GPU de consumo: si, las variantes IQ1 a Q3 caben en RTX 4090, RTX 3090 o incluso GPUs de 16 GB con cuantizaciones muy agresivas.
-- Opciones de despliegue: llama.cpp, Ollama, llama-cpp-python y servidores compatibles con GGUF; vLLM y TGI no consumen GGUF de forma nativa.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: desde ~21 GB para IQ1_S hasta ~52 GB para Q6_K; las cuantizaciones recomendadas Q4_K_M (37,0 GB) e IQ4_XS (32,0 GB) requieren al menos 32-40 GB de VRAM para caber completamente en GPU.
+- GPU recomendadas: A100 80 GB o H100 para las cuantizaciones altas; RTX 4090 (24 GB) solo permite las cuantizaciones más bajas (IQ1-IQ2) o descarga parcial a CPU.
+- En GPU de consumo: posible con IQ2_M (25,0 GB) o inferiores en RTX 4090/3090 con offloading parcial; las cuantizaciones Q4 requieren 2×RTX 4090 o una RTX 6000 Ada.
+- Despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; para la parte de visión se necesita el fichero mmproj del repositorio estático.
+- Latencia y throughput: no disponibles; al ser MoE con ~3B activos, se espera un throughput notablemente superior al de un denso de 56B, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| OpenThai2.2-Qwen4-35b-a3b (este) | 56,4 mil millones (aprox. 3 mil millones activos) | no disponible | no disponible | GGUF | Enfocado a tailandes, cuantizaciones imatrix |
-| iapp/OpenThai2.2-Qwen4-35b-a3b | 56,4 mil millones | no disponible | no disponible | safetensors | Modelo base sin cuantizar |
-| Qwen MoE de referencia | variable | variable | variable | safetensors, GGUF | Base arquitectonica probable; datos no confirmados |
+| OpenThai2.2-Qwen4-35b-a3b (i1 GGUF) | 56,4B totales / ~3B activos | no disponible | Apache 2.0 | GGUF | Enfoque tailandés, visión y tool calling |
+| Qwen3-30B-A3B (abliterated, mradermacher) | 30B totales / ~3B activos | no disponible | según modelo base | GGUF | MoE generalista, sin enfoque tailandés específico |
+| Modelos tailandeses densos de 7-13B | 7-13B | variable | variable | safetensors/GGUF | Menor calidad potencial, menor coste de hardware |
 
-La comparativa con alternativas concretas no esta disponible en la informacion proporcionada.
+La comparación con alternativas tailandesas específicas no está disponible en la información proporcionada; los modelos citados son referencias del mismo autor de cuantizaciones, no equivalentes directos.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar el uso comercial sin consultar el repositorio del modelo base.
-- Sin datos de benchmarks: no hay evidencia publicada sobre la calidad del ajuste OpenThai2.2 ni sobre la degradacion introducida por cada cuantizacion.
-- Riesgo de alucinacion: inherente a los modelos generativos; no se documentan mitigaciones especificas.
-- Sesgos: no documentados; el enfasis en tailandes puede reducir el rendimiento en otros idiomas.
-- Idiomas: la cobertura multilingue no esta confirmada; el uso fuera de tailandes e ingles es incierto.
-- Cuantizaciones agresivas (IQ1, IQ2): pueden degradar notablemente la coherencia y el razonamiento; se recomienda validar con tareas reales antes de produccion.
-- Repositorio sin descargas ni validacion comunitaria: no hay evidencia de uso en produccion ni informes de terceros.
-- Fecha de creacion futura en los metadatos (2026): conviene verificar la integridad y procedencia del repositorio.
+- Sesgos conocidos: no documentados en la información disponible; al entrenarse con datos de web, es probable que herede sesgos de esos corpus.
+- Riesgo de alucinación: inherente a los modelos generativos; las cuantizaciones de muy baja precisión (IQ1, IQ2) degradan la calidad y aumentan el riesgo.
+- Limitaciones de idioma: solo tailandés e inglés declarados; el rendimiento en castellano no está garantizado.
+- Longitud de contexto: no disponible; conviene verificarla antes de usarla en producción con documentos largos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base iapp/OpenThai2.2-Qwen4-35b-a3b, que puede imponer condiciones adicionales.
+- Caveat de producción: las cuantizaciones i1 de baja precisión pueden degradar tareas de razonamiento y tool calling; para producción se recomienda Q4_K_M o superior.
+- El repositorio i1 no incluye los ficheros mmproj de visión; deben descargarse del repositorio estático.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/OpenThai2.2-Qwen4-35b-a3b-i1-GGUF
+- Repositorio GGUF i1: https://huggingface.co/mradermacher/OpenThai2.2-Qwen4-35b-a3b-i1-GGUF
+- Repositorio de cuantizaciones estáticas: https://huggingface.co/mradermacher/OpenThai2.2-Qwen4-35b-a3b-GGUF
 - Modelo base: https://huggingface.co/iapp/OpenThai2.2-Qwen4-35b-a3b
+- Página de descargas del autor: https://hf.tst.eu/model#OpenThai2.2-Qwen4-35b-a3b-i1-GGUF
+- FAQ y solicitudes de modelos: https://huggingface.co/mradermacher/model
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Análisis de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

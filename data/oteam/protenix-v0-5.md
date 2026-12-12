@@ -2,63 +2,60 @@
 
 ## Resumen
 
-Protenix-v0.5 es un modelo de prediccion de estructura biomolecular a nivel de atomo completo (all-atom), capaz de predecir la estructura tridimensional de proteinas, acidos nucleicos (ADN y ARN), ligandos de bajo peso molecular y sus complejos. Se trata de una reproduccion no oficial del modelo AlphaFold3, desarrollada originalmente por el equipo de ByteDance (autores Xinshi Chen, Yuxuan Zhang y colaboradores) y publicada como preprint en bioRxiv en enero de 2025. La version aqui descrita (v0.5 base) es la variante fundamental del conjunto de checkpoints, empaquetada por el equipo OFoldX para su libreria `ofoldx`.
+Protenix-v0.5 es un modelo de predicción de estructura biomolecular a nivel de todos los átomos (all-atom), capaz de predecir la conformación tridimensional de proteínas, ácidos nucleicos (ADN y ARN), moléculas pequeñas y sus complejos. Se trata de una reproducción no oficial de AlphaFold3 desarrollada originalmente por el equipo AML AI4Science de ByteDance, y publicada en Hugging Face por el equipo OFoldX bajo la librería `ofoldx`. La versión v0.5 corresponde al checkpoint base inicial, con 368 millones de parámetros y un tronco Pairformer de 48 bloques.
 
-Arquitectonicamente combina embeddings de atomos y tokens con un tronco Pairformer condicionado por MSA (alineamiento multiple de secuencias), un modulo de difusion de coordenadas EDM y cabezas de distograma y confianza. La version base emplea 48 bloques Pairformer, 4 etapas de MSA, dimensiones de representacion single de 384 y pair de 128, con 10 pasos de reciclado, totalizando 368,123 millones de parametros.
+El modelo resuelve el problema de la predicción estructural generalizada: a diferencia de AlphaFold2, que se centraba en proteínas, Protenix incorpora embeddings de átomos y tokens, un tronco Pairformer condicionado por MSA, difusión de coordenadas EDM y cabezas de distograma y confianza, lo que le permite modelar interacciones proteína-ligando y proteína-ácido nucleico. Es relevante porque ofrece una alternativa de código abierto (aunque con licencia AGPL-3.0) a AlphaFold3, cuyo código y pesos no son públicos.
 
-Su relevancia radica en que reproduce el enfoque de AlphaFold3 (prediccion conjunta de proteinas y acidos nucleicos con atomos completos) bajo licencia AGPL-3.0, con disponibilidad de pesos en formato safetensors y una familia de variantes (mini, tiny, constraint, template, v2) que cubren distintos compromisos entre coste computacional y precision. No obstante, es un modelo de investigacion biologica, no un modelo de lenguaje, por lo que su evaluacion debe hacerse en terminos de precision estructural (RMSD, lDDT) y no de benchmarks de NLP.
+La ficha corresponde al checkpoint v0.5 base, no al v1.0 ni al v2, que son versiones posteriores con mejoras como plantillas estructurales alineadas. El modelo requiere la librería `ofoldx` para su ejecución y no es un modelo de lenguaje: no genera texto ni admite instrucciones en lenguaje natural.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pairformer con tronco condicionado por MSA, difusion de coordenadas EDM y cabezas de distograma/confianza |
-| Parametros totales | 368.123 millones (368.123.313) |
+| Arquitectura | Pairformer con embeddings de atomos y tokens, difusion de coordenadas EDM, cabezas de distograma y confianza |
+| Parametros totales | 368.174.515 (368,153 M segun model card) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; limitado por longitud de secuencia/MSA de entrada) |
+| Longitud de contexto | no disponible (no aplica; entrada limitada por numero de atomos y tokens) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo biologico, no linguistico) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | AGPL-3.0 |
 | Formato de pesos | safetensors |
-| Libreria | ofoldx |
-| Tamano del repo | 1.5 GB |
-| Pipeline | other (structure prediction) |
 | Bloques Pairformer | 48 |
 | Etapas MSA | 4 |
-| Dimension single | 384 |
-| Dimension pair | 128 |
-| Pasos de reciclado | 10 |
+| Single size | 384 |
+| Pair size | 128 |
+| Trunk passes | 10 |
+| Tamano del repo | 1,5 GB |
+| Libreria | ofoldx |
+| Pipeline | other |
 
 ## Arquitectura y entrenamiento
 
-Protenix sigue el diseno de AlphaFold3: un tronco Pairformer que procesa representaciones de pares de residuos condicionadas por el alineamiento multiple de secuencias (MSA), combinado con embeddings de atomos y tokens. Sobre el tronco se situa un modulo de difusion de coordenadas de tipo EDM (Elucidating the Design space of diffusion models) que genera las coordenadas atomicas tridimensionales, junto con cabezas auxiliares de distograma y de confianza que estiman la calidad de la prediccion. La version base v0.5 usa 48 bloques Pairformer, 4 etapas de MSA, dimensiones single=384 y pair=128, con 10 pasos de reciclado.
+Protenix-v0.5 emplea una arquitectura basada en Pairformer, heredera del diseño de AlphaFold3. Combina embeddings de átomos y tokens con un tronco Pairformer condicionado por MSA y reciclado, sobre el que se aplica un módulo de difusión de coordenadas EDM para generar las posiciones atómicas. Incluye además cabezas de distograma y de confianza que permiten evaluar la calidad de la predicción. El checkpoint v0.5 base consta de 48 bloques Pairformer, 4 etapas de MSA, tamaño single de 384, tamaño pair de 128 y 10 pasadas de tronco.
 
-El modelo esta entrenado para predecir estructuras de proteinas, ADN, ARN, ligandos pequenos y complejos mixtos. La model card menciona variantes con condicionamiento adicional: template (plantillas estructurales), structure-conditioned (condicionamiento por estructura ruidosa), constraint (restricciones de contactos atomo-atomo, token-token, bolsillos y subestructuras) y variantes mini/tiny con menor profundidad. No se detalla en la informacion proporcionada el volumen exacto de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF/DPO (no aplicable a este tipo de modelo). Las variantes Mini ESM e ISM incorporan un codificador ESM2 congelado (los recuentos de parametros de ~2967 M incluyen ese encoder).
+Los detalles concretos sobre el volumen de tokens de entrenamiento, la composición del dataset y el uso de RLHF o DPO no están disponibles en la información proporcionada. La model card remite a la sección de Training Details del repositorio original, pero no se incluyen cifras en el material disponible. Cabe señalar que las versiones v1.0 y v2 (posteriores a v0.5) incorporan plantillas estructurales alineadas, lo que sugiere que el entrenamiento del v0.5 no las utilizaba o lo hacía de forma limitada. Existen variantes con condicionamiento estructural y con restricciones (constraint), así como variantes Mini y Tiny con arquitecturas más compactas.
 
 ## Capacidades
 
-- Prediccion de estructura 3D all-atom de proteinas monomericas y multimericas.
-- Prediccion de estructura de acido ribonucleico (ARN) y acido desoxirribonucleico (ADN).
-- Prediccion de estructura de ligandos de bajo peso molecular (small molecules).
-- Prediccion de complejos mixtos proteina-ligando, proteina-ARN, proteina-ADN y combinaciones.
-- Estimacion de confianza por residuo y por par de residuos mediante cabezas de confianza y distograma.
-- Condicionamiento por plantillas estructurales (variantes template, v1 y v2).
-- Condicionamiento por restricciones: contactos atomo-atomo, contactos token-token, bolsillos (pockets) y subestructuras (variante constraint).
-- Condicionamiento por estructura ruidosa (variante structure condition / mini tmpl).
-- Integracion con codificador ESM2 en variantes mini ESM/ISM para aprovechar embeddings de lenguaje proteico.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso en el sentido de los LLM; es un predictor estructural especializado.
-- No dispone de capacidades multilingues ni de generacion de texto.
+- Predicción de estructura tridimensional all-atom de proteínas, ADN, ARN, moléculas pequeñas y complejos mixtos.
+- Modelado de interacciones proteína-ligando y proteína-ácido nucleico.
+- Generación de múltiples muestras estructurales por semilla (el resultado contiene estructuras en orden de muestreo).
+- Valores de confianza asociados a cada predicción (cabezas de confianza).
+- Guiado químico opcional durante el muestreo mediante `ProtenixTfgGuidance` (desactivado por defecto).
+- Soporte de restricciones de contacto atómico mediante `ProtenixAtomContact` en las variantes constraint.
+- Condicionamiento por estructura en las variantes structure-conditioned.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-step en el sentido de los modelos de lenguaje.
+- No es multilingüe ni procesa texto: la entrada es una estructura en formato CIF con elementos y cargas formales conocidos.
 
 ## Casos de uso
 
-- Prediccion de estructura de proteinas diana para descubrimiento de farmacos: el modelo genera coordenadas atomicas de la proteina y permite acoplar ligandos en el mismo complejo, util para docking y diseno racional de inhibidores.
-- Modelado de complejos proteina-ligando: al predecir conjuntamente la proteina y el ligando de bajo peso molecular, resulta adecuado para estudiar sitios de union y evaluar poses de union antes de campanas de cribado.
-- Prediccion de estructuras de ARN y complejos proteina-ARN: cubre un hueco donde AlphaFold2 no llega, util en biologia estructural de ribosomas, ribozimas y complejos ribonucleoproteicos.
-- Prediccion de estructuras de ADN y complejos proteina-ADN: permite modelar factores de transcripcion, nucleasas y complejos de reparacion del ADN en contextos donde no hay estructura experimental.
-- Validacion experimental en cristalografia y crio-microscopia electronica: las cabezas de confianza y el distograma sirven para priorizar constructos y comparar con densidades experimentales.
-- Uso en pipelines de biologia computacional de alto rendimiento: la disponibilidad de variantes mini y tiny (134 M y 109 M de parametros) permite desplegar predicciones masivas con menor coste computacional que la version base.
-- Modelado con restricciones experimentales: la variante constraint admite contactos, bolsillos y subestructuras, util para refinar modelos con datos de entrecruzamiento, mutagénesis o SAXS.
-- Investigacion en diseno de proteinas: condicionamiento por plantillas y estructura permite generar y evaluar candidatos estructurales en workflows de protein design.
+- Predicción de estructura de proteínas individuales: se introduce una secuencia o estructura parcial en formato CIF y el pipeline `ofoldx.pipeline("fold", model="oteam/protenix")` devuelve conformaciones con valores de confianza, útil para anotación funcional previa a experimentación.
+- Modelado de complejos proteína-ligando: el modelo incorpora moléculas pequeñas y permite estudiar modos de unión, adecuado para cribado virtual estructural y diseño de fármacos en fases tempranas.
+- Predicción de estructuras de ácidos nucleicos y complejos proteína-ADN/ARN: permite abordar dianas que AlphaFold2 no cubría, como ribosomas o complejos de transcripción.
+- Guiado químico en el muestreo: mediante `ProtenixTfgGuidance` se puede dirigir la generación hacia conformaciones compatibles con restricciones químicas conocidas, útil en refinamiento estructural.
+- Uso con restricciones de contacto atómico: las variantes constraint aceptan registros `ProtenixAtomContact`, lo que permite integrar datos experimentales (por ejemplo, entrecruzamientos) en la predicción.
+- Docencia e investigación metodológica: al ser código abierto y reproducible, sirve para estudiar y extender el paradigma AlphaFold3 en entornos académicos.
+- Integración en pipelines bioinformáticos: la API de `ofoldx` permite incorporar la predicción como un paso más en flujos automatizados de análisis estructural.
 
 ## Benchmarks y rendimiento
 
@@ -66,44 +63,47 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repo pesa 1.5 GB en safetensors, lo que da una cota inferior orientativa de memoria para los pesos en precision original, pero el consumo real depende del tamano del complejo de entrada, la profundidad del MSA y los pasos de difusion.
-- GPU recomendadas: no disponible. Por el tamano de pesos (~368 M de parametros) y la naturaleza del modelo (difusion con 10 pasos de reciclado sobre representaciones pair), se espera que requiera GPU con memoria suficiente para el complejo de entrada; no se especifican modelos concretos (A100, H100, RTX 4090) en la documentacion.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; las variantes mini (134 M) y tiny (109 M) son candidatas naturales a GPUs de consumo, pero no se aportan cifras.
-- Opciones de despliegue: libreria `ofoldx` (instalable via `pip install ofoldx`), con pipeline `ofoldx.pipeline("fold", model="oteam/protenix-v0.5")`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 368 millones de parámetros en safetensors (aproximadamente 1,5 GB de pesos en fp32), la memoria necesaria para los pesos es moderada, pero el coste real depende del número de tokens y átomos de la entrada y del reciclado del tronco.
+- GPU recomendadas: no disponible. Por el tamaño del modelo, es plausible que quepa en GPUs de consumo, pero no se confirma en la información.
+- ¿Cabe en consumer GPU?: no confirmado; el tamaño de pesos lo permite en principio, pero la memoria de activaciones para entradas grandes puede ser el factor limitante.
+- Opciones de despliegue: librería `ofoldx` (instalable con `pip install ofoldx`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / cobertura | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Protenix-v0.5 (este) | 368.123 M | Proteinas, ADN, ARN, ligandos y complejos; 48 bloques Pairformer, 10 reciclados | AGPL-3.0 | Pesos safetensors en HF, libreria ofoldx |
-| AlphaFold3 (referencia) | no disponible | Proteinas, acidos nucleicos, ligandos y complejos | no disponible (no liberado publicamente como pesos) | No disponible como pesos abiertos |
-| Protenix-v2 | 464.535 M | Igual cobertura, pair=256, condicionado por plantillas | AGPL-3.0 | Pesos via ofoldx (conversion local) |
-| Protenix mini v0.5 | 134.102 M | Cobertura equivalente con 16 bloques, 4 reciclados | AGPL-3.0 | Pesos safetensors en HF |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Protenix-v0.5 (este) | 368 M | no aplica | AGPL-3.0 | Hugging Face (oteam) | Reproduccion no oficial de AlphaFold3, checkpoint base |
+| Protenix v1.0 | 368,579 M | no aplica | AGPL-3.0 | Hugging Face (oteam) | Version posterior, admite plantillas estructurales |
+| Protenix-v2 | 464,564 M | no aplica | AGPL-3.0 | Hugging Face (oteam) | Pair size 256, admite plantillas |
+| AlphaFold3 (original) | no disponible | no aplica | no disponible (no abierto) | Solo servidor de DeepMind | Referencia de la que deriva Protenix; pesos no publicos |
 
-La comparacion con AlphaFold3 es la referencia natural del paper; Protenix se presenta como reproduccion del mismo enfoque. No se dispone de cifras de rendimiento comparativo en la informacion proporcionada.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento predictivo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una implementacion NO OFICIAL de Protenix; la model card la redacta el equipo OFoldX, no los autores originales, por lo que puede haber divergencias respecto al repositorio oficial de ByteDance.
-- Modelo de investigacion biologica: no es un LLM y no debe evaluarse con benchmarks de NLP; sus metricas relevantes son estructurales (RMSD, lDDT, TM-score), no disponibles aqui.
-- Riesgo de alucinacion estructural: como todo predictor de estructura, puede producir conformaciones plausibles pero incorrectas; las cabezas de confianza deben usarse como filtro, no como garantia.
-- Sesgos de datos: no se documenta la composicion del dataset de entrenamiento ni posibles sesgos hacia ciertos tipos de proteinas, organismos o familias estructurales.
-- Limitaciones de contexto: la longitud de secuencia, el numero de cadenas y el tamano del complejo estan acotados por recursos de memoria y por el diseno del pipeline; no se especifican maximos.
-- Licencia AGPL-3.0: impone obligaciones de copyleft fuerte; el uso comercial en productos derivados requiere revision legal cuidadosa, especialmente si se distribuye como servicio en red.
-- Sin datos de benchmarks publicados en la informacion disponible: no es posible verificar la precision frente a AlphaFold3 o frente a otros predictores.
-- Idiomas: no aplica; el modelo no procesa lenguaje natural.
-- Advertencia de produccion: al ser una reproduccion no oficial y sin metricas publicadas, se recomienda validar exhaustivamente contra estructuras experimentales antes de integrarlo en pipelines criticos.
+- Es una implementación no oficial: el equipo de ByteDance no escribió esta model card ni avala necesariamente este checkpoint.
+- Licencia AGPL-3.0: impone obligaciones de copyleft fuerte; el uso comercial en servicios en red puede requerir liberar el código derivado. Revisar antes de producción.
+- Los átomos de entrada deben tener elementos y cargas formales conocidos; entradas mal formadas pueden producir resultados inválidos.
+- No es un modelo de lenguaje: no procesa texto, no admite instrucciones en lenguaje natural ni tool calling.
+- Riesgo de predicciones estructurales incorrectas en regiones desordenadas, complejos grandes o ligandos poco representados en el entrenamiento; los valores de confianza deben interpretarse con cautela.
+- No se dispone de información sobre sesgos del dataset de entrenamiento ni sobre su composición.
+- Las variantes Mini, Tiny, Mini ESM e ISM requieren un repositorio local de OFoldX convertido desde el checkpoint original; las variantes ESM e ISM requieren además el checkpoint ESM2.
+- La fecha de creación indicada (2026-12-11) y el escaso número de descargas (10) sugieren un modelo reciente y poco validado por la comunidad en el momento de la consulta.
+- No se han publicado benchmarks en la información disponible, por lo que no es posible verificar su precisión frente a AlphaFold3 u otras alternativas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/oteam/protenix-v0.5
 - Variante base: https://huggingface.co/oteam/protenix-base
-- Variante v1.0 por defecto: https://huggingface.co/oteam/protenix
+- Variante v1.0: https://huggingface.co/oteam/protenix
 - Variante v1.0 con corte de datos posterior: https://huggingface.co/oteam/protenix-20250630
-- Variante con restricciones: https://huggingface.co/oteam/protenix-constraint
-- Variante mini con condicionamiento por estructura: https://huggingface.co/oteam/protenix-mini-tmpl
+- Variante constraint: https://huggingface.co/oteam/protenix-constraint
+- Variante mini con plantillas: https://huggingface.co/oteam/protenix-mini-tmpl
 - Codigo del modelo en OFoldX: https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/protenix
-- Libreria ofoldx: https://ofoldx.valtech.ai/
-- Paper (bioRxiv): https://doi.org/10.1101/2025.01.08.631967
-- Repositorio oficial de Protenix (ByteDance): https://github.com/bytedance/Protenix
+- Libreria OFoldX: https://ofoldx.valtech.ai/
+- Repositorio original de Protenix: https://github.com/bytedance/Protenix
+- Paper Protenix (AlphaFold3 reproduction): https://doi.org/10.1101/2025.01.08.631967
+- Paper Protenix-Mini: https://arxiv.org/abs/2507.11839
+- Paper Protenix-v1: https://doi.org/10.64898/2026.02.05.703733
+- Paper Protenix-v2: https://doi.org/10.64898/2026.04.10.717613

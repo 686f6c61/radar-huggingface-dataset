@@ -2,99 +2,89 @@
 
 ## Resumen
 
-VNCCS_v3.0 es un paquete de pesos publicado en Hugging Face por el usuario olev que no contiene un modelo de lenguaje, sino un conjunto de checkpoints de difusion, LoRAs y modelos de upscaling utilizados por VNCCS (Visual Novel Character Creation Suite), un proyecto de nodos personalizados para ComfyUI mantenido en el repositorio GitHub AHEKOT/ComfyUI_VNCCS. El objetivo del paquete es proporcionar, en una sola descarga de 28,9 GB, todos los artefactos que los flujos de trabajo de VNCCS necesitan para generar sprites de personajes de novela visual coherentes a traves de distintos atuendos, poses y expresiones.
+VNCCS_v3.0 no es un modelo de lenguaje, sino un paquete de modelos auxiliares (checkpoints, LoRAs, upscalers y metadatos) publicado por el usuario olev para el proyecto VNCCS (Visual Novel Character Creation Suite), un conjunto de nodos personalizados para ComfyUI orientado a la creación de sprites de personajes de novela visual con consistencia entre ropa, poses y emociones. El repositorio actúa como bundle de dependencias que el nodo principal descarga y coloca en el árbol `models/` de ComfyUI.
 
-El contenido declarado incluye checkpoints de la familia Illustrious/SDXL para la generacion de personajes, LoRAs auxiliares para flujos basados en Qwen Image Edit 2511, LoRAs de aceleracion (Turbo/Lightning) para SDXL y Qwen Image Edit, LoRAs auxiliares de edad y estilo, modelos de upscaling orientados a anime y metadatos JSON consumidos por las herramientas de gestion de modelos de VNCCS. El autor no publica arquitectura propia ni pesos entrenados desde cero: el repositorio actua como espejo de dependencias con una estructura de rutas pensada para copiarse directamente sobre el directorio models/ de ComfyUI.
+El contenido incluye checkpoints basados en Illustrious/SDXL para generación de personajes, LoRAs auxiliares para flujos de Qwen Image Edit 2511, LoRAs Turbo/Lightning para acelerar la inferencia, LoRAs de edad/estilo, modelos de upscaling de anime y ficheros JSON de gestión de modelos. No se trata, por tanto, de un modelo entrenado de forma independiente por el autor, sino de una recopilación curada de pesos de terceros empaquetados para un caso de uso concreto.
 
-La relevancia del paquete es practica: elimina la necesidad de localizar manualmente cada checkpoint, LoRA y upscaler que exigen los workflows de VNCCS, y lo hace bajo licencia declarada apache-2.0. No obstante, no hay informacion publica sobre parametros, contexto, idiomas ni resultados de evaluacion, y el repositorio registra 0 descargas y 0 likes en el momento de la consulta.
+La relevancia actual radica en que estandariza el despliegue de un pipeline completo de personajes consistentes sobre ComfyUI, reduciendo la fricción de instalar manualmente checkpoints, LoRAs y upscalers. La licencia declarada es Apache 2.0, aunque conviene verificar las licencias individuales de cada peso incluido, ya que los checkpoints SDXL/Illustrious y los LoRAs de terceros pueden tener términos propios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo unico: bundle de modelos de difusion (checkpoints Illustrious/SDXL, LoRAs para Qwen Image Edit 2511 y para SDXL, upscalers de anime) |
-| Parametros totales | No disponible (el autor no declara recuento por archivo) |
+| Arquitectura | No disponible (bundle heterogéneo: checkpoints SDXL/Illustrious, LoRAs para Qwen Image Edit 2511, upscalers) |
+| Parametros totales | No disponible (varía por componente; el repo ocupa 29,7 GB) |
 | Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de generacion de imagen; el limite practico lo impone el text encoder del checkpoint) |
-| Tipos de cuantizacion | No disponible (el autor no especifica fp16, fp8 ni GGUF) |
-| Idiomas soportados | No disponible (no se declara; los prompts dependen del text encoder incluido en cada checkpoint) |
-| Licencia | apache-2.0 (declarada en el repositorio) |
-| Formato de pesos | No disponible en la model card (el repositorio ocupa 28,9 GB y se distribuye para el arbol models/ de ComfyUI) |
-| Tamano del repositorio | 28,9 GB |
-| Pipeline declarado en Hugging Face | No disponible |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion / actualizacion | 2026-10-22 / 2026-10-22 (segun metadatos de Hugging Face) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible explícitamente; los checkpoints SDXL suelen distribuirse en fp16 y los LoRAs en fp16/bf16 |
+| Idiomas soportados | No disponible (los prompts dependen del codificador de texto del checkpoint base) |
+| Licencia | Apache 2.0 (declarada en el repo; verificar licencias de cada peso de terceros) |
+| Formato de pesos | No disponible explícitamente; habitualmente safetensors en checkpoints y LoRAs de ComfyUI |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta ningun proceso de entrenamiento propio. Los artefactos que contiene son derivados de terceros: por un lado, checkpoints de la familia Illustrious/SDXL, que son modelos de difusion latente con UNet y text encoder CLIP, especializados en ilustracion y estetica anime; por otro, LoRAs de bajo rango que se aplican sobre flujos de Qwen Image Edit 2511 y sobre SDXL, incluyendo adaptadores de aceleracion (Turbo/Lightning) que reducen el numero de pasos de muestreo. Se incluyen ademas modelos de upscaling orientados a anime usados en la fase de refinado de sprites y LoRAs auxiliares de edad y estilo.
+El repositorio no documenta arquitectura ni proceso de entrenamiento propio, porque no contiene un modelo entrenado de forma original. Agrupa pesos de distintos orígenes: checkpoints de la familia Illustrious/SDXL (modelos de difusión latente para generación de imágenes), LoRAs auxiliares diseñados para flujos de Qwen Image Edit 2511, LoRAs de aceleración (Turbo/Lightning) para reducir pasos de muestreo en SDXL y Qwen Image Edit, LoRAs de edad/estilo y modelos de upscaling especializados en anime.
 
-La innovacion tecnica del paquete no esta en los pesos, sino en el empaquetado y la integracion: la estructura de rutas (models/checkpoints/Illustrious/, models/loras/qwen/VNCCS/, models/loras/DMD2/, models/loras/IL/, models/upscale_models/) y los metadatos JSON estan disenados para que el nodo VNCCS Control Center descargue y localice automaticamente cada dependencia. El flujo que habilita va mas alla de la generacion de una imagen aislada: creacion de personaje base, clonacion de personaje, conjuntos de ropa, conjuntos de emociones, flujos de pose, generacion de sprites y, opcionalmente, creacion de datasets para entrenar LoRAs de personaje. No se publican datos sobre volumen de tokens, composicion de dataset, RLHF ni DPO, porque no aplica a este tipo de artefacto.
+La innovación técnica no reside en el entrenamiento, sino en el empaquetado y la integración: los archivos están organizados para encajar en rutas concretas de ComfyUI (`models/checkpoints/Illustrious/`, `models/loras/qwen/VNCCS/`, `models/loras/DMD2/`, `models/loras/IL/`, `models/upscale_models/`, etc.), y el VNCCS Control Center del nodo principal se encarga de descargarlos. No se dispone de datos sobre número de tokens, composición del dataset ni uso de RLHF/DPO, ya que no aplica a este tipo de artefactos.
 
 ## Capacidades
 
-- Generacion de sprites de personajes de novela visual con consistencia entre atuendos, poses y expresiones, apoyandose en los checkpoints Illustrious/SDXL incluidos.
-- Creacion de un personaje base a partir del cual derivar variantes (clonacion de personaje y conjuntos de ropa).
-- Generacion de conjuntos de emociones y flujos de pose sobre un mismo personaje.
-- Refinado y escalado de sprites mediante los modelos de upscaling de anime del paquete.
-- Inferencia acelerada gracias a los LoRAs Turbo/Lightning para SDXL y para Qwen Image Edit.
-- Edicion de imagen guiada por instrucciones a traves de los LoRAs auxiliares de Qwen Image Edit 2511.
-- Creacion opcional de datasets para entrenamiento de LoRA de personaje.
-- Gestion de modelos mediante metadatos JSON consumidos por las herramientas de VNCCS.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: no es un modelo de lenguaje.
-- No dispone de modo thinking, vision por comprension, audio ni capacidad multilingue declarada.
+- Generación de sprites de personajes de novela visual con consistencia entre conjuntos de ropa, emociones y poses.
+- Clonación de personajes a partir de una referencia para mantener identidad visual.
+- Creación de conjuntos de ropa y de emociones sobre un personaje base.
+- Flujos de pose y generación de sprites finales listos para producción.
+- Creación opcional de datasets para entrenamiento de LoRAs de personaje.
+- Refinado de sprites mediante modelos de upscaling de anime.
+- Aceleración de inferencia mediante LoRAs Turbo/Lightning en SDXL y Qwen Image Edit.
+- Integración con ComfyUI a través de nodos personalizados y gestión automática de modelos.
+- No soporta tool calling, agentes ni razonamiento multi-step: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Produccion de sprites para novela visual: el flujo de VNCCS genera el personaje base y deriva variantes de ropa y emocion manteniendo la identidad visual, lo que reduce el trabajo manual de consistencia entre cientos de assets.
-- Estudios independientes de novela visual con presupuesto limitado: el paquete concentra checkpoints, LoRAs y upscalers en una sola descarga de 28,9 GB, evitando la busqueda y validacion individual de cada dependencia.
-- Iteracion rapida de direccion de arte: los LoRAs Turbo/Lightning permiten reducir pasos de muestreo y explorar variaciones de diseno en menos tiempo antes de fijar el diseno final.
-- Refinado de assets para produccion: la cadena de upscaling de anime incluida se aplica tras la generacion del sprite para obtener resoluciones aptas para publicacion.
-- Entrenamiento de LoRA de personaje propio: el flujo opcional de creacion de dataset permite construir el conjunto de imagenes necesario para entrenar un adaptador especifico del personaje.
-- Edicion puntual de ilustraciones existentes: los LoRAs para Qwen Image Edit 2511 permiten modificar un sprite ya generado (por ejemplo, cambio de vestuario) sin regenerarlo desde cero.
-- Prototipado de pipelines de generacion de personajes dentro de ComfyUI: los nodos y las rutas documentadas sirven como base reproducible para experimentar con combinaciones de checkpoint, LoRA y upscaler.
+- Producción de sprites para novelas visuales: el pipeline genera un personaje base y deriva conjuntos de ropa, emociones y poses manteniendo la identidad, lo que reduce el trabajo manual de un artista por cada variante.
+- Prototipado rápido de reparto de personajes: un estudio indie puede generar decenas de personajes consistentes en pocas horas usando los checkpoints Illustrious/SDXL incluidos.
+- Creación de datasets para LoRA de personaje: VNCCS permite generar un conjunto de imágenes etiquetadas que luego se usa para entrenar un LoRA específico del personaje, cerrando el ciclo de consistencia.
+- Refinado y escalado de sprites: los modelos de upscaling de anime incluidos permiten llevar los sprites a resolución final de producción sin perder estilo.
+- Iteración de diseño de vestuario: los conjuntos de ropa permiten al director de arte explorar variantes sobre el mismo personaje sin regenerar desde cero.
+- Integración en pipelines de ComfyUI existentes: al colocarse en el árbol `models/` estándar, los flujos se pueden encadenar con otros nodos de ComfyUI (ControlNet, postproceso, etc.).
+- Aceleración de iteración en estudio: los LoRAs Turbo/Lightning reducen el número de pasos de muestreo, lo que baja el coste por iteración en fases de exploración.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no incluye metricas objetivas (FID, CLIP score, consistencia de personaje, evaluacion humana) ni comparaciones cuantitativas con otros paquetes. Tampoco se documentan latencia ni throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Espacio en disco: 28,9 GB para el bundle completo, mas el espacio adicional de la instalacion de ComfyUI y de los modelos que ya tenga el usuario.
-- VRAM: no disponible en la model card. Como estimacion orientativa basada en la clase de modelos empaquetados (no publicada por el autor), los checkpoints SDXL/Illustrious en fp16 a 1024x1024 suelen requerir del orden de 8-12 GB de VRAM, mientras que los flujos basados en Qwen Image Edit son considerablemente mas exigentes y en la practica requieren GPUs de 24 GB o superiores, o bien cuantizacion y offloading.
-- GPU recomendadas: no disponible. Por clase de modelo, una RTX 3090 o RTX 4090 (24 GB) es un objetivo razonable para los flujos SDXL/Illustrious; los flujos de Qwen Image Edit se beneficiarian de A100/H100 o de GPUs de 24 GB con cuantizacion.
-- Cabe en GPU de consumo: si para los flujos SDXL/Illustrious en GPUs de 24 GB (y probablemente en 12-16 GB con offloading); no confirmado para los flujos de Qwen Image Edit.
-- Opciones de despliegue: ComfyUI con el nodo personalizado AHEKOT/ComfyUI_VNCCS y su VNCCS Control Center, que descarga y coloca los modelos en el arbol models/. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion de imagen en este formato.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma oficial; depende del checkpoint y del flujo. Los checkpoints SDXL/Illustrious suelen requerir entre 6 y 10 GB en fp16 para inferencia básica en ComfyUI, y los flujos con Qwen Image Edit pueden necesitar más.
+- GPU recomendadas: no especificadas por el autor. Por el tipo de cargas (SDXL, Qwen Image Edit, upscaling) son razonables GPUs consumer de gama alta (RTX 3090, RTX 4090) y GPUs de datacenter (A100, H100) para lotes grandes.
+- Cabe en GPU consumer: previsiblemente sí para los flujos SDXL; los flujos con Qwen Image Edit pueden requerir cuantización o GPUs con más VRAM. No confirmado por el autor.
+- Opciones de despliegue: ComfyUI con el nodo AHEKOT/ComfyUI_VNCCS; el VNCCS Control Center descarga los modelos. No se documentan vLLM, llama.cpp, Ollama ni TGI porque no aplican a este tipo de artefactos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo / paquete | Tipo | Parametros | Contexto | Licencia | Disponibilidad | Enfoque |
-|---|---|---|---|---|---|---|
-| olev/VNCCS_v3.0 | Bundle de checkpoints, LoRAs y upscalers para ComfyUI | No disponible | No aplica | apache-2.0 (declarada) | Hugging Face, 0 descargas | Flujo completo de sprites de novela visual |
-| Illustrious-XL (checkpoint suelto) | Modelo de difusion SDXL | No disponible en esta ficha | No aplica | Segun el checkpoint original | Ampliamente distribuido en la comunidad | Ilustracion/anime; requiere montar a mano LoRAs y upscalers |
-| Qwen Image Edit 2511 (modelo base) | Modelo de difusion para edicion de imagen | No disponible en esta ficha | No aplica | Segun el modelo base original | Publico | Edicion de imagen por instrucciones; VNCCS aporta LoRAs auxiliares |
-| SDXL base | Modelo de difusion | No disponible en esta ficha | No aplica | Segun el modelo base original | Publico | Generacion de imagen generalista, menor especializacion en anime |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| VNCCS_v3.0 (olev) | Bundle de checkpoints/LoRAs para ComfyUI | No disponible (29,7 GB en total) | No aplica | Apache 2.0 (declarada) | Hugging Face + GitHub |
+| Checkpoint SDXL/Illustrious suelto | Modelo de difusión | ~2,6 B (SDXL base, orientativo) | No aplica | Varía por checkpoint | Hugging Face / Civitai |
+| Qwen Image Edit 2511 + LoRAs VNCCS | Modelo de edición de imagen | No disponible | No aplica | Varía | Hugging Face / ComfyUI |
 
-No se dispone de datos de rendimiento comparativo entre estas opciones en la informacion proporcionada.
+No se dispone de comparativas de rendimiento publicadas entre VNCCS y alternativas; la comparación se limita a naturaleza y disponibilidad del artefacto.
 
 ## Limitaciones y advertencias
 
-- El repositorio no es un modelo entrenado por el autor, sino un bundle de dependencias de terceros. La licencia apache-2.0 declarada en el repositorio no garantiza por si sola que los pesos empaquetados (checkpoints Illustrious/SDXL, componentes de Qwen Image Edit) puedan redistribuirse o usarse comercialmente bajo esos terminos; conviene verificar la licencia de cada componente original antes de un uso en produccion.
-- No se declaran idiomas soportados ni se documenta el comportamiento de los text encoders con prompts en castellano; el rendimiento multilingue es desconocido.
-- No hay resultados de benchmarks ni evaluaciones de calidad o consistencia de personaje, por lo que no es posible comparar objetivamente el resultado con otras alternativas.
-- El repositorio registra 0 descargas y 0 likes, sin senales de validacion por parte de la comunidad.
-- Los metadatos de Hugging Face indican fechas de creacion y actualizacion en 2026-10-22, anomalas respecto a la fecha habitual de publicacion; conviene tratarlas con cautela.
-- No se especifican formatos de pesos ni cuantizaciones, lo que dificulta planificar requisitos de VRAM y almacenamiento con precision.
-- Los modelos de difusion de este tipo presentan riesgo conocido de artefactos en manos, anatomia y texto dentro de la imagen, ademas de sesgos esteticos heredados del dataset de entrenamiento original (predominio de ciertos estilos anime y de representaciones poco diversas).
-- La consistencia de personaje entre imagenes no esta garantizada por el modelo en si: depende de la combinacion de LoRAs, semillas y flujos de trabajo, y puede degradarse en poses o expresiones alejadas de las vistas durante la creacion del personaje.
-- Dependencia fuerte de ComfyUI y del nodo VNCCS: no hay via de despliegue alternativa documentada, lo que limita la integracion en pipelines de servidor propios.
-- No apto para tareas de texto, razonamiento, codigo, agentes o tool calling; cualquier expectativa en ese sentido es un error de categorizacion del artefacto.
+- No es un modelo de lenguaje: no admite prompts conversacionales, tool calling ni razonamiento; cualquier evaluación tipo MMLU o HumanEval no aplica.
+- La licencia Apache 2.0 se declara a nivel de repositorio, pero los pesos de terceros incluidos (checkpoints SDXL/Illustrious, LoRAs, upscalers) pueden tener licencias distintas; es necesario verificarlas antes de uso comercial.
+- El autor no documenta arquitectura, parámetros, cuantizaciones ni requisitos de hardware, lo que dificulta la planificación de producción.
+- Dependencia fuerte de ComfyUI y del nodo AHEKOT/ComfyUI_VNCCS: el bundle no es utilizable de forma autónoma.
+- Riesgo de inconsistencia en personajes si se mezclan checkpoints o LoRAs no previstos por el flujo original.
+- Los resultados dependen del codificador de texto del checkpoint base; el soporte multilingüe de los prompts no está documentado.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, por lo que no hay validación comunitaria amplia.
+- Los enlaces de búsqueda web encontrados (OLEV iluminación, Olevs relojes) no están relacionados con el modelo y se descartan.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/olev/VNCCS_v3.0
-- Repositorio GitHub del proyecto VNCCS: https://github.com/AHEKOT/ComfyUI_VNCCS
+- Hugging Face: https://huggingface.co/olev/VNCCS_v3.0
+- GitHub del proyecto: https://github.com/AHEKOT/ComfyUI_VNCCS
 - Discord del proyecto: https://discord.com/invite/9Dacp4wvQw
-- Apoyo al autor (Buy Me a Coffee): https://www.buymeacoffee.com/MIUProject
-- Papers, blogs tecnicos y demos: no disponible en la informacion proporcionada.
+- Apoyo al autor: https://www.buymeacoffee.com/MIUProject

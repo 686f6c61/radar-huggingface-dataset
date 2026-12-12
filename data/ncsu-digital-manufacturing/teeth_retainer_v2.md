@@ -2,101 +2,103 @@
 
 ## Resumen
 
-Teeth Retainer v2 no es un modelo de IA en el sentido habitual: es un activo de simulación 3D publicado en Hugging Face bajo el pipeline `robotics`. Concretamente, el repositorio contiene una escena OpenUSD para NVIDIA Isaac Sim que representa una célula de trabajo con cinta transportadora, mesa óptica Thorlabs, soporte y sensor estéreo Stereolabs ZED X, junto con una malla de escaneo de una férula dental (retainer) en formato STL y sus equivalentes USD. Lo desarrolla el grupo ncsu-digital-manufacturing de la North Carolina State University.
+Teeth Retainer v2 no es un modelo de inteligencia artificial, sino un activo de simulación 3D publicado en Hugging Face por el grupo ncsu-digital-manufacturing (Universidad Estatal de Carolina del Norte). Se trata de una escena OpenUSD para NVIDIA Isaac Sim que reproduce una célula de trabajo con cinta transportadora, mesa óptica Thorlabs, soporte y sensor estéreo Stereolabs ZED X, junto con una malla de escaneo de una férula dental (retainer). El repositorio incluye únicamente geometría y configuración de simulación: no contiene pesos neuronales, políticas entrenadas, código de entrenamiento ni resultados de evaluación.
 
-El activo está pensado para explorar flujos de manipulación y fabricación de férulas dentales en simulación. La geometría de la férula se incluye como asset USD local generado a partir del STL adjunto (1.385.355 triángulos, 702.614 vértices únicos), con dimensiones locales aproximadas de 64,1 × 16,2 × 53,0 mm tras aplicar un factor de escala de 0,001. La escena usa sistema de coordenadas Z-up con una unidad de escena equivalente a un metro.
+El propósito declarado es explorar flujos de manipulación robótica y fabricación de férulas dentales dentro de Isaac Sim. La geometría de la férula se distribuye como activo USD local generado a partir de un escaneo STL incluido, con 1.385.355 triángulos y 702.614 vértices únicos, escalada a unas dimensiones locales de aproximadamente 64,1 × 16,2 × 53,0 mm. La escena referencia activos externos alojados en la colección de Isaac 5.0 de NVIDIA.
 
-Es relevante ahora porque ejemplifica el uso de Hugging Face como repositorio de activos de simulación robótica y gemelos digitales, no solo de pesos de redes neuronales. Aun así, conviene subrayar que el repositorio no contiene ninguna política entrenada, pesos, código de entrenamiento ni resultados de evaluación: es exclusivamente geometría y escena.
+Es relevante para investigadores en robótica y gemelos digitales (digital twins) de fabricación que necesiten un entorno reproducible para probar percepción, planificación de agarre o publicación de cámaras vía ROS 2. Conviene subrayar que el nombre del archivo incluye `ur5`, pero la capa raíz inspeccionada no define ni referencia ningún robot UR5/UR5e, por lo que no debe asumirse que exista un manipulador o un controlador funcional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (activo de simulación OpenUSD, no es un modelo neuronal) |
+| Arquitectura | No aplica (activo de simulación OpenUSD; no es una red neuronal) |
 | Parametros totales | No disponible (no contiene pesos) |
 | Parametros activos | No aplica |
 | Longitud de contexto | No aplica |
 | Tipos de cuantizacion | No aplica |
-| Idiomas soportados | en (metadatos de la model card) |
-| Licencia | No especificada en el repositorio inspeccionado |
-| Formato de pesos | No aplica; formatos de asset: USDC (binario), USDA (texto), STL |
-| Tipo de activo | Escena OpenUSD con malla STL adjunta |
+| Idiomas soportados | en (metadatos del repositorio) |
+| Licencia | No disponible (no especificada en el repositorio inspeccionado) |
+| Formato de pesos | No aplica; formatos de activo: USDC (binario), USDA (texto), STL |
+| Tipo de activo | Escena OpenUSD con escaneo STL adjunto |
 | Escena principal | `ur5_teeth_v2.usd` (USDC) y `ur5_teeth_v2.usda` (texto), ~55 KB cada una |
 | Malla de la férula | `retainer_scan.usdc` (17,9 MB), `retainer_scan.usda` (67,4 MB), `retainer_scan.stl` (69,3 MB) |
-| Complejidad de malla | 1.385.355 triángulos; 702.614 vértices únicos |
-| Dimensiones de la férula | ~64,1 × 16,2 × 53,0 mm (no medidas de forma independiente) |
-| Sistema de coordenadas | Z-up; 1 unidad de escena = 1 metro |
-| Timeline | Inicio 0; fin 1.000.000; 60 time codes por segundo |
+| Geometría de la férula | 1.385.355 triángulos; 702.614 vértices únicos; ~64,1 × 16,2 × 53,0 mm |
+| Sistema de coordenadas | Z arriba; una unidad de escena = un metro |
+| Línea de tiempo | Inicio 0; fin 1.000.000; 60 time codes por segundo |
 | Física | Escena PhysX; 240 pasos de física por segundo; detección continua de colisiones; dinámicas GPU desactivadas |
-| Software de referencia | Isaac Sim Full 6.0.1 (según captura incluida); URLs externas apuntan a la colección de assets de Isaac 5.0; compatibilidad no verificada |
-| Tamano del repo | 0,5 GB |
+| Entorno | Cinta transportadora, mesa Thorlabs, soporte y referencias al sensor Stereolabs ZED X |
+| Integración de cámara | Nodos OmniGraph de Isaac Sim para creación de render products y publicación de cámara ROS 2 |
+| Evidencia de software | Captura incluida con Isaac Sim Full 6.0.1; URLs externas apuntan a activos de Isaac 5.0; compatibilidad no verificada |
+| Tamaño del repositorio | 1,7 GB |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura de red neuronal ni proceso de entrenamiento. El contenido es una escena OpenUSD compuesta por capas: la capa raíz define el entorno (cinta transportadora `ConveyorBelt_A06.usd`, mesa `ThorlabsTable/table_instanceable.usd`, soporte `stand.usd` y sensor `ZED_X.usdc`, todos referenciados desde `https://omniverse-content-staging.s3-us-west-2.amazonaws.com/Assets/Isaac/5.0/Isaac/`) y una referencia relativa a la malla local de la férula (`./meshes/retainer_scan/retainer_scan.usdc`). La férula tiene prim por defecto `/teeth_retainer` y malla `/teeth_retainer/base_link/retainer_scan`.
+No existe arquitectura de red neuronal ni proceso de entrenamiento. El repositorio es un conjunto de activos de simulación: una escena OpenUSD en formato binario USDC con equivalente en texto USDA, y una malla de férula dental derivada de un escaneo STL. Las coordenadas del escaneo se multiplicaron por 0,001 para coincidir con la escala de malla del URDF suministrado, lo que produce las dimensiones locales indicadas. El material amarillo de la férula se almacena en los activos USD de la férula, no en el STL, que contiene solo geometría.
 
-La geometría de la férula se generó a partir del STL incluido, escalando las coordenadas del escaneo por 0,001 para coincidir con la escala de malla del URDF suministrado. Los ficheros USDA se verificaron para equivalencia completa de capas con sus homólogos binarios en el momento de generación. La escena incluye nodos OmniGraph de Isaac Sim para creación de render products y publicación de cámara ROS 2 en `/World/stand/ZED_X_01/ActionGraph`, con frame ID `turtle` y varios parámetros sin valor explícito en la capa raíz.
-
-Un detalle importante: pese al nombre `ur5` y a que algunos render products guardados apuntan a `/World/ur5e/...`, la capa raíz inspeccionada no define ni referencia ningún robot UR5/UR5e. No debe asumirse que haya robot ni controlador de manipulación funcional incluido.
+La escena incorpora ajustes de física PhysX a 240 pasos por segundo con detección continua de colisiones y dinámicas GPU desactivadas, y nodos OmniGraph para la creación de render products y la publicación de cámara ROS 2. Los activos externos referenciados (cinta transportadora `ConveyorBelt_A06.usd`, mesa `table_instanceable.usd`, soporte `stand.usd` y sensor `ZED_X.usdc`) se resuelven contra la colección de Isaac 5.0 de NVIDIA. Los archivos USDA se verificaron como equivalentes de capa completa a sus contrapartes binarias en el momento de su generación, pero la escena USDA sigue requiriendo el USDC de la férula por la referencia relativa `./meshes/retainer_scan/retainer_scan.usdc`.
 
 ## Capacidades
 
-- Representación de una célula de trabajo de fabricación en Isaac Sim: cinta transportadora, mesa óptica, soporte y sensor estéreo ZED X.
-- Carga de la geometría de una férula dental con material amarillo incluido en los assets USD.
-- Integración de cámara mediante nodos OmniGraph para creación de render products.
-- Publicación de cámara ROS 2 a través del bridge de Isaac Sim (grafo en `/World/stand/ZED_X_01/ActionGraph`).
-- Configuración de física PhysX con detección continua de colisiones a 240 pasos por segundo.
-- Edición e inspección en formato texto (USDA) de la escena y de la malla de la férula.
-- No incluye: políticas entrenadas, pesos, código de entrenamiento, resultados de evaluación, robot definido ni controlador de manipulación.
+- Representación de una célula de trabajo de fabricación en Isaac Sim con cinta transportadora, mesa, soporte y sensor estéreo.
+- Carga de una malla de férula dental de alta densidad (1,38 M de triángulos) con material propio.
+- Simulación física con PhysX a 240 Hz y detección continua de colisiones.
+- Publicación de cámara mediante nodos OmniGraph y puente ROS 2 (grafo en `/World/stand/ZED_X_01/ActionGraph`).
+- Creación de render products para captura de imágenes sintéticas.
+- Base para experimentos de percepción, agarre y planificación sobre geometría dental real escaneada.
+- No incluye: políticas entrenadas, pesos, código de entrenamiento, tool calling, razonamiento, generación de texto ni capacidades de lenguaje.
 
 ## Casos de uso
 
-- Prototipado de flujos de fabricación de férulas dentales: la escena permite situar la férula sobre la cinta o la mesa y experimentar con disposiciones de sensores y geometría antes de construir una célula real.
-- Desarrollo de pipelines de visión con ROS 2: el grafo de cámara del sensor ZED X permite probar publicación de imágenes y render products en un entorno simulado antes de trasladar el código al hardware.
-- Generación de datos sintéticos para percepción: la malla de alta densidad (1,38 M de triángulos) y el material de la férula permiten renderizar vistas sintéticas para entrenar o validar detectores de objetos pequeños.
-- Validación de configuraciones de física: los ajustes PhysX incluidos (240 Hz, CCD activo, dinámicas GPU desactivadas) sirven como punto de partida para probar interacciones de contacto con la férula.
-- Benchmarking de resolución de assets externos: la escena referencia assets remotos de NVIDIA y permite evaluar estrategias de cacheo o sustitución por copias locales en entornos sin acceso a Internet.
-- Docencia y demostración de gemelos digitales: el repositorio ilustra cómo empaquetar una escena OpenUSD con su malla fuente y sus equivalentes en texto para inspección didáctica.
-- Integración en pipelines de CI de activos 3D: los ficheros USDA legibles permiten validar diferencias y equivalencia de capas de forma automatizada.
+- Generación de datos sintéticos para visión: renderizar la férula sobre la cinta con la cámara ZED X para producir imágenes etiquetadas de entrenamiento de detectores de piezas dentales.
+- Investigación en agarre robótico: usar la malla de alta densidad para estudiar puntos de agarre y estabilidad de presas sobre geometría irregular y pequeña.
+- Validación de gemelos digitales de fabricación: reproducir una célula de producción de férulas y comparar el comportamiento simulado con el de la línea real.
+- Pruebas de integración ROS 2: verificar la publicación de topics de cámara y la configuración del puente antes de desplegar en hardware.
+- Docencia en simulación robótica: emplear la escena como ejercicio guiado de configuración de física, materiales y sensores en Isaac Sim.
+- Análisis geométrico y metrológico: cargar el STL o el USDA para inspeccionar la malla del escaneo y estudiar tolerancias dimensionales.
+- Prototipado de percepción estéreo: aprovechar la referencia al sensor ZED X para probar algoritmos de profundidad en un entorno controlado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye evaluaciones de política, métricas de manipulación ni comparativas de rendimiento.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye evaluación de políticas, métricas de éxito de manipulación ni comparativas de rendimiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica (no hay modelo neuronal); el coste es el de renderizar la escena en Isaac Sim.
-- GPU recomendadas: no especificadas por el autor; Isaac Sim requiere GPU NVIDIA con soporte RTX. La escena tiene las dinámicas GPU de PhysX desactivadas, lo que reduce la dependencia de simulación física en GPU.
-- Cabe en GPU de consumo: no confirmado por el autor; la malla de 1,38 M de triángulos y el material son ligeros para GPUs RTX modernas, pero no hay datos oficiales.
-- Opciones de despliegue: NVIDIA Isaac Sim (versión de referencia 6.0.1 según captura; assets externos de Isaac 5.0; compatibilidad no verificada). No aplican vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
-- Almacenamiento: repositorio de 0,5 GB; conviene Git LFS para los assets gestionados por LFS.
+- No aplica VRAM para inferencia de modelo; los requisitos vienen de Isaac Sim.
+- GPU NVIDIA con soporte RTX recomendada para Isaac Sim (A100, H100, RTX 4090, RTX 3090, entre otras); no se especifican requisitos mínimos en el repositorio.
+- La escena desactiva dinámicas GPU en PhysX, por lo que la simulación física se ejecuta en CPU.
+- El repositorio ocupa 1,7 GB; se recomienda espacio en disco adicional para la caché de activos externos de NVIDIA.
+- Despliegue mediante Isaac Sim (versión de referencia en la captura: Full 6.0.1) y el puente ROS 2 de Isaac Sim.
+- Latencia y throughput no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada activos comparables de la misma categoría (escenas Isaac Sim con malla dental) ni modelos de IA con los que establecer una comparación significativa.
+| Activo | Tipo | Contenido | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Teeth Retainer v2 (ncsu-digital-manufacturing) | Escena OpenUSD + malla STL | Célula de trabajo y férula dental | No disponible | Hugging Face |
+| Activos de Isaac Sim de NVIDIA (ConveyorBelt_A06, ThorlabsTable, ZED_X) | Activos USD de props y sensores | Componentes de entorno | Sujeta a términos de NVIDIA | Colección de activos de Isaac 5.0 |
+| Modelos robóticos URDF/UR5e de Universal Robots | Descripciones cinemáticas | Robot manipulador | Sujeta a términos del fabricante | Repositorios públicos |
+
+No se dispone de otros activos comparables de férulas dentales para simulación en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No contiene políticas entrenadas, pesos, código de entrenamiento ni resultados de evaluación; no es un modelo de IA.
-- La licencia no está especificada en el repositorio inspeccionado: no hay autorización explícita para uso comercial ni para redistribución.
-- El nombre incluye `ur5` y algunos render products apuntan a `/World/ur5e/...`, pero la capa raíz no define ni referencia ningún robot UR5/UR5e. No asumir robot ni controlador de manipulación.
-- Varios render products guardados apuntan a una jerarquía `/World/ur5e/ZED_X/...` inexistente; otros apuntan al sensor bajo `/World/stand/ZED_X_01/...`. Hay que seleccionar prims de cámara válidos.
-- El frame ID de cámara configurado es `turtle`, y varios inputs del grafo no tienen valores explícitos en la capa raíz.
-- La escena referencia assets remotos de NVIDIA en S3; sin acceso a esas URLs hay que sustituirlos por copias locales.
-- Los ficheros USDA de la escena mantienen la referencia relativa al USDC de la férula: abrir el USDA sigue requiriendo el USDC. Para usar el USDA de la férula hay que cambiar la referencia en `/teeth_retainer`.
-- Binarios y textos son copias separadas; tras editar uno hay que reexportar el otro para mantener consistencia.
-- El STL contiene solo geometría; el material amarillo está en los assets USD.
+- No es un modelo de IA: no genera texto, no razona y no contiene pesos ni políticas.
+- El nombre incluye `ur5`, pero la capa raíz no define ni referencia ningún robot UR5/UR5e; no debe asumirse manipulador ni controlador funcional.
+- Varios render products guardados apuntan a una jerarquía `/World/ur5e/ZED_X/...` inexistente; otros apuntan al sensor en `/World/stand/ZED_X_01/...`. Hay que seleccionar prims de cámara válidos.
+- El frame ID de la cámara está definido como `turtle` y varias entradas del grafo carecen de valor explícito en la capa raíz.
+- La compatibilidad con Isaac Sim no ha sido verificada; la captura muestra la versión 6.0.1 mientras que los activos externos son de Isaac 5.0.
 - Las dimensiones físicas de la férula no se han medido de forma independiente.
-- La compatibilidad de software no está verificada (captura en Isaac Sim 6.0.1 frente a assets de Isaac 5.0).
-- Antes de simular hay que revisar errores de resolución de assets y de grafos, y configurar geometría de colisión y propiedades físicas.
+- La licencia no está especificada, lo que impide confirmar el uso comercial.
+- Los archivos USDA y USDC son copias separadas; editar uno exige reexportar el otro para mantener la coherencia.
+- Es necesario revisar errores de resolución de activos y de grafos, y configurar la geometría de colisión antes de iniciar la simulación.
+- Idioma de la documentación: inglés.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ncsu-digital-manufacturing/teeth_retainer_v2
-- Assets externos referenciados (prefijo Isaac 5.0): https://omniverse-content-staging.s3-us-west-2.amazonaws.com/Assets/Isaac/5.0/Isaac/
+- Activos externos de Isaac 5.0 (prefijo referenciado): https://omniverse-content-staging.s3-us-west-2.amazonaws.com/Assets/Isaac/5.0/Isaac/
 - Cinta transportadora: https://omniverse-content-staging.s3-us-west-2.amazonaws.com/Assets/Isaac/5.0/Isaac/Props/Conveyors/ConveyorBelt_A06.usd
 - Mesa Thorlabs: https://omniverse-content-staging.s3-us-west-2.amazonaws.com/Assets/Isaac/5.0/Isaac/Props/Mounts/ThorlabsTable/table_instanceable.usd
 - Soporte: https://omniverse-content-staging.s3-us-west-2.amazonaws.com/Assets/Isaac/5.0/Isaac/Props/Mounts/Stand/stand.usd
 - Sensor Stereolabs ZED X: https://omniverse-content-staging.s3-us-west-2.amazonaws.com/Assets/Isaac/5.0/Isaac/Sensors/Stereolabs/ZED_X/ZED_X.usdc
-- No se han encontrado en la información proporcionada papers, blogs, repositorios adicionales ni demos.

@@ -42,16 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ssdlite320_mobilenet_v3_large — Torchvision main documentation",
-      "url": "https://docs.pytorch.org/vision/main/models/generated/torchvision.models.detection.ssdlite320_mobilenet_v3_large.html",
-      "snippet": "The model builder above accepts the following values as the weights parameter. SSDLite320_MobileNet_V3_Large_Weights.DEFAULT is equivalent to SSDLite320_MobileNet_V3_Large_Weights.COCO_V1."
-    },
-    {
-      "title": "mlboydaisuke/SSDLite320-MobileNetV3-ExecuTorch · Hugging Face",
-      "url": "https://huggingface.co/mlboydaisuke/SSDLite320-MobileNetV3-ExecuTorch",
-      "snippet": "mlboydaisuke / SSDLite320-MobileNetV3-ExecuTorch like 0 Object Detection ExecuTorch xnnpack pte on-device License:bsd-3-clause Model card FilesFiles and versions xet Community Copy to bucket new ssdlite320_mobilenetv3 — ExecuTorch XNNPACK Verification (Mac arm64, executorch 1.4.0, torch 2.13.0) Conversion"
-    }
-  ]
+  "sources": []
 }

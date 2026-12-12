@@ -2,102 +2,103 @@
 
 ## Resumen
 
-Cosmos3-Edge-Omni-mlx-bf16 es una conversión a MLX del generador de vídeo Cosmos3-Edge de NVIDIA, publicada por NetProjects (Internet Projects Ltd) para su ejecución en Apple Silicon. El modelo original forma parte de la familia Cosmos 3 de NVIDIA, que incluye las variantes Cosmos3-Super (64B), Cosmos3-Nano (16B) y Cosmos3-Edge (4B), junto con variantes específicas de tarea como Text2Image e Image2Video. Esta conversión concreta mantiene los pesos bf16 originales de NVIDIA sin modificar (con el embedder de timesteps en fp32), buscando la máxima fidelidad respecto a la pipeline de referencia.
+Cosmos3-Edge-Omni-mlx-bf16 es una conversión a MLX del generador de vídeo de NVIDIA Cosmos3-Edge, publicada por NetProjects (Internet Projects Ltd), que no tiene relación con NVIDIA. El modelo transforma un prompt de texto, opcionalmente acompañado de un primer fotograma, en un vídeo o en una imagen única. Es, por tanto, un modelo de generación de vídeo texto-a-vídeo e imagen-a-vídeo, no un modelo de lenguaje: la model card lo describe como un generador con un transformer de 28 capas y un flujo de texto interno heredado del "reasoner" de Cosmos3.
 
-El modelo resuelve la generación de vídeo a partir de texto (text-to-video), de una imagen inicial (image-to-video) y de imagen única (text-to-image), todo con una única arquitectura transformer Omni de 28 capas. La relevancia de esta build radica en que permite ejecutar el generador en hardware Apple Silicon mediante MLX, algo que las pipelines basadas en CUDA de NVIDIA no permiten de forma nativa, con un tamaño de repositorio de 7,6 GB.
+La relevancia de esta ficha está en que es una de las pocas formas prácticas de ejecutar Cosmos3-Edge en Apple Silicon: el repositorio usa la librería mlx, conserva los pesos bf16 originales de NVIDIA (con el embedder de timesteps en fp32) y ocupa 7,6 GB. Frente a la versión de 8 bits del mismo autor (5,0 GB), esta build bf16 ofrece mayor fidelidad numérica respecto al pipeline de referencia en diffusers: 0,9975 de similitud de coseno latente tanto en i2v como en t2v, y PSNR de vídeo de 30,7 dB (i2v) y 27,1 dB (t2v).
 
-La conversión conserva la licencia OpenMDW-1.1 del modelo original y no está afiliada a NVIDIA. El autor reporta métricas de paridad frente a la pipeline de diffusers 0.42.1 en fp32, con un coseno latente de 0,9975 y un PSNR de vídeo de 30,7 dB (image-to-video) y 27,1 dB (text-to-video) en la configuración de prueba.
+No se dispone de información sobre el número de parámetros, la longitud de contexto en tokens de texto ni los idiomas soportados; la model card se centra en el pipeline de generación y en la paridad numérica con diffusers 0.42.1. La licencia es OpenMDW-1.1, la misma que el modelo base de NVIDIA.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer Cosmos3 Omni de 28 capas (hidden 2048, 16 cabezas query / 8 key-value, M-RoPE 3D intercalado) con VAE de vídeo Wan 2.2 |
-| Parametros totales | no disponible (variante Edge de la familia Cosmos3, referida como 4B en la documentación de NVIDIA) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer Cosmos3 Omni de 28 capas (hidden 2048, 16 cabezas de query / 8 de key-value, M-RoPE 3D intercalado) con VAE de vídeo Wan 2.2 |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16 (pesos bf16, embedder de timesteps en fp32); existe una build alternativa de 8 bits |
-| Idiomas soportados | no disponibles (modelo de generación de vídeo, no de texto) |
-| Licencia | OpenMDW-1.1 |
-| Formato de pesos | safetensors en layout MLX (repo de 7,6 GB) |
+| Tipos de cuantización | bf16 (pesos), fp32 en el embedder de timesteps; existe build de 8 bits del mismo autor |
+| Idiomas soportados | no disponible |
+| Licencia | OpenMDW-1.1 (openmdw.ai/license/1-1/) |
+| Formato de pesos | safetensors en layout MLX; repo de 7,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea un transformer Cosmos3 Omni de 28 capas con dimensión oculta 2048, 16 cabezas de query y 8 de key-value, y M-RoPE 3D intercalado. Cada capa contiene un stream de texto (con los pesos del reasoner) y un stream de generación con su propia atención y MLP; los tokens de vídeo atienden a todos los tokens de texto y entre sí, y las claves y valores de texto se calculan una sola vez por prompt y se reutilizan en cada paso de muestreo. El VAE es el Wan 2.2 (16× espacial, 4× temporal, 48 canales latentes), en bf16, que decodifica un frame latente cada vez. El sampler es UniPC (predicción de flow, orden 2) con el schedule nativo de NVIDIA y classifier-free guidance. En image-to-video, el primer frame se codifica con el VAE y se mantiene fijo como primer frame latente.
+La arquitectura es un transformer de difusión para generación de vídeo. Cada una de las 28 capas contiene un flujo de texto (con los pesos del reasoner) y un flujo de generación con su propia atención y MLP; los tokens de vídeo atienden a todos los tokens de texto y entre sí. Las claves y valores del texto se calculan una sola vez por prompt y se reutilizan en cada paso de muestreo, lo que reduce el coste del condicionamiento textual. El VAE es el Wan 2.2 incluido en el repositorio de NVIDIA (16× espacial, 4× temporal, 48 canales latentes), en bf16, y decodifica un fotograma latente cada vez. El muestreador es UniPC (predicción de flujo, orden 2) con el schedule nativo de NVIDIA y classifier-free guidance.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada. La model card de la conversión indica que los pesos son los propios de NVIDIA en el layout de MLX, con el `lm_head` del reasoner excluido, y que la build se valida contra la pipeline de referencia de diffusers mediante tests con modelos aleatorios pequeños (coincidencia de ~1e-5 en text-to-video, image-to-video y text-to-image).
+Esta build no entrena nada: es una conversión de pesos. Conserva los pesos bf16 de NVIDIA en el layout de ficheros de MLX y omite el `lm_head` del reasoner. En imagen-a-vídeo, el primer fotograma se codifica con el VAE y se mantiene fijo como primer fotograma latente. La model card no aporta datos sobre el corpus de entrenamiento, el número de tokens ni si hubo RLHF o DPO; esa información correspondería al modelo base de NVIDIA y no se incluye aquí.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto (text-to-video) con control de frames, resolución, pasos, guidance, shift, seed y fps.
-- Generación de vídeo a partir de una imagen inicial (image-to-video), manteniendo el primer frame fijo como latente.
-- Generación de imagen única (text-to-image) escribiendo la salida como PNG cuando se solicita un solo frame.
-- Soporte de prompts en JSON (formato de NVIDIA, como `example_i2v_prompt.json`) o en texto plano, con prompts negativos.
-- Control de la resolución con múltiplos de 16 y del número de frames con la regla 4n+1.
-- Ejecución en Apple Silicon mediante MLX, con límites de memoria configurables (`COSMOS_CACHE_LIMIT_GB`, `COSMOS_MEMORY_LIMIT_GB`).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-step, visión general, audio ni modo thinking en la información disponible.
+- Generación de vídeo a partir de texto (text-to-video), con recuentos de fotogramas de la forma 4n+1 y resoluciones múltiplo de 16.
+- Generación de vídeo a partir de una imagen inicial (image-to-video): el primer fotograma se codifica con el VAE y se mantiene fijo.
+- Generación de imagen única (text-to-image) solicitando un solo fotograma, que se escribe como PNG.
+- Control de muestreo mediante `--steps`, `--guidance`, `--shift`, `--seed` y `--fps`.
+- Aceptación de prompts en JSON (formato de NVIDIA, como `example_i2v_prompt.json`) o en texto plano, con prompt negativo opcional.
+- Uso desde línea de comandos y desde Python mediante `Cosmos3EdgeGenerator.from_pretrained` y `save_video`.
+- Ejecución en Apple Silicon con MLX, con límites de memoria configurables (`COSMOS_CACHE_LIMIT_GB`, `COSMOS_MEMORY_LIMIT_GB`).
+- No se documentan tool calling, capacidades de agente, visión de entrada más allá del primer fotograma ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Generación de vídeo publicitario a partir de un prompt: el modelo produce clips de 121 frames a 24 fps y 832×480 con 20 pasos, adecuado para prototipos creativos en un MacBook Pro M5 Max.
-- Animación de imágenes fijas: dado un primer frame (por ejemplo, una fotografía de producto), el modelo genera una secuencia coherente que arranca desde esa imagen, útil para demos de marketing.
-- Creación de storyboards y previsualizaciones: la generación text-to-image con un solo frame permite iterar sobre composiciones antes de pasar a vídeo.
-- Prototipado en local sin GPU NVIDIA: la build MLX permite ejecutar el generador en Apple Silicon, lo que facilita el trabajo de equipos con hardware de Apple.
-- Investigación en generación de vídeo: la paridad medida frente a diffusers (coseno latente 0,9975) permite usar la build como referencia reproducible en estudios de drift de baja precisión.
-- Generación de contenido para redes sociales: clips cortos de 61 frames con prompts negativos para controlar la calidad, ejecutables en un portátil con memoria unificada.
-- Evaluación comparativa de cuantizaciones: la existencia de builds bf16 y de 8 bits con métricas de PSNR publicadas permite medir el impacto de la precisión en la calidad final.
+- Prototipado de vídeo generativo en un Mac: un desarrollador puede generar clips de 121 fotogramas a 832×480 y 24 fps sin GPU NVIDIA, usando la build de 8 bits (113 s de extremo a extremo, pico de 18,8 GB) o la bf16 para máxima fidelidad.
+- Animación de un fotograma existente: a partir de una imagen fija (por ejemplo, un render o una fotografía), el modelo produce una secuencia coherente con ese primer fotograma, útil para previsualizar animaciones o transiciones.
+- Generación de storyboards y previsualizaciones: con prompts en JSON y control de semilla, se pueden producir variantes reproducibles de una misma escena para revisión creativa.
+- Creación de material para vídeo corto: clips de 61 fotogramas en texto-a-vídeo sirven como B-roll o fondos animados en flujos de edición.
+- Investigación en difusión de vídeo: la paridad numérica con diffusers (coseno latente 0,9975) permite usar esta build para comparar implementaciones y estudiar la deriva de precisión en bf16 frente a fp32.
+- Validación de pipelines en CI: los tests incluidos (`tests/test_gen_*.py`) comparan modelos pequeños aleatorios contra diffusers, lo que permite verificar la conversión sin pesos reales.
+- Generación de imágenes fijas: con `--frames 1` se obtiene una imagen PNG a partir de texto, útil para pruebas rápidas del condicionamiento textual.
 
 ## Benchmarks y rendimiento
 
-La model card reporta métricas de paridad frente a la pipeline `Cosmos3OmniPipeline` de NVIDIA en diffusers 0.42.1 (fp32), medidas el 7 de noviembre de 2026 en un MacBook Pro M5 Max (128 GB), con la imagen y prompts de ejemplo de NVIDIA, 448×256, 17 frames, 20 pasos, guidance 6 y flow shift 12:
+La model card no publica benchmarks de calidad tipo MMLU o HumanEval, sino métricas de paridad numérica frente al pipeline de referencia de NVIDIA en diffusers 0.42.1 (fp32), medidas en un MacBook Pro M5 Max de 128 GB el 7 de noviembre de 2026, con imagen y prompts de ejemplo de NVIDIA, 448×256, 17 fotogramas, 20 pasos, guidance 6 y flow shift 12.
 
-| Build | Tamano | Coseno latente (i2v / t2v) | PSNR de video (i2v / t2v) |
+| Build | Tamaño | Coseno latente i2v / t2v | PSNR de vídeo i2v / t2v |
 |---|---|---|---|
-| 8 bits | 5,0 GB | 0,9960 / 0,9959 | 29,8 / 26,0 dB |
-| bf16 | 7,6 GB | 0,9975 / 0,9975 | 30,7 / 27,1 dB |
+| Omni-MLX-8bit | 5,0 GB | 0,9960 / 0,9959 | 29,8 / 26,0 dB |
+| Omni-MLX-bf16 (esta) | 7,6 GB | 0,9975 / 0,9975 | 30,7 / 27,1 dB |
 | fp32 (referencia) | — | 0,9998 / 0,9995 | 41,9 / 35,2 dB |
 
-Además, con la build de 8 bits, el ejemplo completo de image-to-video de NVIDIA (832×480, 121 frames, 24 fps, 20 pasos) tarda 113 s de extremo a extremo con un pico de 18,8 GB. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, lo cual es esperable al tratarse de un modelo generativo de vídeo.
+En modelos pequeños con pesos aleatorios, la conversión coincide con diffusers en torno a 1e-5 para texto-a-vídeo, imagen-a-vídeo y texto-a-imagen. Con la build de 8 bits, el ejemplo completo de imagen-a-vídeo de NVIDIA (832×480, 121 fotogramas, 24 fps, 20 pasos) tarda 113 s con un pico de 18,8 GB. No se han publicado resultados de benchmarks de calidad en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: la build bf16 ocupa 7,6 GB en disco; el pico medido con la build de 8 bits en el ejemplo completo es de 18,8 GB. Para bf16 se debe esperar un pico superior, no especificado en la información disponible.
-- GPU recomendadas: Apple Silicon; las métricas se midieron en un MacBook Pro M5 Max con 128 GB de memoria unificada.
-- Compatibilidad con GPU consumer: el modelo está pensado para Apple Silicon vía MLX, no para GPU NVIDIA consumer en esta build; no se documenta soporte CUDA en esta conversión.
-- Opciones de despliegue: MLX con el repositorio `internet-projects/cosmos3-edge-mlx` (CLI y API de Python); la referencia original se ejecuta con diffusers 0.42.1.
-- Latencia y throughput: 113 s de extremo a extremo para 832×480, 121 frames, 24 fps y 20 pasos con la build de 8 bits en M5 Max; no se reporta throughput para la build bf16.
-- Límites de memoria configurables: `COSMOS_CACHE_LIMIT_GB` (por defecto 2) y `COSMOS_MEMORY_LIMIT_GB` (por defecto 32).
+- VRAM/memoria unificada: la build bf16 ocupa 7,6 GB en disco; el pico medido con la build de 8 bits en el ejemplo completo es de 18,8 GB, por lo que la bf16 requerirá más memoria unificada.
+- Hardware objetivo: Apple Silicon con MLX; las mediciones se hicieron en un MacBook Pro M5 Max de 128 GB.
+- GPU NVIDIA: no aplica a esta build, que usa MLX; para GPUs NVIDIA habría que usar el modelo base o el pipeline de diffusers.
+- Límites de memoria: `COSMOS_MEMORY_LIMIT_GB` (por defecto 32) y `COSMOS_CACHE_LIMIT_GB` (por defecto 2, con vaciado de caché en cada paso).
+- Despliegue: línea de comandos `python -m cosmos3_edge_mlx.gen.cli`, API de Python `Cosmos3EdgeGenerator`, y descarga con `hf download`. No se documentan vLLM, llama.cpp, Ollama ni TGI para esta build.
+- Latencia: 113 s de extremo a extremo para 832×480, 121 fotogramas, 24 fps y 20 pasos con la build de 8 bits; no se da cifra para la bf16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Tipo | Tamaño | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cosmos3-Edge-Omni-mlx-bf16 | no disponible (familia Edge referida como 4B) | no disponible | OpenMDW-1.1 | Hugging Face, MLX | Conversión bf16 para Apple Silicon |
-| Cosmos3-Edge-Omni-mlx-8bit | no disponible | no disponible | OpenMDW-1.1 | Hugging Face, MLX | Build de 8 bits, 5,0 GB, menor PSNR |
-| Cosmos3-Edge (NVIDIA) | no disponible (familia Edge referida como 4B) | no disponible | OpenMDW-1.1 | Hugging Face, diffusers | Modelo base original |
-| Cosmos3-Nano | 16B | no disponible | no disponible | NVIDIA | Variante superior de la familia |
-| Cosmos3-Super | 64B | no disponible | no disponible | NVIDIA | Variante tope de la familia |
+| Cosmos3-Edge-Omni-mlx-bf16 (esta) | Generación de vídeo/imagen, MLX | 7,6 GB | no disponible | OpenMDW-1.1 | Hugging Face, Apple Silicon |
+| netprojects/Cosmos3-Edge-Omni-MLX-8bit | Generación de vídeo/imagen, MLX | 5,0 GB | no disponible | OpenMDW-1.1 | Hugging Face, Apple Silicon |
+| nvidia/Cosmos3-Edge | Generación de vídeo/imagen, diffusers | no disponible | no disponible | OpenMDW-1.1 | Hugging Face, GPUs NVIDIA |
+| netprojects/Cosmos3-Edge-MLX-8bit / 6bit (reasoner) | Respuestas de texto sobre imagen y vídeo | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con modelos de otras familias en la información proporcionada.
+La comparación relevante es entre builds del mismo modelo: la bf16 prioriza fidelidad (coseno 0,9975, PSNR 30,7/27,1 dB) y la 8 bits prioriza memoria (5,0 GB, coseno 0,9960, PSNR 29,8/26,0 dB). No se dispone de datos para comparar con otros generadores de vídeo de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La model card de NVIDIA pide a los usuarios añadir sus propias salvaguardas de seguridad para su caso de uso; esta conversión no incluye filtros adicionales.
-- El drift de baja precisión se acumula a lo largo de los 20 pasos de muestreo: el PSNR baja de 41,9 dB (fp32) a 30,7 dB (bf16) en image-to-video y de 35,2 a 27,1 dB en text-to-video.
-- La build bf16 no ha sido validada con pesos reales en los tests de paridad; estos usan modelos aleatorios pequeños.
-- No se documentan sesgos conocidos específicos en la información disponible, aunque NVIDIA incluye documentos `BIAS.md`, `EXPLAINABILITY.md`, `PRIVACY.md` y `SAFETY.md` en el repositorio original.
-- Riesgo de alucinación visual y de artefactos en la generación de vídeo, especialmente con prompts ambiguos o configuraciones de baja precisión.
-- Restricciones de licencia: OpenMDW-1.1; se debe consultar el texto completo antes de uso comercial.
-- El modelo no está afiliado a NVIDIA y es una conversión de terceros; la fidelidad depende de la revisión `344d602` del modelo base.
-- No se dispone de información sobre idiomas soportados ni sobre el comportamiento multilingüe de los prompts.
+- No es un modelo de lenguaje: no responde preguntas ni ejecuta tool calling; para consultas de texto sobre imagen y vídeo el autor remite a las builds del reasoner.
+- Deriva de precisión: la bf16 acumula error a lo largo de 20 pasos de muestreo (PSNR 30,7/27,1 dB frente a 41,9/35,2 dB en fp32), lo que puede producir diferencias visibles respecto al pipeline de NVIDIA.
+- Restricciones de forma: los fotogramas deben ser 4n+1 y las dimensiones múltiplos de 16; los prompts JSON deben seguir el formato de NVIDIA.
+- Licencia OpenMDW-1.1: es una licencia "other"; hay que revisar sus términos antes de uso comercial, y se mantiene la licencia del modelo base de NVIDIA.
+- Seguridad: la model card de NVIDIA pide a los usuarios añadir sus propias salvaguardas para su caso de uso; esta conversión no incorpora filtros.
+- Sesgos y alucinación visual: no se documentan sesgos concretos ni tasas de alucinación; al ser un generador, puede producir contenido incoherente con el prompt o no fiel a la imagen inicial.
+- Idiomas: no se especifican idiomas soportados para los prompts.
+- Afiliación: NetProjects no está afiliado a NVIDIA; los documentos de sesgo, explicabilidad y privacidad de NVIDIA no se incluyen en este repositorio.
+- Memoria: el pico de 18,8 GB medido con la build de 8 bits implica que equipos con menos memoria unificada pueden no completar el ejemplo completo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/netprojects/Cosmos3-Edge-Omni-mlx-bf16
-- Build de 8 bits: https://huggingface.co/netprojects/Cosmos3-Edge-Omni-mlx-8bit
+- Modelo en Hugging Face: https://huggingface.co/netprojects/Cosmos3-Edge-Omni-mlx-bf16
 - Modelo base: https://huggingface.co/nvidia/Cosmos3-Edge
-- Repositorio del port: https://github.com/internet-projects/cosmos3-edge-mlx
+- Build de 8 bits: https://huggingface.co/netprojects/Cosmos3-Edge-Omni-MLX-8bit
+- Build de 6 bits: https://huggingface.co/netprojects/Cosmos3-Edge-MLX-6bit
+- Build de 8 bits del reasoner: https://huggingface.co/netprojects/Cosmos3-Edge-MLX-8bit
+- Repositorio de código: https://github.com/internet-projects/cosmos3-edge-mlx
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
-- Referencia de modelos Cosmos: https://docs.nvidia.com/cosmos/latest/cosmos3/model_reference.html
-- TensorRT Edge-LLM (Cosmos3-Edge): https://nvidia.github.io/TensorRT-Edge-LLM/developer_guide/models/cosmos3.html
 - NetProjects: https://netprojects.com

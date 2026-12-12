@@ -2,75 +2,76 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo entrenado, sino un conjunto de evidencias para un informe de error (*bug report*) sobre el backend GPU de LiteRT-LM 0.19.0. El autor, `mlboydaisuke`, documenta un fallo reproducible en un Pixel 11 Pro (GPU PowerVR con OpenCL) al ejecutar el decodificador de texto de MiniCPM-V-4 con pesos cuantizados a int8: cuando el prompt se prellena mediante `prefill_64` o `prefill_256`, el modelo responde de forma desalineada respecto al prompt. Con `prefill_16` o con una compilación int4 del mismo decodificador, la salida es correcta.
+Este repositorio no contiene un modelo entrenado, sino un conjunto de evidencias para un informe de error sobre LiteRT-LM. El autor, mlboydaisuke, publica aqui los adjuntos de un bug report en el que documenta un fallo del backend GPU de LiteRT-LM 0.19.0 al ejecutar el decodificador de texto de MiniCPM-V-4 sobre un Google Pixel 11 Pro con GPU PowerVR y OpenCL.
 
-El valor técnico del artefacto es doble. Por un lado, aísla un problema de delegación en el backend GPU de LiteRT-LM que afecta a la ruta de prefill con longitudes concretas, un dato relevante para quien despliegue modelos multimodales en dispositivos Android con aceleración OpenCL. Por otro, sirve como plantilla de reproducibilidad: incluye las doce peticiones exactas, tablas con las respuestas de cada variante y el entorno de ejecución detallado.
+El problema descrito es concreto: cuando el prompt se precarga mediante `prefill_64` o `prefill_256`, el backend GPU responde fuera del prompt (off-prompt), mientras que con `prefill_16` y con una compilacion int4 del mismo decodificador las respuestas son correctas. Los archivos del modelo en si (4,6 GB y 3,0 GB) no se alojan en el repositorio y se ofrecen bajo peticion.
 
-No se publican pesos, arquitectura completa, número de parámetros ni resultados de benchmarks del modelo MiniCPM-V-4 en sí. Todo lo que sigue se limita a lo descrito en la model card y en los ficheros adjuntos citados.
+Por tanto, la relevancia de este repositorio es como material de depuracion para desarrolladores que trabajen con LiteRT-LM, OpenCL y modelos multimodales cuantizados en dispositivos Android, no como un modelo desplegable. La licencia declarada es Apache 2.0, aunque el contenido son tablas Markdown y un JSON de prompts.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio documenta el decodificador de texto de MiniCPM-V-4, sin detallar su arquitectura) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | no disponible (el repositorio contiene evidencias de un bug, no pesos de un modelo) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | int8 (variante con fallo) e int4 (variante correcta) |
+| Tipos de cuantizacion | int8 e int4 mencionados en la evidencia (builds del decodificador de texto de MiniCPM-V-4) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (los ficheros de modelo, de 4,6 GB y 3,0 GB, no están en el repositorio) |
+| Formato de pesos | no disponible (los pesos no estan en el repositorio; se mencionan tamanos de 4,6 GB y 3,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-No hay información sobre arquitectura ni sobre el proceso de entrenamiento del modelo subyacente. El repositorio se centra en el *runtime* de inferencia: LiteRT-LM 0.19.0 ejecutándose sobre el backend GPU de un Pixel 11 Pro con GPU PowerVR y OpenCL. El objeto de estudio es la ruta de prefill del decodificador de texto de MiniCPM-V-4 en dos variantes de cuantización (int8 e int4) y tres longitudes de prefill (`prefill_16`, `prefill_64`, `prefill_256`).
+No aplica: el repositorio no incluye un modelo entrenado ni documenta un proceso de entrenamiento. El contenido son dos artefactos de evidencia: `c_attachment_tables.md`, con tres tablas (los 12 prompts de solo texto y la respuesta de cada brazo de prueba, los archivos y el entorno, y las lineas de delegacion), y `x12_prompts.json`, con los 12 prompts.
 
-La innovación técnica del artefacto es metodológica: un diseño factorial que cruza cuantización y longitud de prefill para aislar la condición que dispara la desalineación. Según la model card, el fallo aparece con pesos int8 y prefill de 64 o 256, mientras que int8 con prefill de 16 e int4 en cualquier condición probada producen respuestas correctas, lo que apunta a una interacción entre la delegación GPU y el tamaño del bloque de prefill más que a un problema general de cuantización.
+Los 12 prompts consisten en un pasaje sobre un salon cortado a seis longitudes, combinado con una de dos preguntas. El escenario tecnico es la inferencia del decodificador de texto de MiniCPM-V-4 mediante LiteRT-LM 0.19.0 sobre GPU PowerVR con OpenCL en un Pixel 11 Pro, comparando las rutas de precarga `prefill_16`, `prefill_64` y `prefill_256`, y ademas un build int4 frente a uno int8.
 
 ## Capacidades
 
-- Reproducción de un fallo de inferencia: doce prompts de solo texto con los que verificar la desalineación de respuestas en distintas configuraciones de prefill y cuantización.
-- Documentación de entorno: tabla con ficheros y entorno de ejecución, más líneas de delegación del backend GPU.
-- Aislamiento de variables: comparación directa entre `prefill_16`, `prefill_64` y `prefill_256`, y entre compilaciones int8 e int4.
-- Trazabilidad de respuestas: tabla con la réplica de cada variante para cada prompt.
-- No incluye capacidades de generación propias: no hay pesos ni pipeline de inferencia publicados en el repositorio.
+- Documentacion reproducible de un fallo de correccion en el backend GPU de LiteRT-LM: respuestas off-prompt con `prefill_64` y `prefill_256`.
+- Comparacion controlada de rutas de precarga (`prefill_16`, `prefill_64`, `prefill_256`) sobre el mismo decodificador.
+- Comparacion entre builds int8 e int4 del decodificador de texto de MiniCPM-V-4.
+- Registro de lineas de delegacion para diagnosticar que operaciones se ejecutan en GPU.
+- Inventario de archivos y entorno de ejecucion (tabla 2) para reproducir el escenario.
+- Conjunto de 12 prompts de solo texto con longitudes controladas para aislar el efecto de la precarga.
+- No incluye capacidades de generacion, vision, tool calling ni agentes: es material de diagnostico.
 
 ## Casos de uso
 
-- Depuración de LiteRT-LM en Android: usar los doce prompts y las tablas de respuestas para reproducir el fallo en otros dispositivos PowerVR/OpenCL y confirmar si la desalineación depende del hardware o del runtime.
-- Validación de compilaciones cuantizadas: comparar una build int8 con una int4 del mismo decodificador para decidir qué variante desplegar en producción mientras el fallo no esté corregido.
-- Selección de parámetros de prefill: emplear el contraste entre `prefill_16`, `prefill_64` y `prefill_256` para fijar una longitud de prefill segura en pipelines de inferencia en dispositivo.
-- Informe de error reproducible: reutilizar la estructura (prompts en JSON, tablas de resultados, entorno y delegación) como plantilla para reportar fallos en otros backends de aceleración.
-- Evaluación de regresiones entre versiones de LiteRT-LM: conservar este conjunto como prueba de humo al actualizar el runtime y comprobar si el comportamiento cambia.
-- Investigación de delegación GPU: analizar las líneas de delegación incluidas para estudiar qué operadores se ejecutan en GPU y cuáles caen a CPU en cada configuración.
+- Reproduccion de bugs en LiteRT-LM: usar `x12_prompts.json` y las tablas adjuntas para replicar el fallo en un Pixel 11 Pro con GPU PowerVR y confirmar si la version de LiteRT-LM o el build int8/int4 lo provocan.
+- Triaje de incidencias en el backend OpenCL: las lineas de delegacion de la tabla 3 permiten identificar que kernels se delegan a GPU y correlacionarlos con las respuestas incorrectas.
+- Validacion de cuantizacion en produccion movil: comparar el comportamiento int8 frente a int4 del mismo decodificador antes de elegir un build para despliegue en Android.
+- Regression testing de rutas de precarga: incorporar los 12 prompts como caso de prueba en la CI de un runtime para detectar respuestas off-prompt tras cambios en `prefill_64` o `prefill_256`.
+- Soporte a mantenedores de runtimes: adjuntar estas tablas y el JSON a un issue upstream para reducir el tiempo de diagnostico del fallo.
+- Formacion interna de equipos de inferencia en dispositivo: usar el caso como ejemplo documentado de como aislar variables (longitud de precarga, precision de pesos, backend) en un bug de correccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio incluye únicamente comparaciones cualitativas de corrección de respuestas (correcta o desalineada) entre las seis combinaciones de cuantización y longitud de prefill, sin métricas de latencia, throughput ni precisión.
+No se han publicado resultados de benchmarks en la informacion disponible. La evidencia se limita a comparaciones cualitativas de correccion (respuesta correcta o off-prompt) entre brazos de prueba, sin metricas de latencia ni throughput.
 
 ## Requisitos de hardware
 
-- Entorno documentado: Pixel 11 Pro con GPU PowerVR y backend OpenCL, LiteRT-LM 0.19.0.
-- Los pesos no están incluidos: el autor indica que los ficheros de 4,6 GB (presumiblemente int8) y 3,0 GB (presumiblemente int4) se pueden compartir bajo petición.
-- VRAM/RAM estimada: no disponible; los tamaños de fichero (4,6 GB y 3,0 GB) dan una cota inferior del espacio de almacenamiento necesario.
-- GPU recomendadas: no disponible; el único hardware probado según la model card es la GPU PowerVR del Pixel 11 Pro.
-- Despliegue: LiteRT-LM 0.19.0 con backend GPU OpenCL; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- Entorno documentado: Google Pixel 11 Pro con GPU PowerVR y OpenCL.
+- Runtime implicado: LiteRT-LM 0.19.0 con backend GPU.
+- Los pesos del decodificador no estan en el repositorio; el autor menciona archivos de 4,6 GB y 3,0 GB compartibles bajo peticion.
+- No se dispone de estimaciones de VRAM, GPU de escritorio recomendadas, opciones de despliegue con vLLM, llama.cpp, Ollama o TGI, ni datos de latencia o throughput.
+- El repositorio en si no requiere hardware: son archivos Markdown y JSON de tamano reducido.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no publica un modelo desplegable, sino evidencias de un fallo de runtime, por lo que no procede compararlo con modelos de la misma categoría en parámetros, contexto o rendimiento.
+No disponible. El repositorio no es un modelo y no existen alternativas equivalentes de evidencia de bug publicadas en el mismo formato que se puedan comparar en parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos ni código de inferencia: es un conjunto de evidencias, no un modelo utilizable.
-- El fallo descrito está acotado a una combinación concreta (LiteRT-LM 0.19.0, backend GPU OpenCL, Pixel 11 Pro, pesos int8, prefill de 64 o 256); no se documenta su alcance en otros dispositivos, versiones del runtime u otros modelos.
-- La model card no detalla la arquitectura, el número de parámetros ni el contexto del modelo MiniCPM-V-4 subyacente.
-- No se especifican sesgos, comportamiento multilingüe ni riesgos de alucinación del modelo original.
-- La licencia Apache 2.0 se aplica a los ficheros de este repositorio; los pesos del modelo original pueden regirse por condiciones distintas, no indicadas aquí.
-- Los tamaños de fichero (4,6 GB y 3,0 GB) se citan sin confirmar a qué cuantización corresponde cada uno.
-- Para producción, conviene tratar la variante int8 con prefill largo como no fiable hasta que el fallo esté corregido o confirmado como específico de este hardware.
+- No es un modelo utilizable: no contiene pesos, tokenizador ni configuracion de inferencia.
+- La evidencia se circunscribe a una version concreta (LiteRT-LM 0.19.0), un dispositivo concreto (Pixel 11 Pro, PowerVR, OpenCL) y un decodificador concreto (MiniCPM-V-4); no debe generalizarse a otros backends o versiones sin verificacion.
+- Los pesos del modelo no se distribuyen en el repositorio; la reproducibilidad depende de que el autor los comparta bajo peticion.
+- No hay datos de sesgos, alucinacion ni comportamiento multilingue porque no se evalua el modelo en si.
+- La licencia Apache 2.0 se declara en la model card, pero el contenido son datos de diagnostico; conviene confirmar con el autor las condiciones de reutilizacion de los adjuntos.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion externa de la evidencia.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/mlboydaisuke/MiniCPM-V-4-litert-gpu-bug-evidence
+- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados a este repositorio.

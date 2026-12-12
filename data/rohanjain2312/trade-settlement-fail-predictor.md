@@ -2,123 +2,94 @@
 
 ## Resumen
 
-Trade Settlement Fail Predictor es un paquete de modelos de clasificacion tabular publicado por Rohan Jain (usuario `rohanjain2312`) en Hugging Face. No es un modelo de lenguaje ni una red neuronal: se trata de un conjunto de clasificadores clasicos (regresion logistica L2, SVM lineal, SVM con kernel RBF y XGBoost) entrenados para predecir la probabilidad de que una operacion financiera falle en su liquidacion (settlement fail). El repositorio incluye multiples variantes de cada familia, tanto sin recalibrar como con calibracion Platt o isotonica, ademas de valores SHAP y artefactos de evaluacion.
+Trade Settlement Fail Predictor es un conjunto de modelos de clasificación tabular orientados a predecir fallos de liquidación en operaciones financieras (trade settlement fails). Lo desarrolla rohanjain2312 y se publica bajo licencia MIT en Hugging Face. No es un modelo de lenguaje ni una red neuronal profunda: se trata de una colección de clasificadores clásicos (regresión logística, SVM lineal, SVM con kernel RBF y XGBoost) entrenados sobre un dataset tabular sintético de 20 columnas.
 
-El problema que aborda es real y relevante en el middle office de entidades financieras: la prediccion temprana de fallos de liquidacion permite actuar antes de que se materialice el incumplimiento. Sin embargo, el propio autor advierte de forma explicita que todo el entrenamiento se ha realizado con datos sinteticos generados por un script con semilla fija, y que los modelos no han sido validados con operaciones reales ni deben usarse para decisiones de liquidacion reales. Su valor, por tanto, es metodologico: demuestra un flujo de trabajo reproducible que cubre generacion de datos, ingenieria de caracteristicas sin fuga de etiquetas, tratamiento del desbalanceo, calibracion y explicabilidad.
+El objetivo es demostrar un flujo de trabajo completo de modelado sobre datos tabulares desbalanceados: generación de datos con verdad plantada, remuestreo seguro frente a fugas de información, evaluación temporal, calibración de probabilidades y explicabilidad mediante SHAP. El repositorio incluye múltiples variantes (sin remuestreo, con pesos de clase y con SMOTENC) y artefactos de métricas, valores SHAP y experimentos con escenarios no vistos.
 
-El repositorio ocupa 0,1 GB, tiene licencia MIT y registra 0 descargas y 0 likes en el momento de la consulta. No se declaran idiomas soportados ni parametros de modelo en el sentido habitual, ya que las entradas son 20 columnas tabulares definidas en `feature_schema.json`, no texto.
+Es relevante como referencia metodológica, no como herramienta operativa. El propio autor advierte que los datos son sintéticos y que los modelos no están validados sobre operaciones reales, por lo que no deben usarse para decisiones de liquidación reales. El tamaño del repositorio es de aproximadamente 0,2 GB.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No es una red neuronal. Conjunto de clasificadores tabulares: regresion logistica L2, SVM lineal, SVM con kernel RBF y XGBoost (arboles con boosting de gradiente) |
-| Parametros totales | No disponible (no aplica en el sentido de pesos de red; no se publica el numero de arboles ni de estimadores de cada variante) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo tabular; la entrada son 20 columnas, no una secuencia de texto) |
-| Tipos de cuantizacion | No aplica. Los artefactos se serializan en joblib y en formato nativo de XGBoost (JSON); no se publican versiones cuantizadas (GGUF, AWQ, GPTQ, etc.) |
-| Idiomas soportados | No disponible / no aplica (no procesa lenguaje natural) |
+| Arquitectura | Modelos clásicos de clasificación tabular: regresión logística L2, SVM lineal, SVM RBF y XGBoost |
+| Parámetros totales | no disponible (modelos no neuronales; el número de parámetros depende del clasificador) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada tabular de 20 columnas) |
+| Tipos de cuantización | no aplica; se distribuyen artefactos joblib y JSON nativos |
+| Idiomas soportados | no disponible (no procesa texto) |
 | Licencia | MIT |
-| Formato de pesos | `joblib` para las variantes de scikit-learn y calibradas; `.json` (formato nativo de XGBoost) para `xgb_model.json` |
+| Formato de pesos | joblib (modelos scikit-learn y calibradores), JSON nativo de XGBoost (`xgb_model.json`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un unico modelo, sino varias familias entrenadas en paralelo sobre el mismo conjunto de caracteristicas. Las variantes publicadas son: `logreg.joblib` (regresion logistica L2 calibrada sobre validacion), `svm_linear_calibrated.joblib` (SVM lineal con SMOTENC embebido en el pipeline de entrenamiento y calibracion Platt), `svm_rbf_calibrated.joblib` (SVM RBF sobre una submuestra estratificada, calibrado con Platt; el autor indica que se ajusto con cuML en GPU cuando estaba disponible, por lo que su recarga requiere cuML) y `xgb_model.json` junto con `xgb_calibrated.joblib` (XGBoost en formato nativo y la misma variante con calibracion isotonica). Los directorios `models/` y `calibrated/` contienen todas las combinaciones de estrategia de remuestreo (ninguna, pesos de clase, SMOTENC).
+El repositorio agrupa cuatro familias de clasificadores. La regresión logística L2 actúa como línea base calibrada sobre validación. El SVM lineal incorpora SMOTENC dentro del pipeline de entrenamiento y calibración de Platt. El SVM con kernel RBF se entrena sobre una submuestra estratificada y también se calibra con Platt; se ajustó con cuML en GPU cuando estaba disponible, lo que implica que su recarga requiere cuML. XGBoost se distribuye en formato nativo y con calibración isotónica.
 
-Los datos de entrenamiento son integramente sinteticos y provienen de un generador con semilla publicado en el repositorio de GitHub del autor; el dataset asociado es `rohanjain2312/settlement-trades-synthetic`. Las entradas son las 20 columnas descritas en `feature_schema.json`, con las variables categoricas representadas como `pandas.Categorical` con los niveles listados. El diseno del pipeline presta especial atencion a la ausencia de fuga de informacion: segun la documentacion del repositorio, los campos `failed`, `fail_reason`, `scenario_mask`, identificadores, fechas y el notional bruto nunca se usan como entradas, existe un test especifico (`tests/test_no_label_leakage.py`) que lo verifica, y las caracteristicas de tipo rolling solo emplean resultados conocidos en la fecha de la operacion (fecha de liquidacion estrictamente anterior a la fecha de la operacion). La tasa de fallo del conjunto es del 3 por ciento, muy desbalanceada, lo que explica el uso de SMOTENC, pesos de clase y `scale_pos_weight`, y tambien el enfasis del autor en que la exactitud no es una metrica informativa (predecir siempre "liquida" daria en torno al 97 por ciento).
-
-Como innovacion metodologica destacable, el autor incluye una comprobacion de la explicabilidad contra la "verdad plantada" en el generador: los valores SHAP alcanzan una correlacion de rango de 0,96 con la importancia real de las caracteristicas, y todas las caracteristicas etiquetadas como fuertes puntuan por encima de todas las etiquetadas como debiles. Tambien se incluye un experimento de escenario retenido (`heldout/`).
+El entrenamiento se realizó sobre el dataset sintético `rohanjain2312/settlement-trades-synthetic`, generado con semilla por un script del repositorio del autor. Cada variante se entrena con tres estrategias de tratamiento del desbalance: sin remuestreo, con pesos de clase y con SMOTENC. La evaluación es temporal (periodo de test distinto del de validación) y se acompaña de un experimento con escenario retenido. El conjunto incluye comprobaciones de la verdad plantada mediante SHAP, con una correlación de rango de 0,96 y con todas las características "Strong" por encima de las "Weak".
 
 ## Capacidades
 
-- Clasificacion binaria tabular: estima la probabilidad de fallo de liquidacion de una operacion a partir de 20 caracteristicas.
-- Salidas calibradas: las variantes `*_calibrated` aplican calibracion Platt o isotonica, de modo que la puntuacion puede interpretarse como probabilidad (Brier entre 0,0350 y 0,0427 en test sintetico).
-- Tratamiento explicito del desbalanceo de clases: variantes con SMOTENC, pesos de clase y `scale_pos_weight`.
-- Explicabilidad integrada: el directorio `shap/` incluye valores SHAP y la comprobacion contra la verdad plantada.
-- Soporte de variables categoricas: mediante SMOTENC dentro del pipeline y `pandas.Categorical` con niveles declarados en el esquema.
-- Inferencia en CPU para las variantes lineales y de arboles; la variante RBF puede requerir cuML si se recarga tal cual.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision ni audio.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues (no procesa lenguaje natural).
+- Clasificación binaria tabular: predice la probabilidad de fallo de liquidación a partir de 20 características.
+- Probabilidades calibradas: variantes con calibración de Platt (SVM) e isotónica (XGBoost).
+- Explicabilidad: valores SHAP incluidos en el repositorio para interpretar las predicciones.
+- Manejo de desbalance: variantes con pesos de clase y SMOTENC.
+- Evaluación temporal: métricas separadas por escenario y experimento con escenario retenido.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües.
 
 ## Casos de uso
 
-- Prototipado de un pipeline de prediccion de fallos de liquidacion: el repositorio sirve como esqueleto completo (generacion de datos, ingenieria de caracteristicas, validacion sin fuga de etiquetas, calibracion y SHAP) que un equipo de middle office puede replicar despues sustituyendo el generador sintetico por datos reales.
-- Evaluacion comparativa de estrategias frente al desbalanceo: al publicar metricas para las combinaciones de modelo y remuestreo, permite medir con datos concretos que SMOTENC degrada el rendimiento en este problema (PR-AUC de 0,189 en XGBoost con SMOTE frente a 0,333 sin remuestreo) y justificar decisiones de diseno.
-- Comparacion de tecnicas de calibracion: las variantes Platt e isotonica permiten estudiar el efecto de la calibracion sobre el Brier y sobre la precision a umbrales operativos, un paso critico cuando la puntuacion se usa para priorizar colas de trabajo.
-- Auditoria y explicabilidad de modelos de riesgo: el material SHAP y la comprobacion contra la verdad plantada sirven como plantilla para demostrar a un comite de validacion que las variables relevantes son las que el negocio espera, y que no hay fuga de etiqueta.
-- Docencia y formacion interna: es un caso de estudio autocontenido y de tamano reducido (0,1 GB) sobre clasificacion tabular desbalanceada, util para formar a analistas en metricas adecuadas (PR-AUC, recall en el top 2 por ciento) en lugar de exactitud.
-- Referencia para seleccion de umbral operativo: las metricas "recall en el top 2 por ciento" y "recall con precision 0,5" permiten ilustrar como se elige un punto de corte segun la capacidad real de un equipo para revisar excepciones.
-- Prueba de integracion de modelos tabulares en infraestructura de serving: al ser artefactos joblib y JSON de XGBoost, se pueden desplegar en servicios ligeros y usarse para validar el ciclo completo de carga, versionado y monitorizacion.
+- Estudio metodológico de clasificación desbalanceada: sirve como ejemplo reproducible de pipeline con remuestreo seguro frente a fugas, calibración y evaluación temporal para investigadores que quieran replicar el enfoque con datos propios.
+- Prototipado de sistemas de alerta temprana: el modelo XGBoost puede integrarse en un cuaderno de experimentación para ilustrar cómo priorizar operaciones con mayor probabilidad de fallo antes de disponer de datos reales.
+- Docencia en riesgo operacional: los artefactos de métricas y SHAP permiten explicar en clase por qué la accuracy no es una métrica útil con una tasa de fallo del 3 %.
+- Evaluación de calibración: las variantes calibradas permiten comparar Platt frente a isotónica y analizar el efecto del estrés en el periodo de test sobre las probabilidades.
+- Análisis de sensibilidad de remuestreo: las combinaciones de modelo y estrategia de remuestreo permiten estudiar empíricamente cuándo SMOTENC degrada el rendimiento (como ocurre con XGBoost en la tabla publicada).
+- Referencia para ingeniería de características: el esquema de 20 columnas con categóricas como categorías de pandas sirve de plantilla para construir pipelines de preprocesamiento reproducibles.
 
 ## Benchmarks y rendimiento
 
-Metricas de test del periodo sintetico, con puntuaciones calibradas, tal como las publica el autor:
+Métricas del periodo de test sintético con puntuaciones calibradas, según la model card:
 
-| Modelo | Remuestreo | PR-AUC | Recall en el top 2 % | Recall con precision 0,5 | Brier |
+| Modelo | Remuestreo | PR-AUC | Recall en top 2 % | Recall con precisión 0,5 | Brier |
 |---|---|---|---|---|---|
-| logreg | ninguna | 0,305 | 0,210 | 0,175 | 0,0367 |
+| logreg | none | 0,305 | 0,210 | 0,175 | 0,0367 |
 | logreg | class_weight | 0,288 | 0,198 | 0,134 | 0,0376 |
 | logreg | smote | 0,244 | 0,172 | 0,069 | 0,0396 |
 | svm_linear | smote | 0,245 | 0,172 | 0,071 | 0,0396 |
-| svm_linear | ninguna | 0,296 | 0,203 | 0,151 | 0,0371 |
+| svm_linear | none | 0,296 | 0,203 | 0,151 | 0,0371 |
 | svm_linear | class_weight | 0,290 | 0,199 | 0,139 | 0,0376 |
 | svm_rbf | smote | 0,218 | 0,163 | 0,061 | 0,0387 |
 | svm_rbf | class_weight | 0,319 | 0,218 | 0,202 | 0,0361 |
-| svm_rbf | ninguna | 0,213 | 0,181 | 0,053 | 0,0427 |
+| svm_rbf | none | 0,213 | 0,181 | 0,053 | 0,0427 |
 | xgb | scale_pos_weight | 0,332 | 0,231 | 0,239 | 0,0350 |
-| xgb | ninguna | 0,333 | 0,234 | 0,253 | 0,0350 |
+| xgb | none | 0,333 | 0,234 | 0,253 | 0,0350 |
 | xgb | smote | 0,189 | 0,146 | 0,015 | 0,0393 |
 
-Comprobacion de explicabilidad: correlacion de rango de SHAP frente a la verdad plantada de 0,96, y todas las caracteristicas fuertes por encima de todas las debiles (verdadero).
-
-El autor senala expresamente que la exactitud no es una metrica titular: con una tasa de fallo del 3 por ciento, predecir siempre "liquida" ronda el 97 por ciento de exactitud. No hay resultados sobre datos reales ni comparaciones con sistemas externos.
+SHAP frente a la verdad plantada: correlación de rango 0,96 y todas las características "Strong" por encima de las "Weak" (verdadero). La model card señala que la accuracy no es una métrica representativa: con una tasa de fallo del 3 %, predecir siempre "liquida" alcanza aproximadamente el 97 %.
 
 ## Requisitos de hardware
 
-- El autor no publica requisitos de hardware, VRAM ni latencias.
-- El repositorio completo ocupa 0,1 GB, por lo que el almacenamiento y la memoria necesarios son muy reducidos en comparacion con modelos de lenguaje.
-- Las variantes de regresion logistica, SVM lineal y XGBoost con 20 caracteristicas son candidatas a inferencia en CPU sin GPU dedicada; es una estimacion orientativa derivada de la familia de modelos y del tamano del repositorio, no un dato publicado.
-- La variante `svm_rbf_calibrated.joblib` se ajusto con cuML en GPU cuando estaba disponible, segun la model card; recargarla requiere cuML, lo que condiciona el entorno de despliegue de esa variante concreta.
-- No cabe plantear sharding, tensor parallelism ni despliegue multi-GPU: el cuello de botella es el tamano de la submuestra del SVM RBF, no el computo por token.
-- Opciones de despliegue razonables: un servicio Python con `joblib` y `xgboost`, o un contenedor ligero con el entorno de scikit-learn, imbalanced-learn, shap y, si se usa el SVM RBF, cuML. No aplica el uso de vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
-- Latencia y throughput estimados: no disponibles.
+- VRAM: no aplica para inferencia; los modelos son de clasificación tabular y se ejecutan en CPU. El SVM RBF se ajustó con cuML en GPU cuando estaba disponible, y recargarlo requiere cuML.
+- GPU recomendadas: no se especifican; cualquier GPU compatible con cuML serviría para el SVM RBF, aunque no es necesario para el resto.
+- GPU de consumo: los modelos se ejecutan sin problema en CPU; no requieren GPU de consumo.
+- Despliegue: carga mediante `joblib` y `xgboost` desde Hugging Face Hub; el repositorio documenta un ejemplo de recarga con `hf_hub_download`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han identificado en la informacion disponible modelos comparables publicados por terceros (mismo problema, mismo enfoque o mismo origen de datos). La comparativa factible es interna, entre las cuatro familias del propio repositorio:
-
-| Modelo | PR-AUC (mejor variante) | Recall con precision 0,5 | Brier | Calibracion | Requiere GPU/cuML |
-|---|---|---|---|---|---|
-| logreg | 0,305 (sin remuestreo) | 0,175 | 0,0367 | Sobre validacion | No |
-| svm_linear | 0,296 (sin remuestreo) | 0,151 | 0,0371 | Platt | No |
-| svm_rbf | 0,319 (class_weight) | 0,202 | 0,0361 | Platt | Si, para recargar |
-| xgb | 0,333 (sin remuestreo) | 0,253 | 0,0350 | Ninguna / isotonica | No |
-
-XGBoost es la familia con mejor PR-AUC, mejor recall a precision 0,5 y mejor Brier; el SVM RBF con pesos de clase es la mejor alternativa no basada en arboles. En todos los casos, aplicar SMOTE empeora el resultado.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Se puede señalar, a modo de referencia interna, que dentro del propio repositorio XGBoost sin remuestreo obtiene la mejor PR-AUC (0,333) y el mejor Brier (0,0350), mientras que SVM RBF con pesos de clase logra el mejor recall con precisión 0,5 (0,202) entre los SVM.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento exclusivamente con datos sinteticos: el autor advierte de que los modelos no estan validados con operaciones reales y no deben usarse para decisiones de liquidacion reales.
-- La distribucion de los datos sinteticos la define un generador con semilla; las relaciones aprendidas pueden no transferirse a datos de produccion, y no se publica una validacion en dominio real.
-- Riesgo de sobreajuste al escenario simulado: el propio repositorio incluye un experimento de escenario retenido, lo que sugiere que el comportamiento fuera del escenario de entrenamiento es una preocupacion reconocida.
-- Tasa de fallo del 3 por ciento: la exactitud es enganosa y cualquier evaluacion debe usar PR-AUC, recall en el top 2 por ciento o curvas de precision-recall.
-- Sensibilidad al remuestreo: SMOTENC degrada sistematicamente las metricas en las cuatro familias; reutilizar esa estrategia sin revalidar es un riesgo.
-- Dependencia de cuML para `svm_rbf_calibrated.joblib` si se recarga tal cual, lo que limita su portabilidad a entornos con GPU.
-- Las variables de entrada deben presentarse con exactamente los 20 campos y los niveles categoricos de `feature_schema.json`; cualquier cambio de esquema invalida el modelo.
-- Sin senales de adopcion: 0 descargas y 0 likes implican ausencia de validacion externa, de informes de errores y de mantenimiento por parte de terceros.
-- No se declaran idiomas soportados porque el modelo no procesa texto; no es aplicable a tareas de lenguaje.
-- Licencia MIT: permite uso comercial, modificacion y redistribucion con atribucion y sin garantia; la restriccion practica no es legal sino de idoneidad, dado el origen sintetico de los datos.
-- El sesgo del generador sintetico se traslada al modelo; no se documenta ningun analisis de sesgo por contraparte, region o tipo de instrumento.
+- Entrenado exclusivamente con datos sintéticos; no validado sobre operaciones reales y no debe usarse para decisiones de liquidación reales.
+- Los datos cubren solo los escenarios definidos en el generador; quedan fuera liquidaciones parciales, buy-ins, mecánicas de penalización regulatorias y caídas de mercado generalizadas.
+- El periodo de test es más estresado que el de validación, por lo que las probabilidades calibradas quedan bajas en él; un despliegue real requeriría recalibrar tras deriva.
+- SHAP explica este modelo sobre estos datos y coincide con la verdad plantada, algo que los datos reales no pueden confirmar.
+- La accuracy es engañosa con una tasa de fallo del 3 %; deben usarse PR-AUC, recall en el top percentil y Brier.
+- Licencia MIT: permite uso comercial, pero la falta de validación real hace desaconsejable cualquier uso productivo sin datos y validación propios.
+- El SVM RBF requiere cuML para recargarse si se ajustó en GPU.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rohanjain2312/trade-settlement-fail-predictor
-- Dataset sintetico: https://huggingface.co/datasets/rohanjain2312/settlement-trades-synthetic
-- Repositorio de GitHub: https://github.com/Rohanjain2312/trade-settlement-fail-predictor
-- Documentacion tecnica del repositorio (CLAUDE.md): https://github.com/Rohanjain2312/trade-settlement-fail-predictor/blob/main/CLAUDE.md
-- Perfil del autor en GitHub: https://github.com/Rohanjain2312/Rohanjain2312
-- Perfil del autor en Hugging Face: https://huggingface.co/rohanjain2312/models
-- Referencia externa sobre flujos de prediccion de fallos de liquidacion (Inferensys): https://inferensys.com/automate/quant-trading-workflow-automation/ai-agentic-workflow-for-settlement-failure-prediction-and-resolution
-- Referencia externa sobre prevencion predictiva de fallos de liquidacion (Chainscore Labs): https://chainscorelabs.com/use-cases/settlement-operations/exception-handling-and-investigations/predictive-settlement-fail-prevention
+- Dataset sintético: https://huggingface.co/datasets/rohanjain2312/settlement-trades-synthetic
+- Repositorio del generador y del proyecto: https://github.com/Rohanjain2312/trade-settlement-fail-predictor

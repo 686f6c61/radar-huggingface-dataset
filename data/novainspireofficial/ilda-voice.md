@@ -2,48 +2,50 @@
 
 ## Resumen
 
-ilda-voice es un paquete de pesos en formato ONNX del modelo de síntesis de voz Pocket TTS de Kyutai, convertidos y publicados por novainspireofficial para su uso en la aplicación móvil ilda, que ejecuta la síntesis de voz de forma totalmente offline en Android mediante ONNX Runtime. No se trata de un modelo entrenado por el publicador, sino de una redistribución de los pesos originales de Kyutai en un formato adecuado para inferencia en dispositivo.
+ilda-voice es un repositorio de pesos de síntesis de voz (text-to-speech) empaquetados en formato ONNX para su uso offline dentro de la aplicación ilda. No se trata de un modelo entrenado por el autor del repositorio, sino de una recopilación de conversiones de los modelos Pocket TTS desarrollados por Kyutai, organizadas en una carpeta por idioma: inglés, portugués, español, alemán e italiano. El pipeline declarado en Hugging Face es text-to-speech y la librería asociada es pocket-tts.
 
-El modelo resuelve el problema de la síntesis de voz en inglés sin conexión en teléfonos: Pocket TTS es un sistema de text-to-speech compacto que combina un modelo de lenguaje de flujo (flow matching) con el códec neuronal Mimi de Kyutai para generar audio a 24 kHz. La conversión a ONNX permite ejecutar el pipeline completo (tokenizador SentencePiece, condicionador de texto, LM, cabeza de flow matching y decodificador Mimi) en ONNX Runtime en Android.
+El modelo inglés es una destilación de 18 millones de parámetros (denominada `english_18m_refl_2026-10`) de unos 35 MB, mientras que las variantes de portugués, español, alemán e italiano son modelos de 100 millones de parámetros de aproximadamente 120 MB cada una. Todos los grafos están exportados a ONNX en int8 para el modelo de lenguaje principal, lo que reduce el peso y permite ejecución en dispositivos modestos, incluidos teléfonos.
 
-La relevancia de esta ficha es limitada: el repositorio tiene 0 descargas y 0 likes, fue creado en noviembre de 2026 y su tamaño es de 0,1 GB. La información técnica disponible es escasa y proviene casi exclusivamente de la model card, que describe los ficheros incluidos pero no ofrece detalles sobre arquitectura interna, número de parámetros ni datos de entrenamiento.
+La relevancia de esta ficha es doble: por un lado, documenta una alternativa de TTS multilingüe de pequeño tamaño y licencia permisiva (CC BY 4.0); por otro, aclara que el repositorio es una conversión de formato de pesos ajenos, con créditos explícitos a Kyutai y a los autores de las conversiones (Maxime Vidal y KevinAHM), y con la restricción de uso de Kyutai sobre la imitación de voces reales sin consentimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pocket TTS (Kyutai): LM de flow matching con decodificador Mimi; exportado a ONNX |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible (la cache del LM se exporta con longitud abierta) |
-| Tipos de cuantizacion | no disponible (solo se documenta el formato ONNX) |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Pocket TTS de Kyutai: condicionador de texto, modelo de lenguaje de flujo (flow LM), cabeza de flujo (flow head) y decodificador Mimi; grafos ONNX |
+| Parametros totales | 18M (inglés) y 100M (portugués, español, alemán, italiano) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int8 en `flow_lm_main.onnx`; el resto de grafos en el formato exportado por el conversor (no se detalla) |
+| Idiomas soportados | inglés, portugués, español, alemán, italiano |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | ONNX (text_conditioner.onnx, flow_lm_main.onnx, flow_lm_flow.onnx, mimi_decoder.onnx) + tokenizer.model (SentencePiece) + bundle.json |
+| Formato de pesos | ONNX (`text_conditioner.onnx`, `flow_lm_main.onnx`, `flow_lm_flow.onnx`, `mimi_decoder.onnx`), tokenizador SentencePiece (`tokenizer.model`), metadatos `bundle.json` y voz `frog.voice` |
 
 ## Arquitectura y entrenamiento
 
-Segun la model card, el paquete contiene los ficheros de Pocket TTS de Kyutai (variante en ingles) exportados a ONNX para ONNX Runtime en Android. El pipeline se descompone en cuatro etapas: `text_conditioner.onnx` convierte texto en embeddings; `flow_lm_main.onnx` es el modelo de lenguaje, exportado con la longitud de cache abierta; `flow_lm_flow.onnx` es la cabeza de flow matching; y `mimi_decoder.onnx` es el decodificador del códec Mimi, que transforma latentes en audio a 24 kHz. Se incluye además el tokenizador SentencePiece (`tokenizer.model`) y un `bundle.json` con manifiestos de estado y ajustes.
+El repositorio no entrena ningún modelo: distribuye los pesos de Pocket TTS de Kyutai convertidos a ONNX. La arquitectura subyacente es la de Pocket TTS, un sistema de síntesis de voz que combina un condicionador de texto que transforma tokens en embeddings, un modelo de lenguaje de flujo que genera latentes acústicos, una cabeza de flujo y el decodificador Mimi, que convierte esos latentes en audio a 24 kHz. El tokenizador es SentencePiece y cada carpeta incluye un `bundle.json` con la descripción de grafos, estados y ajustes.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO. La model card indica que los pesos son los originales de Kyutai convertidos a ONNX, con el único cambio de formato (y la longitud de cache del LM dejada abierta). La exportación se basa en el exportador ONNX de Pocket TTS de KevinAHM, bajo licencia Apache 2.0.
+Los detalles de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no se documentan en la información disponible. Sí se indica que la variante inglesa es una destilación de 18M de parámetros y que las variantes de portugués, español, alemán e italiano son modelos de 100M. La innovación técnica relevante es la exportación a ONNX con el modelo de lenguaje en int8 y, en las variantes de 100M, con la longitud de caché dejada abierta (solo cambian las formas, no la salida), lo que facilita el despliegue en entornos con recursos limitados y sin conexión.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en inglés a partir de texto de entrada.
+- Síntesis de voz a partir de texto en inglés, portugués, español, alemán e italiano, con un modelo independiente por idioma.
 - Generación de audio a 24 kHz mediante el decodificador Mimi.
-- Ejecución offline en dispositivo (Android) mediante ONNX Runtime.
-- Inferencia con cache de longitud abierta en el modelo de lenguaje, lo que permite secuencias de longitud variable.
-- Tokenización de texto con SentencePiece.
-- No se documentan capacidades de clonación de voz, control de estilo, multilingüismo, tool calling ni razonamiento multi-paso.
+- Ejecución totalmente offline: los grafos ONNX no requieren servicios externos ni conexión de red.
+- Inclusión de una voz original de mascota (`frog.voice`) empaquetada con cada modelo, pensada para la aplicación ilda.
+- Modelo ligero (18M y 100M de parámetros) apto para dispositivos con poca memoria.
+- No se documentan capacidades de tool calling, razonamiento multi-paso, visión, audio de entrada ni modo de pensamiento; el modelo es exclusivamente de texto a voz.
+- No se documenta capacidad de clonación de voz a partir de muestras del usuario.
 
 ## Casos de uso
 
-- Lectura de textos en voz alta en la aplicación ilda: el paquete está pensado exactamente para que la app descargue los pesos y sintetice voz en el teléfono sin conexión, usando el pipeline ONNX completo.
-- Accesibilidad para personas con discapacidad visual: integración en aplicaciones Android que necesiten leer contenido en inglés de forma local, sin depender de servicios en la nube.
-- Asistentes de voz embebidos: el modelo puede alimentar respuestas habladas en inglés dentro de una app móvil, con la ventaja de que todo el procesamiento ocurre en el dispositivo.
-- Prototipado de TTS en Android: sirve como referencia para desarrolladores que quieran integrar Pocket TTS vía ONNX Runtime y evaluar el rendimiento en hardware móvil.
-- Aplicaciones de lectura de noticias o libros en inglés: síntesis de párrafos largos con el LM de cache abierta, adecuada para contenido textual extenso.
-- Sistemas de navegación o avisos por voz offline: generación de locuciones cortas en inglés sin latencia de red, útil en entornos con conectividad limitada.
+- Lectura de notificaciones y mensajes en una aplicación móvil: el modelo inglés de 18M y 35 MB puede integrarse en la app para leer en voz alta mensajes entrantes sin conexión, con un consumo de almacenamiento mínimo.
+- Asistente de voz multilingüe en el teléfono: las variantes de 100M permiten atender a usuarios en español, portugués, alemán o italiano con un modelo por idioma, seleccionable según la configuración regional del dispositivo.
+- Accesibilidad para personas con discapacidad visual: la síntesis offline garantiza que la lectura de pantalla funcione en entornos sin cobertura o con conectividad intermitente.
+- Aprendizaje de idiomas: reproducción de frases y vocabulario en cinco idiomas con una voz consistente y sin depender de servicios en la nube, útil en aplicaciones educativas.
+- Integración en sistemas embebidos o de bajo consumo: al estar en ONNX int8 y con modelos de 35 a 120 MB, puede ejecutarse en dispositivos con recursos limitados donde un TTS en la nube no es viable.
+- Prototipado de interfaces de voz: los grafos ONNX y el `bundle.json` permiten a un desarrollador montar un pipeline de TTS local para probar interacciones conversacionales antes de pasar a producción.
+- Uso en aplicaciones de navegación o conducción: la síntesis local evita la latencia de red y permite dar indicaciones por voz en tiempo real con el modelo del idioma correspondiente.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 0,1 GB, lo que sugiere un modelo muy compacto, pero no se especifica el número de parámetros ni el consumo de memoria en ejecución.
-- GPU recomendadas: no disponible. El destino declarado es Android con ONNX Runtime, no GPU de servidor.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ONNX Runtime (Android); el pipeline está diseñado para ejecutarse en dispositivo. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: no disponible de forma explícita; por el tamaño de los pesos (35 MB para el inglés y 120 MB por idioma para el resto) el modelo cabe holgadamente en memoria de cualquier GPU consumer, e incluso en CPU.
+- GPU recomendadas: no se especifican; por tamaño, cualquier GPU con al menos 1-2 GB de memoria libre es suficiente, incluidas RTX 3060, RTX 4090 o GPUs integradas.
+- Cabe en GPU consumer: sí, en todas las gamas actuales; también es viable en CPU y en dispositivos móviles.
+- Opciones de despliegue: ONNX Runtime es la vía natural al estar los pesos en formato ONNX; la librería pocket-tts es la referencia del ecosistema. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| ilda-voice (Pocket TTS ONNX) | no disponible | no disponible | en | CC BY 4.0 | ONNX | Pesos de Kyutai convertidos para Android |
-| Pocket TTS (Kyutai, original) | no disponible | no disponible | en | CC BY 4.0 | pesos originales | Fuente de los pesos; repo en GitHub |
-| Exportador ONNX de KevinAHM | no disponible | no disponible | en | Apache 2.0 | ONNX | Herramienta de conversion, no modelo |
+| Modelo | Parametros | Idiomas | Formato | Licencia | Contexto |
+|---|---|---|---|---|---|
+| ilda-voice (Pocket TTS) | 18M / 100M | en, pt, es, de, it | ONNX | CC BY 4.0 | no disponible |
+| Pocket TTS original (Kyutai) | 18M / 100M | según variante | pesos originales | CC BY 4.0 | no disponible |
+| maxime/pocket-tts-18m-onnx | 18M | inglés | ONNX | CC BY 4.0 | no disponible |
+| KevinAHM/pocket-tts-onnx | 100M | pt, es, de, it | ONNX | CC BY 4.0 | no disponible |
 
-No se dispone de datos de rendimiento ni de parámetros para establecer una comparación cuantitativa con alternativas como Piper, Coqui TTS o VITS. La comparativa se limita a licencia, formato y disponibilidad.
+La comparativa se limita a las conversiones de las que deriva este repositorio, ya que no se dispone de datos de benchmarks ni de especificaciones de otros sistemas TTS en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no se documentan otros idiomas.
-- No hay información sobre sesgos, calidad de voz ni comportamiento en dominios específicos.
-- Riesgo de alucinación no aplicable en el sentido habitual, pero no se documenta la fidelidad de la pronunciación ni el manejo de texto fuera de dominio.
-- Restricción explícita de Kyutai: sus términos prohíben usar Pocket TTS para imitar la voz de una persona real sin su consentimiento.
-- La licencia CC BY 4.0 permite uso comercial con atribución, pero debe respetarse la atribución a Kyutai y al exportador original.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado recientemente; no hay evidencia de uso en producción ni validación comunitaria.
-- No se documentan cuantizaciones, por lo que el tamaño real en memoria y el rendimiento en dispositivos de gama baja son desconocidos.
-- Al ser una conversión de formato, cualquier limitación del Pocket TTS original se hereda sin cambios.
+- El repositorio es una conversión de formato de pesos de Kyutai; no aporta mejoras de calidad ni de entrenamiento respecto a los modelos originales.
+- La licencia CC BY 4.0 exige atribución a Kyutai y a los autores de las conversiones (Maxime Vidal y KevinAHM) en cualquier uso o redistribución.
+- Kyutai prohíbe usar Pocket TTS para imitar la voz de una persona real sin su consentimiento; esta restricción debe respetarse en producción.
+- Al ser modelos pequeños (18M y 100M), la calidad de síntesis y la naturalidad pueden ser inferiores a la de sistemas TTS de mayor tamaño; no se aportan métricas que lo cuantifiquen.
+- Cada idioma requiere cargar su propio modelo; no hay un único modelo multilingüe.
+- No se documentan sesgos concretos, pero al ser modelos entrenados por terceros pueden heredar sesgos de sus datos de entrenamiento, no detallados.
+- No se dispone de información sobre el comportamiento en textos largos, números, siglas o dominios especializados.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción ni validación comunitaria.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/novainspireofficial/ilda-voice
-- Pocket TTS de Kyutai (GitHub): https://github.com/kyutai-labs/pocket-tts
+- Repositorio en Hugging Face: https://huggingface.co/novainspireofficial/ilda-voice
+- Pocket TTS de Kyutai (repositorio): https://github.com/kyutai-labs/pocket-tts
+- Conversión ONNX del inglés de Maxime Vidal: https://huggingface.co/maxime/pocket-tts-18m-onnx
+- Conversión ONNX multilingüe de KevinAHM: https://huggingface.co/KevinAHM/pocket-tts-onnx
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-- Exportador ONNX de KevinAHM: no se proporciona URL directa en la informacion disponible.

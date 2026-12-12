@@ -2,99 +2,106 @@
 
 ## Resumen
 
-GLM-OCR ONNX es una conversión a ONNX Runtime del modelo zai-org/GLM-OCR, un modelo de visión-lenguaje de aproximadamente 0,9 mil millones de parámetros especializado en reconocimiento óptico de caracteres (OCR), con especial énfasis en escritura manual. Lo publica el usuario nfa04 y no introduce ningún entrenamiento nuevo: se trata de una exportación a ONNX seguida de una cuantización post-entrenamiento (pesos de 8 bits en el codificador visual, 4 bits en el modelo de lenguaje y la cabeza de salida, int8 en la tabla de embeddings). El objetivo es ejecutar lectura de líneas de escritura a mano en dispositivos convencionales con ONNX Runtime, sin depender de PyTorch.
+GLM-OCR ONNX es una conversión a formato ONNX del modelo zai-org/GLM-OCR (0,9B parámetros, licencia MIT), un modelo de visión-lenguaje especializado en lectura de texto manuscrito y OCR. El trabajo lo firma el usuario nfa04 y consiste exclusivamente en una exportación a ONNX seguida de una cuantización post-entrenamiento; no se ha reentrenado, ajustado ni destilado el modelo original. El resultado son varios grafos ONNX que permiten ejecutar el modelo con ONNX Runtime en CPU de escritorio, en navegador vía WebGPU e incluso en teléfonos Android mediante QNN.
 
-El modelo base, desarrollado por zai-org, emplea una arquitectura de dos etapas: un codificador visual que procesa parches de 14x14 píxeles y un modelo de lenguaje tipo transformer que genera el texto reconocido. La conversión mantiene el tokenizador y el vocabulario originales, y el autor verifica que la exportación en fp32 produce exactamente los mismos tokens que el modelo PyTorch original. El paquete completo ocupa 0,9 GB y está pensado como motor de lectura dentro de una aplicación de toma de notas (Notation).
+El modelo resuelve un problema concreto: leer líneas de escritura manual en dispositivos modestos sin necesidad de GPU dedicada ni de infraestructura en la nube. Para ello separa el modelo en dos grafos (codificador visual y modelo de lenguaje con cabeza de salida) y aplica cuantización solo a pesos: 8 bits para el codificador visual y 4 bits para el modelo de lenguaje, manteniendo las activaciones en coma flotante. El repositorio ocupa 2,9 GB e incluye además una variante de 4 bits para WebGPU y una variante fp16 troceada en cinco partes para QNN en Android.
 
-Su relevancia actual radica en que permite desplegar un OCR de escritura manual con licencia MIT y calidad razonable en CPU de escritorio, sin GPU, con un consumo de tiempo de aproximadamente 2 segundos por línea a 140 píxeles de altura. Frente a alternativas como TrOCR small o PaddleOCR-VL, el autor reporta tasas de error de caracteres notablemente menores en su muestra personal de escritura en alemán e inglés.
+Es relevante ahora porque demuestra un patrón de despliegue de modelos VLM pequeños en el borde: cuantización extrema sin datos de calibración, exportación ONNX con reescritura de operaciones (Conv3d/Conv2d como multiplicaciones matriciales) y variantes por hardware objetivo. La contrapartida es una degradación medible de precisión (13,3 % CER con el codificador de 4 bits frente a 10,9 % con la pareja recomendada).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Vision encoder (parches 14x14, fusión 2x2) + language model transformer con RoPE tridimensional (tiempo, fila, columna); exportado en dos grafos ONNX |
-| Parámetros totales | ~0,9B (según model card del modelo base) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible explícitamente; el grafo de texto usa caché KV con 16 capas, 8 cabezas y dimensión 128 por cabeza |
-| Tipos de cuantización | Vision encoder: 8 bits (MatMulNBits, bloque 128); language model y output head: 4 bits (MatMulNBits, bloque 128); embeddings: int8 con una escala por fila; activaciones en fp32 |
-| Idiomas soportados | no disponible oficialmente; evaluado por el autor en alemán e inglés |
+| Arquitectura | Transformer vision-lenguaje (codificador visual + modelo de lenguaje), exportado como dos grafos ONNX |
+| Parametros totales | 0,9B (según model card del modelo base) |
+| Parametros activos | no disponible (no es MoE según la informacion disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Pesos vision: 8 bits (MatMulNBits, bloque 128) o 4 bits (bloque 32, variante web); pesos LM y cabeza: 4 bits (bloque 128); embeddings: int8 con escala por fila; activaciones fp32; variante GPU: fp16 sin cuantizar |
+| Idiomas soportados | no disponible (el autor evaluó con escritura en alemán e inglés) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`vision.onnx`, `text.onnx`), `embeddings.bin` (int8 + escalas float32), `vocab.txt` (BPE byte-level) |
+| Formato de pesos | ONNX (onnxruntime), más `embeddings.bin` y `vocab.txt` |
+| Tamano del repositorio | 2,9 GB |
+| Compatibilidad probada | ONNX Runtime 1.24 (Python) y 1.28 (plugin Flutter) en CPU de escritorio; onnxruntime-web 1.30 con WebGPU en Chromium; QNN en Android (sin probar en teléfonos por el autor) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue el diseño del GLM-OCR original de zai-org: un codificador visual que recibe `pixel_values` como parches de 14x14 organizados en bloques de 2x2 y produce características de dimensión 1536, seguido de un modelo de lenguaje transformer con 16 capas, 8 cabezas de atención y RoPE tridimensional que codifica posición temporal, de fila y de columna. La exportación a ONNX reescribe el código de `transformers` sin alterar el cómputo: sustituye los objetos de caché y bucles de Python por entradas tensoriales planas, convierte las capas `Conv3d`/`Conv2d` de parches en multiplicaciones matriciales y omite la cabeza de predicción multi-token, que no se usa para lectura. El autor verifica que la exportación fp32 genera los mismos tokens que el modelo PyTorch original, token a token, sobre líneas de prueba.
+El modelo base es un VLM de 0,9B parámetros con un codificador visual y un modelo de lenguaje autorregresivo. La conversión no altera el cómputo: reescribe el código de `transformers` sustituyendo los objetos de caché y los bucles de Python por entradas tensoriales planas, convierte las capas de parches `Conv3d`/`Conv2d` en multiplicaciones matriciales y omite la cabeza de predicción multi-token (no usada para lectura). El export fp32 reproduce token a token la salida del modelo PyTorch original, según comprobación del autor sobre líneas de test.
 
-No hubo entrenamiento, ajuste fino, destilación ni datos de calibración en esta conversión. La cuantización es post-entrenamiento, solo de pesos, con redondeo al más cercano (round-to-nearest) mediante `MatMulNBits` de ONNX Runtime. El autor documenta que el codificador visual necesita pesos de 8 bits: con 4 bits se pierden unos 2 puntos de CER, y la cuantización dinámica int8 (que también cuantiza activaciones) rompe el modelo con un 94 % de CER. El modelo de lenguaje, la cabeza de salida y los embeddings pueden ir a 4 bits o int8 sin coste medible.
+No hubo ningún entrenamiento, ajuste fino, destilación ni datos de calibración en la conversión. La cuantización es post-entrenamiento, solo de pesos, con redondeo al más cercano (`MatMulNBits` de onnxruntime). El codificador visual se cuantiza a 8 bits con bloque 128; el modelo de lenguaje y la cabeza de salida a 4 bits con bloque 128; la tabla de vectores de palabra a int8 con una escala por fila (59392 × 1536 valores int8 más 59392 escalas float32). La variante `vision-web.onnx` cuantiza las 126 matrices de pesos del codificador a 4 bits con bloque 32, simétrico y sin calibración, porque el proveedor WebGPU de ONNX Runtime solo admite `MatMulNBits` de 2 o 4 bits. La variante para teléfono mantiene el codificador en fp16 sin cuantizar, troceado en cinco grafos porque compilar los 868 MB completos para QNN superaba los 3,3 GB en un dispositivo de 6 GB de memoria.
 
 ## Capacidades
 
-- Reconocimiento de texto impreso y manuscrito en imágenes, con salida de texto plano.
-- Lectura de líneas de escritura manual, incluyendo líneas con contenido matemático (aunque el modelo tiende a expresar las matemáticas en LaTeX).
-- Procesamiento de imágenes de tamaño variable: el grafo visual acepta cualquier N múltiplo de 4 parches.
-- Generación autoregresiva con caché KV, adecuada para decodificación incremental en ONNX Runtime.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües no documentadas oficialmente; el autor solo evalúa alemán e inglés.
-- No dispone de modo thinking, visión general, audio ni otras modalidades más allá de imagen a texto.
+- Lectura de líneas de escritura manual (OCR de manuscrito), objetivo principal del modelo.
+- Reconocimiento de texto impreso (OCR genérico), implícito en la base GLM-OCR.
+- Generación de texto condicionada a imagen (pipeline image-to-text).
+- Ejecución en CPU de escritorio con ONNX Runtime.
+- Ejecución en navegador con onnxruntime-web y WebGPU (variante de 4 bits).
+- Ejecución en Android con QNN mediante la variante fp16 troceada.
+- Tokenizador byte-level BPE original (59246 tokens ordinarios en `vocab.txt`).
+- No se documentan en la información disponible capacidades de tool calling, agentes, modo thinking, audio ni visión general más allá del OCR.
 
 ## Casos de uso
 
-- Digitalización de notas manuscritas en aplicaciones de toma de notas: el modelo puede leer líneas de escritura a mano desde trazos convertidos a imagen y devolver texto, integrándose en el flujo de la app Notation para la que fue convertido.
-- OCR en dispositivos sin GPU: al ejecutarse con ONNX Runtime en CPU de escritorio (unos 2 s por línea a 140 px con 4 hilos), permite desplegar lectura de escritura en portátiles y equipos de sobremesa convencionales.
-- Extracción de texto de apuntes con fórmulas: aunque el modelo tiende a producir LaTeX, puede usarse para capturar expresiones matemáticas manuscritas y revisarlas posteriormente.
-- Procesamiento por lotes de documentos escaneados: el grafo visual acepta lotes de parches de tamaño variable, lo que facilita el reconocimiento de múltiples líneas o regiones en una sola pasada.
-- Integración en aplicaciones Flutter: el autor probó el plugin de ONNX Runtime 1.28 en Flutter, lo que habilita su uso en aplicaciones de escritorio multiplataforma.
-- Archivado y búsqueda de documentos históricos manuscritos: con una licencia MIT y pesos ligeros (0,9 GB), puede incorporarse a pipelines de digitalización sin restricciones comerciales.
-- Prototipado rápido de OCR especializado: los scripts incluidos (`export_glm.py`, `quantize2.py`, `run_glm_onnx.py`) permiten reproducir la conversión y adaptar el pipeline a otros formatos de imagen.
+- Digitalización de notas manuscritas en una app de toma de notas: es el uso real del autor (su app Notation); el modelo lee líneas de escritura manual en local, sin enviar imágenes a la nube.
+- OCR en el navegador: con `vision-web.onnx` y WebGPU se puede procesar una imagen en Chromium sin backend; medido en 3,1 s por línea de 10 × 100 parches en una Radeon 780M integrada.
+- Procesamiento por lotes en servidor CPU: con `vision.onnx` (8 bits) y `text.onnx` (4 bits) se obtiene 1,8 s por línea con 8 hilos en un Ryzen, adecuado para pipelines de digitalización sin GPU.
+- OCR en Android con aceleración QNN: la variante troceada permite ejecutar el codificador en teléfonos de 6 GB de RAM cargando cada parte por separado.
+- Extracción de texto de formularios y documentos escaneados con escritura manual, integrándolo en flujos de archivo y gestión documental.
+- Prototipado e investigación en VLM de borde: los scripts de exportación y cuantización incluidos sirven de referencia para convertir otros modelos pequeños a ONNX.
+- Aplicaciones de accesibilidad que transcriban notas escritas a mano en tiempo casi real en hardware de consumo.
 
 ## Benchmarks y rendimiento
 
-El autor publica una evaluación sobre 68 líneas de su propia escritura en alemán e inglés, con algunas líneas de matemáticas. Es una muestra personal y pequeña; los propios números deben interpretarse como indicativos. La métrica es la tasa de error de caracteres (CER), menor es mejor, y el LaTeX en la salida cuenta como error.
+El autor publica tasas de error de carácter (CER) sobre 68 líneas de su propia escritura (alemán e inglés, puntuación estricta, codificador visual variado y modelo de lenguaje a plena precisión):
 
-| Modelo | CER |
+| Configuracion | CER |
 |---|---|
-| GLM-OCR fp32 (PyTorch) | 11,3 % |
-| Estos archivos (visión 8 bits, lenguaje 4 bits) | 10,8–10,9 % |
-| Codificador visual a 4 bits | 13,3–15,5 % |
-| TrOCR small handwritten | 42,6 % |
-| PaddleOCR-VL 1.5 (archivos ONNX 4 bits de onnx-community) | 34,2 % |
-| Florence-2-base-ft | 37,1 % |
+| `vision-web.onnx` (4 bits, bloque 32) + LM fp | 13,3 % |
+| Codificador 8 bits mismo bloque + LM fp | 11,5 % |
+| `vision.onnx` (8 bits) + `text.onnx` (4 bits), pareja recomendada | 10,9 % |
 
-En cuanto a latencia, el codificador visual consume aproximadamente tres cuartas partes del tiempo total: unos 2 segundos por línea en CPU de escritorio con 4 hilos a 140 píxeles de altura (10 filas de parches), y 1,4–1,6 segundos a 112 píxeles (con un CER del 12,0 %). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Tiempos de una pasada visual sobre una línea de 10 × 100 parches (Ryzen con Radeon 780M):
+
+| Ejecucion | Tiempo |
+|---|---|
+| `vision.onnx`, ONNX Runtime Python CPU, 8 hilos | 1,8 s |
+| `vision-web.onnx`, ONNX Runtime Python CPU, 8 hilos | 1,5 s |
+| `vision-web.onnx`, onnxruntime-web 1.30, WebGPU (Chromium, Radeon 780M) | 3,1 s |
+| `vision.onnx`, onnxruntime-web, wasm, 1 hilo | 36,5 s |
+
+La salida de WebGPU coincide con la de CPU con una diferencia de aproximadamente 1e-3. No hay resultados de MMLU, HumanEval ni GSM8K, que no aplican a este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el caso probado (CPU); en GPU, los pesos cuantizados suman aproximadamente 815 MB (430 MB visión + 297 MB texto + 88 MB embeddings), más activaciones en fp32.
-- GPU recomendadas: no especificadas por el autor; el modelo fue probado en CPU de escritorio.
-- Compatibilidad con GPU de consumo: por tamaño de pesos (menos de 1 GB), cabría en cualquier GPU de consumo moderna, aunque no hay pruebas publicadas.
-- Opciones de despliegue: ONNX Runtime 1.24 (Python) y 1.28 (plugin de Flutter); no se ha probado en teléfonos ni en navegador.
-- Latencia y throughput: aproximadamente 2 s por línea a 140 px y 4 hilos en CPU de escritorio; 1,4–1,6 s a 112 px.
+- VRAM/RAM para inferencia: el conjunto recomendado (`vision.onnx` 430 MB + `text.onnx` 297 MB + `embeddings.bin` 88 MB) ronda 815 MB de pesos, más activaciones fp32; cabe en equipos con 2-4 GB de RAM libre.
+- Variante navegador: `vision-web.onnx` 261 MB + `text.onnx` 297 MB + `embeddings.bin` 88 MB, unos 646 MB de pesos.
+- Variante Android: cinco partes fp16 que suman 870 MB, pensada para dispositivos con 6 GB de RAM; compilar todo el codificador de una vez superó 3,3 GB y fue abortado por Android.
+- GPU: no requiere GPU dedicada; probado en CPU de escritorio y en GPU integrada Radeon 780M vía WebGPU. No hay datos para A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo, pero el autor no documenta pruebas en ellas; el cuello de botella es el codificador visual.
+- Despliegue: ONNX Runtime (Python), onnxruntime-web 1.30 con WebGPU o wasm, plugin Flutter de ONNX Runtime 1.28, QNN en Android. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: 1,5-1,8 s por línea de 10 × 100 parches en CPU de 8 hilos; 3,1 s en WebGPU integrada; 36,5 s en wasm a un hilo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | CER (muestra del autor) | Licencia | Formato |
+| Modelo | Parametros | Contexto | Formato/despliegue | Licencia | Notas |
 |---|---|---|---|---|---|
-| GLM-OCR ONNX (este) | ~0,9B | no disponible | 10,8–10,9 % | MIT | ONNX cuantizado |
-| GLM-OCR fp32 (PyTorch) | ~0,9B | no disponible | 11,3 % | MIT | PyTorch |
-| TrOCR small handwritten | no disponible | no disponible | 42,6 % | no disponible | no disponible |
-| PaddleOCR-VL 1.5 (ONNX 4 bits) | no disponible | no disponible | 34,2 % | no disponible | ONNX |
-| Florence-2-base-ft | no disponible | no disponible | 37,1 % | no disponible | no disponible |
+| nfa04/glm-ocr-onnx | 0,9B | no disponible | ONNX cuantizado (8/4 bits) | MIT | Conversion del siguiente, sin entrenamiento |
+| zai-org/GLM-OCR | 0,9B | no disponible | PyTorch | MIT | Modelo original, base de esta conversion |
+| Otros OCR/VLM pequenos | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- La evaluación se basa en 68 líneas de la escritura personal del autor; los números de CER son indicativos y no representan un benchmark general.
-- El modelo tiende a escribir expresiones matemáticas en LaTeX, lo que puede requerir post-procesado según el caso de uso.
-- Puede "corregir" palabras alemanas hacia inglés (por ejemplo, *Subtraktion* a *Subtraction*), un comportamiento heredado del modelo base.
-- El codificador visual es sensible a la cuantización: con 4 bits pierde unos 2 puntos de CER, y la cuantización dinámica int8 de activaciones lo rompe por completo (94 % CER).
-- El redondeo de pesos puede producir diferencias menores respecto a la salida del modelo original.
-- No se ha probado en teléfonos ni en navegador; solo en CPU de escritorio con ONNX Runtime 1.24 (Python) y 1.28 (Flutter).
-- Los idiomas soportados no están documentados oficialmente; la evaluación se limita a alemán e inglés.
-- La licencia MIT del modelo base permite uso comercial, pero las dudas sobre la conversión deben dirigirse al autor de la conversión, no a zai-org.
-- No se documentan sesgos específicos, pero al ser una conversión sin entrenamiento adicional, hereda los del modelo base.
+- No es un modelo nuevo: cualquier limitación del GLM-OCR original se hereda; consultar su model card.
+- La cuantización introduce diferencias de salida frente al original; el CER sube del 10,9 % al 13,3 % al usar el codificador de 4 bits.
+- El CER de referencia se midió sobre 68 líneas de la escritura del propio autor, en alemán e inglés; no es una evaluación representativa de otros idiomas ni de otros estilos de letra.
+- El autor no probó el modelo en teléfonos; la variante QNN está sin validar en dispositivo real.
+- La variante de 4 bits para WebGPU no se evaluó emparejada con `text.onnx`; su precisión como pareja es desconocida.
+- No hay datos de sesgos, alucinación ni rendimiento multilingüe en la información disponible.
+- La licencia MIT permite uso comercial, pero las preguntas sobre la conversión corresponden al autor de la conversión, no a zai-org.
+- El repositorio tiene 0 descargas y 0 likes; es un artefacto reciente sin validación comunitaria.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nfa04/glm-ocr-onnx
 - Modelo base: https://huggingface.co/zai-org/GLM-OCR
-- Repositorio del modelo base: https://github.com/zai-org/GLM-OCR
+- Código del modelo original: https://github.com/zai-org/GLM-OCR

@@ -2,119 +2,123 @@
 
 ## Resumen
 
-Super-Vision-Inkling2-Mini es un adaptador PEFT LoRA publicado por rohanarun sobre el modelo base multimodal thinkingmachines/Inkling-2-Mini. No se trata de un modelo entrenado desde cero, sino de un ajuste fino orientado a unificar trece tareas de vision en un unico checkpoint conversacional de tipo image-text-to-text. El adaptador se distribuye en formato safetensors con la libreria peft y licencia Apache 2.0, y esta pensado para cargarse sobre los pesos base mediante PeftModel.
+Super-Vision-Inkling2-Mini es un adaptador PEFT LoRA publicado por rohanarun sobre el modelo multimodal `thinkingmachines/Inkling-2-Mini`. No es un modelo completo, sino un conjunto de pesos LoRA (r=96, lora_alpha=192) que se combinan matematicamente a partir de tres rondas de ajuste supervisado (SFT) y que dotan al modelo base de una interfaz unificada de vision "token-native" sobre un rango JSON de `[0, 1000]`. El adaptador convierte al modelo base en un sistema capaz de resolver 13 tareas visuales distintas bajo un mismo formato de salida.
 
-El interes del artefacto reside en su enfoque de curriculum en dos rondas: una primera ronda de SFT multimodal con las trece tareas unificadas y una segunda ronda dirigida a las tareas mas dificiles. Segun la model card, el adaptador combina ambas rondas con rango r=64 y lora_alpha=128, y reporta mejoras sustanciales frente al modelo base en tareas como doc_ocr_diagram, counterfactual_physics, gaze_intent y meaningful_absence, con un MACRO de recompensa que pasa de 0,105 a 0,556.
+El adaptador esta pensado para la competicion WhiteCircle Halo y se entreno con la herramienta Halo (`whitecircle/halo:hopper-1.3.0`) sobre una GPU NVIDIA H200 de 141 GB. El repositorio ocupa 0,2 GB y se distribuye con licencia Apache 2.0. Su relevancia actual reside en que unifica tareas tradicionalmente separadas (segmentacion open-vocab, grounding de GUI, keypoints de pose, OCR de documentos, seguimiento en video, fisica contrafactual o SQL sobre pixeles) en un unico formato de tokens, lo que simplifica pipelines de vision por computador.
 
-Es relevante ahora porque ejemplifica el patron de especializacion barata sobre modelos multimodales pequenos: un unico adaptador que cubre segmentacion, grounding, pose, profundidad, OCR, tracking de video, fisica contrafactual y SQL sobre pixeles, con un coste de entrenamiento acotado y despliegue sobre el modelo base. El repo ocupa aproximadamente 0,1 GB y no registra descargas ni likes en el momento de la consulta.
+El modelo base sobre el que se aplica es `thinkingmachines/Inkling-2-Mini`, del que no se dispone de especificaciones tecnicas detalladas en la informacion proporcionada (parametros, contexto, arquitectura exacta). Por tanto, muchos datos de la ficha se marcan como "no disponible" y se limitan a lo que documenta la model card del adaptador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador PEFT LoRA sobre transformer multimodal image-text-to-text (modelo base thinkingmachines/Inkling-2-Mini) |
-| Parametros totales | no disponible (el adaptador LoRA tiene r=64, lora_alpha=128; el recuento total depende del modelo base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT LoRA) |
+| Arquitectura | Adaptador PEFT LoRA sobre `thinkingmachines/Inkling-2-Mini` (arquitectura del base no disponible) |
+| Parametros totales | No disponible (adaptador LoRA: r=96, lora_alpha=192) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos del adaptador en safetensors, base en bfloat16 segun ejemplo de uso) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (PEFT LoRA) |
+| Tamano del repositorio | 0,2 GB |
+| Modelo base | `thinkingmachines/Inkling-2-Mini` |
+| Pipeline | image-text-to-text |
+| Fecha de creacion | 2026-12-04 |
+| Ultima actualizacion | 2026-12-10 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de tipo PEFT sobre el checkpoint base thinkingmachines/Inkling-2-Mini, un modelo multimodal de entrada imagen-texto y salida de texto. El adaptador final combina las dos rondas de entrenamiento con r=64 y lora_alpha=128. La segunda ronda se entreno con LoRA de r=32 y alpha=64, tasa de aprendizaje 8e-05, 1,2 epocas y un dataset de curriculum dirigido denominado super_vision_13_r2/train.jsonl. El entrenamiento se realizo con Halo VLM SFT (whitecircle/halo:hopper-1.3.0) sobre plataformas Modal (GPU H200), Hugging Face y Halo, en el contexto de la competicion WhiteCircle Halo.
+El adaptador se construye mediante tres rondas secuenciales de SFT con LoRA sobre el modelo base. Cada ronda usa `r=32, alpha=64` sobre las proyecciones `self_attn` de la torre de texto, con EP1 y los expertos congelados (lo que sugiere que el modelo base emplea una arquitectura tipo mixture-of-experts, aunque no se detalla). Las tres rondas se combinan matematicamente en un unico adaptador exacto `r=96, lora_alpha=192`, con una diferencia maxima de pesos verificada de `0.00195` (1 ULP en bfloat16).
 
-La innovacion principal no esta en la arquitectura del transformer subyacente, sino en la unificacion de trece tareas de vision bajo un unico adaptador conversacional y en el uso de un curriculum en dos rondas que primero cubre el espectro completo de tareas y despues refuerza las mas dificiles. Las tareas cubiertas incluyen segmentacion de vocabulario abierto, segmentacion referida, pointing y conteo, keypoints de pose, grounding de interfaces GUI, profundidad y 3D, documentos/OCR/diagramas, tracking de video, fisica contrafactual, ausencia significativa, mirada e intencion, riesgo causal y SQL sobre pixeles. No se detalla en la informacion disponible la composicion exacta del dataset, el numero de tokens de entrenamiento ni si hubo etapas de RLHF o DPO.
+Las rondas se estructuran asi: la primera cubre las 13 tareas unificadas; la segunda aplica un sobremuestreo de tareas dificiles; la tercera pule segmentacion, profundidad 3D y video. El dataset de entrenamiento es `rohanarun/Super-Vision-13-dataset`. No se especifica el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion principal es la interfaz "token-native" sobre un rango JSON de `[0, 1000]`, que permite expresar coordenadas, mascaras y estructuras de forma unificada en tokens de texto.
 
 ## Capacidades
 
-- Generacion de texto conversacional multimodal a partir de imagenes, heredada del modelo base image-text-to-text.
-- Segmentacion de vocabulario abierto (open_vocab_seg) con recompensa ajustada de 0,208 y formato valido en el 33 % de los casos.
-- Segmentacion referida (referring_seg) con recompensa de 0,179 y formato valido del 33 %.
-- Pointing y conteo de objetos (pointing_count) con recompensa de 0,589 y formato valido del 100 %.
-- Deteccion de keypoints de pose (pose_keypoints) con recompensa de 0,522 y formato valido del 83 %.
-- Grounding de interfaces GUI (gui_grounding) con recompensa de 0,988 y formato valido del 100 %.
-- Estimacion de profundidad y estructura 3D (depth_3d) con recompensa de 0,105 y formato valido del 17 %.
-- Documentos, OCR y diagramas (doc_ocr_diagram) con recompensa de 0,986 y formato valido del 100 %.
-- Tracking de video (video_tracking) con recompensa de 0,212 y formato valido del 17 %.
-- Razonamiento sobre fisica contrafactual (counterfactual_physics) con recompensa de 0,741 y formato valido del 100 %.
-- Deteccion de ausencia significativa (meaningful_absence) con recompensa de 0,790 y formato valido del 100 %.
-- Inferencia de mirada e intencion (gaze_intent) con recompensa de 0,672 y formato valido del 100 %.
-- Evaluacion de riesgo causal (causal_hazard) con recompensa de 0,627 y formato valido del 67 %.
-- Consultas SQL sobre pixeles (sql_over_pixels) con recompensa de 0,611 y formato valido del 83 %.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento multimodal sobre imagenes y video.
+- Segmentacion open-vocabulary (`open_vocab_seg`).
+- Segmentacion referida por lenguaje natural (`referring_seg`).
+- Pointing y conteo de objetos (`pointing_count`).
+- Deteccion de keypoints de pose (`pose_keypoints`).
+- Grounding de interfaces graficas (`gui_grounding`), util para agentes que operan GUIs.
+- Estimacion de profundidad y estructuras 3D (`depth_3d`).
+- OCR de documentos y comprension de diagramas (`doc_ocr_diagram`).
+- Seguimiento de objetos en video (`video_tracking`).
+- Razonamiento de fisica contrafactual (`counterfactual_physics`).
+- Deteccion de ausencia significativa (`meaningful_absence`).
+- Inferencia de mirada e intencion (`gaze_intent`).
+- Deteccion de riesgos causales (`causal_hazard`).
+- Consultas SQL sobre pixeles (`sql_over_pixels`).
+- Salida estructurada en JSON con coordenadas normalizadas en `[0, 1000]`.
+- No se documenta soporte explicito de tool calling, function calling ni modo thinking en la informacion disponible.
 
 ## Casos de uso
 
-- Automatizacion de interfaces graficas: el adaptador alcanza 0,988 de recompensa y 100 % de formato valido en gui_grounding, por lo que puede localizar botones, campos y elementos de una pantalla para agentes de navegacion o RPA que operan sobre capturas de UI.
-- Digitalizacion de documentos y diagramas: con 0,986 de recompensa y 100 % de formato valido en doc_ocr_diagram, es adecuado para extraer texto, tablas y relaciones de esquemas en facturas, informes o planos tecnicos.
-- Analisis de escenas con fisica contrafactual: la recompensa de 0,741 en counterfactual_physics permite plantear preguntas del tipo "que pasaria si" sobre una imagen, util en simulacion, formacion o evaluacion de riesgos.
-- Deteccion de ausencia significativa: con 0,790 en meaningful_absence, puede emplearse en inspeccion visual para senalar lo que falta en una escena, como un componente ausente en una linea de montaje o un articulo que no aparece en un inventario fotografiado.
-- Analisis de mirada e intencion: la recompensa de 0,672 en gaze_intent lo hace util en estudios de usabilidad, analisis de atencion en retail o evaluacion de material formativo a partir de imagenes de personas.
-- Evaluacion de riesgos causales: con 0,627 en causal_hazard, puede apoyar la revision de imagenes de seguridad laboral o vial para identificar situaciones potencialmente peligrosas y su causa probable.
-- Consultas SQL sobre pixeles: con 0,611 de recompensa y 83 % de formato valido en sql_over_pixels, permite interrogar el contenido visual de una imagen mediante consultas estructuradas, util en analitica de paneles y capturas de dashboards.
-- Conteo y localizacion de objetos: con 0,589 y formato valido del 100 % en pointing_count, sirve para inventarios visuales, control de stock por imagen o recuento de elementos en escenas controladas.
-- Estimacion de pose: con 0,522 en pose_keypoints, puede emplearse en analisis ergonomico, deporte o animacion a partir de imagenes fijas.
-- Segmentacion de vocabulario abierto y referida: aunque con recompensas mas bajas (0,208 y 0,179), permite prototipar mascaras y regiones de interes en flujos de anotacion asistida.
+- Anotacion automatica de datasets de vision: el adaptador puede generar mascaras de segmentacion open-vocab y referida en formato JSON sobre `[0, 1000]`, lo que permite preetiquetar imagenes para entrenamiento humano en pipelines de data labeling.
+- Automatizacion de interfaces graficas: con `gui_grounding` (recompensa 0.9874 en el conjunto held-out) el modelo localiza elementos de UI a partir de instrucciones en lenguaje natural, adecuado para agentes RPA o testing de aplicaciones.
+- Digitalizacion de documentos: la tarea `doc_ocr_diagram` alcanza 0.9772 de recompensa, lo que lo hace util para extraer texto y estructura de facturas, formularios y diagramas tecnicos.
+- Analisis de video para vigilancia o deporte: `video_tracking` y `pose_keypoints` permiten seguir objetos y articular esqueletos en secuencias de video, con aplicacion en analisis deportivo o monitorizacion.
+- Analisis de riesgo en entornos industriales: `causal_hazard` y `counterfactual_physics` permiten detectar situaciones peligrosas o evaluar que ocurriria bajo cambios hipoteticos en la escena.
+- Analitica visual interactiva: `sql_over_pixels` permite formular consultas tipo SQL sobre contenido de imagen, util para dashboards que responden a preguntas sobre tablas o graficos escaneados.
+- Investigacion en percepcion visual unificada: sirve como referencia para estudiar como un unico adaptador LoRA puede cubrir 13 tareas heterogeneas con un formato de salida comun.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son recompensas de evaluacion del propio pipeline Halo, no benchmarks academicos estandar. Se presentan tal como los publica la model card, comparando el modelo base con el adaptador afinado en la segunda ronda para trece tareas.
+Resultados del conjunto held-out "Full-146" (base vs. adaptador afinado, `max_new_tokens=1024`, `temperature=0.0`):
 
-| Tarea | Recompensa base | Recompensa afinada | Delta | Formato valido base (%) | Formato valido afinado (%) |
-|---|---|---|---|---|---|
-| open_vocab_seg | 0,000 | 0,208 | +0,208 | 0 | 33 |
-| referring_seg | 0,000 | 0,179 | +0,179 | 0 | 33 |
-| pointing_count | 0,150 | 0,589 | +0,439 | 0 | 100 |
-| pose_keypoints | 0,000 | 0,522 | +0,522 | 0 | 83 |
-| gui_grounding | 0,754 | 0,988 | +0,233 | 0 | 100 |
-| depth_3d | 0,000 | 0,105 | +0,105 | 0 | 17 |
-| doc_ocr_diagram | 0,000 | 0,986 | +0,986 | 0 | 100 |
-| video_tracking | 0,000 | 0,212 | +0,212 | 0 | 17 |
-| counterfactual_physics | 0,000 | 0,741 | +0,741 | 0 | 100 |
-| meaningful_absence | 0,150 | 0,790 | +0,640 | 0 | 100 |
-| sql_over_pixels | 0,150 | 0,611 | +0,461 | 0 | 83 |
-| gaze_intent | 0,000 | 0,672 | +0,672 | 0 | 100 |
-| causal_hazard | 0,167 | 0,627 | +0,460 | 0 | 67 |
-| MACRO | 0,105 | 0,556 | +0,451 | 0 | 72 |
+| Tarea | n | Recompensa base | Recompensa afinada | Delta | Formato base % | Formato afinado % |
+|---|---:|---:|---:|---:|---:|---:|
+| open_vocab_seg | 12 | 0.0000 | 0.2805 | +0.2805 | 0.0% | 41.7% |
+| referring_seg | 12 | 0.0000 | 0.4632 | +0.4632 | 0.0% | 75.0% |
+| pointing_count | 12 | 0.0750 | 0.6435 | +0.5685 | 0.0% | 100.0% |
+| pose_keypoints | 12 | 0.0000 | 0.5724 | +0.5724 | 0.0% | 100.0% |
+| gui_grounding | 12 | 0.5649 | 0.9874 | +0.4225 | 0.0% | 100.0% |
+| depth_3d | 12 | 0.0000 | 0.3357 | +0.3357 | 0.0% | 66.7% |
+| doc_ocr_diagram | 12 | 0.0000 | 0.9772 | +0.9772 | 0.0% | 100.0% |
+| video_tracking | 12 | 0.0000 | 0.4170 | +0.4170 | 0.0% | 50.0% |
+| counterfactual_physics | 10 | 0.0000 | 0.8678 | +0.8678 | 0.0% | 100.0% |
+| meaningful_absence | 10 | 0.0900 | 0.7960 | +0.7060 | 0.0% | 100.0% |
+| sql_over_pixels | 10 | 0.0900 | 0.6216 | +0.5316 | 0.0% | 80.0% |
+| gaze_intent | 10 | 0.0000 | 0.3643 | +0.3643 | 0.0% | 100.0% |
+| causal_hazard | 10 | 0.1000 | 0.5861 | +0.4861 | 0.0% | 60.0% |
+| **MACRO (13 tareas)** | **146** | **0.0708** | **0.6087** | **+0.5379 (8,60x)** | **0.0%** | **82.6%** |
 
-No se han publicado resultados de benchmarks academicos estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+- Pass@0.7 macro: 6,7% -> 50,1% (+43,46 pp).
+- Recompensa micro (N=146): 0,0718 -> 0,6060 (+53,43 pp).
+- No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma directa; depende del modelo base thinkingmachines/Inkling-2-Mini y de la precision elegida (bfloat16 en el ejemplo de uso). El adaptador en si ocupa aproximadamente 0,1 GB en safetensors.
-- GPU recomendadas: no disponible en la informacion proporcionada. El entrenamiento se realizo en GPU H200 segun la model card, lo que no implica que la inferencia requiera ese hardware.
-- Compatibilidad con GPU de consumo: no disponible; no se especifica el tamano del modelo base ni si cabe en tarjetas como RTX 4090 o RTX 3090.
-- Opciones de despliegue: el ejemplo oficial usa transformers con AutoModelForImageTextToText, AutoProcessor y PeftModel. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible (depende del modelo base; el adaptador LoRA anade una sobrecarga minima, ~0,2 GB en bfloat16).
+- El entrenamiento se realizo en 1x NVIDIA H200 de 141 GB.
+- No se especifican GPU recomendadas para inferencia ni si cabe en GPU de consumo.
+- Opciones de despliegue: el ejemplo oficial usa `transformers` (`AutoModelForImageTextToText`) y `peft` (`PeftModel`). No se documenta soporte de vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. El adaptador se evalua contra su propio modelo base (thinkingmachines/Inkling-2-Mini), cuyos parametros, contexto y rendimiento no se detallan. No se han encontrado en la informacion disponible alternativas de la misma categoria con las que establecer una comparacion fiable de parametros, contexto, rendimiento, licencia y disponibilidad.
+No se dispone de datos de modelos comparables en la informacion proporcionada. El adaptador se aplica sobre `thinkingmachines/Inkling-2-Mini`, pero no se detallan sus especificaciones tecnicas (parametros, contexto, benchmarks) ni las de alternativas de la misma categoria. Por tanto, la comparativa se marca como no disponible.
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Super-Vision-Inkling2-Mini | no disponible (adaptador LoRA) | no disponible | MACRO 0,556 en 13 tareas Halo | apache-2.0 | Hugging Face |
-| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | MACRO 0,105 en 13 tareas Halo | no disponible | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Super-Vision-Inkling2-Mini | No disponible | No disponible | MACRO 0.6087 en Full-146 | Apache 2.0 | Hugging Face |
+| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El artefacto es un adaptador LoRA, no un modelo autonomo: requiere cargar el modelo base thinkingmachines/Inkling-2-Mini y la version de transformers y peft compatibles con el ejemplo de uso.
-- Las recompensas son bajas en varias tareas: depth_3d (0,105) y video_tracking (0,212) estan lejos de un rendimiento fiable, y open_vocab_seg (0,208) y referring_seg (0,179) presentan formato valido en solo el 33 % de los casos.
-- El formato valido no es del 100 % en varias tareas (pose_keypoints 83 %, sql_over_pixels 83 %, causal_hazard 67 %, open_vocab_seg y referring_seg 33 %, depth_3d y video_tracking 17 %), lo que implica salidas mal formadas en produccion y necesidad de validacion y reintentos.
-- No se documentan sesgos conocidos, composicion del dataset de entrenamiento ni evaluaciones de robustez; el riesgo de alucinacion no esta cuantificado en la informacion disponible.
-- No se especifican los idiomas soportados ni la longitud de contexto, por lo que no se puede garantizar cobertura multilingue ni conversaciones de contexto largo.
-- La licencia Apache 2.0 permite uso comercial, pero al derivar de un modelo base conviene verificar la licencia y condiciones de thinkingmachines/Inkling-2-Mini antes de desplegar en produccion.
-- El repo tiene 0 descargas y 0 likes, y fue creado y actualizado en diciembre de 2026 segun los metadatos; se trata de un artefacto de competicion sin validacion externa conocida.
-- El modelo se entreno en el marco de la competicion WhiteCircle Halo, por lo que su evaluacion esta ligada a las metricas y al formato de dicho pipeline y puede no transferir directamente a otros entornos.
+- Al ser un adaptador LoRA, requiere cargar el modelo base `thinkingmachines/Inkling-2-Mini`; no funciona de forma autonoma.
+- El conjunto de evaluacion es pequeno (n=10-12 por tarea, 146 en total), por lo que las metricas tienen alta varianza y no deben interpretarse como rendimiento robusto en produccion.
+- La recompensa macro de 0.6087 indica margen de mejora amplio; tareas como `open_vocab_seg` (0.2805), `depth_3d` (0.3357), `gaze_intent` (0.3643) y `video_tracking` (0.4170) siguen siendo debiles.
+- El formato de salida es critico: en el modelo base el cumplimiento de formato era 0,0% en todas las tareas; el adaptador lo eleva al 82,6% macro, pero un 17,4% de fallos de formato implica riesgo de respuestas no parseables.
+- No se documentan sesgos conocidos, pero al ser un modelo visual hereda los sesgos del dataset de entrenamiento (`rohanarun/Super-Vision-13-dataset`), cuya composicion no se detalla.
+- Riesgo de alucinacion en tareas de grounding y OCR, especialmente en escenas complejas o documentos de baja calidad.
+- No se especifican idiomas soportados; la interfaz es JSON con tokens numericos, pero la comprension linguistica depende del modelo base.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base `thinkingmachines/Inkling-2-Mini`, que no se detalla en la informacion disponible.
+- El adaptador se publica en el contexto de una competicion (WhiteCircle Halo) y no se ha validado en entornos de produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/rohanarun/Super-Vision-Inkling2-Mini
+- Modelo en Hugging Face: https://huggingface.co/rohanarun/Super-Vision-Inkling2-Mini
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Halo (whitecircle/halo:hopper-1.3.0): no disponible como URL en la informacion proporcionada
-- Paper, blog, repositorio o demo adicionales: no disponibles en la informacion proporcionada
+- Dataset de entrenamiento: https://huggingface.co/datasets/rohanarun/Super-Vision-13-dataset
+- Repositorio Halo: https://github.com/whitecircle/halo
+- Imagen de Halo usada: `whitecircle/halo:hopper-1.3.0`

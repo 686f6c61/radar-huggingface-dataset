@@ -2,74 +2,106 @@
 
 ## Resumen
 
-El repositorio `raahemnabeel/qwen3-coder-30b-a3b` no es un modelo de lenguaje en sí, sino un **paquete contenedor `tt-model`** diseñado para servir el modelo `Qwen/Qwen3-Coder-30B-A3B-Instruct` sobre hardware Tenstorrent (arquitectura Blackhole). Este contenedor empaqueta el stack de servido completo (tt-metal, plugin vLLM) en una imagen Docker, de modo que el usuario final solo necesita Docker y una tarjeta Tenstorrent, sin instalar tt-metal, vLLM ni entornos virtuales en el host. El modelo subyacente, Qwen3-Coder-30B-A3B, es un modelo de lenguaje de código con arquitectura MoE (30B parámetros totales, 3.3B activos) desarrollado por Qwen, orientado a tareas de programación y agentes.
+qwen3-coder-30b-a3b es un paquete de despliegue publicado por el usuario raahemnabeel en Hugging Face que empaqueta el modelo Qwen/Qwen3-Coder-30B-A3B-Instruct para su ejecución sobre hardware Tenstorrent Blackhole (aceleradores p150 y p300). No se trata de un modelo entrenado desde cero ni de un fine-tune: los pesos son exactamente los del checkpoint oficial de Qwen, fijados en la revisión `b2cff646eb4bb1d68355c01b18ae02e7cf42d120`, y lo que aporta el repositorio es una receta de serving completa con plugin de vLLM, perfiles de despliegue y kernels optimizados.
 
-La relevancia de este contenedor radica en que simplifica el despliegue de un modelo de código de alto rendimiento en hardware acelerador de Tenstorrent, una alternativa emergente a NVIDIA. El repositorio incluye un perfil de servido por defecto que utiliza dos tarjetas P300 y soporta una ventana de contexto de hasta 256 000 tokens. Aunque el repositorio tiene 0 descargas y 0 likes, su model card detalla el procedimiento de uso y la procedencia exacta de los componentes, lo que lo hace reproducible y auditable.
+El modelo subyacente es un transformer de mezcla de expertos (MoE) con 30 000 millones de parámetros totales y 3000 millones activos, 128 expertos con enrutamiento top-8 y 48 capas, orientado a programación agéntica con soporte de tool calling. La innovación del paquete es la sustitución de la fase de decodificación MoE por kernels fusionados procedentes de la fusión Ornith-1.5-35B-A3B, en forma de paralelismo por experto, lo que permite servir de 1 a 32 usuarios concurrentes con los mismos pesos y la misma receta de serving.
+
+Es relevante para quienes operan infraestructura Tenstorrent y quieren servir un modelo de código de 30B con 256 000 tokens de contexto sin GPUs convencionales, así como para investigadores interesados en el rendimiento de kernels MoE fusionados sobre aceleradores Blackhole.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) del modelo subyacente Qwen3-Coder-30B-A3B-Instruct |
-| Parametros totales | 30B (del modelo subyacente) |
-| Parametros activos | 3.3B (del modelo subyacente) |
-| Longitud de contexto | 256 000 tokens (perfil `default` del contenedor) |
-| Tipos de cuantizacion | no disponible (el contenedor no especifica cuantizacion; probablemente usa BF16/FP8, pero no se indica) |
-| Idiomas soportados | no disponible (el modelo subyacente soporta multiples idiomas, pero no se detalla en la informacion) |
-| Licencia | no disponible para el contenedor; el modelo subyacente Qwen3-Coder-30B-A3B-Instruct usa licencia Apache 2.0 (segun el repositorio oficial de Qwen) |
-| Formato de pesos | no disponible (el contenedor descarga los pesos del modelo original desde el cache de Hugging Face en el momento del pull; no se especifica el formato) |
+| Arquitectura | Transformer MoE (mezcla de expertos), 48 capas, 128 expertos, top-8 |
+| Parametros totales | 30B |
+| Parametros activos | 3B |
+| Longitud de contexto | 256 000 tokens (perfiles p300, p300x2, p150x2, p150x4); 98 304 tokens (perfil p150) |
+| Tipos de cuantizacion | Expertos enrutados en bfp4; router con acumulacion FP32; cache KV en bf16 |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | Pesos del checkpoint Qwen originales, descargados en el arranque; layout DRAM bfp4 para expertos en el bundle |
+| Hardware | Tenstorrent Blackhole: p150, p150x2, p150x4, p300, p300x2 |
+| Concurrencia maxima | 32 secuencias (todos los perfiles) |
+| Prefijo caching | Si |
+| Tamano del repo | 4.0 GB |
 
 ## Arquitectura y entrenamiento
 
-El contenedor no incluye informacion sobre el entrenamiento del modelo, ya que se limita a empaquetar el servido. El modelo subyacente, Qwen3-Coder-30B-A3B-Instruct, es un modelo de lenguaje de codigo con arquitectura MoE (30B parametros totales, 3.3B activos) desarrollado por Qwen. Segun la documentacion oficial de Qwen3-Coder, esta familia de modelos esta disenada para tareas de codigo y agentes, con soporte para tool calling y razonamiento multi-paso. No se dispone de detalles sobre el dataset de entrenamiento, el numero de tokens o el proceso de alineacion (RLHF/DPO) en la informacion proporcionada.
+El modelo base es un transformer de mezcla de expertos con 48 capas, 128 expertos y enrutamiento top-8, con 30B parámetros totales y 3B activos por token. El paquete no documenta el proceso de entrenamiento del checkpoint original (número de tokens, composición del dataset, RLHF/DPO), por lo que esos datos no están disponibles en la información proporcionada. El checkpoint se referencia por hash de revisión, lo que garantiza reproducibilidad del peso servido.
 
-El contenedor en si utiliza una pila de servido basada en `vllm-plugin` sobre tt-metal, con una imagen Docker que incluye el codigo de servido y los pesos se descargan por separado en el cache de Hugging Face del usuario. La procedencia esta fijada mediante hashes de tt-metal, plugin y digest de codigo, lo que garantiza reproducibilidad.
+La contribución técnica del paquete está en la fase de decodificación. Por cada capa de decodificación y por cada die, tres operaciones sustituyen a la cadena de router replicada, las dos matmuls dispersas dinámicas, el SwiGLU, los pesos de enrutamiento y la suma de expertos (además del camino ordenado por experto a partir de 4 filas). La primera operación fusiona la proyección del router (acumulación FP32) con el top-8 global y el softmax, y cada die conserva los expertos seleccionados que caen en su ventana (32 expertos por die en cuatro dies, 64 por die en dos, los 128 en uno). La segunda fusiona gate/up con SwiGLU y la tercera fusiona down con la suma ponderada, leyendo los pesos de cada experto local en su sitio desde el layout DRAM bfp4 existente, sin copia ni recuantización, para cualquier anchura de decodificación entre 1 y 32 filas. Los expertos de varios usuarios se agrupan en una unión por die, de modo que cada columna de pesos se lee una sola vez para todas las filas; un die sin expertos seleccionados escribe una parcial cero y el all-reduce existente suma los dies.
+
+En numérica, se mantienen los pesos de experto bfp4 y los logits del router en FP32 del bundle v1. La operación de ruta fusionada acumula los logits en un orden distinto y sus matmuls de experto acumulan en FP32, por lo que un octavo experto casi empatado puede elegirse de forma diferente y los últimos bits de la salida de un experto pueden variar. La fase de prefill (MoE ordenado por experto) no cambia.
 
 ## Capacidades
 
-- **Generacion de codigo**: el modelo subyacente esta especializado en programacion, capaz de generar, completar y depurar codigo en multiples lenguajes.
-- **Razonamiento y agentes**: soporta tareas agénticas, incluyendo planificacion multi-paso y uso de herramientas (tool calling), segun la documentacion de Qwen3-Coder.
-- **Contexto largo**: el contenedor permite una ventana de contexto de hasta 256 000 tokens, adecuada para repositorios de codigo extensos o conversaciones largas.
-- **Compatibilidad con OpenAI**: el servidor expone una API compatible con OpenAI, por lo que cualquier cliente OpenAI puede conectarse al endpoint local.
-- **Despliegue simplificado**: al ser un contenedor Docker, no requiere instalacion de dependencias en el host, solo Docker y una tarjeta Tenstorrent.
+- Generación de texto y código con soporte de tool calling mediante el parser `qwen3_coder`: una petición con `tools` devuelve `tool_calls` y `finish_reason: tool_calls`.
+- Programación agéntica: el modelo base está orientado a flujos de agente con llamadas a herramientas y razonamiento multi-paso.
+- API compatible con OpenAI en `/v1` (chat completions, completions y `/v1/models`), lo que permite conectar cualquier cliente OpenAI.
+- Contexto largo de hasta 256 000 tokens en los perfiles de dos y cuatro dies, adecuado para repositorios completos o conversaciones extensas.
+- Servicio multi-usuario con hasta 32 secuencias concurrentes y prefix caching.
+- Generación greedy por defecto (temperatura 0); los parámetros de muestreo por petición se aplican.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (etiquetas think) en la información disponible.
 
 ## Casos de uso
 
-- **Despliegue de un asistente de codigo en entornos Tenstorrent**: el contenedor permite levantar un servidor de inferencia local con una sola orden (`tt-model serve`), ideal para equipos que ya poseen hardware Tenstorrent y quieren evitar la complejidad de configurar tt-metal y vLLM manualmente.
-- **Integracion en pipelines de CI/CD**: gracias a la API compatible con OpenAI, el modelo puede integrarse en flujos de revision de codigo automatica, generacion de tests o autocompletado en editores, usando clientes estandar.
-- **Prototipado rapido de agentes de codigo**: con 256k de contexto y soporte para tool calling, se pueden construir agentes que naveguen por repositorios grandes, ejecuten comandos y generen parches.
-- **Entornos de desarrollo locales con hardware alternativo**: para desarrolladores que usan tarjetas Tenstorrent (P300), este contenedor ofrece una via directa para ejecutar un modelo de codigo de 30B sin necesidad de gestionar entornos Python complejos.
-- **Evaluacion de modelos en hardware propio**: al estar todo empaquetado, es facil reproducir benchmarks o pruebas de rendimiento en un cluster Tenstorrent, comparando con otros modelos servidos de forma similar.
-- **Formacion y experimentacion**: el contenedor puede usarse en cursos o laboratorios donde se ensene a servir modelos LLM en aceleradores no NVIDIA, gracias a su instalacion limpia y reproducible.
+- Asistente de código en IDE: el modelo puede autocompletar y explicar código con un contexto de hasta 256 000 tokens, suficiente para incluir varios ficheros de un repositorio en la misma ventana y mantener coherencia entre módulos.
+- Agente de refactorización multi-fichero: gracias al tool calling y al contexto largo, el agente puede leer ficheros, aplicar parches y ejecutar pruebas en cadena dentro de un mismo flujo de razonamiento multi-paso.
+- Automatización de revisión de código en CI/CD: integrado como servicio OpenAI-compatible en el puerto 20000, puede recibir diffs y devolver comentarios estructurados o llamadas a herramientas de linting en pipelines automatizados.
+- Generación de pruebas unitarias: el modelo recibe el código fuente y la descripción de la interfaz y produce tests; el soporte de tool calling permite invocar el runner de pruebas y corregir fallos de forma iterativa.
+- Atención a desarrolladores en documentación técnica: con 32 secuencias concurrentes y prefix caching, puede atender consultas multi-turno sobre documentación de API reutilizando el prefijo del manual entre usuarios.
+- Migración de código entre lenguajes o frameworks: el contexto largo permite pasar el fichero origen completo junto con las convenciones del destino y obtener una traducción coherente, con verificación mediante ejecución de tests.
+- Despliegue en infraestructura Tenstorrent: útil en entornos que ya disponen de aceleradores Blackhole p150 o p300 y quieren servir un modelo de código de 30B sin añadir GPUs, eligiendo el perfil según el número de dies disponibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas de rendimiento del modelo subyacente ni del contenedor. Para datos de rendimiento del modelo Qwen3-Coder-30B-A3B, se recomienda consultar la documentacion oficial de Qwen.
+La model card menciona una evaluación de precisión comparando el bundle v1 con el actual sobre p300x2 mediante lm-evaluation-harness 0.4.9 a temperatura 0, con conjuntos completos, 8 peticiones en vuelo y semilla 42, pero la tabla de resultados está truncada en la información proporcionada y no incluye cifras.
+
+| Evaluacion | v1 | Actual |
+|---|---|---|
+| Resultados | no disponible (tabla truncada) | no disponible (tabla truncada) |
+
+No se han publicado resultados de benchmarks completos en la información disponible.
 
 ## Requisitos de hardware
 
-- **Hardware requerido**: el perfil `default` del contenedor especifica una malla de **2x tarjetas Tenstorrent P300** (p300x2). No se soportan otras configuraciones en la informacion proporcionada.
-- **VRAM estimada**: no disponible. El modelo subyacente tiene 30B parametros totales con 3.3B activos, lo que sugiere que podria caber en ~16-20 GB de memoria, pero el contenedor no especifica el consumo exacto.
-- **GPU compatibles**: solo hardware Tenstorrent (arquitectura Blackhole). No es compatible con GPUs NVIDIA o AMD.
-- **Opciones de despliegue**: el contenedor se sirve mediante `tt-model serve`, que levanta un servidor vLLM con API OpenAI. No se mencionan alternativas como llama.cpp u Ollama.
-- **Latencia y throughput**: no disponibles en la informacion proporcionada.
+- No se sirve sobre GPU: requiere hardware Tenstorrent Blackhole (p150, p150x2, p150x4, p300 o p300x2). No hay estimación de VRAM porque el despliegue no usa GPUs.
+- Perfil `p300` (por defecto) o `p150x2`: dos dies, 64 expertos por die, contexto de 256 000 tokens, 32 secuencias.
+- Perfil `p300x2` o `p150x4`: cuatro dies, 32 expertos por die, contexto de 256 000 tokens; es el perfil más rápido.
+- Perfil `p150`: un solo die con los 128 expertos, contexto de 98 304 tokens (la cache KV bf16 ocupa 96 KiB por token en un die), sin fabric.
+- Despliegue mediante `tt serve raahemnabeel/qwen3-coder-30b-a3b` (Tenstorrent CLI, instalable con `uv tool install tenstorrent`) o `tt-model serve raahemnabeel/qwen3-coder-30b-a3b`; requiere Docker.
+- El primer arranque compila kernels para el dispositivo, lo que tarda varios minutos; el servidor está listo cuando registra `Application startup complete`.
+- El servidor escucha en el puerto 20000 (o el siguiente libre) con API compatible con OpenAI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion comparativa en el repositorio. El modelo subyacente Qwen3-Coder-30B-A3B-Instruct se puede comparar con otros modelos de codigo como Qwen2.5-Coder-32B (denso, no MoE) o DeepSeek-Coder-V2-Lite, pero no se han proporcionado datos concretos de rendimiento ni de licencia para establecer una tabla comparativa fiable. Se recomienda consultar los benchmarks oficiales de Qwen para el modelo subyacente.
+| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| qwen3-coder-30b-a3b (este paquete) | 30B | 3B | 256 000 (98 304 en p150) | no disponible | Hugging Face, requiere hardware Tenstorrent |
+| Qwen/Qwen3-Coder-30B-A3B-Instruct | 30B | 3B | no disponible en la informacion | no disponible | Hugging Face, pesos oficiales |
+| Ornith-1.5-35B-A3B (origen de los kernels fusionados) | 35B | no disponible | no disponible | no disponible | Hugging Face (raahemnabeel/ornith-1.5-35b-a3b) |
+
+La comparación con alternativas de la misma categoría en GPU no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Dependencia de hardware especifico**: el contenedor solo funciona con tarjetas Tenstorrent P300 (o similares de arquitectura Blackhole). No es portable a otras plataformas.
-- **Licencia del contenedor no especificada**: aunque el modelo subyacente es Apache 2.0, la licencia del paquete `tt-model` no se indica en el repositorio, lo que puede generar incertidumbre legal para uso comercial.
-- **Sin informacion sobre sesgos o alucinaciones**: al no haber documentacion del modelo subyacente en este repositorio, no se conocen sesgos especificos ni tasas de alucinacion. Como modelo de codigo, puede generar codigo incorrecto o inseguro si no se supervisa.
-- **Contexto largo pero con limitaciones practicas**: aunque el perfil soporta 256k tokens, el rendimiento real puede degradarse con contextos muy largos, y el coste de memoria aumenta proporcionalmente.
-- **Repositorio sin traccion**: con 0 descargas y 0 likes, el contenedor no ha sido validado por la comunidad; su uso en produccion deberia ir precedido de pruebas exhaustivas.
-- **Requiere Docker y conocimientos de Tenstorrent**: aunque simplifica el despliegue, el usuario debe tener experiencia con Docker y con el ecosistema Tenstorrent para resolver posibles incidencias.
+- La licencia no está disponible en la información proporcionada; antes de un uso comercial debe verificarse la licencia del checkpoint base Qwen/Qwen3-Coder-30B-A3B-Instruct y la del propio paquete.
+- El paquete está atado a hardware Tenstorrent Blackhole; no es desplegable en GPU convencional ni en CPU con esta receta.
+- El perfil `p150` reduce el contexto a 98 304 tokens frente a los 256 000 de los perfiles de dos y cuatro dies.
+- El perfil `p150x2` no se ha ejecutado en hardware según la model card, aunque comparte la malla (1,2) idéntica con `p300`.
+- La decodificación fusionada altera el orden de acumulación de los logits del router y acumula las matmuls de experto en FP32, por lo que un octavo experto casi empatado puede seleccionarse de forma distinta y los últimos bits de la salida pueden diferir respecto al bundle v1.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la ficha, lo que implica ausencia de validación comunitaria.
+- No se documentan sesgos conocidos, tasas de alucinación ni limitaciones idiomáticas del modelo base en la información proporcionada.
+- El primer arranque requiere compilación de kernels y varios minutos de espera, lo que complica el escalado elástico.
+- La tabla de evaluación de precisión está truncada en la información disponible; no se puede confirmar la equivalencia de calidad con v1 a partir de los datos publicados.
 
 ## Enlaces
 
-- Repositorio del contenedor: https://huggingface.co/raahemnabeel/qwen3-coder-30b-a3b
-- Modelo subyacente (Qwen3-Coder-30B-A3B-Instruct): https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct
-- Repositorio oficial de Qwen3-Coder en GitHub: https://github.com/QwenLM/Qwen3-Coder
-- Coleccion de Qwen3-Coder en Hugging Face: https://huggingface.co/collections/Qwen/qwen3-coder
+- Repositorio del paquete: https://huggingface.co/raahemnabeel/qwen3-coder-30b-a3b
+- Bundle v1: https://huggingface.co/raahemnabeel/qwen3-coder-30b-a3b-v1
+- Fusión Ornith-1.5-35B-A3B (kernels MoE fusionados): https://huggingface.co/raahemnabeel/ornith-1.5-35b-a3b
+- Modelo base: https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct
+- Tenstorrent CLI (prerrequisitos): https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
+- tt-model-manager: https://github.com/tenstorrent/tt-model-manager

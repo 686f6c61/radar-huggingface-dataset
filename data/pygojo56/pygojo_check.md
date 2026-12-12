@@ -2,81 +2,81 @@
 
 ## Resumen
 
-Pygojo_check es un modelo publicado en Hugging Face por el usuario pygojo56 bajo licencia MIT. La model card asociada está practicamente vacia: unicamente declara la licencia MIT, sin descripcion, sin arquitectura declarada, sin datos de entrenamiento ni resultados de evaluacion. El repositorio ocupa 20,7 GB, lo que sugiere pesos de gran tamano (compatible con un modelo denso de aproximadamente 10.000 millones de parametros en precision de 16 bits, o con un modelo mayor cuantizado), aunque esta estimacion no puede confirmarse con la informacion disponible.
+Pygojo_check es un repositorio de modelos publicado en Hugging Face por el usuario pygojo56 bajo licencia MIT. La model card asociada es prácticamente vacía: se limita a declarar la licencia y no incluye ninguna descripción del modelo, su arquitectura, su propósito ni sus datos de entrenamiento. El repositorio tiene un tamaño de 69,9 GB, lo que sugiere la presencia de pesos de un modelo de gran tamaño (posiblemente en el rango de decenas de miles de millones de parámetros en precisión completa o bf16), aunque no es posible confirmarlo sin acceso a los archivos.
 
-El modelo no registra descargas ni "likes" en el momento de la consulta y no tiene pipeline declarado en Hugging Face, por lo que su proposito funcional (generacion de texto, vision, embeddings u otro) no es verificable a partir de los metadatos publicos. Fue creado el 29 de octubre de 2026 y actualizado el 30 de octubre de 2026, lo que indica una publicacion muy reciente y sin ciclo de mantenimiento observable.
+No se dispone de información sobre arquitectura, número de parámetros, longitud de contexto, idiomas soportados ni proceso de entrenamiento. El nombre "check" sugiere que podría tratarse de un checkpoint intermedio o de una prueba de publicación, más que de un modelo listo para producción. La ausencia de descargas y likes refuerza la idea de que se trata de un artefacto sin difusión ni validación por parte de la comunidad.
 
-Por tanto, esta ficha documenta exclusivamente lo que puede contrastarse: identificador, autor, licencia, tamano del repositorio y fechas. Cualquier dato sobre arquitectura, contexto, idiomas o rendimiento debe considerarse no disponible y no debe asumirse en entornos de produccion sin una inspeccion directa de los ficheros de pesos y de la configuracion del repositorio.
+Dado que la información pública es mínima, esta ficha se limita a documentar lo que puede verificarse y marca explícitamente como "no disponible" todo aquello que no puede confirmarse. Cualquier evaluación de capacidades, rendimiento o idoneidad para producción requeriría inspeccionar directamente los archivos del repositorio y ejecutar pruebas de inferencia.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible (el repositorio ocupa 20,7 GB, lo que acota el orden de magnitud pero no confirma el numero de parametros) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (no se especifica safetensors, GGUF ni otros) |
+| Formato de pesos | no disponible (el tamaño del repo, 69,9 GB, es compatible con safetensors en bf16/fp16, pero no se confirma) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no describe si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida con componentes de espacio de estados o cualquier otra variante. Tampoco se indica el numero de capas, la dimension oculta, el mecanismo de atencion ni la estrategia de tokenizacion.
+No se ha publicado información sobre la arquitectura del modelo. La model card no menciona si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura híbrida con capas de estado (SSM) o cualquier otra variante. Tampoco se indica el número de capas, la dimensión de los embeddings, el mecanismo de atención ni la estrategia de tokenización.
 
-Respecto al entrenamiento, no hay datos sobre el volumen de tokens utilizados, la composicion del corpus, el uso de tecnicas de alineacion como RLHF, DPO o SFT, ni sobre posibles innovaciones tecnicas (decodificacion especulativa, atencion lineal, destilacion, etc.). El unico dato objetivo es el tamano del repositorio (20,7 GB), que permite acotar el orden de magnitud del modelo pero no sustituye a una ficha tecnica. Se recomienda inspeccionar `config.json`, `tokenizer_config.json` y los indices de pesos antes de cualquier uso.
+Respecto al entrenamiento, no hay datos sobre el volumen de tokens, la composición del corpus, el uso de técnicas de alineación como RLHF o DPO, ni sobre posibles innovaciones técnicas (decodificación especulativa, atención lineal, etc.). El tamaño del repositorio (69,9 GB) es el único indicio cuantitativo disponible y sugiere pesos de gran volumen, pero sin la model card no puede atribuirse a un número concreto de parámetros.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad especifica en la informacion disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta capacidad multilingue declarada.
-- No consta modo de razonamiento explicito (thinking mode), vision, audio ni multimodalidad.
-- El pipeline de Hugging Face no esta declarado, por lo que la tarea principal del modelo no es verificable desde los metadatos.
+- No se ha documentado ninguna capacidad específica en la información disponible.
+- No hay confirmación de soporte de generación de texto, razonamiento, código, matemáticas o visión.
+- No hay confirmación de soporte de tool calling ni function calling.
+- No hay confirmación de capacidades de agente o razonamiento multi-paso.
+- No hay confirmación de capacidades multilingües.
+- No hay confirmación de modos especiales (thinking mode, audio, etc.).
 
 ## Casos de uso
 
-- Evaluacion experimental controlada: dado que no hay documentacion, el unico uso razonable inmediato es la inspeccion tecnica del repositorio (carga de pesos, verificacion de tokenizer y ejecucion de pruebas de humo en un entorno aislado) para determinar que tarea puede desempenar.
-- Investigacion sobre publicaciones sin model card: sirve como caso de estudio de repositorios publicados sin documentacion suficiente, util para definir politicas internas de admision de modelos en una organizacion.
-- Pruebas de compatibilidad de tooling: comprobar si los pesos cargan correctamente en librerias como `transformers`, `vLLM` o `llama.cpp` una vez identificado el formato real de los ficheros.
-- Benchmark interno de referencia: si finalmente se confirma que es un modelo de lenguaje, podria incluirse en una bateria interna de evaluacion comparativa, siempre con la cautela de que no hay metricas publicadas del autor.
-- Prototipado con licencia permisiva: la licencia MIT facilita experimentacion y redistribucion en entornos corporativos, lo que lo hace apto para pruebas internas de concepto una vez validada su calidad.
-- Analisis de seguridad y reproducibilidad: util para estudiar la trazabilidad de artefactos publicados en Hugging Face sin informacion de origen, un problema relevante en la cadena de suministro de modelos.
+No es posible recomendar casos de uso concretos sin información verificable sobre las capacidades del modelo. Los siguientes escenarios son genéricos y quedan condicionados a una evaluación previa del repositorio:
+
+- Evaluación experimental en investigación: inspeccionar los pesos y la configuración para determinar la arquitectura y el propósito real del checkpoint antes de cualquier uso.
+- Pruebas de inferencia controladas: ejecutar el modelo en un entorno aislado para medir latencia, calidad de generación y comportamiento en tareas básicas.
+- Reproducción de experimentos: si el autor publica posteriormente documentación, el repositorio podría servir para replicar resultados.
+- Fine-tuning exploratorio: solo tras confirmar la arquitectura y el formato de pesos, podría evaluarse como base para ajuste fino.
+- Auditoría de seguridad: analizar los pesos y la tokenización en busca de comportamientos anómalos o sesgos antes de cualquier despliegue.
+- Docencia y formación: usar el repositorio como ejemplo de publicación de modelos en Hugging Face y de la importancia de documentar adecuadamente una model card.
+
+En todos los casos, la ausencia de documentación y de validación por la comunidad hace desaconsejable cualquier uso en producción sin una evaluación exhaustiva previa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision. Como referencia orientativa basada solo en el tamano del repositorio (20,7 GB), la carga en precision de 16 bits requeriria del orden de 20 GB o mas de VRAM, sin contar overhead de activaciones y cache KV.
-- GPU recomendadas: no disponible. Por el orden de magnitud del repositorio, una GPU consumer de 24 GB (RTX 3090, RTX 4090) podria quedarse justa en fp16 y requerir cuantizacion; GPUs de datacenter como A100 40/80 GB o H100 serian las opciones conservadoras.
-- Cabe en consumer GPU: no confirmado; dependera del formato de pesos y de la disponibilidad de versiones cuantizadas, que no se han publicado segun la informacion disponible.
-- Opciones de despliegue: no disponible. No se ha confirmado compatibilidad con vLLM, llama.cpp, Ollama, TGI ni transformers.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (69,9 GB) sugiere que la inferencia en precisión completa requeriría al menos esa cantidad de memoria, pero no puede confirmarse sin conocer el número de parámetros y el formato exacto de los pesos.
+- GPU recomendadas: no disponible. Si el modelo tiene decenas de miles de millones de parámetros, serían necesarias GPU de centro de datos (A100 80 GB, H100) o múltiples GPU consumer.
+- Compatibilidad con GPU consumer: no confirmada. Un repositorio de 69,9 GB no cabe en una única GPU consumer de 24 GB (RTX 4090) sin cuantización, y no se dispone de versiones cuantizadas publicadas.
+- Opciones de despliegue: no disponible. No se confirma compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros motores de inferencia.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible identificar modelos comparables porque se desconoce la arquitectura, el tamano exacto, la tarea y el rendimiento de Pygojo_check. Cualquier comparacion seria especulativa.
-
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
-|---|---|---|---|---|
-| Pygojo56/Pygojo_check | no disponible | no disponible | MIT | Practicamente inexistente |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No disponible. No se ha identificado ningún modelo comparable porque se desconoce la arquitectura, el tamaño y el propósito de Pygojo_check. Sin esos datos no es posible establecer una comparación rigurosa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay informacion sobre datos de entrenamiento, sesgos, idiomas ni comportamiento esperado.
-- Riesgo elevado de alucinacion y de comportamiento impredecible: sin evaluacion publicada no puede caracterizarse la fiabilidad del modelo.
-- Imposibilidad de verificar el origen de los datos de entrenamiento, lo que impide descartar problemas de copyright o de contaminacion de benchmarks.
-- Licencia MIT: permite uso comercial y modificacion, pero la licencia no cubre posibles reclamaciones sobre los datos de entrenamiento ni garantiza la calidad del artefacto.
-- Sin garantias de mantenimiento: el repositorio no muestra actividad posterior a octubre de 2026 ni issues resueltos.
-- No apto para produccion sin una auditoria previa de pesos, tokenizer y comportamiento en dominios sensibles.
-- El tamano de 20,7 GB implica costes de almacenamiento y de inferencia no triviales, que deben evaluarse antes de integrarlo en pipelines.
+- Documentación inexistente: la model card no describe el modelo, lo que impide conocer su propósito, arquitectura y limitaciones.
+- Riesgo de checkpoint incompleto o de prueba: el nombre "check" y la ausencia de descargas sugieren que podría no ser un modelo finalizado.
+- Sesgos desconocidos: al no haber información sobre los datos de entrenamiento, no puede evaluarse el sesgo.
+- Riesgo de alucinación: no evaluable sin pruebas de inferencia.
+- Limitaciones de contexto e idioma: no disponibles.
+- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías sobre el funcionamiento del modelo; la responsabilidad recae en quien lo utilice.
+- Ausencia de validación comunitaria: cero descargas y cero likes implican que no hay evidencia externa de que el modelo funcione correctamente.
+- Recomendación: no desplegar en producción sin una auditoría técnica completa de los pesos, la configuración y el comportamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/pygojo56/Pygojo_check
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.
+- Repositorio en Hugging Face: https://huggingface.co/pygojo56/Pygojo_check
+- No se han encontrado papers, blogs, repositorios de código ni demos asociados en la información disponible.

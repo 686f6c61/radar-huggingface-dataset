@@ -2,75 +2,93 @@
 
 ## Resumen
 
-El modelo `miyuki17/openevo-h143-qwen25-7b-webshop` es un adaptador PEFT (SD-LoRA) sobre el modelo base `Qwen/Qwen2.5-7B-Instruct`, desarrollado por el usuario miyuki17 como parte del experimento OpenEVO H1.43-ON. El objetivo científico es investigar si la evolución endógena sin profesor (teacher-free) de adaptadores SD-LoRA, mediante el framework OpenEVO, puede mejorar el rendimiento de Qwen2.5-7B en tareas de compra en línea simuladas (WebShop) bajo un presupuesto de interacción fijo de 21.920 rollouts. Este experimento se enmarca en la línea de investigación sobre adaptación eficiente de modelos de lenguaje sin necesidad de datos etiquetados externos ni señales de profesor.
+`openevo-h143-qwen25-7b-webshop` es un adaptador PEFT (SD-LoRA) publicado por el usuario `miyuki17` como artefacto del experimento H1.43-ON de la campaña OpenEVO. No es un modelo completo: el repositorio contiene únicamente estados de adaptador sobre `Qwen/Qwen2.5-7B-Instruct`, junto con metadatos de reproducibilidad. El objetivo científico era evaluar si una evolución endógena de SD-LoRA sin profesor (teacher-free) podía mejorar el rendimiento del modelo base en el entorno WebShop bajo el mismo presupuesto nominal de interacciones que la receta pública SEED de dos etapas.
 
-En el momento de la publicación inicial, el repositorio contiene únicamente metadatos y la declaración del diseño experimental; no se han subido todavía los pesos del adaptador ni los resultados finales. El adaptador, cuando esté disponible, se cargará sobre el modelo base Qwen2.5-7B-Instruct, que es un transformer decoder con 7.000 millones de parámetros y una ventana de contexto de 128.000 tokens. La relevancia actual radica en que explora un paradigma de entrenamiento alternativo (evolución endógena) que podría reducir la dependencia de supervisión externa en tareas de interacción con entornos.
+El experimento se detuvo de forma anticipada el 2026-08-27 en el rollout 12.448 de 21.920 previstos, tras detectar un problema de validez en el muestreo de la etapa 1: con `temperature=0.0` y ocho rollouts por tarea, las 180 tareas produjeron secuencias de acciones y completions idénticas en sus ocho intentos (172 tareas a 0/8 y 8 tareas a 8/8). El panel final fijo de 128 tareas nunca se ejecutó, por lo que no existe puntuación final ni conclusión causal.
 
-## Especificaciones técnicas
+Por tanto, el valor de este repositorio es documental y de trazabilidad, no de rendimiento: sirve como evidencia de procedencia, auditoría y cierre de un experimento fallido, y no como un modelo listo para producción. El adaptador de la etapa 1 sí pasó verificación de recarga (SHA-256 `72735e698344bd3219d568e4a898664aded8e9c65124f710ed0db4193c09455f`).
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador SD-LoRA sobre transformer decoder (Qwen2.5-7B-Instruct) |
-| Parametros totales | No disponible (el adaptador no especifica el número de parámetros; el modelo base tiene 7.000 millones) |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | Hereda la del modelo base: 128.000 tokens (no se modifica con el adaptador) |
-| Tipos de cuantizacion | No disponible (no se han publicado pesos del adaptador) |
-| Idiomas soportados | Inglés (según la etiqueta `language: en`; el modelo base soporta multilingüe, pero el adaptador se ha entrenado para tareas en inglés) |
-| Licencia | `other` (no especificada; el modelo base es Apache-2.0, pero el adaptador tiene una licencia propia no detallada) |
-| Formato de pesos | No disponible (se espera que sea un adaptador PEFT, probablemente en formato safetensors, pero no se ha publicado) |
+| Arquitectura | Adaptador PEFT SD-LoRA sobre transformer decoder-only (Qwen2.5-7B-Instruct); el repositorio no incluye pesos del modelo base |
+| Parametros totales | No disponible (el adaptador no declara recuento; el base es de 7B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del base Qwen2.5-7B-Instruct, sin confirmar en la card) |
+| Tipos de cuantizacion | No disponible (el repositorio solo contiene safetensors del adaptador) |
+| Idiomas soportados | Ingles y chino (tags `en`, `zh`); el campo de idioma de Hugging Face lista solo `en` |
+| Licencia | `other` (el modelo base Qwen2.5-7B-Instruct se indica como Apache-2.0; la licencia del codigo fuente OpenEvo no tiene credencial original fiable y no se publica) |
+| Formato de pesos | safetensors (adaptador PEFT); sin GGUF ni pesos completos |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se basa en la técnica SD-LoRA (State-Diagonal LoRA), una variante de LoRA que modifica selectivamente ciertas capas del modelo base. El entrenamiento se realiza mediante el framework OpenEVO, que implementa un algoritmo de evolución endógena: el propio modelo genera sus propias señales de mejora sin recurrir a un profesor externo (teacher-free). El experimento H1.43-ON utiliza un presupuesto de 21.920 oportunidades de rollout en el entorno WebShop (versión pequeña), dividido en dos etapas: la etapa 1 con 1.440 rollouts y una oportunidad de bootstrap endógeno, y la etapa 2 con 20.480 rollouts organizados en 80 bloques de 256 intentos. Cada bloque selecciona las primeras ocho tareas con dos éxitos exactos cualificados y aplica ocho incrementos secuenciales de SD-LoRA; si no se cumplen los criterios, se registra una actualización nula. No se utilizan llamadas al profesor ni tokens de profesor en todo el proceso. El modelo base se mantiene congelado y solo se actualizan los parámetros del adaptador.
+El artefacto es un adaptador SD-LoRA (Low-Rank Adaptation con descomposición de rangos, según la nomenclatura del proyecto) aplicado sobre Qwen2.5-7B-Instruct, un transformer decoder-only denso de 7.000 millones de parámetros. El entrenamiento se realizó en el entorno WebShop small con un flujo de tareas compatible con SEED y limpiado de held-out, con horizonte de 15 acciones y un presupuesto nominal de 21.920 oportunidades de rollout: etapa 1 con 1.440 rollouts y un bootstrap endógeno, y etapa 2 con 80 bloques de 256 rollouts.
 
-No se han publicado detalles sobre la composición del dataset de entrenamiento más allá de que se usa el entorno WebShop con una corriente de tareas limpiada y compatible con SEED. Tampoco se especifica si se aplicaron técnicas como RLHF o DPO; el enfoque es puramente evolutivo.
+La innovación declarada es la evolución endógena sin profesor (zero teacher calls), frente a la receta SEED que emplea información de profesor en la etapa 1. No obstante, la auditoría posterior reveló que la etapa 1 usó `temperature=0.0`, lo que colapsó el presupuesto de exploración en repetición determinista. Además, todos los bloques cerrados de la etapa 2 fueron `NO_UPDATE`: no se generaron nuevos bytes de política y cada bloque apunta al adaptador de la etapa 1. El bloque 43 parcial quedó en cuarentena y no se publica como checkpoint cerrado. No hay datos sobre composición del dataset, número de tokens ni uso de RLHF/DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: al ser un adaptador sobre Qwen2.5-7B-Instruct, hereda las capacidades generales del modelo base, incluyendo generación de texto, razonamiento de sentido común y comprensión de instrucciones.
-- Interacción con entornos: el adaptador está diseñado específicamente para tareas de navegación y compra en el simulador WebShop, donde el modelo debe tomar decisiones secuenciales (seleccionar productos, navegar por categorías, completar compras).
-- Tool calling y function calling: el modelo base Qwen2.5-7B-Instruct soporta estas capacidades, pero no se ha verificado si el adaptador las mantiene o mejora.
-- Multilingüismo: el adaptador se ha entrenado solo en inglés, aunque el modelo base es multilingüe. No se ha evaluado el rendimiento en otros idiomas.
-- Capacidades especiales: no se han documentado modos de pensamiento, visión o audio. El adaptador se centra en tareas de texto.
+- Generación de texto y razonamiento heredados de Qwen2.5-7B-Instruct, condicionados por el adaptador de la etapa 1.
+- Interacción multi-turno orientada a tareas de compra en WebShop (selección de producto, navegación y acciones de compra).
+- Seguimiento de instrucciones en inglés y chino, según los tags del repositorio.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada para este adaptador.
+- Capacidades de agente y razonamiento multi-paso: el adaptador fue entrenado para un horizonte de 15 acciones en WebShop, pero no se documenta un modo de agente general.
+- Capacidades especiales (thinking mode, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Investigación en aprendizaje por refuerzo evolutivo: el adaptador sirve como caso de estudio para evaluar si la evolución endógena sin profesor puede competir con métodos supervisados en entornos de interacción como WebShop.
-- Benchmarking de adaptadores LoRA: los resultados del experimento (cuando se publiquen) permitirán comparar el rendimiento de SD-LoRA evolutivo frente a adaptadores entrenados con métodos tradicionales.
-- Desarrollo de agentes de compra en línea: si el adaptador demuestra mejoras, podría integrarse en sistemas de automatización de compras en entornos simulados o reales, aunque su uso en producción aún no está validado.
-- Estudio de eficiencia de entrenamiento: el enfoque teacher-free reduce la dependencia de datos etiquetados, lo que podría aplicarse a dominios donde la supervisión externa es costosa.
-- Reproducibilidad científica: el repositorio está diseñado para proporcionar un registro completo de reproducibilidad, útil para investigadores que quieran replicar o extender el experimento.
-- Evaluación de robustez: el diseño con un panel fijo de 128 tareas y evaluación test-last permite medir la generalización del adaptador sin sesgos de selección.
+- Auditoría de experimentos de aprendizaje por refuerzo: el repositorio permite reconstruir la procedencia del run H1.43-ON, verificar hashes del adaptador y revisar la decisión de parada anticipada; es adecuado porque incluye manifiestos, recibos y registro de cierre.
+- Reproducción de fallos metodológicos: sirve para estudiar el efecto de `temperature=0.0` en presupuestos de exploración con múltiples rollouts por tarea, usando las 180 tareas auditadas como evidencia concreta.
+- Investigación sobre SD-LoRA: el adaptador de la etapa 1, verificado por recarga, puede cargarse sobre Qwen2.5-7B-Instruct para inspeccionar qué cambios induce un entrenamiento sin profesor en un dominio de compra.
+- Docencia y formación en MLOps científico: el caso ilustra controles de licencia, escaneo de secretos, verificación de recarga y publicación condicionada de checkpoints.
+- Desarrollo de pipelines de evaluación con panel fijo: el diseño del panel de 128 tareas test-last, nunca usado para selección de checkpoint, es reutilizable como plantilla de evaluación honesta en otros experimentos.
+- Comparación de recetas de entrenamiento: permite contrastar la receta SEED con profesor frente a la aproximación teacher-free de OpenEVO en igualdad de presupuesto nominal de interacción, aunque sin resultados finales válidos.
+- Referencia para trazabilidad entre plataformas: el bloque de identidad cross-platform y el binding con el registro sirven como ejemplo de gobernanza de artefactos en Hugging Face.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El experimento está en curso y la model card indica explícitamente que no hay puntuaciones BASE, puntuaciones finales ni afirmaciones de victoria/derrota en la publicación inicial. Los resultados se añadirán solo después de completar el presupuesto total, la evaluación test-last y la reconciliación.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que el panel final fijo de 128 tareas no se ejecutó y que no se reclama puntuación final ni conclusión de efecto causal. El único dato cuantitativo publicado es el recuento de rollouts: 12.448 de 21.920 (56,8 % del presupuesto), con 172 tareas a 0/8 y 8 tareas a 8/8 en la etapa 1.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al ser un adaptador LoRA sobre Qwen2.5-7B-Instruct, los requisitos son los del modelo base. En FP16, el modelo base requiere aproximadamente 14-16 GB de VRAM. Con cuantización (por ejemplo, 4 bits), puede reducirse a unos 6-8 GB.
-- GPU recomendadas: para FP16, una GPU con 16 GB o más (RTX 4090, A100 40 GB, etc.). Para cuantización 4 bits, una GPU con 8 GB (RTX 3060, RTX 4060, etc.) podría ser suficiente.
-- Compatibilidad con GPU de consumo: sí, el modelo base cabe en GPUs de consumo con al menos 8 GB de VRAM si se cuantiza. El adaptador añade una sobrecarga mínima.
-- Opciones de despliegue: al ser un adaptador PEFT, se puede cargar con la librería `peft` de Hugging Face junto con `transformers`. También es compatible con frameworks de inferencia como vLLM, llama.cpp (si se convierte a GGUF) u Ollama, aunque no se ha verificado la compatibilidad específica.
-- Latencia y throughput: no se han publicado datos específicos para este adaptador. En general, Qwen2.5-7B-Instruct en una GPU moderna (A100) puede generar alrededor de 20-40 tokens por segundo en FP16, pero esto depende de la implementación y la cuantización.
+- VRAM estimada para inferencia: no disponible para el adaptador; para el modelo base Qwen2.5-7B-Instruct en FP16 se requieren aproximadamente 15-16 GB, y en cuantización de 4 bits alrededor de 5-6 GB (estimación estándar para 7B, no publicada en la card).
+- GPU recomendadas: no disponibles en la información proporcionada; para el base, A100 40 GB, H100 o RTX 4090 24 GB son suficientes en FP16.
+- Cabe en GPU de consumo: el modelo base sí en RTX 4090 (24 GB) en FP16 y en GPUs de 8-12 GB con cuantización; el adaptador en sí ocupa 0,1 GB.
+- Opciones de despliegue: PEFT sobre transformers para cargar el adaptador; vLLM, llama.cpp, Ollama o TGI no están documentados para este artefacto.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información comparativa publicada para este adaptador. El experimento está diseñado para comparar contra el método SEED (que usa profesor externo), pero no se han publicado resultados. Como referencia, el modelo base Qwen2.5-7B-Instruct se puede comparar con otros modelos de 7B como Llama 3.1 8B o Mistral 7B, pero el adaptador no modifica las capacidades generales del modelo base, solo su comportamiento en WebShop. No se puede establecer una comparativa fiable sin datos de evaluación.
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| openevo-h143-qwen25-7b-webshop | Adaptador sobre 7B | No disponible | SD-LoRA PEFT | `other` | Público en HF, 0 descargas |
+| Qwen/Qwen2.5-7B-Instruct | 7B | No disponible en esta ficha | Modelo completo | Apache-2.0 | Público en HF |
+| Receta SEED (dos etapas) | Depende del base | No disponible | Entrenamiento con profesor | No disponible | Referencia metodológica, no artefacto comparable |
+| Adaptadores LoRA genéricos sobre Qwen2.5-7B | Adaptador | Heredado del base | LoRA estándar | Variable | Amplia disponibilidad en HF |
+
+La comparación es limitada: este repositorio no es un modelo autónomo y no ofrece métricas de rendimiento que permitan situarlo frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- El repositorio actualmente solo contiene metadatos; no hay pesos de adaptador disponibles para su uso. Cualquier intento de cargar el modelo fallará hasta que se publiquen los checkpoints.
-- El experimento está en curso; no hay resultados finales ni afirmaciones de eficacia. Los usuarios no deben asumir que el adaptador mejora el rendimiento del modelo base.
-- La licencia del adaptador es `other` y no está especificada. Antes de cualquier uso comercial, es necesario verificar los términos de redistribución y la compatibilidad con la licencia del modelo base (Apache-2.0).
-- El adaptador se ha entrenado solo en inglés y para tareas de WebShop; su rendimiento en otros dominios o idiomas no está garantizado.
-- El modelo base Qwen2.5-7B-Instruct puede presentar sesgos y alucinaciones inherentes a los modelos de lenguaje. El adaptador no corrige estos problemas.
-- No se ha verificado la seguridad del adaptador (por ejemplo, posibles inyecciones de prompt o comportamientos no deseados) en entornos de producción.
+- No es un modelo completo: requiere descargar por separado `Qwen/Qwen2.5-7B-Instruct` y aceptar sus términos.
+- El experimento se detuvo antes de tiempo y el panel final de 128 tareas no se ejecutó; no hay evidencia de mejora sobre el modelo base.
+- La etapa 1 usó `temperature=0.0`, lo que invalidó el presupuesto de exploración y convierte el run en evidencia diagnóstica, no en resultado de eficacia.
+- Todos los bloques cerrados de la etapa 2 fueron `NO_UPDATE`; el adaptador publicado es esencialmente el de la etapa 1.
+- El bloque 43 parcial está en cuarentena y no debe tratarse como checkpoint válido.
+- Licencia `other` sin texto claro en la información disponible; la licencia del código OpenEvo no tiene credencial original fiable, lo que genera incertidumbre para uso comercial.
+- Riesgo de alucinación y sesgos: no evaluados en la información proporcionada; al ser un adaptador de dominio WebShop, su comportamiento fuera de ese entorno no está caracterizado.
+- Idiomas: los tags incluyen chino e inglés, pero el campo de idioma de Hugging Face solo lista inglés; no hay evaluación multilingüe.
+- Sin descargas ni likes: no hay evidencia de uso comunitario ni validación externa.
+- No apto para producción sin una evaluación propia sobre el dominio objetivo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/miyuki17/openevo-h143-qwen25-7b-webshop
-- Repositorio GitHub de origen (fuente de verdad): https://github.com/mykcs/openevo-experiment
-- Modelo base Qwen2.5-7B-Instruct: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Framework OpenEVO (referencia): https://github.com/CompLifeLab-ZJU/OpenEvo
-- Búsqueda de modelos con etiqueta `openevo`: https://huggingface.co/models?other=openevo
+- Modelo en Hugging Face: https://huggingface.co/miyuki17/openevo-h143-qwen25-7b-webshop
+- Colección OpenEvo WebShop: https://huggingface.co/collections/miyuki17/openevo-webshop-6a91a3b9f4b19ace3f777e30
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Repositorio de gobernanza: `mykcs/openevo-experiment` en el commit `bb57c88eb5de3036dee3ea9b095bc550dd6882c8`
+- Estándar de idioma: `mykcs/openevo-experiment` en el commit `a1994980f16a922374f25442a599031825b2cf03`
+- Fuente OpenEvo: `CompLifeLab-ZJU/OpenEvo`, pin estable `796e6248a61112a61c880885844d3b0420c0b6ae`
+- Documentos internos citados: `README.zh-CN.md`, `EARLY_STOP_2026-08-27.md`
+- Entorno WebShop: no se proporciona enlace en la información disponible

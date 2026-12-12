@@ -35,12 +35,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 23,
   "trending_score": 0,
   "parameters": 36342803091,
   "parameters_human": "36.34B",
-  "storage_bytes": 39070969450,
-  "storage_human": "39.1 GB",
+  "storage_bytes": 62111485922,
+  "storage_human": "62.1 GB",
   "context_length": null,
   "base_model": "Blackfrost-AI/Cyber-Frost-35B, Qwen/Qwen4-35B-A3B",
   "formats": [

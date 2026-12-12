@@ -2,106 +2,116 @@
 
 ## Resumen
 
-Auto Seek es un modelo de clasificacion de imagenes derivado de CLIP ViT-B/32, publicado por el usuario mrx-31415 en Hugging Face. No es un modelo de lenguaje ni un sistema multimodal generativo: se trata de un clasificador binario-multietiqueta que puntua fotogramas individuales de video para determinar si el contenido principal de la pieza ya ha comenzado. Su proposito concreto es alimentar el plugin Auto Seek del servidor multimedia autoalojado Stash, que lo emplea para localizar el punto exacto donde arranca el contenido tras la introduccion y permitir asi el salto automatico de la intro durante la reproduccion.
+Auto Seek es un conjunto de modelos de visión por computador publicados por el usuario mrx-31415 en Hugging Face, pensados como motor de inferencia del plugin homónimo para el servidor de medios autoalojado Stash. Su función concreta es localizar el inicio del contenido principal de un vídeo para que el reproductor pueda saltarse la introducción. No es un modelo de lenguaje ni un clasificador de imágenes genérico: es un detector temporal de actos sobre fotogramas sueltos, empaquetado en ONNX y derivado de codificadores de imagen CLIP y PE-Core.
 
-El modelo parte del codificador de imagenes de CLIP ViT-B/32 con pesos LAION-2B (laion/CLIP-ViT-B-32-laion2B-s34B-b79K) y fue afinado entrenando los tres ultimos bloques del transformer y dos capas de salida pequenas sobre fotogramas de una biblioteca privada, etiquetados a partir de marcadores de capitulo y revisados manualmente. El resultado se distribuye como un unico archivo ONNX de 89 MB con pesos cuantizados a int8, lo que lo hace extremadamente ligero y desplegable incluso en hardware modesto.
+El repositorio contiene tres variantes de pesos (`b32 v2`, `pecb16 v2` y `pecl14 v1`) más cabezas temporales auxiliares, todas con cuantización dinámica int8 selectiva y licencia MIT. Cada modelo puntúa un fotograma con 28 salidas probabilísticas correspondientes a actos concretos, y el plugin combina esas puntuaciones con la posición del fotograma en el vídeo para bisecar y encontrar el primer instante que supera un umbral.
 
-Es relevante por su enfoque pragmatico: reutiliza un backbone contrastivo bien conocido, lo adapta a una tarea especifica de segmentacion temporal de video mediante muestreo de escenas y busqueda por biseccion, y lo empaqueta en un formato ONNX autocontenido (la normalizacion de CLIP forma parte del grafo). La licencia MIT facilita su integracion en proyectos de codigo abierto, aunque su ambito de aplicacion es deliberadamente estrecho y experimental.
+La relevancia es acotada pero clara: demuestra un patrón útil de reutilización de codificadores CLIP con ajuste fino ligero para una tarea de segmentación temporal muy específica, con métricas de acierto publicadas sobre vídeos retenidos y decisiones de cuantización documentadas con correlaciones medidas frente al modelo en coma flotante.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CLIP ViT-B/32 (codificador de imagenes, transformer ViT) con cabezas de clasificacion adicionales; exportado en ONNX opset 17 |
-| Parametros totales | no disponible (el backbone ViT-B/32 ronda los 88 M de parametros, pero el autor no declara el total tras el afinado) |
+| Arquitectura | Codificador de imagen tipo ViT (CLIP ViT-B/32, PE-Core ViT-B/16 y PE-Core ViT-L/14) con cabeza de clasificación de 28 actos y cabeza temporal auxiliar |
+| Parametros totales | no disponible (los ficheros ONNX pesan 119 MB, 148 MB y 400 MB respectivamente) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada de imagen fija 224 × 224 × 3 mas un vector de posicion de 3 valores) |
-| Tipos de cuantizacion | pesos int8 con cuantizacion dinamica; unico artefacto publicado de 89 MB |
-| Idiomas soportados | no disponible (no procesa texto; las etiquetas de salida son numericas) |
+| Longitud de contexto | no aplica (entrada por fotograma: 224 × 224 × 3 píxeles más un vector de posición de 3 valores) |
+| Tipos de cuantizacion | int8 dinámica en la mayoría de pesos, con capas críticas en float32 (patch embedding y cuatro capas MLP/atención en b32 v2; capa MLP del bloque 6 y capas de salida en pecb16 v2) |
+| Idiomas soportados | no disponible (no procesa texto) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (archivo `auto-seek-clip3-v1.onnx`, opset 17) |
-
-Detalles de entrada y salida declarados por el autor:
-
-| Tensor | Tipo | Forma | Descripcion |
-|---|---|---|---|
-| `pixels` | uint8 | N × 224 × 224 × 3 | RGB, cuadrado central del fotograma con el lado corto escalado a 224 |
-| `q` | float32 | N × 3 | posicion en el video (proporcion de su longitud, minutos desde el inicio, duracion en horas) |
-| `started` | float32 | N | probabilidad de que el contenido principal haya comenzado |
-| `acts` | float32 | N × 10 | distribucion de categorias de actividad (funcionalidad futura; v1 usa solo `started`) |
+| Formato de pesos | ONNX (un fichero por modelo más un fichero `-head.onnx` de cabeza temporal) |
 
 ## Arquitectura y entrenamiento
 
-La base es el codificador de imagenes de CLIP ViT-B/32 con pesos LAION-2B, un Vision Transformer que divide la imagen en parches de 32 × 32 pixeles y los procesa mediante atencion multi-cabeza. Sobre esa representacion, el autor anade una entrada auxiliar de posicion temporal (`q`, tres valores float32) y dos cabezas de salida: una escalar (`started`) y otra de diez categorias (`acts`). El afinado consistio en entrenar los tres ultimos bloques del transformer junto con dos capas de salida pequenas, manteniendo el resto del backbone congelado. La normalizacion propia de CLIP esta incorporada dentro del grafo ONNX, de modo que los bytes crudos de `ffmpeg -f rawvideo -pix_fmt rgb24` pueden alimentar directamente el tensor `pixels`.
+Cada variante parte de un codificador de imagen preentrenado: CLIP ViT-B/32 y ViT-B/16 con pesos LAION-2B, y PE-Core ViT-B/16 y ViT-L/14 de Meta. Sobre ese codificador se ajustan los últimos bloques del transformer (tres en la versión v1, seis en v2) y una capa de salida pequeña que produce 28 puntuaciones en el rango 0–1. La entrada es un tensor `pixels` uint8 de forma `N × 224 × 224 × 3` en RGB, recortado al cuadrado central del fotograma con el lado corto escalado a 224, más un tensor `q` float32 de forma `N × 3` con la posición en el vídeo (proporción de la duración, minutos desde el inicio y duración en horas). La normalización propia de cada modelo está incluida en el grafo, de modo que se pueden alimentar directamente bytes crudos de `ffmpeg`.
 
-Los datos de entrenamiento provienen de fotogramas de una biblioteca privada, etiquetados a partir de marcadores de capitulo y verificados manualmente; el material de entrenamiento no se distribuye y no se declara el numero de tokens, imagenes ni la composicion del dataset. No se menciona uso de RLHF, DPO ni tecnicas de alineacion, algo esperable en un clasificador de vision. La innovacion tecnica destacable es el pipeline de inferencia descrito en la model card: el plugin muestrea una escena en varios puntos, escanea el tramo donde `started` cambia y aplica biseccion hasta localizar el primer fotograma que supera el umbral. Los pesos estan cuantizados dinamicamente, por lo que el autor recomienda puntuar un fotograma por llamada para obtener resultados independientes del tamano de lote.
+El entrenamiento se hizo sobre fotogramas de una biblioteca privada, etiquetados a partir de marcadores de capítulo emparejados automáticamente con los fotogramas y con etiquetas suaves procedentes de un modelo profesor. La versión v2 incorpora además fotogramas revisados a mano y respuestas de test verificadas manualmente. El material de entrenamiento no se distribuye. La cuantización se ajustó empíricamente: en v2, aplicar int8 a la MLP del bloque 6 degradaba la correlación con el modelo float a 0,86, por lo que esa capa y las de salida se mantienen en float32, lo que recupera una correlación de 0,994 sin coste de velocidad. El modelo se evaluó con 210 vídeos retenidos con inicios verificados a mano, y la búsqueda del plugin acierta dentro de 60 segundos del inicio real en el 78 % de los casos para la etapa por defecto (oral, manos o sexo), el 76 % para «besos o posterior» y el 65 % para posiciones sexuales con la variante b16 v2.
 
 ## Capacidades
 
-- Clasificacion binaria de fotogramas: estima la probabilidad (`started`) de que el contenido principal haya comenzado en un fotograma dado.
-- Clasificacion multietiqueta auxiliar: produce una distribucion (`acts`) sobre 10 categorias de actividad, reservada para una version futura del plugin.
-- Localizacion temporal de inicio de contenido: combinada con el muestreo y la biseccion del plugin, permite detectar el punto de arranque del contenido en un video.
-- Deteccion de limites de intro: capacidad practica derivada de la anterior, orientada al salto automatico de introducciones.
-- Entrada de posicion temporal: acepta metadatos del video (proporcion de longitud, minutos desde el inicio, duracion en horas) junto al fotograma, lo que aporta contexto temporal a la puntuacion.
-- Inferencia via ONNX Runtime: el grafo es autocontenido (normalizacion CLIP incluida) y acepta bytes RGB crudos.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, tool calling, soporte de agentes ni capacidades multilingues; no es un modelo de lenguaje.
+- Clasificación de fotogramas en 28 categorías de actos, con puntuaciones independientes por categoría (varias pueden activarse a la vez).
+- Detección del inicio del contenido principal de un vídeo mediante bisección sobre la curva de puntuación a lo largo del tiempo.
+- Etapas configurables por el usuario: «besos o posterior», «oral, manos o sexo» (por defecto) y «posiciones sexuales».
+- Entrada de posición temporal (`q`) que permite a la cabeza temporal contextualizar el fotograma dentro de la duración del vídeo.
+- Procesamiento directo de bytes RGB crudos de `ffmpeg` sin preprocesado externo, gracias a la normalización incluida en el grafo ONNX.
+- Tres puntos de equilibrio precisión/velocidad: b32 v2 (unos 0,02 s por fotograma en dos hilos de CPU de escritorio), pecb16 v2 (unas cuatro veces más lento) y pecl14 v1 (el más preciso y el más lento).
+- No soporta tool calling, agentes, razonamiento multi-paso, texto, audio ni diálogo; es exclusivamente un clasificador visual por fotograma.
 
 ## Casos de uso
 
-- Salto automatico de intro en servidores multimedia: el caso principal. El plugin Auto Seek muestrea escenas del video, escanea el tramo donde `started` cambia y bisecciona hasta el primer fotograma por encima del umbral, de modo que el reproductor puede saltar la introduccion sin intervencion manual.
-- Etiquetado y curacion de bibliotecas autoalojadas: integrado en Stash, permite marcar puntos de inicio de contenido de forma masiva sobre colecciones existentes, reduciendo la revision manual de cada archivo.
-- Preprocesado de pipelines de video: al puntuar un fotograma por llamada con un grafo ONNX de 89 MB, puede insertarse como etapa ligera en flujos de `ffmpeg` para recortar cabeceras antes de tareas posteriores (transcodificacion, indexacion, analisis).
-- Segmentacion temporal asistida: la salida `acts` (10 categorias) puede emplearse en una version futura para clasificar actividades dentro del video y construir indices por tipo de escena.
-- Prototipado de investigacion en vision aplicada: sirve como ejemplo reproducible de afinado parcial de un backbone CLIP congelado y exportacion ONNX con normalizacion embebida, util para experimentos de clasificacion de fotogramas.
-- Despliegue en hardware de gama baja: por su tamano (89 MB, int8) y su naturaleza de clasificador de una sola imagen, puede ejecutarse en CPU o en GPUs consumer pequenas dentro de servicios domoticos o NAS.
-- Filtrado previo en herramientas de catalogacion: descartar rapidamente fotogramas irrelevantes (pausas, cabeceras) antes de pasarlos a modelos de vision mas costosos.
+- Saltar introducciones en un servidor Stash: el plugin muestrea un fragmento del vídeo, localiza la zona donde cambia la puntuación de la etapa elegida y biseca hasta el primer fotograma que supera el umbral, comprobándolo junto con otro fotograma diez segundos posterior. Es el caso de uso nativo y el único documentado por el autor.
+- Indexación automática de bibliotecas multimedia: las 28 puntuaciones por fotograma permiten generar metadatos temporales y marcar segmentos sin intervención manual, reutilizando el mismo pipeline de muestreo del plugin.
+- Preetiquetado para revisión humana: las salidas probabilísticas sirven como propuesta inicial que un revisor corrige, reduciendo el coste de anotar manualmente marcas de capítulo o inicios de escena.
+- Filtrado y moderación de contenido: al ser un clasificador de actos explícitos, puede emplearse para detectar y separar material para adultos en flujos de ingesta, aunque el autor lo etiqueta como `not-for-all-audiences`.
+- Investigación en segmentación temporal débilmente supervisada: el enfoque de ajustar solo los últimos bloques de un CLIP congelado y una cabeza temporal pequeña es un patrón reproducible para tareas de localización de eventos con pocos datos etiquetados.
+- Despliegue en CPU sin GPU: con 119 MB en int8 y 0,02 s por fotograma en dos hilos, la variante b32 v2 puede ejecutarse en servidores domésticos de bajo consumo donde no hay acelerador disponible.
+- Integración en pipelines ONNX Runtime: al incluir la normalización en el grafo y aceptar bytes crudos, encaja en etapas de preprocesado ya existentes basadas en `ffmpeg` sin dependencias adicionales de Python.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados en benchmarks estandar (MMLU, HumanEval, GSM8K u otros). El unico dato de rendimiento declarado es una metrica de tarea: sobre 196 videos reservados con puntos de inicio verificados manualmente, la busqueda del plugin acierta dentro de un margen de 60 segundos respecto al inicio elegido a mano en aproximadamente el 79 % de los casos.
+El autor publica métricas de acierto del plugin (no benchmarks estándar de clasificación) sobre vídeos retenidos con inicios verificados a mano. La tabla siguiente recoge el porcentaje de casos en que la búsqueda cae dentro de 60 segundos del inicio real, con umbral 0,8 y comprobación de cada fotograma junto con otro diez segundos después:
 
-| Metrica | Valor | Conjunto de evaluacion |
-|---|---|---|
-| Precision del inicio dentro de 60 s | ~79 % | 196 videos reservados con inicio verificado manualmente |
-| MMLU, HumanEval, GSM8K u otros | no disponible | no aplica (modelo de vision) |
+| Etapa | b32 v1 | b16 v1 | b16 v2 |
+|---|---|---|---|
+| Oral, manos o sexo (por defecto) | 77 % | 77 % | 78 % |
+| Besos o posterior | 76 % | 76 % | 76 % |
+| Posiciones sexuales | 38 % | 42 % | 65 % |
 
-No se han publicado resultados de benchmarks estandar en la informacion disponible.
+Métricas adicionales publicadas por el autor:
+
+| Métrica | Valor |
+|---|---|
+| AUC media por acto, b32 v2 (int8) | 0,785 |
+| AUC media por acto, b32 v1 | 0,763 |
+| AUC media por acto, pecb16 v2 (int8) | 0,817 |
+| Acierto dentro de 60 s, pecb16 v2, 396 vídeos retenidos | 89,6 % |
+| Acierto dentro de 60 s, ronda anterior, mismos vídeos | 88,9 % |
+| Correlación con el modelo float, con MLP del bloque 6 en int8 | 0,86 |
+| Correlación con el modelo float, con esa capa en float32 | 0,994 |
+| Llamadas de fingering dentro de sexo u oral en ella, pecb16 v2 → v3d | 66 → 24 |
+| Porcentaje de oral en fotogramas solo de handjob, pecb16 v1 → v2 | 0,77 → 0,58 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo no realiza tareas de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; el artefacto ONNX pesa 89 MB con pesos int8 y procesa una imagen de 224 × 224 por llamada, por lo que cabe holgadamente en menos de 1 GB de memoria en la mayoria de configuraciones.
-- GPU recomendadas: cualquier GPU con soporte de ONNX Runtime (CUDA o DirectML), incluidas GTX 1050/1650, RTX 2060/3060/4090, A100 y H100; el modelo no aprovecha la capacidad de GPUs de gama alta por su tamano.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer y tambien en CPU; el autor recomienda puntuar un fotograma por llamada por la cuantizacion dinamica.
-- Opciones de despliegue: ONNX Runtime (CPU o GPU), integracion como plugin de Stash, uso directo desde Python con `onnxruntime`; no se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles; al ser un clasificador de una imagen por llamada, la latencia depende del backend y del hardware, pero el coste por fotograma es bajo en terminos relativos.
+- VRAM estimada para inferencia: no disponible de forma explícita; por tamaño de fichero, entre aproximadamente 0,2 GB y 0,6 GB en memoria al cargar cada variante ONNX.
+- GPU recomendadas: no especificadas por el autor; cualquier GPU compatible con ONNX Runtime (CUDA o TensorRT) puede ejecutar los modelos, y las variantes pequeñas no necesitan acelerador.
+- Cabe en GPU de consumo: sí, con margen amplio; los tres ficheros (119 MB, 148 MB y 400 MB) caben en cualquier GPU con 2 GB o más de VRAM.
+- Opciones de despliegue: ONNX Runtime (CPU o GPU), integración directa en el plugin de Stash y cualquier runtime compatible con ONNX; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: aproximadamente 0,02 s por fotograma con la variante b32 v2 en dos hilos de CPU de escritorio; la variante pecb16 v2 es unas cuatro veces más lenta y la pecl14 v1 la más lenta de las tres. El autor recomienda puntuar un fotograma por llamada porque la cuantización dinámica hace que los resultados dependan del tamaño del lote.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto / entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Auto Seek (este modelo) | no disponible (backbone ViT-B/32) | imagen 224 × 224 + vector de posicion | ~79 % de inicio dentro de 60 s en 196 videos | MIT | Hugging Face, ONNX |
-| laion/CLIP-ViT-B-32-laion2B-s34B-b79K | ~88 M (backbone) | imagen 224 × 224 | no disponible en esta ficha | MIT | Hugging Face |
-| CLIP ViT-B/32 original (OpenAI) | ~88 M | imagen 224 × 224 | no disponible en esta ficha | MIT | Hugging Face / OpenCLIP |
-| Modelos de deteccion de escenas genericos (p. ej. TransNetV2) | no disponible | fotogramas de video | no disponible en esta ficha | varía | repositorios publicos |
+| Auto Seek (b32 v2) | Clasificador temporal de actos sobre CLIP ViT-B/32 | no disponible (119 MB ONNX) | 224 × 224 × 3 por fotograma + vector de posición | MIT | Hugging Face, ONNX |
+| Auto Seek (pecb16 v2) | Clasificador temporal sobre PE-Core ViT-B/16 | no disponible (148 MB ONNX) | 224 × 224 × 3 por fotograma + vector de posición | MIT | Hugging Face, ONNX |
+| Auto Seek (pecl14 v1) | Clasificador temporal sobre PE-Core ViT-L/14 | no disponible (400 MB ONNX) | 224 × 224 × 3 por fotograma + vector de posición | MIT | Hugging Face, ONNX |
+| CLIP ViT-B/32 LAION-2B (modelo base) | Codificador imagen-texto | no disponible | 224 × 224 × 3 | MIT (según el repositorio base) | Hugging Face |
+| PE-Core B16-224 (modelo base) | Codificador imagen-texto | no disponible | 224 × 224 × 3 | no disponible en la información proporcionada | Hugging Face |
 
-La comparacion directa es limitada: Auto Seek es un derivado afinado de CLIP ViT-B/32 para una tarea especifica (inicio de contenido), mientras que los alternativos citados resuelven tareas distintas (representacion imagen-texto o deteccion de cortes de escena). No se dispone de datos de benchmarks comparativos en la informacion proporcionada.
+No se dispone de datos de benchmarks comparables con otros detectores de escenas o clasificadores de contenido para adultos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Analiza fotogramas individuales: una pausa o personas aun vestidas cuando el contenido ya ha comenzado pueden hacer que elija un inicio demasiado tardio; desnudo sin accion puede hacer que lo elija demasiado pronto.
-- Afinado sobre una unica coleccion privada: puede rendir peor en material muy distinto del usado en entrenamiento.
-- Modelo de investigacion, igual que su base: el autor advierte explicitamente que no debe usarse para nada mas alla de funciones de conveniencia como saltar una intro.
-- Etiqueta `not-for-all-audiences`: el repositorio esta marcado como no apto para todo publico, lo que condiciona su uso en entornos sensibles.
-- Sesgos conocidos: no se documentan sesgos especificos; al derivar de CLIP LAION-2B, hereda los sesgos de representacion de ese dataset, aunque no se detallan en la model card.
-- Riesgo de alucinacion: no aplica en el sentido generativo; el riesgo equivalente es la clasificacion erronea de fotogramas (falsos positivos y negativos en `started`).
-- Limitaciones de contexto o idioma: no procesa texto ni multiples idiomas; la entrada es exclusivamente visual mas un vector de posicion temporal.
-- Restricciones de licencia: MIT, tanto para este archivo como para los pesos base de LAION y OpenCLIP; se permite uso comercial con atribucion, pero el autor no ofrece garantias.
-- Caveat para produccion: la cuantizacion dinamica obliga a puntuar un fotograma por llamada para resultados reproducibles; el material de entrenamiento no se distribuye y no hay evaluacion independiente publicada.
+- El modelo está entrenado exclusivamente para detectar actos explícitos; las etiquetas incluyen `not-for-all-audiences` y su uso previsto es el filtrado y la navegación en bibliotecas privadas de contenido para adultos.
+- Puntos débiles documentados por el autor: los finales (en el cuerpo, en la boca) suelen detectarse demasiado pronto y el `creampie` casi nunca se encuentra.
+- La salida `started` está sin entrenar y debe ignorarse.
+- El rendimiento en la etapa de posiciones sexuales es bajo en las variantes v1 (38–42 %) y mejora solo hasta el 65 % en b16 v2.
+- La cuantización dinámica hace que las puntuaciones dependan del tamaño del lote; hay que puntuar un fotograma por llamada para obtener resultados reproducibles.
+- El material de entrenamiento es privado y no se distribuye, lo que impide auditar la composición del dataset y los sesgos asociados.
+- La licencia MIT permite uso comercial, pero el contenido y el dominio de aplicación conllevan obligaciones legales y de moderación que el autor no cubre.
+- No procesa texto ni audio, no soporta tool calling ni razonamiento multi-paso, y no tiene capacidades multilingües.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación independiente de las métricas publicadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mrx-31415/auto-seek
-- Repositorio del plugin: https://github.com/mrx-31415/stash-curator
-- Servidor multimedia Stash: https://stashapp.cc
+- Repositorio del plugin Auto Seek para Stash: https://github.com/mrx-31415/stash-auto-seek
+- Servidor de medios Stash: https://stashapp.cc
 - Modelo base CLIP ViT-B/32 LAION-2B: https://huggingface.co/laion/CLIP-ViT-B-32-laion2B-s34B-b79K
-- Calendario de lanzamientos de modelos de IA (resultado de busqueda): https://www.scriptbyai.com/ai-model-release-calendar/
+- Modelo base CLIP ViT-B/16 LAION-2B: https://huggingface.co/laion/CLIP-ViT-B-16-laion2B-s34B-b88K
+- Modelo base SigLIP2 SO400M: https://huggingface.co/google/siglip2-so400m-patch14-224
+- Modelo base PE-Core B16-224: https://huggingface.co/facebook/PE-Core-B16-224
+- Modelo base PE-Core L14-336: https://huggingface.co/facebook/PE-Core-L14-336

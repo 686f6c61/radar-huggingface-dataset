@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "muharremtac/Bilir-Ihracat-9B-GGUF",
+  "slug": "muharremtac-bilir-ihracat-9b-gguf",
+  "author": "muharremtac",
+  "url": "https://huggingface.co/muharremtac/Bilir-Ihracat-9B-GGUF",
+  "created_at": "2026-12-12T12:04:44.000Z",
+  "updated_at": "2026-12-12T12:59:29.000Z",
+  "license": "bilge-license",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "gguf",
+    "turkish",
+    "export",
+    "customs",
+    "tr",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9031693312,
+  "parameters_human": "9.03B",
+  "storage_bytes": 15133742080,
+  "storage_human": "15.1 GB",
+  "context_length": 40960,
+  "base_model": "Bilge-9B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

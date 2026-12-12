@@ -2,140 +2,106 @@
 
 ## Resumen
 
-Segment-Anything-Model-3 (SAM3, Segment Anything with Concepts) es un modelo de segmentacion de imagenes desarrollado originalmente por Meta (facebookresearch/sam3) y reempaquetado por Qualcomm para su despliegue optimizado en dispositivos con hardware Qualcomm (Snapdragon y Dragonwing). A diferencia de SAM y SAM2, SAM3 introduce segmentacion de vocabulario abierto: el modelo recibe una imagen y un prompt en lenguaje natural y devuelve cajas delimitadoras y mascaras de los objetos que coinciden con ese concepto, sin necesidad de reentrenamiento por categoria.
+Segment-Anything-Model-3 (SAM3) es un modelo de segmentación de imágenes con vocabulario abierto desarrollado originalmente por Meta (Facebook Research) y empaquetado por Qualcomm para su despliegue optimizado en dispositivos con SoC Snapdragon. A diferencia de las versiones previas de la familia SAM, SAM3 introduce la segmentación guiada por conceptos: a partir de un prompt en lenguaje natural, el modelo genera cajas delimitadoras y máscaras para los objetos que coinciden con esa descripción, sin necesidad de ejemplos visuales previos.
 
-El paquete publicado en Hugging Face por el usuario qualcomm no contiene pesos preexportados, sino la integracion con la libreria Qualcomm AI Hub Models (v0.62.0) para compilar y exportar el modelo con pesos, formas de entrada y configuracion de dispositivo propias. Se trata, por tanto, de una ficha orientada a despliegue en el borde (edge/movil/automocion) mas que a un checkpoint listo para usar.
+La versión publicada en este repositorio no es el checkpoint original de Meta, sino una exportación pensada para ejecutarse sobre la NPU de Qualcomm mediante el runtime QNN. Qualcomm no distribuye los pesos pre-exportados por restricciones de licencia; en su lugar, proporciona la librería Qualcomm AI Hub Models para que el usuario compile y exporte el modelo con sus propios pesos y configuraciones de entrada.
 
-La arquitectura se divide en dos submodulos medidos en la model card: un backbone de vision de 33,5 M de parametros (128 MB en float) y un transformer de 6,22 M de parametros (23,7 MB en float), con una resolucion de entrada de 1008x1008. El modelo se ejecuta sobre la NPU de los chips Qualcomm listados, con tiempos de inferencia que van de aproximadamente 230 ms a mas de 1 s por submodulo segun el chipset.
+El modelo se compone de dos submodelos: un backbone visual (SAM3Backbone) de 33,5 M de parámetros y 128 MB en float, y un transformador (SAM3Transformer) de 6,22 M de parámetros y 23,7 MB. La resolución de entrada es de 1008x1008 píxeles y la inferencia se ejecuta íntegramente en la NPU, con latencias que van de los 186 ms a los 2,5 s según el chipset.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de segmentacion (visual backbone + transformer); sin mas detalle en la model card |
+| Arquitectura | Backbone visual (SAM3Backbone) + transformador (SAM3Transformer) |
 | Parametros totales | 39,72 M (33,5 M backbone + 6,22 M transformer) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision; entrada de imagen de 1008x1008 y prompt de texto) |
-| Tipos de cuantizacion | Perfiles publicados en precision float; exportacion con cuantizacion propia via AI Hub Models |
-| Idiomas soportados | no disponible |
-| Licencia | other |
-| Formato de pesos | QNN (PRECOMPILED_QNN_ONNX y QNN_CONTEXT_BINARY); exportacion desde PyTorch |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión, no de texto) |
+| Tipos de cuantizacion | float (los benchmarks publicados usan precisión float) |
+| Idiomas soportados | no disponible (prompts en lenguaje natural, idioma no especificado) |
+| Licencia | other (restricciones de licencia impiden distribuir los pesos exportados) |
+| Formato de pesos | PyTorch; exportación a QNN ONNX y QNN Context Binary |
+| Resolución de entrada | 1008x1008 píxeles |
+| Tamaño del checkpoint | 128 MB (backbone) + 23,7 MB (transformer) en float |
+| Pipeline | image-segmentation |
+| Runtime objetivo | QNN (NPU de Qualcomm) |
 
 ## Arquitectura y entrenamiento
 
-SAM3 amplia SAM2 con segmentacion de vocabulario abierto. La model card indica que produce cajas delimitadoras y mascaras para objetos que coinciden con un prompt en lenguaje natural, lo que implica un codificador de texto que se combina con el codificador de imagen para generar las mascaras. La implementacion de referencia es la de facebookresearch/sam3, y Qualcomm distribuye una version adaptada a su cadena de herramientas (AI Hub Models) para compilar y perfilar el modelo sobre NPU.
+SAM3 sigue el esquema de la familia Segment Anything: un backbone visual que extrae características de la imagen y un transformador que combina esas características con el prompt para producir máscaras y cajas. La variante empaquetada por Qualcomm separa explícitamente ambos componentes en dos submodelos exportables de forma independiente (SAM3Backbone y SAM3Transformer), lo que permite perfilar y optimizar cada uno por separado en la NPU.
 
-El paquete de Qualcomm no incluye informacion sobre el dataset de entrenamiento, el numero de tokens o imagenes, ni sobre fases de RLHF/DPO (no aplicables a un modelo de vision de este tipo). La model card tampoco detalla innovaciones internas de atencion mas alla de la separacion entre backbone de vision y transformer. Los unicos datos tecnicos objetivos disponibles son los tamanos de cada submodulo y la resolucion de entrada.
+La innovación principal de SAM3 respecto a SAM2 es la segmentación de vocabulario abierto: el modelo acepta una descripción en lenguaje natural ("el perro", "la taza roja") y devuelve las regiones que coinciden, en lugar de requerir puntos, cajas o máscaras de ejemplo. La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; esos datos deben consultarse en el repositorio original de Meta. Qualcomm no aporta detalles sobre el proceso de exportación más allá de que usa Qualcomm AI Hub Workbench para compilar, perfilar y evaluar el modelo.
 
 ## Capacidades
 
-- Segmentacion de imagenes guiada por prompt de lenguaje natural (vocabulario abierto): genera mascaras y cajas delimitadoras para el concepto indicado.
-- Segmentacion semantica a resolucion de entrada de 1008x1008.
-- Deteccion de objetos mediante cajas delimitadoras ademas de mascaras.
-- Ejecucion sobre NPU de dispositivos Qualcomm (Snapdragon movil, Snapdragon X Elite/X2 Elite, Dragonwing y plataformas de automocion SA).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento (thinking), vision adicional o audio: no disponible.
+- Segmentación de imágenes guiada por prompt en lenguaje natural (vocabulario abierto).
+- Generación de máscaras de segmentación y cajas delimitadoras para los objetos que coinciden con el prompt.
+- Segmentación semántica a resolución 1008x1008.
+- Ejecución en NPU de Qualcomm mediante runtime QNN, con soporte para ONNX precompilado y QNN Context Binary.
+- Exportación con pesos personalizados (checkpoints fine-tuned), formas de entrada personalizadas y configuraciones de dispositivo/runtime a medida mediante la librería AI Hub Models.
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multimodales más allá de la imagen y el prompt textual.
 
 ## Casos de uso
 
-- Edicion fotografica en aplicaciones moviles: el usuario escribe el concepto a recortar ("el cielo", "la persona del centro") y el modelo devuelve la mascara sobre la NPU del telefono, sin enviar la imagen a la nube.
-- Automocion y ADAS: sobre plataformas Snapdragon Ride (SA8775P, SA8650P, SA8255P, SA7255P, SA8295P) el modelo puede segmentar objetos descritos en lenguaje natural para tareas de percepcion en el vehiculo, con latencias de aproximadamente 500-600 ms para el modulo head.
-- Realidad aumentada y gafas inteligentes: segmentacion de vocabulario abierto en el dispositivo para anclar objetos virtuales a elementos reales identificados por prompt.
-- Comercio electronico: generacion automatica de mascaras de producto para fondos limpios en catalogos, ejecutada en pipelines por lotes sobre hardware Qualcomm.
-- Inspeccion industrial y control de calidad: segmentacion de defectos descritos por texto ("grietas", "corrosion") en lineas de produccion con hardware Dragonwing IQ.
-- Analisis de imagenes aereas o satelitales en el borde: seleccion de elementos como "carreteras" o "vegetacion" mediante prompt, evitando subir datos sensibles.
-- Herramientas de accesibilidad: aplicaciones que permiten a un usuario describir verbalmente un objeto y obtener su silueta resaltada en tiempo real en un dispositivo movil.
+- Segmentación interactiva en aplicaciones móviles: el usuario escribe o dicta el nombre de un objeto y el modelo devuelve su máscara en tiempo real sobre la NPU del teléfono, con latencias de 186-322 ms en chipsets de la gama Snapdragon 8 Elite Gen 6.
+- Edición fotográfica en dispositivo: selección automática de sujetos (personas, animales, objetos) para aplicar recortes, desenfoques o reemplazos de fondo sin enviar la imagen a la nube.
+- Visión para robótica y automoción: los SoC de la familia Dragonwing (IQ-8275, IQ-9075, SA8650P, SA8295P) ejecutan el backbone en 2,3-2,5 s y el transformer en unos 520-590 ms, suficiente para tareas de percepción en vehículos y drones.
+- Análisis de imágenes médicas o industriales asistido por prompt: el operador describe la estructura de interés ("válvula", "lesión") y el modelo genera la máscara correspondiente para revisión posterior.
+- Preprocesado en pipelines de aumento de datos: generación automática de máscaras de objetos para entrenar otros modelos de segmentación o detección con menos etiquetado manual.
+- Aplicaciones de realidad aumentada: seguimiento y recorte de objetos concretos en el flujo de cámara, aprovechando la ejecución local en NPU para preservar la privacidad y evitar la latencia de red.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (mIoU, AP, etc.) en la informacion disponible. La model card si incluye mediciones de latencia y memoria por chipset y por submodulo, en precision float sobre NPU.
+Los datos publicados corresponden a latencia de inferencia y memoria pico por submodelo y chipset, no a métricas de calidad de segmentación (IoU, mAP). Se muestran los valores más representativos:
 
-Latencia y memoria del submodulo head:
+| Submodelo | Runtime | Chipset | Inferencia (ms) | Memoria pico (MB) |
+|---|---|---|---|---|
+| head | PRECOMPILED_QNN_ONNX | Snapdragon 8 Elite Extreme Gen 6 | 185,9 | 156-165 |
+| head | PRECOMPILED_QNN_ONNX | Snapdragon 8 Elite Gen 5 For Galaxy | 231,4 | 131-143 |
+| head | QNN_CONTEXT_BINARY | Snapdragon 8 Elite Gen 5 For Galaxy | 215,3 | 0-8 |
+| head | PRECOMPILED_QNN_ONNX | Snapdragon X2 Elite | 210,4 | 132 |
+| head | PRECOMPILED_QNN_ONNX | Snapdragon 8 Gen 3 | 403,7 | 131-140 |
+| vision_backbone | PRECOMPILED_QNN_ONNX | Snapdragon 8 Elite Extreme Gen 6 | 614,5 | 123-131 |
+| vision_backbone | PRECOMPILED_QNN_ONNX | Snapdragon 8 Elite Gen 5 For Galaxy | 872,5 | 126-137 |
+| vision_backbone | PRECOMPILED_QNN_ONNX | Snapdragon X2 Elite | 782,4 | 529 |
+| vision_backbone | PRECOMPILED_QNN_ONNX | Snapdragon 8 Gen 3 | 1670,7 | 20-30 |
+| vision_backbone | PRECOMPILED_QNN_ONNX | Dragonwing IQ-8275 | 2466,6 | 83-99 |
 
-| Runtime | Chipset | Inferencia (ms) | Memoria pico (MB) |
-|---|---|---|---|
-| PRECOMPILED_QNN_ONNX | Snapdragon X2 Elite | 208,916 | 136 |
-| PRECOMPILED_QNN_ONNX | Snapdragon X Elite | 483,955 | 667 |
-| PRECOMPILED_QNN_ONNX | Snapdragon 8 Gen 3 Mobile | 381,819 | 155 - 168 |
-| PRECOMPILED_QNN_ONNX | Dragonwing IQ-8275 | 490,846 | 106 - 216 |
-| PRECOMPILED_QNN_ONNX | Dragonwing IQ-9075 | 501,25 | 106 - 215 |
-| PRECOMPILED_QNN_ONNX | Dragonwing IQ-X7181 | 483,955 | 667 |
-| PRECOMPILED_QNN_ONNX | Dragonwing Q-8750 | 276,292 | 132 - 144 |
-| PRECOMPILED_QNN_ONNX | Snapdragon 8 Elite Mobile | 276,292 | 132 - 144 |
-| PRECOMPILED_QNN_ONNX | Snapdragon 8 Elite Gen 5 Mobile | 236,91 | 131 - 143 |
-| QNN_CONTEXT_BINARY | Snapdragon X2 Elite | 209,654 | 106 |
-| QNN_CONTEXT_BINARY | Snapdragon X Elite | 483,87 | 107 |
-| QNN_CONTEXT_BINARY | Snapdragon 8 Gen 3 Mobile | 385,86 | 106 - 119 |
-| QNN_CONTEXT_BINARY | Dragonwing IQ-8275 | 491,758 | 106 - 278 |
-| QNN_CONTEXT_BINARY | SA8775P / SA8650P / SA8255P | 516,497 | 97 - 107 |
-| QNN_CONTEXT_BINARY | Dragonwing IQ-9075 | 502,225 | 106 - 278 |
-| QNN_CONTEXT_BINARY | Dragonwing IQ-X7181 | 483,87 | 107 |
-| QNN_CONTEXT_BINARY | Dragonwing Q-8750 | 283,287 | 82 - 90 |
-| QNN_CONTEXT_BINARY | SA7255P | 1004,109 | 106 - 116 |
-| QNN_CONTEXT_BINARY | SA8295P | 595,703 | 82 - 87 |
-| QNN_CONTEXT_BINARY | Snapdragon 8 Elite Mobile | 283,287 | 82 - 90 |
-| QNN_CONTEXT_BINARY | Snapdragon 8 Elite Gen 5 Mobile | 230,122 | 61 - 74 |
-
-Latencia y memoria del submodulo vision_backbone:
-
-| Runtime | Chipset | Inferencia (ms) | Memoria pico (MB) |
-|---|---|---|---|
-| PRECOMPILED_QNN_ONNX | Snapdragon X2 Elite | 1081,01 | 265 |
-| PRECOMPILED_QNN_ONNX | Snapdragon X Elite | 2224,923 | 943 |
-| PRECOMPILED_QNN_ONNX | Snapdragon 8 Gen 3 Mobile | 1744,17 | 31 - 41 |
-| PRECOMPILED_QNN_ONNX | Dragonwing IQ-8275 | 2529,726 | 114 - 129 |
-| PRECOMPILED_QNN_ONNX | Dragonwing IQ-9075 | 2458,695 | 54 - 68 |
-| PRECOMPILED_QNN_ONNX | Dragonwing IQ-X7181 | 2224,923 | 943 |
-| PRECOMPILED_QNN_ONNX | Dragonwing Q-8750 | 1410,014 | 8 - 20 |
-| PRECOMPILED_QNN_ONNX | Snapdragon 8 Elite Mobile | 1410,014 | 8 - 20 |
-| PRECOMPILED_QNN_ONNX | Snapdragon 8 Elite Gen 5 Mobile | 1227,166 | 8 - 20 |
-| QNN_CONTEXT_BINARY | Snapdragon X2 Elite | 1092,428 | 12 |
-| QNN_CONTEXT_BINARY | Snapdragon X Elite | 2188,246 | 12 |
-| QNN_CONTEXT_BINARY | Snapdragon 8 Gen 3 Mobile | 1732,551 | 12 - 26 |
-| QNN_CONTEXT_BINARY | Dragonwing IQ-8275 | 2528,326 | 12 - 132 |
-
-Los datos de vision_backbone en runtime QNN_CONTEXT_BINARY aparecen truncados en la model card (la ultima fila corta en "252..."), por lo que no se reproducen las entradas restantes.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otras métricas de segmentación) en la información disponible.
 
 ## Requisitos de hardware
 
-- No es un modelo pensado para GPU de escritorio o centro de datos: Qualcomm lo distribuye especificamente para NPU de sus chips.
-- Memoria de pesos: aproximadamente 128 MB para el backbone y 23,7 MB para el transformer en precision float.
-- Memoria pico en ejecucion: entre 8 y 943 MB por submodulo segun chipset y runtime; el pico mas alto (943 MB) corresponde al vision_backbone en Snapdragon X Elite y Dragonwing IQ-X7181.
-- Chipsets soportados en la model card: Snapdragon X2 Elite, Snapdragon X Elite, Snapdragon 8 Gen 3, Snapdragon 8 Elite, Snapdragon 8 Elite Gen 5, Dragonwing IQ-8275, IQ-9075, IQ-X7181, Q-8750, y las plataformas SA8775P, SA8650P, SA8255P, SA7255P, SA8295P (automocion/industrial).
-- Latencia observada: head entre 208,9 ms (X2 Elite) y 1004,1 ms (SA7255P); vision_backbone entre 1081,0 ms (X2 Elite) y 2529,7 ms (IQ-8275).
-- No cabe en GPU de consumidor en el sentido habitual: el modelo se compila para QNN, no se distribuyen pesos PyTorch listos para CUDA.
-- Entornos de despliegue: Qualcomm AI Hub Models (compilacion y exportacion), Qualcomm AI Hub Workbench (perfilado en dispositivo remoto) y runtime QNN (formatos PRECOMPILED_QNN_ONNX y QNN_CONTEXT_BINARY).
-- No se dispone de datos de throughput ni de latencia en GPU (vLLM, llama.cpp, Ollama, TGI no son aplicables a este modelo).
+- El modelo está pensado para ejecutarse en la NPU de SoC Qualcomm, no en GPU convencionales; los benchmarks publicados cubren exclusivamente chipsets Snapdragon y Dragonwing.
+- Memoria pico observada: 131-165 MB para el head y 20-949 MB para el vision_backbone, según chipset y runtime.
+- Chipsets validados: Snapdragon 8 Elite Extreme Gen 6, 8 Elite Gen 6, 8 Elite Gen 5 For Galaxy, 8 Elite For Galaxy, 8 Gen 3, X2 Elite, X Elite; Dragonwing IQ-8275, IQ-9075, IQ-X7181, Q-8750; SA8650P, SA8255P, SA8295P.
+- No se documenta despliegue en vLLM, llama.cpp, Ollama ni TGI (el modelo no es de lenguaje).
+- Opciones de despliegue: QNN Context Binary o QNN ONNX precompilado a través de Qualcomm AI Hub Workbench; exportación personalizada con la librería AI Hub Models (v0.68.0).
+- Latencia total estimada (head + backbone) en el chipset más rápido documentado: aproximadamente 800 ms (185,9 + 614,5 ms); en Snapdragon 8 Gen 3: aproximadamente 2,1 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Vocabulario abierto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SAM3 (qualcomm) | 39,72 M (33,5 M + 6,22 M) | Imagen 1008x1008 + prompt de texto | Si | other | Compilacion propia via AI Hub Models |
-| SAM 2 (Meta) | no disponible | no disponible | No (prompt por puntos/cajas) | no disponible | no disponible |
-| SAM (Meta) | no disponible | no disponible | No (prompt por puntos/cajas) | no disponible | no disponible |
+| Modelo | Parámetros | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| SAM3 (este repo, Qualcomm) | 39,72 M | Segmentación de vocabulario abierto, optimizado para NPU Qualcomm | other (sin pesos distribuidos) | Solo mediante exportación con AI Hub Models |
+| SAM2 (Meta) | no disponible en la información | Segmentación con prompts visuales (puntos, cajas, máscaras) | no disponible en la información | Repositorio original de Meta |
+| SAM original (Meta) | no disponible en la información | Segmentación con prompts visuales | no disponible en la información | Repositorio original de Meta |
 
-La model card solo establece que SAM3 extiende SAM2 con segmentacion de vocabulario abierto. No se aportan cifras de parametros, contexto ni rendimiento de SAM2 o SAM para una comparacion cuantitativa, por lo que esos campos se marcan como no disponibles.
+No se dispone de datos de benchmarks comparativos entre SAM3 y las versiones anteriores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se distribuyen pesos preexportados por restricciones de licencia; es obligatorio compilar y exportar el modelo con pesos propios a traves de AI Hub Models.
-- La licencia es "other": no se detallan en la model card los terminos exactos ni si permiten uso comercial. Conviene revisar la licencia de facebookresearch/sam3 antes de un despliegue en produccion.
-- No hay informacion sobre sesgos del modelo ni sobre el dataset de entrenamiento, por lo que no se puede evaluar su comportamiento diferencial por tipo de objeto, etnia, genero o region.
-- Riesgo de alucinacion de mascaras: al ser vocabulario abierto, un prompt ambiguo puede producir segmentaciones incorrectas; no hay metricas publicadas de precision.
-- Idiomas soportados no disponibles: se desconoce si el codificador de texto maneja prompts fuera del ingles.
-- Dependencia de hardware Qualcomm: el rendimiento medido corresponde exclusivamente a NPU de chips Snapdragon y Dragonwing; no hay datos para GPU NVIDIA/AMD ni CPU generica.
-- La model card no documenta limites de contexto de texto ni numero maximo de conceptos por consulta.
-- El ultimo tramo de la tabla de rendimiento del vision_backbone en QNN_CONTEXT_BINARY aparece truncado en la fuente, lo que limita la reproducibilidad completa de las cifras.
+- Qualcomm no distribuye los pesos pre-exportados por restricciones de licencia; es imprescindible compilar y exportar el modelo con la librería AI Hub Models y pesos propios.
+- La licencia "other" no especifica en la información disponible los términos exactos de uso comercial; debe consultarse el repositorio original de Meta y la licencia del checkpoint SAM3.
+- El modelo está optimizado exclusivamente para hardware Qualcomm; no se documenta su funcionamiento en GPU NVIDIA, AMD o CPU convencionales.
+- No hay datos publicados sobre sesgos, tasas de alucinación (falsos positivos de segmentación) ni robustez ante prompts ambiguos.
+- El idioma de los prompts en lenguaje natural no está especificado; el rendimiento multilingüe es desconocido.
+- La resolución de entrada está fijada en 1008x1008; formas personalizadas requieren reexportación.
+- Los benchmarks publicados miden latencia y memoria, no calidad de segmentación; no deben interpretarse como indicadores de precisión.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/qualcomm/Segment-Anything-Model-3
-- Implementacion de referencia (Meta): https://github.com/facebookresearch/sam3
-- Repositorio de Qualcomm AI Hub Models para SAM3: https://github.com/qualcomm/ai-hub-models/blob/v0.62.0/src/qai_hub_models/models/sam3
+- Repositorio original de SAM3 (Meta): https://github.com/facebookresearch/sam3
+- Qualcomm AI Hub Models – SAM3: https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/sam3
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Registro en Qualcomm AI Hub: https://myaccount.qualcomm.com/signup
-- Paper de referencia (tag de la model card): arxiv:2511.16719
-- Web de Qualcomm: https://www.qualcomm.com/
+- Paper (arXiv:2511.16719): https://arxiv.org/abs/2511.16719
+- Qualcomm: https://www.qualcomm.com/

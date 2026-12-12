@@ -2,87 +2,86 @@
 
 ## Resumen
 
-OInvFold-ligand es un modelo de asignación provisional de elementos atómicos para ligandos, desarrollado por el equipo autor de ODesign (Odin Zhang et al.) y reimplementado de forma no oficial por el equipo OFoldX (oteam). Dado un ligando con coordenadas fijas, el modelo predice el elemento químico de cada átomo mediante un grafo geométrico con paso de mensajes, produciendo una asignación ordenada de elementos. Es la variante específica para ligandos de la familia OInvFold, que también incluye checkpoints para proteínas, ADN y ARN.
+OInvFold-ligand es un modelo de asignación provisional de elementos atómicos para ligandos, desarrollado por el equipo Valhalla (OTeam) como parte del proyecto OFoldX. A diferencia de los modelos de lenguaje convencionales, se trata de un modelo de grafos geométricos entrenado para predecir la identidad química de los átomos de un ligando a partir de sus coordenadas 3D fijas, sin resolver la topología de enlaces ni las cargas formales. Forma parte de una familia de cuatro variantes (proteína, ADN, ARN y ligando) descritas en el artículo "ODesign: A World Model for Biomolecular Interaction Design" (arXiv:2510.22304).
 
-El modelo forma parte del ecosistema ODesign, un "world model" para el diseño de interacciones biomoleculares presentado en el paper arXiv:2510.22304. Mientras que las variantes poliméricas generan secuencias de proteínas, ADN o ARN a partir de una estructura de backbone, esta variante se centra en la química de ligandos: asigna elementos a átomos observados, dejando sin resolver la topología de enlaces, las cargas formales y la identidad canónica del componente químico.
+El modelo resuelve un problema concreto en el diseño computacional de biomoléculas: cuando se dispone de una nube de coordenadas atómicas sin anotación química, es necesario inferir qué elemento corresponde a cada posición para poder continuar con el pipeline de diseño. OInvFold-ligand aborda esta tarea mediante un codificador de grafos con paso de mensajes geométricos de 12 bloques, tamaño oculto 128 y 4 cabezas de atención, con 32 átomos virtuales y 37 clases de salida.
 
-Con 6,44 millones de parámetros y una arquitectura de grafo geométrico de 12 bloques con tamaño oculto 128 y 4 cabezas de atención, es un modelo muy compacto orientado a tareas auxiliares dentro de pipelines de diseño molecular. Su relevancia radica en que cubre un hueco poco explorado: la anotación provisional de elementos en ligandos cuando solo se dispone de coordenadas, un paso previo habitual en flujos de diseño y análisis estructural.
+Con 6.429 millones de parámetros (6.444.630 según los pesos en safetensors), es un modelo compacto orientado a inferencia científica. Su relevancia radica en que forma parte de un marco más amplio (ODesign) que aspira a modelar interacciones biomoleculares de forma integral, y en que su liberación como pesos abiertos bajo licencia AGPL-3.0 permite integrarlo en flujos de diseño de fármacos y biología estructural.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de grafo geométrico con paso de mensajes (encoder de 12 bloques) |
-| Parametros totales | 6.444.630 (6,429 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo sobre grafo, no secuencial) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (modelo biológico, no lingüístico) |
+| Arquitectura | Modelo de grafo geométrico con paso de mensajes (geometric graph model), 12 bloques de encoder, tamaño oculto 128, 4 cabezas de atención, 32 átomos virtuales |
+| Parametros totales | 6.429 M (6.444.630 según safetensors) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica: entrada basada en coordenadas atómicas) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo científico, sin procesamiento de lenguaje natural) |
 | Licencia | AGPL-3.0 |
 | Formato de pesos | safetensors |
-| Hidden size | 128 |
-| Bloques de encoder | 12 |
-| Cabezas de atencion | 4 |
-| Atomos virtuales | 32 |
-| Clases de salida liberadas | 37 (elementos atómicos) |
-| Libreria | ofoldx |
-| Pipeline | other |
+| Clases de salida | 37 (elementos atómicos de ligando) |
+| Librería | ofoldx |
+| Pipeline | other (asignación de elementos atómicos) |
 
 ## Arquitectura y entrenamiento
 
-OInvFold-ligand es un modelo de grafo geométrico que opera sobre las coordenadas atómicas de un ligando. La arquitectura consta de 12 bloques de encoder con tamaño oculto 128, 4 cabezas de atención y 32 átomos virtuales, y aplica corrupción de grafo en cada bloque del encoder durante el entrenamiento. El modelo predice, para cada átomo observado, una de las 37 clases de elementos químicos liberadas, manteniendo los identificadores y coordenadas originales de los átomos.
+OInvFold-ligand es un modelo de grafos geométricos que opera sobre la estructura tridimensional de un ligando. El codificador consta de 12 bloques con tamaño oculto 128 y 4 cabezas de atención, e incorpora 32 átomos virtuales que actúan como nodos auxiliares en el grafo. La decodificación para ligandos es paralela: se predicen simultáneamente los tipos de átomo (37 clases de elementos) para cada posición, a diferencia de la decodificación autorregresiva que emplean las variantes de polímero (proteína, ADN, ARN).
 
-Los detalles de datos de entrenamiento (composición del dataset, número de estructuras, curación) no están especificados en la información disponible y remiten al paper de ODesign. La librería ofoldx expone operaciones diferenciables de `encode` y `forward`, y `OInvFoldLoss` proporciona verosimilitud negativa enmascarada para polímeros; sin embargo, el grafo de ligandos no dispone de interfaz de supervisión de identidad atómica objetivo, y la construcción del dataset y la orquestación completa del entrenamiento quedan a cargo de la aplicación de entrenamiento.
-
-Es importante señalar una advertencia del propio autor de la reimplementación: OFoldX utiliza nodos globales virtuales basados en centroides con rotaciones y traslaciones relativas reales, mientras que la preparación de polímeros liberada proporciona características globales de identidad constante/cero. Esto altera las predicciones del checkpoint y la calidad de inferencia requiere una evaluación separada.
+El entrenamiento se enmarca en el marco ODesign descrito en el artículo arXiv:2510.22304. La model card indica que ODesign utiliza estructuras experimentales del PDB y estructuras predichas, pero no especifica por separado los conjuntos de datos empleados para entrenar OInvFold, ni reporta un calendario de entrenamiento independiente. No se documentan detalles sobre RLHF, DPO ni composición exacta del dataset para esta variante concreta. La innovación principal es el uso de paso de mensajes geométricos condicionado por coordenadas fijas para recuperar identidades químicas, un enfoque de "inverse folding" extendido a ligandos.
 
 ## Capacidades
 
-- Asignación provisional de elementos atómicos a ligandos a partir de coordenadas fijas.
-- Predicción de una de 37 clases de elementos químicos por átomo.
-- Conservación de identificadores y coordenadas atómicas originales en la salida.
-- Generación de probabilidades por átomo para cada asignación de elemento.
-- Decodificación greedy (un candidato) o beam search (candidatos ordenados por rango) en las variantes poliméricas del pipeline.
-- Ejecución por etapas con `prepare`, `forward` y `postprocess`.
-- Integración en flujos de diseño biomolecular junto con las variantes de proteína, ADN y ARN.
-- No resuelve topología de enlaces, cargas formales ni identidad canónica del componente químico.
+- Asignación provisional de elementos atómicos a ligandos a partir de coordenadas 3D fijas, con 37 clases de elementos posibles.
+- Predicción paralela de tipos de átomo (no autorregresiva) para ligandos.
+- Conservación de identificadores de átomo y coordenadas originales en la salida, junto con las probabilidades predichas por elemento.
+- Soporte para coordenadas provisionales y `slot_ids` definidos por el usuario cuando los átomos aún no pertenecen a un grafo molecular canónico.
+- Salida con elementos predichos y probabilidades; la topología de enlaces, las cargas formales y la identidad de componente canónica quedan sin resolver (asignación provisional).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-step en el sentido de los modelos de lenguaje.
+- No dispone de capacidades multilingües ni de procesamiento de texto.
+- No dispone de modo thinking, visión, audio ni otras capacidades multimodales.
 
 ## Casos de uso
 
-- Anotación provisional de ligandos en estructuras cristalográficas: cuando se dispone de coordenadas de un ligando pero la asignación de elementos es ambigua o incompleta, el modelo predice el elemento de cada átomo para su posterior revisión manual.
-- Preprocesamiento en pipelines de diseño molecular: la asignación de elementos sirve como paso previo antes de herramientas que requieren tipos atómicos definidos para calcular energía, docking o dinámica molecular.
-- Curación de datasets estructurales: permite detectar y corregir asignaciones de elementos inconsistentes en grandes conjuntos de estructuras biológicas.
-- Análisis de interacciones proteína-ligando: al etiquetar los átomos del ligando, facilita el estudio de contactos y patrones de unión en complejos estructurales.
-- Flujos de diseño inverso combinados: junto con las variantes de proteína, ADN y ARN, permite abordar el diseño conjunto de polímeros y ligandos en un mismo entorno (ofoldx).
-- Docencia y prototipado en bioinformática estructural: su tamaño reducido (6,4 M de parámetros) permite ejecutarlo en hardware modesto para experimentación y validación de conceptos.
-- Integración en herramientas de quimioinformática: la salida con identificadores y probabilidades puede alimentar módulos posteriores de reconstrucción de topología o asignación de carga.
+- Anotación de ligandos en estructuras cristalográficas: dado un archivo CIF con coordenadas de un ligando sin anotación elemental, el modelo asigna los elementos a cada átomo, facilitando la interpretación de densidad electrónica en biología estructural.
+- Preprocesamiento en pipelines de diseño de fármacos: cuando un módulo generativo produce coordenadas de ligando sin química asociada, OInvFold-ligand infiere los elementos antes de pasar a etapas de docking o scoring.
+- Reconstrucción de química en estructuras predichas: en flujos que parten de estructuras generadas por modelos de plegamiento o difusión, el modelo recupera la identidad elemental de ligandos para su posterior validación.
+- Curación de datasets de biología estructural: permite enriquecer conjuntos de coordenadas con etiquetas elementales provisionales antes de la anotación manual o de herramientas de percepción de enlaces.
+- Diseño de ligandos guiado por estructura: en combinación con las variantes de polímero de OInvFold, permite abordar el diseño conjunto de proteína y ligando dentro del marco ODesign.
+- Investigación en inverse folding extendido: sirve como componente para estudiar la relación entre geometría molecular e identidad química, y como línea base en experimentos académicos sobre asignación de elementos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja, del orden de cientos de MB o menos, dado el tamaño de 6,4 M de parámetros; no se dispone de cifras oficiales.
-- GPU recomendadas: cualquier GPU moderna es suficiente; no se requiere A100 ni H100. Una RTX 4090 o incluso GPUs de gama baja son más que suficientes.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer con suficiente memoria para el grafo de entrada; también es viable en CPU para estructuras pequeñas.
-- Opciones de despliegue: la librería `ofoldx` (instalable con `pip install ofoldx`) es la vía oficial; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles; dependen del tamaño del grafo de ligando y del hardware.
+- VRAM estimada para inferencia: al tratarse de un modelo de 6.429 M de parámetros, los pesos en precisión completa (fp32) ocupan aproximadamente 26 MB; en fp16, unos 13 MB. La memoria adicional depende del tamaño del grafo de entrada y del número de átomos virtuales.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente; se puede ejecutar en CPU para estructuras pequeñas.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (RTX 3060 o superior, e incluso en GPUs integradas para ligandos pequeños).
+- Opciones de despliegue: la librería oficial `ofoldx` (pip install ofoldx) con su pipeline `design`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que no es un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de asignación de elementos atómicos para ligandos con características equiparables.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| oinvfold-ligand (este) | 6.429 M | no aplica | Asignación de elementos de ligando | AGPL-3.0 | Hugging Face |
+| oinvfold-protein | 8.374 M | no aplica | Inverse folding de proteína | AGPL-3.0 | Hugging Face |
+| oinvfold-dna | no disponible | no aplica | Inverse folding de ADN | AGPL-3.0 | Hugging Face |
+| oinvfold-rna | no disponible | no aplica | Inverse folding de ARN | AGPL-3.0 | Hugging Face |
+
+No se dispone de información sobre modelos externos comparables de asignación de elementos de ligando en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Implementación no oficial: la model card ha sido redactada por el equipo OFoldX, no por los autores originales de OInvFold.
-- Cambio en las predicciones del checkpoint: el uso de nodos globales virtuales basados en centroides con rotaciones y traslaciones reales, frente a las características globales constantes/cero de la preparación original, altera las predicciones; la calidad de inferencia requiere evaluación separada.
-- Salida incompleta: no resuelve topología de enlaces, cargas formales ni identidad canónica del componente químico; la asignación es explícitamente provisional.
-- Sin interfaz de supervisión para ligandos: el grafo de ligandos carece de interfaz de supervisión de identidad atómica objetivo, lo que limita el reentrenamiento directo.
-- Licencia AGPL-3.0: impone obligaciones de copyleft para uso en red y distribución; revisar compatibilidad antes de uso comercial o en productos propietarios.
-- Riesgo de asignaciones erróneas: al ser un modelo probabilístico, puede producir elementos incorrectos en átomos con entornos químicos atípicos; se recomienda validación manual.
-- Datos de entrenamiento no especificados en la información disponible; remiten al paper de ODesign.
-- Sin datos de benchmarks ni evaluación de sesgos publicados en la información disponible.
+- La salida es una asignación provisional: no resuelve la topología de enlaces, las cargas formales ni la identidad de componente canónica, por lo que no sustituye a una percepción química completa.
+- No es un modelo de lenguaje: no procesa texto, no soporta tool calling ni razonamiento multi-step, y no tiene capacidades multilingües.
+- La model card no especifica los datos de entrenamiento de esta variante ni reporta métricas de rendimiento, lo que dificulta evaluar su precisión real.
+- Riesgo de asignación errónea de elementos en geometrías ambiguas o poco representadas en el entrenamiento; se recomienda validación con herramientas de química computacional.
+- La licencia AGPL-3.0 impone obligaciones de copyleft: el uso comercial que implique distribución o servicio en red del software derivado requiere liberar el código bajo la misma licencia.
+- Dependencia de la librería `ofoldx` y de su API de pipelines; cambios en la librería pueden afectar a la reproducibilidad.
+- Modelo con muy pocas descargas (16) y sin likes, lo que sugiere una validación comunitaria limitada.
 
 ## Enlaces
 
@@ -91,7 +90,9 @@ No disponible. No se han identificado en la información proporcionada modelos c
 - Variante ADN: https://huggingface.co/oteam/oinvfold-dna
 - Variante ARN: https://huggingface.co/oteam/oinvfold-rna
 - Paper: https://arxiv.org/abs/2510.22304
-- Código ofoldx: https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/oinvfold
+- Código del modelo: https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/oinvfold
 - Repositorio original ODesign: https://github.com/The-Institute-for-AI-Molecular-Design/ODesign
-- Guía de pipelines: https://github.com/OTeam-AI4S/OFoldX/blob/main/ofoldx/pipelines/README.md
-- Documentación ofoldx: https://ofoldx.valtech.ai/
+- Librería ofoldx: https://ofoldx.valtech.ai/
+- Repositorio OFoldX: https://github.com/OTeam-AI4S/OFoldX
+- Licencia: https://github.com/OTeam-AI4S/OFoldX/blob/main/license.md
+- Issues: https://github.com/OTeam-AI4S/OFoldX/issues

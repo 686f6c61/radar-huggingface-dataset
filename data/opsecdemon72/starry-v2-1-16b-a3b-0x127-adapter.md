@@ -2,34 +2,49 @@
 
 ## Resumen
 
-El modelo `opsecdemon72/starry-v2.1-16b-a3b-0x127-adapter` es un adapter de fine-tuning (probablemente LoRA) sobre el modelo base `kalomaze/Qwen3-16B-A3B`, un modelo de lenguaje de tipo mezcla de expertos (MoE) de la familia Qwen3. El adapter fue desarrollado por el usuario `opsecdemon72` y publicado en Hugging Face con licencia Apache-2.0. El repositorio tiene un tamaño de 0.1 GB, lo que confirma que se trata de un adapter de pesos reducido y no de los pesos completos del modelo.
+Starry-v2.1-16b-a3b-0x127-adapter es un adaptador de ajuste fino (fine-tuning) publicado por el usuario opsecdemon72 sobre el modelo base kalomaze/Qwen3-16B-A3B, una variante de la familia Qwen3 con arquitectura MoE (Mixture of Experts). El repositorio contiene únicamente los pesos del adaptador en formato safetensors, con un tamano de 0,1 GB, lo que confirma que no se trata de un modelo completo sino de un delta que debe combinarse con el modelo base para su uso.
 
-El modelo está etiquetado como compatible con `text-generation-inference` y fue entrenado con la librería Unsloth, que acelera el fine-tuning. No se proporciona información adicional sobre el propósito específico del adapter, su rendimiento o sus capacidades. Al estar basado en Qwen3-16B-A3B, se espera que herede las capacidades generales del modelo base, pero no hay confirmación oficial en la model card. Este adapter parece ser un experimento o un trabajo en progreso, con cero descargas y cero likes en el momento de la consulta.
+El modelo hereda la arquitectura qwen3_moe del base, que combina atención transformer con capas de expertos dispersos, lo que permite activar solo una fracción de los parámetros en cada paso de inferencia. El ajuste se realizó con la librería Unsloth, según indica la propia model card, lo que sugiere un entrenamiento eficiente en memoria orientado a tareas concretas no especificadas por el autor.
+
+La relevancia de esta ficha es limitada: el repositorio no incluye información sobre el dataset de entrenamiento, los objetivos del ajuste, los benchmarks ni las capacidades específicas adquiridas. Cualquier evaluación rigurosa debe remitirse al modelo base kalomaze/Qwen3-16B-A3B, del que este adaptador depende por completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3 MoE (mezcla de expertos) |
-| Parametros totales | no disponible (depende del modelo base, Qwen3-16B-A3B) |
-| Parametros activos | no disponible (depende del modelo base) |
+| Arquitectura | qwen3_moe (transformer MoE, heredada del modelo base) |
+| Parametros totales | no disponible (el adaptador no declara el total; el nombre sugiere ~16B en el base) |
+| Parametros activos | no disponible (el nombre sugiere ~3B activos, A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | no disponible (el repo solo contiene safetensors del adaptador) |
+| Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (adaptador, no modelo completo) |
 
 ## Arquitectura y entrenamiento
 
-El adapter se basa en el modelo `kalomaze/Qwen3-16B-A3B`, que es una variante de la familia Qwen3 con arquitectura de mezcla de expertos (MoE). El modelo base tiene 16 mil millones de parámetros totales y 3 mil millones de parámetros activos por token, aunque estos datos no se confirman en la información del adapter. El fine-tuning se realizó con la librería Unsloth, que optimiza el entrenamiento para reducir el tiempo y el uso de memoria. No se especifican los datos de entrenamiento, el número de tokens, ni si se utilizaron técnicas como RLHF o DPO. Tampoco se detallan innovaciones técnicas adicionales más allá del uso de Unsloth.
+El adaptador se construye sobre kalomaze/Qwen3-16B-A3B, un modelo de la familia Qwen3 con arquitectura MoE. La nomenclatura "16B-A3B" indica aproximadamente 16 mil millones de parámetros totales con unos 3 mil millones activos por token, aunque el autor del adaptador no confirma estos valores en la model card. La arquitectura qwen3_moe emplea enrutamiento de expertos por capa, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamano total.
+
+El entrenamiento se realizó con Unsloth, según la model card, que menciona un entrenamiento "2x faster" sin detallar el número de tokens, la composición del dataset, el uso de RLHF/DPO ni la técnica de ajuste (LoRA, QLoRA u otra). No se especifica si el adaptador modifica todas las capas o solo algunas, ni si se aplicaron técnicas de decodificación especulativa o atención lineal. Toda la información técnica del ajuste está ausente del repositorio.
 
 ## Capacidades
 
-No se han documentado capacidades específicas para este adapter en la información proporcionada. Al ser un fine-tuning de Qwen3-16B-A3B, se espera que herede las capacidades generales del modelo base, que incluyen generación de texto, razonamiento, comprensión de instrucciones y posiblemente soporte para tool calling, pero no hay confirmación oficial. La model card no menciona ninguna capacidad especial como vision, audio o modo de pensamiento.
+- Generación de texto en inglés, heredada del modelo base Qwen3.
+- Razonamiento y matemáticas: presumiblemente conservadas del base, aunque no verificadas en este adaptador.
+- Generación de código: capacidad del base, sin evidencia de mejora específica en el adaptador.
+- Soporte de tool calling / function calling: no documentado en este repositorio; depende del base.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma del repo.
+- Capacidades especiales (thinking mode, visión, audio): no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-No se han documentado casos de uso concretos para este adapter. Dado que es un adapter de pequeño tamaño sobre un modelo MoE, podría utilizarse en escenarios donde se requiera un fine-tuning ligero sobre una tarea específica, como generación de texto especializada o ajuste de estilo. Sin embargo, sin información adicional, no es posible recomendar casos de uso específicos con confianza.
+- Ajuste de estilo o tono en inglés: el adaptador puede aplicarse sobre el base para especializar respuestas en un dominio concreto, siempre que se valide empíricamente su efecto, ya que el autor no documenta el objetivo del ajuste.
+- Experimentación académica con adaptadores MoE: útil para estudiar cómo un delta de bajo rango afecta al enrutamiento de expertos en un modelo qwen3_moe.
+- Prototipado rápido con Unsloth: el formato de adaptador permite cargarlo junto al base en entornos de investigación con recursos limitados, sin necesidad de reentrenar el modelo completo.
+- Evaluación comparativa de fine-tunes comunitarios: sirve como caso de estudio para medir la variabilidad de calidad en adaptadores publicados sin documentación.
+- Despliegue en pipelines de TGI: las etiquetas incluyen text-generation-inference, por lo que puede integrarse en un servidor TGI junto al modelo base para pruebas internas.
+- Generación de texto en inglés para tareas de baja criticidad: solo tras validar que el adaptador no degrada las capacidades del base en el dominio objetivo.
 
 ## Benchmarks y rendimiento
 
@@ -37,21 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No se han proporcionado requisitos de hardware específicos para este adapter. Al ser un adapter de 0.1 GB, los requisitos de VRAM dependerán del modelo base Qwen3-16B-A3B, que requiere una GPU con al menos 16-20 GB de VRAM para inferencia en precisión completa, y menos si se usa cuantización. No se dispone de datos sobre latencia o throughput.
+- VRAM estimada para inferencia: no disponible para el adaptador por separado; depende del modelo base kalomaze/Qwen3-16B-A3B. Como referencia orientativa, un MoE de ~16B totales y ~3B activos suele requerir entre 10 y 16 GB en cuantización de 4 bits, y en torno a 32 GB en fp16, aunque estos valores no están confirmados por el autor.
+- GPU recomendadas: no disponibles en la información proporcionada; para el base se sugiere consultar la model card de kalomaze/Qwen3-16B-A3B.
+- Compatibilidad con GPU de consumo: no confirmada; probable en cuantizaciones bajas si el base lo permite, pero sin datos del adaptador.
+- Opciones de despliegue: transformers, text-generation-inference (según etiquetas), Unsloth para carga eficiente. No se documenta soporte de llama.cpp, Ollama ni vLLM para este adaptador.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para realizar una comparativa con otros modelos. El modelo base Qwen3-16B-A3B es comparable a otros MoE de tamaño similar como `moonshotai/Moonlight-16B-A3B`, pero no hay datos de rendimiento para este adapter específico.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| opsecdemon72/starry-v2.1-16b-a3b-0x127-adapter | Adaptador sobre ~16B MoE (no confirmado) | no disponible | apache-2.0 | Hugging Face, 0 descargas | Sin documentación de entrenamiento ni benchmarks |
+| kalomaze/Qwen3-16B-A3B (base) | ~16B totales, ~3B activos (según nombre) | no disponible | no disponible en esta ficha | Hugging Face | Modelo base del que depende el adaptador |
+| Qwen3 MoE oficial (familia) | Variable según variante | no disponible | no disponible en esta ficha | Hugging Face | Referencia arquitectónica del base |
+
+La comparación con alternativas de la misma categoría no es posible con rigor: el adaptador no publica métricas y su calidad depende enteramente del base y del dataset de ajuste, que no se documenta.
 
 ## Limitaciones y advertencias
 
-- No se ha verificado la calidad del fine-tuning ni su comportamiento en producción.
-- El adapter tiene cero descargas y cero likes, lo que sugiere que no ha sido probado por la comunidad.
-- No se documentan sesgos conocidos, pero al ser un fine-tuning de un modelo base, puede heredar sesgos del modelo original.
-- La licencia Apache-2.0 permite uso comercial, pero se recomienda validar el modelo antes de su uso en producción.
-- No se especifican limitaciones de contexto o idioma más allá del inglés.
+- El repositorio contiene solo el adaptador (0,1 GB), no un modelo autónomo; requiere cargar kalomaze/Qwen3-16B-A3B para funcionar.
+- Ausencia total de documentación sobre el dataset de entrenamiento, el objetivo del ajuste y las técnicas empleadas, lo que impide evaluar su idoneidad para producción.
+- Riesgo elevado de alucinación y degradación de capacidades del base, no cuantificado por el autor.
+- Idioma limitado al inglés según la etiqueta del repo; no se garantiza soporte de castellano.
+- Sesgos desconocidos: al no documentarse los datos de ajuste, no es posible identificar sesgos introducidos.
+- Licencia apache-2.0 declarada, pero la licencia del modelo base debe verificarse por separado antes de uso comercial.
+- Cero descargas y cero likes en el momento de la consulta: sin validación comunitaria ni evidencia de uso real.
+- No apto para producción sin una evaluación propia exhaustiva frente al modelo base.
 
 ## Enlaces
 
-- [Hugging Face - opsecdemon72/starry-v2.1-16b-a3b-0x127-adapter](https://huggingface.co/opsecdemon72/starry-v2.1-16b-a3b-0x127-adapter)
-- [Modelo base: kalomaze/Qwen3-16B-A3B](https://huggingface.co/kalomaze/Qwen3-16B-A3B) (enlace inferido, no confirmado en la información proporcionada)
+- Hugging Face del adaptador: https://huggingface.co/opsecdemon72/starry-v2.1-16b-a3b-0x127-adapter
+- Modelo base: https://huggingface.co/kalomaze/Qwen3-16B-A3B
+- Unsloth (librería de entrenamiento): https://github.com/unslothai/unsloth

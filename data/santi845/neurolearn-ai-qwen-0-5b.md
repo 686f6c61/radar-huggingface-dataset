@@ -2,96 +2,91 @@
 
 ## Resumen
 
-Neurolearn-ai-qwen-0.5b es un modelo de generacion de texto publicado en Hugging Face por el usuario santi845 bajo el identificador `santi845/neurolearn-ai-qwen-0.5b`. Por el nombre y la etiqueta de arquitectura `qwen2`, se trata de un modelo derivado de la familia Qwen2, con 494.032.768 parametros reales confirmados en los pesos safetensors, lo que lo situa en la categoria de modelos pequenos (aproximadamente 0,5 mil millones de parametros). El repositorio ocupa 1,0 GB y esta etiquetado para `text-generation`, `conversational` y compatible con `text-generation-inference`.
+NeuroLearn AI es un ajuste fino mediante LoRA del modelo Qwen/Qwen2.5-0.5B-Instruct, desarrollado por el usuario santi845, orientado a la respuesta de preguntas educativas sobre programación e informática en español. El modelo parte de una arquitectura transformer decoder-only de la familia Qwen2, con 494.032.768 parámetros totales, y se distribuye en formato safetensors a través de la librería transformers.
 
-La model card publicada es la plantilla automatica de Hugging Face sin rellenar: no incluye informacion sobre el desarrollador, los datos de entrenamiento, la licencia, los idiomas soportados ni los resultados de evaluacion. Esto significa que la mayor parte de las especificaciones tecnicas no estan documentadas por el autor y deben marcarse como no disponibles. La relevancia de este modelo es limitada en el ecosistema actual: se trata de un checkpoint sin documentacion, con cero descargas y cero likes en el momento de la consulta, y sin evidencia publica de calidad o procedencia de los datos.
+El problema que aborda es la adaptación de un modelo base pequeño y multilingüe a un dominio concreto (tutoría técnica en castellano) mediante un entrenamiento ligero: 2200 ejemplos seleccionados del dataset firebotco/alexk_dataset, 3 épocas y un tiempo de entrenamiento registrado de 21,7 minutos. Se trata, por tanto, de un experimento de ajuste de bajo coste más que de un modelo de producción.
 
-Dado que no hay model card sustantiva, esta ficha se limita a los datos verificables del repositorio (parametros, tamano, arquitectura declarada, tags) y marca explicitamente como no disponible todo aquello que el autor no ha documentado. Se recomienda precaucion antes de usar este modelo en produccion.
+Su relevancia es limitada y acotada al ámbito educativo y de experimentación: demuestra un flujo completo de fine-tuning con LoRA sobre un modelo de 0,5B, con evaluación comparativa frente al base (ROUGE-L de 0,173 frente a 0,119). No obstante, el tamaño reducido del modelo, la ausencia de benchmarks de capacidad y la falta de validación técnica del código generado lo sitúan como una prueba de concepto, no como una herramienta lista para entornos críticos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen2 (transformer decoder-only, segun tag `qwen2`) |
-| Parametros totales | 494.032.768 |
-| Parametros activos | no disponible (no es MoE segun los tags) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se publican variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only (familia Qwen2) |
+| Parámetros totales | 494.032.768 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (el modelo base Qwen2.5-0.5B-Instruct soporta hasta 32 768 tokens, según la documentación del modelo base) |
+| Tipos de cuantización | no disponible en la información proporcionada |
+| Idiomas soportados | español (declarado en la model card); el modelo base es multilingüe |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 1,0 GB |
-| Libreria | transformers |
-| Pipeline | text-generation |
-| Fecha de creacion | 2026-12-09 |
-| Fecha de actualizacion | 2026-12-09 |
 
 ## Arquitectura y entrenamiento
 
-La unica informacion disponible sobre la arquitectura es el tag `qwen2`, que indica que el modelo sigue la arquitectura transformer decoder-only de la familia Qwen2 (con normalizacion RMSNorm, atencion con RoPE y posiblemente attention con query-key bias, segun el diseno habitual de Qwen2). El numero de parametros (494 millones) es coherente con un modelo de aproximadamente 0,5B, probablemente con una configuracion de capas y dimensiones similar a la de Qwen2-0.5B, aunque el autor no publica el `config.json` ni detalles de la configuracion.
+El modelo es un ajuste LoRA sobre Qwen/Qwen2.5-0.5B-Instruct, un transformer decoder-only de 0,5B parámetros. El adaptador se entrenó con rango r=16, alpha=32 y dropout de 0,05, durante 3 épocas, con learning rate de 5e-05 y batch por dispositivo de 2. El entrenamiento se realizó sobre 2000 ejemplos de la partición de entrenamiento del dataset firebotco/alexk_dataset (seleccionados por streaming con semilla 42), reservando 200 ejemplos para evaluación. El tiempo registrado fue de 21,7 minutos, con una estimación orientativa de 0,025 kWh y 5,1 g de CO₂.
 
-No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, si hubo fases de RLHF, DPO o SFT, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. La model card indica "[More Information Needed]" en todas las secciones de entrenamiento. Tampoco se especifica si el modelo es un fine-tuning de un checkpoint oficial de Qwen2 o un entrenamiento desde cero; el nombre "neurolearn-ai" sugiere un fine-tuning orientado a un producto o proyecto concreto, pero no hay evidencia documentada.
+No se documenta en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron técnicas de RLHF o DPO. Tampoco se especifican innovaciones arquitectónicas propias: el modelo hereda la arquitectura y el tokenizador del base, y la única modificación es la inyección de los adaptadores LoRA. El dataset declara licencia MIT y campos instruction, input y output en español.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva (pipeline `text-generation`).
-- Uso conversacional declarado mediante el tag `conversational`, aunque no se documenta el formato de prompt ni las plantillas de chat.
-- Compatibilidad con text-generation-inference y endpoints compatibles, segun los tags del repositorio.
-- Capacidades de razonamiento, codigo, matematicas, tool calling, agentes o vision: no disponibles (no documentadas por el autor).
-- Capacidades multilingues: no disponibles (no se declaran idiomas).
-- Modo thinking, vision o audio: no disponible.
+- Generación de texto en español orientada a explicaciones de programación e informática.
+- Explicación de conceptos técnicos, errores habituales y ejemplos de código.
+- Respuesta a consultas educativas en formato instrucción-respuesta.
+- Herencia de las capacidades del modelo base Qwen2.5-0.5B-Instruct, incluidas generación de código y razonamiento básico, aunque no se han validado específicamente tras el ajuste.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada (el base lo soporta, pero no se ha verificado en el ajuste).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: el ajuste se declara en español; el base es multilingüe, pero el fine-tuning puede haber degradado otros idiomas.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-Dada la ausencia de documentacion, los casos de uso son potenciales y deben validarse empiricamente antes de cualquier despliegue:
-
-- Prototipado rapido de chatbots: al ser un modelo de 0,5B, puede ejecutarse en CPU o GPU de gama baja para validar flujos conversacionales antes de migrar a un modelo mayor.
-- Generacion de texto en entornos con recursos limitados: su tamano (1,0 GB en safetensors) permite desplegarlo en dispositivos edge o contenedores pequenos, siempre que se valide la calidad de salida.
-- Fine-tuning ligero: al ser pequeno, es candidato para ajuste fino con LoRA en una sola GPU consumer, aunque se desconoce la licencia y por tanto la legalidad de su uso comercial.
-- Tareas de clasificacion o extraccion mediante prompting: se puede usar como generador de etiquetas o respuestas cortas en pipelines internos, con validacion previa.
-- Educacion e investigacion: util como ejemplo de modelo Qwen2 de 0,5B para estudiar tecnicas de inferencia o cuantizacion, dado su bajo coste computacional.
-- Filtrado o preprocesado de texto en lote: con throughput alto en CPU/GPU pequenas, podria emplearse para tareas simples de normalizacion o resumen corto, sujeto a evaluacion de calidad.
-
-En todos los casos, la falta de licencia y de evaluacion publica impide recomendar su uso en produccion sin una auditoria previa.
+- Tutoría de programación en español: el modelo puede responder preguntas sobre sintaxis, estructuras de datos y errores comunes, usando el dataset educativo como referencia de estilo y contenido.
+- Explicación de fragmentos de código: dado un bloque de código, el modelo puede generar una descripción en castellano de su funcionamiento, adecuado para materiales docentes de iniciación.
+- Generación de ejemplos didácticos: útil para producir ejercicios y explicaciones paso a paso en asignaturas de informática, siempre con revisión docente posterior.
+- Asistente de dudas en foros o chats educativos: puede gestionar consultas técnicas de nivel básico en español, con la salvedad de que el código generado debe revisarse antes de ejecutarse.
+- Prototipado rápido de asistentes técnicos: por su tamaño (0,5B) y formato safetensors, sirve para validar pipelines de fine-tuning y despliegue en entornos de bajo recursos.
+- Investigación sobre ajuste LoRA: el modelo y su configuración (r=16, alpha=32, 3 épocas) constituyen un caso reproducible para estudiar el efecto del fine-tuning en modelos pequeños.
+- Apoyo a la documentación interna: puede redactar borradores de explicaciones técnicas en español a partir de fragmentos de código o notas, sujeto a revisión humana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Modelo | ROUGE-L medio |
+|---|---:|
+| Base (zero-shot) | 0,119 |
+| NeuroLearn AI (LoRA) | 0,173 |
+
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El propio autor advierte que ROUGE-L mide solapamiento textual y no equivale a corrección técnica.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 1 GB para los pesos (494M parametros x 2 bytes), mas overhead de activaciones y cache KV; en la practica, entre 1,5 y 2,5 GB segun longitud de contexto.
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 0,5-0,6 GB de pesos; en 4 bits, aproximadamente 0,3 GB, mas overhead.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060, T4). Tambien puede ejecutarse en CPU con llama.cpp u Ollama si se convierte a GGUF.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: transformers (nativo), text-generation-inference (declarado compatible por tags), vLLM (previa conversion o carga del checkpoint), llama.cpp/Ollama (requiere conversion a GGUF, no publicada), TGI.
-- Latencia y throughput estimados: no disponibles; para un modelo de 0,5B en una RTX 4090 se espera un throughput alto (cientos de tokens por segundo), pero no hay mediciones publicadas para este checkpoint concreto.
+- VRAM estimada para inferencia: al tratarse de un modelo de 494 millones de parámetros, en fp16 requiere aproximadamente 1 GB de VRAM; en cuantización de 8 bits, alrededor de 0,5 GB; en 4 bits, menos de 0,5 GB (estimaciones orientativas, no confirmadas en la información disponible).
+- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM es suficiente; RTX 3060, RTX 4060, RTX 4090 o superiores no presentan problemas. Para entrenamiento LoRA, una GPU con 8-16 GB es holgada.
+- Cabe en GPU consumer: sí, en prácticamente todas las GPU dedicadas modernas e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: transformers (librería declarada), y por compatibilidad con el base Qwen2, cabría esperar soporte en llama.cpp, Ollama, vLLM y TGI, aunque no se confirma en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion | Disponibilidad |
-|---|---|---|---|---|---|
-| santi845/neurolearn-ai-qwen-0.5b | 494M | no disponible | no disponible | plantilla vacia | Hugging Face |
-| Qwen2-0.5B (Alibaba) | 494M | 32.768 tokens (segun model card oficial) | Apache 2.0 | completa | Hugging Face |
-| Qwen2.5-0.5B (Alibaba) | 494M | 32.768 tokens (segun model card oficial) | Apache 2.0 | completa | Hugging Face |
-| SmolLM2-360M (HuggingFace) | 360M | 8.192 tokens (segun model card oficial) | Apache 2.0 | completa | Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---:|---|---|---|
+| NeuroLearn AI (este modelo) | 494 M | no disponible | no disponible | Hugging Face |
+| Qwen/Qwen2.5-0.5B-Instruct | 494 M | 32 768 tokens (según documentación del base) | Apache 2.0 (según el base) | Hugging Face |
+| Qwen/Qwen2.5-1.5B-Instruct | 1,5 B | 32 768 tokens | Apache 2.0 | Hugging Face |
+| TinyLlama-1.1B-Chat | 1,1 B | 2048 tokens | Apache 2.0 | Hugging Face |
 
-La comparativa se basa en caracteristicas publicas de los modelos de referencia; no hay datos de rendimiento de este checkpoint para comparar resultados. La diferencia principal es la ausencia de licencia y documentacion en el modelo de santi845 frente a las alternativas oficiales, que ofrecen garantias legales y tecnicas.
+La comparación con el modelo base es la más directa: NeuroLearn AI añade un ajuste de dominio en español con un coste de entrenamiento mínimo, pero hereda las limitaciones de capacidad de un modelo de 0,5B. Frente a alternativas de mayor tamaño como Qwen2.5-1.5B o TinyLlama, el modelo pierde capacidad general pero gana especialización en el dominio educativo en español. No se dispone de datos de rendimiento comparativo más allá del ROUGE-L frente al base.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede determinar si el uso comercial esta permitido; usar el modelo en produccion sin aclarar la licencia es un riesgo legal.
-- Model card vacia: no hay informacion sobre datos de entrenamiento, sesgos, alineacion ni evaluacion, por lo que no se puede estimar la calidad ni los riesgos de alucinacion.
-- Procedencia incierta: no se confirma si es un fine-tuning de Qwen2 oficial ni con que datos; podria heredar sesgos o comportamientos no documentados.
-- Sin benchmarks: no hay evidencia publica de rendimiento en tareas estandar (MMLU, HumanEval, GSM8K), lo que impide compararlo con alternativas.
-- Contexto e idiomas desconocidos: no se puede garantizar soporte multilingue ni una ventana de contexto concreta; el comportamiento fuera del ingles (si es que esta entrenado en ingles) es incierto.
-- Cero adopcion: 0 descargas y 0 likes en el momento de la consulta, sin issues ni discusiones que permitan inferir calidad.
-- Riesgo de alucinacion: inherente a los modelos de 0,5B, especialmente sin documentacion sobre alineacion; no apto para tareas de alta precision sin validacion humana.
+- Sesgos conocidos: no documentados en la información disponible; al entrenarse sobre un dataset concreto, puede reflejar los sesgos de ese corpus.
+- Riesgo de alucinación: alto, inherente a un modelo de 0,5B; el autor advierte explícitamente de que puede generar código incorrecto, inseguro o desactualizado.
+- Limitaciones de contexto o idioma: el ajuste se declara solo en español; el rendimiento en otros idiomas no está validado y puede haberse degradado respecto al base. La longitud de contexto efectiva tras el ajuste no se especifica.
+- Restricciones de licencia: la licencia no está disponible en la información proporcionada, lo que impide confirmar si se permite uso comercial. El dataset de entrenamiento declara licencia MIT, pero la del modelo ajustado no se indica.
+- Caveats para producción: no validado para decisiones críticas, ciberseguridad ofensiva ni entornos de producción; requiere revisión humana del código y de las explicaciones. El dataset no garantiza cobertura equilibrada de todos los lenguajes, niveles o áreas de informática.
+- El modelo tiene solo 47 descargas y 0 likes, sin validación externa conocida.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/santi845/neurolearn-ai-qwen-0.5b
-- Paper de referencia sobre impacto ambiental citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora ML Impact: https://mlco2.github.io/impact#compute
-- Repositorio oficial de Qwen2 (referencia de arquitectura): https://github.com/QwenLM/Qwen2
-- Modelo Qwen2-0.5B en Hugging Face (referencia comparable): https://huggingface.co/Qwen/Qwen2-0.5B
+- Hugging Face: https://huggingface.co/santi845/neurolearn-ai-qwen-0.5b
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+- Dataset: https://huggingface.co/datasets/firebotco/alexk_dataset

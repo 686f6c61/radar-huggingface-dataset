@@ -2,108 +2,103 @@
 
 ## Resumen
 
-RTMPose-Animal-AP10K-OpenVINO es una conversión y empaquetado del modelo de estimación de pose animal RTMPose, originalmente distribuido por litert-community como `RTMPose-Animal-AP10K-LiteRT` (formato TensorFlow Lite). El autor, mlboydaisuke, lo ha reconvertido a ONNX (opset 17) y a OpenVINO IR en fp32, y ha generado además un blob precompilado para la NPU de Intel (Intel AI Boost). El modelo detecta keypoints de animales sobre imágenes, siguiendo el esquema de anotación del benchmark AP-10K.
+RTMPose-Animal-AP10K-OpenVINO es una conversión y empaquetado del modelo RTMPose-Animal-AP10K-LiteRT para su ejecución en hardware Intel (NPU, GPU integrada y CPU) mediante OpenVINO y ONNX Runtime. Lo publica el usuario mlboydaisuke y no entrena un modelo nuevo: parte del modelo base de litert-community, lo convierte a ONNX (opset 17, tf2onnx 1.17.0), genera el IR de OpenVINO con pesos fp32 y añade un blob precompilado para la NPU Intel AI Boost.
 
-El interés del artefacto no está en la arquitectura del modelo en sí (heredada del RTMPose original) sino en la cadena de despliegue: ofrece tres formatos listos para producción (ONNX, OpenVINO IR y blob NPU) con mediciones de latencia reproducibles sobre hardware Intel Core Ultra, GPU integrada, RTX 5080 Laptop y NPU Snapdragon. El blob para NPU Intel ejecuta una inferencia en 1,76 ms (entrada y salida NumPy), lo que lo hace apto para pipelines de visión en tiempo real en portátiles.
+El modelo resuelve la detección de keypoints (puntos clave) en animales, una tarea de visión por computador empleada en seguimiento de fauna, análisis de comportamiento animal y monitorización en granjas. La relevancia de esta ficha no está en el modelo en sí, sino en la ingeniería de despliegue: ofrece latencias medidas en distintos procesadores y artefactos listos para producción en NPU, algo poco habitual en modelos de keypoint detection.
 
-Se trata de un modelo pequeño (repo de 0,1 GB, ONNX de ~55 MB) bajo licencia Apache-2.0, orientado a keypoint detection y no a generación de texto: no es un LLM y no tiene contexto, tokenizador ni capacidades lingüísticas.
+El repositorio ocupa 0,2 GB e incluye el ONNX de 54,9 MB, el IR de OpenVINO (XML de 0,9 MB más BIN de 54,5 MB) y el blob de NPU de 28,6 MB. La licencia es Apache 2.0. No se dispone de información sobre arquitectura interna, parámetros totales, contexto ni idiomas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | RTMPose (estimación de pose por keypoints; red convolucional, detalles exactos no disponibles en la información proporcionada) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantización | fp16 (origen LiteRT), fp32 (OpenVINO IR), blob NPU precompilado; ONNX en fp16 |
-| Idiomas soportados | no disponible (no aplica) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (opset 17), OpenVINO IR (.xml/.bin), blob NPU Intel (.blob) |
-| Tarea (pipeline) | keypoint-detection |
-| Dataset de referencia | AP-10K (10.015 imágenes, 23 familias, 60 especies) |
-| Tamaño del repo | 0,1 GB |
+| Arquitectura | RTMPose (red de estimacion de keypoints; detalles internos no disponibles) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | fp16 en el modelo base LiteRT; ONNX en fp32; IR de OpenVINO con pesos fp32; blob de NPU precompilado |
+| Idiomas soportados | no disponible (no procesa lenguaje) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (opset 17), OpenVINO IR (XML + BIN), blob de NPU Intel, TFLite en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es RTMPose aplicado a pose animal, según la nomenclatura del repositorio de origen (`RTMPose-Animal-AP10K-LiteRT`). La información proporcionada no detalla el número de capas, el backbone exacto ni la configuración de entrenamiento; únicamente se indica que el punto de partida es un modelo LiteRT en fp16 (`rtm_animal_fp16`) y que el proceso de conversión se realizó con tf2onnx 1.17.0 (opset 17). No se dispone de datos sobre el número de tokens, composición del dataset de entrenamiento ni si hubo etapas de ajuste fino más allá del entrenamiento original sobre AP-10K.
+No hay información sobre la arquitectura interna de RTMPose en la documentación proporcionada. Se trata de una red de estimación de keypoints para animales entrenada sobre el dataset AP10K, según indica el nombre del modelo. El modelo base es litert-community/RTMPose-Animal-AP10K-LiteRT, del que esta versión es una cuantización/conversión (relación `quantized` declarada en los metadatos).
 
-La innovación técnica relevante de este artefacto es el empaquetado para aceleradores: se incluye un blob de NPU Intel compilado con OpenVINO 2026.4.1 y driver NPU 32.0.100.4841, que evita la compilación en tiempo de carga. El autor documenta además una validación de salidas frente a la referencia CPU en fp32 (coseno ≥ 0,99 y acuerdo de argmax ≥ 0,99 para las puntuaciones de clase), con resultados que fallan parcialmente en NPU y en la ruta CUDA fp16 (acuerdo de argmax 15/17 y 16/17 en algunas salidas), lo que indica una pérdida de fidelidad numérica en esos caminos.
+El proceso de conversión documentado incluye: exportación a ONNX con tf2onnx 1.17.0 y opset 17, generación del IR de OpenVINO con pesos fp32 y compilación de un blob para la NPU Intel AI Boost con OpenVINO 2026.4.1, driver de NPU 32.0.100.4841 (NPU_DRIVER_VERSION 1004841, NPU_COMPILER_VERSION 524292). No se detallan datos de entrenamiento, número de tokens ni técnicas de alineación, al no ser un modelo de lenguaje.
 
 ## Capacidades
 
-- Detección de keypoints de animales sobre imágenes, con el esquema de puntos de AP-10K.
-- Salida de múltiples tensores: puntuaciones de clase y coordenadas de keypoints (las salidas `output_0_output` y `output_1_output` se evalúan por separado en la model card).
-- Inferencia en CPU, GPU integrada Intel, NPU Intel AI Boost, GPU NVIDIA (vía CUDA EP) y NPU Qualcomm (vía QNN EP / Qualcomm AI Hub).
-- Ejecución mediante OpenVINO (Python API) y ONNX Runtime con execution providers (OpenVINO EP, CUDA EP, CPU EP, QNN EP).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
-- No dispone de modo thinking, visión general (VLM) ni audio.
+- Detección de keypoints en animales (puntos clave anatómicos) sobre imágenes, según el pipeline `keypoint-detection`.
+- Ejecución en NPU Intel AI Boost, GPU integrada Intel y CPU mediante OpenVINO y ONNX Runtime.
+- Ejecución en NPU Qualcomm (Snapdragon X2 Elite, Galaxy S26) mediante ONNX Runtime con el EP QNN, según los perfiles de Qualcomm AI Hub.
+- Inferencia de baja latencia: 1,76 ms por ejecución en NPU Intel con el blob precompilado.
+- Salidas múltiples (output_0_output, output_1_output) con scores de clase y keypoints; el modelo base produce dos salidas según la comprobación de argmax.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, al no ser un modelo generativo de texto.
 
 ## Casos de uso
 
-- Monitorización de ganado en explotaciones: el modelo permite estimar la postura de animales (vacuno, ovino, équidos) a partir de imágenes de cámara fija, y su latencia de 1,76 ms en NPU Intel permite procesar varios flujos de vídeo por dispositivo sin GPU dedicada.
-- Análisis de comportamiento animal en investigación etológica: la salida de keypoints se puede postprocesar para calcular ángulos articulares y clasificar conductas (de pie, echado, cojera), usando el modelo como extractor de características en un pipeline de visión clásico.
-- Detección de cojeras y alteraciones de marcha en caballos o vacas: la estimación de keypoints de las extremidades sirve de entrada a un clasificador aguas abajo; el modelo ONNX se integra en un servicio de inferencia con ONNX Runtime y CUDA EP en estaciones con RTX.
-- Aplicaciones móviles y de borde en dispositivos Snapdragon: con 0,86–0,94 ms por inferencia en NPU Snapdragon X2 Elite y Galaxy S26 (según Qualcomm AI Hub), es viable la inferencia en el propio dispositivo para apps de campo sin conectividad.
-- Automatización de análisis de fauna en cámaras trampa: el modelo puede filtrar y anotar imágenes de especies animales en lotes; su tamaño (ONNX de ~55 MB) permite desplegarlo en mini-PC con CPU Intel y OpenVINO sin GPU.
-- Docencia y prototipado de pose estimation: al incluir ONNX, IR y blob con scripts y mediciones reproducibles, sirve como base para comparar aceleradores (CPU vs iGPU vs NPU vs GPU) en un mismo modelo y entrada.
-- Integración en sistemas de visión industrial con NPU Intel: el blob precompilado elimina la compilación en el arranque (0,03 s de carga), útil en despliegues embebidos con requisitos de arranque rápido.
+- Seguimiento de fauna en vídeo: el modelo detecta keypoints de animales fotograma a fotograma; con 1,76 ms por inferencia en NPU Intel permite procesar vídeo en tiempo real en equipos de bajo consumo.
+- Monitorización de ganado en granjas: análisis de postura y cojeras mediante keypoints, desplegado en PCs con Intel Core Ultra sin GPU dedicada, usando la NPU para liberar la CPU.
+- Aplicaciones de escritorio en Windows: integración del blob de NPU en herramientas nativas para análisis de imágenes de animales, con carga de 0,03 s y sin compilación en tiempo de ejecución.
+- Procesamiento en dispositivos móviles: uso del ONNX con el EP QNN en Snapdragon X2 Elite (0,94 ms) o Galaxy S26 (0,86 ms) para apps de identificación y análisis de animales.
+- Investigación en etología computacional: extracción de poses animales en grandes volúmenes de imágenes con la CPU (7,98 ms por ejecución) como referencia de precisión fp32.
+- Pipelines de visión en el borde (edge computing): despliegue en iGPU Intel (1,56 ms) para cámaras inteligentes o dispositivos empotrados con verificación de salida PASS (cos ≥ 0,9999).
+- Prototipado rápido con ONNX Runtime: uso del ONNX en CUDA EP sobre RTX 5080 Laptop (4,17 ms) para validar resultados antes de pasar a NPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión (AP, PCK, etc.) en la información disponible. La model card sí incluye mediciones de latencia y verificación de salidas, que se reproducen a continuación.
+Los datos disponibles son de latencia y verificación de salida, no de precisión sobre el dataset AP10K.
 
-| Procesador | Runtime | Fichero | Latencia (ms) | Carga (s) | Verificación de salida |
+| Procesador | Runtime | Fichero | ms | Carga (s) | Comprobacion de salida |
 |---|---|---|---|---|---|
-| Intel AI Boost NPU | OpenVINO 2026.4.1 | blob NPU (`import_model`) | 1,76 | 0,03 | FAIL: argmax 15/17 en ambas salidas |
+| Intel AI Boost NPU | OpenVINO 2026.4.1 | blob (`import_model`) | 1,76 | 0,03 | FAIL: argmax 15/17 en ambas salidas |
 | Intel AI Boost NPU | ONNX Runtime 1.31.1 + OpenVINO EP 1.8.1 | `.onnx` | 1,95 | 2,90 | FAIL: argmax 15/17 en ambas salidas |
 | Intel Graphics (iGPU) | ONNX Runtime 1.31.1 + OpenVINO EP 1.8.1 | `.onnx` | 1,56 | 1,09 | PASS (cos ≥ 0,9999) |
 | RTX 5080 Laptop (95 W) | ONNX Runtime 1.31.1, CUDA EP | copia fp16 del `.onnx` | 3,94 | 1,16 | FAIL: argmax 16/17 y 15/17 |
 | RTX 5080 Laptop (95 W) | ONNX Runtime 1.31.1, CUDA EP | `.onnx` | 4,17 | 1,15 | PASS (cos ≥ 0,9999) |
 | Core Ultra 9 386H CPU | ONNX Runtime 1.31.1, CPU EP | `.onnx` | 7,98 | 0,14 | referencia |
-| Snapdragon X2 Elite NPU | Qualcomm AI Hub, QNN precompilado | `.onnx` | 0,94 | 0,35 | no comparado |
+| Snapdragon X2 Elite NPU | Qualcomm AI Hub, QNN ONNX precompilado | `.onnx` | 0,94 | 0,35 | no comparado |
 | Snapdragon X2 Elite NPU | Qualcomm AI Hub, ONNX Runtime QNN EP | `.onnx` | 0,94 | 1,04 | no comparado |
-| Galaxy S26 NPU | Qualcomm AI Hub, QNN precompilado | `.onnx` | 0,86 | 0,16 | no comparado |
+| Galaxy S26 NPU | Qualcomm AI Hub, QNN ONNX precompilado | `.onnx` | 0,86 | 0,16 | no comparado |
 
-El ONNX se validó además contra el `.tflite` original con el intérprete LiteRT en CPU: PASS con coseno ≥ 0,9999 en todas las salidas. Las mediciones se realizaron en un MSI Stealth 16 AI+ (Core Ultra 9 386H, RTX 5080 Laptop a 95 W, Windows 11 build 26200.9711), con mediana de 30 ejecuciones tras 5 de calentamiento.
+Mediciones realizadas en un MSI Stealth 16 AI+ (Core Ultra 9 386H, RTX 5080 Laptop a 95 W, Windows 11 build 26200.9711) entre el 6 y el 7 de noviembre de 2026, con mediana de 30 ejecuciones cronometradas tras 5 de calentamiento. El ONNX comparado contra el `.tflite` original da PASS con cos ≥ 0,9999 en todas las salidas. No se han publicado resultados de benchmarks de precisión (AP, PCK, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el ONNX ocupa 54,9 MB y el blob NPU 28,6 MB, por lo que la huella de memoria es muy reducida (del orden de decenas de MB en fp16/fp32).
-- GPU recomendadas: RTX 5080 Laptop medida a 95 W (4,17 ms con CUDA EP en fp32); GPU integrada Intel (1,56 ms con OpenVINO EP). No se han publicado mediciones para A100, H100 ni RTX 4090.
-- Cabe en cualquier GPU de consumo: el tamaño del modelo (decenas de MB) no supone restricción de VRAM en tarjetas consumer.
-- Aceleradores específicos: NPU Intel AI Boost (blob precompilado, 1,76 ms), NPU Snapdragon X2 Elite (0,94 ms) y NPU Galaxy S26 (0,86 ms).
-- Opciones de despliegue: OpenVINO 2026.4.1 (API Python, `import_model` o `compile_model`), ONNX Runtime 1.31.1 con OpenVINO EP 1.8.1, CUDA EP, CPU EP y QNN EP; Qualcomm AI Hub para perfiles en Snapdragon.
-- Latencia: entre 0,86 ms (NPU móvil) y 7,98 ms (CPU Core Ultra 9 386H) según el acelerador; el throughput no se publica, pero a 1,76 ms por inferencia en NPU Intel el límite teórico es de unas 568 inferencias por segundo en un solo hilo de ejecución.
-- Nota de compatibilidad: el blob NPU solo es válido para OpenVINO 2026.4.1 y driver NPU 32.0.100.4841; en otras versiones debe recompilarse el IR.
+- NPU Intel AI Boost: blob precompilado de 28,6 MB, 1,76 ms por ejecución, carga de 0,03 s. Requiere OpenVINO 2026.4.1 y driver de NPU 32.0.100.4841; con otro driver puede fallar `import_model` y hay que compilar el IR.
+- GPU integrada Intel: ONNX con OpenVINO EP, 1,56 ms por ejecución, carga de 1,09 s, salida PASS.
+- CPU Intel Core Ultra 9 386H: ONNX con CPU EP, 7,98 ms por ejecución, carga de 0,14 s; sirve como referencia fp32.
+- GPU dedicada: RTX 5080 Laptop a 95 W con CUDA EP, 4,17 ms en fp32 (PASS) y 3,94 ms en fp16 (FAIL por argmax); no se recomienda fp16 si se exige concordancia de clase.
+- NPU Qualcomm: Snapdragon X2 Elite (0,94 ms) y Galaxy S26 (0,86 ms) mediante QNN.
+- Cabe en cualquier equipo con CPU moderna: el ONNX ocupa 54,9 MB y el IR 55,4 MB, por lo que no hay requisito de VRAM significativo.
+- Opciones de despliegue: OpenVINO (Python), ONNX Runtime con OpenVINO EP o CUDA EP, ONNX Runtime con QNN EP, y el blob de NPU con `core.import_model`.
+- Throughput estimado: hasta unas 568 inferencias por segundo en NPU Intel (1,76 ms) y unas 125 en CPU (7,98 ms), en régimen de una sola petición.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de otros modelos de pose animal en la información proporcionada para establecer una comparativa cuantitativa fiable. Se indican a continuación los artefactos relacionados directamente mencionados:
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| RTMPose-Animal-AP10K-OpenVINO | no disponible | no aplica | ONNX, IR, blob NPU | Apache 2.0 | Optimizado para NPU Intel; 1,76 ms en NPU |
+| litert-community/RTMPose-Animal-AP10K-LiteRT | no disponible | no aplica | TFLite | no disponible | Modelo base; referencia de precision |
+| Otros modelos de keypoint detection (p. ej. variantes de RTMPose o YOLO-pose) | no disponible | no aplica | no disponible | no disponible | No se dispone de datos comparativos en la informacion |
 
-| Modelo | Formato | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| RTMPose-Animal-AP10K-OpenVINO (este) | ONNX, OpenVINO IR, blob NPU | Keypoint detection animal | Apache-2.0 | Hugging Face |
-| litert-community/RTMPose-Animal-AP10K-LiteRT | TFLite (fp16) | Keypoint detection animal | Apache-2.0 | Hugging Face |
-| Modelos de pose humana representativos evaluados en AP-10K | no disponible | Pose estimation | no disponible | paper AP-10K |
-
-El paper de AP-10K evalúa modelos de pose humana sobre el benchmark animal, pero la información proporcionada no incluye cifras concretas de esos resultados, por lo que no se ofrece comparación numérica.
+No se dispone de información suficiente para comparar precisión con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El modelo es un detector de keypoints, no un modelo generativo: no procesa texto ni mantiene conversaciones; cualquier caso de uso lingüístico queda fuera de su alcance.
-- Pérdida de fidelidad numérica en NPU Intel y en CUDA fp16: la verificación de salidas falla con acuerdo de argmax de 15/17 en ambas salidas (NPU) y 16/17 y 15/17 (CUDA fp16), frente al criterio de PASS (≥ 0,99). En aplicaciones sensibles a la clase predicha conviene validar el impacto o usar la ruta que pasa la verificación (iGPU o CUDA fp32).
-- El blob NPU está atado a OpenVINO 2026.4.1 y al driver NPU 32.0.100.4841; en otros entornos `import_model` puede rechazarlo y hay que recompilar el IR.
-- El modelo se entrenó sobre AP-10K (60 especies de 23 familias); el rendimiento en especies no representadas en ese dataset no está documentado.
-- No se han publicado métricas de precisión (AP/PCK) en la información disponible, por lo que no es posible cuantificar su exactitud frente a alternativas.
-- Licencia Apache-2.0: permite uso comercial y modificación, pero se recomienda conservar los avisos de licencia y atribución del modelo base.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de keypoints espurios en imágenes con oclusiones, animales parcialmente visibles o especies atípicas; no hay datos publicados sobre este comportamiento.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y fue creado el 2026-11-07, por lo que no cuenta aún con validación de la comunidad.
+- El blob de NPU falla la comprobación de concordancia de argmax (15/17 en ambas salidas) frente a la referencia CPU fp32; puede degradar la clasificación de keypoints en producción.
+- La copia fp16 en CUDA EP también falla (16/17 y 15/17); usar fp32 si se requiere fidelidad de salida.
+- El blob está compilado para OpenVINO 2026.4.1 y driver de NPU 32.0.100.4841; en otras versiones puede ser necesario recompilar el IR.
+- No hay información sobre sesgos, robustez frente a oclusiones, especies cubiertas ni condiciones de iluminación.
+- No se han publicado métricas de precisión (AP, PCK) sobre AP10K en esta ficha; no se puede validar la calidad del modelo solo con latencias.
+- Las mediciones en Snapdragon y Galaxy S26 provienen de trabajos de perfilado de Qualcomm AI Hub y no se compararon con la salida de referencia.
+- Licencia Apache 2.0: permite uso comercial con atribución, pero conviene revisar las condiciones del modelo base LiteRT.
+- El repositorio tiene 0 descargas y 0 likes; es un artefacto reciente sin validación comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mlboydaisuke/RTMPose-Animal-AP10K-OpenVINO
-- Modelo base LiteRT: https://huggingface.co/litert-community/RTMPose-Animal-AP10K-LiteRT
-- Repositorio con scripts y mediciones (windows-zoo): https://github.com/john-rocky/windows-zoo
-- Benchmark AP-10K (GitHub): https://github.com/AlexTheBad/AP-10K
-- Paper AP-10K (DeepAI): https://deepai.org/publication/ap-10k-a-benchmark-for-animal-pose-estimation-in-the-wild
+- Hugging Face: https://huggingface.co/mlboydaisuke/RTMPose-Animal-AP10K-OpenVINO
+- Modelo base: https://huggingface.co/litert-community/RTMPose-Animal-AP10K-LiteRT/tree/1daee634c9db6889268124735374e6a9c1c2fc7b
+- Repositorio de scripts y mediciones: https://github.com/john-rocky/windows-zoo
+- Metodología de medición (METHOD.md): https://github.com/john-rocky/windows-zoo (ruta METHOD.md)

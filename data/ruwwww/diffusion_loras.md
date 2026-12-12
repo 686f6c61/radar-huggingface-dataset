@@ -2,125 +2,87 @@
 
 ## Resumen
 
-`ruwwww/diffusion_loras` es una coleccion curada de LoRA de personaje y concepto entrenadas para el modelo de difusion **Anima Cosmos 2 DiT**, publicado por el usuario ruwwww en Hugging Face. No se trata de un modelo fundacional, sino de un repositorio de adaptadores de bajo rango (Low-Rank Adaptation) pensados para inyectar personajes concretos de anime, manga, videojuegos y comics en un pipeline de text-to-image ya existente.
+`ruwwww/diffusion_loras` es una coleccion curada de LoRAs (Low-Rank Adaptations) de personaje y concepto entrenadas para el modelo de difusion **Anima Cosmos 2 DiT**. El autor, `ruwwww`, publica exclusivamente las epocas consideradas "sweet spot" (previas al sobreajuste), seleccionadas por mantener flexibilidad estilistica y retencion anatomica. El repositorio no contiene un modelo base completo, sino un conjunto de adaptadores de bajo rango organizados por personaje en subdirectorios bajo `anima/`.
 
-El autor indica que los adaptadores se han entrenado con una receta propia denominada "golden fastpath", que combina retropropagacion directa en FP8 sobre Triton, gradient checkpointing selectivo y arquitecturas de etiquetas desacopladas. Segun la model card, solo se publican las epocas que considera "sweet spot", es decir, anteriores al sobreajuste y validadas para mantener flexibilidad de estilo y retencion anatomica.
+El interes practico esta en que se trata de un catalogo de 28 LoRAs de personajes de videojuegos, comics y animacion (Camille Ferros, Psykos de One-Punch Man, Supergirl, personajes de Mobile Legends: Bang Bang, DC, Marvel Rivals, entre otros), cada uno con un trigger word propio y etiquetas desacopladas para piezas de vestuario y atributos. Esto permite componer prompts de forma modular: el trigger del personaje controla la identidad y las etiquetas desacopladas controlan el atuendo.
 
-El repositorio incluye nueve personajes con triggers especificos (Asherah, Hirara, Mata Hari, Kekko Kamen, Supergirl, Atlant Mera, Shemira, Belo Betty y Burstinatrix) y ocupa 0,4 GB. Es relevante para quienes trabajen con el ecosistema Anima Cosmos 2 DiT y necesiten consistencia de personaje sin reentrenar el modelo base. No hay informacion publicada sobre benchmarks, parametros de los LoRA ni rendimiento medido.
+El entrenamiento emplea una receta que el autor denomina "golden fastpath": retropropagacion directa en FP8 con Triton, checkpointing selectivo de gradientes y arquitecturas de etiquetas desacopladas. El repositorio ocupa 4,4 GB y esta pensado para usarse junto al modelo base Anima Cosmos 2 DiT con el text encoder Qwen3-0.6B y el VAE de Qwen Image.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptadores de bajo rango) sobre un Diffusion Transformer (Anima Cosmos 2 DiT) como modelo base |
-| Parametros totales | no disponible (no se especifica rango ni numero de parametros de los adaptadores) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no aplica en el sentido de LLM; la longitud de prompt depende del text encoder Qwen3-0.6B indicado en la model card) |
+| Arquitectura | LoRA sobre un Diffusion Transformer (DiT); modelo base Anima Cosmos 2 DiT |
+| Parametros totales | no disponible (adaptadores de bajo rango; el tamano depende del rango y modulos entrenados) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo text-to-image); el text encoder Qwen3-0.6B define la ventana de prompt |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la model card no declara idiomas; los triggers son tokens en latin) |
-| Licencia | other (license: other; no se detallan condiciones) |
-| Formato de pesos | no disponible (la model card menciona ficheros `.safetensors` para el modelo base, el text encoder y el VAE, pero no especifica el formato de los ficheros LoRA) |
-
-Datos adicionales declarados en la model card:
-
-| Parametro | Valor |
-|---|---|
-| Modelo base | Anima Cosmos 2 DiT (`anima-base-v1.0.safetensors`) |
-| Text encoder | Qwen3-0.6B (`qwen_3_06b_base.safetensors`) |
-| VAE | Qwen Image VAE (`qwen_image_vae.safetensors`) |
-| Sampler recomendado | `er_sde` |
-| Scheduler recomendado | `simple` |
-| Steps recomendados | 30 |
-| CFG scale recomendado | 4.0 |
-| Tamano del repositorio | 0,4 GB |
-| Fecha de creacion | 2026-09-22 |
-| Ultima actualizacion | 2026-09-22 |
-| Descargas / likes | 0 / 0 |
+| Idiomas soportados | no disponible (los prompts se procesan via Qwen3-0.6B) |
+| Licencia | other |
+| Formato de pesos | no disponible (el repositorio usa safetensors para el modelo base y el text encoder; no se especifica el formato exacto de los LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo generativo completo, sino adaptadores LoRA que se aplican sobre Anima Cosmos 2 DiT, un transformer de difusion (DiT). El pipeline declarado combina ese DiT con un text encoder Qwen3-0.6B y el VAE de Qwen Image. La model card no detalla el rango de los LoRA, el numero de parametros entrenables, la dimension de las matrices de adaptacion ni la estrategia de fusión de pesos.
+Cada LoRA se entrena sobre Anima Cosmos 2 DiT, un transformer de difusion (DiT) que actua como modelo base de generacion text-to-image. El pipeline recomendado por el autor combina el base `anima-base-v1.0.safetensors`, el text encoder `qwen_3_06b_base.safetensors` (Qwen3-0.6B) y el VAE `qwen_image_vae.safetensors`. La receta de entrenamiento descrita incluye retropropagacion directa en FP8 mediante kernels de Triton, checkpointing selectivo de gradientes para reducir el coste de memoria y una arquitectura de etiquetas desacopladas que separa la identidad del personaje de sus elementos de vestuario.
 
-En cuanto al entrenamiento, el autor describe una receta denominada "golden fastpath" con tres componentes: retropropagacion directa en FP8 sobre Triton, gradient checkpointing selectivo y "arquitecturas de etiquetas desacopladas" (decoupled tag architectures). Se indica que solo se publican las epocas consideradas optimas: en algunos casos epoch 5 (3.600, 1.250 pasos o "sweet spot"), en otros epoch 7 y en otros epoch 10 (5.000 pasos o configuracion "Prodigy"). No se especifica el volumen de imagenes de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de alineacion como RLHF o DPO (habituales en LLM, poco aplicables aqui).
-
-Como innovacion practica, la model card menciona un "style anchor": anteponer `@ratatatat74` en el prompt positivo para obtener un sombreado cel-shading ilustrativo de alto contraste. Tambien se documenta un comportamiento modular de "unmasking" en el LoRA de Kekko Kamen.
+El autor publica unicamente epocas concretas por personaje, con recuentos de pasos que van desde 1.000 pasos (Inque, epoca 5) hasta 12.000 pasos (Camille Ferros clasica, epoca 20), pasando por 3.000 pasos en la mayoria de los casos. No se especifican el numero de imagenes de entrenamiento por personaje (salvo el caso de Camille Ferros v4, con 21 imagenes), la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO, algo que no aplica de forma habitual en difusion. Tampoco se detalla la innovacion de decodificacion especulativa ni attention linear.
 
 ## Capacidades
 
-- Generacion de imagenes text-to-image de personajes concretos: cada LoRA reproduce un personaje especifico cuando se activa su trigger.
-- Triggers documentados: `smtasherah` (Asherah, Shin Megami Tensei), `hirara` (Hirara, Mobile Legends: Bang Bang), `mata-hari` (Mata Hari, Majo Taisen), `kekkocrypt` (Kekko Kamen, Go Nagai), `sashakara` (Supergirl / Kara Zor-El), `atlantmera` (Atlant Mera, DC Comics), `shemira` (Shemira, AFK Journey), `belobetty` (Belo Betty, One Piece) y `burstinatrix` (Burstinatrix, Yu-Gi-Oh!).
-- Fidelidad de rasgos de diseno: la model card enumera firmas visuales por personaje, como tatuajes tribales con circuitos y ojo ambar brillante (Asherah), sarashi en el pecho y abanico de hoja (Hirara), marca de diamante en la frente (Mata Hari), mascara y guantes rojos (Kekko Kamen), corte pixie y emblema de la Casa de El (Supergirl), traje escamado esmeralda y tiara dorada (Atlant Mera), cuernos curvos y visor ocular (Shemira), chistera y gafas (Belo Betty) o traje rojo de heroina con brazaletes dorados (Burstinatrix).
-- Control de estilo mediante anclaje de prompt (`@ratatatat74`) orientado a cel-shading de alto contraste.
-- Comportamiento modular en al menos un caso: el LoRA de Kekko Kamen incorpora una funcion de `unmasking` que permite variar el estado del personaje.
-- Ajuste de la fuerza de los adaptadores y de los parametros de muestreo (sampler, scheduler, steps, CFG) como parte del flujo habitual de LoRA en difusion.
-- No se declaran capacidades de vision por computadora, audio, tool calling, function calling, razonamiento multi-paso ni comportamiento agentico: son caracteristicas propias de modelos de lenguaje y no aplican a este artefacto.
-- No se declaran capacidades multilingues; la model card no especifica idiomas.
+- Generacion de imagenes text-to-image de personajes concretos mediante un trigger word especifico por LoRA (por ejemplo, `camille`, `psykos`, `kalea`, `malfoid`, `tyrahnee`).
+- Control modular de vestuario y atributos mediante etiquetas desacopladas (`classicarmor`, `miabodysuit`, `divinerobe`, `surgingwave`, `schooluniform`, `mechasuit`, `marsdress`, `gogo_hero`, `gogo_casual`, entre otras).
+- Estilizacion consistente de personajes de franquicias de videojuegos, comics y animacion (Mobile Legends: Bang Bang, One-Punch Man, DC, Marvel Rivals, Yu-Gi-Oh!, One Piece, Shin Megami Tensei, AFK Journey, Dexter's Laboratory, Buzz Lightyear, entre otras).
+- Composicion de multiples LoRAs en un mismo prompt, siempre que el modelo base lo permita y los triggers no entren en conflicto.
+- Soporte de variantes por version del mismo personaje (por ejemplo, `psykos` y `psykos_v2`, `camille` y `camille_v4`).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-step, vision, audio ni modo thinking; es un modelo exclusivamente de generacion de imagen.
 
 ## Casos de uso
 
-- Produccion de ilustracion de personaje consistente: aplicar el LoRA correspondiente y su trigger para mantener el diseno del personaje a lo largo de multiples ilustraciones, serie de portadas o paneles de comic, evitando la deriva visual entre imagenes.
-- Previsualizacion de diseno de personaje en estudios de animacion: generar hojas de modelo y variaciones de pose o vestuario antes de fijar el diseno final, usando el comportamiento modular de `unmasking` donde este documentado.
-- Assets para videojuegos con estilo cel-shading: combinando el LoRA con el anclaje `@ratatatat74` se puede mantener un acabado ilustrativo homogeneo en retratos de personaje, iconos o pantallas de seleccion.
-- Fan art y contenido para comunidades: los nueve personajes pertenecen a franquicias con comunidad activa (Shin Megami Tensei, One Piece, DC, Yu-Gi-Oh!, Mobile Legends), de modo que el repositorio sirve para generar material derivado con fidelidad al diseno original.
-- Storyboard y planificacion de escenas: generar fotogramas clave de un mismo personaje en distintas localizaciones y angulos para validar continuidad narrativa antes de producir el arte definitivo.
-- Prototipado de merchandising y prints: generar composiciones a resolucion de impresion del personaje para evaluar encuadres, paletas y variantes antes de encargar la produccion.
-- Lotess de generacion automatizada en pipelines: dado que los LoRA se invocan con un trigger textual, se pueden encadenar en un flujo por script (API de ComfyUI o diffusers) para producir variantes de un personaje en serie con los mismos parametros de muestreo (30 steps, CFG 4.0, `er_sde`, `simple`).
-- Experimentacion en investigacion sobre adaptadores: el repositorio documenta epocas concretas por personaje, lo que permite estudiar el efecto del punto de parada del entrenamiento en la flexibilidad de estilo y la retencion anatomica.
+- Ilustracion de personajes para fan art y proyectos creativos: el trigger word del LoRA fija la identidad del personaje y las etiquetas desacopladas permiten cambiar el atuendo sin perder el parecido, lo que agiliza iteraciones de concepto.
+- Generacion de assets para videojuegos o prototipos: con 30 pasos, sampler `er_sde`, scheduler `simple` y CFG 4.0, se pueden producir variaciones de un personaje concreto para bocetos de UI, retratos o fichas de personaje.
+- Creacion de contenido para comunidades de franquicias: al cubrir personajes de MLBB, DC, Marvel Rivals y One-Punch Man, el catalogo sirve para generar material promocional o ilustraciones para foros y redes.
+- Pruebas de pipelines de difusion: el conjunto permite evaluar el comportamiento de Anima Cosmos 2 DiT con adaptadores de bajo rango y comparar epocas curadas frente a modelos sobreajustados.
+- Composicion modular de vestuario: las etiquetas desacopladas (`classicarmor`, `mechasuit`, `schooluniform`, `marsdress`) permiten experimentar con combinaciones de ropa y accesorios sobre una identidad fija.
+- Investigacion sobre entrenamiento de LoRAs: la receta descrita (FP8 directo con Triton, checkpointing selectivo, etiquetas desacopladas) y los recuentos de pasos publicados sirven como referencia para reproducir o comparar estrategias de entrenamiento.
+- Generacion de variantes de personaje con distintos grados de fidelidad: la convivencia de versiones (`psykos` frente a `psykos_v2`, `camille` frente a `camille_v4`) permite comparar el efecto de distintas epocas y datasets sobre el resultado final.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La model card no incluye metricas cuantitativas (FID, CLIP score, similitud de personaje, evaluaciones humanas ni comparativas con otros LoRA). La unica referencia de calidad es cualitativa: el autor afirma que las epocas publicadas son "sweet spot", anteriores al sobreajuste, y que fueron probadas para alta flexibilidad de estilo y retencion anatomica.
-
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible. Depende enteramente del modelo base Anima Cosmos 2 DiT, cuyo tamano en parametros no se especifica en la informacion proporcionada; los LoRA solo anaden una sobrecarga pequena respecto a ese base.
-- El repositorio ocupa 0,4 GB, de modo que los adaptadores en si no suponen una restriccion de almacenamiento relevante.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; no puede determinarse sin conocer los requisitos del modelo base.
-- Text encoder: se indica Qwen3-0.6B, lo que implica cargar en memoria un componente adicional de aproximadamente 0,6 miles de millones de parametros.
-- VAE: se indica Qwen Image VAE como componente adicional del pipeline.
-- Opciones de despliegue: no confirmadas en la model card. Las herramientas habituales para LoRA en difusion (diffusers con PEFT, ComfyUI u otras interfaces de nodos) son plausibles, pero la informacion proporcionada no las menciona ni garantiza compatibilidad con el formato de los ficheros publicados.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la model card; depende del modelo base Anima Cosmos 2 DiT, del text encoder Qwen3-0.6B y del VAE de Qwen Image, no solo del LoRA.
+- GPU recomendadas: no especificadas por el autor. Por el tamano del base y del text encoder, se requiere una GPU con memoria suficiente para el pipeline completo; no se confirma que quepa en GPUs de consumo.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
+- Opciones de despliegue: no se documentan; el autor solo indica el modelo base, el text encoder, el VAE y los parametros de muestreo (`er_sde`, `simple`, 30 pasos, CFG 4.0).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de benchmarks ni especificaciones de modelos alternativos que permitan una comparacion cuantitativa.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `ruwwww/diffusion_loras` | Coleccion de LoRAs para Anima Cosmos 2 DiT | no disponible (adaptadores) | no aplica | other | Hugging Face |
+| LoRAs de personaje para SDXL / Flux | Adaptadores de bajo rango para difusion | no disponible | no aplica | variable segun autor | Hugging Face, Civitai |
+| Modelos base text-to-image (SDXL, Flux, Qwen-Image) | Difusion completa | no disponible en esta ficha | no aplica | variable | Hugging Face |
 
-Como referencia cualitativa, este repositorio se situa en la categoria de colecciones de LoRA de personaje para modelos de difusion, un espacio donde existen alternativas entrenadas sobre otras bases (por ejemplo, familias de difusion latente tipo SDXL o DiT de imagen de gran tamano). Cualquier comparacion con esas alternativas exigiria datos de parametros, licencia, consumo de VRAM y evaluaciones de similitud de personaje de los que no se dispone aqui. Del mismo modo, no puede compararse con un ajuste completo del modelo base, ya que no se conocen el coste ni el rendimiento de esa opcion en este caso.
-
-| Criterio | `ruwwww/diffusion_loras` | Alternativas de la misma categoria |
-|---|---|---|
-| Tipo de artefacto | Coleccion de LoRA de personaje | no disponible |
-| Modelo base | Anima Cosmos 2 DiT | no disponible |
-| Numero de personajes | 9 | no disponible |
-| Parametros | no disponible | no disponible |
-| Licencia | other (sin detalle) | no disponible |
-| Disponibilidad | Hugging Face, 0 descargas, 0 likes | no disponible |
-| Rendimiento medido | no disponible | no disponible |
+No se dispone de datos de rendimiento comparativos en la informacion proporcionada; la comparativa se limita a categoria, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de metricas: no hay benchmarks ni evaluaciones publicadas, por lo que la calidad y la fidelidad de cada LoRA no estan verificadas de forma independiente.
-- Licencia "other" sin condiciones explicitas: al no detallarse los terminos, no puede confirmarse que el uso comercial este permitido. Conviene contactar con el autor o consultar el texto completo de la licencia antes de utilizarlos en produccion.
-- Riesgo legal por propiedad intelectual: los nueve personajes pertenecen a terceros (Atlus, Moonton, DC Comics, Toei/Shueisha, Konami, Go Nagai, Lilith Games, entre otros). La generacion y difusion de imagenes derivadas puede infringir derechos de autor o de marca segun la jurisdiccion.
-- Prohibicion de obras derivadas: el propio autor restringe de forma explicita el uso para fan art, personajes originales, obras derivadas, NSFW, gore y contenido que viole politicas de terceros. Esto limita severamente los casos de uso legitimos mas alla de la experimentacion privada.
-- Dependencia de un modelo base poco documentado: Anima Cosmos 2 DiT no aparece descrito en la informacion disponible, lo que dificulta planificar hardware, licencias y soporte a largo plazo.
-- Complejidad del pipeline: requiere cargar simultaneamente modelo base, text encoder Qwen3-0.6B y VAE de Qwen Image, con el consiguiente consumo de memoria y necesidad de coordinarlos correctamente.
-- Sensibilidad a los parametros: el autor fija valores concretos (sampler `er_sde`, scheduler `simple`, 30 steps, CFG 4.0). Desviarse de ellos puede degradar el resultado, y no se documenta el margen tolerado.
-- Sobrecarga y sesgo estilistico: el uso del anclaje `@ratatatat74` empuja la salida hacia un estilo ilustrativo concreto; si no se desea ese acabado, hay que omitirlo, pero no se documenta el comportamiento sin el.
-- Idiomas no declarados: se desconoce si los prompts en castellano u otros idiomas funcionan correctamente con el text encoder, ya que la model card no especifica cobertura linguistica.
-- Advertencia sobre la busqueda web: los resultados de busqueda proporcionados corresponden a paginas de soporte de Microsoft sin relacion alguna con este modelo, por lo que no aportan informacion verificable.
-- Fechas del repositorio: la creacion y la ultima actualizacion figuran como 2026-09-22, una fecha futura respecto a la mayoria de referencias disponibles; conviene tratarla con cautela.
-- Ausencia de adopcion: cero descargas y cero likes, sin issues ni discusion documentada, lo que reduce la probabilidad de encontrar soporte de la comunidad.
+- La licencia es `other`: no se especifican los terminos exactos, por lo que el uso comercial requiere revisar la licencia del modelo base Anima Cosmos 2 DiT y la del propio repositorio antes de desplegar.
+- Los LoRAs dependen de un modelo base concreto (`anima-base-v1.0.safetensors`); no son portables a otras arquitecturas de difusion sin reentrenamiento.
+- El autor publica solo epocas "sweet spot"; aun asi, existe riesgo de sobreajuste en personajes con pocos pasos o pocas imagenes (por ejemplo, Camille Ferros v4 con 21 imagenes).
+- Algunos personajes comparten trigger word (`camille` en la version clasica y en v4, `psykos` en v1 y v2), lo que puede provocar conflictos si se cargan simultaneamente.
+- Riesgo de alucinacion visual y de deriva anatomica en prompts complejos o con muchas etiquetas desacopladas combinadas.
+- No hay informacion sobre sesgos, cobertura idiomatica ni calidad en idiomas distintos del ingles; el text encoder Qwen3-0.6B determina el soporte linguistico real.
+- El repositorio tiene 0 descargas y 2 likes en el momento de la consulta, por lo que la validacion por parte de la comunidad es practicamente inexistente.
+- No se documentan requisitos de hardware ni latencias, lo que dificulta planificar un despliegue en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ruwwww/diffusion_loras
-- Perfil del autor: https://huggingface.co/ruwwww
-- Modelo base citado (Anima Cosmos 2 DiT, `anima-base-v1.0.safetensors`): sin enlace disponible en la informacion proporcionada
-- Text encoder citado (Qwen3-0.6B, `qwen_3_06b_base.safetensors`): sin enlace disponible en la informacion proporcionada
-- VAE citado (Qwen Image VAE, `qwen_image_vae.safetensors`): sin enlace disponible en la informacion proporcionada
-- Paper, blog o repositorio asociado: no disponible
-- Demo o espacio interactivo: no disponible
+- Repositorio en Hugging Face: https://huggingface.co/ruwwww/diffusion_loras
+- Modelo base Anima Cosmos 2 DiT (`anima-base-v1.0.safetensors`): no se proporciona enlace directo en la informacion disponible.
+- Text encoder Qwen3-0.6B (`qwen_3_06b_base.safetensors`): no se proporciona enlace directo en la informacion disponible.
+- VAE Qwen Image (`qwen_image_vae.safetensors`): no se proporciona enlace directo en la informacion disponible.
+- Paper, blog o demo del autor: no disponibles en la informacion proporcionada.

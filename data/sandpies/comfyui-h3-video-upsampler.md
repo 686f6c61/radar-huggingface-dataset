@@ -1,97 +1,87 @@
 # sandpies/ComfyUI-H3-Video-Upsampler
 
 ## Resumen
+H3 Video Upsampler es un nodo personalizado para ComfyUI, publicado por el usuario sandpies, que permite ampliar y redefinir vídeos generados con MiniMax H3 (o cualquier otro vídeo) directamente dentro de un flujo de trabajo de ComfyUI. No se trata de un modelo de lenguaje ni de un modelo fundacional autónomo, sino de un conjunto de herramientas (nodos, un LoRA de redefinición denominado Regen2K, un upscaler latente y varios VAEs) que orquestan el modelo base MiniMax H3 para reescalar vídeo manteniendo rostros, movimiento, sincronización labial y pista de audio originales.
 
-H3 Video Upsampler es un nodo personalizado para ComfyUI, publicado por el usuario sandpies, que permite reescalar y regenerar vídeos ya generados con MiniMax H3 (o cualquier otro vídeo) para aumentar su resolución y nitidez. No se trata de un modelo de lenguaje ni de un modelo fundacional autónomo, sino de un pipeline de inferencia que combina el modelo de difusión MiniMax H3 (en su variante pruned int8), varios VAE, un upscaler latente 3D y una LoRA específica denominada Regen2K. El objetivo es mejorar la calidad final de clips ya producidos sin alterar la identidad facial, el movimiento, la sincronización labial ni la pista de audio original.
+El repositorio tiene 4,4 GB e incluye el LoRA `open_h3_regenerate_2k_r256pp_bf16.safetensors` (3,8 GB) en la carpeta `lora/`. El resto de pesos necesarios (modelo de difusión, VAEs de vídeo y audio, upscaler latente) se descargan de repositorios de terceros: Comfy-Org/MiniMax-H3, LBH-123-AI, Kijai, videorebirth y Alissonerdx. La licencia es "other" con el identificador `see-third-party-notices`, lo que implica que los términos de uso vienen determinados por las licencias de cada componente de terceros.
 
-El proyecto se apoya en el ecosistema ComfyUI y en el modelo base Comfy-Org/MiniMax-H3, un modelo de generación de vídeo con audio. La propuesta del autor es práctica: ofrece dos modos de funcionamiento (`regen2k`, más rápido, y `ic`, más fiel al clip original), flujos de trabajo de ejemplo y una integración por nodos que gestiona memoria de forma incremental para vídeos largos. La relevancia actual radica en que el upscaling de vídeo generado por IA es una necesidad creciente en producción, y este paquete lo resuelve dentro de ComfyUI sin salir del ecosistema.
-
-El repositorio ocupa 4,4 GB y contiene la LoRA Regen2K en formato bf16, junto con los flujos de ejemplo. El modelo base no se redistribuye aquí: el usuario debe descargarlo por separado desde Comfy-Org. La licencia se declara como "other" con la etiqueta `see-third-party-notices`, lo que obliga a revisar los avisos de terceros antes de cualquier uso comercial.
+Es relevante ahora porque ofrece un pipeline práctico de upscaling de vídeo con redefinición generativa (no un simple interpolador), con dos modos de funcionamiento (`regen2k` rápido e `ic` de mayor fidelidad), gestión de memoria por chunks y tiles, y soporte para vídeos largos sin agotar la VRAM. Requiere ComfyUI v0.38.0 o superior.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de difusion sobre MiniMax H3 (modelo de video con audio) + upscaler latente 3D convolucional + LoRA |
-| Parametros totales | no disponible (el modelo base se distribuye como `minimax_h3_fl2va_pruned_int8_convrot`, 21 GB, y `minimax_h3_ref2va_int8_convrot`, 34 GB, en int8) |
+| Arquitectura | Pipeline de difusión vídeo basado en MiniMax H3 (modelo base Comfy-Org/MiniMax-H3); nodos ComfyUI + LoRA + upscaler latente + VAEs |
+| Parametros totales | no disponible (el repo pesa 4,4 GB; el LoRA Regen2K pesa 3,8 GB; el modelo de difusión pruned int8 pesa 21 GB) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (procesa video por fragmentos con `chunking` y `tiling`) |
-| Tipos de cuantizacion | int8 (modelo de difusion y VAE de video), fp32 (VAE de audio), bf16 (LoRA y upscaler latente), fp16 (VAE SOL opcional) |
-| Idiomas soportados | no disponible |
-| Licencia | other (`see-third-party-notices`) |
-| Formato de pesos | safetensors (modelo de difusion, VAE, LoRA, upscaler latente) |
+| Longitud de contexto | no disponible (no aplica; es un modelo de vídeo, no de texto) |
+| Tipos de cuantizacion | int8 (modelo de difusión `pruned_int8_convrot`, VAE de vídeo `int8_convrot`), fp32 (VAE de audio), bf16 (LoRA Regen2K, upscaler latente), fp16 (VAE SOL opcional) |
+| Idiomas soportados | no disponible (condicionamiento de texto opcional en el flujo; idiomas no especificados) |
+| Licencia | other / `see-third-party-notices` (sujeta a licencias de terceros) |
+| Formato de pesos | safetensors (modelo de difusión, VAEs, LoRA, upscaler latente) |
 
 ## Arquitectura y entrenamiento
+El componente entrenado propio del autor es el LoRA Regen2K (`open_h3_regenerate_2k_r256pp_bf16.safetensors`, 3,8 GB, bf16), un adaptador de bajo rango que se aplica sobre el modelo de difusión MiniMax H3 para la tarea de redefinición y reescalado de vídeo. El pipeline completo combina: un modelo de difusión MiniMax H3 podado y cuantizado a int8 (`minimax_h3_fl2va_pruned_int8_convrot`, 21 GB), un VAE de vídeo int8 (`minimax_h3_video_vae_int8_convrot`, 2,8 GB), un VAE de audio fp32 (`minimax_h3_audio_vae_fp32`, 0,6 GB), un upscaler latente 3D convolucional bf16 (o alternativamente un upscaler latente 2D de 0,36 GB con control de nitidez) y, opcionalmente, un VAE SOL fp16 que acelera la ejecución en torno a un 20%.
 
-El componente central es un pipeline de difusion que reutiliza el modelo MiniMax H3 para redibujar los fotogramas de entrada a mayor resolucion. Sobre ese modelo se aplica una LoRA propia, `open_h3_regenerate_2k_r256pp_bf16` (3,8 GB, rango 256), entrenada para la tarea de regeneracion a 2K. El proceso se completa con un upscaler latente 3D convolucional (`minimax_h3_latent_upscaler_3d_conv_v1_bf16`) que amplia la representacion latente antes del redibujado, y con dos VAE separados: uno para video (`minimax_h3_video_vae_int8_convrot`, 2,8 GB) y otro para audio (`minimax_h3_audio_vae_fp32`, 0,6 GB), lo que permite preservar la banda sonora original.
-
-El modo `ic` sustituye el modelo por `minimax_h3_ref2va_int8_convrot` (34 GB) y anade una LoRA de referencia (`minimax_h3_open_regenerate_2k_ic_lora_avg_rank_21_bf16`, 0,2 GB) junto con HyperFlow de 8 pasos (`minimax_h3_hyperflow_8step_v1.0`, 2,8 GB), manteniendo los fotogramas originales como referencia durante el redibujado para conservar mejor rostros, bocas y rotulos. El autor no publica detalles sobre el dataset de entrenamiento de la LoRA, el numero de tokens ni si hubo RLHF o DPO; esa informacion no esta disponible. La innovacion practica es la gestion de memoria por fragmentos (`chunking`/`tiling`) y el redibujado automatico de rostros pequenos en segundo plano mediante OpenCV.
+El modo `ic` (image conditioning) utiliza un modelo distinto, `minimax_h3_ref2va_int8_convrot` (34 GB), junto con el LoRA `minimax_h3_open_regenerate_2k_ic_lora_avg_rank_21_bf16` (0,2 GB), el LoRA de aceleración `minimax_h3_hyperflow_8step_v1.0` (2,8 GB) y, opcionalmente, `minimax_h3_lms_v1.0_r64` (1,2 GB) para un extra de nitidez. El modo `ic` mantiene los fotogramas originales como referencia durante la redefinición, lo que preserva mejor rostros, rótulos y bocas, a costa de ser aproximadamente 1,7 veces más lento. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
-
-- Reescalado y regeneracion de video a aproximadamente 1080p (ajustable mediante el parametro `megapixels`, con 2 como valor de referencia).
-- Preservacion de la identidad facial, el movimiento, la sincronizacion labial y la pista de audio del clip original.
-- Dos modos de redibujado: `regen2k` (rapido, por defecto) e `ic` (mas fiel, aproximadamente 1,7 veces mas lento).
-- Redibujado automatico de rostros pequenos en segundo plano en modo `regen2k`.
-- Condicionamiento textual opcional para describir el estilo visual (por ejemplo, "2D anime, flat cel shading").
-- Procesamiento de video por archivo (`file to file`) o por fotogramas, para integrarse en flujos mas amplios.
-- Carga de video desde ruta local sin limite de tamano de subida.
-- Guardado de videos largos sin llenar la memoria, con opcion de duplicar la tasa de fotogramas en tarjetas RTX (`frame_gen`).
-- Ajuste automatico de parametros internos segun la tarjeta grafica disponible.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni soporte multilingue, ya que no es un modelo de lenguaje.
+- Upscaling de vídeo con redefinición generativa: amplía y aumenta la nitidez de vídeos, con salida objetivo de aproximadamente 1080p cuando `megapixels` se fija en 2.
+- Preservación de identidad facial, movimiento, sincronización labial y pista de audio original del clip.
+- Dos modos de redefinición: `regen2k` (rápido, por defecto) e `ic` (mayor fidelidad a los fotogramas originales, aproximadamente 1,7x más lento).
+- Pase automático de primeros planos de rostros pequeños en la distancia (requiere OpenCV; configurable con `face_pass`: `auto`, `on`, `off`).
+- Condicionamiento de texto opcional (`conditioning`) para describir el estilo visual, por ejemplo "2D anime, flat cel shading", útil en animación.
+- Procesamiento de vídeo por chunks y tiles para mantener bajo el uso de memoria independientemente de la duración del vídeo.
+- Nodos específicos: H3 Video Upsampler (file to file), H3 Video Upsampler (frames to frames), H3 Load Video (path), H3 Video Frames, H3 Save Video.
+- Duplicación de la tasa de fotogramas en tarjetas RTX mediante `frame_gen` (por ejemplo, convertir 48 fps a 24 fps nativos con x2).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-step ni multilingüismo en el sentido de modelos de lenguaje.
 
 ## Casos de uso
-
-- Postproduccion de clips generados con MiniMax H3: el nodo toma el MP4 de salida y lo regenera a 1080p conservando audio y sincronizacion labial, lo que evita regenerar el clip desde cero.
-- Restauracion de material de archivo de baja resolucion: el modo `ic` mantiene los fotogramas originales como referencia, util para preservar rostros y rotulos en metraje historico o grabaciones de movil.
-- Flujos de trabajo con animacion 2D: el parametro `conditioning` permite indicar el estilo (por ejemplo, cel shading plano) para evitar que el redibujado anada lineas no deseadas.
-- Integracion en pipelines de ComfyUI existentes: el nodo de fotogramas a fotogramas permite encadenar el upscaler con otros nodos de generacion, edicion o composicion.
-- Procesamiento por lotes de videos largos: el nodo `file to file` mantiene bajo el consumo de memoria independientemente de la duracion, adecuado para catalogos o series de clips.
-- Conversion de 24 a 48 fps: con `frame_rate` en 24 (nativo de H3) y `frame_gen` en x2 se duplica la tasa de fotogramas con la mitad del trabajo y sincronizacion labial exacta.
-- Mejora de material para redes sociales o publicacion web: el ajuste `megapixels` permite fijar el tamano de salida segun el destino final.
+- Restauración y ampliación de vídeos generados con MiniMax H3: se carga el clip original, se fija `megapixels` a 2 (aproximadamente 1080p) y se ejecuta el flujo `H3_Video_Upsampler_File.json` para obtener un MP4 ampliado en `ComfyUI/output/video/` conservando el audio.
+- Postproducción de clips con rostros: el modo `ic` mantiene los fotogramas originales como referencia, lo que resulta adecuado para primeros planos donde la identidad facial no debe alterarse.
+- Animación 2D o cel shading: el parámetro `conditioning` permite indicar el estilo ("2D anime, flat cel shading") para guiar la redefinición y mantener la coherencia visual.
+- Vídeos largos sin agotar VRAM: el nodo "file to file" mantiene bajo el consumo de memoria con independencia de la duración, y los controles `chunking` y `tiling` permiten procesar clips extensos en hardware limitado.
+- Estandarización de tasa de fotogramas: para material a 48 fps, fijar `frame_rate` a 24 nativo y `frame_gen` a x2 reduce a la mitad el trabajo y conserva la sincronización labial exacta.
+- Integración en flujos de ComfyUI existentes: el nodo "frames in, frames out" permite encadenar el upscaling con otros nodos de generación, edición o composición dentro de un grafo mayor.
+- Mejora selectiva de detalles: el upscaler latente 2D con `sharpness` entre 1 (más fiel) y 6 (más nítido) permite ajustar el equilibrio entre fidelidad y nitidez según el tipo de contenido.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. El autor unicamente aporta comparaciones cualitativas internas: el modo `ic` es aproximadamente 1,7 veces mas lento que `regen2k`; `redraw_steps` a 2 es un tercio mas rapido que a 3 con resultados similares en sus pruebas; y el VAE SOL opcional reduce el tiempo de ejecucion en torno a un 20 %.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma explicita; el modelo de difusion pruned int8 ocupa 21 GB en disco y el modo `ic` requiere 34 GB, por lo que se recomienda al menos 24 GB de VRAM para `regen2k` y 40 GB o mas para `ic`.
-- GPU recomendadas: no disponibles en la informacion; el autor menciona tarjetas RTX para la funcion `frame_gen` y ajuste automatico de parametros segun la GPU.
-- Compatibilidad con GPU de consumo: no confirmada; los tamanos de los pesos sugieren que solo las RTX de gama alta (24 GB o mas) podrian ejecutar el modo `regen2k`.
-- Despliegue: exclusivamente mediante ComfyUI v0.38.0 o superior, con el nodo personalizado instalado en `ComfyUI/custom_nodes`. Se recomienda ComfyUI-KJNodes para reducir memoria y habilitar atencion dispersa.
-- Latencia y throughput: no disponibles; solo se documentan relaciones relativas entre modos y pasos.
+- VRAM estimada: no disponible de forma numérica; el modelo de difusión principal pesa 21 GB en int8 y el modelo del modo `ic` pesa 34 GB, por lo que se requiere hardware de gama alta para cargarlos.
+- El pipeline está diseñado para reducir memoria mediante `chunking` y `tiling` (con `tile_tokens` a 0), y la instalación de ComfyUI-KJNodes reduce aún más el consumo de forma automática.
+- GPU recomendadas: no se especifican modelos concretos en la información; por el tamaño de los pesos, se intuye necesidad de GPUs con VRAM amplia (A100, H100 o similares). No se confirma compatibilidad con GPUs de consumo.
+- El guardado de vídeo largo sin llenar memoria y la duplicación de tasa de fotogramas (`frame_gen`) se asocian explícitamente a tarjetas RTX.
+- Opciones de despliegue: ComfyUI v0.38.0 o superior, con el repositorio clonado en `ComfyUI/custom_nodes`; opcionalmente ComfyUI-KJNodes.
+- Latencia y throughput: el modo `ic` es aproximadamente 1,7 veces más lento que `regen2k`; reducir `redraw_steps` de 3 a 2 es alrededor de un tercio más rápido; el VAE SOL fp16 acelera la ejecución en torno a un 20%. No se proporcionan cifras absolutas.
 
 ## Comparativa con modelos similares
-
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| H3 Video Upsampler (sandpies) | Nodo ComfyUI + LoRA sobre MiniMax H3 | no disponible (LoRA 3,8 GB; base int8 21-34 GB) | no disponible | other (`see-third-party-notices`) | Hugging Face + GitHub |
-| MiniMax H3 (Comfy-Org) | Modelo base de video con audio | no disponible | no disponible | no disponible | Hugging Face |
-| Upscalers genericos de video (por ejemplo, Real-ESRGAN) | Red de superresolucion | no disponible | no disponible | normalmente permisiva | Amplia |
-| Topaz Video AI | Producto comercial de upscaling | no disponible | no disponible | propietaria | Comercial |
-
-La comparacion cuantitativa con alternativas no esta disponible en la informacion proporcionada; las diferencias principales son el enfoque de regeneracion por difusion (frente a superresolucion clasica) y la dependencia del ecosistema ComfyUI y del modelo MiniMax H3.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Se indica "no disponible".
 
 ## Limitaciones y advertencias
-
-- La licencia es "other" con aviso `see-third-party-notices`; es obligatorio revisar los avisos de terceros (modelo base, LoRA, upscaler latente, HyperFlow) antes de cualquier uso comercial.
-- El paquete no incluye el modelo base: requiere descargar por separado los pesos de Comfy-Org/MiniMax-H3 y de otros repositorios, con un coste de almacenamiento de decenas de GB.
-- Depende de ComfyUI v0.38.0 o superior y, para rendimiento optimo, de ComfyUI-KJNodes actualizado; versiones antiguas desactivan la atencion dispersa y ralentizan la ejecucion.
-- El modo `ic` es aproximadamente 1,7 veces mas lento y exige un modelo de 34 GB, lo que puede exceder la VRAM de muchas GPU.
-- Con `redraw_start` alto (0,8) los rostros pueden cambiar; el autor recomienda 0,6 para mantener la identidad.
-- En animacion puede aparecer lineas adicionales si no se proporciona un `conditioning` descriptivo.
-- No se documentan sesgos, riesgos de alucinacion visual ni limitaciones de idioma; esa informacion no esta disponible.
-- El repositorio tiene 0 descargas en el momento de la consulta, por lo que la validacion comunitaria es practicamente inexistente.
+- La licencia es "other" con el identificador `see-third-party-notices`: el uso comercial está sujeto a las licencias de cada componente de terceros (Comfy-Org/MiniMax-H3, LBH-123-AI, Kijai, videorebirth, Alissonerdx), que no se detallan en la información disponible.
+- El repositorio depende de archivos externos alojados en otros repositorios de Hugging Face; si estos cambian o se retiran, el flujo puede romperse.
+- Requiere ComfyUI v0.38.0 o superior; el VAE SOL opcional requiere una versión de finales de octubre de 2026.
+- El modo `ic` necesita descargar un modelo de difusión adicional de 34 GB, lo que incrementa notablemente los requisitos de almacenamiento y VRAM.
+- El pase de rostros pequeños requiere OpenCV instalado; aunque la mayoría de instalaciones de ComfyUI lo incluyen, su ausencia limita esa función.
+- El parámetro `redraw_start` por encima de 0,6 puede alterar los rostros (0,8 es más nítido pero cambia caras).
+- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas, al no ser un modelo de lenguaje. No obstante, al ser un modelo generativo de vídeo, puede introducir artefactos o alteraciones no deseadas en el contenido redefinido.
+- El repositorio tiene 0 descargas y 18 likes en el momento de la consulta, lo que indica un uso todavía muy limitado y poca validación comunitaria.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/sandpies/ComfyUI-H3-Video-Upsampler
-- Codigo fuente: https://github.com/sandpies/ComfyUI-H3-Video-Upsampler
-- Modelo base: https://huggingface.co/Comfy-Org/MiniMax-H3
-- Upscaler latente (LBH-123-AI): https://huggingface.co/LBH-123-AI/Minimax_h3_latent_Upscaler
-- LoRA IC (Kijai): https://huggingface.co/Kijai/MiniMax-H3-experimental
-- HyperFlow (videorebirth): https://huggingface.co/videorebirth/hyperflow
-- LoRA LMS (Alissonerdx): https://huggingface.co/Alissonerdx/Minimax-H3-ComfyUI
+- Repositorio en Hugging Face: https://huggingface.co/sandpies/ComfyUI-H3-Video-Upsampler
+- Código en GitHub: https://github.com/sandpies/ComfyUI-H3-Video-Upsampler
+- LoRA Regen2K: https://huggingface.co/sandpies/ComfyUI-H3-Video-Upsampler/blob/main/lora/open_h3_regenerate_2k_r256pp_bf16.safetensors
+- Modelo base MiniMax H3 (Comfy-Org): https://huggingface.co/Comfy-Org/MiniMax-H3
+- Modelo de difusión principal: https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors
+- Modelo de difusión para modo `ic`: https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/diffusion_models/minimax_h3_ref2va_int8_convrot.safetensors
+- VAE de vídeo: https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/vae/minimax_h3_video_vae_int8_convrot.safetensors
+- VAE de audio: https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/vae/minimax_h3_audio_vae_fp32.safetensors
+- VAE SOL opcional: https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/vae/minimax_h3_sol_vae_fp16.safetensors
+- Upscaler latente 3D (LBH-123-AI): https://huggingface.co/LBH-123-AI/Minimax_h3_latent_Upscaler/blob/main/minimax_h3_latent_upscaler_3d_conv_v1/minimax_h3_latent_upscaler_3d_conv_v1_bf16.safetensors
+- Upscaler latente 2D (LBH-123-AI): https://huggingface.co/LBH-123-AI/Minimax_h3_latent_Upscaler/blob/main/minimax_h3_latent_upscaler_2d_conv_v1/minimax_h3_latent_upscaler_2d_conv_v1_bf16.safetensors
+- LoRA `ic` (Kijai): https://huggingface.co/Kijai/MiniMax-H3-experimental/blob/main/loras/minimax_h3_open_regenerate_2k_ic_lora_avg_rank_21_bf16.safetensors
+- LoRA Hyperflow 8-step (videorebirth): https://huggingface.co/videorebirth/hyperflow/blob/main/minimax_h3_hyperflow_8step_v1.0.safetensors
+- LoRA LMS opcional (Alissonerdx): https://huggingface.co/Alissonerdx/Minimax-H3-ComfyUI/blob/main/loras/minimax_h3_lms_v1.0_r64.safetensors
 - ComfyUI-KJNodes: https://github.com/kijai/ComfyUI-KJNodes
-- ComfyUI-Hand-Tie-Clips: https://github.com/sandpies/ComfyUI-Hand-Tie-Clips

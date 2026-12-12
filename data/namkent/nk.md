@@ -2,50 +2,50 @@
 
 ## Resumen
 
-El modelo `namkent/nk` es un repositorio publicado en Hugging Face por el usuario namkent bajo licencia Apache 2.0. Se trata de un modelo con un tamano de repositorio de 5.4 GB, lo que sugiere pesos en formato de precision completa o semiprecision de un modelo de escala media, aunque no se dispone de informacion publica sobre su arquitectura, numero de parametros ni proceso de entrenamiento.
+`namkent/nk` es un modelo publicado en Hugging Face por el usuario namkent bajo licencia Apache 2.0. La model card asociada no contiene ninguna descripcion tecnica: unicamente incluye la declaracion de licencia en el frontmatter YAML, sin informacion sobre arquitectura, datos de entrenamiento, capacidades o uso previsto. El repositorio ocupa 10,2 GB, un tamano compatible con pesos en precision completa o media de un modelo de varios miles de millones de parametros, aunque el dato exacto no se puede confirmar.
 
-La model card asociada esta practicamente vacia: unicamente contiene el campo de licencia (`apache-2.0`) sin descripcion, sin especificaciones tecnicas, sin datos de entrenamiento ni resultados de evaluacion. El repositorio no registra descargas ni likes en el momento de la consulta, y no aparece informacion adicional en los resultados de busqueda web mas alla del perfil del autor.
+La relevancia de esta ficha es limitada por la ausencia casi total de documentacion. El modelo no registra descargas ni interacciones en el momento de la consulta, y la model card no aporta ningun elemento que permita evaluar su calidad, su comportamiento o su idoneidad para tareas concretas. Cualquier uso en produccion requeriria una evaluacion empirica directa por parte del equipo que lo adopte.
 
-Por tanto, esta ficha se redacta con la informacion estrictamente disponible y marca como "no disponible" todos aquellos datos que el autor no ha publicado. Cualquier evaluacion de idoneidad para produccion deberia posponerse hasta que el autor publique una model card completa o se realicen pruebas directas sobre los pesos.
+Se recomienda tratar esta ficha como un registro de lo que se sabe (muy poco) y de lo que falta por verificar, no como una guia de adopcion. Los apartados tecnicos que siguen reflejan esa escasez de informacion de forma explicita.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible (el tamano del repo, 5.4 GB, es el unico dato orientativo) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio ocupa 5.4 GB) |
+| Formato de pesos | no disponible (el repositorio ocupa 10,2 GB, pero no se detalla el formato) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (si es un transformer denso, un modelo de mezcla de expertos, un modelo hibrido o cualquier otra variante). Tampoco se conocen el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de alineacion como RLHF o DPO, ni innovaciones tecnicas asociadas al entrenamiento o a la inferencia.
+No disponible. La model card no describe la arquitectura del modelo, el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF, DPO o SFT. Tampoco se mencionan innovaciones tecnicas como atencion lineal, decodificacion especulativa o arquitecturas hibridas.
 
-El unico dato objetivo es el tamano del repositorio (5.4 GB), que resulta compatible con pesos en `float16`/`bfloat16` de un modelo del orden de 2 a 3 mil millones de parametros, o con un modelo mayor cuantizado. Esta estimacion es especulativa y no debe tomarse como una especificacion confirmada.
+El unico dato objetivo es el tamano del repositorio (10,2 GB). A modo de referencia orientativa, ese volumen es coherente con pesos en `safetensors` de un modelo denso de aproximadamente 5.000 millones de parametros en FP16, o de un modelo mayor cuantizado, pero se trata de una estimacion especulativa que no debe tomarse como confirmacion.
 
 ## Capacidades
 
-- No se dispone de documentacion que describa las capacidades del modelo.
-- No hay confirmacion de soporte de generacion de texto, razonamiento, codigo o matematicas.
-- No hay confirmacion de soporte de tool calling o function calling.
-- No hay confirmacion de capacidades de agente o razonamiento multi-paso.
-- No hay confirmacion de capacidades multilingues ni de idiomas cubiertos.
-- No hay confirmacion de modos especiales (thinking mode, vision, audio).
+- No se documenta ninguna capacidad especifica en la informacion disponible.
+- No hay evidencia publicada sobre generacion de texto, razonamiento, codigo, matematicas o vision.
+- No se confirma soporte de tool calling ni function calling.
+- No se confirma soporte de agentes ni razonamiento multi-paso.
+- No se confirma capacidad multilingue ni se listan idiomas.
+- No se menciona ningun modo especial (thinking mode, vision, audio).
 
 ## Casos de uso
 
-Dado que no se dispone de informacion funcional verificable, los siguientes casos se plantean como escenarios a validar experimentalmente, no como usos recomendados:
+No es posible recomendar casos de uso concretos sin informacion sobre las capacidades reales del modelo. Los escenarios que se enumeran a continuacion son genericos y requeririan validacion empirica previa:
 
-- Evaluacion preliminar en laboratorio: cargar los pesos en un entorno aislado y ejecutar pruebas de generacion de texto para determinar el tipo de modelo y su calidad base antes de considerar cualquier integracion.
-- Pruebas de compatibilidad de herramientas: verificar si los pesos cargan correctamente en vLLM, llama.cpp o Transformers, lo que permitiria inferir el formato real y la arquitectura a partir de los metadatos.
-- Analisis de licencia y compliance: al estar bajo Apache 2.0, el modelo podria incorporarse a productos comerciales, pero esta decision requiere primero confirmar el origen de los datos de entrenamiento y los pesos base.
-- Experimentacion academica: utilizar el modelo como objeto de estudio para analisis de sesgos o comportamiento, siempre que se documenten las limitaciones derivadas de la ausencia de model card.
-- Fine-tuning exploratorio: si los pesos resultan ser de un modelo base conocido, podria evaluarse su ajuste fino en tareas concretas, previa verificacion de la arquitectura.
-- Despliegue interno no critico: en caso de validarse su funcionamiento, podria probarse en entornos internos de baja criticidad mientras se recopila evidencia sobre su robustez.
+- Evaluacion comparativa interna: desplegar el modelo en un entorno controlado y medirlo frente a alternativas conocidas antes de considerar cualquier adopcion.
+- Prototipado exploratorio: usar el modelo en cuadernos de prueba para comprobar si su comportamiento encaja con una tarea concreta, dado que la licencia Apache 2.0 permite experimentacion sin restricciones.
+- Generacion de texto general: solo si una evaluacion previa confirma que produce salidas coherentes, algo que la documentacion actual no garantiza.
+- Fine-tuning sobre dominio propio: la licencia permisiva facilita el ajuste, pero se desconoce la calidad del punto de partida.
+- Investigacion sobre modelos poco documentados: util como caso de estudio sobre riesgos de publicar pesos sin model card.
+- Integracion en pipelines de prueba: unicamente en entornos no criticos y con supervision humana.
 
 ## Benchmarks y rendimiento
 
@@ -53,32 +53,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision. Como referencia orientativa, un repositorio de 5.4 GB en `float16` requeriria al menos unos 6-8 GB de VRAM para cargar los pesos, mas el espacio para el contexto y el runtime.
-- GPU recomendadas: no disponible. Cualquier GPU con 8 GB o mas de VRAM podria ser suficiente si la estimacion anterior es correcta, pero no hay confirmacion.
-- Compatibilidad con GPU de consumo: probable si el modelo esta en el rango de 2-3 mil millones de parametros, pero no confirmado.
-- Opciones de despliegue: no confirmadas. Habria que verificar la presencia de archivos `GGUF` (para llama.cpp/Ollama), `safetensors` (para Transformers/vLLM) o configuraciones de TGI.
+- VRAM estimada: no disponible con precision. Como referencia, un repositorio de 10,2 GB sugiere que la inferencia en precision completa o media requeriria del orden de 10-12 GB de VRAM, pero es una estimacion no confirmada.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; si el tamano estimado es correcto, podria caber en tarjetas con 12-16 GB (RTX 3060 12 GB, RTX 4070 Ti, RTX 4080), pero sin verificacion.
+- Opciones de despliegue: no se especifica compatibilidad con vLLM, llama.cpp, Ollama o TGI. Si los pesos estan en `safetensors` y la arquitectura es estandar, seria plausible usar transformers o vLLM, pero no hay confirmacion.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque se desconocen los parametros, la arquitectura y el rendimiento del modelo. A modo de referencia generica, un repositorio de 5.4 GB se situa en el rango de modelos pequenos o medianos, pero sin datos de evaluacion no procede compararlo con alternativas concretas.
+No disponible. Sin conocer la arquitectura, el numero de parametros ni el rendimiento, no es posible establecer una comparacion fundamentada con alternativas de la misma categoria.
 
-| Modelo | Parametros | Contexto | Licencia | Datos publicos |
+| Modelo | Parametros | Contexto | Licencia | Documentacion |
 |---|---|---|---|---|
-| namkent/nk | no disponible | no disponible | Apache 2.0 | Minimos (solo licencia) |
+| namkent/nk | no disponible | no disponible | Apache 2.0 | practicamente inexistente |
 | Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay informacion sobre arquitectura, entrenamiento, datos ni evaluacion, lo que impide valorar sesgos, robustez o calidad.
-- Riesgo elevado de alucinacion y comportamiento impredecible al no conocerse el proceso de alineacion.
-- Imposibilidad de verificar los idiomas soportados ni el rendimiento en castellano.
-- Licencia Apache 2.0 permite uso comercial, pero se desconoce la procedencia de los datos de entrenamiento y posibles obligaciones derivadas de los pesos base.
-- Sin descargas ni likes registrados: no hay evidencia de uso comunitario ni de validacion por terceros.
-- No recomendado para produccion sin una evaluacion tecnica previa y una auditoria de licencia y procedencia.
-- El tamano del repositorio (5.4 GB) no confirma el numero de parametros ni el formato de los pesos.
+- Ausencia total de model card tecnica: no hay informacion sobre entrenamiento, datos, sesgos o evaluacion.
+- Riesgo elevado de alucinacion y comportamiento impredecible al no conocerse el proceso de alineamiento.
+- Imposible verificar sesgos conocidos por falta de documentacion.
+- No se confirma el soporte de idiomas; el uso en castellano no esta garantizado.
+- Licencia Apache 2.0: permite uso comercial y modificacion, pero la ausencia de garantias tecnicas traslada todo el riesgo al adoptante.
+- Cero descargas y cero interacciones: no hay senales de validacion por parte de la comunidad.
+- El repositorio de 10,2 GB sin detalle de formato complica la planificacion de despliegue.
+- No apto para produccion sin una evaluacion exhaustiva previa por parte del equipo adoptante.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/namkent/nk
-- Perfil del autor: https://huggingface.co/namkent
+- Hugging Face: https://huggingface.co/namkent/nk
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.

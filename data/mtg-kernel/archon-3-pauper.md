@@ -2,99 +2,104 @@
 
 ## Resumen
 
-Archon 3 (`g115`) es una red de política y valor para el formato Pauper de Magic: The Gathering, desarrollada por el proyecto mtg-kernel. Se trata de un modelo de aprendizaje por refuerzo de aproximadamente 1,23 millones de parámetros (hidden size 64, embeddings de carta de 16 dimensiones) que juega partidas completas sobre el motor de reglas open source mtg-kernel. Corresponde a la fase 1, linaje g, bloque 115, entrenado durante 32.400 pasos de optimización desde una inicialización aleatoria sembrada (`engineering-fresh-initialization-002-b`, línea parental de Basilisk 1).
+Archon 3 (identificador interno `g115`) es una red de política y valor para jugar a Magic: The Gathering en el formato Pauper, desarrollada por el usuario mtg-kernel. Se trata de un modelo de aprendizaje por refuerzo de aproximadamente 1,23 millones de parámetros que opera sobre el motor de reglas open source mtg-kernel. No es un modelo de lenguaje: es una política de decisión entrenada exclusivamente mediante RL desde inicialización aleatoria, usando como única señal de recompensa el resultado terminal de la partida (victoria o derrota), sin datos de partidas humanas ni imitación de bots heurísticos.
 
-El modelo resuelve un problema acotado pero técnicamente exigente: tomar decisiones de juego válidas y competitivas en un dominio de reglas complejas sin imitación de humanos ni de bots heurísticos. La única señal de recompensa es el resultado terminal de la partida (victoria o derrota), lo que lo convierte en un caso de RL puro desde cero aplicado a un juego de cartas. Es relevante porque forma parte de la primera generación pública de la familia Archon, mientras que su sucesor Basilisk 1 (el modelo líder actual del proyecto) no está publicado.
+El modelo pertenece a la primera generación de redes de la familia Archon, concretamente al linaje g, bloque 115, derivado de la inicialización sembrada `engineering-fresh-initialization-002-b` tras 32.400 pasos de optimización. Sus sucesores, Basilisk 1 y Basilisk 2, ya son públicos, y el modelo superior actual (Basilisk 3) no se ha publicado.
 
-El paquete contiene el checkpoint completo de entrenamiento (pesos más estado de Adam) y se ejecuta exclusivamente contra la versión exacta del motor con la que fue evaluado. No es un modelo de lenguaje: no genera texto ni procesa lenguaje natural, sino que produce distribuciones de probabilidad sobre acciones legales del motor.
+Su relevancia radica en que demuestra que el RL puro desde cero puede superar a bots no aprendices en un dominio de reglas complejas como Pauper, y en que publica el checkpoint completo de entrenamiento (pesos más estado de Adam), permitiendo reproducir exactamente la entrada evaluada en el benchmark Spellbench. La licencia MIT facilita su reutilización, aunque el contenido es fan no oficial y no está afiliado a Wizards of the Coast.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal policy-value (`kernel-policy-value-net-8`), hidden size 64, embeddings de carta de 16 dimensiones |
+| Arquitectura | Red de política y valor `kernel-policy-value-net-8` (hidden size 64, embeddings de carta de 16 dimensiones) |
 | Parametros totales | ~1,23 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; estado del motor de juego, no secuencia de tokens) |
-| Tipos de cuantizacion | no disponible (pesos en formato propio, aparentemente `f32le`) |
-| Idiomas soportados | no disponible (no procesa lenguaje natural) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no es un modelo de contexto textual; opera sobre estados del motor de reglas) |
+| Tipos de cuantizacion | No disponible (pesos en formato de checkpoint propio, `f32le` para parámetros) |
+| Idiomas soportados | No disponible (no procesa lenguaje natural) |
 | Licencia | MIT |
-| Formato de pesos | Checkpoint JSON propio más ficheros de inicialización/parámetros (`parameters.f32le`); no safetensors ni GGUF |
+| Formato de pesos | Checkpoint de entrenamiento propio (JSON de estado + `parameters.f32le`); no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La red es una policy-value network compacta con hidden size 64 y embeddings de carta de 16 dimensiones, diseñada para operar sobre las observaciones y el espacio de acciones que expone el motor mtg-kernel. El entrenamiento es reinforcement learning desde inicialización aleatoria: la recompensa es únicamente el resultado terminal (victoria o derrota), sin datos de partidas humanas ni imitación de bots heurísticos. Se completaron 32.400 pasos de optimización; el checkpoint publicado incluye pesos y estado del optimizador Adam.
+La red es una política-valor de tamaño reducido (hidden size 64) que consume representaciones del estado del juego proporcionadas por el motor mtg-kernel y emite una distribución softmax sobre acciones. Los embeddings de carta son de 16 dimensiones. El entrenamiento se realizó mediante aprendizaje por refuerzo desde inicialización aleatoria, con la victoria o derrota terminal como única recompensa, a lo largo de 32.400 pasos de optimización. No se emplearon datos de partidas humanas ni imitación de bots heurísticos.
 
-El conjunto de mazos de entrenamiento cubre seis de los ocho mazos del tablero más Terror; el modelo nunca vio Spy ni CawGates, lo que constituye una prueba de generalización parcial dentro del formato. La entrada evaluada en el ranking es *policy-only*: muestrea de la softmax de la red (`sampled-wide-v1`) sin búsqueda (sin MCTS ni rollout), lo que simplifica el despliegue y reduce el coste computacional por decisión.
+El modelo se entrenó con seis de los ocho mazos del tablero más el mazo Terror, y nunca vio los mazos Spy ni CawGates, lo que constituye una limitación de generalización relevante. La entrada calificada en el benchmark es únicamente de política: muestrea de la softmax de la red (`sampled-wide-v1`) sin búsqueda. El paquete incluye el checkpoint completo con estado de Adam, y la verificación de carga se realiza comprobando un hash de estado del modelo (`8139016ca561961714f25e22a9d6f7fc888548fc332e45b6bce402dfc43159f2`).
 
 ## Capacidades
 
-- Jugar partidas completas de Pauper sobre el motor mtg-kernel, seleccionando acciones legales en cada estado.
-- Estimación de valor de estado además de la política de acción (policy-value network).
-- Generalización a mazos no vistos durante el entrenamiento (Spy, CawGates), aunque con rendimiento no cuantificado en la información disponible.
-- Muestreo estocástico de acciones vía softmax (`sampled-wide-v1`), sin búsqueda.
-- No soporta tool calling, function calling, agentes multi-paso genéricos ni capacidades multilingües.
-- No dispone de modo thinking, visión, audio ni generación de texto.
+- Juego de Pauper sobre el motor mtg-kernel: selección de acciones mediante muestreo de la softmax de la política.
+- Estimación de valor de estado (red de valor) además de la política.
+- Toma de decisiones sin búsqueda (política pura), lo que reduce el coste computacional por jugada.
+- Ejecución determinista respecto al checkpoint verificado por hash de estado.
+- Integración con el bot `kernel_flat_bot.py` de Spellbench y con el binario `spellbench_scorer_v1`.
+- No soporta tool calling, function calling, agentes multi-paso, visión, audio ni capacidades multilingües: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Evaluación de agentes de RL en juegos de cartas: sirve como referencia pública de un policy network entrenado desde cero para comparar contra nuevos agentes en el tablero `pauper-kernel-v2`.
-- Investigación en RL con recompensa escasa: el modelo ejemplifica el entrenamiento con señal únicamente terminal en un dominio de reglas complejas, útil para estudiar estabilidad y curvas de aprendizaje.
-- Baseline en torneos automatizados de Spellbench: al ser un entrante calificado con Elo e intervalo de confianza publicados, permite calibrar nuevos bots.
-- Pruebas de integración del motor mtg-kernel: el flujo de carga verificado (comprobación de `model-state` con sha256) sirve para validar que un motor y unos pesos son compatibles antes de lanzar partidas.
-- Estudio de generalización a mazos no vistos: comparar su rendimiento en Spy y CawGates frente a mazos de entrenamiento aporta datos sobre robustez fuera de distribución.
-- Reproducción de resultados: el checkpoint completo (pesos más Adam) permite reanudar o auditar el entrenamiento y verificar la puntuación de Elo reportada.
+- Evaluación de agentes de RL en dominios de reglas complejas: sirve como referencia de línea base para comparar nuevas políticas en el tablero `pauper-kernel-v2` de Spellbench, dado que su Elo está publicado con intervalo de confianza.
+- Reproducción de resultados de investigación: al incluir el checkpoint completo y el hash de estado, permite replicar exactamente la entrada calificada en una máquina con el mismo motor y commit (`92ec2393db34bea805a85991163458b9ff890f57`).
+- Desarrollo y depuración del motor mtg-kernel: un oponente entrenado permite probar la correctitud de reglas y la estabilidad del motor frente a políticas no triviales.
+- Estudio de aprendizaje desde cero: el linaje Archon (a48, c12, g115) permite analizar la progresión de Elo a lo largo de generaciones y bloques de entrenamiento.
+- Benchmarking de bots no aprendices: comparar bots heurísticos como gorge-ar8 contra una política RL calificada ofrece una referencia objetiva de dificultad.
+- Docencia en RL: el tamaño reducido (1,23 M de parámetros) y la simplicidad del pipeline (solo biblioteca estándar de Python y Rust) lo hacen adecuado para prácticas de entrenamiento e inferencia.
+- Investigación sobre generalización de mazos: al no haber visto Spy ni CawGates, permite estudiar el comportamiento fuera de distribución frente a mazos no vistos.
 
 ## Benchmarks y rendimiento
 
-Spellbench `pauper-kernel-v2`, instantánea del 2026-10-28, anclada con el bot aleatorio uniforme a 1000 Elo. El modelo jugó 896 partidas calificadas.
+Spellbench `pauper-kernel-v2`, snapshot 2026-10-28, anclado con el bot aleatorio uniforme en 1000 Elo. Archon 3 jugó 896 partidas calificadas.
 
 | Entrante | Elo (IC 95%) |
 |---|---|
-| Basilisk 1 (red posterior de mtg-kernel) | 1431,0 (1350,1–1521,2) |
-| Archon 3 (g115) | 1381,1 (1315,4–1462,7) |
-| gorge-ar8 (bot no aprendido) | 1259,6 (1181,2–1348,6) |
-| Archon 2 (c12) | 1211,2 (1150,9–1287,9) |
-| Archon 1 (a48) | 1178,7 (1114,4–1254,0) |
+| Basilisk 1 (red posterior de mtg-kernel) | 1431,0 (1350,1 a 1521,2) |
+| Archon 3 (g115) | 1381,1 (1315,4 a 1462,7) |
+| gorge-ar8 (bot no aprendiz) | 1259,6 (1181,2 a 1348,6) |
+| Archon 2 (c12) | 1211,2 (1150,9 a 1287,9) |
+| Archon 1 (a48) | 1178,7 (1114,4 a 1254,0) |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible, ni son aplicables a este modelo.
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo no es de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; con ~1,23 M de parámetros y pesos en `f32le`, la huella de memoria es del orden de unos pocos megabytes, muy por debajo de cualquier GPU consumer.
-- GPU recomendadas: no se especifican; el cuello de botella es la CPU del motor mtg-kernel (Rust), no la red neuronal.
-- Cabe en cualquier GPU consumer e incluso en CPU; el requisito real es compilar el motor con Rust 1.94.1 y Visual Studio Build Tools (C++).
-- Opciones de despliegue: binarios del propio proyecto (`agent_bridge_v1`, `spellbench_scorer_v1`, `spellbench_kernel_catalog`) más el bot Python `kernel_flat_bot.py` de Spellbench. No compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El entorno verificado es Windows 11 x86_64 (Git Bash); la compilación tardó 8 minutos en 4 núcleos y requiere ~1 GB de disco. Otras plataformas no están probadas.
+- VRAM estimada para inferencia: muy reducida, coherente con 1,23 M de parámetros (del orden de megabytes para pesos en `f32le`); no se especifica cifra exacta.
+- GPU recomendadas: no se indica ninguna; la inferencia puede ejecutarse en CPU sin problema dado el tamaño del modelo.
+- Cabe en cualquier GPU consumer y en CPU; los requisitos reales son de compilación del motor, no de cómputo del modelo.
+- Despliegue: binarios Rust `agent_bridge_v1`, `spellbench_scorer_v1` y `spellbench_kernel_catalog`, más el bot Python `kernel_flat_bot.py` de Spellbench. No aplica vLLM, llama.cpp, Ollama ni TGI.
+- Requisitos de entorno verificados: Windows 11 x86_64 (Git Bash), Rust 1.94.1 vía rustup con Build Tools de Visual Studio (workload C++), Python 3.11 o superior, y unos 1 GB de disco. La compilación tardó 8 minutos en 4 núcleos.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Archon 3 (g115) | Policy-value RL para Pauper | ~1,23 M | no aplica | Elo 1381,1 en `pauper-kernel-v2` | MIT | Público en HF |
-| Basilisk 1 | Policy-value RL para Pauper | no disponible | no aplica | Elo 1431,0 en `pauper-kernel-v2` | no disponible | No público |
-| Pauper-llama3-8B (nmalinowski) | LLM afinado con LoRA sobre Llama 3 8B | 8 B | no disponible | no disponible | no disponible | Público (Featherless) |
-| gorge-ar8 | Bot no aprendido (heurístico) | no disponible | no aplica | Elo 1259,6 | no disponible | Referencia en Spellbench |
+| Modelo | Parámetros | Contexto | Elo (pauper-kernel-v2) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Archon 3 (g115) | ~1,23 M | No aplica | 1381,1 | MIT | Público en Hugging Face |
+| Basilisk 1 | No disponible | No aplica | 1431,0 | No disponible | Público en Hugging Face |
+| Basilisk 2 | No disponible | No aplica | No disponible | No disponible | Público en Hugging Face |
+| Basilisk 3 | No disponible | No aplica | No disponible | No disponible | No publicado |
+| gorge-ar8 (bot no aprendiz) | No aplica | No aplica | 1259,6 | No disponible | No disponible |
 
-La comparación con Pauper-llama3-8B es solo categórica: aquel es un modelo de lenguaje para consultas y contenido sobre Pauper, mientras que Archon 3 es un agente de juego; no comparten espacio de tareas ni métricas.
+Basilisk 1 y Basilisk 2 son los sucesores directos de la familia Archon; Basilisk 3 es el modelo superior actual y no se libera. No se dispone de datos de parámetros ni licencia de los modelos Basilisk en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ámbito muy restringido: solo juega Pauper y solo contra el motor mtg-kernel en la versión exacta (`92ec2393db34bea805a85991163458b9ff890f57`); no es un modelo de propósito general.
-- No procesa lenguaje natural ni genera texto; no debe evaluarse con métricas de LLM.
-- Entrenado sin ver los mazos Spy ni CawGates; su rendimiento en esos enfrentamientos no está cuantificado y puede degradarse.
-- Inferencia *policy-only* sin búsqueda: la calidad de decisión está acotada por la red; no incorpora planificación explícita.
-- Riesgo de sobreajuste al tablero y a la versión del motor de evaluación; cambios en reglas o en el catálogo de cartas invalidan la calificación.
-- El flujo de ejecución depende de rutas absolutas y comprobaciones sha256; una configuración incorrecta provoca fallo de carga (`checkpoint_load`) antes de jugar.
-- Contenido no oficial: no está afiliado, respaldado ni patrocinado por Wizards of the Coast; Magic: The Gathering y los nombres de cartas son marcas de Wizards of the Coast.
-- Licencia MIT para el artefacto, pero el uso de marcas y contenido de MTG queda sujeto a las políticas de Wizards of the Coast.
-- Sin datos publicados sobre sesgos, alucinación (no aplica) ni comportamiento en producción a escala.
+- Entrenado solo con seis de los ocho mazos del tablero más Terror; nunca vio Spy ni CawGates, por lo que su rendimiento fuera de distribución en esos mazos es incierto.
+- La entrada calificada es política pura sin búsqueda; añadir búsqueda cambiaría el comportamiento y no está validado en el benchmark.
+- Requiere el motor y commit exactos (`92ec2393db34bea805a85991163458b9ff890f57`) y la verificación de hash de estado para garantizar equivalencia con la entrada calificada.
+- Los binarios compilados localmente no serán idénticos byte a byte a los calificados; la reproducibilidad depende del chequeo de estado del modelo.
+- Solo se ha verificado en Windows 11 x86_64 con Git Bash; otras plataformas no están probadas.
+- Es contenido fan no oficial y no está afiliado, respaldado ni patrocinado por Wizards of the Coast; Magic: The Gathering y los nombres de cartas son marcas de Wizards of the Coast.
+- No es un modelo de lenguaje: no genera texto, no razona en lenguaje natural y no soporta tool calling ni agentes conversacionales.
+- Riesgo de alucinación: no aplica en el sentido habitual, pero la política puede tomar acciones subóptimas o no válidas si el estado del motor difiere del esperado.
+- Licencia MIT: permite uso comercial del software, pero el uso de marcas y contenido de Magic: The Gathering queda sujeto a las políticas de Wizards of the Coast.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mtg-kernel/archon-3-pauper
-- Motor mtg-kernel: https://github.com/jackmaiorino/mtg-kernel
-- Spellbench: https://github.com/jackmaiorino/spellbench
-- Datos del tablero `pauper-kernel-v2`: https://github.com/jackmaiorino/spellbench/tree/main/benchmarks/pauper-kernel-v2
-- Referencia comparativa Pauper-llama3-8B: https://featherless.ai/models/nmalinowski/pauper-llama3-8b
-- Constructor de mazos Pauper (Tutor): https://tutorman.dev/deck-builder/pauper
+- Repositorio del motor mtg-kernel: https://github.com/jackmaiorino/mtg-kernel
+- Repositorio de Spellbench: https://github.com/jackmaiorino/spellbench
+- Datos del tablero pauper-kernel-v2: https://github.com/jackmaiorino/spellbench/tree/main/benchmarks/pauper-kernel-v2
+- Basilisk 1: https://huggingface.co/mtg-kernel/basilisk-1-pauper
+- Basilisk 2: https://huggingface.co/mtg-kernel/basilisk-2-pauper
+- Git for Windows: https://git-scm.com/download/win
+- rustup: https://rustup.rs

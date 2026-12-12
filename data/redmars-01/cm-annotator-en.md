@@ -2,98 +2,85 @@
 
 ## Resumen
 
-CM-Annotator (English) es un adaptador LoRA publicado por el usuario redmars-01 (Da Hui) sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct. Su funcion es anotar oraciones en ingles identificando metaforas conceptuales segun la tradicion de Lakoff y Johnson, mapeando cada mencion a un inventario cerrado de 215 entradas derivado de la Master Metaphor List (Lakoff et al., 1991). La salida es JSON estricto con campos como `has_metaphor`, `metaphor_spans`, `cm_id`, `source_domain`, `target_domain`, `conventionality` y `confidence`.
+cm-annotator-en es un adaptador LoRA publicado por el usuario redmars-01 sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct. Su propósito es la anotación automática de metáforas conceptuales en textos en inglés, siguiendo el marco teórico de Lakoff y Johnson. El modelo está pensado para generar anotaciones estructuradas sobre corpus paralelos, lo que lo orienta a tareas de investigación en lingüística computacional más que a aplicaciones de producción general.
 
-El modelo resuelve una tarea de anotacion linguistica muy especifica: la deteccion de metaforas conceptuales en corpus paralelos, con el objetivo declarado de construir recursos anotados de forma reproducible. No es un modelo de proposito general, sino un componente de un pipeline de anotacion. Su relevancia actual es limitada y experimental: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y las metricas publicadas por el propio autor son muy bajas.
+El repositorio tiene un tamaño de 0,1 GB, coherente con un adaptador LoRA de bajo rango sobre un modelo de 1.500 millones de parámetros. La información disponible no detalla el rango del adaptador, el número de tokens de entrenamiento ni la composición exacta del corpus de anotación. El acceso está restringido: requiere aceptar condiciones en Hugging Face antes de la descarga.
 
-La arquitectura subyacente es un transformer decoder de 1.500 millones de parametros (Qwen2.5) con un adaptador LoRA de rango 16 y alpha 32. El contexto, la composicion del dataset y los detalles de cuantizacion no se especifican en la informacion disponible.
+La relevancia del modelo es acotada y especializada. No compite en benchmarks generales, sino que cubre una necesidad concreta: etiquetar expresiones metafóricas con categorías conceptuales de forma reproducible. Su licencia MIT facilita la reutilización en investigación, aunque el acceso gated añade una fricción operativa.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (Qwen2.5) con adaptador LoRA |
-| Parametros totales | 1.500 millones (modelo base Qwen2.5-1.5B-Instruct); parametros del adaptador no disponibles |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
+| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA |
+| Parametros totales | 1.500 millones (modelo base); parámetros del adaptador no disponibles |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (el modelo base Qwen2.5-1.5B-Instruct soporta hasta 32.768 tokens, dato no confirmado para este adaptador) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
+| Idiomas soportados | inglés (en) |
 | Licencia | MIT |
 | Formato de pesos | safetensors (adaptador LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena sobre Qwen2.5-1.5B-Instruct, un transformer decoder denso de 1.500 millones de parametros. La configuracion LoRA es r=16, alpha=32, con perdida calculada solo sobre la completion (completion-only loss) y semilla 42. El entrenamiento se realizo el 7 de noviembre de 2026.
+El modelo es un adaptador LoRA (Low-Rank Adaptation) montado sobre Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.500 millones de parámetros. La adaptación de bajo rango congela los pesos del modelo base e incorpora matrices de rango reducido en determinadas capas, lo que explica el reducido tamaño del repositorio (0,1 GB) frente al modelo completo. No se especifica en la información disponible qué módulos se adaptaron ni el valor de rango utilizado.
 
-Los datos de entrenamiento son etiquetas plateadas (silver labels) destiladas de un profesor local ejecutado en LM Studio (qwen3.6-35b-a3b) con k=2 de autoconsistencia, conservando unicamente las etiquetas en las que ambas muestras coincidian. El autor advierte explicitamente que estas etiquetas no son anotaciones humanas gold. Aproximadamente el 30% de los ejemplos de entrenamiento son negativos sin metafora conceptual (Null-CM). Los datos derivan del UM-Corpus (CC BY-NC-ND) y no se redistribuyen; el autor indica que deben reproducirse mediante el pipeline del repositorio. El prompt de inferencia combina reglas de sistema, un bloque INVENTORY y la oracion a anotar, segun `service/inference.py`.
+Los datos de entrenamiento se orientan a anotación de metáforas conceptuales según la tradición lakoffiana, probablemente a partir de un corpus paralelo anotado. No se dispone de cifras sobre número de tokens, proporción de ejemplos positivos/negativos, ni sobre si se aplicaron técnicas de RLHF o DPO posteriores al ajuste supervisado. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Anotacion de metaforas conceptuales en oraciones en ingles sobre un inventario cerrado de 215 entradas.
-- Salida en JSON estricto con spans, identificador de metafora conceptual (`cm_id`), nombre, dominio origen, dominio destino, convencionalidad y confianza.
-- Deteccion de ausencia de metafora (`has_metaphor: false` con lista de spans vacia).
-- Clasificacion de metaforas convencionales dentro del inventario predefinido.
-- No se documentan capacidades de generacion general, codigo, matematicas, vision, tool calling, agentes ni razonamiento multi-paso.
-- Multilingue: solo ingles; el autor menciona que el corpus chino asociado esta mayoritariamente en escritura simplificada, pero el adaptador publicado es para ingles.
+- Anotación de metáforas conceptuales en texto en inglés, con etiquetado orientado al marco de Lakoff.
+- Generación de anotaciones estructuradas sobre corpus paralelos.
+- Generación de texto instructivo heredada del modelo base Qwen2.5-1.5B-Instruct.
+- Soporte de instrucciones en formato chat (heredado del base Instruct).
+- Capacidades multilingües limitadas al inglés según la model card.
+- No se documenta soporte explícito de tool calling, function calling ni razonamiento multi-paso orientado a agentes.
+- No se documentan capacidades de visión, audio ni modo thinking.
 
 ## Casos de uso
 
-- Anotacion linguistica de corpus: procesar oraciones de un corpus en ingles y obtener spans de metafora conceptual en JSON para su posterior analisis estadistico. Adecuado por su salida estructurada, aunque la precision publicada es baja.
-- Construccion de recursos de PNL: generar anotaciones preliminares que luego se revisen y corrijan manualmente, aprovechando el formato estricto de salida.
-- Investigacion en linguistica cognitiva: explorar la distribucion de metaforas conceptuales de la Master Metaphor List en textos, con la cautela de que las etiquetas de entrenamiento son silver, no gold.
-- Preetiquetado en pipelines de anotacion humana: reducir el trabajo inicial de anotadores humanos con sugerencias del modelo, dado que el JSON siempre es valido (tasa de validez 1.0 en la evaluacion del autor).
-- Experimentos de destilacion: servir como referencia de un flujo de destilacion profesor-alumno para tareas de anotacion estructurada, reproducible via el pipeline del repositorio.
-- Filtrado de candidatos: identificar oraciones potencialmente metaforicas para priorizar su revision, asumiendo alta tasa de falsos positivos dada la precision de 0,0962.
+- Anotación de corpus lingüísticos: el adaptador permite etiquetar automáticamente expresiones metafóricas en grandes volúmenes de texto en inglés, reduciendo el coste frente a la anotación manual en proyectos de lingüística de corpus.
+- Investigación en metáfora conceptual: útil para estudios que necesitan identificar sistemáticamente metáforas lakoffianas en textos y comparar su distribución entre subcorpus.
+- Construcción de datasets paralelos: el modelo está entrenado para operar sobre corpus paralelos, por lo que encaja en pipelines de alineación y etiquetado de pares de textos.
+- Preprocesamiento para análisis del discurso: integrable como paso previo en estudios de análisis crítico del discurso que requieran una capa de detección metafórica.
+- Prototipado de anotadores especializados: al ser un LoRA pequeño sobre un modelo de 1,5B, puede desplegarse en entornos con recursos limitados para validar esquemas de anotación antes de escalar.
+- Docencia y experimentación: sirve como ejemplo reproducible de ajuste fino con LoRA sobre Qwen2.5 para tareas de etiquetado estructurado en cursos de PLN.
 
 ## Benchmarks y rendimiento
 
-Evaluacion publicada por el autor (dev contra etiquetas silver, decodificacion greedy):
-
-| Metrica | Valor |
-|---|---|
-| n_eval | 120 |
-| Tasa de JSON valido | 1,0 |
-| Precision de span | 0,0962 |
-| Recall de span | 0,1111 |
-| F1 de span | 0,1031 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de 1.500 millones de parametros en fp16 se situa en torno a 3-4 GB, y en cuantizacion de 4 bits en torno a 1-1,5 GB, aunque el adaptador publicado es safetensors y no se distribuyen GGUF.
-- GPU recomendadas: no especificadas por el autor; por tamano, cualquier GPU consumer con al menos 6-8 GB de VRAM deberia poder cargar el modelo base en fp16.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano del modelo base de 1.500 millones de parametros, aunque no hay confirmacion oficial.
-- Opciones de despliegue: carga via PEFT sobre el modelo base; el autor referencia `service/inference.py` para la construccion de prompts. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: el modelo base de 1,5B en precisión completa (fp16) requiere aproximadamente 3 GB; en cuantización de 8 bits, en torno a 2 GB; en 4 bits, alrededor de 1 GB. Estas cifras son estimaciones para el modelo base y no están confirmadas para el adaptador.
+- GPU recomendadas: cualquier GPU consumer con al menos 4-6 GB de VRAM (RTX 3060, RTX 4060, RTX 4090) es suficiente para el modelo base en fp16 o cuantizado.
+- Cabe en GPU consumer: sí, en la práctica totalidad de GPU consumer modernas.
+- Opciones de despliegue: el adaptador puede cargarse con la librería PEFT de Hugging Face sobre transformers; también es posible fusionarlo con el modelo base y exportarlo a GGUF para llama.cpp u Ollama, o servirlo con vLLM o TGI tras la fusión. No se documentan configuraciones específicas en la información disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables de anotacion de metaforas conceptuales en la documentacion proporcionada.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Acceso |
 |---|---|---|---|---|---|
-| CM-Annotator (English) | 1.500 M (base) + LoRA | no disponible | F1 de span 0,1031 (silver) | MIT | Hugging Face |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| cm-annotator-en (este modelo) | 1,5B (base) + LoRA | no disponible | Anotación de metáforas conceptuales | MIT | Gated |
+| Qwen/Qwen2.5-1.5B-Instruct | 1,5B | 32.768 tokens | Instrucciones generales | Apache 2.0 | Abierto |
+| Qwen/Qwen2.5-7B-Instruct | 7B | 128.000 tokens | Instrucciones generales | Apache 2.0 | Abierto |
+| Modelos de anotación lingüística especializados | Variable | Variable | Etiquetado de fenómenos lingüísticos | Variable | Variable |
+
+La comparación directa con alternativas especializadas en anotación de metáforas no está disponible en la información proporcionada. Frente al modelo base, cm-annotator-en añade una capa de especialización a costa de perder generalidad y de un acceso restringido.
 
 ## Limitaciones y advertencias
 
-- Precision acotada por la calidad del profesor: las etiquetas son silver, no gold, y el autor lo advierte explicitamente.
-- Recall conservador en metaforas convencionales, segun la model card.
-- La confianza devuelta no esta calibrada.
-- Las metricas publicadas son muy bajas (F1 de span de 0,1031), lo que limita su uso directo en produccion sin revision humana.
-- Solo cubre ingles; el corpus chino asociado esta mayoritariamente en escritura simplificada.
-- Los datos de entrenamiento derivan de UM-Corpus (CC BY-NC-ND) y no se redistribuyen; la licencia del adaptador es MIT, pero el uso de los datos subyacentes puede estar sujeto a restricciones.
-- Riesgo de alucinacion en la asignacion de `cm_id` y dominios no documentado de forma especifica, pero plausible dado el tamano del modelo y la naturaleza generativa de la tarea.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Repositorio sin descargas ni likes en el momento de la consulta, lo que sugiere ausencia de validacion externa.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que complica la integración automatizada en pipelines.
+- Idiomas: solo se declara inglés; su uso en castellano u otros idiomas no está validado.
+- Especialización estrecha: el adaptador está entrenado para una tarea concreta y puede degradar el rendimiento general del modelo base en otras tareas.
+- Riesgo de alucinación: como todo modelo generativo, puede producir anotaciones plausibles pero incorrectas; se recomienda validación humana en muestras.
+- Sesgos: no se documentan análisis de sesgos; el corpus de entrenamiento podría introducir sesgos en la selección de metáforas o en la terminología lakoffiana empleada.
+- Licencia MIT: permite uso comercial, pero el acceso gated y la falta de documentación sobre el corpus de entrenamiento pueden plantear dudas sobre la procedencia de los datos.
+- Sin benchmarks: no hay evidencia publicada de calidad de anotación, por lo que la adopción en producción exige una evaluación propia.
+- Fecha de creación futura (2026-11-08): dato que conviene verificar, ya que puede indicar una ficha incompleta o un error de metadatos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/redmars-01/cm-annotator-en
-- Perfil del autor: https://huggingface.co/redmars-01
+- Hugging Face: https://huggingface.co/redmars-01/cm-annotator-en
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Documentacion de entrenamiento referenciada: `docs/TRAINING.md` (en el repositorio del autor)
-- Script de inferencia referenciado: `service/inference.py` (en el repositorio del autor)
-- Master Metaphor List (Lakoff et al., 1991): no disponible enlace directo en la informacion proporcionada
-- UM-Corpus: no disponible enlace directo en la informacion proporcionada

@@ -2,106 +2,100 @@
 
 ## Resumen
 
-karar es un modelo de clasificación de texto en turco desarrollado por saturday-labs, especializado en la toma de decisiones sobre mensajes de clientes bancarios. A partir de un mensaje escrito por un cliente, el modelo emite simultáneamente varias decisiones etiquetadas con su probabilidad asociada: qué unidad de negocio debe atender la solicitud (20 categorías bancarias), qué operación concreta desea el cliente (376 intenciones), si se requiere una herramienta o API, si hace falta consentimiento explícito, si se exige autenticación fuerte, si existe riesgo alto y si el caso debe escalarse a un humano.
+karar es un modelo de clasificación de texto en turco desarrollado por saturday-labs, especializado en la toma de decisiones sobre mensajes de clientes bancarios. A partir de un mensaje, devuelve de forma conjunta la unidad de negocio implicada (20 categorías), la intención del cliente (376 operaciones), y respuestas probabilísticas a preguntas operativas como si se requiere una herramienta o API, si hace falta consentimiento explícito, si se necesita autenticación reforzada, si existe riesgo alto o si el caso debe derivarse a un humano. Cada decisión se acompaña de una probabilidad calibrada, lo que permite fijar umbrales de automatización.
 
-El modelo parte de ytu-ce-cosmos/modernbert-tr-base, un codificador ModernBERT en turco, y añade una cabeza de decisión tipo KV sobre la que se definen preguntas en tiempo de ejecución. Tiene aproximadamente 169 millones de parámetros y se distribuye con pesos abiertos bajo licencia Apache 2.0, lo que permite ejecutarlo en infraestructura propia sin que los mensajes de los clientes salgan del entorno de la organización.
+El modelo se construye sobre ytu-ce-cosmos/modernbert-tr-base, un codificador ModernBERT adaptado al turco, y añade una cabeza de decisión. Con aproximadamente 169 millones de parámetros, está pensado para inferencia en una sola pasada, sin generación de texto libre, lo que elimina el riesgo de alucinación y el coste de analizar salidas no estructuradas. Los pesos son abiertos y la licencia es Apache 2.0, de modo que puede desplegarse en infraestructura propia sin que los mensajes de los clientes salgan del entorno de la entidad.
 
-Su relevancia radica en el enfoque: al no generar texto libre, no produce respuestas inventadas ni salidas que haya que parsear, y cada decisión viene acompañada de una probabilidad que la entidad puede comparar con umbrales propios. El autor lo compara con Jev, una API comercial cerrada, sobre un conjunto de evaluación propio, con ventaja en quejas reales de clientes y preguntas trampa, y empate estadístico en el conjunto bancario y en un esquema nuevo. Está creado y actualizado el 3 de octubre de 2026, con 0 descargas y 0 likes en el momento de la consulta.
+Su relevancia actual radica en que ofrece una alternativa determinista y auditable a los modelos generativos en tareas de triaje bancario. El autor publica comparativas frente a Jev, una API comercial cerrada, con ventajas significativas en quejas reales de clientes y en preguntas trampa difíciles, y un rendimiento equivalente en conjuntos bancarios genéricos. El modelo está orientado exclusivamente al turco y al dominio bancario; no es un modelo de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador ModernBERT (transformer encoder) con cabeza de decision; no es una clase estandar de transformers, requiere `inference.py` con `KV2Agent` |
-| Parametros totales | ~169 millones |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada; el repositorio distribuye pesos en safetensors |
-| Idiomas soportados | turco (tr) |
+| Arquitectura | Codificador ModernBERT (base ytu-ce-cosmos/modernbert-tr-base) con cabeza de decisión multiconsulta |
+| Parametros totales | ~169 M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos safetensors; cuantización no documentada) |
+| Idiomas soportados | Turco (tr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Modelo base | ytu-ce-cosmos/modernbert-tr-base (ajuste fino) |
-| Tarea (pipeline) | text-classification |
-| Tamano del repositorio | 0,7 GB |
-| Requisitos de ejecucion | torch, transformers>=4.48, safetensors, huggingface_hub |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina un codificador ModernBERT preentrenado en turco (ytu-ce-cosmos/modernbert-tr-base) con una cabeza de decisión que no genera texto, sino que devuelve una opción elegida y un vector de probabilidades por pregunta. Las preguntas, las opciones y los criterios se definen en tiempo de ejecución y se pasan al modelo junto con el mensaje del cliente, de modo que cambiar el esquema de decisión no obliga a reentrenar. El modelo se invoca mediante la clase `KV2Agent` incluida en el repositorio, con la disposición de entrada "pregunta primero" por defecto.
+El modelo parte de un codificador transformer bidireccional de la familia ModernBERT, concretamente el checkpoint turco ytu-ce-cosmos/modernbert-tr-base, y le superpone una cabeza de decisión que resuelve varias preguntas en una sola pasada. Las preguntas se proporcionan en tiempo de ejecución: el usuario define las opciones de una pregunta de elección (por ejemplo, la intención) y las preguntas de sí/no (herramienta, consentimiento, autenticación, riesgo, derivación a humano), de modo que no es necesario reentrenar para adaptar el esquema. La salida incluye la opción elegida y la distribución de probabilidades.
 
-La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. Sí describe las dimensiones del problema sobre el que se ha optimizado: 20 categorías de área bancaria y 376 intenciones de cliente, además de siete decisiones binarias o probabilísticas (herramienta/API, consentimiento explícito, autenticación fuerte, riesgo alto, escalado a humano). El autor destaca como decisión de diseño la ausencia de generación de texto libre, lo que elimina el riesgo de alucinación y la necesidad de parsear salidas.
+La model card no detalla el volumen de tokens de entrenamiento, la composición exacta del corpus ni si se aplicaron fases de ajuste fino supervisado, RLHF o DPO. Sí indica que el modelo está optimizado para el dominio bancario turco y que se evaluó con conjuntos propios: quejas reales de clientes, preguntas trampa difíciles, un conjunto bancario y Banking77. La innovación principal es el enfoque de decisión calibrada sin generación de texto: una sola pasada de codificación produce todas las decisiones con sus probabilidades, lo que facilita la auditoría y el establecimiento de umbrales.
 
 ## Capacidades
 
-- Clasificación de área bancaria en 20 categorías: cuenta, transferencia, FAST, transferencia internacional y divisas, tarjeta de crédito, seguridad de tarjeta, créditos, inversión, divisas y metales preciosos, seguros/BES, facturas, impuestos y pagos públicos, banca abierta, cheques/pagarés/POS, banca digital y seguridad, soporte/reclamaciones, entre otras.
-- Clasificación de intención entre 376 operaciones de cliente (por ejemplo, disputa de un cargo en tarjeta, notificación de fraude, EFT, cierre de cuenta, solicitud de crédito, orden de pago automático).
-- Decisiones secundarias con probabilidad: si se necesita herramienta o API, si hace falta consentimiento explícito, si se exige autenticación fuerte, si hay riesgo alto y si debe escalarse a un humano.
-- Definición de preguntas personalizadas en tiempo de ejecución, incluidas preguntas de sí/no, sin reentrenamiento.
-- Salida con probabilidades calibradas por decisión, apta para aplicar umbrales de automatización.
-- Multilingüismo: únicamente turco.
-- No genera texto libre, por lo que no soporta redacción, resumen ni diálogo generativo.
-- No se documenta soporte de tool calling en el sentido de invocar funciones; la decisión "herramienta/API necesaria" es una etiqueta probabilística, no una llamada ejecutada.
+- Clasificación de la unidad de negocio en 20 categorías bancarias (cuenta, transferencias, FAST, transferencias internacionales y divisas, tarjetas de crédito, seguridad de tarjetas, préstamos, inversión, divisas y metales preciosos, seguros y planes de pensiones, facturas, impuestos y pagos públicos, open banking, cheques/pagarés/POS, banca digital y seguridad, soporte y reclamaciones, entre otras).
+- Clasificación de la intención del cliente entre 376 operaciones (por ejemplo, disputa de un cargo con tarjeta, denuncia de fraude, EFT, cierre de cuenta, solicitud de préstamo, orden de pago automático).
+- Respuestas probabilísticas a preguntas operativas configurables: necesidad de herramienta o API, consentimiento explícito, autenticación reforzada, riesgo alto y derivación a un humano.
+- Definición de opciones y preguntas de sí/no en tiempo de ejecución, sin reentrenamiento.
+- Salida con probabilidades calibradas por decisión, apta para umbrales de automatización.
+- Sin generación de texto libre: no hay riesgo de alucinación en la salida ni necesidad de analizar texto no estructurado.
+- Capacidad multilingüe: no disponible (solo turco).
+- Vision, audio, tool calling generativo o razonamiento multi-paso: no soportado; el modelo es un clasificador, no un agente.
 
 ## Casos de uso
 
-- Enrutado automático de mensajes y reclamaciones a la unidad correcta: el modelo predice la categoría bancaria entre 20 opciones, lo que permite asignar el ticket al equipo adecuado sin lectura manual previa.
-- Capa de detección de intención para chatbots y asistentes de voz bancarios: la predicción entre 376 intenciones alimenta el flujo de diálogo y evita que el bot responda fuera de dominio.
-- Triaje y priorización en centros de llamadas y solicitudes de sucursal: las etiquetas de riesgo alto y escalado a humano permiten ordenar la cola y reservar agentes para los casos críticos.
-- Marcado de fraude y solicitudes de riesgo: la decisión de riesgo alto y la intención de notificación de fraude sirven como señal previa para derivar a revisión humana.
-- Activación de políticas de consentimiento y autenticación: con las probabilidades de consentimiento explícito y autenticación fuerte se puede disparar una petición de OTP o una confirmación adicional en operaciones sensibles.
-- Automatización con umbral de confianza: los casos con alta probabilidad se resuelven de forma automática y los de baja probabilidad se derivan a un agente, usando las probabilidades devueltas como criterio de decisión.
-- Extracción de señal estructurada sobre corpus históricos de mensajes: al ser un clasificador sin generación, permite etiquetar grandes volúmenes de mensajes en lotes para analítica y monitorización.
+- Enrutamiento automático de quejas y mensajes de clientes: el modelo asigna el mensaje a la unidad correcta entre 20 categorías y a la intención entre 376 operaciones, lo que permite dirigir el caso al equipo adecuado sin intervención manual.
+- Capa de intención para chatbots y asistentes de voz: integrado como primer paso del pipeline, identifica qué quiere el cliente antes de que un componente generativo redacte la respuesta, reduciendo el espacio de acciones posibles.
+- Triaje y priorización en centros de llamadas y sucursales: las probabilidades de riesgo alto y de derivación a humano permiten ordenar la cola de atención y marcar los casos urgentes.
+- Marcado de fraude y solicitudes de riesgo: la probabilidad de riesgo alto y de autenticación reforzada sirve para activar políticas como la solicitud de OTP en operaciones sensibles.
+- Activación de políticas de consentimiento y autenticación: con umbrales configurables, el modelo decide cuándo exigir consentimiento explícito o verificación de identidad antes de ejecutar un cambio de estado.
+- Automatización con umbral de confianza: las operaciones con probabilidad alta se ejecutan automáticamente y las de baja confianza se derivan a un agente humano, con trazabilidad de la decisión y su probabilidad.
+- Despliegue en infraestructura propia: al ser un modelo de ~169 M de parámetros con pesos abiertos, puede ejecutarse en servidores de la entidad y los mensajes de los clientes no salen del entorno.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card del autor. Comparación con Jev (API comercial cerrada) sobre los mismos ejemplos, pregunta de selección única por fila y las mismas opciones para todos los modelos. En conjuntos de n≈100 el margen de error es de ±8-10 puntos.
+Datos publicados en la model card (precisión en %, comparación con Jev, misma selección de opciones para todos los modelos):
 
 | Conjunto | karar | Jev |
 |---|---|---|
 | Quejas reales de clientes | 85,0 | 63,1 |
-| Preguntas trampa dificiles | 94,6 | 78,3 |
+| Preguntas trampa difíciles | 94,6 | 78,3 |
 | Conjunto bancario | 90,3 | 85,7 |
 | Conjunto bancario, esquema nuevo | 78,0 | 79,7 |
-| Banking77 (924 ejemplos, 77 opciones), top-1 | 71,3 | 74,5 |
-| Banking77, top-5 | 93,8 | 92,2 |
+| Banking77 top-1 (924 ejemplos, 77 opciones) | 71,3 | 74,5 |
+| Banking77 top-5 | 93,8 | 92,2 |
 | Banking77 (100 ejemplos) | 73,0 | 76,0 |
 
-Según el autor, las diferencias en quejas reales y preguntas trampa son estadísticamente significativas (p<0,001), mientras que en el conjunto bancario y en el esquema nuevo el rendimiento es equivalente (p>0,05). No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generalistas en la información disponible; el propio autor indica que en tareas generales (CLINC150, MASSIVE) Jev es claramente superior y que ese no es el objetivo del modelo.
+El autor señala que las diferencias en quejas reales y preguntas trampa son significativas (p<0,001), mientras que en el conjunto bancario y en el esquema nuevo el rendimiento es equivalente (p>0,05). En conjuntos de aproximadamente 100 filas, el margen de error es de ±8-10 puntos. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de benchmarks de propósito general, y el autor indica que en tareas generales (CLINC150, MASSIVE) Jev es claramente superior.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 169 millones de parámetros, el peso en fp32 ocupa aproximadamente 0,68 GB y en fp16/bf16 alrededor de 0,34 GB. Con memoria de activaciones y overhead de runtime, cabe holgadamente por debajo de 2 GB de VRAM. No se publican medidas de latencia ni de throughput.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente en la práctica; una RTX 4090 o similar deja margen amplio para procesamiento por lotes. Para servicio concurrente a gran escala, A100 o H100 permiten agrupar lotes grandes, aunque no son necesarias por tamaño de modelo.
-- Compatibilidad con GPU de consumo: sí, cabe en cualquier GPU de consumo moderna (RTX 3060, 4060, 4090, e incluso inferencia en CPU para volúmenes moderados).
-- Opciones de despliegue: al no ser una clase estándar de transformers, el repositorio requiere `inference.py` con la clase `KV2Agent` sobre torch y transformers>=4.48. No se documenta compatibilidad directa con vLLM, llama.cpp, Ollama ni TGI en la información disponible. El repositorio está marcado como compatible con endpoints.
-- Latencia y throughput: no disponible en la información proporcionada. El autor describe el modo de funcionamiento como "una sola pasada hacia delante, sin generación de texto", lo que en principio reduce el coste frente a modelos generativos de tamaño comparable.
+- VRAM estimada para inferencia: no disponible de forma oficial; con ~169 M de parámetros en precisión completa (fp32) el peso ronda los 0,7 GB, por lo que en fp16 o bf16 cabe holgadamente en cualquier GPU de consumo.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM libre; una RTX 3060, RTX 4060 o RTX 4090 es más que suficiente. Para lotes grandes, A100 o H100 no son necesarias.
+- Cabe en GPU de consumo: sí, en la práctica totalidad de GPU consumer actuales e incluso en CPU para volúmenes moderados.
+- Opciones de despliegue: el modelo no es una clase estándar de transformers; la model card proporciona inference.py con la clase KV2Agent, que requiere torch, transformers>=4.48, safetensors y huggingface_hub. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles. Al tratarse de una sola pasada de codificación sin generación, la latencia esperada es baja, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento documentado |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| karar | ~169M | no disponible | Apache 2.0 | Pesos abiertos en Hugging Face | 85,0 en quejas reales; 94,6 en preguntas trampa; 90,3 en conjunto bancario |
-| Jev (API comercial cerrada) | no disponible | no disponible | Propietaria, API de pago | Solo API | 63,1 en quejas reales; 78,3 en preguntas trampa; 85,7 en conjunto bancario |
-| ytu-ce-cosmos/modernbert-tr-base | no disponible en la informacion proporcionada | no disponible | no disponible en la informacion proporcionada | Pesos abiertos en Hugging Face | Modelo base sin ajuste para decisiones bancarias; sin resultados de esta tarea |
+| karar | ~169 M | no disponible | Clasificador ModernBERT con decisiones calibradas, solo turco bancario | Apache 2.0 | Pesos abiertos en Hugging Face |
+| Jev | no disponible | no disponible | API comercial cerrada de clasificación bancaria | Comercial | API de pago |
+| ytu-ce-cosmos/modernbert-tr-base | no disponible | no disponible | Codificador ModernBERT turco de propósito general | no disponible | Pesos abiertos en Hugging Face |
 
-No se dispone de datos sobre otros clasificadores de intención bancaria en turco comparables en la información proporcionada, por lo que la comparativa se limita a los dos términos usados en la propia model card (Jev) y al modelo base. Advertencia: los datos de Jev proceden exclusivamente de las mediciones del autor de karar, no de una evaluación independiente.
+La comparación directa disponible es con Jev, que supera a karar en Banking77 top-1 (74,5 frente a 71,3) y en tareas generales, mientras que karar gana en quejas reales y preguntas trampa. Frente a su modelo base, karar añade la cabeza de decisión y el ajuste al dominio bancario, pero no se han publicado métricas del modelo base en estos conjuntos.
 
 ## Limitaciones y advertencias
 
-- Alcance restringido: el modelo está optimizado para banca en turco. En tareas generales (CLINC150, MASSIVE, tareas multidisciplinares en turco) el propio autor reconoce que Jev es claramente superior.
-- Sesgos no documentados: la model card no incluye análisis de sesgo demográfico, geográfico ni de género. Al estar entrenado sobre mensajes bancarios, puede heredar sesgos de ese corpus.
-- Riesgo de alucinación: bajo en el sentido clásico, porque el modelo no genera texto libre. Persiste el riesgo de clasificación errónea, especialmente en intenciones poco frecuentes o en mensajes ambiguos.
-- Fiabilidad de la evaluación: los conjuntos con n≈100 tienen un margen de error de ±8-10 puntos, por lo que las diferencias pequeñas deben interpretarse con cautela. La prueba con 77 opciones de Banking77 no refleja el uso real, donde según el autor suelen manejarse entre 10 y 25 opciones.
-- Idioma: solo turco. No hay soporte documentado para otros idiomas, lo que impide usarlo en atención multilingüe sin traducción previa.
-- Longitud de contexto: no especificada, por lo que no se puede garantizar el tratamiento de mensajes largos (correos extensos, hilos de reclamación) sin truncado.
-- Licencia: Apache 2.0 permite uso comercial y modificación, pero el autor no ofrece garantías sobre exactitud en producción.
-- Advertencia operativa del propio autor: en operaciones críticas (pagos, cierres, cambios de límite) no deben aplicarse las decisiones sin aprobación humana; las salidas de baja confianza deben derivarse a una persona y conviene validar con los mensajes propios de cada entidad.
-- Madurez: 0 descargas y 0 likes en Hugging Face en el momento de la consulta, sin validación externa conocida.
-- Integración: no es una clase estándar de transformers, lo que complica el despliegue con servidores de inferencia habituales y obliga a usar el `inference.py` del repositorio.
+- El modelo está optimizado exclusivamente para turco y para el dominio bancario; su rendimiento en otros idiomas o dominios no está garantizado y el autor reconoce que en tareas generales es inferior a Jev.
+- Aunque no genera texto libre y por tanto no alucina en la salida, las probabilidades pueden estar mal calibradas en distribuciones distintas a las de entrenamiento; es necesario validar los umbrales con datos propios.
+- Los conjuntos de evaluación son pequeños (n≈100 en varios casos), con márgenes de error de ±8-10 puntos, por lo que las diferencias deben interpretarse con cautela.
+- El modelo no es una clase estándar de transformers: requiere el código de inference.py del repositorio, lo que añade complejidad de integración y mantenimiento.
+- En operaciones críticas (pagos, cierres de cuenta, cambios de límite) el autor recomienda no aplicar las decisiones sin aprobación humana y derivar las salidas de baja confianza a una persona.
+- Riesgo de sesgos: no se documenta ninguna evaluación de sesgos por género, edad u origen; al entrenarse con mensajes bancarios reales podría heredar sesgos de ese corpus.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero no se ofrece ninguna garantía ni soporte por parte del autor.
+- No hay información sobre la longitud máxima de contexto soportada, lo que impide planificar mensajes muy largos sin pruebas previas.
+- El repositorio tiene 0 descargas y 7 likes en el momento de la consulta, por lo que la comunidad de usuarios es aún muy reducida.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/saturday-labs/karar
-- Demo en vivo (Space del autor): https://huggingface.co/spaces/melikegks/karar
+- Demo en Spaces: https://huggingface.co/spaces/melikegks/karar
 - Modelo base: https://huggingface.co/ytu-ce-cosmos/modernbert-tr-base
-- La búsqueda web no ha devuelto resultados relevantes sobre este modelo: los enlaces encontrados corresponden a foros de quejas de una aerolínea y a un evento tecnológico sin relación con el modelo.

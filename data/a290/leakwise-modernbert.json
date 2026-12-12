@@ -1,0 +1,79 @@
+{
+  "schema": 2,
+  "id": "a290/leakwise-modernbert",
+  "slug": "a290-leakwise-modernbert",
+  "author": "a290",
+  "url": "https://huggingface.co/a290/leakwise-modernbert",
+  "created_at": "2026-12-12T19:10:01.000Z",
+  "updated_at": "2026-12-12T19:10:25.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "onnx",
+    "safetensors",
+    "modernbert",
+    "text-classification",
+    "security",
+    "secret-detection",
+    "dataset:Samsung/CredData",
+    "base_model:answerdotai/ModernBERT-base",
+    "base_model:quantized:answerdotai/ModernBERT-base",
+    "license:apache-2.0",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 149606402,
+  "parameters_human": "149.6M",
+  "storage_bytes": 753239528,
+  "storage_human": "753 MB",
+  "context_length": null,
+  "base_model": "answerdotai/ModernBERT-base",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "A290 - Citadine sportive 100% électrique - Alpine",
+      "url": "https://www.alpinecars.fr/modeles-electriques/a290.html",
+      "snippet": "Découvrez l'Alpine A290, la voiture sportive électrique 5 places : 220 ch, conception, moteur, équipements. Configurez et réservez …Read more"
+    },
+    {
+      "title": "A290 – Moteur, autonomie et caractéristiques - Alpine",
+      "url": "https://www.alpinecars.fr/modeles-electriques/a290/performance-electrique.html",
+      "snippet": "Composants et réglages de pointe permettent à l’A290 de déployer sa puissance, offrant une expérience de conduite électrique …Read more"
+    },
+    {
+      "title": "Alpine A290 : essais, fiabilité, avis, photos, prix - Caradisiac",
+      "url": "https://www.caradisiac.com/modele--alpine-a290/",
+      "snippet": "Décryptage du modèle Alpine A290 par la rédaction Caradisiac: Essais, avis de propriétaires, comparatifs, fiabilité sur le modèle …Read more"
+    },
+    {
+      "title": "Alpine A290 — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Alpine_A290",
+      "snippet": "L'A290 est équipée de jantes en alliage de 19 pouces, d'élargisseurs d'ailes et de projecteurs Full LED avec une la signature …Read more"
+    },
+    {
+      "title": "Alpine A290 > Essai Alpine A290 GTS : Peut-on vraiment vivre avec …",
+      "url": "https://www.larevueautomobile.com/actualites/essai-alpine-a290-gts-peut-on-vraiment-vivre-avec-elle-tous-les-jours.html",
+      "snippet": "Oct 13, 2025 · Peut-on vraiment vivre avec une Alpine A290 GTS au quotidien ? Une électrique, qui plus est. Oui, une Alpine sans …Read more"
+    }
+  ]
+}

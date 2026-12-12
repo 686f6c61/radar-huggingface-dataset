@@ -2,109 +2,107 @@
 
 ## Resumen
 
-Nordlyd Forced Aligner Qwen 0.6b (preview de diciembre de 2026) es un modelo de alineamiento forzado de audio y transcripcion para noruego, desarrollado por la Biblioteca Nacional de Noruega (NbAiLab) dentro de la familia de modelos de voz Nordlyd. Su funcion es tomar una grabacion de audio junto con la transcripcion correspondiente y devolver los tiempos exactos de inicio y fin de cada palabra, es decir, la alineacion a nivel de palabra. Se construye mediante fine-tuning del modelo base Qwen/Qwen3-ForcedAligner-0.6B, un transformer de 0,6 mil millones de parametros con una resolucion de trama de 80 ms y un clasificador de 5000 clases.
+Nordlyd Forced Aligner Qwen 0.6b (preview de diciembre de 2026) es un modelo de alineamiento forzado de audio y transcripcion para noruego, desarrollado por la Biblioteca Nacional de Noruega (NbAiLab). Su funcion es tomar una grabacion de voz y una transcripcion ya existente y asignar a cada palabra su marca temporal exacta de inicio y fin. Se presenta como parte de la familia Nordlyd de modelos de voz del mismo organismo y se apoya en el modelo base Qwen/Qwen3-ForcedAligner-0.6B.
 
-El modelo resuelve un problema clasico en pipelines de transcripcion: obtener marcas temporales precisas por palabra para subtitulado, analisis fonetico o inspeccion en herramientas como Praat. Ademas incorpora deteccion de alucinaciones mediante marcas de duracion cero (cuando `start_time == end_time` indica una palabra no alineada o alucinada) y un decodificador Viterbi monotono opcional que impone que los tiempos no decrezcan globalmente.
+El modelo tiene 917.728.896 parametros almacenados en safetensors (aproximadamente 0,6 B en la nomenclatura comercial), un repositorio de 3,7 GB y una licencia Apache 2.0. Trabaja con audio mono a 16 kHz y resolucion de clasificacion de 80 ms por fotograma, con un techo nativo de 300 segundos por segmento y troceado para grabaciones mas largas. Esta etiquetado con el idioma noruego (`no`) y la libreria `qwen-asr`.
 
-Es relevante ahora porque es una version preview (etiquetada explicitamente como no apta para produccion) que amplia la ventana de entrenamiento hasta 300 segundos nativos y mejora de forma sustancial la alineacion en grabaciones de 3 a 5 minutos, ademas de robustecer el alineamiento frente a variantes morfologicas del noruego. Esta pensado para revisores e investigadores, no para despliegues productivos.
+Es relevante porque cubre una tarea concreta y poco servida en el ecosistema abierto: el alineamiento a nivel de palabra para noruego con robustez frente a errores de transcripcion y variantes morfologicas. La model card lo marca explicitamente como version de revision, no apta para produccion, y ofrece dos modos de inferencia: el `argmax` estandar de `qwen-asr` o un decodificador Viterbi monotono incluido en el repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (fine-tuning de Qwen3-ForcedAligner-0.6B, tarea de clasificacion de alineamiento con resolucion de trama de 80 ms) |
+| Arquitectura | Derivada de Qwen3-ForcedAligner (clasificador por fotogramas sobre backbone tipo transformer; detalles completos no disponibles) |
 | Parametros totales | 917.728.896 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventana nativa de audio entrenada hasta 300 s; techo duro del clasificador 399,92 s) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; evaluado con cuantizacion de 80 ms por trama, no de pesos) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible; ventana nativa de audio de 300 s (techo del clasificador 399,92 s) |
+| Tipos de cuantizacion | no disponible (repo en safetensors; la evaluacion usa cuantizacion temporal de 80 ms, no de pesos) |
 | Idiomas soportados | Noruego (`no`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria `qwen-asr`) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-ForcedAligner-0.6B, un transformer de aproximadamente 918 millones de parametros que formula el alineamiento forzado como una tarea de clasificacion sobre tramas de audio de 80 ms, con un clasificador de 5000 clases (`classify_num = 5000`) y un techo duro de 399,92 segundos. La entrada es audio mono a 16 kHz (ruta, URL o tupla `(waveform, sr)`) junto con la transcripcion noruega correspondiente; la salida son intervalos por palabra con `start_time` y `end_time` en segundos.
+El modelo parte de Qwen/Qwen3-ForcedAligner-0.6B, un alineador que clasifica fotogramas de audio con una resolucion de 80 ms y `classify_num = 5000`. Sobre esa base, NbAiLab ha realizado un ajuste fino orientado a noruego, con entrenamiento extendido hasta los 300 segundos de audio por muestra (frente a los 180 s de la preview de noviembre de 2026), lo que mejora el alineamiento en grabaciones de 3 a 5 minutos. La model card menciona tambien entrenamiento con variantes morfologicas noruegas estrictas uno a uno (por ejemplo, formas como *jenta/jenten* o *kasta/kastet*) para reducir descartes falsos cuando la ortografia de la transcripcion no coincide con la inflexion hablada.
 
-El fine-tuning por parte de NbAiLab amplia la duracion de entrenamiento de 180 a 300 segundos (5 minutos), lo que segun la model card eleva la precision exacta en grabaciones de 3 a 5 minutos de 46,58 % a 67,66 % con `argmax` y a 68,37 % con Viterbi. Ademas se entrena con variantes morfologicas noruegas estrictas 1 a 1 (por ejemplo, *jenta/jenten*, *kasta/kastet*) para reducir falsos descartes de palabras cuando la ortografia del transcriptor difiere de la inflexion hablada. Incluye un decodificador Viterbi monotono opcional (`viterbi_decode.py`) que se aplica con un parche de una linea (`enable_viterbi(aligner)`) y garantiza marcas temporales globalmente no decrecientes. No se detalla en la informacion disponible el numero de tokens de entrenamiento ni la composicion exacta del dataset.
+Como innovacion destacable, el repositorio incluye `viterbi_decode.py`, un decodificador de programacion dinamica exacto y monotono que se puede activar con un parche de una linea (`enable_viterbi(aligner)`) y que fuerza marcas temporales globalmente no decrecientes. El modelo tambien incorpora deteccion de alucinaciones mediante marcas de duracion cero (`start_time == end_time`), pensadas para senalar palabras no alineadas o insertadas por error. No se detalla en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion completa del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Alineamiento forzado de audio y transcripcion a nivel de palabra para noruego, con tiempos de inicio y fin en segundos.
-- Deteccion de alucinaciones y palabras no alineadas mediante marcas de duracion cero (`start_time == end_time`).
-- Decodificacion `argmax` estandar con `qwen-asr` sin codigo personalizado, o decodificacion Viterbi monotona exacta mediante el modulo incluido.
-- Procesamiento de grabaciones de hasta 300 segundos de forma nativa y de grabaciones mas largas mediante troceado (chunking).
-- Robustez ante variantes morfologicas del noruego en la transcripcion de entrada.
-- Integracion con el modelo de reconocimiento de voz Nordlyd (Transformers o vLLM) para anadir marcas temporales a un pipeline de transcripcion.
-- Soporte de audio mono a 16 kHz como entrada (ruta, URL o forma de onda con frecuencia de muestreo).
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, vision ni tool calling; es un modelo especializado en alineamiento.
+- Alineamiento forzado de palabras sobre una transcripcion noruega existente, devolviendo `start_time` y `end_time` en segundos.
+- Procesamiento de audio mono a 16 kHz desde ruta local, URL o tupla `(waveform, sr)`.
+- Alineamiento nativo de segmentos de hasta 300 segundos y troceado para grabaciones mas largas.
+- Deteccion de alucinaciones y palabras no alineadas mediante marcas de duracion cero.
+- Robustez ante errores de transcripcion del ASR: la evaluacion incluye suites sinteticas de inserciones de una palabra, rafagas de 2 a 3 palabras y omisiones.
+- Robustez morfologica ante variantes ortograficas del noruego.
+- Dos modos de decodificacion: `argmax` estandar de `qwen-asr` y Viterbi monotono exacto.
+- Integracion con el ASR Nordlyd (Transformers o vLLM) para anadir marcas temporales a un pipeline de transcripcion.
+- Capacidades de tool calling, agentes, vision o audio generativo: no disponibles; el modelo esta especializado exclusivamente en alineamiento.
 
 ## Casos de uso
 
-- Subtitulado y sincronizacion de transcripciones: dado un audio y su transcripcion noruega, el modelo devuelve los tiempos de inicio y fin de cada palabra, lo que permite generar subtitulos con marcas temporales precisas a nivel de palabra.
-- Analisis fonetico y linguistico: los intervalos por palabra se pueden exportar e inspeccionar en Praat, lo que facilita estudios de duracion, pausas y segmentacion en corpus de habla noruega.
-- Enriquecimiento de pipelines de ASR: combinado con Nordlyd speech recognition, anade marcas temporales a transcripciones ya generadas, tanto en Transformers como en vLLM.
-- Control de calidad de transcripciones: las marcas de duracion cero permiten detectar palabras alucinadas o no alineadas en una transcripcion, util para auditar la salida de un sistema de reconocimiento.
-- Procesamiento de grabaciones largas: con la ventana nativa de 300 segundos y el troceado para audio mas largo, se pueden alinear entrevistas, sesiones parlamentarias o programas de radio de varios minutos.
-- Investigacion en alineamiento forzado: la version preview, con sus suites de evaluacion sinteticas de errores de ASR, sirve para comparar estrategias de decodificacion (`argmax` frente a Viterbi) y estudiar robustez morfologica.
-- Archivado y busqueda en colecciones orales: la Biblioteca Nacional de Noruega puede usar el alineamiento para indexar y navegar grabaciones por palabra, aunque en esta version preview solo con fines de revision.
+- Subtitulado y transcripcion sincronizada: dado un audio noruego y su transcripcion, el modelo produce marcas de inicio y fin por palabra, lo que permite generar subtitulos con temporizacion precisa a partir de una transcripcion ya validada.
+- Pipeline ASR mas alineamiento: combinado con Nordlyd ASR, se puede transcribir primero y alinear despues para obtener transcripciones con marcas temporales de nivel de palabra en una sola cadena de procesamiento.
+- Analisis linguistico y corpus orales: la Biblioteca Nacional de Noruega y equipos de investigacion pueden alinear entrevistas o grabaciones de archivo para construir corpus con tiempos por palabra, utiles en fonetica y linguistica de corpus.
+- Anotacion en herramientas como Praat: la model card describe la inspeccion de la salida en Praat, lo que encaja con flujos de trabajo de fonetica que necesitan limites de palabra para analisis acustico.
+- Control de calidad de transcripciones: las marcas de duracion cero permiten detectar palabras alucinadas o no presentes en el audio, lo que sirve para auditar transcripciones automaticas antes de publicarlas.
+- Investigacion sobre robustez del alineamiento: las suites sinteticas de errores (inserciones, rafagas y omisiones) hacen del modelo un banco de pruebas para estudiar como afectan los errores del ASR al alineamiento.
+- Procesamiento de grabaciones largas: con troceado, se pueden alinear sesiones de 3 a 5 minutos o mas, como discursos parlamentarios o programas de radio, manteniendo la precision que la model card reporta para ese rango.
 
 ## Benchmarks y rendimiento
 
-La model card incluye resultados de evaluacion sobre el dataset `NbAiLab/nb-asr-forced-alignment-evaluation` (499 clips de habla leida verificados en `nbtale_test`, 500 clips parlamentarios y de difusion en `rundkast_test`, 464 clips de difusion ruidosa en `whisperx_test_clean464`, 1.463 clips limpios en total) y suites sinteticas de errores de ASR (7.389 inserciones de una palabra, 3.000 inserciones de rafagas de 2 a 3 palabras, 1.500 omisiones de una palabra) y 19 grabaciones empalmadas de 3 a 5 minutos (180 a 280 s) con 17.024 huecos de frontera. La informacion disponible solo detalla de forma completa la comparacion con la version `nov26preview`; se recogen a continuacion los datos explicitos.
+La model card incluye resultados de evaluacion sobre el dataset NbAiLab/nb-asr-forced-alignment-evaluation (`nbtale_test`, 499 clips de habla leida verificados por humanos; `rundkast_test`, 500 clips parlamentarios y de difusion; `whisperx_test_clean464`, 464 clips de difusion ruidosa) y suites sinteticas. La tabla completa de resultados no esta disponible en la informacion proporcionada; los datos citados en el texto de la model card son los siguientes.
 
-| Metrica | nov26preview | dec26preview (argmax) | dec26preview + Viterbi |
-|---|---|---|---|
-| Precision exacta en bin de 80 ms, audio 180-300 s | 46,58 % | 67,66 % | 68,37 % |
-| Precision dentro de +-80 ms, audio 180-300 s | 71,80 % | 95,91 % | no disponible |
-| Error absoluto medio (bins), audio 180-300 s | 7,400 | 0,400 | no disponible |
-| Falsos descartes de palabras reales, audio 180-300 s | 15,17 % | 1,01 % | no disponible |
-| Precision exacta de frontera en NB Tale (<30 s) | 64,61 % | 70,15 % | 70,00 % |
-| Precision exacta de frontera en Rundkast (<30 s) | no disponible | 73,71 % | 73,67 % |
-| Fronteras dentro de +-80 ms en NB Tale/Rundkast | no disponible | 95,3 %-96,4 % | no disponible |
-| Falsos descartes de palabras reales en NB Tale | no disponible | 0,26 % | no disponible |
-| Falsos descartes de palabras reales en Rundkast | no disponible | 0,46 % | no disponible |
-| F1 de insercion de alucinacion de 1 palabra | 83,49 % | 91,07 % | no disponible |
-| F1 de rafaga de alucinacion de 2-3 palabras | 85,67 % | 96,96 % | no disponible |
+| Metrica | Valor reportado |
+|---|---|
+| Precision exacta en bin de 80 ms, audio de 180-300 s (`argmax` / `+ Viterbi`) | 67,66 % / 68,37 % (frente a 46,58 % en nov26preview) |
+| Precision dentro de ±80 ms, audio de 180-300 s | 95,91 % (frente a 71,80 %) |
+| Error absoluto medio, audio de 180-300 s | 0,400 bins (frente a 7,400) |
+| Descartes falsos de palabras reales, audio de 180-300 s | 1,01 % (frente a 15,17 %) |
+| NB Tale, coincidencia exacta de limite (`argmax` / Viterbi) | 70,15 % / 70,00 % (frente a 64,61 %) |
+| Rundkast, coincidencia exacta de limite (`argmax` / Viterbi) | 73,71 % / 73,67 % |
+| Limites de palabra dentro de ±80 ms (NB Tale / Rundkast) | 95,3 %-96,4 % |
+| Descartes falsos de palabras reales (NB Tale / Rundkast) | 0,26 % / 0,46 % |
+| F1 de deteccion de alucinacion de 1 palabra insertada | 91,07 % (frente a 83,49 %) |
+| F1 de rafagas de 2-3 palabras insertadas | 96,96 % (frente a 85,67 %) |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K, ya que el modelo no es de proposito general.
+No se dispone de comparaciones con modelos de alineamiento de terceros en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 917,7 millones de parametros en safetensors (repo de 3,7 GB), la inferencia en precision nativa requiere aproximadamente 2 GB de VRAM para los pesos; el audio de entrada a 16 kHz y las estructuras de decodificacion anaden una cantidad modesta adicional.
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM deberia poder ejecutar el modelo; para lotes grandes o audio de hasta 300 s conviene una GPU de datacenter como A100 o H100.
-- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares con VRAM suficiente.
-- Opciones de despliegue: la libreria `qwen-asr` (modo `argmax` estandar) y el modulo incluido `viterbi_decode.py` para decodificacion Viterbi; la model card menciona integracion con Transformers y vLLM para el modelo de reconocimiento Nordlyd, pero no detalla el despliegue del alineador en vLLM.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: con 917,7 M de parametros, los pesos en precision completa rondan 1,8 GB en bf16/fp16 y alrededor de 0,5-0,9 GB en cuantizaciones de 4-8 bits; el repositorio ocupa 3,7 GB, por lo que conviene reservar espacio adicional para el runtime y el audio.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM deberia bastar para inferencia en bf16; una RTX 4090 o A100/H100 ofrecen margen amplio y mejor throughput en lotes.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores, siempre que se disponga de suficiente VRAM para el modelo y los buffers de audio.
+- Opciones de despliegue: la libreria `qwen-asr` (modo `argmax` sin codigo adicional) y el decodificador Viterbi incluido; la model card menciona integracion con Transformers y vLLM para el ASR Nordlyd. Soporte explicito de llama.cpp, Ollama o TGI: no disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de audio | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / ventana de audio | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nordlyd Forced Aligner Qwen 0.6b dec26preview | 917,7 M | 300 s nativos (399,92 s de techo) | Alineamiento forzado noruego con Viterbi opcional | Apache 2.0 | Preview privada (requiere `hf auth login`) |
-| Nordlyd Forced Aligner Qwen 0.6b nov26preview | no disponible | 180 s nativos | Alineamiento forzado noruego | Apache 2.0 | Preview |
-| Qwen/Qwen3-ForcedAligner-0.6B (modelo base) | ~0,6 B | no disponible | Alineamiento forzado generico | no disponible | Publico en Hugging Face |
-| Nordlyd speech recognition Qwen 0.6B dec26preview | no disponible | no disponible | Reconocimiento de voz noruego | no disponible | Preview |
+| Nordlyd Forced Aligner Qwen 0.6b (dec26preview) | 917,7 M | 300 s nativos, troceado para mas | Alineamiento forzado en noruego | Apache 2.0 | Publico en Hugging Face |
+| Nordlyd Forced Aligner Qwen 0.6b (nov26preview) | 917,7 M (misma base) | 180 s nativos | Alineamiento forzado en noruego | Apache 2.0 | Publico en Hugging Face |
+| Qwen/Qwen3-ForcedAligner-0.6B | 0,6 B | no disponible | Alineamiento forzado (multilingue segun modelo base) | no disponible en la informacion | Publico en Hugging Face |
 
-No se dispone en la informacion proporcionada de comparaciones con otros alineadores forzados de la misma categoria (por ejemplo, Montreal Forced Aligner o WhisperX) en cuanto a parametros, contexto o rendimiento.
+La comparativa con alineadores de otros ecosistemas (por ejemplo, Montreal Forced Aligner o WhisperX) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Version preview: la model card indica explicitamente que el modelo es solo para revision y que nunca debe usarse en produccion.
-- Acceso restringido: es una preview privada que requiere autenticacion (`hf auth login`) para miembros autorizados del equipo.
-- Solo noruego: el argumento de idioma es `Norwegian`; no se documenta soporte multilingue.
-- Riesgo de alucinacion: el modelo puede insertar palabras o marcas temporales erroneas; las marcas de duracion cero ayudan a detectarlas, pero no eliminan el problema.
-- Dependencia de la transcripcion: la calidad del alineamiento depende de que la transcripcion de entrada coincida con el audio; aunque se entrena con variantes morfologicas, discrepancias grandes pueden degradar el resultado.
-- Limite de duracion: la ventana nativa es de 300 s y el techo duro del clasificador es de 399,92 s; el audio mas largo requiere troceado, lo que puede introducir errores en las fronteras entre fragmentos.
-- Licencia Apache 2.0: permite uso comercial segun los terminos de la licencia, pero la advertencia de preview desaconseja su uso en produccion.
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
-- Sin datos de latencia ni throughput: no se pueden garantizar requisitos de rendimiento en produccion.
+- Version de revision: la model card indica explicitamente que el modelo es solo para revision y que nunca debe usarse en produccion.
+- Ambito linguistico limitado: solo noruego; no se han publicado capacidades para otras lenguas.
+- Ventana nativa de 300 s: las grabaciones mas largas requieren troceado y las marcas temporales pueden degradarse en los extremos.
+- Riesgo de alucinacion y de descartes falsos: aunque la preview reduce estos errores, siguen existiendo; las marcas de duracion cero deben interpretarse con cautela.
+- Dependencia de la transcripcion: la calidad del alineamiento depende de que la transcripcion sea razonablemente fiel al audio; errores graves del ASR pueden propagarse.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al entrenarse con datos de la Biblioteca Nacional de Noruega, la cobertura de acentos y registros puede ser desigual.
+- Licencia Apache 2.0: permite uso comercial, pero la advertencia de preview desaconseja su uso en produccion.
+- Requiere audio mono a 16 kHz; otras frecuencias de muestreo o canales multiples necesitan preprocesado.
+- No se dispone de informacion sobre latencia, throughput ni cuantizaciones de pesos soportadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/NbAiLab/nordlyd-forcedaligner-qwen06b-dec26preview
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ForcedAligner-0.6b
-- Modelo de reconocimiento Nordlyd: https://huggingface.co/NbAiLab/nordlyd-asr-qwen06B-dec26preview
-- Version anterior (nov26preview): https://huggingface.co/NbAiLab/nordlyd-forcedaligner-qwen06b-nov26preview
-- Dataset de evaluacion: https://huggingface.co/datasets/NbAiLab/nb-asr-forced-alignment-evaluation
+- ASR Nordlyd: https://huggingface.co/NbAiLab/nordlyd-asr-qwen0.6b-dec26preview
 - Demo interactiva: https://ai.nb.no/asr-demo
-- Repositorio de codigo del decodificador Viterbi: `viterbi_decode.py` incluido en el repositorio del modelo
+- Dataset de evaluacion: https://huggingface.co/datasets/NbAiLab/nb-asr-forced-alignment-evaluation
+- Preview anterior: https://huggingface.co/NbAiLab/nordlyd-forcedaligner-qwen06b-nov26preview

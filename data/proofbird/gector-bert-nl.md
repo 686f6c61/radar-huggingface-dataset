@@ -2,96 +2,95 @@
 
 ## Resumen
 
-`gector-bert-nl` es un modelo de corrección gramatical del neerlandés desarrollado por Proofbird, el equipo detrás de la aplicación de escritura del mismo nombre. Se trata de un etiquetador de secuencias de estilo GECToR construido sobre el encoder BERTje (`GroNLP/bert-base-dutch-cased`) y exportado a ONNX en fp32 para ejecutarse en CPU, lo que lo convierte en una pieza pensada para corrección gramatical en el dispositivo del usuario, sin GPU ni clave de API.
+`gector-bert-nl` es un modelo de corrección gramatical (GEC) para neerlandés desarrollado por Proofbird, el equipo detrás de la aplicación de asistencia a la escritura del mismo nombre. Se trata de un etiquetador de secuencias de estilo GECToR construido sobre el encoder BERTje (`GroNLP/bert-base-dutch-cased`) y exportado a ONNX en fp32 para ejecutarse en CPU, sin necesidad de GPU ni clave de API. Su función es la corrección gramatical local: no reescribe ni parafrasea el texto, sino que predice una etiqueta de edición por token (mantener, borrar, reemplazar, añadir, cambiar mayúsculas, cambiar terminación, restaurar diéresis) y aplica las ediciones de forma iterativa, reetiquetando la frase hasta cinco veces.
 
-El modelo no reescribe texto: para cada token predice una etiqueta de edición (mantener, borrar, reemplazar, añadir, cambiar mayúsculas, cambiar terminación, restaurar diéresis) y aplica las ediciones de forma iterativa hasta cinco veces. Esa restricción lo hace adecuado para sugerencias puntuales con posición de carácter, no para parafraseo. Su relevancia actual radica en que publica los pesos que la aplicación Proofbird descarga en local, con licencia Apache-2.0, para que cualquiera pueda auditar qué se ejecuta en su máquina.
+El modelo está pensado para inferencia on-device: el repositorio pesa unos 0,9 GB y se distribuye como un único archivo ONNX que se ejecuta con ONNX Runtime. Cubre errores típicos del neerlandés escrito: terminaciones d/t en presente y participio pasado, concordancia sujeto-verbo en persona y número, uso de `de`/`het`, demostrativos, pronombres relativos, adjetivos flexionados, `als`/`dan` tras comparativo, pronombres sujeto, `jou`/`jouw` y `u`/`uw`, compuestos escritos separados, diéresis, palabras duplicadas y mayúscula inicial.
 
-El modelo cubre errores típicos del neerlandés escrito: terminaciones d/t del presente y del participio, sufijo de pasado, concordancia sujeto-verbo, `de`/`het`, demostrativos, pronombres relativos, adjetivo flexionado, `als`/`dan`, pronombres sujeto, `jou`/`jouw`, compuestos separados y diéresis. El repositorio ocupa 0,9 GB y la versión publicada es la 2.1.1 (run `2026-11-30-1509`).
+La relevancia actual reside en su enfoque de despliegue: un corrector gramatical especializado, ligero y ejecutable localmente, publicado con licencia Apache-2.0 y con versionado explícito (la versión 2.1.2, run `2026-11-30-1509`, es la que descarga la aplicación Proofbird). No es un modelo generativo generalista, sino una herramienta de corrección acotada y auditable.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder BERT (BERTje) con cabeza de etiquetado de ediciones y cabeza de detección de errores, estilo GECToR |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | GECToR: etiquetador de secuencias sobre encoder BERT (BERTje, `GroNLP/bert-base-dutch-cased`) con cabeza de etiquetado de 665 etiquetas de edición y cabeza de detección de errores |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | exportación ONNX en fp32; no se documentan otras cuantizaciones |
-| Idiomas soportados | neerlandés (nl) |
+| Tipos de cuantización | no disponible (exportación ONNX en fp32; el repo no documenta otras precisiones) |
+| Idiomas soportados | neerlandés (`nl`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (fp32), con tokenizer y script `quickstart.py` en el repo |
+| Formato de pesos | ONNX (fp32); el modelo base es safetensors (BERTje) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue el esquema GECToR: un encoder BERTje (`GroNLP/bert-base-dutch-cased`, Apache-2.0) sobre el que se montan dos cabezas, una de etiquetado con 665 etiquetas de edición y otra de detección de errores. En inferencia, el modelo predice una etiqueta por token, aplica las ediciones y vuelve a etiquetar la frase resultante hasta cinco iteraciones. Las etiquetas cubren mantener, borrar, reemplazar por una palabra, añadir una palabra, cambiar mayúsculas, cambiar la terminación y restaurar la diéresis.
+La arquitectura sigue el esquema GECToR: un encoder transformer BERTje (BERT base en neerlandés con casing, Apache-2.0) sobre el que se montan dos cabezas, una de etiquetado con 665 etiquetas de edición y otra de detección de errores. La inferencia es iterativa: se predice una etiqueta por token, se aplican las ediciones, se reetiqueta la frase resultante y se repite hasta cinco veces. El modelo solo propone ediciones locales y nunca parafrasea.
 
-El entrenamiento es exclusivamente sintético, con 2.159.747 frases de tres fuentes: 1.000.000 de frases de Wikipedia neerlandesa (`wikimedia/wikipedia`, `20231101.nl`), 1.000.000 de los procedimientos del Parlamento Europeo (Europarl v7, sesiones de 1996 a mayo de 2011) y 159.747 de Tatoeba. La corrupción se generó con reglas de error escritas a mano en neerlandés, en su mayoría un error por frase con independencia de su longitud, dejando alrededor del 10 % de frases limpias para que el modelo aprenda a no tocar texto correcto. Las reglas se validaron sobre texto real y se comprobó que no hubiera contradicciones (las mismas palabras no son error en una frase y correctas en la siguiente); además se añadieron 150.000 frases de plantilla para patrones poco frecuentes en los corpus. No se documenta uso de RLHF ni DPO.
+El entrenamiento es exclusivamente sintético, sobre 2.159.747 frases de tres fuentes: 1.000.000 frases de Wikipedia neerlandesa (`wikimedia/wikipedia`, `20231101.nl`), 1.000.000 frases de los procedimientos del Parlamento Europeo (Europarl v7, sesiones de 1996 a mayo de 2011) y 159.747 frases de Tatoeba. El texto se corrompió con reglas de error escritas a mano, en su mayoría un error por frase, dejando cerca del 10 % de frases limpias para que el modelo aprenda a no tocar texto correcto. Las reglas se validaron sobre texto real y se comprobó la ausencia de contradicciones en los datos. Además, se añadieron frases reales con el patrón de error colocado exactamente donde se necesitaba, frases reales con estructuras que el modelo debe dejar intactas y 150.000 frases de plantilla para cubrir patrones poco frecuentes en los corpus. No se documenta RLHF ni DPO.
 
 ## Capacidades
 
-- Corrección de terminaciones d/t en presente (`Ik vindt` → `vind`) y en participio pasado (`verstuurt` → `verstuurd`).
+- Corrección de terminaciones d/t en presente (`Ik vindt` → `vind`) y participio pasado (`verstuurt` → `verstuurd`).
 - Corrección del sufijo de pasado (`praate` → `praatte`, `werkde` → `werkte`).
-- Concordancia sujeto-verbo en persona y número, en presente y pasado (`Hij werken` → `werkt`, `Er is veel mensen` → `Er zijn`).
-- Elección de `de`/`het` y de demostrativos (`het stoel` → `de stoel`, `Deze huis` → `Dit huis`).
-- Pronombres relativos (`het huis die` → `dat`) y pronombres sujeto (`Hun wonen` → `Zij wonen`).
-- Adjetivo flexionado (`een lief hond` → `een lieve hond`).
-- `als`/`dan` tras comparativo (`groter als` → `dan`), `jou`/`jouw` y `u`/`uw`.
+- Concordancia sujeto-verbo en persona y número, presente y pasado (`Hij werken` → `werkt`, `De kinderen speelt` → `spelen`).
+- Elección de `de`/`het` (`het stoel` → `de stoel`), demostrativos (`Deze huis` → `Dit huis`) y pronombres relativos (`het huis die` → `dat`).
+- Flexión del adjetivo (`een lief hond` → `een lieve hond`).
+- `als`/`dan` tras comparativo (`groter als` → `dan`).
+- Pronombres sujeto (`Hun wonen` → `Zij wonen`), `jou`/`jouw` y `u`/`uw`.
 - Compuestos escritos separados (`tand arts` → `tandarts`), diéresis (`ideeen` → `ideeën`), palabras duplicadas y mayúscula inicial.
-- Salida con sugerencias posicionadas por carácter (`start`, `length`, `original`, `replacement`), apta para subrayar y ofrecer la corrección.
-- No soporta tool calling, agentes, visión, audio ni modo de razonamiento; no parafrasea ni reescribe.
+- Generación de sugerencias con posición de carácter (`start`, `length`), texto original y reemplazo, aptas para subrayado e inserción en interfaces.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio.
 
 ## Casos de uso
 
-- Corrección gramatical en el navegador o en el escritorio: el modelo se ejecuta en CPU con ONNX Runtime y devuelve sugerencias con posición de carácter, de modo que un editor puede subrayar el error y ofrecer el reemplazo sin enviar el texto a un servidor.
-- Asistente de escritura integrado en aplicaciones de terceros: al publicarse los pesos con Apache-2.0, un equipo puede empaquetar el modelo en su propia herramienta de escritura en neerlandés y auditar exactamente qué reglas aplica.
-- Revisión de textos administrativos y periodísticos en neerlandés: cubre concordancia, `de`/`het`, adjetivo flexionado y compuestos, errores frecuentes en registros formales.
-- Preprocesado de corpus neerlandeses: aplicar el modelo antes de indexar o entrenar otros sistemas reduce ruido gramatical en textos de usuarios.
-- Corrección de materiales didácticos y ejercicios de neerlandés: las sugerencias posicionadas permiten mostrar al estudiante qué palabra falla y cuál es la forma correcta, con la etiqueta de edición aplicada.
-- Filtrado de calidad en pipelines de datos: detectar frases con errores gramaticales en un corpus antes de usarlas para entrenamiento o publicación.
-- Integración en extensiones de correo y mensajería: al ser un único archivo ONNX en fp32 y ejecutarse en CPU, encaja en entornos con recursos limitados y sin conectividad.
+- Corrección en tiempo real en editores de texto: el modelo se ejecuta en CPU vía ONNX Runtime y devuelve sugerencias con posición de carácter, lo que permite subrayar errores y ofrecer la corrección sin salir del editor.
+- Asistente de escritura on-device: al pesar 0,9 GB y no requerir GPU ni clave de API, puede empaquetarse en aplicaciones de escritorio o extensiones de navegador para usuarios que no quieren enviar texto a la nube.
+- Revisión de correos y documentos profesionales en neerlandés: corrige concordancia, d/t y `de`/`het` en textos de registro formal, un patrón bien representado por el corpus de Europarl.
+- Preprocesado de corpus neerlandeses: normalización gramatical de texto antes de tareas posteriores de NLP (anotación, indexación, análisis), gracias a su capacidad de dejar intacto texto ya correcto.
+- Herramientas educativas de aprendizaje del neerlandés: las sugerencias con original y reemplazo permiten explicar el error concreto (por ejemplo, `Deze` → `Dit` por concordancia con `huis`).
+- Corrección de textos de estudiantes o aprendices: cubre errores recurrentes de persona, número, adjetivo flexionado y compuestos, con la ventaja de no reescribir la frase del usuario.
+- Integración en pipelines de publicación: revisión automática de contenido generado por otros sistemas antes de publicarlo, aplicando solo ediciones locales y auditables.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU con ONNX Runtime; el autor indica explícitamente que no hace falta GPU ni clave de API.
-- El repositorio ocupa 0,9 GB; el peso en memoria del modelo ONNX fp32 es del orden de cientos de MB, aunque el dato exacto no está disponible.
-- No se documentan GPU recomendadas ni requisitos de VRAM, al estar diseñado para CPU.
-- Cabe en cualquier equipo de consumo, incluidos portátiles modestos, por su naturaleza on-device.
-- Despliegue mediante ONNX Runtime; el repo incluye `quickstart.py` y un cuaderno de Colab. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles.
+- Inferencia en CPU: el modelo se exporta a ONNX fp32 y está diseñado para ejecutarse sin GPU con ONNX Runtime.
+- VRAM estimada: no aplica en el despliegue previsto (CPU); no se documenta el consumo de memoria en GPU.
+- GPU recomendadas: no disponible; el modelo no requiere GPU.
+- Cabe en GPU de consumo: no es un requisito; el despliegue objetivo es CPU.
+- Opciones de despliegue: ONNX Runtime (documentado); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Tipo | Idiomas | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `proofbird/gector-bert-nl` | no disponible (BERTje base) | no disponible | Corrección gramatical neerlandés, ONNX CPU | Apache-2.0 | Hugging Face |
-| GECToR original (Omelianchuk et al., 2020) | según encoder (BERT base) | no disponible | Corrección gramatical inglés | MIT (código) | Repositorio GitHub, pesos variables |
-| BERTje (`GroNLP/bert-base-dutch-cased`) | ~110 M (BERT base) | 512 tokens | Modelo base neerlandés | Apache-2.0 | Hugging Face |
+| `proofbird/gector-bert-nl` | GECToR sobre BERTje, ONNX fp32 | nl | no disponible | Apache-2.0 | Hugging Face, on-device |
+| Modelos GECToR originales (Omelianchuk et al.) | GECToR sobre BERT/RoBERTa | en (principalmente) | no disponible | no disponible en la información | Repositorios académicos |
+| Correctores generativos multilingües (p. ej. basados en LLM) | LLM generativo | múltiples | variable | variable | APIs y pesos abiertos |
 
-La comparación con el GECToR original es la más directa por compartir enfoque de etiquetado de ediciones; el modelo de Proofbird se limita al neerlandés y añade exportación ONNX para CPU. No se dispone de datos de rendimiento comparativo entre ambos en la información proporcionada.
+No se dispone de datos de benchmarks que permitan una comparación cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Solo corrige neerlandés; no está entrenado para otros idiomas.
-- No parafrasea ni reescribe: únicamente propone ediciones locales, por lo que no corrige problemas de estilo, estructura oracional o coherencia global.
-- Entrenamiento exclusivamente sintético: los errores que produce el modelo reflejan las reglas escritas a mano, no errores reales de usuarios; patrones no cubiertos por esas reglas pueden pasar sin corregir.
-- Riesgo de falsos positivos en texto correcto, aunque se dejó un 10 % de frases limpias para mitigarlo.
-- Riesgo de alucinación limitado por el esquema de edición, pero las sustituciones propuestas pueden ser incorrectas en contextos ambiguos.
-- No se documentan sesgos específicos; al entrenar con Wikipedia, Europarl y Tatoeba, puede heredar sesgos de esas fuentes.
-- Licencia Apache-2.0 permite uso comercial, pero conviene revisar las condiciones de los corpus de entrenamiento (Wikipedia, Europarl, Tatoeba) si se redistribuyen datos derivados.
-- La versión recomendada para producción es la etiquetada `v2.1.1`; el autor advierte de que las versiones anteriores siguen disponibles bajo sus propias etiquetas.
-- No se documentan límites de longitud de contexto ni comportamiento con textos muy largos.
+- Modelo especializado en neerlandés: no cubre otros idiomas y no debe esperarse transferencia a ellos.
+- Solo aplica ediciones locales: no parafrasea ni reescribe; errores de estructura, estilo o coherencia quedan fuera de su alcance.
+- Entrenamiento exclusivamente sintético: los errores provienen de reglas escritas a mano, por lo que patrones no contemplados en dichas reglas pueden no corregirse.
+- Riesgo de falsos positivos sobre texto correcto: aunque cerca del 10 % de frases limpias se incluyó para mitigarlo, el modelo puede proponer ediciones en texto ya válido.
+- Sesgos: no se documentan análisis de sesgos; el corpus (Wikipedia, Europarl, Tatoeba) condiciona el registro y el vocabulario cubiertos.
+- Licencia Apache-2.0: permite uso comercial, pero el modelo base BERTje también es Apache-2.0; conviene conservar los avisos de atribución.
+- Versionado: la aplicación Proofbird fija la revisión `v2.1.2`; en producción conviene fijar la revisión para evitar cambios inesperados.
+- No disponible: longitud de contexto, número de parámetros y métricas de latencia, que deben medirse en el entorno de despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/proofbird/gector-bert-nl
-- Versión etiquetada v2.1.1: https://huggingface.co/proofbird/gector-bert-nl/tree/v2.1.1
+- Versión fijada v2.1.2: https://huggingface.co/proofbird/gector-bert-nl/tree/v2.1.2
+- Quickstart en Colab: https://colab.research.google.com/#fileId=https%3A//huggingface.co/proofbird/gector-bert-nl/blob/main/quickstart.ipynb
 - Aplicación Proofbird: https://proofbird.app
 - Modelo base BERTje: https://huggingface.co/GroNLP/bert-base-dutch-cased
 - Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
 - Tatoeba: https://tatoeba.org
 - Paper GECToR (arXiv:1912.09582): https://arxiv.org/abs/1912.09582
-- Cuaderno de inicio rápido: https://colab.research.google.com/#fileId=https%3A//huggingface.co/proofbird/gector-bert-nl/blob/main/quickstart.ipynb

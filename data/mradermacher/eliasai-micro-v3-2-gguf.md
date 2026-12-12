@@ -2,51 +2,50 @@
 
 ## Resumen
 
-EliasAI-Micro-v3.2-GGUF es la distribucion en formato GGUF del modelo EliasAI-Micro-v3.2 desarrollado por ETME-TECH, cuantizado por mradermacher. Se trata de un modelo de lenguaje de aproximadamente 1.000 millones de parametros (1.006.672.704 en safetensors), orientado a conversacion, razonamiento y tool calling en aleman, con soporte declarado para MCP (Model Context Protocol) y un ajuste posterior mediante DPO. La familia a la que pertenece se etiqueta como qwen3.5, lo que sugiere una base arquitectonica derivada de la serie Qwen, aunque la model card no detalla la arquitectura exacta.
+EliasAI-Micro-v3.2-GGUF es la versión cuantizada en formato GGUF del modelo EliasAI-Micro-v3.2, desarrollado originalmente por ETME-TECH y convertido a GGUF por mradermacher. Se trata de un modelo de aproximadamente 1.000 millones de parámetros (1.006.672.704 según los pesos en safetensors del modelo base), orientado a conversación, razonamiento, tool calling y despliegue en el borde (edge), con el alemán como único idioma declarado.
 
-El modelo se posiciona en el segmento edge/micro: su tamano reducido permite ejecutarlo en hardware modesto, y esta version GGUF facilita el despliegue con llama.cpp, Ollama u otros runtimes compatibles sin necesidad de GPU de gama alta. La licencia Apache 2.0 y el enfoque multilingue limitado al aleman lo hacen adecuado para aplicaciones de nicho en ese idioma.
+La relevancia de esta ficha radica en su tamaño reducido y su empaquetado en múltiples cuantizaciones GGUF que van desde 0,6 GB (Q2_K) hasta 2,1 GB (f16), lo que lo hace apto para hardware de consumo modesto y para entornos de inferencia local con llama.cpp u Ollama. El etiquetado incluye referencias a Qwen3.5, DPO y MCP, lo que sugiere una base derivada de la familia Qwen y un ajuste orientado a agentes y llamadas a herramientas.
 
-Esta ficha cubre la version cuantizada de mradermacher; los detalles de entrenamiento y evaluacion corresponden al modelo base ETME-TECH/EliasAI-Micro-v3.2, del que no se dispone de informacion tecnica completa en la documentacion proporcionada.
+No obstante, la información publicada es muy limitada: la model card del repositorio GGUF es una plantilla estándar de mradermacher centrada en las cuantizaciones, sin detalles sobre arquitectura, datos de entrenamiento, contexto o benchmarks. Todo dato no confirmado se marca explícitamente como no disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de la familia qwen3.5, segun etiquetas; detalles no disponibles) |
+| Arquitectura | no disponible (etiquetas sugieren base Qwen3.5; sin confirmar) |
 | Parametros totales | 1.006.672.704 (~1,0 B) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | aleman (de) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 (estáticas); variantes imatrix en repositorio i1 |
+| Idiomas soportados | alemán (de) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (transformers como librería declarada) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de las etiquetas de la model card, que apuntan a una base de la familia qwen3.5 con un tamano de aproximadamente 1.000 millones de parametros. El modelo ha pasado por un proceso de ajuste con DPO (Direct Preference Optimization), segun la etiqueta `dpo`, lo que indica una fase de alineacion con preferencias humanas orientada a mejorar la calidad conversacional y el seguimiento de instrucciones. Tambien se etiqueta como `reasoning`, lo que sugiere capacidades de razonamiento explicito, aunque no se especifica si emplea etiquetas think ni como se activan.
+No se dispone de información detallada sobre la arquitectura interna en la documentación proporcionada. Las etiquetas del repositorio incluyen "qwen3.5", lo que apunta a una base derivada de la familia Qwen, y "dpo", que indica que el modelo base habría pasado por una fase de optimización por preferencias directas (DPO) tras el ajuste supervisado. También aparecen las etiquetas "tool-calling" y "mcp", coherentes con un entrenamiento orientado a invocación de herramientas y a integración con el Model Context Protocol.
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, la mezcla de idiomas ni las tecnicas de alineacion adicionales (RLHF, etc.). La cuantizacion GGUF ha sido realizada por mradermacher con cuantizaciones estaticas (quantize_version 2, output_tensor_quantised 1); no se han publicado cuantizaciones ponderadas/imatrix por el mismo autor en el momento de la ficha.
+El número de tokens de entrenamiento, la composición del dataset, la posible fase de RLHF y cualquier innovación técnica (atención lineal, decodificación especulativa, etc.) no están documentados en la información disponible. El repositorio GGUF es una conversión estática del modelo base ETME-TECH/EliasAI-Micro-v3.2, sin modificaciones de arquitectura más allá del proceso de cuantización.
 
 ## Capacidades
 
-- Generacion de texto conversacional en aleman, con enfasis en dialogos multi-turno.
-- Razonamiento (etiqueta `reasoning`), presumiblemente con cadenas de pensamiento, aunque no se confirma el mecanismo.
-- Tool calling / function calling, segun la etiqueta `tool-calling`.
-- Soporte de MCP (Model Context Protocol), segun la etiqueta `mcp`, lo que permite integracion con servidores de herramientas compatibles.
-- Capacidades de agente y razonamiento multi-paso derivadas del soporte de tool calling y MCP.
-- Ajuste mediante DPO para alineacion con preferencias.
-- Idiomas: exclusivamente aleman segun la model card; no se declara soporte multilingue adicional.
-- No se declaran capacidades de vision, audio ni modo thinking explicito.
+- Generación de texto conversacional en alemán, según las etiquetas "conversational" y "german".
+- Razonamiento (etiqueta "reasoning"), presumiblemente con soporte de etiquetas think, aunque no se detalla su funcionamiento.
+- Tool calling / function calling, con etiqueta explícita "tool-calling".
+- Integración con MCP (Model Context Protocol), según la etiqueta "mcp".
+- Orientación a despliegue en el borde (edge) y en entornos con recursos limitados.
+- Capacidades multilingües: solo se declara alemán; no hay evidencia de otros idiomas.
+- No se documentan capacidades de visión, audio ni modo thinking explícito más allá de la etiqueta de razonamiento.
 
 ## Casos de uso
 
-- Asistente conversacional en aleman para atencion al cliente: el modelo puede gestionar dialogos multi-turno en dicho idioma con un tamano que permite despliegue en servidores modestos o incluso en el borde, reduciendo costes de inferencia.
-- Automatizacion de tareas con herramientas via MCP: al declarar soporte de MCP y tool calling, puede conectarse a servidores de herramientas estandarizados para consultar APIs, bases de datos o servicios internos en flujos de agente.
-- Agente local en dispositivos edge: con cuantizaciones de 0,6 a 1,2 GB, puede ejecutarse en mini-PC, Raspberry Pi de gama alta o portatiles sin GPU dedicada mediante llama.cpp u Ollama, habilitando asistentes offline en aleman.
-- Prototipado rapido de pipelines de razonamiento: su etiqueta `reasoning` y su reducido tamano lo hacen util para experimentar con cadenas de razonamiento y tool calling en entornos de desarrollo antes de escalar a modelos mayores.
-- Generacion de respuestas en aplicaciones de soporte tecnico en aleman: integrado en un backend con vLLM o llama.cpp, puede servir respuestas contextualizadas a bajo coste por token.
-- Filtrado y clasificacion de conversaciones en aleman: tareas de extraccion de intencion o etiquetado dentro de pipelines de procesamiento de lenguaje natural donde el coste computacional es critico.
-- Educacion y tutoria automatizada en aleman: dialogos guiados con contexto moderado para asistencia en aprendizaje, desplegable en infraestructura local por privacidad.
+- Asistente conversacional local en alemán: con cuantizaciones de 0,7-0,9 GB, el modelo puede ejecutarse en portátiles sin GPU dedicada mediante llama.cpp u Ollama, gestionando diálogos multi-turno de complejidad moderada.
+- Agente de automatización con herramientas: la etiqueta tool-calling y MCP permite integrarlo en flujos donde el modelo decide invocar APIs, consultar bases de datos o ejecutar comandos, siempre que el contexto disponible lo permita.
+- Atención al cliente en alemán para pymes: despliegue en servidores modestos o incluso en el borde, con coste de inferencia muy bajo y licencia Apache 2.0 que facilita el uso comercial.
+- Preprocesamiento y clasificación de texto en pipelines: su tamaño reducido permite usarlo como primer filtro o enrutador en arquitecturas multi-modelo, reservando modelos mayores para tareas complejas.
+- Prototipado rápido de aplicaciones de razonamiento: útil para validar flujos de agente y tool calling antes de escalar a modelos de mayor tamaño.
+- Despliegue en dispositivos con restricciones de memoria: las variantes Q2_K y Q3_K caben en menos de 1 GB de RAM/VRAM, lo que permite ejecución en Raspberry Pi o entornos embebidos con llama.cpp.
+- Experimentación académica con DPO y modelos pequeños en alemán: sirve como referencia para estudiar el comportamiento de modelos de ~1 B ajustados por preferencias.
 
 ## Benchmarks y rendimiento
 
@@ -54,39 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,6-0,9 GB con cuantizaciones Q2_K a Q5_K_M; 0,9-1,2 GB con Q6_K y Q8_0; 2,1 GB con f16.
-- GPU recomendadas: cualquier GPU consumer con 2 GB o mas de VRAM es suficiente; RTX 3060, RTX 4060, GTX 1660 o superiores funcionan sin problema. En entornos profesionales, A100 o H100 no son necesarias y estarian infrautilizadas.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU dedicada moderna e incluso en iGPU con memoria unificada suficiente.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y otros runtimes compatibles con GGUF. vLLM y TGI requieren conversion a safetensors o soporte GGUF especifico.
-- Latencia y throughput estimados: no disponibles; al tratarse de un modelo de ~1 B de parametros, se espera una latencia baja en CPU y muy baja en GPU, pero no se han publicado mediciones.
+- VRAM/RAM estimada para inferencia: aproximadamente 0,7-1,0 GB para cuantizaciones Q4 (Q4_K_S 0,7 GB, Q4_K_M 0,8 GB); 0,6 GB para Q2_K/Q3_K_S; 1,2 GB para Q8_0; 2,1 GB para f16. Hay que añadir memoria para el contexto KV.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (GTX 1050 Ti, RTX 3050, etc.); también funciona en CPU.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna e incluso en iGPU.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF; el repositorio también declara compatibilidad con transformers.
+- Latencia y throughput: no disponibles; por el tamaño (~1 B) se espera una velocidad alta en CPU y muy alta en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| EliasAI-Micro-v3.2-GGUF | ~1,0 B | no disponible | Apache 2.0 | GGUF | Aleman, tool calling, MCP |
-| Qwen2.5-1.5B-Instruct | 1,5 B | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Multilingue, base probable de la familia |
-| Llama-3.2-1B-Instruct | 1,2 B | 128.000 tokens | Llama 3.2 Community | safetensors, GGUF | Multilingue, tool calling |
-| Gemma-2-2B-it | 2,6 B | 8.192 tokens | Gemma Terms | safetensors, GGUF | Multilingue, orientado a conversacion |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| EliasAI-Micro-v3.2-GGUF | ~1,0 B | no disponible | Apache 2.0 | GGUF en HF |
+| Qwen3-30B-A3B (referencia de familia, MoE) | 30 B totales / 3 B activos | no disponible en esta ficha | Apache 2.0 (según familia Qwen) | GGUF en HF |
+| Modelos ~1 B de propósito general (p. ej. Qwen2.5-1.5B, Llama 3.2 1B) | 1-1,5 B | 32k-128k típicamente | Apache 2.0 / Llama | Amplia |
 
-La comparativa es orientativa: no se dispone de datos de rendimiento del modelo evaluado, por lo que no es posible establecer una comparacion cuantitativa con las alternativas. La principal ventaja diferencial de EliasAI-Micro-v3.2 es su especializacion en aleman y el soporte declarado de MCP.
+La comparación cuantitativa con alternativas no es posible porque no hay benchmarks publicados para este modelo. Frente a modelos de ~1 B de propósito general, su diferenciación declarada es el enfoque en alemán, tool calling y MCP, aunque sin datos de rendimiento que lo respalden.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al entrenarse presumiblemente con datos en aleman, puede reflejar sesgos culturales y linguisticos de ese corpus.
-- Riesgo de alucinacion: elevado por su tamano reducido (~1 B de parametros); no se recomienda para tareas que exijan alta fidelidad factual sin verificacion.
-- Limitaciones de contexto e idioma: solo se declara aleman; el contexto maximo no esta documentado, lo que impide planificar aplicaciones con ventanas largas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar la licencia del modelo base ETME-TECH/EliasAI-Micro-v3.2 por si hubiera terminos adicionales.
-- Caveats para produccion: no hay benchmarks publicados ni evaluaciones independientes; el modelo tiene 0 descargas y 0 likes en el momento de la ficha, lo que indica ausencia de validacion por la comunidad.
-- Las cuantizaciones Q2_K y Q3_K_S son de baja calidad y pueden degradar notablemente el rendimiento; se recomienda Q4_K_M o superior para uso real.
-- No se han publicado cuantizaciones ponderadas/imatrix, lo que puede afectar la calidad relativa frente a otras distribuciones GGUF.
+- Idiomas: solo se declara alemán; el rendimiento en castellano u otros idiomas no está garantizado y probablemente sea deficiente.
+- Contexto: se desconoce la longitud de contexto soportada, lo que impide planificar aplicaciones con documentos largos.
+- Alucinación: al ser un modelo de ~1 B, la tasa de alucinación y la fiabilidad en razonamiento complejo serán previsiblemente limitadas; no hay evaluaciones publicadas.
+- Sesgos: no se documentan sesgos conocidos ni procesos de mitigación.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base ETME-TECH/EliasAI-Micro-v3.2, ya que la licencia del derivado GGUF no sustituye a la del original.
+- Producción: la ausencia de benchmarks, de documentación de arquitectura y de datos de entrenamiento hace recomendable una evaluación propia antes de desplegarlo en entornos críticos.
+- Cuantizaciones de baja calidad: Q2_K y Q3_K_M pueden degradar notablemente el rendimiento; para uso serio se recomienda Q4_K_M o superior.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/EliasAI-Micro-v3.2-GGUF
 - Modelo base: https://huggingface.co/ETME-TECH/EliasAI-Micro-v3.2
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#EliasAI-Micro-v3.2-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Grafico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/EliasAI-Micro-v3.2-i1-GGUF
+- Página de descargas del autor: https://hf.tst.eu/model#EliasAI-Micro-v3.2-GGUF
+- FAQ y peticiones de modelos: https://huggingface.co/mradermacher/model_requests
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Análisis de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

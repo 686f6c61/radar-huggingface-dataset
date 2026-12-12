@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "Athiba/drapeai-saree-vton",
+  "slug": "athiba-drapeai-saree-vton",
+  "author": "Athiba",
+  "url": "https://huggingface.co/Athiba/drapeai-saree-vton",
+  "created_at": "2026-11-25T14:10:33.000Z",
+  "updated_at": "2026-12-12T16:23:03.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "tflite",
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 14,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 323346897,
+  "storage_human": "323 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,95 +2,112 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NVFP4-Abliterated-JP es un checkpoint derivado del modelo Qwen4-35B-A3B de Alibaba Cloud, publicado por el usuario rariruluis en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una fusión de pesos que combina tres linajes: la cuantización NVFP4 de Integral Inference, la variante "abliterated" v2 de satellitedown y un LoRA de corrección multilingüe de LPFchan. El objetivo declarado es reducir la aparición de caracteres chinos simplificados no deseados en las respuestas en japonés.
+Qwen4-35B-A3B-NVFP4-Abliterated-JP es un checkpoint derivado del modelo Qwen4-35B-A3B de Alibaba Cloud, en su variante MoE con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. Lo distribuye el usuario rariruluis y combina dos linajes: la cuantizacion NVFP4 en formato abliterated de satellitedown (sobre la cuantizacion original de Integral Inference) y un adaptador LoRA de correccion multilingue de LPFchan, fusionado unicamente en la capa `lm_head`.
 
-El modelo mantiene la arquitectura MoE (mixture of experts) del Qwen4 original, con aproximadamente 39.860 millones de parámetros totales y 3.000 millones activos por token (designación A3B). El pipeline declarado es image-text-to-text, lo que indica capacidades multimodales de entrada. La ventana de contexto no se especifica en la información disponible.
+El objetivo declarado es reducir la mezcla de caracteres no japoneses (especialmente latin y kanji fuera de JIS X 0213:2004) en respuestas en japones. No se trata de un modelo reentrenado en japones, sino de un ajuste de la capa de salida sobre un modelo ya cuantizado a 4 bits en punto flotante (NVFP4), pensado para servir con SGLang sobre hardware Blackwell. El pipeline declarado es image-text-to-text, lo que sugiere capacidades multimodales heredadas del modelo base.
 
-La relevancia de esta ficha es acotada: se trata de un artefacto de investigación con cero descargas y cero likes en el momento de la consulta, orientado a un caso de uso muy específico (generación en japonés con pesos cuantizados a NVFP4 para hardware Blackwell). No debe confundirse con un modelo oficial de Qwen ni con una versión lista para producción.
+Es relevante por dos motivos: demuestra un flujo de trabajo de merge de LoRA sobre pesos NVFP4 sin re-cuantizar los expertos, y publica una evaluacion reproducible y honesta sobre la tasa de contaminacion de escritura en japones, con comparacion frente al FP8 oficial de Qwen y frente a otra version japonesa. El modelo tiene un uso muy nicho (generacion en japones sobre GPU Blackwell) y un volumen de descargas bajo (130).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) |
-| Parametros totales | 39.858.509.680 (~39,86 B) |
-| Parametros activos | ~3 B (designación A3B) |
+| Arquitectura | Transformer MoE (tag `qwen4_moe`), multimodal image-text-to-text |
+| Parametros totales | 39.858.509.680 (segun safetensors) |
+| Parametros activos | Aproximadamente 3.000 millones por token (denominacion A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (expertos), FP8 (pesos PLE/MTP), BF16 (lm_head) |
-| Idiomas soportados | japonés (declarado); multilingüe heredado del base |
+| Tipos de cuantizacion | NVFP4 (expertos), BF16 en `lm_head` tras el merge; repo etiquetado como 8-bit / modelopt |
+| Idiomas soportados | Japones (declarado); el modelo base es multilingue |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (3 shards), 8-bit, modelopt |
-| Libreria de inferencia | SGLang |
-| Tamano del repo | 46,1 GB |
-| Pipeline | image-text-to-text |
+| Formato de pesos | safetensors (3 shards), libreria sglang |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura MoE del Qwen4-35B-A3B original: un transformer con mezcla de expertos donde solo una fracción de los ~39,86 B de parámetros se activa por token (aproximadamente 3 B). Los pesos de los expertos están cuantizados en NVFP4 mediante modelopt, mientras que los pesos PLE/MTP se mantienen en FP8 y el `lm_head` en BF16. Esta combinación busca maximizar el rendimiento en GPUs Blackwell (RTX PRO 6000) reduciendo el espacio de memoria frente a BF16.
+El modelo base es un transformer de mezcla de expertos (MoE) de Qwen4, con unos 39.860 millones de parametros totales y alrededor de 3.000 millones activos por token. La cadena de derivacion es la siguiente: Qwen4-35B-A3B original de Qwen/Alibaba Cloud, cuantizado a NVFP4 por Integral Inference, convertido a variante abliterated (v2) por satellitedown, y finalmente fusionado con un LoRA de correccion multilingue (Global v2.0, PEFT) de LPFchan.
 
-No hay entrenamiento nuevo en este checkpoint. La modificación aplicada consiste en sumar, únicamente sobre `lm_head.weight`, el producto `B @ A` del LoRA de LPFchan (rank = alpha = 29, multiplicador 1) en FP32 y reconvertir el resultado a BF16. Los expertos NVFP4 no se recuantizan. El único archivo modificado es `model-00003-of-00003.safetensors` (SHA-256: `f7c8206cf57da8832f017d1a259254e698059aa22a27eccc5e16aabfabdd7019`); el resto de pesos, índices, tokenizador y procesador de imagen son idénticos a la revisión base de satellitedown. No se documentan datos de entrenamiento, número de tokens, composición del dataset ni fases de RLHF/DPO en la información proporcionada.
+La innovacion tecnica concreta de este checkpoint es el procedimiento de merge: se anade `B @ A` en FP32 unicamente a `lm_head.weight` y se devuelve a BF16, con rango y alpha de 29 y factor 1. No se re-cuantizan los expertos NVFP4. Solo cambia el fichero `model-00003-of-00003.safetensors` (SHA-256 `f7c8206cf57da8832f017d1a259254e698059aa22a27eccc5e16aabfabdd7019`); el resto de pesos, indices, tokenizer y procesador de imagen son identicos a la revision base. No hay informacion sobre el volumen de tokens de entrenamiento del modelo original ni sobre el proceso de RLHF/DPO, mas alla de lo que publique Qwen para el modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento heredados del Qwen4-35B-A3B base.
-- Procesamiento de imagen y texto (pipeline image-text-to-text).
-- Generación en japonés con menor contaminación de caracteres chinos simplificados, según el autor.
-- Capacidades multilingües del modelo base, con corrección aplicada solo en la capa de salida.
-- Soporte de decodificación especulativa mediante el drafter DFlash2 de Integral Inference (distribuido por separado).
-- Tool calling y function calling: no confirmado explícitamente en la información disponible.
-- Modo thinking: no disponible en la información proporcionada.
-- Soporte de audio: no disponible.
+- Generacion de texto y razonamiento en conversaciones multi-turno, heredado del modelo base Qwen4.
+- Capacidades multimodales de entrada (pipeline image-text-to-text): procesa imagenes junto con texto.
+- Respuestas en japones con menor tasa de insercion de caracteres latinos o kanji fuera de JIS X 0213:2004 respecto al checkpoint abliterated sin merge.
+- Soporte de decodificacion especulativa mediante un drafter DFlash2 distribuido aparte por Integral Inference (no incluido en el repo).
+- Compatibilidad con SGLang para servir el formato NVFP4.
+- No hay confirmacion en la informacion disponible sobre tool calling, function calling, agentes o modo thinking especificos de este checkpoint; deben asumirse los del modelo base Qwen4-35B-A3B.
 
 ## Casos de uso
 
-- Generación de contenido en japonés: el ajuste del `lm_head` reduce la mezcla de caracteres simplificados, adecuado para redacción de artículos, correos o documentación en japonés donde la pureza del sistema de escritura importa.
-- Despliegue en hardware Blackwell: al estar cuantizado en NVFP4, encaja en GPUs RTX PRO 6000 con SGLang, permitiendo servir un MoE de ~40 B en memoria reducida.
-- Investigación sobre "abliteration": útil para estudiar el efecto de la eliminación de rechazos sobre las capacidades del modelo y su alineación.
-- Evaluación de fusiones de LoRA sobre capas de salida: caso de estudio de cómo un adaptador de corrección multilingüe afecta a la distribución de tokens final.
-- Traducción asistida japonés-castellano: con las cautelas propias de un modelo no verificado, puede servir como generador de borradores en pipelines de traducción.
-- Prototipado multimodal: al aceptar imagen y texto, permite experimentar con tareas de descripción de imágenes o VQA en japonés.
-- Inferencia de bajo coste con decodificación especulativa: combinado con el drafter DFlash2, se puede montar un servidor SGLang con mayor throughput.
+- Generacion de contenido en japones en produccion: el merge reduce la contaminacion de escritura (de 35 a 21 respuestas con mezcla en la evaluacion del autor), lo que lo hace util para articulos, resumenes o respuestas de soporte dirigidas a usuarios japoneses.
+- Atencion al cliente en japones: conversaciones multi-turno con entrada de imagenes (capturas, fotos de producto) gracias al pipeline image-text-to-text.
+- Despliegue en infraestructura Blackwell: al estar en NVFP4, encaja en servidores con RTX PRO 6000 Blackwell o GPUs de la misma generacion donde el FP8 o BF16 no caben con holgura.
+- Servicio de inferencia con SGLang y decodificacion especulativa: usando el drafter DFlash2 se puede aumentar el throughput en cargas de generacion larga.
+- Traduccion y localizacion asistida hacia japones: util como borrador con supervision humana, dado que la evaluacion mide mezcla de escritura pero no calidad ni naturalidad.
+- Experimentacion con tecnicas de merge LoRA sobre pesos cuantizados: el repo documenta el procedimiento (solo `lm_head`, FP32, sin re-cuantizar expertos) y es replicable.
+- Procesamiento de documentos con imagen y texto en japones (facturas, formularios, capturas) en pipelines internos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+El autor publica una evaluacion propia de contaminacion de escritura en japones sobre 52 preguntas fijas, con decodificacion greedy, mismo GPU (Blackwell) y SGLang, medida el 2026-12-10. No son benchmarks estandar (MMLU, HumanEval, GSM8K); no se han publicado resultados de benchmarks convencionales en la informacion disponible.
+
+| Metrica (51 preguntas comunes) | Merge previo (satellitedown v2) | Qwen oficial FP8 | JP publicado |
+|---|---:|---:|---:|
+| Respuestas completas | 51 / 52 | 52 / 52 | 52 / 52 |
+| Tasa de mezcla de caracteres | 5,07% (1.467 / 28.943) | 2,21% (509 / 23.063) | 3,09% (791 / 25.628) |
+| Respuestas con mezcla | 68,63% (35 / 51) | 62,75% (32 / 51) | 41,18% (21 / 51) |
+| Caracteres latinos | 1.450 en 33 respuestas | 493 en 28 respuestas | 772 en 21 respuestas |
+| Kanji fuera de JIS | 17 en 9 respuestas | 16 en 7 respuestas | 19 en 1 respuesta |
+
+Comparacion adicional frente a la version japonesa FP8 de sakamakismile (licencia no comercial), sobre las 52 preguntas:
+
+| Ejecucion | Completas | Tasa de mezcla | Respuestas con mezcla | Kanji fuera de JIS |
+|---|---:|---:|---:|---:|
+| JP publicado (Blackwell) | 52 / 52 | 3,05% (799 / 26.207) | 42,31% (22 / 52) | 19 en 1 respuesta |
+| JP fix FP8 (Blackwell) | 52 / 52 | 0,29% (45 / 15.732) | 11,54% (6 / 52) | 0 |
+| JP fix FP8 (CMP 170HX) | 52 / 52 | 0,50% (85 / 16.898) | 11,54% (6 / 52) | 0 |
+
+El autor advierte que la metrica cuenta caracteres latinos naturales (`JR`, `cm`) y no detecta chino escrito solo con kanji compartidos; no mide calidad de traduccion ni naturalidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 46,1 GB en safetensors NVFP4; se requiere una GPU con al menos ~48 GB para cargar los pesos completos sin offload.
-- GPU recomendadas: RTX PRO 6000 Blackwell (entorno de referencia del autor), NVIDIA B200/B100 por soporte nativo de NVFP4.
-- GPUs consumer: no cabe en RTX 4090 (24 GB) ni en RTX 5090 (32 GB) sin cuantización adicional u offload a CPU.
-- Despliegue: SGLang con `--model-path ./qwen4-jp --trust-remote-code`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Decodificación especulativa: requiere descargar por separado el drafter DFlash2 de Integral Inference.
+- VRAM estimada: el repo ocupa 46,1 GB en safetensors; en NVFP4 la inferencia requiere del orden de 40-50 GB de VRAM contando pesos y overhead de contexto/KV cache (estimacion, no publicada por el autor).
+- GPU recomendadas: RTX PRO 6000 Blackwell (entorno de referencia del autor); cualquier GPU Blackwell con soporte NVFP4 y suficiente memoria.
+- No cabe en GPUs de consumo convencionales de 24 GB (RTX 4090); requiere clase profesional o数据中心 con 48 GB o mas.
+- Despliegue: SGLang con `--model-path ./qwen4-jp --trust-remote-code`. No se documenta soporte para llama.cpp, Ollama, vLLM o TGI en la informacion disponible.
+- Decodificacion especulativa: descargar el drafter DFlash2 de Integral Inference por separado (Apache 2.0).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Mezcla de escritura JA | Licencia |
 |---|---|---|---|---|---|
-| rariruluis/Qwen4-35B-A3B-NVFP4-Abliterated-JP | ~39,86 B (3 B activos) | no disponible | NVFP4 | Apache 2.0 | Fusion con LoRA JP, abliterated |
-| Qwen/Qwen4-35B-A3B | ~39,86 B (3 B activos) | no disponible | BF16/FP8 | Apache 2.0 | Modelo oficial base |
-| Integral-Inference/Qwen4-35B-A3B-NVFP4 | ~39,86 B (3 B activos) | no disponible | NVFP4 | Apache 2.0 | Cuantizacion NVFP4 sin abliteration |
-| satellitedown/Qwen4-35B-A3B-NVFP4-Abliterated | ~39,86 B (3 B activos) | no disponible | NVFP4 | Apache 2.0 | Abliterated v2, sin correccion JP |
+| Este checkpoint (JP) | ~39,9 B totales, ~3 B activos | no disponible | NVFP4 | 3,05% (22/52 respuestas) | Apache 2.0 |
+| Qwen4-35B-A3B-FP8 (oficial) | ~35 B, ~3 B activos | no disponible | FP8 | 2,26% (33/52 respuestas) | Apache 2.0 |
+| Qwen4-35B-A3B-Uncensored-ja-fixed-FP8 (sakamakismile) | ~35 B, ~3 B activos | no disponible | FP8 | 0,29% (6/52 respuestas) | No comercial |
+| satellitedown Qwen4-35B-A3B-NVFP4-Abliterated v2 | ~39,9 B totales | no disponible | NVFP4 | 5,07% (35/51 respuestas) | Apache 2.0 |
+
+En tasa de caracteres mezclados el FP8 oficial es mejor; en numero de respuestas afectadas el mejor es el fix FP8 no comercial. Este checkpoint queda en posicion intermedia, con la ventaja de ser Apache 2.0 y NVFP4.
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado en japonés; la corrección es un ajuste de la capa de salida y no garantiza la ausencia de otros sistemas de escritura.
-- El proceso de "abliteration" elimina mecanismos de rechazo, lo que puede aumentar la probabilidad de generar contenido dañino o inapropiado sin filtros.
-- Riesgo de alucinación inherente al modelo base, no mitigado por la fusión.
-- Ventana de contexto no documentada; no se puede planificar su uso en tareas de contexto largo sin verificación previa.
-- Requiere SGLang y hardware Blackwell para aprovechar NVFP4; el soporte en otros stacks no está confirmado.
-- Cero descargas y cero likes en el momento de la consulta: sin validación comunitaria.
-- La licencia Apache 2.0 se hereda de los pesos y adaptadores originales; conviene revisar los NOTICE de cada componente upstream.
-- El autor advierte explícitamente que no se garantiza la pureza del japonés en todos los casos.
+- No es un modelo reentrenado en japones: el merge solo corrige la capa de salida y no garantiza ausencia de mezcla de escrituras.
+- En la evaluacion del autor, una respuesta (pregunta 32) paso parcialmente a chino, concentrando 19 kanji fuera de JIS en un solo caso.
+- La variante abliterated elimina mecanismos de rechazo del modelo original; puede generar contenido que el modelo base filtraria. Riesgo relevante en produccion.
+- La metrica de evaluacion no mide calidad, naturalidad ni correccion de traduccion; solo cuenta caracteres fuera de lugar.
+- El modelo base tiene sesgos propios de Qwen4 no documentados en esta ficha; no disponibles.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y los adaptadores deben respetar sus propias condiciones; el autor lo declara compatible.
+- Requiere hardware Blackwell y SGLang; no hay evidencia de funcionamiento en otros motores.
+- Volumen de adopcion muy bajo (130 descargas, 1 like): poca validacion externa.
+- No hay datos publicados de rendimiento estandar (MMLU, HumanEval, GSM8K) para este checkpoint.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rariruluis/Qwen4-35B-A3B-NVFP4-Abliterated-JP
-- Modelo base oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Version FP8 oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- Cuantizacion NVFP4: https://huggingface.co/Integral-Inference/Qwen4-35B-A3B-NVFP4
+- Modelo base abliterated: https://huggingface.co/satellitedown/Qwen4-35B-A3B-NVFP4-Abliterated
+- LoRA de correccion multilingue: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
+- Cuantizacion NVFP4 original: https://huggingface.co/Integral-Inference/Qwen4-35B-A3B-NVFP4
 - Drafter DFlash2: https://huggingface.co/Integral-Inference/Qwen4-35B-A3B-NVFP4/tree/763c554c71cddfb177471a2437292ce180ea009a/dflash2
-- Variante abliterated v2: https://huggingface.co/satellitedown/Qwen4-35B-A3B-NVFP4-Abliterated/tree/8e30b0d5e81c7b9db0998ec020f922279ed16553
-- LoRA de correccion multilingue: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA/tree/2e357d56a904ee2d6783a4b8cd46f570ec66b23a
-- Perfil del autor: https://huggingface.co/rariruluis
+- Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Version FP8 oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Version japonesa FP8 de referencia: https://huggingface.co/sakamakismile/Qwen4-35B-A3B-Uncensored-ja-fixed-FP8
+- Reproduccion de la evaluacion: https://huggingface.co/rariruluis/Qwen4-35B-A3B-NVFP4-Abliterated-JP/tree/main/benchmarks/ja-script-mixing-2026-12-10

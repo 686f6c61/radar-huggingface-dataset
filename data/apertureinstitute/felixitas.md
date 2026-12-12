@@ -2,90 +2,105 @@
 
 ## Resumen
 
-Felixitas es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por ApertureInstitute, publicado en Hugging Face bajo licencia Apache 2.0 y con acceso restringido (gated). Con 18.543.997.568 parámetros totales según los pesos en safetensors, está orientado a tareas de generación de texto, programación y uso como agente, e incluye variantes cuantizadas en GGUF compatibles con llama.cpp. El modelo se distribuye también en formato compatible con endpoints y emplea cuantización con imatrix.
+Felixitas es un modelo de lenguaje especializado en programación desarrollado por Aperture Institute (autor: Felix Remigiyovich Leilion-Golovin) y publicado bajo licencia Apache-2.0. Se distribuye principalmente en formato GGUF para su ejecución local con llama.cpp, junto con un arnés (harness) propio que actúa como pasarela local entre el cliente y el motor de inferencia. El modelo declara 18.543.997.568 parámetros totales según los pesos en safetensors, aunque la model card no especifica el número de parámetros activos pese a describirse como un MoE disperso.
 
-La propuesta del modelo combina la etiqueta "uncensored" con capacidades de coding y agent, lo que lo sitúa en la categoría de modelos afinados para instrucciones sin los filtros de rechazo habituales de los asistentes comerciales. El repositorio ocupa 88,7 GB, un tamaño coherente con pesos en precisión alta más las variantes GGUF incluidas. El idioma declarado es únicamente inglés.
+La propuesta del modelo es ofrecer capacidades de programación de nivel "frontier" ejecutables en hardware propio, con un enfoque explícito en tareas de agente sobre repositorios: generación, búsqueda, verificación y reparación de código a lo largo de sesiones multi-turno. Su arnés implementa contexto virtual de hasta 1M de tokens, memoria persistente en ficheros markdown, mapa de repositorio, planes persistentes y detección de bucles. El autor declara un 86% en problemas de concurso con tests ocultos (LiveCodeBench 2026) frente al 76% de Kimi-K3.1-Pro, si bien estos datos provienen únicamente de la model card y no se han verificado de forma independiente.
 
-La información pública disponible es escasa: no se detallan la longitud de contexto, la composición del dataset de entrenamiento ni resultados de benchmarks. Esta ficha recoge lo que puede verificarse a partir de los metadatos del repositorio e indica explícitamente los datos no disponibles.
+El modelo está etiquetado como "uncensored" y "abliterated", lo que implica que responde a solicitudes que otros modelos rechazan. El conocimiento general queda explícitamente fuera de alcance: es un modelo de código, no un asistente generalista. Solo declara soporte de inglés. La relevancia actual reside en la combinación de pesos abiertos, licencia permisiva y un arnés orientado a agentes que se integra con herramientas existentes (Claude Code, opencode, OpenClaw, Hermes) mediante una API compatible con OpenAI y Anthropic.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), transformer; detalles de capas y atención no disponibles |
-| Parametros totales | 18.543.997.568 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (incluye variantes con imatrix); niveles concretos no disponibles |
+| Arquitectura | MoE disperso con atención híbrida Gated-DeltaNet (según model card); transformer con componentes de atención lineal |
+| Parámetros totales | 18.543.997.568 |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible para el modelo; el arnés expone una ventana virtual de 1M de tokens |
+| Tipos de cuantización | GGUF (el repo incluye un fichero GGUF de 8,3 GB); niveles concretos de cuantización no disponibles |
 | Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors, GGUF |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors y GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se presenta como MoE, tal y como indican las etiquetas del repositorio, con 18.543.997.568 parámetros totales confirmados por los safetensors. No se ha publicado información sobre el número de expertos, la proporción de parámetros activos por token, la dimensión oculta, el número de capas ni el mecanismo de atención empleado. Tampoco se detalla si incorpora innovaciones como decodificación especulativa o atención lineal.
+La model card describe Felixitas como un modelo MoE disperso basado en un modelo abierto, con atención híbrida Gated-DeltaNet, sometido a poda (pruning) y a un proceso de "abliteration" para eliminar los rechazos. El autor afirma que el arnés y el entrenamiento son propios, pero no detalla la composición del dataset, el número de tokens de entrenamiento ni si se aplicaron fases de RLHF, DPO u otras técnicas de alineación. Tampoco se especifican los parámetros activos por token ni la configuración de expertos, datos relevantes para estimar coste de inferencia y latencia.
 
-Respecto al entrenamiento, no hay datos públicos sobre el volumen de tokens, la composición del dataset, el uso de RLHF o DPO, ni la estrategia de alineación. La etiqueta "uncensored" sugiere un ajuste orientado a reducir rechazos, pero no se especifica la metodología. La presencia de cuantizaciones con imatrix indica que se ha generado una matriz de importancia para optimizar la cuantización GGUF, un proceso habitual en la comunidad llama.cpp para preservar calidad en bits bajos.
+La innovación destacable no está en el modelo en sí, sino en el arnés que lo acompaña: contexto virtual con archivado y recuperación bajo demanda, memoria como ficheros markdown anclados a hashes de fichero (de modo que una nota obsoleta deja de recuperarse), mapa de repositorio con aristas de importación y de tests, planes persistentes que solo marcan un paso como completado ante una comprobación superada, detección de bucles (repeticiones exactas, estancamiento con parámetros variables y agotamiento) y consulta de conocimiento real de librerías instaladas (firmas, `--help`, páginas man). El razonamiento se emite en streaming mediante etiquetas think.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con formato de chat multi-turno.
-- Programación y asistencia de código, según la etiqueta "coding".
-- Uso como agente y razonamiento multi-paso, según la etiqueta "agent".
-- Compatibilidad con tool calling y function calling: la etiqueta "endpoints_compatible" sugiere integración con APIs de inferencia tipo endpoints, aunque no se detalla el esquema exacto.
-- Ejecución local mediante llama.cpp y formatos GGUF.
-- Modo sin censura ("uncensored"): menor probabilidad de rechazos en peticiones sensibles, sin garantías documentadas.
-- Capacidades multilingües: limitadas al inglés según los metadatos.
-- No se ha documentado soporte de visión, audio ni modo de razonamiento explícito con etiquetas think.
+- Generación, lectura, depuración y verificación de código, con foco declarado en tareas de repositorio.
+- Razonamiento multi-paso orientado a agentes: generación, búsqueda, verificación y reparación antes de responder.
+- Integración con herramientas de agente mediante API compatible con OpenAI (`/v1`, modelo "felixitas") y con Anthropic, expuesta localmente en `http://127.0.0.1:8090/v1`.
+- Contexto virtual de 1M de tokens gestionado por el arnés, con archivado completo y recuperación de pasos antiguos.
+- Memoria persistente entre sesiones y aprendizaje de lecciones tras ejecuciones verificadas.
+- Detección de bucles y planificación persistente con criterios de verificación.
+- Consulta de firmas reales de librerías instaladas y detección de imports inexistentes con sugerencia del nombre real más cercano.
+- Modo agente con sandbox para tareas tipo SWE sin Docker.
+- Capacidades multilingües: solo inglés declarado.
+- No declara visión, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Asistencia de programación en local: el modelo puede ejecutarse con llama.cpp y variantes GGUF en estaciones de trabajo, generando y explicando código sin depender de APIs externas, lo que encaja con la etiqueta "coding".
-- Agentes autónomos de automatización: su etiqueta "agent" y la compatibilidad con endpoints permiten integrarlo en bucles de razonamiento multi-paso para tareas como consulta de APIs, extracción de datos o ejecución de flujos con tool calling.
-- Procesamiento por lotes de texto en inglés: generación de resúmenes, reescritura o clasificación de documentos en pipelines offline, aprovechando la licencia Apache 2.0 para uso comercial.
-- Prototipado de asistentes conversacionales sin filtros: útil en investigación sobre seguridad, evaluación de sesgos o estudio de comportamiento de modelos "uncensored" en entornos controlados.
-- Despliegue en infraestructura propia: al distribuirse en safetensors y GGUF, puede servirse con vLLM, TGI o llama.cpp según el hardware, evitando la dependencia de proveedores cloud.
-- Fine-tuning posterior: la licencia permisiva y el formato safetensors facilitan el ajuste fino sobre dominios específicos (legal, técnico, atención al cliente) sin restricciones de uso comercial.
-- Evaluación comparativa de MoE: como modelo de 18,5 mil millones de parámetros totales, sirve como referencia en estudios sobre eficiencia de arquitecturas MoE frente a modelos densos.
+- Agente de programación sobre repositorios: el arnés mantiene mapa de módulos, aristas de importación y tests en riesgo, permitiendo que el modelo navegue un codebase grande durante muchas vueltas sin perder el hilo gracias al contexto virtual de 1M de tokens.
+- Reparación de tests en CI: el plan persistente solo marca un paso como completado cuando una herramienta muestra una comprobación superada, lo que encaja con flujos de corrección iterativa hasta que la suite pasa.
+- Migraciones y refactors de larga duración: el archivado completo y la recuperación bajo demanda de pasos antiguos permiten abordar cambios que exceden la ventana nativa del modelo.
+- Integración en editores y CLIs existentes: mediante `felixitas setup` se conecta a Claude Code, opencode, OpenClaw o Hermes, de modo que equipos ya equipados con esas herramientas pueden apuntar a un endpoint local sin cambiar de interfaz.
+- Entornos con requisitos de privacidad: todo el procesamiento ocurre en la máquina (el arnés es una pasarela local y los prompts no salen del equipo), lo que sirve para código propietario o regulado.
+- Automatización de tareas tipo SWE-bench en local: el directorio `sandbox/` permite ejecutar tareas de agente estilo SWE sin Docker, útil para evaluación interna y desarrollo de flujos propios.
+- Asistencia a desarrolladores en terminal: `felixitas chat` ofrece una conversación contra el modelo local para consultas de código puntuales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los únicos datos disponibles provienen de la model card del autor y no se han verificado de forma independiente.
+
+| Modelo | Puntuación | Benchmark | Coste |
+|---|---|---|---|
+| Felixitas | 86% | LiveCodeBench 2026 (problemas de concurso con tests ocultos) / Terminal-Bench 2.1 | 0 USD (pesos propios) |
+| Kimi-K3.1-Pro | 76% | LiveCodeBench 2026 (mismo prompt y muestreo) | no disponible |
+| Claude Fable 5 | 84,6% | Terminal-Bench 2.1 (Vals) | API |
+| GLM 5.3 Flash | 84,3% | Terminal-Bench 2.1 | API |
+| Kimi K3 | 80,9% | Terminal-Bench 2.1 (Vals) | API |
+| MiniMax M3.1 Flash | 71% | Terminal-Bench 2.1 | API |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 37 GB solo para pesos (18,5 mil millones de parámetros × 2 bytes), más overhead de activaciones y caché KV; se recomienda 48 GB o más.
-- Cuantización GGUF de 8 bits: en torno a 18-20 GB de VRAM; encaja en GPUs de 24 GB como RTX 3090 o RTX 4090.
-- Cuantización GGUF de 4 bits: aproximadamente 9-11 GB; viable en RTX 4070 Ti, RTX 4080 o GPUs de 12-16 GB, con posible offload parcial a CPU.
-- GPUs recomendadas para producción: A100 40/80 GB, H100, L40S o múltiples RTX 4090 para tensor parallelism.
-- Cabe en GPU de consumo: sí, en cuantizaciones de 4-8 bits, especialmente con llama.cpp y offload de capas a CPU si la VRAM es limitada.
-- Opciones de despliegue: llama.cpp y Ollama para GGUF; vLLM o TGI para safetensors en servidores; endpoints compatibles según la etiqueta del repositorio.
-- Latencia y throughput: no disponibles; dependerán del número de parámetros activos, que no se ha publicado, y del hardware.
+- VRAM estimada: no disponible de forma oficial. El fichero GGUF indicado ocupa 8,3 GB, lo que sugiere que esa cuantización concreta podría ejecutarse en GPUs de consumo con al menos ~10-12 GB de VRAM libre, aunque el nivel de cuantización no se especifica y la estimación no está confirmada por el autor.
+- Pesos completos en safetensors: 18.543.997.568 parámetros; en bf16/fp16 requerirían del orden de 37 GB solo para pesos, más caché KV y overhead, por lo que no caben en GPUs de consumo.
+- GPU recomendadas: no disponibles. Por tamaño de pesos completos, encajarían en A100 80 GB, H100 80 GB o configuraciones multi-GPU; para el GGUF de 8,3 GB, GPUs de consumo con suficiente VRAM.
+- Despliegue: llama.cpp (soporte declarado y formato GGUF), con endpoint compatible con OpenAI y Anthropic a través del arnés propio. No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| ApertureInstitute/felixitas | 18,54 B (MoE) | no disponible | Apache 2.0 | Acceso gated, solo inglés, uncensored |
-| Mixtral 8x7B (Mistral AI) | 46,7 B (MoE, 12,9 B activos) | 32k | Apache 2.0 | Referencia MoE abierta, multilingüe |
-| Qwen2.5-14B (Alibaba) | 14,7 B (denso) | 128k | Apache 2.0 | Multilingüe, amplio contexto |
-| DeepSeek-Coder-V2-Lite | 15,7 B (MoE, 2,4 B activos) | 128k | DeepSeek License | Especializado en código |
+| Modelo | Parámetros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Felixitas | 18,5B totales (activos no disponibles) | no disponible (1M virtual vía arnés) | 86% LiveCodeBench 2026 (autor) | Apache-2.0 | Pesos abiertos (safetensors, GGUF) |
+| Kimi-K3.1-Pro | no disponible | no disponible | 76% LiveCodeBench 2026 (autor) | no disponible | API |
+| Claude Fable 5 | no disponible | no disponible | 84,6% Terminal-Bench 2.1 (Vals) | propietaria | API |
+| GLM 5.3 Flash | no disponible | no disponible | 84,3% Terminal-Bench 2.1 | no disponible | API |
 
-La comparación es orientativa: no hay datos de rendimiento de felixitas que permitan contrastar calidad. Frente a Mixtral 8x7B, felixitas tiene menos parámetros totales pero se desconoce cuántos activa; frente a Qwen2.5-14B, la ventaja potencial de MoE es el coste de inferencia, aunque el contexto declarado no está documentado. La licencia Apache 2.0 es más permisiva que la de DeepSeek-Coder-V2.
+La comparación es limitada: los rivales citados son modelos propietarios servidos por API, sin parámetros ni contexto publicados en la información disponible. La ventaja diferencial de Felixitas es la ejecución local con licencia Apache-2.0; la desventaja, la ausencia de verificación independiente de sus cifras y de datos de arquitectura completos.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Idiomas: solo se declara inglés; el rendimiento en castellano u otros idiomas no está garantizado ni documentado.
-- Contexto desconocido: sin longitud de contexto publicada, no es posible planificar cargas de documentos largos con garantías.
-- Etiqueta "uncensored": implica menor filtrado de contenido sensible; requiere moderación propia en producción y revisión legal según el caso de uso.
-- Riesgo de alucinación: sin benchmarks ni model card detallada, no hay evidencia sobre fiabilidad factual; deben aplicarse verificaciones en flujos críticos.
-- Sesgos: no se ha documentado el dataset ni el proceso de alineación, por lo que no puede evaluarse el sesgo de forma rigurosa.
-- Madurez del proyecto: 14 descargas y 1 like en el momento de la consulta; ecosistema y soporte comunitario muy limitados.
-- Compatibilidad de tool calling: la etiqueta "endpoints_compatible" no especifica el esquema exacto; conviene validar el formato de llamadas antes de integrarlo en agentes.
-- Sin garantías del autor: al ser un modelo reciente y poco documentado, el soporte ante fallos o comportamientos inesperados es limitado.
+- Conocimiento general ausente por diseño: no es apto como asistente generalista ni para preguntas fuera de programación.
+- Solo inglés declarado; el rendimiento en otros idiomas no está documentado.
+- Modelo "uncensored" y "abliterated": responde a solicitudes que otros modelos rechazan; la responsabilidad del uso recae en el usuario.
+- Riesgo de alucinación: el autor mitiga parcialmente con verificación de firmas e imports reales, pero no hay datos independientes sobre tasas de error.
+- Benchmarks autodeclarados y sin replicación externa; las cifras de LiveCodeBench y Terminal-Bench deben tomarse con cautela.
+- Parámetros activos, contexto nativo y niveles de cuantización no documentados, lo que dificulta planificar el despliegue.
+- El rendimiento del 86% depende del arnés (generación, búsqueda, verificación y reparación); no está claro cuánto rinde el modelo desnudo sin él.
+- Licencia Apache-2.0 permite uso comercial, pero conviene revisar el fichero `LICENSE` del repositorio y las obligaciones de atribución.
+- El repositorio ocupa 88,7 GB, con lo que la descarga y el almacenamiento requieren planificación.
+- Fecha de creación indicada como 2026-11-29, posterior a la fecha habitual de referencia; verificar la vigencia de los datos antes de producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ApertureInstitute/felixitas
-- No se han encontrado en la información proporcionada papers, blogs, repositorios adicionales ni demos asociados al modelo.
+- Modelo en Hugging Face: https://huggingface.co/ApertureInstitute/felixitas
+- Script de instalación: https://huggingface.co/ApertureInstitute/felixitas/resolve/main/install.sh
+- Documentación del arnés: `docs/harness.md` (dentro del repositorio)
+- Configuración de Hermes Agent: `hermes/config.yaml` (dentro del repositorio)
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada.

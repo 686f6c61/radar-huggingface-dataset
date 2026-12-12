@@ -2,85 +2,95 @@
 
 ## Resumen
 
-`onemira/pyannote-segmentation-3.0-onnx` es un espejo byte a byte del modelo de segmentación de hablantes `pyannote/segmentation-3.0`, publicado por el usuario `onemira` en formato ONNX. No se trata de un modelo entrenado por el autor del repositorio: es una redistribución del archivo ONNX originalmente publicado en el ecosistema sherpa-onnx (`sherpa-onnx-pyannote-segmentation-3-0.tar.bz2`), con un tamaño de 6.958.444 bytes y SHA-256 `24615ee884c897d9d2ba09bb4d30da6bb1b15e685065962db5b02e76e4996488`. Su utilidad principal es permitir el acceso al artefacto sin pasar por el gate de información de contacto que exige la ficha original de pyannote en Hugging Face.
+pyannote-segmentation-3.0-onnx es un espejo sin modificaciones del modelo de segmentación de hablantes pyannote/segmentation-3.0, empaquetado en formato ONNX para su ejecución local con ONNX Runtime. Lo publica el usuario onemira como artefacto de infraestructura para su ecosistema de productos de grabación de voz con procesamiento en dispositivo (OneMira Desktop, OneMira for iOS y el grabador C1). No se trata de un modelo de lenguaje generativo, sino de un modelo acústico de segmentación neuronal que detecta turnos de habla y cambios de hablante en audio.
 
-El modelo es un componente de diarización de hablantes: dado un audio, produce probabilidades de actividad de voz por hablante en tramas temporales, que después se agrupan con un modelo de clustering (por ejemplo, embeddings de hablante y agglomerative clustering) para obtener segmentos etiquetados por hablante. Es, por tanto, una pieza intermedia de un pipeline de diarización, no un modelo de transcripción ni de reconocimiento de voz.
+El modelo original lo desarrolló el equipo de pyannote (CNRS) y esta versión ONNX proviene del archivo público de releases de sherpa-onnx, no del checkpoint PyTorch original alojado en Hugging Face (que exige aceptar una puerta de contacto). El artefacto pesa 6.958.444 bytes (aproximadamente 6,6 MiB) y mantiene el nombre de fichero original del archivo de distribución.
 
-La relevancia de este espejo es práctica: el pipeline de diarización de pyannote requiere aceptar condiciones y facilitar datos de contacto en la ficha oficial, lo que complica la automatización de descargas en CI/CD o en despliegues reproducibles. Este repositorio ofrece el mismo artefacto ONNX con licencia MIT (Copyright 2022 CNRS) y scripts de exportación/ejemplo bajo Apache-2.0, sin gate. La contrapartida es que no incluye el checkpoint PyTorch original ni documentación técnica propia.
+Su relevancia es práctica: permite incorporar diarización y segmentación de hablantes en pipelines locales sin dependencia de la nube ni de frameworks de PyTorch, con una licencia MIT que facilita la integración comercial. El repositorio no incluye pesos en formato safetensors ni GGUF, y no se publican parámetros, contexto ni idiomas en la información disponible.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de segmentación de hablantes de pyannote, exportado a ONNX) |
+| Arquitectura | red neuronal de segmentación de hablantes (pyannote segmentation 3.0), exportada a ONNX; detalles internos no disponibles |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio definida por el pipeline, no documentada en esta ficha) |
-| Tipos de cuantizacion | no disponible (se distribuye un único artefacto ONNX) |
-| Idiomas soportados | no disponible (la tarea es acústica, independiente del idioma en gran medida) |
-| Licencia | MIT (pesos, Copyright 2022 CNRS); scripts sherpa-onnx bajo Apache-2.0 |
-| Formato de pesos | ONNX (archivo `pyannote-segmentation-3.0.onnx` dentro del archivo tar.bz2) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio, no de texto) |
+| Tipos de cuantizacion | no disponible; se distribuye un único artefacto ONNX de 6.958.444 bytes |
+| Idiomas soportados | no disponible en la model card; el ecosistema OneMira declara separación de hablantes en 99 idiomas, pero no se especifica por modelo |
+| Licencia | MIT (pesos, Copyright 2022 CNRS); scripts de exportación/ejemplo de sherpa-onnx bajo Apache-2.0 |
+| Formato de pesos | ONNX (archivo `sherpa-onnx-pyannote-segmentation-3-0.tar.bz2`); sin safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna, el número de parámetros, el volumen de datos de entrenamiento ni el procedimiento de ajuste (RLHF, DPO u otros) en la información proporcionada. Lo único verificable es que se trata de la exportación ONNX del modelo `pyannote/segmentation-3.0`, cuyo artefacto original proviene del release de sherpa-onnx para modelos de segmentación de hablantes. El repositorio no documenta innovaciones técnicas propias; su aportación es la redistribución sin gate del binario.
+La información disponible no detalla la arquitectura interna del modelo original más allá de su función: segmentación neuronal de hablantes (neural speaker segmentation). Se trata de un modelo acústico que procesa audio y produce etiquetas de actividad de hablante por tramas, utilizado como etapa previa a la agrupación (clustering) en pipelines de diarización. Esta versión es una exportación a ONNX generada por el proyecto sherpa-onnx, pensada para inferencia con ONNX Runtime.
 
-El artefacto incluye, según la model card, la licencia MIT completa del upstream (Copyright 2022 CNRS) y scripts de exportación/ejemplo de sherpa-onnx bajo Apache-2.0, cuyos avisos deben conservarse. No contiene el checkpoint PyTorch original.
+No se dispone de datos sobre el número de tokens o horas de audio de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de ajuste fino o RLHF (no aplicables a un modelo de segmentación). Tampoco se documentan innovaciones técnicas específicas en la model card del espejo. El espejo es byte a byte idéntico al archivo original, verificado con SHA-256 `24615ee884c897d9d2ba09bb4d30da6bb1b15e685065962db5b02e76e4996488`.
 
 ## Capacidades
 
-- Segmentación de hablantes: genera probabilidades de actividad de voz por hablante a lo largo del tiempo, insumo para un pipeline de diarización.
-- Integración con sherpa-onnx: el artefacto está pensado para ejecutarse con el runtime sherpa-onnx, que permite inferencia ONNX en CPU y GPU.
-- Ejecución local: al ser ONNX, puede desplegarse sin dependencias de PyTorch en entornos ligeros.
-- Independencia de idioma: la tarea es acústica; no se documentan limitaciones idiomáticas específicas.
-- No se documentan capacidades de generación de texto, código, matemáticas, visión, tool calling, agentes ni modo thinking.
+- Segmentación de hablantes en audio: detección de turnos de habla y cambios de hablante por tramas.
+- Diarización offline: sirve como etapa de segmentación en pipelines de separación multi-hablante para reuniones y entrevistas grabadas.
+- Ejecución local en dispositivo mediante ONNX Runtime, sin subida obligatoria a la nube.
+- Integración con el ecosistema sherpa-onnx para pipelines de reconocimiento y segmentación de voz.
+- No es un modelo generativo: no produce texto, no razona, no genera código ni matemáticas.
+- No dispone de tool calling, function calling ni capacidades de agente.
+- No se documentan capacidades multilingües específicas del modelo ni modos especiales (thinking, visión, audio generativo).
 
 ## Casos de uso
 
-- Diarización en pipelines de transcripción: usar el modelo como etapa de segmentación previa al clustering de embeddings de hablante para etiquetar quién habla en cada tramo de una reunión.
-- Despliegue reproducible en CI/CD: al no requerir aceptar el gate de la ficha oficial, permite descargar el artefacto de forma automatizada en builds y entornos de integración continua.
-- Sistemas de transcripción locales: integrar el ONNX con sherpa-onnx para construir pipelines de diarización sin dependencia de PyTorch ni de servicios en la nube.
-- Investigación en diarización: servir como componente base reproducible para experimentos de segmentación y clustering de hablantes.
-- Aplicaciones de actas de reuniones: alimentar un sistema que separa intervinientes antes de generar resúmenes o acciones por hablante.
-- Verificación de procedencia: usar el SHA-256 y el tamaño documentados para auditar que el artefacto coincide con el release público de sherpa-onnx.
+- Diarización de reuniones grabadas: el modelo segmenta los turnos de habla y permite separar intervinientes en actas automáticas, ejecutándose localmente con ONNX Runtime tras la descarga inicial.
+- Entrevistas y notas de voz en escritorio: integrado en OneMira Desktop (macOS 12+ / Windows 10/11), identifica hablantes sin subir el audio a la nube, lo que reduce el coste por minuto a cero.
+- Grabación en dispositivo dedicado: el grabador OneMira C1 usa este modelo para separar hablantes de forma offline en grabaciones de hasta 45 horas de batería y con almacenamiento local de 32/64 GB.
+- Transcripción con etiquetas de hablante: combinado con un motor ASR de sherpa-onnx, permite generar transcripciones con marcas de quién habla en cada momento.
+- Cumplimiento de privacidad: en entornos sanitarios o legales, el procesamiento local evita la transferencia de audio a servicios externos, requisito habitual en datos sensibles.
+- Investigación en diarización: sirve como componente de segmentación reproducible en experimentos con ONNX Runtime, al ser un artefacto pequeño (6,6 MiB) y de licencia MIT.
+- Prototipado en pipelines embebidos: su tamaño reducido y formato ONNX facilitan el despliegue en dispositivos con recursos limitados y sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de DER (diarization error rate), precisión de segmentación ni latencia, y no se aportan comparaciones numéricas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el artefacto ONNX pesa aproximadamente 6,96 MB, por lo que el consumo de memoria será modesto, pero no se documentan cifras.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; por el tamaño del artefacto es plausible que quepa en GPUs de consumo, pero no hay datos que lo confirmen.
-- Opciones de despliegue: runtime sherpa-onnx (CPU/GPU), ejecución ONNX genérica; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible; por el tamaño del artefacto (6,6 MiB) es previsible que la inferencia quepa en memoria muy reducida, pero no se confirma en la documentación.
+- GPU recomendadas: no disponibles; el modelo está pensado para ejecución con ONNX Runtime, lo que permite CPU y aceleración opcional.
+- GPU de consumo: no se documenta compatibilidad específica con RTX 4090 u otras; el diseño apunta a ejecución en dispositivo (escritorio y móvil) sin GPU dedicada.
+- Opciones de despliegue: ONNX Runtime; integración con el ecosistema sherpa-onnx. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de audio de segmentación).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Formato | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| onemira/pyannote-segmentation-3.0-onnx | no disponible | no disponible | no disponible | MIT (pesos) + Apache-2.0 (scripts) | Público, sin gate |
-| pyannote/segmentation-3.0 | no disponible | no disponible | no disponible | MIT (pesos) | Público con gate de contacto |
-| sherpa-onnx-pyannote-segmentation-3-0 (release) | no disponible | no disponible | no disponible | MIT (pesos) | Público en GitHub Releases |
+| pyannote-segmentation-3.0-onnx (este) | Segmentación de hablantes | ONNX | MIT (pesos) / Apache-2.0 (scripts) | Espejo público en HF | Artefacto de 6,6 MiB, sin puerta de acceso |
+| pyannote/segmentation-3.0 (original) | Segmentación de hablantes | PyTorch | MIT (pesos) | HF con puerta de contacto | Requiere aceptar condiciones de acceso |
+| sherpa-onnx-pyannote-segmentation-3-0 | Segmentación de hablantes | ONNX | MIT / Apache-2.0 | Release público en GitHub | Origen del artefacto espejado |
 
-No se dispone de datos de rendimiento comparables en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un espejo, no un modelo propio: no hay garantía de mantenimiento ni de soporte por parte de `onemira`.
-- No contiene el checkpoint PyTorch original; solo el artefacto ONNX del release de sherpa-onnx.
-- La licencia MIT cubre los pesos (Copyright 2022 CNRS), pero los scripts sherpa-onnx son Apache-2.0 y exigen conservar sus avisos (`LICENSE.sherpa-onnx`).
-- No se documentan sesgos, tasas de alucinación ni limitaciones idiomáticas específicas.
-- No se documentan métricas de error de diarización (DER) ni condiciones acústicas de evaluación.
-- El repositorio tiene 0 descargas y 0 likes, lo que limita la validación comunitaria del artefacto.
-- Para uso comercial, verificar la procedencia y conservar las licencias MIT y Apache-2.0 incluidas.
+- No es un modelo de lenguaje: no genera texto, no responde preguntas ni ejecuta instrucciones; su uso está limitado a segmentación de audio.
+- El espejo no incluye el checkpoint PyTorch original ni la puerta de acceso de pyannote; quien necesite el modelo en PyTorch debe acudir a la fuente original.
+- La licencia de los pesos es MIT, pero los scripts de exportación y ejemplo de sherpa-onnx son Apache-2.0; deben conservarse `LICENSE.sherpa-onnx` y sus avisos.
+- No se documentan sesgos, tasas de error ni comportamiento en condiciones acústicas adversas (ruido, solapamiento de hablantes, acentos).
+- No se especifican idiomas soportados por el modelo; la cifra de 99 idiomas del ecosistema OneMira corresponde al producto, no al modelo.
+- El repositorio no incluye pipeline declarado en Hugging Face ni documentación de uso más allá de la model card.
+- Al ser un espejo sin modificaciones, no hay garantía de mantenimiento ni de actualizaciones por parte del autor del espejo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/onemira/pyannote-segmentation-3.0-onnx
-- Modelo upstream: https://huggingface.co/pyannote/segmentation-3.0
-- Release sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/sherpa-onnx-pyannote-segmentation-3-0.tar.bz2
-- Dataset citado en la model card: https://huggingface.co/datasets/onemira/ai-voice-recorder-without-subscription-2026
-- Servidor MCP citado: https://github.com/onemira-space/onemira-mcp
-- Producto citado: https://onemira.com/products/c1
+- Repositorio del espejo: https://huggingface.co/onemira/pyannote-segmentation-3.0-onnx
+- Modelo original: https://huggingface.co/pyannote/segmentation-3.0
+- Archivo de distribución sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/sherpa-onnx-pyannote-segmentation-3-0.tar.bz2
+- Producto OneMira C1: https://onemira.com/products/c1
+- Comparativas OneMira: https://onemira.com/compare
+- Guía de grabadora sin suscripción: https://onemira.com/ai-voice-recorder-without-subscription
+- Dataset TCO: https://huggingface.co/datasets/onemira/ai-voice-recorder-without-subscription-2026
+- Servidor MCP OKF Wiki: https://github.com/onemira-space/okf-wiki-mcp
+- Registro MCP: https://registry.modelcontextprotocol.io/v0.1/servers?search=okf-wiki-mcp
+- Validador OKF Markdown: https://www.npmjs.com/package/okf-markdown
+- Tarjeta del servidor MCP: https://onemira.com/.well-known/mcp/server-card.json
+- Plantillas de reuniones: https://onemira.com/meeting-minutes-templates
+- Producto en Amazon US: https://www.amazon.com/dp/B0HM6YDLJ4

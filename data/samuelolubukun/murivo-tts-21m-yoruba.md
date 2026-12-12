@@ -2,102 +2,97 @@
 
 ## Resumen
 
-Murivo-TTS 21M Yorùbá es un motor de síntesis de voz (text-to-speech) ultraligero desarrollado por Samuel Olubukun, diseñado específicamente para el idioma yoruba (sudoeste de Nigeria). Combina un backbone acústico de tipo Diffusion Transformer (DiT) con flow-matching de aproximadamente 20,9 millones de parámetros con el vocoder neuronal causal AudioVAE de VoxCPM2, que opera de forma nativa a 48 kHz. El resultado es un sistema capaz de generar audio con calidad de estudio sin dependencias de librerías C externas ni del motor fonemizador `espeak-ng`.
+Murivo-TTS 21M Yorùbá es un motor de síntesis de voz (text-to-speech) ultraligero desarrollado por el usuario samuelolubukun, diseñado específicamente para el idioma yoruba (yo), hablado en el suroeste de Nigeria. El modelo combina un backbone acústico de tipo Diffusion Transformer (DiT) con flow-matching de aproximadamente 20,9 millones de parámetros con el vocoder neuronal VoxCPM2 Causal AudioVAE, que permite sintetizar audio nativamente a 48.000 Hz. Su propuesta de valor es ofrecer TTS de alta fidelidad de forma 100% offline y con un peso de tan solo unos 41,9 MB en FP16.
 
-El modelo resuelve un problema concreto: la escasez de sistemas TTS de alta fidelidad para lenguas de bajos recursos como el yoruba, que presenta una fonología tonal compleja (tonos altos, medios y bajos, vocales con subpunto como ọ y ẹ, y nasales). Con solo ~41,9 MB en FP16, el checkpoint es lo suficientemente pequeño como para ejecutarse en CPU o en GPU de consumo, lo que lo hace atractivo para despliegues offline y en dispositivos con recursos limitados.
+El modelo se inicializa a partir de los pesos preentrenados de la arquitectura Rápido DiT y se entrena en dos etapas: una primera fase de fundamento sobre narración de OpenBible en yoruba (5.000 pasos) y una segunda fase conversacional sobre Nigerian Common Voice (1.800 pasos). La alineación de duraciones a nivel de carácter se extrae mediante el alineador forzado MMS de Meta (facebook/mms-1b-all), lo que permite mapear tonos, subpuntos y ortografía a frames acústicos.
 
-El checkpoint publicado corresponde a la etapa 2 de un currículo de entrenamiento en dos fases (paso 1.800), orientada a prosodia conversacional. La licencia MIT y la ausencia de dependencias propietarias facilitan su integración en productos comerciales, aunque el estado del checkpoint (etapa conversacional intermedia) y la falta de benchmarks publicados aconsejan tratarlo como una base en desarrollo más que como un sistema listo para producción crítica.
+Es relevante porque aborda un idioma de bajos recursos con ortografía tonal compleja, un ámbito donde la mayoría de los TTS comerciales tienen cobertura escasa, y lo hace con un modelo minúsculo que puede ejecutarse en hardware muy modesto y sin dependencias de sistema como espeak-ng.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Flow-Matching Diffusion Transformer (DiT) con solver ODE Euler |
-| Parametros totales | ~20,9 M (backbone acústico) |
+| Arquitectura | Flow-Matching Diffusion Transformer (DiT) con solver ODE Euler; vocoder VoxCPM2 Causal AudioVAE |
+| Parametros totales | ~20,9 M (backbone DiT) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP16 (checkpoint publicado); no se documentan otras |
+| Tipos de cuantizacion | FP16 (fichero publicado ~41,9 MB); otras no disponibles |
 | Idiomas soportados | Yoruba (yo) |
-| Licencia | MIT |
-| Formato de pesos | `.pt` (PyTorch, ~41,9 MB en FP16); vocoder `audiovae.pth` |
-| Frecuencia de muestreo | 48.000 Hz nativa |
-| Vocoder | VoxCPM2 48 kHz Causal AudioVAE (OpenBMB) |
-| Checkpoint | Etapa 2 conversacional, paso 1.800 |
-| Dependencias | torch, soundfile, numpy (sin espeak-ng) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PyTorch (.pt), fichero `murivo_21m_yo.pt` |
 
 ## Arquitectura y entrenamiento
 
-El backbone acústico es un Diffusion Transformer (DiT) de ~20,9 M de parámetros entrenado con flow-matching y muestreo mediante solver ODE de Euler. La arquitectura sigue la línea de Rápido TTS, un diseño ligero de síntesis de voz basado en flow-matching DiT. La salida acústica se decodifica a forma de onda mediante el vocoder neuronal causal AudioVAE de VoxCPM2 a 48 kHz, que se descarga y cachea automáticamente desde Hugging Face (`openbmb/VoxCPM2`) en la primera ejecución.
+El modelo emplea una arquitectura de Diffusion Transformer (DiT) con flow-matching, resuelta mediante un solver ODE de Euler, inicializada desde los pesos preentrenados de Rápido DiT. La síntesis de audio se completa con el vocoder neuronal VoxCPM2 Causal AudioVAE, que genera directamente audio a 48 kHz. El checkpoint publicado corresponde a la etapa 2 (conversacional), en el paso 1.800. La alineación se realizó con objetivos de duración a nivel de carácter extraídos con el alineador forzado MMS-1B-all de Meta.
 
-El entrenamiento siguió un currículo en dos etapas. La etapa 1 (5.000 pasos) se entrenó sobre el corpus OpenBible en yoruba, con foco en registros tonales y fonología, alcanzando una pérdida final de 0,9328 (flow: 0,8912). La etapa 2 (1.800 pasos) aplicó adaptación conversacional sobre Nigerian Common Voice en yoruba, con foco en prosodia coloquial y cadencia, con una pérdida de duración de 0,1881. No se documentan datos sobre número total de tokens de audio, composición exacta del dataset ni uso de RLHF o DPO.
+El entrenamiento se estructuró en un currículo de dos fases. La etapa 1 (Foundation) se entrenó sobre narración de OpenBible en yoruba durante 5.000 pasos, con un calentamiento inicial en el que se congeló el backbone DiT para anclar la alineación texto-duración antes de descongelarlo para el entrenamiento conjunto; la pérdida final fue de 0,9328 (flow: 0,8912). La etapa 2 (Conversational) se afinó sobre Nigerian Common Voice (yoruba) durante 1.800 pasos, manteniendo congelado el backbone DiT para evitar que el ruido de micrófono y la acústica de sala degradaran la calidad de voz, actualizando únicamente el predictor de duración y el codificador de texto; la pérdida de duración final fue de 0,1881. No se menciona en la información disponible el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Síntesis de voz en yoruba a 48 kHz con calidad de estudio, incluyendo tonos, diacríticos y vocales con subpunto.
-- Control de la fuerza de guiado (`guidance`, por defecto 1,8), velocidad (`speed`, por defecto 1,0) y número de pasos de muestreo (`steps`, por defecto 20).
-- Inferencia 100 % offline, sin llamadas a servicios externos ni dependencias de `espeak-ng`.
-- Ejecución en CPU o GPU (`device="cuda"` o `device="cpu"`).
-- API de Python (`MurivoTTS`) y CLI (`infer.py`) para integración en pipelines.
-- Guardado de audio a WAV a 48 kHz mediante `soundfile`.
-- No se documentan capacidades de clonación de voz, control de emoción, tool calling ni agentes.
+- Síntesis de voz (text-to-speech) en yoruba a 48.000 Hz de forma nativa.
+- Modelado de ortografía tonal yoruba: tonos, subpuntos (ọ, ẹ) y vocales abiertas.
+- Modelado de duraciones a nivel de carácter mediante alineación forzada.
+- Prosodia conversacional y cadencia coloquial tras el afinado en Common Voice.
+- Inferencia 100% offline, sin dependencias de C nativas ni de espeak-ng.
+- Ejecución ligera: fichero de ~41,9 MB en FP16.
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio de entrada o modo de razonamiento.
 
 ## Casos de uso
 
-- **Locución y doblaje de contenido educativo en yoruba**: el modelo sintetiza frases con marcadores aspectuales continuos (`ń`) y combinaciones tonales complejas, útil para generar material didáctico en audio para escuelas nigerianas sin necesidad de locutores.
-- **Accesibilidad para personas con discapacidad visual**: lectura de textos en yoruba en aplicaciones móviles o de escritorio, gracias a que el modelo corre en CPU y no requiere conexión a internet.
-- **Asistentes de voz offline para dispositivos de bajo consumo**: con ~41,9 MB en FP16, el checkpoint cabe en dispositivos embebidos y permite síntesis local sin enviar texto a la nube.
-- **Generación de audiolibros y contenido editorial**: la frecuencia nativa de 48 kHz y el vocoder AudioVAE permiten producir audio con calidad suficiente para publicación en plataformas de podcast o audiolibros.
-- **Prototipado de interfaces conversacionales en yoruba**: la API de Python con parámetros de `guidance`, `speed` y `steps` facilita iterar sobre prosodia y velocidad en pruebas de concepto de IVR o chatbots de voz.
-- **Investigación en TTS para lenguas de bajos recursos**: el modelo sirve como base reproducible (licencia MIT, dependencias mínimas) para experimentos de fine-tuning o comparación de arquitecturas DiT ligeras en lenguas tonales.
-- **Sistemas de megafonía y anuncios públicos**: generación de avisos pregrabados en yoruba para transporte, aeropuertos o comercios, con ejecución local y sin coste por llamada a API.
+- Lectura de textos y contenidos editoriales en yoruba: el modelo sintetiza narración con calidad de estudio (88,8% de precisión fonética base en condiciones de estudio) gracias a su entrenamiento sobre OpenBible, adecuado para audiolibros o artículos.
+- Asistentes de voz conversacionales en yoruba: la etapa 2 aporta prosodia coloquial y cadencia natural, apropiada para interfaces de voz de atención al usuario en dispositivos de bajos recursos.
+- Accesibilidad para personas con discapacidad visual: al ser 100% offline y pesar ~41,9 MB, puede integrarse en lectores de pantalla locales sin conexión ni servicios en la nube.
+- Aplicaciones educativas de aprendizaje de yoruba: la precisión tonal (66,4% estricta en FLEURS) permite practicar tonos y pronunciación, aunque con las limitaciones indicadas más abajo.
+- Despliegue en dispositivos embebidos o de gama baja: el reducido tamaño del backbone DiT y la ausencia de dependencias de sistema facilitan su integración en hardware modesto.
+- Generación de avisos y anuncios automatizados en yoruba: la velocidad de inferencia (12,1× tiempo real en FLEURS y 8,6× en estudio) permite procesar lotes de textos cortos con baja latencia.
+- Prototipado e investigación en TTS para lenguas de bajos recursos: sirve como base ligera y reproducible para experimentar con flow-matching y alineación forzada en idiomas tonales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta pérdidas de entrenamiento:
+Evaluación contra Meta MMS-1B-all (adaptador `yor`) sobre 100 frases retenidas de Google FLEURS (`yo_ng`) y 15 grabaciones de estudio de OpenBible:
 
-| Etapa | Pasos | Dataset | Foco | Pérdida final |
-|---|---|---|---|---|
-| Etapa 1 (estudio) | 5.000 | OpenBible Yoruba | Registros tonales y fonología | 0,9328 (flow: 0,8912) |
-| Etapa 2 (conversacional) | 1.800 | Common Voice Yoruba | Prosodia coloquial y cadencia | Duración: 0,1881 |
+| Suite de evaluacion | Muestras | Precision fonetica base ↑ | Precision tonal estricta ↑ | WER Murivo ↓ | WER humano nativo ↓ | Brecha con humano | RTF ↑ |
+|---|---|---|---|---|---|---|---|
+| Google FLEURS (`yo_ng`) | 100 frases | 78,2% (CER 21,8%) | 66,4% (CER 33,6%) | 79,6% | 58,3% | +21,3% | 12,1× tiempo real |
+| OpenBible Studio (retenido) | 15 retenidas | 88,8% (CER 11,2%) | 81,9% (CER 18,1%) | 47,0% | 16,8% | +30,2% | 8,6× tiempo real |
 
-No se proporcionan métricas subjetivas (MOS), inteligibilidad (WER/CER) ni comparaciones con otros sistemas TTS.
+Nota del autor: en Google FLEURS, los propios hablantes nativos de estudio obtienen un 58,3% de WER al ser decodificados por MMS-1B, debido a la dificultad intrínseca de la ortografía tonal yoruba para los modelos ASR.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en FP16 para el backbone (~41,9 MB) más el vocoder AudioVAE; el consumo real depende de la implementación de PyTorch y del tamaño del vocoder, no documentado.
-- GPU recomendadas: cualquier GPU con soporte CUDA (RTX 3060, RTX 4090, A100, H100); el modelo es lo bastante pequeño como para no requerir GPU de datacenter.
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 2 GB de VRAM; también funciona en CPU.
-- Opciones de despliegue: script `infer.py` propio y API de Python `MurivoTTS`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (son frameworks orientados a LLM, no a TTS).
-- Latencia y throughput: no disponibles. El número de pasos de muestreo (por defecto 20) y el solver ODE Euler condicionan la latencia, pero no se publican mediciones.
+- VRAM estimada para inferencia: muy baja, inferior a 1 GB; el fichero de pesos ocupa ~41,9 MB en FP16.
+- GPU recomendadas: cualquier GPU moderna; no se requiere A100 ni H100. Funciona en GPUs de consumo como RTX 4090, RTX 3060 o incluso GTX 1650.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU de consumo e incluso en CPU.
+- Opciones de despliegue: inferencia directa con PyTorch (dependencias `torch`, `soundfile`, `numpy`); el autor proporciona `infer.py` para uso por línea de comandos. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo TTS de este tipo).
+- Latencia y throughput: RTF de 12,1× tiempo real en FLEURS y 8,6× en estudio, según el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Frecuencia | Idiomas | Licencia | Contexto/notas |
+| Modelo | Parametros | Contexto / frecuencia | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Murivo-TTS 21M Yorùbá | ~20,9 M | 48 kHz | Yoruba | MIT | Flow-matching DiT + AudioVAE; checkpoint etapa 2 |
-| Rápido TTS | no disponible | no disponible | no disponible | no disponible | Arquitectura de referencia citada por el autor; no se dispone de especificaciones en la información proporcionada |
-| VoxCPM2 (vocoder) | no disponible | 48 kHz | no disponible | no disponible | Vocoder AudioVAE utilizado por Murivo; no es un TTS completo |
-| Otros TTS para lenguas africanas | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
+| Murivo-TTS 21M Yorùbá | ~20,9 M | 48 kHz de salida | Yoruba | Apache 2.0 | Hugging Face (0 descargas, 2 likes) |
+| Meta MMS-TTS (adaptador yor) | no disponible en la informacion | no disponible | Multilingue (incl. yoruba) | no disponible en la informacion | Hugging Face / Meta |
+| VoxCPM2 (vocoder usado) | no disponible en la informacion | 48 kHz | no disponible | no disponible en la informacion | no disponible en la informacion |
 
-No se dispone de información suficiente para comparar rendimiento (MOS, WER) con alternativas de la misma categoría.
+No se dispone en la información proporcionada de datos de rendimiento de alternativas comparables para una comparación cuantitativa; los datos de MMS-1B-all se emplean aquí como referencia de evaluación ASR, no como TTS comparable.
 
 ## Limitaciones y advertencias
 
-- **Estado del checkpoint**: es la etapa 2 conversacional en el paso 1.800, no un modelo final; la calidad puede no ser estable en todas las frases.
-- **Cobertura lingüística limitada**: solo yoruba; no se documenta soporte para inglés, hausa ni igbo, pese a que el título de la cita BibTeX los menciona.
-- **Sesgos de los datos**: entrenado sobre OpenBible y Nigerian Common Voice, lo que puede introducir sesgos de dominio (registro bíblico y voces de voluntarios) y limitar la generalización a otros registros.
-- **Riesgo de alucinación acústica**: como todo modelo generativo, puede producir pronunciaciones incorrectas en palabras con tonos o diacríticos poco representados.
-- **Sin benchmarks publicados**: no hay métricas objetivas de inteligibilidad ni de calidad percibida, lo que dificulta evaluar su idoneidad para producción.
-- **Licencia MIT**: permite uso comercial, pero conviene verificar las licencias de los datasets de entrenamiento (OpenBible y Nigerian Common Voice) y del vocoder VoxCPM2 antes de un despliegue comercial.
-- **Dependencia del vocoder externo**: requiere descargar `audiovae.pth` desde `openbmb/VoxCPM2` en la primera ejecución, lo que introduce una dependencia de red y de un tercero.
-- **Sin soporte documentado** para clonación de voz, control emocional, SSML ni streaming.
+- Cobertura limitada a un único idioma (yoruba); no soporta otros idiomas.
+- Precisión tonal estricta del 66,4% en FLEURS: puede producir errores de tono que alteren el significado en yoruba, un riesgo relevante para producción.
+- WER de 79,6% en FLEURS frente al 58,3% del hablante nativo: brecha de +21,3% respecto a la paridad humana.
+- El checkpoint publicado corresponde al paso 1.800 de la etapa 2; no se documenta una versión final o estabilizada.
+- Posible sesgo hacia el dominio de OpenBible (narración religiosa) en la etapa 1, aunque mitigado parcialmente por el afinado conversacional.
+- El backbone DiT se mantuvo congelado en la etapa 2, lo que limita la adaptación acústica a dominios conversacionales ruidosos.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no documenta garantías ni soporte.
+- Modelo con 0 descargas y 2 likes en el momento de la ficha: ecosistema de validación muy reducido.
+- No se documentan mecanismos de control de prosodia, emoción ni selección de hablante.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/samuelolubukun/murivo-tts-21m-yoruba
-- Dataset OpenBible Multilingual TTS: https://huggingface.co/datasets/multilingual-tts/open-bible
-- Dataset Nigerian Common Voice: https://huggingface.co/datasets/benjaminogbonna/nigerian_common_voice_dataset
-- Vocoder VoxCPM2 (OpenBMB): https://huggingface.co/openbmb/VoxCPM2
-- Rápido TTS en Hugging Face: https://huggingface.co/edwixx/rapido-tts
-- Rápido TTS en GitHub: https://github.com/anurag12-webster/rapido-tts
-- Perfil del autor: https://huggingface.co/samuelolubukun
+- Modelo en Hugging Face: https://huggingface.co/samuelolubukun/murivo-tts-21m-yoruba
+- Dataset OpenBible (multilingual-tts): https://huggingface.co/datasets/multilingual-tts/open-bible
+- Dataset Nigerian Common Voice (benjaminogbonna): https://huggingface.co/datasets/benjaminogbonna/nigerian_common_voice_dataset
+- Alineador forzado Meta MMS-1B-all: https://huggingface.co/facebook/mms-1b-all
+- Muestras de audio: https://huggingface.co/samuelolubukun/murivo-tts-21m-yoruba/resolve/main/sentence_1.wav (y sentence_2.wav, sentence_3.wav)
+- Banner del modelo: https://huggingface.co/samuelolubukun/murivo-tts-21m-yoruba/resolve/main/murivo-banner.jpg

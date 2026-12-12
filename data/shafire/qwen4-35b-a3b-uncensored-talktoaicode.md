@@ -2,93 +2,96 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-TALKTOAICODE es una edición de runtime en formato GGUF publicada por el usuario shafire sobre el modelo comunitario AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF, que a su vez deriva del modelo original Qwen/Qwen4-35B-A3B. No se trata de un fine-tune nuevo: los pesos tensoriales se mantienen intactos respecto al GGUF de origen y la única modificación real es una plantilla de chat embebida con instrucciones orientadas a asistente y a agentes, inspiradas en los proyectos TalkToAI Code y Agent Zero.
+Qwen4-35B-A3B-Uncensored-TALKTOAICODE es una edición de runtime en formato GGUF publicada por el usuario shafire sobre los pesos del modelo comunitario AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF, que a su vez deriva del modelo original Qwen/Qwen4-35B-A3B. No se trata de un fine-tune nuevo: los tensores de pesos son idénticos a los del GGUF de origen y la única modificación es una plantilla de chat embebida con instrucciones orientadas a asistente y a flujos de agente, inspiradas en los proyectos TalkToAI Code y Agent Zero.
 
-El modelo se distribuye como un GGUF cuantizado en AD-IQ3_S, dividido en dos shards que suman aproximadamente 31,1 GB, y está pensado para inferencia local con llama.cpp o aplicaciones compatibles con la arquitectura Qwen4. El repositorio declara 56.376.690.560 parámetros en los safetensors de referencia, aunque el nombre comercial habla de "35B-A3B", lo que sugiere una arquitectura de mezcla de expertos (MoE) con aproximadamente 35.000 millones de parámetros totales y unos 3.000 millones activos por token; esta discrepancia entre el recuento del inspector de GGUF y el nombre del modelo la advierte el propio autor.
+El paquete se distribuye como un único archivo GGUF con cuantización AD-IQ3_S de aproximadamente 31,1 GB, o bien como descarga dividida en dos fragmentos que contienen exactamente los mismos tensores. Según los metadatos del repositorio, el recuento de parámetros en safetensors es de 56.376.690.560, aunque el nombre comercial hace referencia a 35B y a una arquitectura con 3B de parámetros activos (MoE); el propio autor advierte de que el inspector de GGUF de Hugging Face puede mostrar un recuento distinto y remite a la documentación del modelo original.
 
-Su relevancia es limitada y experimental: el autor reconoce explícitamente que el paquete exacto no se ha probado de extremo a extremo dentro de TalkToAI Code, que no se han establecido mejoras de rendimiento y que las capacidades de visión, el comportamiento de rechazo, el uso de herramientas y la calidad de razonamiento no se han evaluado sistemáticamente. Es, por tanto, una plantilla de runtime para experimentación local más que una versión lista para producción.
+Su relevancia es acotada y experimental: permite probar un modelo Qwen4 de gran tamaño en local con llama.cpp y una plantilla de agente preconfigurada, pero no se han publicado evaluaciones sistemáticas del paquete exacto. El autor reconoce que no se ha probado de extremo a extremo dentro de TalkToAI Code y que no hay mejoras de rendimiento demostradas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Qwen4 con mezcla de expertos (MoE), segun el nombre "35B-A3B"; detalles exactos no disponibles en la informacion proporcionada |
-| Parametros totales | 56.376.690.560 segun safetensors del repo; el nombre del modelo indica 35B totales (discrepancia advertida por el autor) |
-| Parametros activos | Aproximadamente 3B segun el sufijo "A3B" del nombre; no confirmado en la informacion disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | AD-IQ3_S (unica cuantizacion publicada, en dos shards GGUF) |
-| Idiomas soportados | No disponible |
+| Arquitectura | no disponible (modelo base Qwen4-35B-A3B; presumiblemente transformer MoE, sin confirmar en la informacion proporcionada) |
+| Parametros totales | 56.376.690.560 segun safetensors; el nombre indica 35B, discrepancia no aclarada |
+| Parametros activos | no disponible (el sufijo A3B sugiere 3B, sin confirmar) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | AD-IQ3_S (GGUF, ~31,1 GB); no se listan otras |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), dividido en dos archivos de aproximadamente 31,1 GB en total |
+| Formato de pesos | GGUF (archivo unico o dividido en dos shards), compatible con llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de lo que sugiere el nombre del modelo base: una variante Qwen4 con mezcla de expertos de aproximadamente 35.000 millones de parametros totales y unos 3.000 millones activos por token. El repositorio de shafire no aporta datos sobre numero de tokens de entrenamiento, composicion del dataset, fases de RLHF o DPO, ni innovaciones tecnicas del modelo original. La unica modificacion documentada respecto al GGUF de AtomicChat es la plantilla de chat embebida, que incluye instrucciones de asistente y de agente, ademas de una referencia experimental a una "Quantum Key function" que, segun el autor, no se ejecuta durante la inferencia y no implica computacion cuantica real.
+No se dispone de informacion sobre la arquitectura interna en la documentacion proporcionada. El modelo base declarado es Qwen/Qwen4-35B-A3B, del que no se detallan en esta ficha ni el tipo de atencion, ni la composicion del dataset, ni si hubo RLHF o DPO. El nombre sugiere una arquitectura de mezcla de expertos con unos 3B de parametros activos, pero no hay confirmacion tecnica en los materiales consultados.
 
-El proceso de cuantizacion AD-IQ3_S se aplico en la revision recompute-20261205 del repositorio de AtomicChat, y los pesos tensoriales se conservan sin cambios. Cualquier detalle sobre atencion, decodificacion especulativa u otras optimizaciones debe consultarse en la documentacion del modelo original Qwen/Qwen4-35B-A3B, que no forma parte de la informacion proporcionada.
+La modificacion introducida por shafire es exclusivamente de plantilla: se embebe una guia de estilo asistente y de agente (TalkToAI / Agent Zero) junto con una referencia de investigacion experimental denominada Quantum Key. El autor aclara de forma explicita que la inferencia es clasica, que no se ejecuta ninguna funcion cuantica antes de cada respuesta y que no se reclama simulacion cuantica ni mejora de calidad medida. Tambien indica que los pesos se mantienen intactos respecto al GGUF de AtomicChat (revision recompute-20261205, cuantizacion AD-IQ3_S).
 
 ## Capacidades
 
-- Generacion de texto conversacional en modo local mediante llama.cpp o aplicaciones compatibles con la arquitectura Qwen4.
-- Asistencia de codigo: el repositorio se etiqueta como "coding" y esta empaquetado junto a TalkToAI Code, aunque no se han publicado evaluaciones de calidad de codigo para este paquete.
-- Plantilla de chat orientada a asistente y a flujos de agente, con instrucciones embebidas inspiradas en Agent Zero.
-- Soporte de tool calling condicionado al host: el modelo no ejecuta herramientas por si mismo; requiere que la aplicacion anfitriona las proporcione y controle. El comportamiento exacto de las herramientas en este paquete esta pendiente de pruebas.
-- Modo "uncensored" heredado del modelo base, sin que se documenten metricas de comportamiento de rechazo.
+- Generacion de texto conversacional en local mediante llama.cpp y runtimes compatibles con GGUF.
+- Asistencia a codigo: el paquete esta etiquetado como coding y orientado a flujos de desarrollo.
+- Plantilla de chat embebida con instrucciones de asistente y de agente (estilo Agent Zero).
+- Soporte de tool calling condicionado al host: el modelo no ejecuta herramientas por si mismo; el runtime debe proporcionarlas y controlarlas.
+- Flujos de agente y razonamiento multi-paso guiados por la plantilla, sin evaluacion sistematica publicada.
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision: no evaluada ni confirmada para esta edicion.
-- Razonamiento multi-paso: la plantilla incluye guia de razonamiento de inspiracion cuantica, pero no se ha medido su efecto.
+- Vision: no confirmada; el autor indica que el soporte de vision no se ha evaluado para esta edicion.
+- Modo de razonamiento extendido (etiquetas think): no confirmado en la informacion disponible.
 
 ## Casos de uso
 
-- Experimentacion local con modelos MoE de gran tamano: el formato GGUF en dos shards permite cargar el modelo en llama.cpp sobre hardware de gama alta para probar comportamiento conversacional sin depender de la nube.
-- Asistencia de codigo en entorno de escritorio: integrado en TalkToAI Code, el modelo puede usarse para autocompletar, explicar y revisar fragmentos de codigo, siempre con revision humana del resultado.
-- Pruebas de plantillas de agente: sirve para validar como una plantilla de chat con instrucciones de agente influye en el comportamiento del modelo antes de adoptar un diseno definitivo.
-- Investigacion sobre modelos sin censura: util para estudiar el comportamiento de rechazo y los sesgos de una variante "uncensored" en un entorno controlado y con supervision.
-- Prototipado de pipelines con tool calling: permite probar la integracion entre el modelo y un host que gestione herramientas, verificando el formato de las llamadas y la robustez de las respuestas.
-- Evaluacion comparativa de cuantizaciones: al estar disponible en AD-IQ3_S, puede compararse con otras cuantizaciones del mismo modelo base para medir la perdida de calidad y el ahorro de memoria.
-- Docencia y demos de inferencia local: adecuado para mostrar el funcionamiento de un MoE cuantizado en talleres o entornos de aprendizaje, dado su caracter experimental y su licencia permisiva.
+- Asistencia de codigo en local: el paquete esta pensado para entornos de desarrollo sin conexion; con ~31,1 GB en IQ3_S puede cargarse en estaciones de trabajo con suficiente RAM o VRAM y usarse como autocompletado o chat de codigo en el IDE.
+- Experimentacion con agentes: la plantilla embebida incluye guia tipo Agent Zero, lo que facilita prototipar bucles de agente con tool calling siempre que el host implemente la ejecucion de herramientas.
+- Investigacion sobre comportamiento de herramientas: el paper asociado compara cuando un modelo local deberia dejar de invocar herramientas; este paquete sirve como sujeto de prueba reproducible en ese tipo de estudios.
+- Evaluacion de plantillas de chat: al mantener los pesos intactos, permite aislar el efecto de una plantilla de sistema personalizada frente al modelo base, util para investigacion de prompts.
+- Despliegue en estaciones de trabajo con llama.cpp: integrable en aplicaciones de escritorio o servidores internos que ya usen llama.cpp o wrappers compatibles con GGUF.
+- Pruebas de robustez y refusal: al estar etiquetado como uncensored, puede usarse en entornos controlados para estudiar comportamiento de rechazo, con la advertencia de que este aspecto no se ha evaluado sistematicamente.
+- Docencia y divulgacion: util para demostrar el funcionamiento de un LLM local de gran tamano con cuantizacion agresiva y plantilla de agente en hardware de gama alta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica unicamente que el modelo de origen se probo con llama.cpp respondiendo a una pregunta aritmetica simple, lo que no constituye una evaluacion del paquete. Tampoco se han medido velocidad, latencia ni calidad de razonamiento para esta edicion.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor menciona un unico smoke test con llama.cpp que respondio a una peticion aritmetica simple, y un estudio de evaluacion pareada sobre casos de herramientas que reporto 14 de 20 casos superados en Windows y 15 de 20 en Kaggle. Esos datos corresponden a casos de tool use, no a benchmarks estandar, y el propio autor advierte que no constituyen una evaluacion del paquete.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: los dos shards suman aproximadamente 31,1 GB; el autor advierte que dividir los archivos no reduce la memoria necesaria y que hay que reservar memoria adicional para contexto, offloading y configuracion del runtime.
-- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, el modelo requiere GPU con 24 GB o mas para carga completa en VRAM o configuraciones con offloading parcial a RAM.
-- GPU de consumo: probablemente no cabe en GPUs de 8-16 GB sin offloading agresivo; no confirmado.
-- Opciones de despliegue: llama.cpp y aplicaciones compatibles con la arquitectura Qwen4 y con GGUF dividido; se requiere cargar el archivo terminado en 00001-of-00002.gguf junto al segundo shard.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada: el archivo IQ3_S ocupa ~31,1 GB; se necesita memoria adicional por encima del tamano del archivo para contexto y overhead del runtime. La division en dos shards no reduce el requisito de memoria.
+- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, orientado a GPUs de clase profesional (A100, H100) o configuraciones multi-GPU.
+- GPU de consumo: no cabe integramente en GPUs de consumo de 24 GB; requeriria offloading parcial a RAM del sistema, con penalizacion de velocidad.
+- Opciones de despliegue: llama.cpp y aplicaciones compatibles con GGUF que lean la plantilla de chat embebida; vLLM, TGI u Ollama no se mencionan como soportados en la informacion disponible.
+- Latencia y throughput: no disponibles; dependen del runtime, del offloading y del tamano de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-TALKTOAICODE | 35B totales / ~3B activos (segun nombre); 56,4B en safetensors | No disponible | Apache 2.0 | GGUF AD-IQ3_S | Plantilla de chat modificada, pesos sin cambios |
-| AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF | Mismos pesos | No disponible | Apache 2.0 (segun origen) | GGUF | Modelo fuente, sin plantilla TalkToAI |
-| Qwen/Qwen4-35B-A3B | 35B totales / ~3B activos | No disponible | No disponible en la informacion | Safetensors y otros | Modelo original de Qwen |
+| shafire/Qwen4-35B-A3B-Uncensored-TALKTOAICODE | 56,4B segun safetensors (nombre 35B) | no disponible | GGUF IQ3_S | Apache 2.0 | Plantilla de agente embebida, pesos sin cambios |
+| AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF | mismo origen | no disponible | GGUF | no disponible | Fuente directa de los pesos |
+| Qwen/Qwen4-35B-A3B | 35B segun nombre | no disponible | no disponible | no disponible | Modelo original, sin modificacion de plantilla |
 
-La comparacion con alternativas de otros fabricantes no esta disponible en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativos entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Edicion experimental: el autor declara que el paquete exacto no se ha probado de extremo a extremo en TalkToAI Code y que no se han establecido mejoras de rendimiento.
-- Pesos sin modificar: no es un fine-tune; las supuestas ventajas provienen solo de la plantilla de chat, cuyo efecto no se ha medido.
-- Comportamiento "uncensored" sin evaluar: no hay datos sobre tasas de rechazo, sesgos ni seguridad de las respuestas.
-- Riesgo de alucinacion y de codigo incorrecto: el autor recomienda revisar el codigo generado y las acciones de herramientas antes de usarlos.
-- Tool calling dependiente del host: el modelo no ejecuta herramientas por si mismo y la compatibilidad de este paquete con hosts concretos esta pendiente de pruebas.
-- Referencia a "Quantum Key function": se trata de una referencia de investigacion en la plantilla; el modelo realiza inferencia clasica y no ejecuta computacion cuantica.
-- Idiomas y contexto: no documentados, lo que impide garantizar un rendimiento multilingue o conversaciones de contexto largo.
-- Discrepancia en el recuento de parametros entre el nombre del modelo y el inspector de GGUF, que puede afectar a la planificacion de recursos.
-- Licencia Apache 2.0 permisiva, pero sujeta a los terminos del modelo fuente y del modelo original de Qwen, que deben revisarse por separado.
-- Idoneidad para produccion no demostrada: sin benchmarks, sin pruebas de latencia y sin evaluacion de calidad, no se recomienda su uso en entornos criticos sin validacion previa.
+- Edicion experimental: el paquete exacto no se ha probado de extremo a extremo dentro de TalkToAI Code.
+- Sin evaluacion sistematica de vision, refusal, tool use, velocidad ni calidad de razonamiento.
+- El modelo no ejecuta herramientas por si mismo; el tool calling depende de que el host las proporcione y las controle.
+- La plantilla puede ser sobrescrita por el sistema o la plantilla del host, alterando el comportamiento previsto.
+- Etiqueta uncensored: mayor riesgo de contenido inapropiado o inseguro; revisar siempre el codigo y las acciones generadas.
+- Riesgo de alucinacion inherente a los LLM, sin mitigaciones documentadas.
+- Discrepancia entre el recuento de parametros de safetensors (56,4B) y el nombre del modelo (35B), no aclarada por el autor.
+- La referencia a Quantum Key es solo textual: no hay computacion cuantica ni mejora de calidad medida.
+- Licencia Apache 2.0, pero se remite a los terminos del modelo de origen; conviene revisar las condiciones del modelo base antes de uso comercial.
+- Idiomas soportados no documentados.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/shafire/Qwen4-35B-A3B-Uncensored-TALKTOAICODE
+- Modelo en Hugging Face: https://huggingface.co/shafire/Qwen4-35B-A3B-Uncensored-TALKTOAICODE
 - Modelo base GGUF: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
-- Revision concreta del GGUF fuente: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF/tree/95e7771c7eddf10c46201b6f425bf03d353b175c/recompute-20261205/gguf
+- Revision fijada del GGUF de origen: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF/tree/95e7771c7eddf10c46201b6f425bf03d353b175c/recompute-20261205/gguf
 - Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Paper de evaluacion pareada (PDF): https://huggingface.co/shafire/Qwen4-35B-A3B-Uncensored-TALKTOAICODE/resolve/main/talktoai-qwen4-paired-evaluation-1.0.pdf
+- Paper en GitHub: https://github.com/ResearchForumOnline/research/blob/main/papers/talktoai-qwen4-paired-evaluation-1.0.md
+- Artefactos de reproduccion: https://github.com/ResearchForumOnline/research/tree/main/artifacts/talktoai-qwen4-paired-evaluation-1.0
 - TalkToAI Code: https://github.com/ResearchForumOnline/TalkToAi-Code
 - AgentZERO: https://github.com/ResearchForumOnline/AgentZERO
-- Referencia a Quantum Key function: https://github.com/ResearchForumOnline/AgentZERO/tree/2690116a1f6613ee5fb73ae01bd0ae2683321f8c/big_projects/quantum_key_solver
+- Funcion Quantum Key referenciada: https://github.com/ResearchForumOnline/AgentZERO/tree/2690116a1f6613ee5fb73ae01bd0ae2683321f8c/big_projects/quantum_key_solver

@@ -2,102 +2,131 @@
 
 ## Resumen
 
-`pinyin-ime-keystroke-reranker-25M` es un modelo de lenguaje a nivel de caracter de 24,9 millones de parametros desarrollado por el usuario `msime` (proyecto Metasequoia IME) para una tarea muy concreta: reordenar la lista de candidatos que produce un motor de entrada (IME) de pinyin chino en cada pulsacion de tecla. No decodifica pinyin ni genera texto: recibe el contexto previo y las cadenas candidatas ya construidas por el motor y puntua cual encaja mejor con el texto anterior. Se distribuye como un unico grafo ONNX Runtime en formato ORT de 30,8 MB con pesos cuantizados dinamicamente a uint8, pensado para ejecucion en dispositivo (escritorio y moviles recientes).
+`pinyin-ime-keystroke-reranker-25M` es un modelo de lenguaje a nivel de carácter desarrollado por el autor `msime` dentro del proyecto `chinese-ime-lm`, orientado a la reordenación de candidatos en un motor de entrada de pinyin chino. No es un modelo generativo ni un decodificador de pinyin: recibe la lista de candidatos ya construida por el motor y decide cuál de ellos está respaldado por el contexto previo, asignando a cada candidato una puntuación de log-probabilidad media por carácter. Con 24,9 millones de parámetros y un contexto de 64 caracteres, está diseñado para ejecutarse en el dispositivo en cada pulsación de tecla.
 
-La relevancia del modelo esta en su nicho: los IME son componentes criticos en la escritura diaria en chino y el reordenamiento de candidatos basado en contexto es una mejora sensible frente a heuristicas de frecuencia. El modelo esta entrenado y evaluado en el repositorio `metasequoiaime/chinese-ime-lm`, con una metodologia de evaluacion reproducible sobre 6.317 casos extraidos de textos fuera de los corpus de entrenamiento. Forma parte de una familia de tres tamanos (8M, 25M y 4M a nivel de frase) que el autor plantea como niveles por velocidad de dispositivo, no como alternativas de calidad.
+La relevancia del modelo reside en su enfoque de despliegue: se publica como un grafo de ONNX Runtime (`lm_step.ort`, 30,8 MB) con pesos cuantizados dinámicamente a uint8, pensado para integrarse en un motor de entrada nativo. La elección de uint8 frente a int8 es deliberada: según el autor, con int8 los kernels seleccionados por ONNX Runtime según las capacidades de la CPU (I8MM) producían 42 discrepancias en 6.317 casos entre dos Mac, mientras que con uint8 las puntuaciones son idénticas bit a bit.
 
-La ficha se basa exclusivamente en la model card y los metadatos publicados; no hay resultados de benchmarks generales (MMLU, HumanEval, GSM8K) porque el modelo no esta disenado para esas tareas.
+Esta es la segunda versión (`rerank-v2`) de la familia, entrenada específicamente para el contexto de conversaciones de chat, donde el contexto previo son varios mensajes consecutivos del mismo usuario separados por saltos de línea. La versión 1 no había visto ese formato. El modelo forma parte de una familia de tres artefactos: este `8x448` para escritorio y móviles recientes, un `6x256` de 7,96M parámetros para móviles antiguos, y un modelo de frase completo de 4,25M parámetros.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer a nivel de caracter con cache de atencion por pasos (grafo `lm_step`), exportado a ONNX Runtime |
-| Parametros totales | 24,9 M |
+| Arquitectura | Modelo de lenguaje a nivel de carácter con caché de atención (grafo ONNX Runtime `lm_step`); detalles de capas y cabezas no disponibles |
+| Parametros totales | 24,9M |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 64 caracteres (`context_chars`) |
-| Tipos de cuantizacion | pesos uint8 con cuantizacion dinamica; fichero de 30,8 MB |
-| Idiomas soportados | chino (zh) |
+| Tipos de cuantizacion | Pesos dinámicos uint8 (30,8 MB); no se publican otras variantes |
+| Idiomas soportados | Chino (`zh`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX Runtime ORT (`lm_step.ort`), mas `model.json`, `vocab.json` y `required_operators_and_types.config` |
+| Formato de pesos | ONNX Runtime (`.ort`), más `model.json`, `vocab.json` y `required_operators_and_types.config` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder a nivel de caracter que se ejecuta en modo incremental: cuando el usuario confirma texto, el contexto (hasta 64 caracteres, abierto con BOS y con mapeo de caracteres desconocidos a UNK) se procesa en una cache vacia; en cada pulsacion solo se ejecutan los prefijos de candidato que aun no estan en cache. Los prefijos compartidos se ejecutan una sola vez, el ultimo caracter de cada candidato nunca se ejecuta y el ultimo nodo del contexto predice el primer caracter de cada candidato. La salida son puntuaciones `scores` por candidato (log-probabilidad media por caracter) junto con la cache extendida (`next_k`, `next_v`, `next_h`, `next_z`) que se realimenta en la siguiente pulsacion. El grafo usa 27 operadores de ONNX Runtime, lo que permite compilar un runtime estatico de unos 1,5 MB a partir del fichero `required_operators_and_types.config`.
+El modelo es un transformer a nivel de carácter con atención sobre una caché explícita. La inferencia se organiza en dos modos: al confirmar texto, el contexto (secuencia de ids de carácter que empieza con BOS, hasta 64 caracteres) se procesa sobre una caché vacía; en cada pulsación de tecla solo se procesan los prefijos de candidato que aún no están en caché, compartiendo prefijos comunes y omitiendo el último carácter de cada candidato, de modo que el último nodo del contexto predice el primer carácter de cada candidato. La salida son puntuaciones `[B]` de log-probabilidad media por carácter, junto con la caché extendida (`next_k`, `next_v`, `next_h`, `next_z`) que se reinyecta en la siguiente pulsación.
 
-Los corpus de entrenamiento declarados son `allenai/c4`, `HuggingFaceFW/fineweb-2` y `silver/lccc`. La model card no detalla el numero de tokens, la composicion exacta del dataset ni si hubo RLHF o DPO; esa informacion no esta disponible. Si se documenta una decision tecnica relevante: los pesos se cuantizan a uint8 en lugar de int8 porque ONNX Runtime selecciona kernels int8 segun las caracteristicas de la CPU, y con int8 dos Macs con y sin I8MM elegian candidatos distintos en 42 de 6.317 casos, mientras que con uint8 las puntuaciones son identicas bit a bit. Tambien se indica que un caracter candidato puede leerse sin softmax completo (un unico producto escalar, autolnormalizado en entrenamiento) cuando `model.json` lo permite.
+El entrenamiento se documenta en el repositorio `metasequoiaime/chinese-ime-lm`. La versión 2 parte de la versión 1 y se entrena con 1.352 segmentos sintéticos de chat de un solo hablante generados con `deepseek-v4-pro`, con 39.410 grupos de candidatos puntuados por un profesor de 9B. Como el entrenamiento exclusivo en chat degradaba las evaluaciones generales, el modelo final es una interpolación de pesos con la versión 1, tomando el 70% de los pesos nuevos. Los corpus declarados son `allenai/c4`, `HuggingFaceFW/fineweb-2` y `silver/lccc`. El vocabulario (`vocab.json`) y el fichero de operadores son idénticos byte a byte a los de la versión 1, por lo que la sustitución es directa. Los dos modelos de la familia usan conjuntamente solo 27 operadores, lo que permite una compilación reducida de ONNX Runtime de aproximadamente 1,5 MB enlazada estáticamente.
 
 ## Capacidades
 
-- Reordenamiento de candidatos de IME de pinyin a nivel de caracter en cada pulsacion, condicionado por el contexto previo.
-- Puntuacion de candidatos mediante log-probabilidad media por caracter, comparable entre candidatos de distinta longitud.
-- Cache incremental de atencion para reutilizar computo entre pulsaciones y prefijos compartidos.
-- Lectura rapida de caracteres candidatos mediante producto escalar (sin softmax sobre todo el vocabulario) cuando la configuracion lo habilita.
-- Ejecucion en dispositivo mediante ONNX Runtime, con posibilidad de compilar un runtime minimo de unos 1,5 MB.
-- Generacion de casos dorados (`export_step.py --golden`) para tests de regresion de runtimes propios.
-- No soporta tool calling, agentes, vision, audio ni decodificacion de pinyin; no es un modelo generativo de texto general.
+- Reordenación de candidatos de entrada de pinyin a nivel de carácter: puntúa cada candidato con la log-probabilidad media por carácter dado el contexto.
+- Modelado de contexto conversacional: la versión 2 está entrenada para contextos formados por mensajes previos del mismo usuario separados por saltos de línea.
+- Manejo de contexto largo de conversación dentro de la ventana de 64 caracteres.
+- Inferencia incremental por pulsación de tecla con caché de atención reutilizable y compartición de prefijos entre candidatos.
+- Tratamiento de caracteres fuera de vocabulario mediante el token `unk`.
+- No realiza decodificación de pinyin: no convierte una cadena de pinyin en texto chino.
+- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento.
+- Capacidad multilingüe limitada al chino.
 
 ## Casos de uso
 
-- Reordenamiento de candidatos en un IME de escritorio: el host carga el grafo ORT, procesa el contexto confirmado en una cache vacia y en cada tecla puntua solo los prefijos nuevos, mostrando primero el candidato con mayor log-probabilidad media. Adecuado por su tamano (30,8 MB) y su latencia pensada para escritorio.
-- IME en moviles recientes: el autor lo situa como primer nivel de carga; el host mide una pagina de carga pesada y cambia al modelo de 8M si supera los 10 ms, de modo que el 25M se usa cuando el dispositivo lo soporta.
-- Correccion de ambiguedad en entradas por iniciales: la evaluacion incluye palabras escritas solo con iniciales y mezclas, escenario tipico de escritura rapida donde el contexto desambigua.
-- Integracion en runtimes minimos embebidos: gracias al fichero de operadores requeridos, se puede enlazar estaticamente un ONNX Runtime de ~1,5 MB y desplegar el reordenador en entornos con restricciones de espacio.
-- Testing de regresion de motores IME: usar `--golden` para volcar candidatos y puntuaciones por pulsacion y comparar bit a bit entre versiones del runtime o entre CPUs.
-- Procesamiento por lotes de evaluacion offline: reutilizar el mismo grafo para puntuar conjuntos de casos (por ejemplo, `eval/sentences-ctx-v1`) y medir cambios de heuristicas del motor antes de desplegarlas.
-- Sustitucion de heuristicas de frecuencia en motores existentes: el modelo acepta la lista de candidatos ya construida, por lo que se puede anadir como etapa de reordenamiento sin reescribir el decodificador de pinyin.
+- Motor de entrada de pinyin en escritorio: el modelo se integra en el host del IME y reordena la lista de candidatos en cada pulsación, con una latencia p95 de unos 4 ms en Apple M1 Max y M4 Pro con 2 hilos, lo que lo hace viable en el bucle de tecleo.
+- Teclado de pinyin en móviles recientes: en iPhone 17 con 2 hilos la latencia p95 medida es de 3,8–4,1 ms, adecuada para reordenar candidatos sin introducir retardo perceptible.
+- Corrección de elección en conversaciones de chat: al modelar los mensajes previos del mismo usuario, evita errores típicos de contexto conversacional (el ejemplo documentado es elegir «喝吧» en lugar de «你和爸» cuando el contexto es «妈»).
+- Selección adaptativa por hardware: el host carga primero este modelo y mide una página de carga pesada; si supera los 10 ms, conmuta al modelo `6x256` de 7,96M parámetros, lo que permite un mismo motor con dos niveles de calidad y coste.
+- Sustitución directa sobre la versión 1: al mantener `vocab.json` y `required_operators_and_types.config` idénticos, se puede desplegar como reemplazo sin cambios en el código de integración.
+- Validación de motores de entrada: el script `export_step.py --golden` genera `golden.jsonl` con candidatos y puntuaciones por pulsación, útil para pruebas de regresión del runtime.
+- Distribución en aplicaciones de escritorio con binarios reducidos: al necesitar solo 27 operadores, permite enlazar estáticamente una compilación mínima de ONNX Runtime de unos 1,5 MB.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados corresponden al conjunto `eval/sentences-ctx-v1` (6.317 casos extraidos de documentos oficiales publicados entre el 4 de septiembre y el 29 de octubre de 2026 y de los splits de test de tres conjuntos de dialogo colaborativos, con palabras de 2 a 4 caracteres escritas en pinyin completo, solo iniciales y mezcla). No hay resultados de MMLU, HumanEval, GSM8K ni similares.
+Evaluación sobre `eval/sentences-ctx-v1/` (6.317 casos extraídos de textos fuera del corpus de entrenamiento, con grupos de candidatos grabados de un IME real):
 
-| Modelo | Parametros | Fichero (uint8) | ctx-v1 con contexto (5.468 casos) | ctx-v1 sin contexto (849 casos) |
-|---|---|---|---|---|
-| `pinyin-ime-keystroke-reranker-25M` (8x448) | 24,9 M | 30,8 MB | 91,8% | 83,4% |
-| `pinyin-ime-keystroke-reranker-8M` (6x256) | 7,96 M | 8,2 MB | 90,1% | 82,8% |
-| `pinyin-ime-reranker-4M` (modelo de frase) | 4,25 M | no disponible | 89,6% | 81,3% |
+| Modelo | Con contexto (5.468) | Sin contexto (849) |
+|---|---|---|
+| **Este modelo (`8x448`)** | **91,4%** (4.997) | 82,7% (702) |
+| Versión 1 (`rerank-v1`) | 91,9% | 82,7% |
+| `pinyin-ime-keystroke-reranker-8M` (`6x256`) | 90,1% (4.929) | **83,0%** (705) |
+| `pinyin-ime-reranker-4M` (`model-v1`) | 79,5% | 76,1% |
 
-No se han publicado resultados de benchmarks generales en la informacion disponible.
+Evaluación en el motor MSIME real (con corrección de pinyin, grupo de frases de 32 candidatos, acierto en la primera pulsación de espacio):
+
+| Conjunto | Versión 1 | Versión 2 (este modelo) |
+|---|---|---|
+| Chat de un solo hablante con contexto (330 segmentos) | 80,6% | **83,3%** |
+| Chat sin contexto (330 segmentos) | 80,0% | **82,7%** |
+| MSIME sentences, cuatro conjuntos (1.580 frases) | 87,8% | 87,8% |
+| ctx-v1 con contexto (5.468) | **91,9%** | 91,4% |
+| ctx-v1 sin contexto (849) | 82,7% | 82,7% |
+
+En la comparación por pares con la versión 1 en chat con contexto, la versión 2 acierta 11 segmentos más y 2 menos (p = 0,02). La caída de 0,5 puntos en ctx-v1 con contexto es el coste documentado de la especialización en chat.
+
+Latencia p95 por pulsación medida en el runtime real de MSIME (643 casos, unas 8.100 pulsaciones, dos rondas):
+
+| Dispositivo | Modelo usado | p95 por pulsación | `model-v1` 4,25M en el mismo dispositivo |
+|---|---|---|---|
+| Apple M1 Max / M4 Pro (2 hilos) | 8x448 | ~4 ms | ~6 ms |
+| iPhone 17 (2 hilos) | 8x448 | 3,8–4,1 ms | 4,8–5,4 ms |
+| iPhone XR (2 hilos) | 6x256 | 4,4–4,9 ms | 11,1–11,9 ms |
+| Pixel 3 XL (4 hilos) | 6x256 | 9,3 ms | 38–40 ms |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el sentido habitual; el grafo es de 30,8 MB con pesos uint8 y esta pensado para CPU en dispositivo. El consumo de memoria en ejecucion depende de la cache (capas, cabezas, longitud M) y no se detalla en la model card.
-- GPU recomendadas: no disponible; el autor no menciona GPU, solo ejecucion via ONNX Runtime en escritorio y moviles recientes.
-- Cabe en GPU de consumo: si, por tamano, aunque no es el escenario previsto; no hay datos de rendimiento en GPU.
-- Despliegue: ONNX Runtime (formato ORT), con opcion de build estatico reducido a los 27 operadores del fichero `required_operators_and_types.config` (~1,5 MB). No se mencionan vLLM, llama.cpp, Ollama ni TGI, y no serian aplicables a este grafo.
-- Latencia y throughput: el autor usa como umbral de cambio de nivel que una pagina de carga pesada no supere los 10 ms; no se publican cifras de latencia por pulsacion ni de throughput.
+- Huella en disco: 30,8 MB para el grafo `.ort` con pesos uint8, más los ficheros JSON auxiliares.
+- VRAM/RAM estimada para inferencia: no se publica un dato explícito; el tamaño de los pesos (30,8 MB) y las cachés float32 indican un consumo de memoria muy reducido, apto para ejecución en CPU.
+- GPU recomendadas: no aplica; el modelo está pensado para ejecución en CPU mediante ONNX Runtime.
+- Cabe en cualquier GPU de consumo y en CPU de escritorio y móvil; no requiere acelerador dedicado.
+- Despliegue: ONNX Runtime con compilación reducida a los 27 operadores declarados en `required_operators_and_types.config` (aproximadamente 1,5 MB enlazado estáticamente). No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia: p95 de 3,8–4,1 ms en iPhone 17 y ~4 ms en M1 Max/M4 Pro con 2 hilos; 9,3 ms en Pixel 3 XL con 4 hilos usando el modelo pequeño de la familia.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | ctx-v1 con contexto | Licencia | Formato |
-|---|---|---|---|---|---|
-| `pinyin-ime-keystroke-reranker-25M` | 24,9 M | 64 caracteres | 91,8% | Apache-2.0 | ORT (uint8) |
-| `pinyin-ime-keystroke-reranker-8M` | 7,96 M | no disponible | 90,1% | Apache-2.0 (segun repo) | ORT (uint8) |
-| `pinyin-ime-reranker-4M` | 4,25 M | no disponible | 89,6% | Apache-2.0 (segun repo) | safetensors (`sentence-model.safetensors`) |
+| Modelo | Parámetros | Fichero (uint8) | Contexto | ctx-v1 con contexto | ctx-v1 sin contexto | Licencia |
+|---|---|---|---|---|---|---|
+| **Este modelo (`8x448`)** | 24,9M | 30,8 MB | 64 caracteres | **91,4%** | 82,7% | Apache-2.0 |
+| `pinyin-ime-keystroke-reranker-8M` (`6x256`) | 7,96M | 8,2 MB | no disponible | 90,1% | **83,0%** | Apache-2.0 |
+| `pinyin-ime-reranker-4M` (`model-v1`) | 4,25M | no disponible | no disponible | 79,5% | 76,1% | Apache-2.0 |
 
-Los tres modelos son del mismo autor y no son alternativas de calidad sino niveles por velocidad de dispositivo. No se dispone de datos de modelos de terceros comparables en la informacion proporcionada.
+El modelo `6x256` lee los candidatos mediante un único producto escalar (autonormalizado en entrenamiento), mientras que este `8x448` aplica softmax sobre todo el conjunto de caracteres. La elección entre ambos es una cuestión de rendimiento del dispositivo, no de calidad: el host carga primero el `8x448` y conmuta al `6x256` si una página de carga pesada supera los 10 ms.
 
 ## Limitaciones y advertencias
 
-- No decodifica pinyin: alimentarlo con una cadena de pinyin no produce texto chino; solo puntua candidatos ya construidos por el motor.
-- Solo soporta chino (zh); no hay capacidades multilingues.
-- Ventana de contexto limitada a 64 caracteres, con mapeo de caracteres fuera de vocabulario a UNK.
-- No sustituye a `sentence-model.safetensors` de los modelos de frase: la convencion de llamada es distinta (grafo ONNX Runtime).
-- Los pesos deben distribuirse junto con el fichero `NOTICE` de atribucion de corpus, que debe acompanar a los pesos.
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones de los corpus de entrenamiento (`allenai/c4`, `HuggingFaceFW/fineweb-2`, `silver/lccc`) recogidas en el NOTICE.
-- Riesgo de sesgo y alucinacion: la model card no documenta evaluaciones de sesgo; al ser un reordenador, el riesgo se manifiesta como eleccion de candidatos incorrectos, no como generacion de texto libre.
-- La cuantizacion uint8 se eligio para garantizar puntuaciones identicas entre CPUs con y sin I8MM; cambiar el esquema de cuantizacion puede alterar el orden de candidatos.
-- El repositorio de Hugging Face figura con 0 descargas y 0 likes y un tamano de repo de 0,0 GB en los metadatos, lo que puede indicar que los ficheros no estan subidos o que la informacion esta incompleta; verificar antes de integrar.
-- No hay datos publicados de latencia, throughput ni consumo de memoria en ejecucion.
+- No decodifica pinyin: alimentarlo con una cadena de pinyin no produce texto chino; requiere que el motor aporte la lista de candidatos.
+- No sustituye a `sentence-model.safetensors`, el fichero safetensors autodescriptivo del crate `chinese-ime-lm`; el formato y la forma de invocación son distintos.
+- Ventana de contexto limitada a 64 caracteres, truncando el contexto a los últimos caracteres disponibles.
+- Solo admite chino; los caracteres fuera de `vocab.json` se mapean a `unk`.
+- La especialización en chat de la versión 2 reduce el rendimiento en ctx-v1 con contexto en 0,5 puntos respecto a la versión 1 (91,4% frente a 91,9%).
+- El entrenamiento de la versión 2 usa datos sintéticos generados con `deepseek-v4-pro` y puntuados por un profesor de 9B, lo que puede introducir sesgos del generador en el modelado del contexto conversacional.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero el modelo puede puntuar incorrectamente candidatos plausibles cuando el contexto es ambiguo o escaso; sin contexto, el acierto baja a 82,7%.
+- La licencia Apache-2.0 permite uso comercial, pero el fichero `NOTICE` contiene la atribución de corpus y debe acompañar a los pesos.
+- La reproducibilidad de las puntuaciones depende del uso de pesos uint8; con int8 se documentaron discrepancias entre CPUs con y sin I8MM.
+- No se publican datos de sesgo lingüístico, rendimiento fuera de los conjuntos de evaluación citados ni comportamiento con dominios muy alejados del corpus de entrenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/msime/pinyin-ime-keystroke-reranker-25M
-- Modelo hermano de 8M: https://huggingface.co/msime/pinyin-ime-keystroke-reranker-8M
+- Modelo en Hugging Face: https://huggingface.co/msime/pinyin-ime-keystroke-reranker-25M
+- Modelo pequeño de la familia: https://huggingface.co/msime/pinyin-ime-keystroke-reranker-8M
 - Modelo de frase de 4M: https://huggingface.co/msime/pinyin-ime-reranker-4M
-- Repositorio de entrenamiento y evaluacion: https://github.com/metasequoiaime/chinese-ime-lm
+- Repositorio del proyecto: https://github.com/metasequoiaime/chinese-ime-lm
+- Release `rerank-v2`: https://github.com/metasequoiaime/chinese-ime-lm/releases/tag/rerank-v2
 - Release `rerank-v1`: https://github.com/metasequoiaime/chinese-ime-lm/releases/tag/rerank-v1
-- Codigo del grafo `lm_step`: https://github.com/metasequoiaime/chinese-ime-lm/blob/main/neural/choice/model.py
-- Script de exportacion: https://github.com/metasequoiaime/chinese-ime-lm/blob/main/neural/choice/export_step.py
-- Conjunto de evaluacion `sentences-ctx-v1`: https://github.com/metasequoiaime/chinese-ime-lm/tree/main/eval/sentences-ctx-v1
-- Crate Rust `chinese-ime-lm`: https://crates.io/crates/chinese-ime-lm
+- Release `model-v1`: https://github.com/metasequoiaime/chinese-ime-lm/releases/tag/model-v1
+- Documentación del modelo de elección: https://github.com/metasequoiaime/chinese-ime-lm/blob/main/docs/choice-model.md
+- Mediciones comparativas: https://github.com/metasequoiaime/chinese-ime-lm/blob/main/docs/measurements.md
+- Código del modelo: https://github.com/metasequoiaime/chinese-ime-lm/blob/main/neural/choice/model.py
+- Exportación a ONNX: https://github.com/metasequoiaime/chinese-ime-lm/blob/main/neural/choice/export_step.py
+- Script de puntuación: https://github.com/metasequoiaime/chinese-ime-lm/blob/main/neural/choice/score_ort.py
+- Conjunto de evaluación: https://github.com/metasequoiaime/chinese-ime-lm/tree/main/eval/sentences-ctx-v1
+- Resultados de evaluación: https://github.com/metasequoiaime/chinese-ime-lm/blob/main/eval/sentences-ctx-v1/results.json
+- Crate `chinese-ime-lm`: https://crates.io/crates/chinese-ime-lm

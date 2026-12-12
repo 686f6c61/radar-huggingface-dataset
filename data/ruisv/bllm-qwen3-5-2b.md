@@ -2,105 +2,111 @@
 
 ## Resumen
 
-`ruisv/bllm-qwen3.5-2b` es un build compilado y cuantizado del modelo Qwen3.5-2B de Alibaba Cloud, preparado específicamente para ejecutarse de forma nativa en la unidad de procesamiento BPU (Nash) de las placas D-Robotics RDK S100 y S100P. No es un checkpoint cargable con `transformers`, sino un binario de inferencia que se ejecuta a través del runtime BLLM, que habla directamente con el BPU mediante `hbDNN`/`hbUCP`, sin GPU, CUDA ni conexión a la nube. El modelo combina una arquitectura híbrida de 18 capas Gated-DeltaNet (atención lineal tipo SSM) y 6 capas de atención completa, con cuantización int8 en pesos e int16 en activaciones, e incluye una torre de visión para entrada de imágenes.
+bllm-qwen3.5-2b es una compilación nativa y cuantizada de Qwen/Qwen3.5-2B realizada por el autor ruisv para la unidad de procesamiento neuronal (BPU) Nash de D-Robotics, dirigida específicamente a las placas RDK S100 y S100P. No se trata de un checkpoint cargable con `transformers`, sino de un binario BPU compilado (`.hbm`) que se ejecuta íntegramente a través de BLLM, un runtime on-device que habla directamente con la BPU mediante `hbDNN`/`hbUCP`, sin GPU, CUDA ni conexión a la nube.
 
-La relevancia de este modelo radica en que demuestra la viabilidad de ejecutar un modelo multimodal de 2B parámetros íntegramente en un acelerador de edge de bajo consumo, con una utilización del BPU del 100% y sin coste de inferencia en CPU. Está pensado para desarrolladores que trabajan con robótica, visión por computador y despliegues on-device en hardware D-Robotics, y ofrece dos variantes de contexto (4096 y 512 tokens) para optimizar velocidad o capacidad según el caso de uso.
+El modelo base Qwen3.5-2B emplea una arquitectura híbrida: 18 capas de Gated-DeltaNet (atención lineal tipo SSM) combinadas con 6 capas de atención completa, con `head_dim=256`. Esta arquitectura no está cubierta por la toolchain oficial OE-LLM (`libxlm`) de D-Robotics, por lo que esta compilación existe precisamente porque el runtime nativo de BLLM compila el grafo directamente. El artefacto es multimodal (imagen y texto, con torre de visión incluida) y está cuantizado a int8 en pesos (per-channel) e int16 en activaciones (estático, data-free).
+
+La relevancia actual radica en su enfoque de despliegue en el borde: consigue el 100% de utilización de la BPU en el decodificador de texto (`CPU_inference_time_cost == 0`) y una actualización de noviembre de 2026 que reduce el tiempo hasta el primer token entre 6,0 y 6,5 veces para prompts cortos, mediante un grafo de prefill con relleno de cola. El paquete ocupa unos 5,3 GB de `.hbm`, lo que condiciona su encaje en la placa S100 de 12 GB frente a la S100P de 24 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: 18 capas Gated-DeltaNet (SSM de atención lineal) + 6 capas de atención completa; torre de visión incluida |
-| Parametros totales | 2B (modelo base Qwen3.5-2B) |
-| Parametros activos | no aplicable (no es MoE) |
-| Longitud de contexto | 4096 tokens (variante `ctx4k`) o 512 tokens (variante `ctx512`) |
-| Tipos de cuantizacion | int8 pesos (por canal) / int16 activaciones (estática, sin datos) |
-| Idiomas soportados | inglés, chino |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.hbm` (gráficos compilados para BPU), `.bin` (embeddings), `tokenizer.json`, `model.json` |
+| Arquitectura | Híbrida: 18 capas Gated-DeltaNet (atención lineal SSM) + 6 capas de atención completa; `head_dim=256` |
+| Parametros totales | 2B (heredados del modelo base Qwen/Qwen3.5-2B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4096 tokens (`ctx4k`, por defecto) o 512 tokens (`ctx512`, decodificación más rápida) |
+| Tipos de cuantizacion | Pesos int8 per-channel; activaciones int16 estáticas (data-free) |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | Binario BPU compilado: `.hbm` (modelo de decodificador, grafo de prefill, torre de visión), más `embed_tokens.bin`, `tokenizer.json` y `model.json` |
+| Hardware objetivo | D-Robotics RDK S100 (`s100/`, march `nash-e`, J6E, 80 TOPS, 12 GB) y RDK S100P (`s100p/`, march `nash-m`, J6M, 128 TOPS, 24 GB) |
+| Modalidad | Imagen + texto (torre de visión, bucket de 320 px, 100 tokens por imagen) |
+| Runtime | BLLM (nativo, sin `libxlm`) |
+| Utilizacion de BPU | 100% en el decodificador de texto |
+| Tamano del repo | 27,8 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un build compilado del checkpoint Qwen3.5-2B, no un modelo entrenado desde cero. La arquitectura subyacente es híbrida: combina 18 capas de Gated-DeltaNet, un mecanismo de atención lineal tipo SSM con `head_dim=256`, con 6 capas de atención completa tradicional. Esta combinación permite reducir el coste de memoria y cómputo del KV-cache en contextos largos, manteniendo la capacidad de razonamiento de la atención plena en las capas finales. El build incluye una torre de visión que procesa imágenes a 320 píxeles y genera 100 tokens por imagen.
+La arquitectura del modelo base es un transformer híbrido que intercala 18 capas de Gated-DeltaNet, un mecanismo de atención lineal basado en modelos de espacio de estados (SSM), con 6 capas de atención completa. Esta combinación busca reducir el coste computacional y de memoria del KV cache en secuencias largas manteniendo la capacidad de atención global en puntos clave de la red. El `head_dim=256` es un detalle relevante porque no está soportado por la toolchain oficial de D-Robotics, lo que motivó la compilación nativa con BLLM.
 
-El proceso de compilación y cuantización (int8 en pesos, int16 en activaciones, estática y sin datos de calibración) fue realizado por el autor con el runtime BLLM, que compila el grafo directamente para el BPU, algo que la toolchain oficial de D-Robotics (`libxlm`) no soporta para esta arquitectura. No se dispone de información sobre el entrenamiento del modelo base (datos, tokens, RLHF, etc.), ya que corresponde al modelo Qwen3.5-2B original.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo base pasó por RLHF o DPO; estos datos corresponden a Qwen/Qwen3.5-2B y no se detallan en la información proporcionada. La innovación técnica destacable de esta compilación es el grafo de prefill con relleno de cola introducido en la actualización de noviembre de 2026: el prompt se prellena en fragmentos de 32 tokens y la cola que no completa un fragmento se procesa como un único fragmento rellenado, cuyas filas de relleno no alteran el estado recurrente y cuyos K/V se eliminan de la ventana de atención. Esto convierte el tiempo hasta el primer token de un acantilado en una pendiente, con resultados bit-idénticos en cachés y logits cuando el fragmento está completo.
 
 ## Capacidades
 
-- Generación de texto y chat multimodal: acepta entradas de imagen y texto, y produce respuestas de texto.
-- Razonamiento e instrucciones: hereda las capacidades de Qwen3.5-2B, que incluye mejora en razonamiento y seguimiento de instrucciones frente a Qwen3.
-- Comprensión de imágenes: la torre de visión integrada permite responder preguntas sobre fotografías (verificado con una imagen de prueba de gatos).
-- Ejecución 100% en BPU: el decodificador de texto no consume tiempo de CPU (`CPU_inference_time_cost == 0`).
-- Dos modos de contexto: `ctx4k` para conversaciones largas y `ctx512` para mayor velocidad de decodificación.
-- Carga selectiva de la torre de visión: se puede desactivar la visión para ahorrar memoria en tareas solo de texto.
+- Generación de texto conversacional multi-turno en inglés y chino.
+- Comprensión de imágenes y respuesta a preguntas sobre ellas (image-text-to-text) mediante la torre de visión integrada.
+- Razonamiento multimodal básico: descripción de imágenes, respuesta a preguntas visuales.
+- Ejecución de texto sin cargar la torre de visión en memoria (`vision=False`), útil para ahorrar recursos.
+- Inferencia completamente on-device, sin GPU, CUDA ni round-trip a la nube.
+- Gestión de contexto de hasta 4096 tokens (o 512 en la variante rápida).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo de pensamiento (thinking): no disponible en la información proporcionada.
+- Capacidades de audio: no disponible.
 
 ## Casos de uso
 
-- Robótica de servicio en edge: el modelo puede ejecutarse en un RDK S100P integrado en un robot para interpretar comandos de voz y visuales en tiempo real, gracias a su baja latencia de decodificación (13-15 tokens/s) y su funcionamiento sin GPU.
-- Asistente de visión por computador en dispositivos embebidos: permite describir o responder preguntas sobre imágenes capturadas por una cámara conectada a la placa, sin enviar datos a la nube, lo que garantiza privacidad y baja latencia.
-- Automatización industrial con control local: en entornos donde la conectividad es limitada o insegura, el modelo puede procesar instrucciones en chino o inglés y generar respuestas para guiar a operarios o sistemas de control.
-- Prototipado de aplicaciones de IA en hardware D-Robotics: los desarrolladores pueden usar este build como referencia para compilar y desplegar otros modelos en el BPU, aprovechando el runtime BLLM y el flujo documentado en `bllm-model-zoo`.
-- Evaluación de rendimiento de modelos híbridos SSM en edge: sirve como banco de pruebas para medir la viabilidad de arquitecturas de atención lineal en aceleradores de bajo consumo, comparando velocidad, perplejidad y paridad de prefill/decode.
-- Chatbot local en chino o inglés para kioscos o dispositivos de atención al cliente: con la variante `ctx512` se obtiene una respuesta más rápida para diálogos cortos, adecuada para interacciones transaccionales.
+- Visión artificial en el borde para robótica: la placa RDK S100/S100P está orientada a robótica (tag `d-robotics`), y el modelo puede procesar imágenes de cámara y responder preguntas en lenguaje natural sobre la escena sin depender de la nube, gracias a la torre de visión de 100 tokens por imagen.
+- Asistente conversacional embebido en dispositivos: con contexto de 4096 tokens y decodificación 100% en BPU, puede gestionar diálogos multi-turno en inglés o chino en un dispositivo alimentado por batería.
+- Inspección visual de calidad en línea de producción: el modelo puede describir defectos o responder preguntas sobre imágenes capturadas por la cámara del dispositivo, con latencia local y sin enviar datos a servidores externos.
+- Interacción humano-máquina en entornos sin conectividad: al no requerir cloud round-trip, es adecuado para aplicaciones en campo, vehículos o instalaciones industriales aisladas.
+- Procesamiento de documentos con imagen y texto: puede extraer información de capturas o fotografías y responder preguntas sobre su contenido, con la ventaja de privacidad que supone el procesamiento local.
+- Prototipado rápido en placas RDK: el paquete incluye variantes `ctx512` y `ctx4k` para distintos compromisos de latencia y capacidad, lo que facilita ajustar el despliegue según la aplicación.
+- Aplicaciones de bajo consumo con prompts cortos: la mejora de prefill reduce el tiempo hasta el primer token de 2,37 s a 0,36 s en un prompt de 31 tokens en `s100p/ctx4k`, lo que hace viable la interacción conversacional ágil.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor proporciona mediciones de rendimiento en hardware real, que se resumen a continuación.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card sí incluye datos de rendimiento de la compilación:
 
-### Medidas en RDK S100P (modo rendimiento, 3 ejecuciones repetidas)
-
-| Variante | Decodificacion (tok/s) | TTFT con imagen (s) | Perplejidad |
-|---|---|---|---|
-| ctx4096 | 13,20 | 1,65 | 51,23 |
-| ctx512 | 15,29 | 1,51 | 50,87 |
-
-### Paridad entre builds `nash-e` (S100) y `nash-m` (S100P)
-
-| Build | Decodificacion (tok/s) | TTFT con imagen (s) | Perplejidad | Paridad de respuestas |
+| Metrica | s100p/ctx4k | s100p/ctx512 | s100/ctx4k | s100/ctx512 |
 |---|---|---|---|---|
-| s100/ctx4k (nash-e) | 13,22 | 1,866 | 51,2327 | token por token identica |
-| s100p/ctx4k (nash-m) | 13,21 | 1,864 | 51,2327 | token por token identica |
-| s100/ctx512 (nash-e) | 15,30 | 1,696 | 50,8687 | token por token identica |
-| s100p/ctx512 (nash-m) | 15,29 | 1,708 | 50,8687 | token por token identica |
+| Prompt de 31 tokens, antes → después | 2,37 s → 0,36 s | 2,05 s → 0,34 s | 2,36 s → 0,36 s | 2,05 s → 0,34 s |
+| `prefill_min_tail` | 5 | 6 | 5 | 6 |
+| Fragmento completo de 32 tokens (grafo) | 331 → 337 ms | 301 → 308 ms | 331 → 336 ms | 302 → 308 ms |
+| Top-1 del siguiente token, con relleno vs por pasos | 64/64 | 63/64 | 64/64 | 63/64 |
+| Primer token de respuesta, 12 chats | 12/12 | 12/12 | 12/12 | 12/12 |
 
-Las respuestas generadas fueron identicas token a token entre ambos builds y las perplejidades coinciden hasta el cuarto decimal, lo que confirma que la generacion de codigo BPU no altera el comportamiento del modelo.
+Medido en una RDK S100P (las builds `s100/` también se ejecutan allí). Donde el fragmento está completo, el nuevo grafo produce cachés y logits bit-idénticos a los anteriores.
 
 ## Requisitos de hardware
 
-- Placa objetivo: D-Robotics RDK S100 (SoC J6E, 80 TOPS, 1 núcleo BPU, 12 GB RAM) o RDK S100P (SoC J6M, 128 TOPS, 1 núcleo BPU, 24 GB RAM).
-- Memoria: el paquete `s100/` ocupa aproximadamente 5,3 GB de `.hbm`; en un S100 con 12 GB de RAM debe caber junto al carveout ION normal, aunque no se ha verificado en esa placa. En S100P (24 GB) no hay problema.
-- Software: sistema operativo con `sw >= 4.0.5` y carveout ION ampliado (`hb_switch_ion.sh balanced` + reinicio).
-- Runtime: BLLM (instalable vía conda desde `https://mirrors.ruis.ai/conda`).
-- No requiere GPU, CUDA ni conexión a la nube.
-- Latencia: decodificación de 13-15 tokens/s y TTFT con imagen de 1,5-1,9 s según variante y placa.
-- Opciones de despliegue: exclusivamente a través de BLLM; no es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM/RAM: el paquete ocupa aproximadamente 5,3 GB de `.hbm`. En la RDK S100 (12 GB de RAM) debe encajar junto con un carveout ION normal, aunque no se ha probado en esa placa; la opción de bajo riesgo allí es la build de 0,8B (~2,2 GB). La S100P dispone de 24 GB.
+- GPU: no aplica; el modelo se ejecuta en la BPU Nash de D-Robotics, sin GPU ni CUDA.
+- Placas compatibles: RDK S100 (march `nash-e`, J6E, 80 TOPS, 1 núcleo BPU) y RDK S100P (march `nash-m`, J6M, 128 TOPS, 1 núcleo BPU). Un `.hbm` solo carga en su propio tier; `nash-p` (J6P, 4 núcleos BPU) corresponde a la RDK S600 y no está incluido.
+- Cabe en GPU de consumo: no aplica.
+- Despliegue: runtime BLLM, instalable mediante `conda install -c https://mirrors.ruis.ai/conda -c conda-forge bllm`. Requiere `sw >= 4.0.5` y un carveout ION ampliado (`hb_switch_ion.sh balanced` más reinicio).
+- Latencia: primer token en torno a 0,34–0,36 s para prompts cortos tras la actualización; fragmento de prefill de 32 tokens en 301–337 ms según la variante. El throughput de decodificación no se detalla numéricamente, pero se indica que `ctx512` decodifica más rápido que `ctx4k` porque un KV window mayor cuesta más tráfico DDR por token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Hardware objetivo | Formato | Licencia |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ruisv/bllm-qwen3.5-2b (este) | 2B | 4096 / 512 | RDK S100/S100P (BPU) | HBM compilado | Apache-2.0 |
-| ruisv/bllm-qwen3.5-0.8b | 0,8B | no disponible | RDK S100 (BPU) | HBM compilado | Apache-2.0 |
-| Qwen3.5-2B (original) | 2B | no disponible | GPU / CPU | Safetensors | Apache-2.0 |
+| bllm-qwen3.5-2b (este) | 2B | 4096 / 512 | `.hbm` para BPU Nash | apache-2.0 | Hugging Face, requiere RDK S100/S100P |
+| bllm-qwen3.5-0.8b | 0,8B | no disponible | `.hbm` para BPU Nash | no disponible en la información | Hugging Face (ruisv/bllm-qwen3.5-0.8b) |
+| Qwen/Qwen3.5-2B (base) | 2B | no disponible | safetensors (transformers) | apache-2.0 | Hugging Face |
 
-El build de 0,8B del mismo autor es la alternativa recomendada para RDK S100 si se quiere minimizar el riesgo de memoria (ocupa ~2,2 GB frente a ~5,3 GB). El modelo original Qwen3.5-2B se puede ejecutar en hardware convencional, pero no está optimizado para BPU.
+La comparación con alternativas de propósito general no está disponible en la información proporcionada, ya que este artefacto es un binario específico de hardware y no un checkpoint estándar.
 
 ## Limitaciones y advertencias
 
-- No verificado en RDK S100 real: las mediciones del build `nash-e` se realizaron ejecutándolo en un S100P, no en un S100. El rendimiento en S100 (80 TOPS, CPU a 1,5 GHz) será previsiblemente inferior, pero no se ha cuantificado.
-- Riesgo de memoria en S100: el paquete de 5,3 GB puede no caber junto al carveout ION en los 12 GB de RAM del S100; no se ha probado.
-- Solo inglés y chino: no hay soporte para otros idiomas.
-- Sin benchmarks académicos: no se han publicado resultados de MMLU, HumanEval, GSM8K, etc., por lo que no es posible comparar su calidad con otros modelos en tareas estándar.
-- Formato propietario: al ser un binario compilado para BPU, no se puede cargar con `transformers` ni usar en otros entornos; está ligado al runtime BLLM y al hardware D-Robotics.
-- Perplejidad alta (51,23): el valor de perplejidad medido es elevado, lo que sugiere que la cuantización int8/int16 puede degradar la calidad del modelo en comparación con el checkpoint original, aunque no hay datos de referencia del modelo sin cuantizar.
-- Sin soporte de tool calling ni funciones: no se menciona ninguna capacidad de llamada a herramientas o agentes.
-- Licencia Apache-2.0: permite uso comercial, pero el modelo base Qwen3.5-2B también es Apache-2.0, por lo que no hay restricciones adicionales conocidas.
+- No es un checkpoint cargable con `transformers`: es un binario BPU compilado, por lo que no existe Inference API ni widget en la página de Hugging Face.
+- Solo se ejecuta en RDK S100 o S100P con la carpeta correspondiente al march correcto; un `.hbm` no carga en otro tier de SoC.
+- El presupuesto de memoria en la S100 (12 GB) es ajustado para los 5,3 GB del paquete; el encaje no se ha probado en esa placa.
+- Idiomas limitados a inglés y chino; no se declara soporte de castellano.
+- Contexto máximo de 4096 tokens, insuficiente para documentos largos o conversaciones extensas.
+- Riesgo de alucinación: no se documenta en la información proporcionada, pero es inherente a los modelos de lenguaje; conviene validar salidas en producción.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Requiere software `>= 4.0.5` y un carveout ION ampliado con reinicio; sin ello el modelo no arranca correctamente.
+- La licencia apache-2.0 permite uso comercial, pero las condiciones del runtime BLLM y de la toolchain de D-Robotics deben verificarse por separado.
+- El rendimiento de la torre de visión está limitado a un bucket de 320 px y 100 tokens por imagen.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ruisv/bllm-qwen3.5-2b
+- Modelo en Hugging Face: https://huggingface.co/ruisv/bllm-qwen3.5-2b
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
 - Runtime BLLM: https://github.com/ruisv/bllm
-- Model zoo y documentación del build: https://github.com/ruisv/bllm-model-zoo
-- README específico del modelo en el zoo: https://github.com/ruisv/bllm-model-zoo/blob/main/models/qwen3.5-2b/README.md
-- Build de 0,8B (alternativa para S100): https://huggingface.co/ruisv/bllm-qwen3.5-0.8b
-- Modelo base Qwen3.5-2B en Qualcomm AI Hub: https://aihub.qualcomm.com/models/qwen3_5_2b
+- Model zoo y metodología de compilación: https://github.com/ruisv/bllm-model-zoo
+- Build de 0,8B: https://huggingface.co/ruisv/bllm-qwen3.5-0.8b
+- Documentación de despliegue (`docs/LLM_ONBOARD.md`): https://github.com/ruisv/bllm/blob/main/docs/LLM_ONBOARD.md
+- Repositorio de conda: https://mirrors.ruis.ai/conda

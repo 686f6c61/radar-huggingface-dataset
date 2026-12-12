@@ -2,84 +2,100 @@
 
 ## Resumen
 
-`niels-c/resnet50_cpc_linhead` es un checkpoint publicado en Hugging Face por el usuario niels-c. Por el nombre se deduce que se trata de una ResNet-50 (arquitectura convolucional de 50 capas, 25,6 millones de parametros) preentrenada con el metodo CPC (Contrastive Predictive Coding) y provista de una cabeza lineal (`linhead`), probablemente para evaluacion lineal de las representaciones aprendidas. El repositorio ocupa 0,1 GB, lo que es coherente con los pesos en precision simple de una ResNet-50 (~98 MB).
+ResNet-50 CPC con cabeza lineal de ImageNet-1k es un clasificador de imágenes desarrollado por Niels Thiemann (usuario niels-c) en el marco del proyecto neuro-jepas. Se trata de un backbone ResNet-50 preentrenado de forma auto-supervisada mediante Contrastive Predictive Coding versión 2 (CPC v2) sobre ImageNet-1k, al que se le ha congelado el backbone y se le ha añadido una cabeza lineal de 1000 clases entrenada mediante sonda lineal sobre la salida de la última etapa (2048 dimensiones) tras el pooling promedio global.
 
-El modelo no dispone de model card descriptiva: el README solo contiene la declaracion de licencia MIT. No se especifican dataset de entrenamiento, hiperparametros, tarea concreta ni resultados de evaluacion. Las etiquetas del repositorio se limitan a `license:mit` y `region:us`, sin pipeline declarado ni idiomas.
+El modelo no está pensado como clasificador de propósito general: su función principal es servir como modelo de visión artificial para comparar sus activaciones internas con datos neuronales y conductuales del sistema visual de primates dentro de la plataforma Brain-Score. El autor lo describe explícitamente como una reproducción del método CPC v2, no de los resultados publicados por Hénaff et al. (2019), y advierte que su precisión top-1 del 27,5 % en ImageNet-1k lo inhabilita como clasificador utilizable en producción.
 
-Su relevancia es acotada: se trata de un artefacto de investigacion sin documentacion ni traccion (0 descargas, 0 likes en el momento de la consulta), util unicamente como referencia para quien quiera reproducir o inspeccionar un preentrenamiento contrastivo tipo CPC sobre ResNet-50. No es un modelo de lenguaje ni un modelo generativo, por lo que las secciones de la ficha relativas a contexto, tool calling o benchmarks de NLP no aplican.
+La relevancia del modelo es, por tanto, metodológica y de investigación: permite evaluar arquitecturas auto-supervisadas (y en particular las JEPA) frente a modelos entrenados con etiquetas en términos de similitud con la corteza visual, y ofrece un punto de comparación reproducible con licencia MIT y pesos en formato safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ResNet-50 (CNN, 50 capas), preentrenamiento contrastivo CPC con cabeza lineal |
-| Parametros totales | no disponible (ResNet-50 estandar: ~25,6 M) |
+| Arquitectura | ResNet-50 convolucional con normalización de capa (GroupNorm de un grupo) en lugar de batch normalization, más cabeza lineal de 1000 clases |
+| Parametros totales | no disponible (ResNet-50 estándar: aproximadamente 25,6 M en el backbone; la cabeza lineal añade 2048 × 1000 + 1000) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo linguistico) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de 224 × 224 píxeles RGB) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors en precisión nativa) |
+| Idiomas soportados | no aplica (modelo de visión; etiquetas de ImageNet-1k en inglés) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (repo de 0,1 GB; presumiblemente PyTorch, sin confirmar) |
+| Formato de pesos | safetensors (`resnet50_cpc_linhead.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura inferida es una ResNet-50, red convolucional residual con bloques bottleneck, habitualmente entrenada sobre ImageNet-1k en tareas de clasificacion. En este caso el nombre indica un preentrenamiento con CPC (Contrastive Predictive Coding), un objetivo auto-supervisado que consiste en predecir representaciones futuras en el espacio latente y que se ha aplicado tanto a audio como a vision. La variante `linhead` sugiere que el checkpoint incluye una cabeza lineal entrenada sobre representaciones congeladas, el protocolo habitual de evaluacion lineal para medir la calidad de las features auto-supervisadas.
+El backbone es un ResNet-50 en el que todas las capas de batch normalization se sustituyen por layer normalization (implementada como GroupNorm con un único grupo en `timm`). Este cambio es consustancial al método CPC v2: las estadísticas de batch permitirían que los distintos parches de una misma imagen compartieran información, lo que invalidaría el objetivo contrastivo de predecir representaciones de parches vecinos. El backbone se preentrenó de forma auto-supervisada con CPC v2 sobre el split de entrenamiento de ImageNet-1k (ILSVRC 2012; 1.281.167 imágenes, 1000 clases), con parches de 56 × 56 extraídos de una rejilla de 7 × 7 parches con solapamiento del 50 % sobre recortes de 224 × 224.
 
-No hay informacion sobre el dataset utilizado, el numero de tokens o imagenes vistas, la resolucion de entrada, el regimen de aumento de datos, el optimizador ni si hubo fine-tuning posterior. Tampoco se documenta ninguna innovacion tecnica adicional (atencion lineal, decodificacion especulativa u otras), que por otra parte no corresponden a este tipo de modelo.
+Posteriormente el backbone se congeló y se entrenó únicamente una cabeza lineal sobre la salida de 2048 dimensiones de la última etapa tras el pooling promedio global, en lo que constituye una sonda lineal estándar sobre ImageNet-1k. El autor señala que el setup de entrenamiento es mucho más pequeño que el de Hénaff et al. (2019), cuyo ResNet-50 CPC v2 alcanzaba un 63,8 % top-1 con sonda lineal; este modelo reproduce el método, no los resultados. El código de entrenamiento está en el repositorio neuro-jepas y el método se adaptó de la implementación rschwarz15/CPCV2-PyTorch. No se documentan fases de RLHF, DPO ni ajuste fino supervisado del backbone.
 
 ## Capacidades
 
-- Extraccion de caracteristicas visuales: al ser una CNN, produce representaciones de imagen utilizables como backbone en tareas downstream (clasificacion, deteccion, segmentacion) previo fine-tuning.
-- Evaluacion lineal: la cabeza lineal incluida permite medir la calidad de las representaciones congeladas sobre un conjunto de clases, aunque se desconoce cual.
-- Clasificacion de imagenes: presumiblemente, limitada a las clases del dataset de evaluacion no documentado.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues ni de generacion de texto.
-- No dispone de modo thinking, vision generativa, audio ni ninguna capacidad multimodal mas alla del procesamiento de imagenes de entrada.
+- Clasificación de imágenes en las 1000 clases de ImageNet-1k, con precisión top-1 del 27,5 % (nivel de línea base aproximada, no de clasificador útil).
+- Extracción de activaciones de capas intermedias y finales para su comparación con datos neuronales (V1, V2, V4, IT) y conductuales del sistema visual de primates.
+- Evaluación en la plataforma Brain-Score como plugin `resnet50_cpc_linhead`, con puntuaciones en benchmarks neuronales y de comportamiento.
+- Representaciones auto-supervisadas sin sesgo de etiquetas en el backbone, útiles como features genéricas para experimentos de representación.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto.
+- No dispone de capacidades multilingües, de visión-lenguaje, de audio ni de modo de razonamiento extendido.
+- Entrada restringida a imágenes RGB de 224 × 224 píxeles.
 
 ## Casos de uso
 
-- Reproduccion de experimentos de aprendizaje auto-supervisado: el checkpoint sirve como punto de partida para verificar resultados de CPC sobre ResNet-50 en un entorno de investigacion, comparando la cabeza lineal con la de otros metodos contrastivos.
-- Baseline en benchmarks de vision: utilizable como referencia de rendimiento en tareas de clasificacion de imagenes dentro de un pipeline de evaluacion comparativa de metodos auto-supervisados.
-- Extraccion de embeddings para busqueda visual: las features de la red pueden indexarse para recuperacion de imagenes por similitud, aunque sin documentacion sobre su calidad real conviene validar antes en el dominio objetivo.
-- Inicializacion de un backbone para fine-tuning: partir de pesos preentrenados de forma contrastiva puede acelerar la convergencia en tareas de vision con pocos datos etiquetados.
-- Docencia y estudio de arquitecturas CNN: el repositorio, pequeno y con licencia permisiva, es adecuado para inspeccionar la estructura de una ResNet-50 y el protocolo de evaluacion lineal.
-- Prototipado rapido en CPU: con ~25,6 M de parametros, la inferencia es viable en CPU para lotes pequenos, lo que facilita pruebas sin GPU dedicada.
+- Investigación en neurociencia computacional: el modelo se carga como plugin en Brain-Score para puntuar su similitud con respuestas neuronales de V1, V2, V4 e IT y con datos conductuales de primates, permitiendo comparar arquitecturas auto-supervisadas frente a modelos supervisados.
+- Estudio comparativo de métodos de aprendizaje auto-supervisado: al compartir arquitectura y dataset con otras variantes del proyecto neuro-jepas (incluido el baseline sin entrenar `resnet50_untrained_linhead`), sirve para aislar el efecto del preentrenamiento CPC v2 en la alineación con el cerebro.
+- Extracción de features para experimentos de representación: las activaciones del backbone congelado pueden alimentar sondas lineales sobre otros datasets pequeños, aunque con la advertencia de que el backbone no fue adaptado a clasificación.
+- Reproducción de resultados metodológicos: investigadores que quieran replicar el pipeline CPC v2 con un presupuesto de cómputo reducido pueden usar este checkpoint y el código de neuro-jepas como referencia funcional.
+- Docencia y divulgación sobre aprendizaje auto-supervisado: el modelo ilustra de forma concreta la diferencia entre preentrenamiento contrastivo y ajuste supervisado, con una brecha de precisión cuantificada frente a Hénaff et al. (2019).
+- Evaluación de robustez y calibración de sondas lineales: al ser una sonda lineal sobre backbone congelado, sirve como caso de estudio de las limitaciones de este protocolo frente al fine-tuning completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Benchmark | Resultado | Contexto |
+|---|---|---|
+| ImageNet-1k top-1 (sonda lineal) | 27,5 % | Precisión declarada por el autor en la model card |
+| ImageNet-1k top-1 (Hénaff et al. 2019, CPC v2 ResNet-50) | 63,8 % | Referencia publicada; el modelo actual no la reproduce |
+| Brain-Score (benchmarks neuronales V1, V2, V4, IT) | no disponible | Puntuaciones publicadas en brain-score.org, no incluidas en la información proporcionada |
+| Brain-Score (benchmarks conductuales) | no disponible | Puntuaciones publicadas en brain-score.org, no incluidas en la información proporcionada |
+
+No se han publicado en la información disponible resultados numéricos de MMLU, HumanEval, GSM8K ni de otros benchmarks de lenguaje, al no tratarse de un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32 para lotes pequenos (el repo completo pesa 0,1 GB); en FP16 se reduce aproximadamente a la mitad.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una RTX 3060 o superior es mas que suficiente para lotes grandes.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (GTX 1650, RTX 3050, RTX 4090) e incluso en CPU.
-- Opciones de despliegue: PyTorch nativo, TorchScript, ONNX Runtime o TensorRT; no aplican vLLM, llama.cpp ni TGI por no ser un modelo de lenguaje.
-- Latencia y throughput estimados: no disponibles; para una ResNet-50 en FP16 sobre una GPU moderna se esperan decenas de miles de imagenes por segundo en lotes grandes, pero no hay mediciones publicadas para este checkpoint concreto.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 para el conjunto backbone más cabeza (aproximadamente 25,6 M de parámetros, en torno a 100 MB de pesos); el repositorio ocupa 0,2 GB.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; una NVIDIA RTX 4090, A100 o H100 es sobredimensionada para este modelo, pero funciona sin problema.
+- Cabe holgadamente en GPU de consumo: GTX 1050 Ti, GTX 1650, RTX 3050, RTX 4060 y superiores.
+- Opciones de despliegue: PyTorch con `timm` (versión 1.0.30 o superior), `torchvision`, `huggingface_hub` y `safetensors`; también es posible exportar a ONNX o TorchScript para servir con Triton u otros runtimes. No se documenta soporte nativo en vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo generativo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo, la inferencia en GPU moderna debería situarse en el orden de milisegundos por imagen en batch, pero no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| niels-c/resnet50_cpc_linhead | ~25,6 M (ResNet-50) | no aplica | no disponible | MIT | Hugging Face |
-| ResNet-50 ImageNet (torchvision) | ~25,6 M | no aplica | ~76 % top-1 en ImageNet-1k | BSD-3-Clause | torchvision |
-| ResNet-50 SimCLR | ~25,6 M | no aplica | no disponible en esta ficha | variable | publicaciones de investigacion |
-| ResNet-50 MoCo v2 | ~25,6 M | no aplica | no disponible en esta ficha | variable | publicaciones de investigacion |
+| niels-c/resnet50_cpc_linhead | ResNet-50 (aprox. 25,6 M en backbone) | Imagen 224 × 224 | 27,5 % top-1 en ImageNet-1k (sonda lineal) | MIT | Hugging Face |
+| Hénaff et al. (2019) ResNet-50 CPC v2 | ResNet-50 | Imagen 224 × 224 | 63,8 % top-1 en ImageNet-1k (sonda lineal) | no disponible | Pesos no publicados en la información disponible |
+| niels-c/resnet50_untrained_linhead | ResNet-50 con batch normalization | Imagen 224 × 224 | no disponible (baseline sin entrenar del proyecto neuro-jepas) | MIT | Hugging Face |
 
-La comparacion con variantes auto-supervisadas de ResNet-50 (SimCLR, MoCo, BYOL) es pertinente por categoria, pero no se dispone de resultados de este checkpoint para contrastar cifras.
+La comparación con otros modelos de la misma categoría (por ejemplo, ResNet-50 supervisado de torchvision o variantes SimCLR, MoCo o BYOL) no está disponible en la información proporcionada, y además la normalización de capa impide cargar estos pesos en `torchvision.models.resnet50`, lo que limita la comparación directa con implementaciones estándar.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card, dataset, hiperparametros ni evaluacion, lo que impide conocer el dominio de entrenamiento y el rendimiento esperado.
-- Sesgos desconocidos: al no documentarse los datos, no se puede evaluar el sesgo demografico, cultural o de dominio del modelo.
-- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero si existe riesgo de predicciones erroneas sin calibracion conocida en clasificacion.
-- Limitaciones de contexto o idioma: no aplica; es un modelo de vision sin capacidades linguisticas.
-- Licencia MIT: permisiva para uso comercial, pero el autor no ofrece garantias ni soporte; conviene verificar la procedencia de los datos de entrenamiento antes de un uso en produccion.
-- Sin traccion ni mantenimiento: 0 descargas y 0 likes, repositorio creado y actualizado el mismo dia, sin evidencia de que el checkpoint haya sido validado por terceros.
-- No apto para produccion sin validacion previa en el dominio objetivo.
+- Precisión top-1 de solo el 27,5 % en ImageNet-1k: el modelo no es un clasificador utilizable, ni siquiera como línea base robusta.
+- El backbone está congelado y la cabeza es una sonda lineal; las features no se adaptaron a la tarea de clasificación, por lo que el rendimiento es inferior al de un modelo con fine-tuning.
+- El backbone se preentrenó sobre parches de 56 × 56 (rejilla 7 × 7 con solapamiento del 50 %), pero la cabeza y Brain-Score lo aplican a imágenes completas de 224 × 224, lo que introduce un desajuste entre preentrenamiento y evaluación.
+- El modelo es mucho más débil que el CPC v2 de Hénaff et al. (2019): reproduce el método, no los resultados publicados.
+- La normalización de capa impide cargarlo en `torchvision.models.resnet50` y lo hace arquitectónicamente distinto de otros envíos de ResNet-50 del proyecto neuro-jepas, incluido el baseline sin entrenar, que usa batch normalization.
+- El probe se evaluó con redimensionado a 256 píxeles y recorte central de 224, mientras que Brain-Score redimensiona la imagen completa a 224 × 224, alterando la relación de aspecto.
+- Hereda los sesgos de ImageNet-1k: selección de clases, sesgo geográfico y demográfico de las fotos y ruido en las etiquetas.
+- No debe usarse para decisiones sobre personas: las clases de ImageNet-1k no están diseñadas para describir personas.
+- Uso fuera de distribución (imágenes médicas, satelitales o sintéticas) no está soportado ni validado.
+- No fue ajustado para robustez ni calibración, por lo que no es apto para producción ni para sistemas de seguridad crítica.
+- Licencia MIT: permite uso comercial, pero el autor recomienda que los usuarios conozcan los riesgos, sesgos y limitaciones antes de cualquier uso derivado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/niels-c/resnet50_cpc_linhead
-- No se han encontrado papers, blogs, repositorios ni demos asociados en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/niels-c/resnet50_cpc_linhead
+- Baseline sin entrenar: https://huggingface.co/niels-c/resnet50_untrained_linhead
+- Repositorio del plugin de Brain-Score: https://github.com/niels-c/neuro-jepas-submissions
+- Código de entrenamiento: https://github.com/niels-c/neuro-jepas
+- Implementación de referencia de CPC v2: https://github.com/rschwarz15/CPCV2-PyTorch
+- Paper CPC (van den Oord et al., 2018): https://arxiv.org/abs/1807.03748
+- Paper CPC v2 (Hénaff et al., 2019): https://arxiv.org/abs/1905.09272
+- Plataforma Brain-Score: https://www.brain-score.org/vision/

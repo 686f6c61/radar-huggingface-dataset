@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/gemma-4-E4B-it-conversational-GGUF",
+  "slug": "mradermacher-gemma-4-e4b-it-conversational-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/gemma-4-E4B-it-conversational-GGUF",
+  "created_at": "2026-12-12T18:06:41.000Z",
+  "updated_at": "2026-12-12T18:20:40.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:Trelis/gemma-4-E4B-it-conversational",
+    "base_model:quantized:Trelis/gemma-4-E4B-it-conversational",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7463013674,
+  "parameters_human": "7.46B",
+  "storage_bytes": 65657545152,
+  "storage_human": "65.7 GB",
+  "context_length": 131072,
+  "base_model": "Trelis/gemma-4-E4B-it-conversational",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

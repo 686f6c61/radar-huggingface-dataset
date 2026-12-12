@@ -2,93 +2,103 @@
 
 ## Resumen
 
-Presonance GoEmotions prediction ensemble es un sistema de clasificación multi-etiqueta de emociones en texto, publicado por el usuario saa938 en Hugging Face. No se trata de un modelo neuronal entrenado desde cero, sino de una receta de inferencia fija que combina dos clasificadores existentes: un 25 % del checkpoint sin modificar SamLowe/roberta-base-go_emotions y un 75 % del checkpoint sin modificar cirimus/modernbert-base-go-emotions. La contribución del autor es la mezcla de probabilidades, la selección de umbrales de decisión sobre el split de desarrollo y un wrapper de inferencia reproducible.
+Presonance GoEmotions ensemble es un artefacto de inferencia publicado por el usuario saa938 en Hugging Face que combina dos clasificadores de emociones ya existentes para etiquetar comentarios de Reddit en inglés. No se trata de un modelo neuronal entrenado desde cero, sino de una receta fija de predicción: un 25% de la probabilidad final proviene de SamLowe/roberta-base-go_emotions y un 75% de cirimus/modernbert-base-go-emotions, ambos sin modificar. El repositorio aporta la mezcla, los umbrales por etiqueta seleccionados sobre el split DEV y un wrapper de inferencia (`predict.py`), pero no redistribuye pesos.
 
-El modelo resuelve la tarea de asignar, a un comentario, una o varias de las 28 categorías emocionales del dataset GoEmotions de Google (incluyendo la etiqueta neutral). Es relevante para desarrolladores que necesitan un clasificador de emociones ligero, desplegable en CPU y con licencia permisiva, pero conviene subrayar que no aporta pesos nuevos: descarga los dos checkpoints originales en el primer uso y aplica una lógica de ensemble documentada.
+El problema que aborda es la clasificación multi-etiqueta de emociones sobre el corpus GoEmotions de Google, con 28 categorías independientes por comentario. La relevancia de esta ficha es acotada: el modelo tiene cero descargas y cero likes en el momento de la consulta, y sus propios autores reconocen que la ganancia frente a ModernBERT solo (0,549332 de macro-F1) es incierta bajo el intervalo ajustado [-0,006237, 0,021565]. Es, por tanto, un experimento reproducible y auditable más que un modelo listo para producción.
 
-La arquitectura subyacente es la de los dos especialistas combinados (RoBERTa-base y ModernBERT-base), ambos transformers encoder-only de tipo BERT. El contexto efectivo está limitado por la ventana de los modelos base, y el sistema está pensado exclusivamente para inglés y para texto de comentarios de Reddit, el dominio del dataset GoEmotions.
+La arquitectura subyacente es la de los dos especialistas: RoBERTa-base y ModernBERT-base, ambos transformers encoder-only de aproximadamente 125 y 149 millones de parámetros respectivamente. El contexto efectivo es el de esos encoders (512 tokens en RoBERTa-base; mayor en ModernBERT, aunque no se especifica en la información disponible). La licencia del wrapper es MIT y el idioma soportado es únicamente inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble de dos transformers encoder-only (RoBERTa-base y ModernBERT-base); wrapper de inferencia con mezcla ponderada 25/75 y umbrales por etiqueta |
-| Parametros totales | No disponible (suma de dos checkpoints base; el repositorio no declara el recuento agregado) |
+| Arquitectura | Ensemble de dos transformers encoder-only (RoBERTa-base + ModernBERT-base) con mezcla fija de probabilidades |
+| Parametros totales | No disponible con exactitud; los especialistas suman del orden de 270 M (RoBERTa-base ~125 M, ModernBERT-base ~149 M) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada de los modelos base) |
-| Tipos de cuantizacion | No disponible; se ejecuta en CPU como condición aritmética validada, con opción de CUDA |
-| Idiomas soportados | Ingles (en) |
+| Longitud de contexto | No disponible; heredada de los encoders base (512 tokens en RoBERTa-base) |
+| Tipos de cuantizacion | No disponible; el wrapper no publica pesos cuantizados |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT (wrapper y configuración); los pesos de los especialistas conservan su licencia MIT original |
-| Formato de pesos | No disponible para el ensemble; los checkpoints base se descargan de sus proveedores originales en el primer uso (aproximadamente 1 GB de pesos) |
+| Formato de pesos | No aplica: el repositorio no contiene pesos (0.0 GB); descarga los checkpoints originales en el primer uso |
 
 ## Arquitectura y entrenamiento
 
-El sistema no entrena ninguna red neuronal nueva. Consiste en un wrapper que carga dos clasificadores públicos de emociones sobre GoEmotions, fija sus revisiones inmutables en `ensemble.json` y combina sus salidas: 25 % de probabilidad proveniente de SamLowe/roberta-base-go_emotions y 75 % de cirimus/modernbert-base-go-emotions. Sobre la mezcla se aplican umbrales de decisión por etiqueta seleccionados en el split DEV del dataset. Cada comentario recibe 28 probabilidades independientes y se emiten las etiquetas que superan su umbral correspondiente, preservando conjuntos vacíos y salidas de tipo neutral más otra emoción sin fallback inventado.
+El ensemble no entrena pesos nuevos. Su lógica es una media ponderada fija: 25% de la salida de SamLowe/roberta-base-go_emotions y 75% de cirimus/modernbert-base-go-emotions, seguida de una selección de etiquetas mediante umbrales por categoría ajustados sobre el split DEV de GoEmotions. Cada comentario recibe 28 probabilidades independientes, una por emoción, y se preservan los conjuntos vacíos y las salidas neutral-plus-other sin fallback inventado. Las revisiones inmutables de ambos especialistas quedan fijadas en `ensemble.json` y se descargan de los proveedores originales en el primer uso.
 
-Los datos de referencia son GoEmotions de Google, con recuentos originales de 43 410 ejemplos de TRAIN, 5 426 de DEV y 5 427 de TEST. La mezcla y los umbrales se calibraron exclusivamente sobre DEV, sin optimización de umbrales sobre TEST. El autor advierte que la secuencia experimental más amplia ya había observado resultados previos de TEST, por lo que la evidencia es de desarrollo y no una confirmación completamente virgen. Además, 48 textos normalizados de TEST aparecen también en TRAIN o DEV, y se reporta un análisis de sensibilidad que los excluye sin reentrenar.
+Los datos de referencia son el corpus GoEmotions de Google, con 43.410 ejemplos de TRAIN, 5.426 de DEV y 5.427 de TEST. El ajuste de la mezcla y de los umbrales se hizo exclusivamente sobre DEV, sin optimización de umbrales sobre TEST. No hay RLHF, DPO ni fine-tuning adicional por parte del autor del ensemble. La innovación técnica es metodológica, no arquitectónica: la calibración de umbrales por etiqueta y la documentación explícita de la incertidumbre del gain frente al mejor especialista individual.
 
 ## Capacidades
 
-- Clasificación multi-etiqueta de emociones en inglés sobre 28 categorías del esquema GoEmotions.
-- Salida de 28 probabilidades independientes por comentario, más selección de etiquetas mediante umbrales DEV fijos.
-- Manejo explícito de casos sin etiqueta (conjunto vacío) y de combinaciones neutral más otra emoción.
-- Inferencia en CPU como condición validada; soporte opcional de CUDA mediante `device="cuda"`, sin garantía declarada de paridad exacta CPU/CUDA.
-- Wrapper de Python (`EmotionEnsemble`) e interfaz de línea de comandos (`python predict.py --text ...`).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
+- Clasificación multi-etiqueta de emociones en texto: 28 categorías independientes por comentario, con probabilidades calibradas por umbral DEV.
+- Etiquetado de comentarios de Reddit en inglés, dominio para el que fue calibrado.
+- Preservación de conjuntos vacíos de etiquetas y de combinaciones neutral-plus-other, sin categorías de relleno.
+- Evaluación de transferencia a un segundo conjunto: EmotionClassification.v2 de MTEB (1.986 ejemplos de Twitter corregidos), usado como 28 características de probabilidad.
+- Inferencia en CPU validada aritméticamente; selección de CUDA mediante `device="cuda"`, sin paridad CPU/CUDA garantizada.
+- Interfaz de línea de comandos (`python predict.py --text "..."`) y API Python (`EmotionEnsemble().predict(...)`).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
 
 ## Casos de uso
 
-- Moderación y análisis de comunidades online: el modelo puede etiquetar comentarios de foros y redes con las 28 emociones de GoEmotions, aprovechando que fue calibrado sobre comentarios de Reddit y que su licencia MIT permite integrarlo en servicios de moderación.
-- Enrutado de tickets de soporte por tono emocional: clasificar mensajes de clientes en categorías como enfado, frustración o gratitud permite priorizar colas de atención; el modelo es ligero y corre en CPU, lo que abarata el despliegue a gran volumen.
-- Analítica de sentimiento granular en encuestas abiertas: en lugar de un único sentimiento positivo/negativo, el ensemble devuelve 28 probabilidades que permiten agregar distribuciones emocionales por segmento de usuarios.
-- Investigación en psicolingüística computacional: el wrapper reproducible con umbrales fijos y revisiones inmutables facilita experimentos comparables sobre corpus en inglés, siempre que se respeten las advertencias de dominio y demografía.
-- Filtrado previo en pipelines de anotación humana: usar las probabilidades como señal de preetiquetado para reducir el coste de anotadores humanos en proyectos de etiquetado emocional, revisando después los casos de baja confianza.
-- Detección de toxicidad indirecta o tensión en hilos de discusión: las etiquetas de disgusto, enfado o desaprobación pueden alimentar alertas tempranas en comunidades, combinadas con otras señales y nunca como decisión única.
-- Enriquecimiento de datasets para entrenamiento de otros modelos: generar metadatos emocionales multi-etiqueta sobre corpus de texto en inglés con un coste de cómputo bajo.
+- Moderación y análisis de sentimiento en foros: el ensemble puede etiquetar comentarios de Reddit con 28 emociones para priorizar revisiones humanas, aprovechando que fue calibrado sobre el dominio exacto de GoEmotions.
+- Investigación en psicolingüística computacional: sirve como línea base reproducible con umbrales documentados y revisión fija de los especialistas, útil para comparar metodologías de ensemble.
+- Enriquecimiento de datasets de opinión: asignar etiquetas emocionales multi-etiqueta a grandes volúmenes de comentarios en inglés antes de un análisis agregado, con la advertencia de que no mide estados mentales individuales.
+- Detección de toxicidad indirecta o frustración en comunidades online: las categorías de annoyance, disapproval o anger permiten filtrar hilos candidatos a revisión, siempre con supervisión humana.
+- Evaluación de transferencia entre dominios: el informe MTEB incluido permite estudiar cómo un clasificador calibrado en Reddit se comporta sobre Twitter, útil para decidir si reentrenar o reajustar umbrales.
+- Prototipado rápido en CPU: al validarse en CPU y requerir aproximadamente 1 GB de pesos, permite montar un servicio de clasificación emocional en entornos sin GPU para pruebas de concepto.
+- Docencia y reproducción de experimentos: el repositorio documenta la secuencia completa de validación (VALIDATION.md, evaluation.json), lo que facilita su uso como ejemplo de buenas prácticas de evaluación y reporte de incertidumbre.
 
 ## Benchmarks y rendimiento
 
-Datos autodeclarados por el autor en el model-index, no verificados de forma independiente (`verified: false`). Evaluación sobre el split de test original de GoEmotions de Google, configuración simplified, 5 427 comentarios.
+Datos autodeclarados por el autor (no verificados por un tercero):
 
-| Metrica | Valor |
-|---|---|
-| Macro F1 | 0,555733 |
-| Micro F1 | 0,616475 |
+| Modelo / configuración | Dataset | Métrica | Valor |
+|---|---|---|---|
+| Presonance ensemble (25% RoBERTa + 75% ModernBERT) | GoEmotions TEST, 5.427 comentarios | Macro F1 | 0,555733 |
+| Presonance ensemble | GoEmotions TEST, 5.427 comentarios | Micro F1 | 0,616475 |
+| ModernBERT solo, calibrado en DEV | GoEmotions TEST | Macro F1 | 0,549332 |
+| Presonance ensemble (transferencia) | MTEB EmotionClassification.v2, 1.986 ejemplos | Accuracy | 51,5257% |
+| ModernBERT solo (transferencia) | MTEB EmotionClassification.v2 | Accuracy | 50,8006% |
+| RoBERTa solo (transferencia) | MTEB EmotionClassification.v2 | Accuracy | 47,3917% |
 
-Comparación declarada por el autor: ModernBERT solo, con calibración equivalente sobre DEV, alcanza 0,549332 de macro F1. La ganancia del ensemble queda dentro de un intervalo ajustado de [-0,006237, 0,021565], por lo que el autor califica la mejora como incierta. No se han publicado en la información disponible resultados de otros benchmarks (MMLU, HumanEval, GSM8K u otros), que además no aplican a esta tarea.
+El autor indica que la ganancia del ensemble sobre ModernBERT solo es incierta bajo el intervalo ajustado [-0,006237, 0,021565]. No se declara ningún primer puesto ni badge de evaluación independiente de Hugging Face.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el autor indica que se requiere aproximadamente 1 GB de pesos más memoria adicional en tiempo de ejecución.
-- GPU recomendadas: no se especifican; el sistema está validado en CPU y admite CUDA opcional. Cualquier GPU con al menos unos pocos GB de VRAM libre debería acomodar ambos checkpoints base, aunque el autor no aporta cifras.
-- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño de los modelos base (RoBERTa-base y ModernBERT-base), aunque no se documenta una lista concreta de tarjetas verificadas.
-- Opciones de despliegue: wrapper propio `predict.py` con Python; no es un checkpoint único de `AutoModel` ni un endpoint alojado. No se documenta integración con vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: no disponible de forma explícita; el autor indica que se requieren aproximadamente 1 GB de pesos más memoria de ejecución adicional.
+- GPU recomendadas: no especificadas; al ser dos encoders base, caben holgadamente en cualquier GPU consumer con 4 GB o más (RTX 3060, RTX 4060, RTX 4090, etc.).
+- CPU: condición aritmética validada por el autor; es el entorno de referencia.
+- CUDA: seleccionable con `device="cuda"`, pero el release no garantiza paridad exacta CPU/CUDA.
+- Opciones de despliegue: wrapper propio `predict.py` con requisitos fijados (`requirements.txt`); no es un checkpoint único de AutoModel ni un endpoint alojado. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Macro F1 en GoEmotions test | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Macro F1 (GoEmotions TEST) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Presonance GoEmotions ensemble (este) | Suma de dos bases; no declarado | No disponible | 0,555733 (autodeclarado) | MIT | Hugging Face, wrapper propio |
-| cirimus/modernbert-base-go-emotions (solo, calibrado en DEV) | Base ModernBERT; no declarado | No disponible | 0,549332 (según el autor) | MIT | Hugging Face |
-| SamLowe/roberta-base-go_emotions (solo) | Base RoBERTa; no declarado | No disponible | No disponible en la informacion proporcionada | MIT | Hugging Face |
+| Presonance GoEmotions ensemble | ~270 M (dos encoders) | No disponible | 0,555733 | MIT | Hugging Face, wrapper sin pesos |
+| SamLowe/roberta-base-go_emotions | ~125 M | 512 tokens | No disponible en esta ficha | MIT | Hugging Face |
+| cirimus/modernbert-base-go-emotions | ~149 M | No disponible | 0,549332 (calibrado en DEV) | MIT | Hugging Face |
+| Clasificador GoEmotions de referencia (paper original) | No disponible | No disponible | No disponible en esta ficha | Apache 2.0 (código) / CC BY 4.0 (datos) | GitHub de Google Research |
+
+La comparativa se limita a los especialistas que componen el ensemble y al clasificador del paper original, porque no se dispone de resultados homogéneos de otros modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo clínico ni una herramienta de medición individual de emociones; no debe inferirse el estado mental de una persona a partir de una categoría predicha.
-- Entrenado y evaluado sobre comentarios de Reddit en inglés; el rendimiento puede degradarse ante cambios de dominio, registro o demografía.
-- Riesgo de alucinación de etiquetas en el sentido de asignar emociones no presentes; los umbrales fijos mitigan pero no eliminan falsos positivos.
-- La mejora frente a ModernBERT solo está respaldada por un intervalo que incluye el cero, según el propio autor; no debe presentarse como superioridad demostrada.
-- La evaluación no es una confirmación completamente limpia: la secuencia experimental ya había observado resultados de TEST con anterioridad y 48 textos de TEST aparecen en TRAIN o DEV.
-- Exposición en preentrenamiento de los modelos base y agrupaciones autor/hilo no resueltas.
-- Solo inglés; no hay soporte multilingüe declarado.
-- La licencia MIT cubre el wrapper y la configuración; los pesos de los especialistas mantienen su atribución original y los datos GoEmotions no se redistribuyen (acceso bajo CC BY 4.0 del release de Google y Apache 2.0 del código fuente).
-- No es un checkpoint único: requiere descargar los dos modelos base en el primer uso, lo que añade dependencia de disponibilidad de terceros.
+- No es un modelo único: requiere descargar dos checkpoints externos en el primer uso y ejecutar el wrapper; no funciona como un `AutoModel` estándar.
+- La ventaja sobre ModernBERT solo no es estadísticamente concluyente según el propio autor (intervalo ajustado que incluye el cero).
+- La secuencia experimental ya había observado resultados de TEST con anterioridad, por lo que la evidencia es de desarrollo y no una confirmación completamente virgen.
+- Existen 48 textos normalizados de TEST que también aparecen en TRAIN/DEV; el autor reporta un análisis de sensibilidad que los excluye sin reajustar.
+- El modelo está entrenado y calibrado solo para inglés y para el dominio de comentarios de Reddit; el rendimiento en otros dominios o demografías no está garantizado.
+- No es una herramienta clínica ni mide emociones individuales reales; no debe inferirse el estado mental de una persona a partir de una etiqueta predicha.
+- Riesgo de alucinación de etiquetas: al ser un clasificador, el riesgo se traduce en falsos positivos y negativos por umbral, no en texto inventado.
+- El repositorio tiene 0 descargas y 0 likes, sin validación independiente ni badge de evaluación de Hugging Face.
+- La licencia MIT cubre el wrapper y la configuración, pero los pesos de los especialistas conservan su atribución y licencia originales; los datos de GoEmotions no se redistribuyen y su acceso sigue la declaración CC BY 4.0 de Google.
+- No se documentan cuantizaciones ni soporte para motores de inferencia de alto rendimiento, lo que limita su uso en producción a gran escala.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/saa938/presonance-goemotions-ensemble
-- Modelo base RoBERTa: https://huggingface.co/SamLowe/roberta-base-go_emotions
-- Modelo base ModernBERT: https://huggingface.co/cirimus/modernbert-base-go-emotions
+- Modelo en Hugging Face: https://huggingface.co/saa938/presonance-goemotions-ensemble
+- Modelo base SamLowe: https://huggingface.co/SamLowe/roberta-base-go_emotions
+- Modelo base cirimus: https://huggingface.co/cirimus/modernbert-base-go_emotions
 - Dataset GoEmotions (Google Research): https://github.com/google-research/google-research/tree/2adf640a14f11025ae5a9d0ec493b78530d276d3/goemotions
 - Paper original de GoEmotions: https://aclanthology.org/2020.acl-main.372/

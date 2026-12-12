@@ -44,16 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "NVIDIA FastConformer-CTC Large (en) - Hugging Face",
-      "url": "https://huggingface.co/nvidia/stt_en_fastconformer_ctc_large",
-      "snippet": "This model transcribes speech in lower case English alphabet. It is a \"large\" version of FastConformer CTC (around 115M parameters) model. See the model architecture section and NeMo documentation for complete architecture details. NVIDIA NeMo: Training To train, fine-tune or play with the model you ..."
-    },
-    {
-      "title": "FastConformer explained: subsampling, local attention, streaming, TDT",
-      "url": "https://fastconformer.com/",
-      "snippet": "An independent, source-checked explainer of NVIDIA's FastConformer encoder: 8x depthwise-separable subsampling, limited-context attention with a global token, cache-aware streaming, and the CTC, RNN-T and TDT decoders used in Parakeet."
-    }
-  ]
+  "sources": []
 }

@@ -2,136 +2,122 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-DFlash2-CJK es un modelo borrador (draft model) de decodificacion especulativa, no un modelo generativo autonomo. Lo desarrolla el usuario anionex como un ajuste fino (finetune) del borrador incoai/Qwen4-35B-A3B-DFlash2, que a su vez sirve de acelerador para el modelo principal Qwen4-35B-A3B. Su funcion es proponer varios tokenes futuros que el modelo grande verifica en paralelo, reduciendo el numero de pasos de verificacion necesarios para completar una respuesta.
+Qwen4-35B-A3B-DFlash2-CJK es un modelo borrador (draft model) de decodificación especulativa desarrollado por el usuario anionex, afinado a partir de incoai/Qwen4-35B-A3B-DFlash2. No es un modelo generativo autónomo: es un componente auxiliar de 395 millones de parámetros que propone tokens candidatos para que un modelo principal congelado (Qwen4-35B-A3B en cuantización NVFP4) los verifique en paralelo. Su propósito es acelerar la inferencia del modelo grande sin modificar sus pesos.
 
-El modelo tiene 395 millones de parametros en BF16 (unos 790 MB de pesos) y propone bloques de siete tokenes por paso. El ajuste se ha orientado a mejorar la decodificacion en chino, japones y coreano (CJK), manteniendo un rendimiento razonable en ingles y codigo. Segun la model card, sobre una misma GPU RTX PRO 6000 Blackwell con el modelo principal Qwen4-35B-A3B en NVFP4, alcanza 187,74 token/s de extremo a extremo en chino, un 4,55% mas que el DFlash2 original.
+La especialización del afinado es el multilingüismo CJK: chino, japonés y coreano, con inglés como cuarto idioma declarado. El autor reporta una mejora de throughput extremo a extremo en chino de 179,57 a 187,74 tokens/s (+4,55 %) sobre RadixArk DFlash2, manteniendo fijo el modelo principal y la configuración de SGLang sobre una RTX PRO 6000 Blackwell. La relevancia práctica es que permite reducir el coste por token en despliegues de producción en lenguas asiáticas sin reentrenar el modelo grande.
 
-La relevancia es practica: no mejora la calidad del modelo grande, sino su velocidad de servicio. Un borrador mas preciso en CJK implica menos verificaciones por respuesta y, por tanto, menor coste de inferencia en despliegues multilingues con SGLang. La licencia Apache 2.0 y la publicacion de todo el material de reproduccion lo hacen util para equipos que quieran medir o adaptar decodificacion especulativa en sus propias pilas.
+El modelo se distribuye en safetensors BF16 (81 tensores, unos 790 MB) bajo licencia Apache 2.0, con un repositorio de 1,7 GB que incluye informe técnico, evidencias de evaluación y scripts de reproducción. Requiere descargar por separado el modelo principal y aplicar parches de compatibilidad con SGLang.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Modelo borrador de decodificacion especulativa (DFlash2), basado en transformer, inicializado desde incoai/Qwen4-35B-A3B-DFlash2 |
-| Parametros totales | 395.158.784 (395M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32K en la configuracion de evaluacion; contexto nativo no disponible |
-| Tipos de cuantizacion | Pesos publicados en BF16; el modelo principal asociado se usa en NVFP4 y existe una variante Hybrid Q4 para Mac |
+| Arquitectura | Borrador de decodificación especulativa DFlash2 (multi-token prediction, 7 tokens por paso) sobre arquitectura Qwen4; pesos BF16 |
+| Parámetros totales | 395.158.784 (395 M) |
+| Parámetros activos | no disponible (no es MoE; el modelo principal Qwen4-35B-A3B sí es MoE) |
+| Longitud de contexto | 32K en la configuración de evaluación reportada; no se declara límite propio del borrador |
+| Tipos de cuantización | BF16 para el borrador; el modelo principal se usa en NVFP4 (NVIDIA) y Hybrid Q4 (Mac) en las pruebas |
 | Idiomas soportados | zh, ja, ko, en |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (model.safetensors, SHA-256 0cce53cb7f633002eee65e2b2c382606040ce8eb29442c84b335adb34281bf9f) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura DFlash2 de decodificacion especulativa: un borrador ligero que propone un bloque de siete tokenes candidatos y el modelo principal congelado los verifica en paralelo. El borrador hereda la estructura del modelo base de IncoAI y se inicializa desde el, por lo que no se entrena desde cero. El modelo principal utilizado en las mediciones es Qwen4-35B-A3B en NVFP4, que aporta las tablas de embedding, la proyeccion de salida y cinco flujos de caracteristicas; el borrador solo anade la cabeza de prediccion.
+El modelo es un borrador de decodificación especulativa de tipo DFlash2, inicializado desde incoai/Qwen4-35B-A3B-DFlash2 y conservando su arquitectura. Propone siete tokens siguientes por paso, que el modelo principal congelado verifica en paralelo; el borrador no genera texto final por sí mismo. El entrenamiento se realizó capturando estados de profesor en la ruta de verificación real y agrupando puntos de predicción adyacentes en una misma ventana de entrenamiento, de modo que el objetivo estima directamente cuántas verificaciones requiere completar un segmento de respuesta. El autor describe este enfoque como "tiled reproduction" y publica los scripts de reproducción.
 
-El entrenamiento se realizo capturando estados del profesor sobre la ruta real de verificacion y colocando puntos de prediccion adyacentes dentro de una misma ventana de entrenamiento, de modo que el modelo estima directamente cuantas verificaciones requiere completar un tramo de respuesta. El ajuste se centro en CJK. La model card documenta 81 tensores reexportados desde el checkpoint de entrenamiento con coincidencia bit a bit, y publica recetas de reproduccion, ablaciones tempranas y auditorias de muestreo. No se detalla el volumen de tokenes de entrenamiento ni la composicion exacta del dataset.
+El afinado se centró en lenguas CJK. No se especifican en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset. El modelo principal asociado, Qwen4-35B-A3B, es un MoE de 35B parámetros totales con 3B activos, y el borrador consume sus embeddings, proyección de salida y cinco vías de características. La innovación destacable es el ajuste del borrador para aumentar la tasa de aceptación de propuestas en chino (25,00 % → 27,40 %) y reducir el número de verificaciones necesarias (13.712 → 12.948 sobre 300 peticiones).
 
 ## Capacidades
 
-- Generacion de propuestas de tokenes para decodificacion especulativa: propone bloques de siete tokenes que el modelo principal verifica en paralelo.
-- Aceleracion de inferencia en chino, japones y coreano, con mejora medida del 4,55% en chino frente al DFlash2 original.
-- Rendimiento mantenido en ingles (+0,68%) y codigo (+1,31%) respecto al borrador original, aunque con intervalos de confianza que cruzan cero.
-- Integracion con SGLang mediante parches de compatibilidad documentados y versionados.
-- Compatibilidad con el modelo principal Qwen4-35B-A3B en NVFP4 y con una variante Hybrid Q4 para Apple Silicon (Mac M5 Pro).
-- No es un modelo de chat ni de razonamiento autonomo: no responde peticiones por si mismo, solo acelera al modelo principal.
-- No soporta tool calling, agentes ni vision por si mismo; esas capacidades dependen del modelo principal.
+- Decodificación especulativa multi-token: propone 7 tokens candidatos por paso para verificación paralela por el modelo principal.
+- Aceleración de inferencia en chino, japonés, coreano e inglés sobre el modelo Qwen4-35B-A3B congelado.
+- Mejora de la tasa de aceptación del borrador: 27,40 % frente al 25,00 % de RadixArk DFlash2 y al 25,40 % de TC-v1.
+- Reducción del número de verificaciones por petición: 12.948 frente a 13.712 del original en 300 peticiones chinas.
+- Compatibilidad con SGLang mediante parches de compatibilidad incluidos en el repositorio.
+- No soporta tool calling, agentes, visión ni audio por sí mismo: esas capacidades dependen del modelo principal.
+- No es un modelo de chat ni de razonamiento autónomo; su función es exclusivamente acelerar la generación del modelo grande.
 
 ## Casos de uso
 
-- Servicio de chat multilingue en produccion: desplegar Qwen4-35B-A3B con este borrador en SGLang para reducir el numero de verificaciones por respuesta en conversaciones en chino, japones y coreano, donde la ganancia medida es mayor.
-- Reduccion de coste de inferencia en GPU: al pasar de 13.712 a 12.948 verificaciones en 300 peticiones chinas, se reduce el trabajo del modelo grande y, con ello, el coste por token servido en entornos con alta concurrencia.
-- Traduccion y generacion de contenido CJK: usar el borrador para acelerar tareas de redaccion y traduccion en zh/ja/ko, donde la tasa de aceptacion del borrador es mas alta.
-- Despliegue en estaciones de trabajo con GPU Blackwell: servir el modelo principal en NVFP4 junto con este borrador en una RTX PRO 6000 para obtener 187,74 token/s en chino con 32K de contexto.
-- Evaluacion comparativa de tecnicas de decodificacion especulativa: emplear el paquete de reproduccion y los resultados emparejados publicados para medir alternativas (MTP nativo, RadixArk, IncoAI, TC-v1) bajo la misma configuracion.
-- Investigacion sobre sesgos del borrador en CJK: reutilizar las auditorias de muestreo y los controles de prefijo fijo para estudiar por que el borrador falla en el primer token en chino y como mejorar la aceptacion.
-- Prototipado en Apple Silicon: probar la variante Hybrid Q4 en Mac M5 Pro para cargas cortas en chino, teniendo en cuenta que en ese escenario el borrador rinde por debajo del MTP nativo (28,70 frente a 33,84 token/s).
+- Servicio de chat en chino a gran escala: desplegar el borrador junto al Qwen4-35B-A3B en NVFP4 sobre SGLang para elevar el throughput de 179,57 a 187,74 tokens/s, reduciendo el coste por token en atención al cliente y asistentes conversacionales.
+- Traducción y generación de contenido en japonés y coreano: el afinado reporta +4,76 % en japonés y +3,52 % en coreano frente al borrador original, útil en pipelines de localización con volumen alto.
+- Despliegue en estaciones Blackwell: usar RTX PRO 6000 Blackwell con NVFP4 y SGLang para servir el modelo principal con el borrador CJK en entornos de inferencia de baja latencia.
+- Evaluación comparativa de borradores: el repositorio incluye evidencias, intervalos de confianza pareados y scripts para reproducir las mediciones, útil para equipos que comparan esquemas de decodificación especulativa.
+- Investigación en decodificación especulativa: la metodología de captura de estados de profesor en la ruta de verificación real sirve como base para afinar borradores en otras lenguas o dominios.
+- Pruebas en hardware de consumo Apple: el autor reporta resultados en un M5 Pro con Hybrid Q4 y contexto de 4K, aunque en ese entorno el borrador CJK no supera al MTP nativo en preguntas cortas (28,70 frente a 33,84 tokens/s).
 
 ## Benchmarks y rendimiento
 
-Resultados de la model card en chino, misma GPU RTX PRO 6000 Blackwell, modelo principal Qwen4-35B-A3B NVFP4, SGLang, 32K de contexto, generacion greedy, maximo 128 tokenes de salida, sin reutilizacion de prefijo:
+Resultados de throughput extremo a extremo en chino sobre RTX PRO 6000 Blackwell, NVFP4, SGLang, 32K de contexto, 100 preguntas con tres repeticiones, generación codiciosa y máximo de 128 tokens de salida:
 
-| Modo | Token/s extremo a extremo | AL por ronda | Tasa de aceptacion |
+| Borrador DFlash2 | Tokens/s ↑ | Salida por verificación (AL) ↑ | Tasa de aceptación ↑ |
 |---|---:|---:|---:|
-| Sin borrador | 129,33 | — | — |
-| MTP nativo | 179,73 | 2,545 | 51,66% |
-| RadixArk DFlash2 | 179,57 | 2,736 | 25,00% |
-| IncoAI DFlash2 | 179,46 | 2,737 | 25,00% |
-| TC-v1 | 180,11 | 2,762 | 25,40% |
-| DFlash2-CJK | 187,74 | 2,901 | 27,40% |
+| RadixArk DFlash2 | 179,57 | 2,736 | 25,00 % |
+| IncoAI DFlash2 | 179,46 | 2,737 | 25,00 % |
+| DFlash2 TC-v1 | 180,11 | 2,762 | 25,40 % |
+| DFlash2-CJK | 187,74 | 2,901 | 27,40 % |
 
-Datos adicionales publicados:
+Mejoras relativas reportadas: +4,55 % frente a RadixArk (intervalo de confianza del 95 % pareado: +3,31 % a +5,77 %); +4,23 % frente a TC-v1; +4,61 % frente a IncoAI en chino y −0,52 % en inglés. Por lengua frente al original: japonés +4,76 %, coreano +3,52 %, inglés +0,68 %, código +1,31 % (los dos últimos con intervalos que cruzan cero). En caracteres chinos por segundo, de 145,16 a 151,68 en las 91 preguntas íntegramente en chino. En FLORES-200 de chino simplificado, +1,46 % frente a RadixArk, aunque sigue por debajo de la decodificación sin borrador.
 
-| Metrica | Valor |
-|---|---|
-| Verificaciones en 300 peticiones chinas (original / nuevo) | 13.712 / 12.948 (764 menos) |
-| Tasa de acierto en primer token (original / nuevo) | 59,04% / 61,00% |
-| Caracteres chinos por segundo en 91 preguntas (original / nuevo) | 145,16 / 151,68 |
-| Mejora relativa en chino frente a IncoAI | +4,61% |
-| Mejora relativa en japones / coreano / ingles / codigo | +4,76% / +3,52% / +0,68% / +1,31% |
-| Control Tokspur (no incluido en el intervalo conjunto) | 178,11 token/s |
-| FLORES-200 continuacion en chino simplificado | 125,56 token/s (sin borrador: 138,20) |
-| Mac M5 Pro Hybrid Q4, chino corto | 28,70 token/s (MTP nativo: 33,84) |
+Comparativa de esquemas de decodificación en la misma máquina (tokens/s, chino, 100 preguntas, tres rondas):
 
-El intervalo de confianza conjunto al 95% para las diez comparaciones en chino es de +0,31% a +8,31%. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) porque el modelo no genera respuestas de forma autonoma.
+| Esquema | NVIDIA (NVFP4, 32K) | Mac M5 Pro (Hybrid Q4, 4K) |
+|---|---:|---:|
+| Sin borrador (AR) | 129,33 | 29,45 |
+| MTP nativo | 179,73 | 33,84 |
+| RadixArk DFlash2 | 179,57 | 28,59 |
+| IncoAI DFlash2 | 179,46 | 28,22 |
+| DFlash2-CJK | 187,74 | 28,70 |
+
+No se han publicado resultados de benchmarks de calidad tipo MMLU, HumanEval o GSM8K en la información disponible, ya que el modelo no es generativo autónomo.
 
 ## Requisitos de hardware
 
-- VRAM del borrador: aproximadamente 790 MB en BF16; el modelo principal Qwen4-35B-A3B debe alojarse por separado (NVFP4 en las mediciones de referencia).
-- GPU de referencia: RTX PRO 6000 Blackwell con CUDA 13, Linux x86-64, Python 3.12 y uv.
-- GPU consumer: el borrador en si cabe en cualquier GPU con 1 GB libre, pero el modelo principal de 35B en NVFP4 condiciona el requisito total; no se documenta un despliegue completo en GPU consumer de gama media.
-- Apple Silicon: existe una variante Hybrid Q4 probada en Mac M5 Pro, con rendimiento inferior al MTP nativo en chino corto.
-- Opciones de despliegue: SGLang con los parches de compatibilidad del repositorio; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 187,74 token/s en chino en la configuracion de referencia; 151,68 caracteres chinos por segundo en el subconjunto de 91 preguntas; 125,56 token/s en FLORES-200 chino simplificado.
+- VRAM del borrador: aproximadamente 790 MB en BF16; se suma a la memoria del modelo principal Qwen4-35B-A3B.
+- VRAM del modelo principal: depende de la cuantización; NVFP4 sobre RTX PRO 6000 Blackwell en la configuración de referencia, Hybrid Q4 en Mac.
+- GPU recomendadas: RTX PRO 6000 Blackwell para el despliegue de referencia; Apple M5 Pro validado en configuración reducida (4K de contexto).
+- GPU de consumo: no se han publicado pruebas en RTX 4090 u otras GPU de consumo en la información disponible.
+- Motor de despliegue: SGLang con parches de compatibilidad incluidos en el repositorio; se requiere Linux x86-64, CUDA 13, Python 3.12 y uv.
+- Latencia y throughput: 187,74 tokens/s en chino sobre la configuración de referencia; el objetivo declarado de 1,20× frente al original requeriría un 14,78 % adicional sobre la velocidad actual.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Token/s en chino | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DFlash2-CJK (este) | 395M | 32K en evaluacion | 187,74 | Apache 2.0 | Hugging Face |
-| IncoAI DFlash2 | no disponible | 32K en evaluacion | 179,46 | no disponible | Hugging Face |
-| RadixArk DFlash2 | no disponible | 32K en evaluacion | 179,57 | no disponible | Hugging Face |
-| TC-v1 | no disponible | 32K en evaluacion | 180,11 | no disponible | Referenciado en la model card |
-| Tokspur | no disponible | no disponible | 178,11 | no disponible | GitHub del autor |
-| MTP nativo (Qwen4-35B-A3B) | no disponible | 32K en evaluacion | 179,73 | no disponible | Incluido en el modelo principal |
+| Modelo | Parámetros | Contexto | Throughput chino (tok/s) | Aceptación | Licencia |
+|---|---:|---|---:|---:|---|
+| DFlash2-CJK (este) | 395 M | 32K (config. eval.) | 187,74 | 27,40 % | Apache 2.0 |
+| RadixArk Qwen4-35B-A3B-DFlash2 | no disponible | 32K (config. eval.) | 179,57 | 25,00 % | no disponible |
+| IncoAI Qwen4-35B-A3B-DFlash2 | no disponible | 32K (config. eval.) | 179,46 | 25,00 % | no disponible |
+| DFlash2 TC-v1 | no disponible | 32K (config. eval.) | 180,11 | 25,40 % | no disponible |
+| MTP nativo de Qwen4 | integrado en el principal | 32K (config. eval.) | 179,73 | no disponible | no disponible |
 
-La comparacion es de velocidad de decodificacion, no de calidad, ya que todos los borradores verifican contra el mismo modelo principal congelado.
+Los tres borradores comparables son variantes del mismo esquema DFlash2 sobre el mismo modelo principal; la diferencia medible es la tasa de aceptación y el throughput resultante. En Mac, el MTP nativo supera a todos los borradores DFlash2 en preguntas cortas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: no responde peticiones sin el modelo principal Qwen4-35B-A3B y los parches de SGLang asociados.
-- Las conclusiones de velocidad estan limitadas a generacion greedy; con muestreo aleatorio, las distribuciones del segundo token difieren de forma significativa respecto a la generacion sin borrador.
-- Reejecutar en el mismo motor con greedy puede cambiar la salida, segun la auditoria de muestreo del autor.
-- El borrador rinde peor que el MTP nativo en algunos escenarios: FLORES-200 chino simplificado (125,56 frente a 138,20 sin borrador) y Mac M5 Pro Hybrid Q4 (28,70 frente a 33,84).
-- Las mejoras en ingles y codigo tienen intervalos que cruzan cero; no se puede descartar una pequena regresion.
-- El objetivo declarado de 1,20x frente al original requiere un 14,78% adicional de velocidad sobre el resultado actual.
-- Riesgo de sesgo linguistico: el ajuste se concentra en CJK y el comportamiento en otras lenguas no esta caracterizado.
-- No hay datos publicados sobre alucinacion, sesgos sociales o robustez, ya que el modelo no genera contenido propio.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo principal Qwen4-35B-A3B tiene su propia licencia que debe verificarse por separado.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta; se trata de una publicacion reciente y poco validada por terceros.
+- No es un modelo generativo: no produce respuestas finales ni puede usarse sin el modelo principal Qwen4-35B-A3B y el motor SGLang con parches.
+- Las mejoras de velocidad son específicas de la configuración medida (NVFP4, SGLang, 32K, generación codiciosa); en Mac y en contexto de 4K el borrador CJK no supera al MTP nativo.
+- En inglés y código los intervalos de confianza cruzan cero: no puede descartarse una ligera regresión.
+- La reproducibilidad exacta no está garantizada: el autor documenta que una nueva ejecución codiciosa en el mismo motor puede cambiar la salida, y que las distribuciones del segundo token difieren de la decodificación sin borrador en pruebas de muestreo aleatorio.
+- El objetivo de 1,20× de aceleración no se alcanza; queda un 14,78 % adicional por conseguir.
+- El alcance lingüístico se limita a zh, ja, ko y en; no se declara soporte para otras lenguas, incluido el español.
+- El repositorio tiene 39 descargas y 1 like en el momento de la consulta: es un artefacto de investigación con validación comunitaria limitada.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo principal tiene su propia licencia, que debe verificarse por separado.
+- No se han publicado evaluaciones de sesgo ni de alucinación, ya que el borrador no genera contenido de forma autónoma.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/anionex/Qwen4-35B-A3B-DFlash2-CJK
+- Hugging Face: https://huggingface.co/anionex/Qwen4-35B-A3B-DFlash2-CJK
 - Modelo base: https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2
-- Modelo principal congelado (NVFP4): https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
-- Informe tecnico (PDF): https://huggingface.co/Anionex/Qwen4-35B-A3B-DFlash2-CJK/resolve/main/report/REPORT.pdf
-- Informe tecnico (Markdown): report/REPORT.md
+- Modelo principal congelado: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4/tree/b5e5f103d0413640b83981af5b9cb932fd0e6d53
+- ModelScope: https://modelscope.cn/models/Anionex/Qwen4-35B-A3B-DFlash2-CJK
 - Repositorio GitHub: https://github.com/Anionex/qwen4-dflash2-cjk
-- Release v1.0.0: https://github.com/Anionex/qwen4-dflash2-cjk/releases/tag/v1.0.0
-- Resultados emparejados: https://github.com/Anionex/qwen4-dflash2-cjk/blob/v1.0.0/evidence/summary/paired_results.md
-- Resultados por lengua y escenario: https://github.com/Anionex/qwen4-dflash2-cjk/blob/v1.0.0/evidence/summary/results.md
-- Intervalo conjunto en chino: https://github.com/Anionex/qwen4-dflash2-cjk/blob/v1.0.0/evidence/summary/chinese_speed.json
-- Desglose por posicion de aceptacion: https://github.com/Anionex/qwen4-dflash2-cjk/blob/v1.0.0/evidence/summary/positions.json
-- Reproduccion del entrenamiento: https://github.com/Anionex/qwen4-dflash2-cjk/blob/v1.0.0/docs/tiled-reproduction.md
-- Ablaciones tempranas: https://github.com/Anionex/qwen4-dflash2-cjk/blob/v1.0.0/docs/reproduction.md
-- Fuentes y licencias de datos: https://github.com/Anionex/qwen4-dflash2-cjk/blob/v1.0.0/data/README.md
-- Auditoria de muestreo: https://github.com/Anionex/qwen4-dflash2-cjk/blob/v1.0.0/docs/sampling-audit.md
-- Notas de investigacion: https://github.com/Anionex/qwen4-dflash2-cjk/blob/v1.0.0/docs/research-notes.md
-- Comparacion publica: https://github.com/Anionex/qwen4-dflash2-cjk/blob/v1.0.0/docs/comparison.md
-- FLORES-200 continuacion multilingue: https://github.com/Anionex/qwen4-dflash2-cjk/blob/v1.0.0/evidence/flores200/followup/README.md
+- Informe técnico (PDF): https://huggingface.co/Anionex/Qwen4-35B-A3B-DFlash2-CJK/resolve/main/report/REPORT.pdf
+- Informe técnico (Markdown): report/REPORT.md
+- Resultados crudos de evaluación: https://github.com/Anionex/qwen4-dflash2-cjk/blob/v1.0.0/evidence/summary/paired_results.md
+- Reproducción del entrenamiento: https://github.com/Anionex/qwen4-dflash2-cjk/blob/v1.0.0/docs/tiled-reproduction.md
+- Seguimiento FLORES-200: https://github.com/Anionex/qwen4-dflash2-cjk/blob/v1.0.0/evidence/flores200/followup/README.md
+- Notas de investigación: https://github.com/Anionex/qwen4-dflash2-cjk/blob/v1.0.0/docs/research-notes.md
+- Auditoría de muestreo: https://github.com/Anionex/qwen4-dflash2-cjk/blob/v1.0.0/docs/sampling-audit.md
 - Resultados en Mac: https://github.com/Anionex/qwen4-dflash2-cjk/blob/v1.0.0/evidence/mac/results.md
-- Control Tokspur: https://github.com/Anionex/qwen4-dflash2-cjk/blob/v1.0.0/evidence/late-control/report-greedy.json
-- Bloqueo de modelos: https://github.com/Anionex/qwen4-dflash2-cjk/blob/v1.0.0/configs/models.lock.json
-- Dependencias: https://github.com/Anionex/qwen4-dflash2-cjk/blob/v1.0.0/configs/requirements-linux.txt
+- Intervalos conjuntos en chino: https://github.com/Anionex/qwen4-dflash2-cjk/blob/v1.0.0/evidence/summary/chinese_speed.json
 - Licencia: https://github.com/Anionex/qwen4-dflash2-cjk/blob/v1.0.0/LICENSE

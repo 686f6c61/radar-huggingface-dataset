@@ -2,90 +2,103 @@
 
 ## Resumen
 
-pad-qwen3vl-lora-v1-GGUF es la version cuantizada en formato GGUF de un ajuste fino mediante LoRA sobre el modelo multimodal Qwen3-VL-4B-Instruct, desarrollado por el usuario shanewei. El ajuste se ha realizado sobre el conjunto de datos dermatologico PAD-UFES-20 y esta orientado a tareas de clasificacion e investigacion medica sobre imagenes de lesiones cutaneas. El modelo base pertenece a la familia Qwen3-VL de Alibaba, con 4.000 millones de parametros y capacidad de procesamiento conjunto de texto e imagen.
+pad-qwen3vl-lora-v1-GGUF es un ajuste fino mediante LoRA del modelo multimodal Qwen3-VL-4B-Instruct, especializado en el diagnóstico de lesiones cutáneas a partir de fotografías clínicas y una breve descripción del caso. Lo desarrolla el usuario shanewei y se distribuye en formato GGUF cuantizado a Q4_K_M para inferencia local con llama.cpp o LM Studio. El modelo recibe una imagen de una lesión junto con datos del paciente (edad, sexo, localización corporal y síntomas) y devuelve una de seis categorías diagnósticas: carcinoma basocelular (BCC), carcinoma escamoso (SCC), melanoma (MEL), nevus melanocítico (NEV), queratosis actínica (ACK) y queratosis seborreica (SEK).
 
-El artefacto publicado contiene unicamente los pesos del modelo de lenguaje cuantizados en Q4_K_M (2,50 GB, 4,95 bits por peso), generados con llama.cpp build b13024. Para la inferencia multimodal es necesario emparejarlo con el proyector de vision (mmproj) correspondiente en formato GGUF, que no se incluye en este repositorio. La inferencia puramente textual funciona de forma directa en llama-cli o LM Studio.
+El modelo base Qwen3-VL-4B-Instruct aporta la torre visual y el decodificador de lenguaje de aproximadamente 4.022 millones de parámetros; el ajuste LoRA se aplicó únicamente sobre los pesos del modelo de lenguaje, dejando congelados la torre visual y el proyector. Esto permite reutilizar el mmproj oficial del modelo base sin modificaciones. El entrenamiento se realizó sobre PAD-UFES-20, un conjunto de 2.187 imágenes clínicas de una cohorte brasileña, con 3 épocas y un batch efectivo de 16.
 
-El modelo declara una precision de validacion del 77,5% sobre 111 imagenes, un dato que debe interpretarse con cautela dado el tamano reducido del conjunto de validacion y la ausencia de benchmarks estandar publicados. La licencia es Apache 2.0, heredada del modelo base, aunque el autor restringe explicitamente el uso a investigacion y prohibe su empleo en diagnostico clinico o atencion al paciente.
+Su relevancia es acotada y de carácter investigador: demuestra cómo un modelo visión-lenguaje pequeño (4B) puede adaptarse a una tarea médica concreta con un LoRA ligero y desplegarse en hardware de consumo. No obstante, la precisión reportada (77,5 % en validación) y las debilidades en clases poco representadas, especialmente el melanoma, limitan cualquier uso clínico. La licencia Apache 2.0 del modelo base y del ajuste facilita su experimentación, pero el autor declara explícitamente que es solo para investigación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision-lenguaje), base Qwen3-VL-4B-Instruct con adaptador LoRA |
-| Parametros totales | 4.000 millones (modelo base); parametros del adaptador LoRA no disponibles |
+| Arquitectura | Transformer multimodal (torre visual + decodificador de lenguaje), ajuste LoRA sobre el modelo de lenguaje; torre visual y proyector congelados |
+| Parametros totales | 4.022.468.096 (modelo base Qwen3-VL-4B-Instruct) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen3-VL-4B-Instruct, no especificada en la model card) |
-| Tipos de cuantizacion | Q4_K_M (4,95 BPW); unico archivo publicado |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_K_M (2,50 GB / 2,33 GiB, 4,95 BPW); el mmproj se ofrece en F16 (836 MB) y Q8_0 (454 MB) |
+| Idiomas soportados | chino (entrenamiento y validación), inglés (prompts no validados); etiquetas de la model card: zh, en |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo `pad_qwen3vl_lora_v1_q4_k_m.gguf`); requiere mmproj GGUF para vision |
+| Formato de pesos | GGUF (solo pesos de lenguaje); mmproj separado en GGUF |
+| Modelo base | Qwen/Qwen3-VL-4B-Instruct |
+| Metodo de ajuste | LoRA r=16, alpha=32, 3 epocas, batch efectivo 16, lr 1e-4 |
+| Dataset de entrenamiento | PAD-UFES-20 (CC BY 4.0), 2.187 imagenes de entrenamiento |
+| Tamano del repo | 2,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-VL-4B-Instruct, un transformer multimodal de la familia Qwen3-VL que combina un codificador de vision con un modelo de lenguaje para tareas de comprension de imagen y texto. Sobre esta base se aplico un ajuste fino mediante LoRA, cuyos pesos se han fusionado y posteriormente cuantizado a Q4_K_M con llama.cpp. No se especifican en la model card el rango del adaptador LoRA, la tasa de aprendizaje, el numero de pasos ni la composicion exacta del dataset mas alla de su origen.
+El modelo hereda la arquitectura de Qwen3-VL-4B-Instruct: un transformer multimodal compuesto por una torre visual, un proyector que alinea las representaciones visuales con el espacio del lenguaje y un decodificador de lenguaje autorregresivo. Sobre este último se aplicó un adaptador LoRA de rango 16 y alpha 32, entrenado durante 3 épocas con un batch efectivo de 16 y una tasa de aprendizaje de 1e-4. La torre visual y el proyector permanecieron congelados, lo que explica que el mmproj oficial del modelo base funcione sin cambios sobre el adaptador resultante.
 
-El entrenamiento utiliza el conjunto PAD-UFES-20, un dataset dermatologico publico con licencia CC BY 4.0 que contiene imagenes clinicas de lesiones cutaneas con anotaciones diagnosticas. No se documenta si se aplicaron tecnicas de RLHF, DPO u otras fases de alineacion adicionales sobre el ajuste supervisado. La unica metrica reportada es una precision de validacion del 77,5% sobre 111 imagenes, sin desglose por clase ni intervalos de confianza.
+El conjunto de entrenamiento es PAD-UFES-20, formado por 2.187 imágenes clínicas de lesiones cutáneas procedentes de una única cohorte brasileña, con licencia CC BY 4.0. La partición de validación se realizó a nivel de paciente, con 111 imágenes reservadas. El modelo se entrenó con prompts de descripción de caso en chino y responde con el nombre del diagnóstico en chino más el código (por ejemplo, 基底细胞癌 (BCC)). No se documenta el uso de RLHF, DPO ni otras técnicas de alineación adicionales, ni el número de tokens de entrenamiento del modelo base.
 
 ## Capacidades
 
-- Generacion de texto e inferencia puramente textual directa en llama-cli o LM Studio con el archivo GGUF cuantizado.
-- Procesamiento multimodal de imagenes (clasificacion de lesiones cutaneas) siempre que se empareje con el proyector de vision mmproj compatible en formato GGUF.
-- Clasificacion dermatologica orientada a las clases del dataset PAD-UFES-20, segun el ajuste fino realizado.
-- Capacidades generales heredadas del modelo base Qwen3-VL-4B-Instruct (razonamiento, codigo, matematicas, tool calling), aunque no se garantiza que se conserven intactas tras el ajuste LoRA y la cuantizacion.
-- Soporte multilingue: no disponible en la informacion proporcionada.
-- Modo thinking, vision o audio adicional: no disponible en la informacion proporcionada.
+- Generación de texto conversacional y razonamiento multimodal sobre imágenes clínicas de lesiones cutáneas.
+- Clasificación de lesiones en seis categorías diagnósticas: BCC, SCC, MEL, NEV, ACK y SEK.
+- Integración de imagen y descripción textual del caso (edad, sexo, localización corporal, síntomas) en una única respuesta.
+- Inferencia solo texto disponible con llama-cli o LM Studio sin necesidad del mmproj.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingües: entrenado y validado en chino; los prompts en inglés no fueron validados.
+- Capacidad especial: diagnóstico dermatológico asistido por imagen, limitado a una única imagen y un único diagnóstico por consulta.
 
 ## Casos de uso
 
-- Investigacion en dermatologia asistida por IA: el modelo permite experimentar con clasificacion de lesiones cutaneas sobre el dataset PAD-UFES-20 y comparar arquitecturas multimodales en entornos de laboratorio con recursos limitados.
-- Prototipado rapido en local: al ocupar 2,50 GB en Q4_K_M, se puede desplegar en un portatil o estacion de trabajo sin GPU dedicada para validar pipelines de vision-lenguaje antes de escalar a modelos mayores.
-- Docencia y formacion: sirve como ejemplo practico de ajuste fino LoRA sobre un modelo multimodal y de cuantizacion GGUF para cursos de machine learning aplicado a imagen medica.
-- Evaluacion de tecnicas de cuantizacion: permite medir el impacto de Q4_K_M sobre la precision de un modelo multimodal ajustado, comparando con los pesos sin cuantizar del adaptador original.
-- Generacion de descripciones textuales de imagenes dermatologicas: en pipelines de anotacion asistida para investigadores que necesiten preetiquetar grandes volumenes de imagenes antes de la revision humana.
-- Integracion en herramientas de escritorio: mediante llama.cpp o LM Studio se puede incorporar a aplicaciones locales de analisis de imagenes medicas con requisitos de privacidad estrictos, sin enviar datos a la nube.
+- Investigación en dermatología asistida por IA: el modelo permite reproducir y comparar experimentos de clasificación de lesiones sobre PAD-UFES-20 en hardware local, sirviendo como línea base para estudios académicos.
+- Prototipado de aplicaciones de triaje cutáneo: con 4B de parámetros y cuantización Q4_K_M, puede desplegarse en portátiles con GPU de consumo para demostraciones de triaje no clínico en entornos controlados.
+- Docencia y formación: útil para ilustrar cómo un LoRA ligero sobre un modelo visión-lenguaje adapta un modelo generalista a una taxonomía médica concreta, mostrando el flujo completo desde el ajuste hasta la cuantización GGUF.
+- Evaluación de robustez ante cambio de dominio: permite estudiar cómo se degrada la precisión al pasar de fotografías clínicas de una cohorte brasileña a otras cámaras, poblaciones o imágenes dermatoscópicas.
+- Pruebas de integración de pipelines multimodales locales: sirve para validar flujos con llama-mtmd-cli o LM Studio que combinan imagen, texto y salida estructurada por código diagnóstico.
+- Análisis de sesgos y clases minoritarias: el desequilibrio del dataset (52 imágenes de melanoma en entrenamiento, 1 en validación) lo convierte en un caso de estudio útil sobre el impacto de la escasez de datos en clases críticas.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Conjunto |
-|---|---|---|
-| Precision de validacion | 77,5% | 111 imagenes de validacion (PAD-UFES-20) |
+| Metrica | Valor |
+|---|---|
+| Precision global en validacion | 77,5 % (86/111 imagenes, split por paciente, decodificacion greedy) |
+| SEK (queratosis seborreica) | 92,3 % |
+| ACK (queratosis actinica) | 90,3 % |
+| BCC (carcinoma basocelular) | 81,0 % |
+| NEV (nevus melanocitico) | 54,5 % |
+| SCC (carcinoma escamoso) | 46,2 % |
+| MEL (melanoma) | 0/1 (una sola muestra; cifra no representativa) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El unico dato reportado es la precision de validacion sobre 111 imagenes, sin comparacion con el modelo base ni con alternativas.
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K) ni comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,5-3 GB para el archivo Q4_K_M; para vision hay que sumar el proyector mmproj GGUF, cuyo tamano no se especifica.
-- GPU recomendadas: cualquier GPU consumer con 6-8 GB de VRAM es suficiente para el modelo de lenguaje; para vision conviene disponer de 8 GB o mas.
-- Cabe en GPU consumer: si, en tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores; tambien puede ejecutarse en CPU dada la baja huella de memoria.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), LM Studio; vLLM y TGI no soportan GGUF de forma nativa sin conversion.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: en torno a 2,5 GB para los pesos Q4_K_M más el mmproj (454 MB en Q8_0 o 836 MB en F16); con overhead de contexto, un presupuesto de 4-6 GB de VRAM es razonable.
+- GPU recomendadas: cualquier GPU con 6 GB o más de VRAM; tarjetas de consumo como RTX 3060, RTX 4060, RTX 4090 funcionan; A100 o H100 no son necesarias para este tamaño.
+- Cabe en GPU de consumo: sí, en la mayoría de tarjetas con 6 GB o más; también puede ejecutarse en CPU con llama.cpp, con mayor latencia.
+- Opciones de despliegue: llama.cpp (llama-mtmd-cli para multimodal, llama-cli para texto), LM Studio. vLLM y TGI no están documentados para este artefacto GGUF en la informacion proporcionada.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| pad-qwen3vl-lora-v1-GGUF | 4B (base) | no disponible | Apache 2.0 | GGUF Q4_K_M | Ajuste dermatologico, solo investigacion |
-| Qwen3-VL-4B-Instruct | 4B | no disponible | Apache 2.0 | safetensors | Modelo base generalista sin ajuste medico |
-| Alternativas medicas multimodales | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
+| pad-qwen3vl-lora-v1-GGUF | 4,02B | no disponible | Dermatologia (6 clases) sobre Qwen3-VL-4B | Apache 2.0 | GGUF en Hugging Face |
+| Qwen3-VL-4B-Instruct (base) | 4,02B | no disponible | Vision-lenguaje generalista | Apache 2.0 | Pesos y GGUF en Hugging Face |
+| Alternativas dermatologicas especializadas | no disponible | no disponible | Clasificacion de lesiones | no disponible | no disponible |
 
-No se dispone de informacion suficiente para comparar con modelos medicos multimodales especificos de forma rigurosa. La comparacion natural es con el modelo base Qwen3-VL-4B-Instruct, que ofrece capacidades generales sin especializacion dermatologica.
+No se dispone de datos de benchmarks comparativos con otros modelos dermatológicos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente de investigacion: el autor prohibe explicitamente el uso para diagnostico clinico, consejo medico o atencion al paciente.
-- Precision limitada: el 77,5% se calculo sobre solo 111 imagenes, un conjunto demasiado pequeno para extraer conclusiones robustas sobre el rendimiento real.
-- Sesgos del dataset: PAD-UFES-20 procede de una poblacion concreta (Brasil) y puede no generalizar a otras demografias, tonos de piel o condiciones de captura.
-- Riesgo de alucinacion: como todo modelo de lenguaje, puede generar descripciones o diagnosticos plausibles pero incorrectos, especialmente fuera de la distribucion de entrenamiento.
-- Limitacion multimodal: el archivo GGUF publicado no incluye el proyector de vision; sin el mmproj adecuado, la entrada de imagenes no funciona.
-- Impacto de la cuantizacion: Q4_K_M puede degradar la precision respecto a los pesos originales del adaptador, y no se documenta la magnitud de esa perdida.
-- Idiomas y contexto: no se especifican los idiomas soportados ni la longitud de contexto efectiva tras el ajuste.
-- Ausencia de benchmarks estandar: no hay resultados en MMLU, HumanEval ni otros conjuntos de referencia, lo que dificulta la comparacion objetiva.
-- Repositorio con 0 descargas y 1 like: no hay evidencia de validacion por parte de la comunidad.
+- Entrenado con un único dataset (PAD-UFES-20) de una sola cohorte brasileña: se espera degradación ante cambios de población, cámara o imágenes dermatoscópicas.
+- Clases minoritarias débiles: el melanoma tuvo 52 imágenes de entrenamiento y 1 de validación; no debe usarse para descartar melanoma.
+- Salida de una sola imagen y un solo diagnóstico, sin estimación de incertidumbre ni diagnóstico diferencial.
+- Prompts en inglés no validados; el modelo fue entrenado con descripciones de caso en chino y responde en chino.
+- Riesgo de alucinación inherente a los modelos de lenguaje, agravado en un dominio médico donde los errores tienen consecuencias graves.
+- Sesgos derivados del desequilibrio de clases del dataset y de la sobrerrepresentación de ciertos fototipos y localizaciones.
+- Restricciones de licencia: Apache 2.0 permite uso comercial del artefacto, pero el autor declara que es solo para investigación y no es un dispositivo médico; no debe emplearse para diagnóstico o decisiones de tratamiento.
+- El GGUF contiene solo los pesos de lenguaje; requiere el mmproj oficial del modelo base para entrada de imagen, lo que añade un paso de configuración y un archivo adicional.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/shanewei/pad-qwen3vl-lora-v1-GGUF
+- Modelo en Hugging Face: https://huggingface.co/shanewei/pad-qwen3vl-lora-v1-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
-- Dataset PAD-UFES-20: no disponible enlace directo en la informacion proporcionada
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- GGUF oficial del modelo base (mmproj): https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct-GGUF
+- Dataset PAD-UFES-20: no disponible en la informacion proporcionada (referenciado como CC BY 4.0)
+- Paper o blog del autor: no disponible en la informacion proporcionada
+- Repositorio de llama.cpp: no disponible en la informacion proporcionada

@@ -2,102 +2,87 @@
 
 ## Resumen
 
-cygnet es un modelo de decisión (decision model) publicado por ollaya-dev dentro del ecosistema Ollaya, un runtime que ejecuta modelos de decisión abiertos en local de forma análoga a como Ollama ejecuta LLM. Se distribuye con el pipeline `text-classification` y la etiqueta `system-one`, y su función es recibir preguntas tipadas y devolver respuestas calibradas a través de una API compatible con TypeSafe.
+Cygnet es un paquete de decisión publicado por ollaya-dev para Ollaya, un runtime local de modelos de decisión que funciona de forma análoga a Ollama pero para clasificación y elección entre opciones tipadas. No se trata de un modelo entrenado desde cero: el repositorio no contiene pesos, sino únicamente los ficheros derivados (`decision.json` y `calibration.json`) que Ollaya utiliza para ejecutar el GGUF de terceros `ggml-org/gemma-4-12B-it-GGUF` sobre llama.cpp. La receta de adaptación corresponde a blockbrain-ai y el modelo subyacente a Google DeepMind (Gemma 4).
 
-El repositorio no contiene pesos: es una exportación ONNX (grafo fp32 para CPU y GPU) del modelo base ggml-org/gemma-4-12B-it-GGUF, desarrollado por Google DeepMind (Gemma 4) con una receta de blockbrain-ai. Los grafos referencian los ficheros de pesos originales por desplazamiento de bytes, de modo que `ollaya pull` descarga los pesos sin modificar desde el repositorio upstream, fijados a un commit concreto y verificados por sha256.
+El modelo base es un transformer de 12 mil millones de parámetros en formato GGUF, cuantizado en Q8_0, que se emplea aquí para una tarea de clasificación de texto: dada una pregunta y un conjunto de etiquetas de opción, el sistema devuelve una respuesta calibrada leyendo los logits de las opciones. La relevancia actual radica en que demuestra un patrón de empaquetado reproducible (descarga fijada a un commit, verificación sha256, calibración de temperaturas) para convertir un LLM generativo en un clasificador de decisión determinista y auditable.
 
-Con aproximadamente 12.000 millones de parámetros heredados del modelo base, cygnet está pensado para tomar decisiones discretas con probabilidades calibradas (ficheros `decision.json` y `calibration.json` con temperaturas) en lugar de generar texto libre. Se distribuye bajo licencia Apache-2.0, la misma que el modelo upstream.
+La ficha se centra en el paquete tal como está publicado; los detalles de arquitectura y entrenamiento del modelo subyacente no se especifican en la información disponible y se indican como tales. La licencia es Apache-2.0, igual que la del modelo upstream y que la del propio runtime Ollaya.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Exportacion ONNX (grafo fp32) del modelo base ggml-org/gemma-4-12B-it-GGUF; arquitectura interna del base no detallada en la informacion disponible |
-| Parametros totales | Aproximadamente 12.000 millones (segun la denominacion del tag `cygnet:12b`) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el repositorio no contiene pesos; el grafo es fp32 y referencia los GGUF del modelo base) |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Transformer (modelo base Gemma 4); empaquetado como modelo de decisión sobre llama.cpp |
+| Parametros totales | 12B (según el tag `cygnet:12b` y el nombre del GGUF) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q8_0 (único fichero referenciado: `gemma-4-12B-it-Q8_0.gguf`); no se listan otras variantes |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (grafo fp32 sin pesos propios; referencia por byte offset a los pesos GGUF upstream) |
+| Formato de pesos | GGUF (pesos upstream, no incluidos en este repositorio); ficheros derivados JSON (`decision.json`, `calibration.json`) |
 
 ## Arquitectura y entrenamiento
 
-cygnet no es un modelo entrenado desde cero, sino una envoltura de decisión sobre el modelo base ggml-org/gemma-4-12B-it-GGUF. El artefacto publicado es un grafo ONNX en fp32 exportado desde el modelo original; no se incluyen pesos en el repositorio, ya que cada grafo referencia los ficheros de pesos de los autores por desplazamiento de bytes. El runtime descarga esos pesos desde los repositorios upstream, sin modificar y anclados a un commit, y verifica su sha256.
+El repositorio no contiene pesos ni documentación de entrenamiento propio. La arquitectura efectiva es la del modelo base Gemma 4 de 12B en su variante instruct, ejecutada mediante llama.cpp en la build fijada b11146. La capa de adaptación consiste en un prompt de decisión, un conjunto de etiquetas de opción que Ollaya lee de los logits y unos ajustes de llama.cpp definidos en `decision.json`, junto con temperaturas de calibración en `calibration.json`. No se documentan tokens de entrenamiento, composición del dataset ni etapas de RLHF o DPO para este paquete.
 
-No se detallan en la informacion disponible ni el numero de tokens de entrenamiento, ni la composicion del dataset, ni si hubo fases de RLHF o DPO. La capa especifica de Ollaya anade dos artefactos: `decision.json`, que define la disposicion de la secuencia y los tokens especiales, y `calibration.json`, que contiene las temperaturas empleadas para calibrar las probabilidades de cada opcion. La model card reporta paridad con llama-server (build b11146) sobre el mismo GGUF en CUDA (RTX 4090): 502 preguntas con decisiones identicas, logits de opcion con diferencias dentro de 7,7e-6 y probabilidades dentro de 4,1e-7, ademas de coincidencia de mensajes de usuario con el shim propio de Cygnet en 1.364 prompts de prueba.
+La innovación técnica destacable es el mecanismo de paridad y reproducibilidad: la descarga se fija a un commit concreto (`e3e6817`), se verifica el sha256 y el runner de Ollaya replica el comportamiento de llama-server estándar. Según la model card, sobre 502 preguntas con CUDA en una RTX 4090 todas las decisiones coinciden, con logits de opción dentro de 7.7e-6 y probabilidades dentro de 4.1e-7; además, los mensajes de usuario son idénticos al shim propio de Cygnet en 1.364 prompts de prueba. No se mencionan técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Clasificacion y toma de decisiones: recibe preguntas tipadas y devuelve respuestas calibradas con probabilidades por opcion.
-- Modelo de decision "system-one": orientado a respuestas rapidas y discretas en lugar de generacion de texto abierto.
-- Salida calibrada: incorpora temperaturas en `calibration.json` para ajustar las probabilidades emitidas.
-- API compatible con TypeSafe para integracion en aplicaciones tipadas.
-- Ejecucion local mediante el runtime de Ollaya (`ollaya run cygnet`).
-- Paridad funcional verificada con llama-server sobre el mismo GGUF, en CPU y GPU.
-- Soporte de tool calling, agentes, vision, audio o modo thinking: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles.
+- Clasificación de texto y decisión entre opciones tipadas: recibe una pregunta y un conjunto de etiquetas y devuelve una opción con probabilidad calibrada.
+- Salida calibrada mediante temperaturas ajustadas por etiqueta (`calibration.json`).
+- Ejecución local determinista sobre llama.cpp, con paridad verificada frente a llama-server.
+- Integración mediante API compatible con TypeSafe, según la model card.
+- Instalación y ejecución con el comando `ollaya run cygnet` y descarga con `ollaya pull`.
+- Capacidades generativas, de razonamiento, código, matemáticas, visión, tool calling o agentes: no documentadas para este paquete; el pipeline declarado es `text-classification`.
+- Capacidades multilingües: no disponibles.
+- Modo thinking, visión o audio: no documentados.
 
 ## Casos de uso
 
-- Enrutamiento de peticiones en pipelines de IA: usar cygnet para decidir a que modelo o herramienta derivar cada consulta, aprovechando sus probabilidades calibradas por opcion.
-- Clasificacion de intenciones en asistentes conversacionales: dado un mensaje tipado, asignar la intencion o categoria correspondiente antes de invocar un LLM generativo.
-- Triaje y priorizacion de tickets: clasificar incidencias por categoria o urgencia como paso previo en flujos de soporte, con decision local y sin enviar datos a la nube.
-- Moderacion de contenido con umbrales calibrados: decidir si un texto requiere revision humana en funcion de la probabilidad calibrada de cada clase.
-- Control de agentes y puertas de decision (gating): decidir si un agente debe continuar, pedir confirmacion o detenerse, integrado mediante la API TypeSafe de Ollaya.
-- Procesamiento en local con requisitos de privacidad: desplegar la decision en CPU o GPU on-premise, dado que el runtime descarga y verifica los pesos sin depender de servicios externos.
-- Despliegue como capa de decision estandarizada: reutilizar el mismo modelo base Gemma 4 12B mediante el grafo ONNX y los ficheros de decision, manteniendo la reproducibilidad por commit fijado y verificacion sha256.
+- Enrutamiento de consultas en soporte técnico: clasificar cada ticket entrante en categorías predefinidas (facturación, incidencia técnica, cancelación) usando las etiquetas de opción del `decision.json` y las probabilidades calibradas para priorizar la cola.
+- Moderación de contenido con umbrales: asignar cada mensaje a etiquetas como permitido, revisar o bloquear, aprovechando la calibración de temperaturas para fijar umbrales de confianza reproducibles.
+- Triaje de solicitudes en pipelines internos: decidir si una petición requiere intervención humana o puede automatizarse, con decisiones deterministas que facilitan la auditoría.
+- Clasificación de documentos en procesos de back office: etiquetar contratos, facturas o correos según su tipo antes de derivarlos a un sistema de gestión documental.
+- Evaluación de respuestas en control de calidad: comparar la salida de un LLM generativo con opciones de calidad (correcta, parcial, incorrecta) para construir métricas automáticas.
+- Sistemas de decisión embebidos en aplicaciones TypeSafe: exponer la clasificación detrás de una API tipada en servicios JVM, con el modelo ejecutándose en local y sin dependencia de proveedores externos.
+- Reproducción de experimentos: usar el pin de commit y la verificación sha256 para garantizar que las decisiones de un estudio se replican exactamente en otra máquina.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card unicamente reporta datos de paridad con llama-server (build b11146) sobre el mismo GGUF en CUDA (RTX 4090):
-
-| Metrica de paridad | Resultado |
-|---|---|
-| Preguntas evaluadas | 502 |
-| Decisiones coincidentes | Todas |
-| Diferencia en logits de opcion | Dentro de 7,7e-6 |
-| Diferencia en probabilidades | Dentro de 4,1e-7 |
-| Prompts de usuario coincidentes con el shim de Cygnet | 1.364 |
+No se han publicado resultados de benchmarks en la información disponible. La model card solo aporta métricas de paridad del runner frente a llama-server sobre 502 preguntas (decisiones idénticas, logits dentro de 7.7e-6 y probabilidades dentro de 4.1e-7) y coincidencia de mensajes de usuario en 1.364 prompts, que no constituyen benchmarks de calidad del modelo.
 
 ## Requisitos de hardware
 
-- El repositorio no incluye pesos, por lo que la huella de memoria depende del GGUF del modelo base que descargue el runtime.
-- Grafo fp32 disponible para CPU y GPU.
-- Estimacion en fp32 (12.000 millones de parametros, ~4 bytes por parametro): en torno a 48 GB de VRAM o RAM. Estimacion orientativa no confirmada en la informacion disponible.
-- Con cuantizacion GGUF del modelo base, el consumo baja de forma proporcional; los valores concretos de cada cuantizacion no estan disponibles.
-- Validado en CUDA sobre una RTX 4090 segun la model card.
-- GPU recomendadas para fp32 o mayor throughput: A100 o H100. No se aportan cifras de latencia ni throughput.
-- Puede caber en GPU de consumo (por ejemplo RTX 4090, 24 GB) si se usa una cuantizacion adecuada del modelo base.
-- Opciones de despliegue: runner de Ollaya (`ollaya run cygnet`), llama-server (build b11146, referencia de paridad) y ONNX Runtime para el grafo exportado.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 12B parámetros en Q8_0 el peso de los pesos ronda los 12-13 GB, a lo que hay que sumar la memoria del contexto y del runtime de llama.cpp.
+- GPU recomendadas: la model card cita CUDA sobre RTX 4090 como plataforma de verificación de paridad; no se documentan otras GPU.
+- ¿Cabe en GPU de consumo? Con Q8_0 y 12B, previsiblemente sí en tarjetas con 16 GB o más de VRAM (por ejemplo, RTX 4080/4090 o equivalentes), aunque el dato no está confirmado en la información disponible.
+- Opciones de despliegue: llama.cpp mediante el runner de Ollaya (build fijada b11146); también debería poder ejecutarse con llama-server estándar sobre el mismo GGUF, dado que la paridad está verificada, aunque no se documenta como opción oficial.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-La informacion disponible no describe modelos de decision directamente comparables. La comparacion mas inmediata es con el propio modelo base del que deriva cygnet.
-
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| cygnet (ollaya-dev) | ~12B | No disponible | ONNX (grafo fp32 sin pesos) | Apache-2.0 | Envoltura de decision con `decision.json` y `calibration.json`; paridad con llama-server b11146 |
-| ggml-org/gemma-4-12B-it-GGUF | ~12B | No disponible | GGUF | Apache-2.0 | Modelo base upstream; pesos referenciados por byte offset desde cygnet |
-| Otros modelos de decision comparables | No disponible | No disponible | No disponible | No disponible | No se dispone de informacion sobre alternativas equivalentes |
+| Cygnet (ollaya-dev) | 12B (base Gemma 4) | no disponible | Clasificación de decisión sobre GGUF | Apache-2.0 | Hugging Face, vía Ollaya |
+| gemma-4-12B-it-GGUF (ggml-org) | 12B | no disponible | Generación de texto instruct en GGUF | Apache-2.0 (según upstream) | Hugging Face |
+| Modelos de clasificación dedicados (p. ej., DeBERTa o similares) | no disponible | no disponible | Clasificación de texto | variable | Hugging Face |
+
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: su uso requiere descargar los ficheros GGUF del modelo base y verificar su sha256, lo que anade dependencia de los repositorios upstream.
-- No se han publicado datos de sesgos, evaluaciones eticas ni resultados de benchmarks en la informacion disponible.
-- Riesgo de alucinacion y de calibracion incorrecta en dominios fuera de la distribucion de entrenamiento del modelo base; las temperaturas de `calibration.json` estan pensadas para ajustar probabilidades, no para garantizar su correccion.
-- No se documentan los idiomas soportados, la longitud de contexto efectiva ni las cuantizaciones validadas.
-- Al ser una envoltura de decision sobre Gemma 4, hereda las limitaciones del modelo base, que no se detallan en la informacion proporcionada.
-- Licencia Apache-2.0 tanto para cygnet como para Ollaya y el modelo upstream; conviene revisar los terminos del modelo base antes de un uso comercial en produccion.
-- La paridad reportada esta medida en una unica configuracion (CUDA, RTX 4090, build b11146 de llama-server); no se garantiza un comportamiento identico en otros entornos.
-- El numero de descargas y likes del repositorio es cero, por lo que no existe aun validacion por parte de la comunidad.
+- El repositorio no contiene pesos: requiere descargar el GGUF desde el repositorio de terceros, con la dependencia y el pin de commit que ello implica.
+- El paquete está diseñado para el runtime Ollaya; fuera de él, su uso requiere replicar manualmente el prompt, las etiquetas y la calibración.
+- Solo se documenta la cuantización Q8_0; no hay variantes ligeras para entornos con poca memoria.
+- No se documentan idiomas soportados, sesgos conocidos ni tasas de alucinación; al tratarse de un modelo de decisión, los errores se manifiestan como clasificaciones incorrectas con probabilidad asociada.
+- La calibración de temperaturas es específica del prompt y las etiquetas incluidas; cambiar las opciones o el formato invalida la calibración.
+- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo upstream y de Gemma 4 antes de desplegar en producción.
+- El número de descargas es cero y el de likes es cuatro, lo que sugiere un proyecto muy reciente y con poca validación comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ollaya-dev/cygnet
-- Modelo base: https://huggingface.co/ggml-org/gemma-4-12B-it-GGUF
+- Repositorio en Hugging Face: https://huggingface.co/ollaya-dev/cygnet
+- Modelo base en Hugging Face: https://huggingface.co/ggml-org/gemma-4-12B-it-GGUF
 - Commit fijado del modelo base: https://huggingface.co/ggml-org/gemma-4-12B-it-GGUF/tree/e3e681731089efaa3f0917336944ac64752db8ba
-- Repositorio de Ollaya: https://github.com/ollaya-dev/ollaya
+- Repositorio de Ollaya en GitHub: https://github.com/ollaya-dev/ollaya

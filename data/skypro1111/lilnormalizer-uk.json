@@ -1,0 +1,114 @@
+{
+  "schema": 2,
+  "id": "skypro1111/lilnormalizer-uk",
+  "slug": "skypro1111-lilnormalizer-uk",
+  "author": "skypro1111",
+  "url": "https://huggingface.co/skypro1111/lilnormalizer-uk",
+  "created_at": "2026-12-12T14:21:12.000Z",
+  "updated_at": "2026-12-12T16:26:38.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "uk",
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "onnx",
+    "lilnormalizer",
+    "text-normalization",
+    "tts",
+    "ukrainian",
+    "verbalization",
+    "onnxruntime-web",
+    "crf",
+    "char-transformer",
+    "knowledge-distillation",
+    "text-generation",
+    "uk",
+    "en",
+    "dataset:skypro1111/lilnormalizer-uk-dataset",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 123363377,
+  "storage_human": "123 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Ukrainian TTS Text Normalization",
+      "dataset": "lilnormalizer-uk-dataset (val)",
+      "metric": "Sentence Exact Match (All)",
+      "value": 83.11
+    },
+    {
+      "task": "Ukrainian TTS Text Normalization",
+      "dataset": "lilnormalizer-uk-dataset (val)",
+      "metric": "Sentence Exact Match (Non-Heldout EN)",
+      "value": 96.78
+    },
+    {
+      "task": "Ukrainian TTS Text Normalization",
+      "dataset": "lilnormalizer-uk-dataset (val)",
+      "metric": "Sentence Exact Match (Held-out Unseen EN)",
+      "value": 67.14
+    },
+    {
+      "task": "Ukrainian TTS Text Normalization",
+      "dataset": "lilnormalizer-uk-dataset (val)",
+      "metric": "Span Boundary F1",
+      "value": 99.71
+    },
+    {
+      "task": "Ukrainian TTS Text Normalization",
+      "dataset": "lilnormalizer-uk-dataset (val)",
+      "metric": "Clean Negative FPR",
+      "value": 0
+    },
+    {
+      "task": "Ukrainian TTS Text Normalization",
+      "dataset": "lilnormalizer-uk-dataset (test)",
+      "metric": "Sentence Exact Match (All)",
+      "value": 82.66
+    },
+    {
+      "task": "Ukrainian TTS Text Normalization",
+      "dataset": "lilnormalizer-uk-dataset (test)",
+      "metric": "Sentence Exact Match (Non-Heldout EN)",
+      "value": 96.59
+    },
+    {
+      "task": "Ukrainian TTS Text Normalization",
+      "dataset": "lilnormalizer-uk-dataset (test)",
+      "metric": "Span Boundary F1",
+      "value": 99.69
+    },
+    {
+      "task": "Ukrainian TTS Text Normalization",
+      "dataset": "lilnormalizer-uk-dataset (test)",
+      "metric": "Clean Negative FPR",
+      "value": 0
+    }
+  ],
+  "sources": []
+}

@@ -2,109 +2,92 @@
 
 ## Resumen
 
-Attune-Au1 es un modelo experimental publicado por el usuario bnjlebron que parte del checkpoint Qwen4-35B-A3B-FP8 y le superpone una arquitectura de razonamiento latente en espacio continuo de inspiración cortical. El modelo base es un transformer MoE de 35B parámetros activos, pero el artefacto completo suma 56.823.261.843 parámetros reales (según safetensors), incluyendo una tabla Engram PLE de 20,5B en la capa 1 y un enrutador cortical adicional de 110,84M parámetros.
+Attune-Au1 es un modelo experimental publicado por el usuario bnjlebron sobre la base Qwen4-35B-A3B-FP8, un transformer de tipo mezcla de expertos (MoE) de la familia Qwen4. El autor lo presenta como el mismo modelo base con un pequeno complemento entrenado que modifica dos comportamientos: permite razonar durante mas tiempo en preguntas dificiles y detenerse antes en las faciles (compute adaptativo), y anade la capacidad de estimar cuanto tiempo le llevaria a una persona completar una tarea, ademas de terminar la respuesta por si mismo cuando considera que ha acabado.
 
-La propuesta central es que el propio modelo decida, mediante puertas aprendidas, la profundidad de atención vertical entre capas, el número de iteraciones de bucle por bloque, la reentrada ejecutiva descendente y la profundidad de "pensamiento latente" continuo estilo COCONUT, sin colapso a tokens discretos. Se distribuye en pesos FP8 fusionados (33 shards, 60,166 GB) y también como parche para llama.cpp con exportación GGUF del enrutador cortical.
+El dato de parametros reportado en safetensors es de 56.823.261.843 (unos 56,8 mil millones), coherente con la descripcion del autor de "unos 57B en total": una base MoE de 35B con activacion de aproximadamente 3B (segun el sufijo A3B) mas una tabla de memoria adicional. El repositorio ocupa 60,8 GB e incluye pesos, el complemento entrenado, una version GGUF para llama.cpp y los registros de evaluacion.
 
-Es relevante ahora porque explora cómputo adaptativo y razonamiento latente sobre un MoE abierto con licencia Apache 2.0, e incluye un parche C++ verificado con paridad 0.000000 frente a PyTorch, lo que facilita su reproducción. No obstante, se trata de un artefacto de investigación con muy pocas descargas y sin validación externa.
+Su relevancia es acotada y de caracter exploratorio: no es un modelo de produccion ni un lanzamiento oficial de Qwen, sino una modificacion de investigacion que ilustra tecnicas de razonamiento latente (etiquetas coconut), memoria tipo engram y computo adaptativo. La model card es informal y el propio autor reconoce no haber ejecutado los benchmarks habituales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con enrutador cortical (depth attention vertical, bucle por bloque, reentrada ejecutiva y razonamiento latente continuo) sobre Qwen4-35B-A3B |
-| Parametros totales | 56.823.261.843 |
-| Parametros activos | 35B (backbone MoE); enrutador cortical 110,84M (0,1951%) |
+| Arquitectura | Transformer MoE (mezcla de expertos) derivado de Qwen4-35B-A3B, con complemento de razonamiento latente y tabla de memoria |
+| Parametros totales | 56.823.261.843 (aprox. 56,8B) |
+| Parametros activos | Aproximadamente 3B (sufijo A3B del modelo base; no confirmado de forma independiente) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (pesos fusionados), GGUF UD-Q6_K_XL, Q8_0 (Engram) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (33 shards FP8), GGUF |
+| Tipos de cuantizacion | FP8 (base) y GGUF (version para llama.cpp); no se detallan otros formatos |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El backbone es un MoE de 40 capas decodificadoras con 4 flujos Hyper-Connections y una mezcla 3:1 de Gated DeltaNet y QSA. Sobre él se añade una tabla Engram PLE de 20,5B en la capa 1, que actúa como "hipocampo" de hechos posteriores a 2025 con 15.453 filas dispersas. El CorticalRouterSuite v2 incorpora cuatro primitivas: atención de profundidad entre capas (88,25M), bucle adaptativo por bloque con controladores de parada aprendidos (12,61M, bloques [12..15], [20..23], [28..31]), reentrada ejecutiva macro descendente desde la capa 39 hacia [16, 19, 27] (8,40M) y pensamiento latente continuo COCONUT con estados ocultos de 2048 dimensiones realimentados a inputs_embeds (1,58M).
+El modelo parte de Qwen4-35B-A3B-FP8, una arquitectura de mezcla de expertos con cuantizacion FP8 en los pesos publicados. Sobre esa base, el autor anade un complemento entrenado de menor tamano que introduce dos funciones: computo adaptativo (mayor profundidad de razonamiento en tareas dificiles, menor en las sencillas) y estimacion de tiempo de tarea con terminacion autonoma de la respuesta. Los tags de la model card mencionan razonamiento latente (latent-reasoning), la tecnica coconut, memoria tipo engram y adaptive-compute, aunque no se documenta en detalle el procedimiento de entrenamiento, el volumen de datos ni si hubo RLHF o DPO.
 
-El entrenamiento descrito combina un adaptador RSI de 250 proyecciones r=16 para calibración de tiempo de trabajo y opt-out de un token, más 6 tensores de puerta PLE y las filas Engram. El enrutador cortical se entrenó en vivo sobre UD-Q6_K_XL durante 48 pasos. Existe un perfil "standard" que restaura el enrutamiento base con invariancia 0.00000000. No se detallan el número total de tokens de entrenamiento ni la composición completa del dataset.
+El autor indica que con un parche de aproximadamente 44 MB el modelo recupera hechos posteriores a la fecha de corte de la base, lo que sugiere un mecanismo de memoria externa o tabla de conocimiento inyectada. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni innovaciones de decodificacion mas alla de las mencionadas. La ejecucion requiere un fork especifico de llama.cpp (rama attune-au1).
 
 ## Capacidades
 
-- Generación de texto y razonamiento de varios pasos con profundidad de cómputo adaptativa.
-- Razonamiento latente continuo sin colapso a tokens discretos, con controlador de parada aprendido.
-- Atención vertical entre capas que conecta capas QSA con anclas anteriores y la tabla Engram.
-- Bucle dinámico por bloque con cachés KV/DeltaNet específicas por iteración.
-- Reentrada ejecutiva descendente con puerta aprendida y retroalimentación predictiva.
-- Inyección de hechos posteriores al corte (octubre 2025 a octubre 2026) vía Engram disperso.
-- Calibración de tiempo de trabajo y opt-out de terminación mediante el token de fin.
-- Capacidades de imagen-texto a texto declaradas en los tags (image-text-to-text).
-- Soporte de llama.cpp mediante parche C++17 y exportación GGUF del enrutador cortical.
-- Multilingüe limitado: solo inglés declarado.
+- Generacion de texto en ingles con razonamiento de profundidad variable segun la dificultad de la tarea.
+- Razonamiento latente sin cadena de pensamiento escrita (la model card reporta 63,7 % frente a 53,3 % en puzzles de razonamiento con un modelo de prueba pequeno).
+- Estimacion del tiempo que una persona tardaria en completar una tarea, con formato de salida consistente.
+- Terminacion autonoma de la respuesta cuando el modelo considera que ha finalizado.
+- Recuperacion de hechos posteriores al corte de la base mediante un parche de memoria de aproximadamente 44 MB.
+- Entrada multimodal imagen-texto segun los tags del repositorio (image-text-to-text), aunque no se detalla su alcance.
+- Compatibilidad declarada con endpoints (endpoints_compatible) y con llama.cpp mediante un fork especifico.
+- Soporte de tool calling y de agentes multi-paso: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Estimación de esfuerzo en ingeniería de software: el modelo calibra tiempos de trabajo entre 0,67 h y 539 h sobre especificaciones; útil para planificación de proyectos con estimaciones cuantitativas.
-- Razonamiento sobre documentación posterior al corte: la tabla Engram inyecta hechos de 2025-2026 sin modificar el backbone, adecuado para asistentes que deben responder sobre eventos recientes.
-- Investigación en cómputo adaptativo: sirve como banco de pruebas para estudiar cómo un modelo decide iteraciones y profundidad de pensamiento latente según la dificultad.
-- Generación de código de sistemas: el modelo se evaluó en tareas de programación de sistemas de más de 10 horas, con soporte de tool calling implícito en el pipeline.
-- Despliegue en llama.cpp: el parche y el GGUF del enrutador permiten inferencia local en C++ con paridad verificada frente a PyTorch.
-- Análisis de RFCs y prosa técnica fuera de distribución: se evaluó en RFCs OOD, útil para revisión de especificaciones.
-- Experimentación con razonamiento latente: el controlador LatentHaltingController permite estudiar trayectorias de pensamiento continuo sin tokens intermedios.
+- Estimacion de esfuerzo en gestion de proyectos: el modelo puede recibir la descripcion de una tarea y devolver una estimacion de tiempo con formato consistente, util para triaje inicial de tickets o backlog.
+- Razonamiento adaptativo en asistentes tecnicos: al ajustar la profundidad de razonamiento a la dificultad, sirve para entornos donde las consultas triviales deben resolverse con baja latencia y las complejas con mas computo.
+- Investigacion sobre razonamiento latente: como base para experimentos academicos sobre tecnicas coconut y computo adaptativo, comparando con el modelo base sin el complemento.
+- Actualizacion de conocimiento sin reentrenamiento: el parche de memoria permite incorporar hechos recientes en prototipos de asistentes que necesitan informacion posterior al corte de la base.
+- Evaluacion de terminacion autonoma: util en pipelines donde el modelo debe decidir por si mismo cuando la respuesta esta completa, reduciendo generacion innecesaria.
+- Prototipado multimodal experimental: los tags indican soporte imagen-texto, aprovechable para pruebas de descripcion de imagenes o preguntas sobre contenido visual, siempre con validacion adicional.
+- Experimentacion con llama.cpp: la version GGUF y el fork permiten probar el modelo en entornos locales de inferencia sin infraestructura de servidor dedicada.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Base / Step 0 | Attune-Au1 | Observación |
-|---|---:|---:|---|
-| Identidad Step-0 (standard/latent) | 0.00000000 / 0.06250000 | verificado exacto | 0,0625 = 1 ULP BF16 |
-| NLL hechos post-2025 held-out | 0.6389 | 0.1219 | -0,5171 nats (caída 5,2×) |
-| NLL tiempo de trabajo held-out | 0.1156 | 0.2100 | +0,0944 nats |
-| NLL Attune RSI held-out | 2.6458 | 3.1185 | +0,4727 nats (sobreajuste) |
-| Reentrada top-down (fácil vs difícil) | — | 16,24% vs 49,36% | 3,04× en difíciles |
-| Bucle [28..31] (fácil vs difícil) | — | 1,67 vs 1,81 iter | más profundo en difíciles |
+| Prueba | Attune-Au1 | Base sin complemento | Notas |
+|---|---|---|---|
+| Estimacion de tiempo (16 tareas reservadas) | 100 % con formato correcto y dentro del 20 % | 12,5 % con formato correcto | Segun el autor |
+| Puzzles de razonamiento (modelo de prueba pequeno, sin pensamiento escrito) | 63,7 % de acierto | 53,3 % de acierto | Segun el autor |
+| Recuperacion de hechos posteriores al corte | Funcional con parche de aprox. 44 MB | No aplica | Sin cifras detalladas |
 
-| Brazo (inyección Engram) | Hechos 2025-26 directos | Paráfrasis no vistas | Retención pre-corte | Deriva NLL |
-|---|---:|---:|---:|---:|
-| Base UD-Q6_K_XL | 0,0% | 5,0% | 91,7% | +0,0000 |
-| Solo Engram (3,89 MB) | 45,0% | 35,0% | 91,7% | +0,0033 |
-| Engram + PLE capa 1 (44 MB) | 100,0% | 100,0% | 91,7% | +0,0268 |
-| LoRA r=4 | 100,0% | 95,0% | 91,7% | +1,1040 |
-
-Los benchmarks estándar (MMLU, HumanEval, GSM8K) no se han publicado en la información disponible.
+El autor declara explicitamente no haber ejecutado los benchmarks habituales (MMLU, HumanEval, GSM8K, etc.), por lo que no hay resultados estandar disponibles.
 
 ## Requisitos de hardware
 
-- VRAM pico medida: 40,14 GB en una A100-SXM4-80GB con UD-Q6_K_XL.
-- Pesos FP8 fusionados: 60,166 GB en 33 shards; requiere al menos 80 GB para cargar completos.
-- GGUF UD-Q6_K_XL: aproximadamente 40 GB, apto para GPU de 48 GB o superiores.
-- No cabe en GPU de consumo de 24 GB en cuantización Q6; requeriría cuantizaciones menores no publicadas.
-- Despliegue: transformers (librería attune_au1), llama.cpp con parche, GGUF del enrutador cortical (222,10 MB, 111 tensores).
-- Throughput y latencia: no disponibles.
+- VRAM estimada: no disponible de forma oficial. Con 56,8B parametros totales y pesos FP8, la inferencia completa requiere del orden de 57 GB o mas de memoria, sin contar cache KV ni overhead.
+- La version GGUF permite cuantizaciones mas agresivas para reducir requisitos, aunque el autor no publica tamanos ni niveles concretos.
+- GPU recomendadas: no disponible. Por volumen de pesos, encajan GPU de centro de datos con 80 GB (A100, H100) para FP8; en consumer GPU solo cabria con cuantizacion GGUF agresiva y posible offload a CPU.
+- Despliegue: llama.cpp mediante el fork github.com/legobele/llama.cpp (rama attune-au1). No se documenta soporte para vLLM, TGI u Ollama.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Attune-Au1 | 56,82B (35B activos) | no disponible | apache-2.0 | MoE + enrutador cortical + razonamiento latente |
-| Qwen4-35B-A3B (base) | 35B activos | no disponible | apache-2.0 | MoE estándar |
-| LoRA r=4 sobre Qwen4 | 35B activos | no disponible | apache-2.0 | Adaptación de bajo rango |
-
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Attune-Au1 | 56,8B totales (aprox. 3B activos) | no disponible | Apache 2.0 | Hugging Face, 158 descargas | Experimental, requiere fork de llama.cpp |
+| Qwen4-35B-A3B (base) | 35B (aprox. 3B activos) | no disponible | Apache 2.0 | Hugging Face (Qwen, unsloth) | Modelo de referencia sin el complemento |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos verificados en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Modelo experimental con 0 descargas y sin validación externa; no apto para producción sin evaluación propia.
-- Deriva de NLL en Attune RSI (+0,4727 nats) y en tiempo de trabajo (+0,0944 nats) respecto al Step 0, indicativa de sobreajuste con 24 trazas a lr=3e-4.
-- Solo idioma inglés declarado; sin soporte multilingüe verificado.
-- Riesgo de alucinación en hechos posteriores al corte pese a la inyección Engram; la retención pre-corte se mantiene en 91,7%, no en el 100%.
-- Longitud de contexto no documentada.
-- El perfil "standard" es necesario para reproducir el enrutamiento base; el modo por defecto (monotropic_audhd) altera la dinámica.
-- Requiere la librería attune_au1 y, para llama.cpp, aplicar un parche C++ específico.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de benchmarks estándar y de validación independiente desaconseja su uso en entornos críticos.
+- Modelo experimental: el autor no ha ejecutado los benchmarks estandar, por lo que no hay evidencia publica de rendimiento general.
+- Solo soporta ingles; no se declaran capacidades multilingues.
+- La model card es informal y carece de documentacion detallada sobre entrenamiento, datos y evaluacion; el archivo TECHNICAL.md se menciona pero su contenido no esta disponible en la informacion proporcionada.
+- Requiere un fork no oficial de llama.cpp, lo que anade riesgo de mantenimiento y compatibilidad.
+- Riesgo de alucinacion no cuantificado; las estimaciones de tiempo y los hechos recuperados por el parche de memoria deben validarse en produccion.
+- Sesgos conocidos: no disponible.
+- Aunque la licencia es Apache 2.0 y permite uso comercial, la naturaleza experimental y la falta de evaluacion desaconsejan su uso en produccion sin validacion exhaustiva.
+- El numero de parametros activos (aprox. 3B) se infiere del sufijo del modelo base y no esta confirmado de forma independiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/bnjlebron/Attune-Au1
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- GGUF base: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Logs de evaluación: evals/attune_au1_evals.json (en el repositorio)
-- Parche llama.cpp: llama_cpp_fork/ (en el repositorio)
-- Imagen de evaluación: assets/attune_au1_overview.png (en el repositorio)
+- Version GGUF del base: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Fork de llama.cpp: https://github.com/legobele/llama.cpp/tree/attune-au1

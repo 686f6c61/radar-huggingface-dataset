@@ -2,87 +2,86 @@
 
 ## Resumen
 
-DataSuture Ministral 3 14B es un adaptador LoRA (PEFT) construido sobre el modelo base `mistralai/Ministral-3-14B-Instruct-2512-BF16`. Lo desarrolla el usuario sdivyanshu90 y su proposito es muy concreto: proponer reparaciones de DuckDB tras una migracion de codigo fuente, dejar intacta una consulta ya correcta o solicitar una regla de negocio que falte. No es un modelo de proposito general, sino un ajuste fino orientado a una tarea de ingenieria de datos.
+DataSuture Ministral 14B es un adaptador LoRA (PEFT) construido sobre el modelo base `mistralai/Ministral-3-14B-Instruct-2512-BF16`. Lo desarrolla el usuario sdivyanshu90 en el contexto de la competicion White Circle Halo, y su proposito es especializar el modelo base en la generacion de reparaciones SQL para DuckDB tras migraciones de esquema. El adaptador puede proponer una consulta corregida, dejar intacta una consulta ya valida o solicitar una regla de negocio que falta, lo que lo orienta a tareas de ingenieria de datos con validacion humana.
 
-El adaptador se entreno con contratos de negocio sinteticos que incluyen objetivos ejecutables y distintos formatos de SQL, usando BF16 sobre una unica GPU RTX PRO 6000. Solo se ajustaron los modulos LoRA del modelo de lenguaje, manteniendo congelado el resto del modelo base.
+El modelo no es un modelo completo, sino un conjunto de modulos LoRA entrenados en BF16 sobre una unica GPU RTX PRO 6000, con un dataset sintetico de contratos de negocio y objetivos SQL ejecutables. Se distribuye bajo licencia Apache 2.0 y requiere cargar el modelo base compuesto con `AutoModelForImageTextToText` y adjuntar el adaptador mediante `PeftModel.from_pretrained`. Su relevancia es acotada: es una prueba de concepto de ajuste fino para reparacion de SQL, no un modelo generalista.
 
-Es relevante para equipos que evaluan asistentes especializados en migraciones de datos y quieran integrar un modelo pequeno que sugiera parches SQL verificables. Su licencia Apache 2.0 y su formato PEFT facilitan la experimentacion, aunque el alcance medido se limita a datos sinteticos y a un subconjunto acotado de SQL.
+El repositorio ocupa 0,5 GB, coherente con un adaptador LoRA y no con pesos completos de 14B. La informacion publica no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer (modelo base Ministral 3 14B Instruct) |
-| Parametros totales | no disponible (el adaptador ocupa 0.5 GB; el base es de 14B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (adaptador en safetensors; el base en BF16) |
+| Arquitectura | LoRA (PEFT) sobre transformer Ministral 3 14B Instruct |
+| Parametros totales | no disponible (adaptador LoRA; base de 14B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (heredada del modelo base, no especificada) |
+| Tipos de cuantizacion | no disponible (entrenado en BF16; cuantizaciones del adaptador no documentadas) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador PEFT de tipo LoRA que se acopla al modelo base Ministral 3 14B Instruct (revision `e4cc03482199411cf0051723b3303e2c6a93c8b6`). Durante el entrenamiento solo se actualizaron los modulos LoRA del modelo de lenguaje, en precision BF16 y sobre una unica GPU RTX PRO 6000. El repositorio no detalla el rango, el alpha ni las capas objetivo del adaptador.
+El adaptador se aplica sobre Ministral 3 14B Instruct, un transformer denso de 14.000 millones de parametros. El entrenamiento consistio en ajuste fino con LoRA unicamente sobre los modulos del modelo de lenguaje, en precision BF16 y sobre una sola GPU RTX PRO 6000. La revision del modelo base fijada es `e4cc03482199411cf0051723b3303e2c6a93c8b6`, lo que permite reproducir el entorno de entrenamiento.
 
-El conjunto de entrenamiento, `sdivyanshu90/datasuture-mistral-data`, contiene contratos de negocio sinteticos con objetivos ejecutables y layouts SQL variados. Segun la model card, el entrenamiento se realizo con Halo 1.3.0. No se especifica el numero de tokens, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO.
+El dataset, `sdivyanshu90/datasuture-mistral-data`, contiene contratos de negocio sinteticos con objetivos SQL ejecutables y layouts variados. No se documenta el numero de tokens, la mezcla de datos ni si hubo etapas de RLHF o DPO. La innovacion principal es la tarea en si: reparacion de consultas DuckDB tras una migracion de origen, con capacidad de abstenerse o pedir una regla de negocio ausente.
 
 ## Capacidades
 
-- Generacion de reparaciones de DuckDB a partir de una consulta y un contexto de migracion.
-- Deteccion de consultas correctas: puede devolver la consulta sin cambios cuando no requiere reparacion.
-- Solicitud de informacion faltante: pide una regla de negocio cuando el contexto no basta para proponer un parche.
-- Generacion de SQL sobre un subconjunto acotado de la sintaxis, segun la evaluacion declarada por el autor.
-- Integracion con el chat template del modelo base y generacion desde el limite del asistente.
-- Soporte multimodal heredado del base: la carga se hace con `AutoModelForImageTextToText`, aunque el adaptador se entrena solo sobre el modulo de lenguaje.
-- Tool calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles.
+- Generacion y reparacion de SQL para DuckDB tras migraciones de esquema.
+- Deteccion de consultas ya correctas y devolucion sin cambios.
+- Formulacion de preguntas cuando falta una regla de negocio.
+- Razonamiento sobre contratos de negocio sinteticos y objetivos ejecutables.
+- Uso mediante plantilla de chat del modelo base, generando desde el limite del asistente.
+- Capacidades generales heredadas del modelo base (texto, razonamiento, codigo), no evaluadas en este adaptador.
+- Soporte de tool calling y agentes: no documentado para el adaptador.
+- Capacidades multilingues: no documentadas.
 
 ## Casos de uso
 
-- Reparacion de consultas tras migraciones de esquema: el adaptador recibe la consulta original y el contexto del cambio y propone el SQL corregido para DuckDB, lo que acelera la revision manual de pipelines migrados.
-- Validacion de parches en CI: se puede integrar como generador de propuestas que luego se ejecutan en un entorno restringido antes de aceptar el cambio, tal como recomienda el autor.
-- Deteccion de consultas ya correctas: al poder devolver la consulta sin cambios, sirve para filtrar falsos positivos en herramientas de linting de SQL y reducir ruido en las revisiones.
-- Asistente de reglas de negocio: cuando falta una definicion, el modelo pide la regla concreta en lugar de inventarla, lo que encaja en flujos de trabajo con revision humana obligatoria.
-- Formacion y prototipado: util para equipos que quieran experimentar con adaptadores LoRA sobre Ministral 3 14B en tareas de ingenieria de datos sin reentrenar el modelo completo.
-- Automatizacion de migraciones de analitica: para convertir consultas de un motor a DuckDB en entornos de laboratorio, con validacion posterior en un sandbox.
-- Generacion de casos de prueba SQL: a partir de contratos sinteticos similares a los de entrenamiento, se pueden producir consultas de ejemplo para tests de regresion.
+- Reparacion de consultas tras migracion de base de datos: el adaptador recibe una consulta DuckDB rota y propone una version corregida, util en pipelines de migracion con revision humana.
+- Validacion de SQL en entornos restringidos: se ejecuta la propuesta en un sandbox antes de aplicarla, reduciendo el riesgo de cambios destructivos.
+- Asistencia a ingenieros de datos: integrado en un editor o CLI, sugiere correcciones y explica cuando falta una regla de negocio.
+- Deteccion de consultas correctas: evita cambios innecesarios al devolver intactas las consultas ya validas, lo que reduce ruido en revisiones.
+- Generacion de pruebas sobre contratos sinteticos: sirve para validar la logica de reparacion con datasets de negocio controlados.
+- Prototipado de agentes de mantenimiento de datos: combinado con el modelo base, puede formar parte de un flujo multi-paso de diagnostico y reparacion.
+- Formacion y evaluacion: util como ejemplo reproducible de ajuste LoRA para tareas SQL acotadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica que las mediciones cubren datos sinteticos y un subconjunto acotado de SQL, sin cifras concretas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que las mediciones cubren datos sinteticos y un subconjunto acotado de SQL, sin cifras concretas.
 
 ## Requisitos de hardware
 
-- El adaptador ocupa 0.5 GB; el modelo base Ministral 3 14B en BF16 requiere aproximadamente 28 GB de VRAM solo para los pesos.
-- GPU recomendadas para el base en BF16: A100 40 GB, H100, L40S o RTX PRO 6000 (la usada en el entrenamiento).
-- En GPU de consumo: el base en BF16 no cabe en tarjetas de 24 GB; con cuantizacion de 4 bits (por ejemplo, GGUF Q4) podria caber en una RTX 4090 o RTX 3090, aunque el adaptador PEFT se aplica sobre el base y la combinacion con cuantizacion no esta documentada.
-- Opciones de despliegue: carga con `AutoModelForImageTextToText` y `PeftModel.from_pretrained`; para servir en produccion se puede exportar el adaptador fusionado y usar vLLM o TGI, aunque no hay guia oficial en el repositorio.
+- VRAM estimada para inferencia: el adaptador requiere cargar el modelo base de 14B; en BF16 se estiman aproximadamente 28 GB solo para pesos, mas overhead de activaciones y KV cache.
+- GPU recomendadas: A100 40/80 GB, H100, RTX PRO 6000 (usada en entrenamiento).
+- GPU de consumo: posible en RTX 4090 (24 GB) solo con cuantizacion del modelo base a 4 bits, no documentada para este adaptador.
+- Despliegue: carga con `AutoModelForImageTextToText` y `PeftModel.from_pretrained`; opciones como vLLM, llama.cpp u Ollama no estan documentadas para el adaptador.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DataSuture Ministral 14B (este) | 14B (base) + LoRA | no disponible | Reparacion de DuckDB | apache-2.0 | Hugging Face, 0 descargas |
-| Ministral 3 14B Instruct (base) | 14B | no disponible | Instrucciones generales | no disponible en la informacion | Hugging Face |
-| Adaptadores LoRA especializados en SQL | variable | no disponible | Text-to-SQL / reparacion | variable | Hugging Face |
+| DataSuture Ministral 14B (este) | LoRA sobre 14B | no disponible | Reparacion SQL DuckDB | Apache 2.0 | Hugging Face |
+| Ministral 3 14B Instruct (base) | 14B | no disponible | Instrucciones generales | Apache 2.0 | Hugging Face |
+| Alternativas de ajuste SQL | no disponible | no disponible | Reparacion/generacion SQL | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No se dispone de datos de rendimiento comparables publicados para este adaptador.
 
 ## Limitaciones y advertencias
 
-- El adaptador se entrena y evalua solo con datos sinteticos y un subconjunto acotado de SQL; su generalizacion a esquemas reales no esta demostrada.
-- El autor recomienda evaluar el SQL propuesto en un entorno restringido antes de usarlo; no debe ejecutarse directamente en produccion.
-- Riesgo de alucinacion en reglas de negocio y en nombres de columnas o tablas no presentes en el contexto.
-- No hay informacion sobre sesgos, idiomas soportados ni comportamiento multilingue.
-- La licencia Apache 2.0 permite uso comercial, pero las condiciones del modelo base deben verificarse por separado.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no existe validacion de la comunidad.
-- No se documentan los hiperparametros del LoRA (rango, alpha, capas), lo que dificulta reproducir el entrenamiento.
-- El contexto maximo del adaptador no se especifica; conviene asumir el del modelo base y verificar su valor exacto.
+- Entrenado y medido solo con datos sinteticos y un subconjunto acotado de SQL; la generalizacion a esquemas reales no esta garantizada.
+- Requiere evaluar las propuestas SQL en un entorno restringido antes de usarlas en produccion.
+- No se documentan sesgos conocidos, riesgo de alucinacion especifico ni cobertura idiomatica.
+- Depende de una revision concreta del modelo base, lo que puede complicar la reproducibilidad si esa revision deja de estar disponible.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre la correccion de las reparaciones generadas.
+- El adaptador no es un modelo autonomo: necesita el modelo base y la plantilla de chat correcta.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/sdivyanshu90/datasuture-ministral-14b
+- Hugging Face: https://huggingface.co/sdivyanshu90/datasuture-ministral-14b
 - Modelo base: https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-BF16
-- Dataset de entrenamiento: https://huggingface.co/datasets/sdivyanshu90/datasuture-mistral-data
+- Dataset: https://huggingface.co/datasets/sdivyanshu90/datasuture-mistral-data
+- Proyecto e instrucciones de reproduccion: https://huggingface.co/spaces/sdivyanshu90/datasuture-mistral

@@ -1,0 +1,97 @@
+{
+  "schema": 2,
+  "id": "darkdarkcocoa/Qwen4-35B-A3B-KoCocoa-rsLoRA",
+  "slug": "darkdarkcocoa-qwen4-35b-a3b-kococoa-rslora",
+  "author": "darkdarkcocoa",
+  "url": "https://huggingface.co/darkdarkcocoa/Qwen4-35B-A3B-KoCocoa-rsLoRA",
+  "created_at": "2026-12-12T14:32:35.000Z",
+  "updated_at": "2026-12-12T14:33:36.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "ko",
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "gguf",
+    "qwen4",
+    "qwen4-35b-a3b",
+    "qwen4exp",
+    "moe",
+    "lora",
+    "rslora",
+    "llama.cpp",
+    "lm-studio",
+    "koboldcpp",
+    "vllm",
+    "korean",
+    "hangul",
+    "ko-en",
+    "bilingual",
+    "language-purity",
+    "gsq-rco",
+    "refusal-neutral",
+    "uncensored-compatible",
+    "kococoa",
+    "text-generation",
+    "ko",
+    "en",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:adapter:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 17313792,
+  "parameters_human": "17.3M",
+  "storage_bytes": 104530648,
+  "storage_human": "105 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Korean Reading Comprehension & Language Purity",
+      "dataset": "Belebele (kor_Hang, Pure OOD, n=300)",
+      "metric": "Accuracy (OOD)",
+      "value": 92
+    },
+    {
+      "task": "Korean Extractive QA",
+      "dataset": "KorQuAD 1.0 dev (n=300, eval_overlap=0)",
+      "metric": "Exact Match (EM)",
+      "value": 84
+    },
+    {
+      "task": "Korean Extractive QA",
+      "dataset": "KorQuAD 1.0 dev (n=300, eval_overlap=0)",
+      "metric": "Char F1",
+      "value": 93.7
+    },
+    {
+      "task": "Korean Generation Language Purity",
+      "dataset": "Full KoMT-Bench (n=80, kr_pure=off)",
+      "metric": "Clean Korean Rate (1.2% leak, 0.70/10k)",
+      "value": 98.8
+    }
+  ],
+  "sources": []
+}

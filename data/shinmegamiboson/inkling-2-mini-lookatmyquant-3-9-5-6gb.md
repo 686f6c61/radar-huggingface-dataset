@@ -2,120 +2,105 @@
 
 ## Resumen
 
-Inkling-2-Mini-LookAtMyQuant-3.9-5.6GB es una cuantizacion extrema del modelo base thinkingmachines/Inkling-2-Mini, un transformer de tipo Mixture-of-Experts con 26,4 mil millones de parametros totales y 5,4 mil millones activos. El autor de la cuantizacion, shinmegamiboson, empaqueta los pesos nativos de texto (18,89 GB, 52,8 GB en BF16) en un formato dividido de 9,46 GB que separa 3,9 GB residentes en memoria y 5,6 GB en disco, con streaming bajo demanda de los expertos "frios".
+Inkling-2-Mini-LookAtMyQuant-3.9-5.6GB es una cuantización extrema del modelo base thinkingmachines/Inkling-2-Mini, un transformer de mezcla de expertos (MoE) orientado a generación de texto y razonamiento. La desarrolla el usuario shinmegamiboson mediante su herramienta propia LookAtMyQuant (v4), que aplica optimización con restricción de tasa (RCO) sobre una librería compartida de 24 capas con 48 visitas, calibrada con prosa en inglés, código, 13 idiomas y trazas de razonamiento generadas on-policy.
 
-El objetivo es claro: ejecutar un modelo de 26B con calidad cercana al BF16 en hardware de consumo, concretamente en un iPhone Air con 11,46 GB de RAM fisica y un limite de 5,99 GB por aplicacion. La build alcanza 8,5-11,0 tokens por segundo en decodificacion con un pico de memoria de 3,84 GB, lo que la situa en la frontera de la inferencia local en dispositivos moviles.
+La particularidad de esta build es su estrategia de "flash split": el checkpoint se divide en una parte residente en RAM (3,878 GB, con 583 expertos "calientes" a alta precisión, todas las capas densas de atención y spine, routers duales y una caché KV de 16K tokens) y una parte en disco (9,374 GB totales, con 2.489 expertos "fríos" en int8 mapeados en memoria y una caché LRU de 256 MB). El objetivo es ejecutar un MoE de forma viable en Apple Silicon, incluyendo iOS, con un presupuesto de memoria muy ajustado.
 
-La relevancia actual radica en dos factores: por un lado, demuestra que el offloading selectivo de expertos MoE a almacenamiento NVMe permite retener el 96,5% del rendimiento del modelo BF16 original; por otro, la infraestructura (runtime MLX propio, paquete Swift nativo para iOS/macOS) reduce la barrera de entrada para desplegar modelos de razonamiento en entornos sin GPU dedicada. La licencia no esta disponible en la informacion proporcionada.
+Es relevante porque demuestra una técnica de cuantización y particionado que permite servir modelos MoE grandes en dispositivos con RAM limitada, sacrificando calidad de forma medible (KL de 0,0348 nats en inglés general frente al profesor BF16) a cambio de un footprint de disco de 9,374 GB y un consumo residente por debajo de 3,88 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), cuantizacion con split memoria/disco (formato `inkling2-split-v2`) |
-| Parametros totales | 26,4 B |
-| Parametros activos | 5,4 B |
-| Longitud de contexto | No disponible de forma explicita; se han validado prompts de hasta 20.243 tokens en pruebas de recall multi-needle a 16K |
-| Tipos de cuantizacion | Cuantizacion propietaria LookAtMyQuant con split 3,9 GB RAM + 5,6 GB disco; tabla de embeddings en int8; routers duales conmutados por modo (`effort = 0` y Stage-2) |
-| Idiomas soportados | Ingles y multilingue (segun tags del repositorio) |
+| Arquitectura | Transformer MoE con bucle recurrente de tres pasadas (capas 6-17) y routers conmutados por modo |
+| Parametros totales | No disponible (el modelo base no declara el recuento; el checkpoint BF16 del profesor ocupa 18,89 GB) |
+| Parametros activos | No disponible (la build empaqueta 583 expertos calientes de un total de 3.072) |
+| Longitud de contexto | 16K tokens (caché KV reservada de 780 MB) |
+| Tipos de cuantizacion | RCO v4 con NVFP4 nativo en buckets de expertos sensibles; embeddings int8 mapeados en memoria; expertos fríos en int8 |
+| Idiomas soportados | Inglés y multilingüe (calibración sobre 13 idiomas) |
 | Licencia | No disponible |
-| Formato de pesos | safetensors empaquetados por capa (`layer_XX_packed.safetensors`), binarios de expertos frios (`layer_XX_cold.bin`), `embed_int8.bin`, `routers_effort0.safetensors`, `l18_memory_flash.bin`, `l18_memory_ram.safetensors` y `split.json` |
-| Tamano del repositorio | 9,5 GB |
-| Modelo base | thinkingmachines/Inkling-2-Mini |
-| Libreria / runtime | trellis; runtime MLX propio (LookAtMyQuant) y paquete Swift `LookAtMyQuantInkling` |
+| Formato de pesos | Formato propio de la librería trellis / lookatmyquant (split.json con partición caliente/fría); no safetensors ni GGUF estándar |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer Mixture-of-Experts con 26,4B parametros totales y 5,4B activos por token. La cuantizacion LookAtMyQuant no reentrena el modelo base en su totalidad, sino que aplica un proceso en dos etapas sobre B200: aproximadamente 0,66 horas-B200 para la cuantizacion base de 8,9 GB y alrededor de 1,00 hora-B200 adicional para la destilacion Stage-2 de routers, el entrenamiento de la memoria flash de la capa 18 y la verificacion completa sobre 1.526 items. El tiempo total de build es de aproximadamente 1,66 horas-B200.
+El modelo base es un transformer MoE con un bucle recurrente: las capas 6 a 17 se visitan tres veces, acumulando curvatura de Hessiana a través de las tres pasadas en lugar de aproximarla solo desde la primera. La cuantización LookAtMyQuant v4 compila el modelo desde una única librería candidata compartida de 24 capas y 48 visitas, calibrada sobre secuencias verificadas contra fugas de datos (leak-checked) de prosa inglesa, código, 13 idiomas y trazas de razonamiento on-policy.
 
-La innovacion tecnica central es el split memoria/disco: 3,36 GB de pesos residentes mas 0,52 GB de espacio de trabajo en RAM, mientras que 5,37 GB de expertos frios y 0,23 GB de memoria flash de la capa 18 permanecen en disco y se transmiten bajo demanda mediante `mmap` y lecturas `F_NOCACHE`. Un cache LRU de 256 MB para expertos frios alcanza una tasa de acierto del 96,83%, reduciendo el trafico de flash de 100,7 MB/token a 33,8 MB/token (3,0x menos) con un coste de 11,3 ms/token a 3 GB/s de NVMe. Ademas, se incluyen routers duales conmutados por modo: en prompts con `reasoning_effort = 0` se usan los routers `effort0` y se evita la memoria L18, mientras que en prompts de razonamiento se emplean los routers Stage-2 (3,0x mas rapidos). El runtime permite forzar el modo mediante `LAMQ_SPLIT_ROUTER_MODE`.
+La innovación principal es la asignación conjunta de anchos de bit mediante Rate-Constrained Optimization multi-visita, que distribuye el presupuesto entre embeddings, proyecciones de atención, cabeza de salida y buckets de expertos bajo un límite exacto de bytes de texto. En los niveles de 8,9, 11,2 y 12,8 GB, el paso directo de NVFP4 sobre los buckets de expertos más sensibles supera a builds v5 previas en un 21-24 % de divergencia KL en 13 idiomas, eliminando además un adaptador de steering de 121,8 MB. No se dispone de información sobre el número de tokens de entrenamiento del modelo base ni sobre si se aplicó RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline `text-generation`).
-- Razonamiento de alta esfuerzo mediante `reasoning_effort` configurable (evaluado a 0,9 en los benchmarks).
-- Matematicas: evaluado en MATH-500 dentro del suite de 762 items.
-- Generacion de codigo: evaluado en HumanEval (164 items).
-- Razonamiento cientifico y de conocimiento: evaluado en MMLU-Pro (200 items) y GPQA (198 items).
-- Recall de contexto largo: 100% (16/16) en pruebas multi-needle a profundidades de 4K, 8K, 12K y 15K, con prompts de hasta 20.243 tokens.
-- Soporte multilingue segun los tags del repositorio (ingles y multilingue).
-- Inferencia en dispositivo movil: runtime Swift nativo para iOS 18+ y macOS 15+ con MLX.
-- No se dispone de informacion sobre soporte de tool calling, function calling, agentes, vision o audio en la informacion proporcionada.
+- Generación de texto conversacional y razonamiento multi-paso, con modo de pensamiento (etiquetas think) y dos routers conmutados por esfuerzo: `effort = 0` y alto esfuerzo.
+- Resolución de problemas matemáticos y algebraicos (la model card incluye un ejemplo de sistema de ecuaciones lineales).
+- Generación de código, presente en la calibración del cuantizador.
+- Capacidades multilingües limitadas a los 13 idiomas usados en calibración; el resto queda fuera de garantía.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes: no disponible en la información proporcionada.
+- Ejecución en Apple Silicon (macOS e iOS) mediante la librería lookatmyquant y el runtime trellis, con streaming de expertos desde disco.
 
 ## Casos de uso
 
-- Asistente de razonamiento en iPhone o iPad: el modelo cabe en 3,84 GB de pico de memoria en un iPhone Air, por lo que se puede integrar como asistente local de matematicas y razonamiento sin conexion a la nube, usando el paquete Swift `LookAtMyQuantInkling` y los entitlements de memoria extendida.
-- Analisis de documentos largos en escritorio: con recall verificado al 100% hasta 20.243 tokens, es adecuado para resumir o extraer informacion de contratos, articulos o informes extensos en un Mac con Apple Silicon, donde el split de 3,9 GB en RAM libera recursos para otras aplicaciones.
-- Generacion de codigo asistida en portatiles sin GPU dedicada: el modelo evalua HumanEval dentro de su suite y puede ejecutarse via `lamq chat` o `lamq serve` en un Mac, sirviendo como autocompletado o revisor de codigo en local.
-- Servicio HTTP local de generacion de texto: `lamq serve --port 8080 --ui` expone el modelo como API en red local, util para prototipar aplicaciones que necesitan un LLM privado sin coste de API y con datos que no salen del dispositivo.
-- Investigacion en tecnicas de offloading MoE: el repositorio documenta el split, los routers duales y las metricas de trafico de flash, lo que lo convierte en una referencia reproducible para estudiar el equilibrio entre RAM, disco y calidad en modelos MoE.
-- Evaluacion de cuantizaciones en movilidad: con 762 items de benchmark y paridad exacta 304/304 tokens frente al runtime MLX de macOS, sirve como banco de pruebas para comparar estrategias de cuantizacion en hardware de consumo.
-- Despliegue en entornos con restricciones de memoria: en dispositivos con 12 GB o mas, se puede aumentar `LAMQ_SPLIT_CACHE_MB` para reducir lecturas de disco y mejorar el throughput, lo que lo hace util en kioscos o terminales de punto de venta con Apple Silicon.
+- Inferencia local en iPhone o iPad: el split mantiene 3,878 GB residentes y transmite los 2.489 expertos fríos desde flash, lo que permite ejecutar un MoE conversacional en dispositivos con RAM unificada limitada.
+- Asistente de razonamiento offline en macOS: con 16K de contexto y modo de pensamiento de alto esfuerzo, sirve para resolver problemas matemáticos y de lógica sin conexión.
+- Prototipado de aplicaciones Swift: la integración con trellis y el pipeline de lookatmyquant permiten embeber el modelo en apps nativas de Apple sin backend.
+- Evaluación de técnicas de cuantización: los valores KL publicados (0,0348 nats en inglés general, 0,0497 en 13 idiomas, 0,0296 en pensamiento retenido) sirven como referencia para comparar métodos de compresión MoE.
+- Sustitución de un modelo denso pequeño en entornos con poca VRAM: el reparto caliente/frío reduce el requisito de memoria frente al checkpoint BF16 de 18,89 GB.
+- Generación de código asistida en estación de trabajo Apple Silicon: la calibración incluye código, aunque la calidad en esta build de 8,9 GB es inferior a la de los niveles de 11,2 y 12,8 GB.
+- Docencia e investigación sobre particionado de modelos: el archivo split.json documenta con precisión el presupuesto de RAM y disco, útil para estudiar compromisos memoria-calidad.
 
 ## Benchmarks y rendimiento
 
-Resultados del suite de 762 items con alto esfuerzo (`reasoning_effort = 0.9`, temperatura 1,0, hasta 4.096 tokens nuevos):
+Los datos publicados son divergencias KL frente al profesor BF16, no benchmarks de tareas estándar (MMLU, HumanEval, GSM8K). No se han publicado resultados de benchmarks en la información disponible.
 
-| Build | Disco total | RAM activa | Macro-4 alto esfuerzo | Delta vs BF16 |
-|---|---|---|---|---|
-| Referencia BF16 intacta | 52,8 GB | No disponible | 81,66% | - |
-| Esta build (3,9+5,6 GB) | 9,46 GB | 3,88 GB | 78,78% | -2,88 pp (96,5% retenido) |
-| Cuantizacion todo-en-RAM 3,9 GB | 3,9 GB | No disponible | 46,68% | -34,98 pp |
-| Routing sin modificar 8,9 GB | 8,9 GB | No disponible | 79,16% | -2,50 pp |
-
-La build esta estadisticamente empatada con el routing sin modificar de 8,9 GB (McNemar pareado, p = 0,92) y supera en 32,10 puntos porcentuales a la cuantizacion todo-en-RAM de 3,9 GB.
-
-Rendimiento en iPhone Air (A19 Pro, 11,46 GB RAM, decodificacion greedy serial):
-
-| Prompt | Tokens nuevos | Velocidad | TTFT | Acierto RAM+cache | Lectura flash fria/token | Pico RAM | Paridad vs Mac |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Matematicas alto esfuerzo | 64 | 10,98 tok/s | 1,59 s | 98,3% | 18,3 MB | 3,81 GB | 64/64 |
-| Razonamiento alto esfuerzo | 64 | 10,26 tok/s | 2,60 s | 97,1% | 31,2 MB | 3,83 GB | 64/64 |
-| Matematicas (`effort = 0`) | 32 | 10,19 tok/s | 1,88 s | 97,7% | 23,2 MB | 3,83 GB | 32/32 |
-| Razonamiento (`effort = 0`) | 48 | 8,98 tok/s | 2,83 s | 95,9% | 46,7 MB | 3,84 GB | 48/48 |
-| Codigo (`effort = 0`) | 48 | 8,90 tok/s | 3,56 s | 91,6% | 81,8 MB | 3,81 GB | 48/48 |
-| Prosa (`effort = 0`) | 48 | 8,52 tok/s | 2,53 s | 93,0% | 78,7 MB | 3,83 GB | 48/48 |
-
-Recall multi-needle de contexto largo: 100,0% (16/16) en profundidades de 4K, 8K, 12K y 15K. La memoria flash de la capa 18 lee 8,3 KB/token (1,41-1,90 ms/token) y los expertos frios se leen a 2,64-2,97 GB/s sostenidos.
+| Build | Tamano texto (GB) | Bits por parametro | KL ingles general (nats) | KL 13 idiomas (nats) | KL plantillas 6 clases (nats) | KL pensamiento retenido (nats) |
+|---|---:|---:|---:|---:|---:|---:|
+| Profesor BF16 original | 18,89 | 5,80 | 0,0000 | 0,0000 | 0,0000 | 0,0000 |
+| LookAtMyQuant 12,8 GB | 12,739 | 3,91 | 0,0106 | 0,0159 | 0,0597 | 0,0101 |
+| LookAtMyQuant 11,2 GB | 11,159 | 3,42 | 0,0166 | 0,0243 | 0,0741 | 0,0151 |
+| Esta build (8,9 GB) | 8,849 | 2,72 | 0,0348 | 0,0497 | 0,0930 | 0,0296 |
+| LookAtMyQuant 5,4 GB | 5,378 | 1,65 | 0,1169 | 0,1657 | 0,1591 | 0,1107 |
+| LookAtMyQuant 4,7 GB | 4,716 | 1,45 | 0,1735 | 0,2518 | 0,1987 | 0,1506 |
+| LookAtMyQuant 3,9 GB | 3,846 | 1,18 | 0,2590 | 0,3935 | 0,2467 | 0,2469 |
 
 ## Requisitos de hardware
 
-- VRAM / memoria unificada estimada: 3,88 GB de RAM activa (3,36 GB residentes + 0,52 GB de trabajo) mas 5,37 GB en disco para expertos frios y 0,23 GB de memoria flash L18.
-- Dispositivos validados: iPhone Air (A19 Pro, 11,46 GB de RAM fisica, limite de 5,99 GB por app), con pico medido de 3,84 GB.
-- macOS con Apple Silicon: runtime MLX con paridad exacta 304/304 tokens frente al runtime Swift en 6 prompts.
-- GPU dedicadas: no se ha validado en A100, H100 ni RTX 4090; el runtime es especifico de MLX (Apple Silicon) y Swift (iOS/macOS). El entrenamiento se realizo en B200 (aproximadamente 1,66 horas-B200).
-- Almacenamiento: se recomienda NVMe de al menos 3 GB/s sostenidos para el streaming de expertos frios; el rendimiento de decodificacion depende directamente de esta velocidad.
-- Opciones de despliegue: runtime LookAtMyQuant (MLX) via `pip install git+https://github.com/ShinMegamiBoson/lookatmyquant.git`, CLI `lamq generate`, `lamq chat` y `lamq serve --port 8080 --ui`, API Python `runtime_mlx.Runtime`, y paquete Swift `LookAtMyQuantInkling`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Ajuste de rendimiento: `LAMQ_SPLIT_CACHE_MB` (por defecto 256 MB) para aumentar el cache LRU en dispositivos de 12 GB o mas; `LAMQ_SPLIT_NOCACHE=0` para permitir page cache del sistema operativo; `LAMQ_SPLIT_ROUTER_MODE` (`auto`, `he`, `effort0`) para controlar el routing.
-- Latencia y throughput medidos: 8,52-10,98 tok/s de decodificacion y 1,59-3,56 s de TTFT en iPhone Air; 11,3 ms/token de coste de lectura de flash a 3 GB/s.
+- RAM residente: 3,878 GB (límite de 3,880 GB), incluyendo 1,782 GB de expertos calientes, 256 MB de caché LRU y 780 MB de caché KV para 16K tokens.
+- Disco: 9,374 GB totales (límite de 9,500 GB), con 6,135 GB de expertos fríos y 0,23 GB de memoria flash de la capa 18.
+- Plataforma: Apple Silicon exclusivamente (macOS e iOS); requiere lookatmyquant >= 0,8.0 y el runtime trellis.
+- GPU recomendadas: no aplica; no hay soporte documentado para CUDA, A100, H100 ni RTX 4090.
+- Cabe en hardware de consumo Apple: sí, en dispositivos con al menos 4 GB de RAM unificada disponible para el proceso, aunque el rendimiento depende de la velocidad del almacenamiento flash.
+- Opciones de despliegue: `lamq generate` desde la CLI de lookatmyquant; vLLM, llama.cpp, Ollama y TGI no son compatibles con este formato.
+- Latencia y throughput: no disponibles; el streaming de expertos desde disco introduce dependencia del almacenamiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Calidad frente al profesor | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-LookAtMyQuant (esta build) | 26,4B totales / 5,4B activos | Hasta 20.243 tokens validados | 78,78% macro-4 alto esfuerzo | No disponible | Hugging Face, runtime MLX/Swift |
-| Inkling-2-Mini BF16 (referencia) | 26,4B totales / 5,4B activos | No disponible | 81,66% macro-4 alto esfuerzo | No disponible | Hugging Face (52,8 GB) |
-| Cuantizacion todo-en-RAM 3,9 GB | 26,4B totales / 5,4B activos | No disponible | 46,68% macro-4 alto esfuerzo | No disponible | No disponible |
-| Routing sin modificar 8,9 GB | 26,4B totales / 5,4B activos | No disponible | 79,16% macro-4 alto esfuerzo | No disponible | No disponible |
-
-No se dispone de datos de benchmarks de otros modelos de la misma categoria en la informacion proporcionada, por lo que no se incluyen comparaciones con alternativas externas.
+| Esta build (8,9 GB) | No disponible (MoE, 583 expertos calientes) | 16K | KL 0,0348 nats (inglés) | No disponible | Hugging Face, runtime propio |
+| LookAtMyQuant 11,2 GB | No disponible | 16K | KL 0,0166 nats | No disponible | Hugging Face |
+| LookAtMyQuant 12,8 GB | No disponible | 16K | KL 0,0106 nats | No disponible | Hugging Face |
+| LookAtMyQuant 5,4 GB | No disponible | 16K | KL 0,1169 nats | No disponible | Hugging Face |
+| Profesor BF16 (Inkling-2-Mini) | No disponible | No disponible | Referencia (0,0000) | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La licencia no esta disponible en la informacion proporcionada; no se puede confirmar el uso comercial sin consultar el repositorio del modelo base y del autor de la cuantizacion.
-- El rendimiento depende criticamente de la velocidad de almacenamiento: los expertos frios se transmiten desde disco y a 3 GB/s el coste es de 11,3 ms/token; un NVMe mas lento degradara el throughput de forma proporcional.
-- La cuantizacion retiene el 96,5% del rendimiento BF16, pero pierde 2,88 puntos porcentuales en el macro-4 de alto esfuerzo; en tareas que requieran la maxima precision, el modelo BF16 sigue siendo superior.
-- El runtime es especifico de Apple Silicon (MLX) e iOS/macOS (Swift); no hay soporte documentado para CUDA, vLLM, llama.cpp, Ollama o TGI, lo que limita el despliegue en servidores con GPU NVIDIA.
-- En iOS es necesario habilitar los entitlements `com.apple.developer.kernel.increased-memory-limit` y `com.apple.developer.kernel.extended-virtual-addressing`; sin ellos el modelo no podra cargarse.
-- El cache LRU por defecto es de 256 MB; en dispositivos con menos memoria, reducirlo aumentara las lecturas de disco y la latencia.
-- Los benchmarks se han realizado con decodificacion greedy serial y una temperatura de 1,0 en el suite de 762 items; el comportamiento en otros regimenes de muestreo no esta documentado.
-- No se dispone de informacion sobre sesgos conocidos, riesgo de alucinacion, limitaciones idiomaticas mas alla de los tags "en" y "multilingual", ni sobre soporte de tool calling o agentes.
-- El modelo base es de noviembre de 2026 segun la fecha de creacion del repositorio, por lo que su ecosistema y validacion externa son limitados.
+- La licencia no está declarada en la información disponible; no se puede confirmar el uso comercial.
+- La calidad se degrada de forma medible: 0,0348 nats de KL en inglés y 0,0497 en 13 idiomas, frente a 0,0106 y 0,0159 en la build de 12,8 GB. La pérdida es mayor en plantillas estructuradas (0,0930 nats).
+- La cuantización a 2,72 bits por parámetro puede provocar alucinaciones y errores en tareas de precisión; no se han publicado evaluaciones de tareas reales.
+- Dependencia exclusiva de Apple Silicon y de la librería lookatmyquant >= 0,8.0; no hay compatibilidad con ecosistemas CUDA ni con formatos estándar como GGUF o safetensors.
+- El streaming de expertos desde disco condiciona la latencia y el consumo energético; el rendimiento en iOS puede variar según el almacenamiento del dispositivo.
+- Cobertura multilingüe limitada a los 13 idiomas de calibración; el resto de idiomas no está garantizado.
+- El modelo base no documenta sesgos conocidos en la información disponible; conviene auditar las salidas antes de usarlo en producción.
+- Repositorio de 18,6 GB con 18.426 descargas y 38 likes; el mantenimiento depende de un único autor.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-3.9-5.6GB
+- Modelo en Hugging Face: https://huggingface.co/shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-3.9-5.6GB
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Runtime LookAtMyQuant (GitHub): https://github.com/ShinMegamiBoson/lookatmyquant
-- Paquete Swift `LookAtMyQuantInkling`: https://github.com/ShinMegamiBoson/lookatmyquant/tree/main/runtime_swift
-- Documentacion de entitlements iOS: https://github.com/ShinMegamiBoson/lookatmyquant/blob/main/runtime_swift/README.md
+- Build de 8,9 GB: https://huggingface.co/shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-8.9GB
+- Build de 11,2 GB: https://huggingface.co/shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-11.2GB
+- Build de 12,8 GB: https://huggingface.co/shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-12.8GB
+- Build de 5,4 GB: https://huggingface.co/shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-5.4GB
+- Build de 4,7 GB: https://huggingface.co/shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-4.7GB
+- Build de 3,9 GB: https://huggingface.co/shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-3.9GB
+- Repositorio de lookatmyquant: https://github.com/ShinMegamiBoson/lookatmyquant
+- Sitio de lookatmyquant: https://lookatmyquant.com

@@ -2,89 +2,80 @@
 
 ## Resumen
 
-`coilstellaration-direct` es un modelo neuronal ligero publicado por el usuario phanerozoic en Hugging Face, distribuido como un grafo ONNX de 7,3 millones de parametros. No es un modelo de lenguaje: es un predictor directo de bobinas (coilsets) para stellarators, es decir, para reactores de fusion de confinamiento magnetico. El modelo resuelve la pista `fixed_shape` del benchmark Coilstellaration (tres periodos de campo y cinco bobinas por medio periodo), donde se pide, dada una frontera de plasma y cuatro objetivos de ingenieria, devolver la geometria y las corrientes de las bobinas.
+Coilstellaration-direct es una colección de cuatro redes neuronales en formato ONNX desarrolladas por el usuario phanerozoic para resolver el benchmark Coilstellaration, una tarea de diseño inverso en el ámbito de la fusión nuclear por confinamiento magnético. El problema consiste en, dada una frontera de plasma definida por coeficientes de Fourier y cuatro objetivos de ingeniería, predecir los coeficientes de Fourier y las corrientes de un conjunto de bobinas de un stellarator en una sola pasada forward, sin bucles de optimización iterativa. Esto lo diferencia de los enfoques tradicionales, que requieren optimización numérica iterativa y son computacionalmente costosos.
 
-La relevancia del modelo es practica: sustituye un proceso de optimizacion iterativo, tipicamente costoso y con evaluaciones de fisica en bucle, por un unico paso hacia delante de una red feed-forward. Una sola inferencia mapea 81 coeficientes de Fourier de la frontera y cuatro objetivos (distancia minima bobina-bobina, distancia minima bobina-plasma, curvatura maxima de bobina y error de campo normalizado maximo) a 225 coeficientes de Fourier de las cinco bobinas y sus cinco corrientes en amperios.
+El modelo se distribuye como grafos ONNX de aproximadamente 0,1 GB en total y sigue el contrato de interfaz definido por el benchmark, con entradas `boundary_r_cos`, `boundary_z_sin`, `requirement_metrics`, `n_field_periods` y `n_coils_per_half_period`, y salidas `coil_x_n`, `coil_y_n`, `coil_z_n` y `currents`. Existen dos variantes de arquitectura (una red directa y otra con red correctora) y dos variantes de cobertura geométrica (formas fijas de 3 periodos y 5 bobinas, o cualquiera de las 17 formas del dataset).
 
-El modelo es un MLP residual entrenado en dos fases, la segunda con un modelo diferenciable de las metricas fisicas del benchmark. Con el scorer oficial, satisface los cuatro objetivos en 146 de 472 instancias de fronteras reservadas (30,9%), con un rendimiento muy desigual segun la dificultad del estrato: 127/161 en el laxo, 15/161 en el medio y 4/150 en el estricto.
+Es relevante porque demuestra que un perceptrón multicapa residual puede aproximar la solución de un problema de diseño de bobinas de stellarator con suficiente calidad para ser útil como inicialización o como aproximación rápida, reduciendo el coste de un paso de optimización que tradicionalmente exige simulaciones magnetohidrodinámicas y evaluaciones de campo. No obstante, se trata de un modelo de nicho, sin benchmarks publicados en la información disponible y sin métricas de rendimiento verificables.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MLP residual (perceptron multicapa con bloques residuales); no es un transformer ni un modelo de lenguaje |
-| Parametros totales | 7,3 millones |
+| Arquitectura | Perceptrón multicapa residual (red directa) y perceptrón multicapa residual con red correctora en cascada |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada de dimension fija: 81 coeficientes de frontera + 4 objetivos) |
-| Tipos de cuantizacion | no disponible (pesos en float32 dentro del grafo ONNX) |
-| Idiomas soportados | no aplica |
+| Longitud de contexto | no aplica (entrada de tamaño fijo: matriz [5, 9] y vector [4]) |
+| Tipos de cuantizacion | no disponible (pesos en float32 en los grafos ONNX) |
+| Idiomas soportados | no aplica (modelo numérico, no lingüístico) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`model.onnx`) |
+| Formato de pesos | ONNX (cuatro ficheros: `model.onnx`, `corrected.onnx`, `variable.onnx`, `corrected_variable.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-La red es un MLP residual: una capa lineal de entrada a anchura 768, seis bloques residuales (layer normalization, capa lineal, activacion SiLU, capa lineal), una layer normalization final y una capa lineal de salida. Las entradas son los 81 coeficientes de Fourier de la frontera que varian en el dataset y los logaritmos de los cuatro objetivos, estandarizados; las salidas son los 225 coeficientes de Fourier de las bobinas y las cinco corrientes, tambien estandarizados, con los factores de escala fijados como constantes del grafo. El grafo no contiene bucles ni evalua fisica.
+Cada fichero contiene una red de tipo perceptrón multicapa residual que mapea directamente los coeficientes de Fourier de la frontera del plasma (`boundary_r_cos` y `boundary_z_sin`, matrices float32 de [5, 9]) junto con los cuatro objetivos de ingeniería (`requirement_metrics`, vector float32 de [4]) y los parámetros geométricos (`n_field_periods` y `n_coils_per_half_period`, escalares int64) a los coeficientes de Fourier de las bobinas (`coil_x_n`, `coil_y_n`, `coil_z_n`, tensores float32 de [n_coils, 15] en orden de Fourier 7 con disposición `[sin(7) .. sin(1), const, cos(1) .. cos(7)]`) y a las corrientes en amperios (`currents`, vector float32 de [n_coils]). Las variantes `corrected.onnx` y `corrected_variable.onnx` añaden una segunda red correctora que lee el error de campo y los márgenes de holgura de la solución de la primera red (y, en la variante variable, también el gradiente de las penalizaciones de los requisitos) y devuelve una corrección sobre el conjunto de bobinas.
 
-El entrenamiento se hizo sobre el split de entrenamiento del dataset `proxima-fusion/coilstellaration` en dos etapas. La primera ajusta por error cuadratico a los coilsets del split, con 3000 pasos y lotes de 512. La segunda entrena contra los cuatro requisitos del benchmark, calculados sobre las propias salidas de la red mediante un modelo diferenciable de las metricas en PyTorch (`physics.py`), con lotes de 96. Las penalizaciones son el cuadrado del campo normal por encima de 0,85 del objetivo (evaluado en 512 puntos del medio periodo que se desplazan en cada paso con el campo de Biot-Savart) y los cuadrados de cada distancia bobina-bobina por debajo de 1,04 de su objetivo, cada distancia bobina-plasma por debajo de 1,03 y cada curvatura por encima de 0,985. La perdida por instancia es el logaritmo de uno mas la suma de las penalizaciones de campo, 300 veces las penalizaciones geometricas y 0,02 veces el error cuadratico respecto al coilset de entrenamiento.
-
-Se reservo una veintena de las fronteras de entrenamiento en ambas etapas, y los pesos publicados son la media movil de los pesos de la segunda etapa en el paso, de los primeros 10 000, donde esas fronteras obtuvieron mejor puntuacion. El split de evaluacion del benchmark no se leyo.
+El entrenamiento se realizó sobre el split de entrenamiento del dataset proxima-fusion/coilstellaration, con los cuatro requisitos del benchmark calculados sobre las propias salidas del modelo mediante un modelo diferenciable de las métricas. Se aumentaron los datos mezclando fronteras de pares de fronteras de entrenamiento junto a las propias del split, y se reservó una vigésima parte de las fronteras de entrenamiento para selección de modelo. El split de evaluación del benchmark no se leyó durante el desarrollo. No se especifica el número de tokens ni el volumen exacto del dataset, ni si hubo RLHF o DPO (no aplica en un modelo numérico). La innovación destacable es la predicción directa en una sola pasada forward sin bucle iterativo, con una red correctora opcional que refina la solución.
 
 ## Capacidades
 
-- Prediccion directa de coilsets de stellarator en un solo paso hacia delante, sin bucle de optimizacion.
-- Mapeo de coeficientes de Fourier de la frontera del plasma y cuatro objetivos de ingenieria a coeficientes de Fourier y corrientes de cinco bobinas.
-- Evaluacion implicita de restricciones fisicas aprendidas (distancias, curvatura y error de campo) gracias a la segunda fase de entrenamiento.
-- Exportacion e inferencia via ONNX Runtime, con contrato de entrada y salida fijo definido por el benchmark.
-- No soporta tool calling, agentes, razonamiento multi-paso, vision, audio ni capacidades multilingues; no es un modelo generativo de texto.
+- Predicción directa de conjuntos de bobinas de stellarator a partir de una frontera de plasma y cuatro objetivos de ingeniería, en una sola pasada forward.
+- Generación de coeficientes de Fourier de bobinas (orden 7) y corrientes en amperios para cada bobina.
+- Soporte de formas fijas (3 periodos de campo, 5 bobinas por medio periodo) en `model.onnx` y `corrected.onnx`.
+- Soporte de cualquiera de las 17 formas del dataset en `variable.onnx` y `corrected_variable.onnx`, incluyendo distintos números de periodos de campo y de bobinas por medio periodo.
+- Refinamiento opcional mediante red correctora que lee error de campo, holguras y (en la variante variable) gradientes de penalizaciones.
+- No soporta tool calling, agentes, razonamiento multi-paso, multilingüismo ni modalidades de texto, visión o audio; es un modelo puramente numérico.
+- No dispone de modo thinking ni de etiquetas think.
 
 ## Casos de uso
 
-- Exploracion rapida de disenos de stellarator: dado un contorno de plasma candidato y unos objetivos de ingenieria, obtener un coilset inicial en milisegundos para filtrar configuraciones antes de una optimizacion fisica completa.
-- Generacion de puntos de partida para optimizadores: usar la salida de la red como inicializacion de un solver de fisica, reduciendo el numero de iteraciones necesarias.
-- Barrido de objetivos de ingenieria: variar los cuatro requisitos (distancias, curvatura, error de campo) y observar como cambia la geometria de las bobinas, util para estudiar compromisos de diseno.
-- Prototipado en pipelines de investigacion en fusion: integrar el grafo ONNX en scripts de Python con ONNX Runtime para generar datasets sinteticos de coilsets etiquetados.
-- Docencia y divulgacion: ilustrar la relacion entre la frontera del plasma y la geometria de las bobinas con un modelo ligero que se ejecuta en CPU.
-- Evaluacion comparativa de metodos: servir de baseline directo (sin optimizacion) frente a metodos iterativos en la pista `fixed_shape` del benchmark Coilstellaration.
-- Despliegue en entornos con recursos limitados: al ser un grafo de 7,3 M de parametros, puede ejecutarse en CPU o en GPUs modestas sin infraestructura dedicada.
+- Inicialización rápida de optimizadores de bobinas: usar `variable.onnx` para generar un conjunto de bobinas inicial en una sola pasada y pasarlo como punto de partida a un optimizador iterativo de campo magnético, reduciendo el número de iteraciones necesarias.
+- Exploración de espacio de diseño en tiempo real: evaluar miles de combinaciones de frontera de plasma y objetivos de ingeniería con `model.onnx` para filtrar regiones prometedoras antes de lanzar simulaciones costosas.
+- Prototipado de interfaces interactivas: integrar el grafo ONNX en una aplicación web o notebook que permita a un ingeniero variar los cuatro requisitos y ver una propuesta de bobinas al instante, gracias a la latencia de una sola pasada forward.
+- Refinamiento de soluciones con la red correctora: usar `corrected_variable.onnx` cuando se disponga de un conjunto de bobinas preliminar y se quiera reducir el error de campo y mejorar holguras sin ejecutar un optimizador completo.
+- Generación de datasets sintéticos: producir pares frontera-bobina para aumentar datos de entrenamiento de otros modelos o para validar pipelines de evaluación del benchmark Coilstellaration.
+- Estudio de sensibilidad de requisitos: variar sistemáticamente `requirement_metrics` y observar cómo cambian los coeficientes y corrientes de las bobinas, útil para análisis de robustez de diseño.
+- Despliegue en entornos con recursos limitados: al ser un grafo ONNX de unos 0,1 GB y sin dependencias de GPU especializadas, puede ejecutarse en CPU con onnxruntime en estaciones de trabajo de ingeniería.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, con el scorer oficial del benchmark sobre fronteras reservadas (held-out):
-
-| Metrica | Resultado |
-|---|---|
-| Instancias que cumplen los cuatro objetivos | 146 / 472 (30,9%) |
-| Estrato laxo | 127 / 161 |
-| Estrato medio | 15 / 161 |
-| Estrato estricto | 4 / 150 |
-
-No se han publicado resultados comparativos con otros modelos en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con 7,3 M de parametros en float32 el grafo ocupa del orden de decenas de MB, por lo que cabe holgadamente en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no requiere GPU; cualquier GPU moderna (RTX 3060 o superior, A100, H100) ejecutara la inferencia con latencia despreciable. La model card menciona que `physics.py` calcula las metricas en GPU para el entrenamiento, no para la inferencia del grafo.
-- Cabe en GPU consumer: si, en practicamente todas; tambien en CPU.
-- Opciones de despliegue: ONNX Runtime (usado en el ejemplo de la model card); otros runtimes compatibles con ONNX no estan documentados en la informacion disponible.
-- Latencia y throughput estimados: no disponibles de forma explicita; por el tamano del grafo y la ausencia de bucles, se espera latencia de milisegundos o inferior por instancia, aunque no se aporta una cifra medida.
+- VRAM estimada para inferencia: no disponible con precisión; el repositorio completo ocupa 0,1 GB, por lo que la huella en memoria es muy reducida (del orden de cientos de MB incluyendo el runtime de ONNX).
+- GPU recomendadas: no se especifican; cualquier GPU con soporte de onnxruntime (por ejemplo, RTX 4090, A100, H100) puede ejecutar el grafo, aunque por el tamaño del modelo no es necesario hardware de gama alta.
+- Cabe en GPU de consumo: sí, con toda probabilidad, en cualquier GPU consumer con al menos 1 GB de VRAM libre; también en CPU.
+- Opciones de despliegue: onnxruntime (CPU o GPU), ONNX Runtime Web, integración en Python mediante `onnxruntime.InferenceSession`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles; al ser una sola pasada forward de una MLP residual pequeña, se espera latencia de milisegundos en CPU y sub-milisegundo en GPU, pero no hay datos publicados.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye otros modelos comparables de prediccion directa de coilsets para stellarators, ni resultados de benchmarks de alternativas.
+No disponible. No se han identificado en la información proporcionada otros modelos de predicción directa de bobinas de stellarator comparables en parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Cobertura limitada: solo satisface los cuatro objetivos en el 30,9% de las instancias reservadas, y el rendimiento cae drasticamente en el estrato estricto (4 de 150).
-- Ambito restringido a la pista `fixed_shape` del benchmark (tres periodos de campo, cinco bobinas por medio periodo); no se documenta soporte para otras configuraciones.
-- El modelo no evalua fisica en el grafo: las restricciones son aprendidas y pueden violarse fuera de la distribucion de entrenamiento.
-- El split de evaluacion del benchmark no se leyo durante el desarrollo, por lo que las cifras publicadas corresponden a fronteras reservadas del split de entrenamiento y no a una evaluacion independiente del benchmark.
-- Riesgo de extrapolacion pobre ante fronteras de plasma u objetivos fuera del rango del dataset de entrenamiento.
-- Licencia MIT: permite uso comercial y modificacion, pero no se documentan garantias ni soporte.
-- No apto para tareas de lenguaje, vision ni agentes; su uso esta acotado al dominio de diseno de bobinas de stellarator.
-- No se documentan sesgos en el sentido de modelos de lenguaje; el analogo aqui es el sesgo de la distribucion del dataset `proxima-fusion/coilstellaration`, cuyas caracteristicas no se detallan en la informacion disponible.
+- Modelo de nicho: solo aplica al problema de diseño de bobinas de stellarator del benchmark Coilstellaration; no es un modelo de lenguaje ni tiene capacidades generales.
+- Sin benchmarks publicados: no hay métricas verificables de calidad de las soluciones generadas (error de campo, holguras, cumplimiento de requisitos) en la información disponible.
+- Cobertura geométrica limitada: `model.onnx` y `corrected.onnx` solo funcionan con 3 periodos de campo y 5 bobinas por medio periodo; el resto de formas requiere las variantes `variable`.
+- Riesgo de soluciones no físicamente válidas: al ser una predicción directa sin bucle de optimización, las bobinas generadas pueden violar restricciones de ingeniería no capturadas por el modelo de métricas diferenciable usado en entrenamiento.
+- Dependencia del modelo diferenciable de métricas: la calidad del entrenamiento está ligada a la fidelidad de ese modelo respecto a la simulación real.
+- Sin datos de sesgo, alucinación o multilingüismo aplicables (no es un modelo lingüístico).
+- Licencia MIT: permite uso comercial y modificación, pero se recomienda citar el origen y verificar la licencia del dataset proxima-fusion/coilstellaration, que puede tener términos propios.
+- No se ha leído el split de evaluación del benchmark, por lo que no hay garantía de generalización fuera de la distribución de entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/phanerozoic/coilstellaration-direct
-- Dataset de entrenamiento: https://huggingface.co/datasets/proxima-fusion/coilstellaration
 - Benchmark Coilstellaration (Space): https://huggingface.co/spaces/proxima-fusion/coilstellaration-bench
+- Dataset de entrenamiento: https://huggingface.co/datasets/proxima-fusion/coilstellaration

@@ -5,7 +5,7 @@
   "author": "risorc",
   "url": "https://huggingface.co/risorc/risorc-Bilge-embedding-1B-OpenVINO",
   "created_at": "2026-12-11T15:04:51.000Z",
-  "updated_at": "2026-12-11T17:19:51.000Z",
+  "updated_at": "2026-12-12T03:14:24.000Z",
   "license": "bilge-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "feature-extraction",

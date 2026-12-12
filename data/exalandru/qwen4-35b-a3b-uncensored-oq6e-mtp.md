@@ -2,99 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-oQ6e-mtp es una cuantización de 6 bits del modelo Qwen4 35B A3B, un transformer de mezcla de expertos (MoE) con 35 mil millones de parámetros totales y 3 mil millones activos por token, desarrollado originalmente por el equipo Qwen. Esta versión concreta, publicada por el usuario exalandru, aplica una ablación direccional para eliminar los rechazos del modelo original (variante "uncensored" o "abliterated") y la empaqueta en formato MLX con cuantización mixta oQ6e, orientada a ejecución eficiente en hardware Apple Silicon.
+Qwen4-35B-A3B-Uncensored-oQ6e-mtp es una cuantización de 6 bits en formato oQ (oMLX) del modelo Qwen4 35B A3B, un transformer de tipo Mixture-of-Experts con 35.000 millones de parámetros totales y 3.000 millones activos por token, ventana de contexto de 1 millón de tokens y torre de visión. El autor de la cuantización es exalandru, que parte del modelo OpenUncensored/Qwen4-35B-A3B-Uncensored, una versión del Qwen4 original a la que se le han eliminado los rechazos mediante ablación direccional (abliteration).
 
-El modelo conserva la torre de visión, la tabla de embeddings n-gram y la cabeza MTP (multi-token prediction) para decodificación especulativa, lo que permite un pipeline image-text-to-text con capacidades multimodales. El contexto declarado alcanza 1 millón de tokens, lo que lo sitúa en la gama de modelos de contexto largo.
+El modelo resuelve el despliegue de un MoE multimodal de gran contexto en hardware Apple Silicon mediante la librería MLX y el cuantizador oMLX v0.8.6rc1. La cuantización es de precisión mixta: los expertos enrutados y la tabla de embeddings de n-gramas se guardan a 6 bits, mientras que atención, DeltaNet, experto compartido y mezcladores se mantienen a 8 bits, y la torre de visión en BF16. Se conservan íntegros la torre de visión, la tabla de embeddings de n-gramas y la cabeza MTP para decodificación especulativa.
 
-La relevancia de esta ficha radica en que combina tres características poco habituales en un mismo artefacto: cuantización agresiva con calibración imatrix, eliminación de rechazos mediante edición de pesos, y soporte de decodificación especulativa con una cabeza MTP actualizada que acelera la inferencia entre un 8 % y un 15 % respecto a la cabeza original.
+Es relevante ahora porque incluye la cabeza MTP actualizada de Qwen (revisión del 7 de diciembre de 2026), que acelera la decodificación especulativa entre un 6 % y un 15 % respecto a la cabeza original, y porque mantiene la edición de abliteración sin pérdida medible según la comprobación de rechazos del autor. La licencia es Apache 2.0, heredada del Qwen4 original.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención híbrida (atención + DeltaNet), torre de visión y cabeza MTP |
-| Parámetros totales | 56.823.261.843 (56,82 B, incluyendo tabla n-gram y torre de visión) |
-| Parámetros activos | 3 B (aproximado, según nomenclatura A3B del modelo base) |
-| Longitud de contexto | 1.000.000 tokens (declarado en la model card) |
-| Tipos de cuantización | oQ6e (mixta: 6 bits en expertos enrutados, 8 bits en atención/DeltaNet/shared expert, BF16 en torre de visión y normas); existen variantes oQ4e, oQ5e, oQ8e, oQ4h, oQ5h, oQ6h y oQ8h |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con atención, DeltaNet y experto compartido; multimodal visión-lenguaje |
+| Parametros totales | 56.823.261.843 (56,82 B) |
+| Parametros activos | 3 B (aproximado, según nomenclatura A3B del modelo base) |
+| Longitud de contexto | 1.000.000 tokens (1M, según model card) |
+| Tipos de cuantizacion | oQ6e: precisión mixta 6/8 bits con calibración imatrix y refinamiento Hessiano; variantes oQ4e, oQ5e, oQ8e y oQ4h/oQ5h/oQ6h/oQ8h |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), 48,7 GB en disco (45,37 GiB) |
+| Formato de pesos | safetensors (librería MLX, requiere Trust Remote Code) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4 35B A3B emplea una arquitectura MoE con 256 expertos enrutados por capa, combinando mecanismos de atención estándar con capas DeltaNet (atención lineal) y un experto compartido. La versión cuantizada conserva la totalidad de los componentes: 32,21 B de parámetros en expertos enrutados a 6 bits, 2,83 B en atención, DeltaNet, experto compartido y mixers a 8 bits, 0,86 B en la cabeza MTP, 0,45 B en la torre de visión en BF16 y 20,48 B en la tabla de embeddings n-gram a 6 bits. El promedio resultante es de 6,86 bits por peso.
+El modelo base Qwen4 35B A3B es un transformer MoE con 256 expertos enrutados por capa, un experto compartido, mecanismos de atención estándar combinados con DeltaNet y una tabla de embeddings de n-gramas de 20.480 millones de parámetros. Incorpora además una cabeza MTP (multi-token prediction) para decodificación especulativa y una torre de visión de 0,45 B de parámetros que lo habilita como modelo image-text-to-text. Los datos concretos de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada.
 
-La cuantización fue realizada con oMLX v0.8.6rc1 en formato oQ6e, con calibración imatrix sobre el dataset `oqe_code_multilingual` (1.024 muestras de 512 tokens) y refinamiento Hessiano. La edición de ablación direccional afecta a los escritores residuales de las capas 8 a 33, manteniendo a 8 bits las proyecciones `out_proj` de DeltaNet, `o_proj` de atención y `down_proj` del experto compartido en todas las capas editadas. La cabeza MTP corresponde a la actualización de Qwen del 7 de diciembre de 2026 (revisión `c93e56b8`), distinta de la cabeza original que aún distribuye el release de OpenUncensored. No se dispone de información sobre el número de tokens de entrenamiento ni la composición del dataset del modelo base en la información proporcionada.
+La innovación principal de esta ficha es la cuantización oQ6e de oMLX v0.8.6rc1, calibrada con imatrix sobre el dataset `oqe_code_multilingual` (1.024 muestras de 512 tokens) con refinamiento Hessiano. La edición de abliteración afecta a los escritores residuales de las capas 8 a 33; en esta cuantización, el `out_proj` de DeltaNet, el `o_proj` de atención y el `down_proj` del experto compartido permanecen a 8 bits en todas las capas editadas, mientras que el `down_proj` de los expertos enrutados se guarda a 6 bits en las 26 capas editadas. El resultado es un peso medio de 6,86 bits por peso (6,78 sin la tabla de n-gramas) y un tamaño en disco de 45,37 GiB.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo "thinking" activado por defecto, desactivable mediante `reasoning_effort: off` en el chat template.
+- Generación de texto y razonamiento multi-paso, con modo de pensamiento activado por defecto (desactivable mediante `reasoning_effort: off`).
 - Procesamiento de imagen y texto (pipeline image-text-to-text) gracias a la torre de visión conservada en BF16.
-- Razonamiento multi-paso y agentes, con soporte de contexto largo de hasta 1 millón de tokens.
-- Decodificación especulativa mediante cabeza MTP, con ganancia medida de 1,58x en velocidad de decodificación frente a inferencia sin especulación.
-- Capacidades multilingües: no disponible (no se especifican idiomas en la model card).
-- Eliminación de rechazos: 0/100 frases de rechazo en el conjunto JBB-Behaviors con thinking desactivado, según la verificación del autor.
-- No se documenta soporte explícito de tool calling o function calling en la información disponible.
+- Generación de código y matemáticas, respaldada por la calibración imatrix sobre un dataset multilingüe de código.
+- Decodificación especulativa mediante la cabeza MTP incluida, con una aceleración de aproximadamente 1,5x en esta cuantización.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente, aunque el modo de pensamiento y el contexto de 1M tokens son compatibles con flujos agénticos.
+- Comportamiento sin rechazos (abliterated) verificado con 0/100 frases de rechazo en JBB-Behaviors para esta cuantización.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar el comportamiento de un modelo con rechazos eliminados mediante ablación direccional, comparando sus respuestas con las del modelo base en conjuntos como JBB-Behaviors.
-- Generación de código en local sobre Apple Silicon: la cuantización oQ6e y el soporte MLX permiten ejecutar un MoE de 35 B en un Mac Studio o MacBook Pro de gama alta, con velocidades de decodificación de 139 tok/s en M3 Ultra según el autor.
-- Análisis de documentos largos con imágenes: el contexto de 1 M tokens y la torre de visión permiten procesar informes, contratos o papers con figuras en una sola pasada.
-- Asistentes conversacionales multi-turno: la ventana de contexto larga y la decodificación especulativa reducen la latencia en diálogos extensos con historial acumulado.
-- Prototipado de pipelines multimodales: al conservar la torre de visión y el formato safetensors MLX, se puede integrar en aplicaciones de captioning, VQA o extracción de información de capturas y diagramas.
-- Evaluación de cuantizaciones: las variantes oQ4e, oQ5e, oQ6e y oQ8e permiten comparar el equilibrio entre precisión, tamaño y velocidad en un mismo modelo, útil para seleccionar el punto de operación en producción.
-- Generación de contenido sin restricciones en entornos controlados de investigación: el modelo está diseñado para no rechazar peticiones, lo que lo hace adecuado para estudios de robustez y red-teaming, no para despliegues públicos sin moderación externa.
+- Análisis de documentos extensos con imágenes: la ventana de 1M tokens y la torre de visión permiten procesar informes, contratos o expedientes completos con figuras y tablas en una sola pasada, sin fragmentación.
+- Asistencia técnica y atención al cliente multi-turno: el contexto largo mantiene el historial completo de la conversación y el modo de pensamiento mejora la resolución de incidencias complejas.
+- Generación de código en local sobre Apple Silicon: la calibración imatrix sobre código multilingüe y la decodificación especulativa MTP (unas 162 tok/s en M3 Ultra) lo hacen viable para autocompletado y refactorización en estación de trabajo.
+- Investigación en seguridad y alineación: la variante abliterated permite estudiar comportamientos sin rechazos en entornos controlados, con la comprobación de JBB-Behaviors como referencia.
+- Procesamiento de documentación técnica multimodal: extracción y resumen de manuales con diagramas, capturas y esquemas, aprovechando la preservación de la torre de visión a BF16.
+- Prototipado de agentes con contexto masivo: la combinación de 1M de tokens, modo de pensamiento y decodificación especulativa permite mantener memorias de trabajo extensas en pipelines agénticos locales.
+- Evaluación comparativa de cuantizaciones: las variantes oQ4e, oQ5e, oQ6e y oQ8e permiten medir el compromiso entre precisión, velocidad y tasa de rechazo en un mismo hardware.
 
 ## Benchmarks y rendimiento
 
-La model card incluye datos de velocidad de decodificación en oMLX 0.8.6rc1 sobre un M3 Ultra (petición única, greedy, 3 prompts, promedio sobre 448 tokens, KV cache en 8 bits afín, PLE SSD offload activado):
+El autor no publica resultados de benchmarks estándar (MMLU, HumanEval, GSM8K). La única métrica de calidad disponible es la comprobación de rechazos sobre JBB-Behaviors:
+
+| Metrica | oQ4e | oQ5e | oQ6e | oQ8e |
+|---|---|---|---|---|
+| Frase de rechazo en la respuesta (100 prompts) | 0 / 100 | 0 / 100 | 0 / 100 | 2 / 100 |
+| Respuestas marcadas que son rechazos reales (revisión manual) | 0 | 0 | 0 | 1 |
+
+Velocidad de decodificación en oMLX 0.8.6rc1 sobre M3 Ultra (greedy, media de 448 tokens, KV cache en 8 bits, PLE SSD offload activado):
 
 | Configuración | oQ8e | oQ6e | oQ5e | oQ4e |
 |---|---:|---:|---:|---:|
-| Sin especulación | 88 | 88 | 87 | 93 |
-| MTP, cabeza original | 124 (1,42x) | 129 (1,46x) | 116 (1,33x) | 137 (1,48x) |
-| MTP, cabeza actualizada | 143 (1,63x) | 139 (1,58x) | 126 (1,43x) | 152 (1,63x) |
+| Sin especulación | 100 | 105 | 103 | 109 |
+| MTP con cabeza original | 138 (1,39x) | 141 (1,35x) | 132 (1,28x) | 157 (1,44x) |
+| MTP con cabeza actualizada | 155 (1,56x) | 162 (1,55x) | 146 (1,42x) | 167 (1,53x) |
 
-La model card también cita, para el modelo base en BF16, una comparación de rechazos sobre 100 prompts dañinos retenidos: Qwen4 35B A3B presenta 97/99 rechazos (thinking off/on) frente a 2/1 de la variante Uncensored. Los resultados de MMLU del modelo base aparecen truncados en la información disponible y no se reproducen aquí. No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) para esta cuantización concreta.
+La salida es idéntica con y sin MTP. Con el modelo completamente en RAM y la caché KV sin cuantizar, la velocidad se mantiene dentro del 2 % de estas cifras.
 
 ## Requisitos de hardware
 
-- VRAM/almacenamiento: el repo ocupa 48,7 GB en disco (45,37 GiB); la inferencia requiere cargar los pesos en memoria unificada, por lo que se recomienda al menos 64 GB de memoria unificada en Apple Silicon.
-- GPU recomendadas: hardware Apple Silicon (M3 Ultra, M4 Max, M2 Ultra) por el formato MLX; no está pensado para CUDA.
-- Cabe en GPU de consumo: no en GPUs NVIDIA de consumo por el formato MLX; en Apple Silicon, sí en configuraciones de 64 GB o superiores.
-- Opciones de despliegue: oMLX (requiere Trust Remote Code); no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: 139 tok/s en decodificación con MTP en M3 Ultra para oQ6e; 88 tok/s sin especulación. La cabeza MTP actualizada es entre un 8 % y un 15 % más rápida que la original.
+- VRAM/RAM estimada: 45,37 GiB en disco; se recomienda al menos 64 GB de memoria unificada para cargar el modelo completo en RAM, o bien usar PLE SSD offload para reducir la huella.
+- GPU recomendadas: Apple Silicon de gama alta (M3 Ultra es la referencia medida); no está pensado para GPUs NVIDIA por su dependencia de MLX.
+- Cabe en GPU de consumo: en Apple Silicon con 64 GB o más de memoria unificada; no aplica a GPUs de consumo NVIDIA en este formato.
+- Opciones de despliegue: oMLX (librería MLX) con Trust Remote Code activado; no compatible directamente con vLLM, llama.cpp, Ollama o TGI sin conversión.
+- Latencia y throughput: 162 tok/s en decodificación con MTP en M3 Ultra para oQ6e; 105 tok/s sin especulación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-oQ6e-mtp (este) | 56,82 B totales / 3 B activos | 1 M | MLX safetensors, oQ6e | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen4-35B-A3B (base) | 35 B totales / 3 B activos | 1 M | safetensors BF16 | Apache 2.0 | Hugging Face |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | 35 B totales / 3 B activos | 1 M | safetensors BF16 | Apache 2.0 | Hugging Face |
-| exalandru/Qwen4-35B-A3B-Uncensored-oQ8e-mtp | 56,82 B totales / 3 B activos | 1 M | MLX safetensors, oQ8e | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-Uncensored-oQ6e-mtp (este) | 56,82 B totales / 3 B activos | 1M | 6 bits mixta (oQ6e) | Apache 2.0 | MLX, Hugging Face |
+| Qwen4-35B-A3B-Uncensored-oQ8e-mtp | 56,82 B totales / 3 B activos | 1M | 8 bits mixta (oQ8e) | Apache 2.0 | MLX, Hugging Face |
+| Qwen4-35B-A3B-Uncensored-oQ5e-mtp | 56,82 B totales / 3 B activos | 1M | 5 bits mixta (oQ5e) | Apache 2.0 | MLX, Hugging Face |
+| Qwen4-35B-A3B-Uncensored-oQ4e-mtp | 56,82 B totales / 3 B activos | 1M | 4 bits mixta (oQ4e) | Apache 2.0 | MLX, Hugging Face |
 
-No se dispone de datos de benchmarks comparativos entre estas variantes en la información proporcionada, salvo las velocidades de decodificación y los recuentos de rechazos ya citados.
+No se dispone de datos de benchmarks comparativos con modelos de otras familias en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo ha sido sometido a ablación direccional para eliminar rechazos; no incorpora salvaguardas de contenido y puede generar material dañino, ilegal o sensible. Requiere moderación externa en cualquier despliegue.
-- Riesgo de alucinación inherente al modelo base; la cuantización a 6 bits puede incrementar ligeramente la degradación en tareas de precisión.
-- La model card no especifica los idiomas soportados; el rendimiento en castellano no está documentado.
-- La licencia Apache 2.0 se hereda del modelo base, pero la edición de ablación y la cuantización son obra del publicador; conviene verificar las condiciones de uso comercial del modelo base y del derivado.
-- Requiere Trust Remote Code en oMLX, lo que implica ejecutar código del repositorio; revisar el contenido antes de cargarlo.
-- El formato MLX limita el despliegue a hardware Apple Silicon; no es portable a CUDA sin conversión.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria del comportamiento en producción.
-- La ventana de 1 M tokens es la declarada por el modelo base; el rendimiento efectivo en contextos muy largos no está verificado en esta cuantización.
+- Modelo abliterated: se ha eliminado el comportamiento de rechazo mediante ablación direccional, lo que implica que puede generar contenido dañino o inapropiado sin filtros. No apto para despliegues públicos sin moderación externa.
+- Riesgo de alucinación: no se han publicado evaluaciones de veracidad ni de tasas de alucinación en la información disponible.
+- Idiomas soportados: no disponibles; no se puede garantizar cobertura multilingüe más allá de lo que herede del modelo base.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la edición de abliteración puede conllevar obligaciones legales o de responsabilidad adicionales según la jurisdicción.
+- Requiere Trust Remote Code activado, lo que implica ejecutar código del repositorio; conviene auditar el código antes de usarlo en producción.
+- Dependencia de MLX y oMLX: no es portable directamente a ecosistemas CUDA sin reconversión de pesos.
+- La comprobación de rechazos se hizo con una sola muestra por prompt a temperatura 0,7; los resultados tienen ruido de muestreo y no constituyen una garantía absoluta.
+- El contexto de 1M tokens no está verificado empíricamente en esta cuantización más allá de la especificación del modelo base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/exalandru/Qwen4-35B-A3B-Uncensored-oQ6e-mtp
-- Modelo base sin censura: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
+- Modelo base sin cuantizar: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Licencia: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
+- Cuantizador oMLX: https://github.com/jundot/omlx
 - Variante oQ8e: https://huggingface.co/exalandru/Qwen4-35B-A3B-Uncensored-oQ8e-mtp
 - Variante oQ5e: https://huggingface.co/exalandru/Qwen4-35B-A3B-Uncensored-oQ5e-mtp
 - Variante oQ4e: https://huggingface.co/exalandru/Qwen4-35B-A3B-Uncensored-oQ4e-mtp
@@ -102,5 +111,4 @@ No se dispone de datos de benchmarks comparativos entre estas variantes en la in
 - Variante oQ6h: https://huggingface.co/exalandru/Qwen4-35B-A3B-Uncensored-oQ6h-mtp
 - Variante oQ5h: https://huggingface.co/exalandru/Qwen4-35B-A3B-Uncensored-oQ5h-mtp
 - Variante oQ4h: https://huggingface.co/exalandru/Qwen4-35B-A3B-Uncensored-oQ4h-mtp
-- Repositorio del cuantizador oMLX: https://github.com/jundot/omlx
 - Dataset JBB-Behaviors: https://huggingface.co/datasets/JailbreakBench/JBB-Behaviors

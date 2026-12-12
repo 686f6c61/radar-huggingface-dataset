@@ -2,53 +2,54 @@
 
 ## Resumen
 
-SandTie PromptRig (H3) es un nodo personalizado para ComfyUI desarrollado por el usuario sandpies. No es un modelo de lenguaje ni un modelo generativo en sí mismo, sino una herramienta de ingeniería de prompts que automatiza la construcción de las estructuras de texto que exige MiniMax H3 (también conocido como Hailuo H3), el modelo de generación de vídeo de Comfy-Org sobre el que se apoya como base. Su función es transformar la escritura manual de prompts de seis campos en un flujo guiado mediante diales, presets y plantillas.
+SandTie PromptRig (H3) es un nodo personalizado para ComfyUI desarrollado por sandpies que automatiza la generacion de prompts estructurados para los modelos de video MiniMax H3 (tambien conocidos como Hailuo H3). No es un modelo de lenguaje ni un modelo de difusion en si mismo, sino una herramienta de ingenieria de prompts que construye los seis campos estrictos que MiniMax H3 exige (`subject_definitions`, `summary`, `retention_analysis`, `detailed_description`, `overall_soundscape` y `non_diegetic_music`), junto con el enlazado limpio de etiquetas de referencia y el ritmo temporal exacto en formato `MM:SS.mmm`.
 
-El problema que resuelve es concreto: MiniMax H3 requiere prompts con una estructura estricta de seis campos (`subject_definitions:`, `summary:`, `retention_analysis:`, `detailed_description:`, `overall_soundscape:`, `non_diegetic_music:`), un enlazado limpio de referencias `<Picture N>`, `<Subject N>` y `<Audio N>`, ausencia de negaciones fuera de las etiquetas de diálogo `<d>`, y un ritmo de beats en formato `MM:SS.mmm`. Escribir esto a mano es propenso a errores; este nodo lo genera de forma determinista o asistida por un LLM local.
+El nodo resuelve un problema operativo concreto: escribir a mano prompts de seis campos para H3, gestionar cadenas de `LoadImage` y mantener la coherencia de reparto entre flujos de trabajo resulta tedioso y propenso a errores. PromptRig empaqueta el motor de autoria de H3 del proyecto hermano ComfyUI-Hand-Tie-Clips en un unico nodo ComfyUI V3, con sockets dinamicos `Autogrow`, una "Reference Bible" persistente de hasta nueve referencias y dos modos de conexion (salida de `prompt` como cadena o salida directa de condicionamiento `positive` + `latent`).
 
-El nodo se publica como un custom node de ComfyUI con licencia MIT, sin dependencia del proyecto hermano ComfyUI-Hand-Tie-Clips, y con soporte para múltiples modos de autoría (CPU determinista, LLM local de una o dos pasadas, y extracción de beats desde vídeo de referencia con OpenCV). Su relevancia radica en que reduce la fricción para producir vídeo con MiniMax H3 en flujos de ComfyUI, sin necesidad de GPU adicional en el modo CPU.
+Es relevante para quienes trabajan con generacion de video en ComfyUI porque permite tres vias de autoria: un ensamblador determinista en CPU (0 VRAM), llamadas a un LLM local compatible con OpenAI para el modo `Plan -> Write`, y extraccion de beats desde un video de referencia mediante OpenCV a 24 FPS. Todo ello bajo licencia MIT y sin dependencia obligatoria de otros nodos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Nodo personalizado de ComfyUI (V3); no es un modelo neuronal propio |
-| Parametros totales | no disponible (no aplica; el nodo no contiene pesos propios) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (contador de encoder en vivo con límite de 7.000 caracteres) |
-| Tipos de cuantizacion | no disponible (no aplica al nodo; depende del modelo H3 subyacente) |
+| Arquitectura | Nodo personalizado ComfyUI (V3); no es un modelo neuronal |
+| Parametros totales | no disponible (no aplica) |
+| Parametros activos | no disponible (no aplica) |
+| Longitud de contexto | no disponible (depende del LLM local opcional) |
+| Tipos de cuantizacion | no disponible (no aplica al nodo) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no aplica (nodo de Python para ComfyUI; sin safetensors ni GGUF propios) |
+| Formato de pesos | no disponible (nodo Python; sin pesos propios) |
 
 ## Arquitectura y entrenamiento
 
-El nodo no entrena ni contiene un modelo neuronal. Es una capa de software que envuelve el motor de autoría de prompts de ComfyUI-Hand-Tie-Clips y lo expone como un único nodo V3 de ComfyUI. Internamente ofrece tres modos de generación de prompt: un ensamblador determinista en CPU (modo `CPU Tie`, sin VRAM), una llamada opcional a un servidor local compatible con OpenAI (LM Studio, nInfer, llama.cpp, vLLM) con salida estructurada y una segunda pasada de verificación de continuidad (`Double-Knot`), y un extractor de beats a 30 FPS basado en OpenCV que analiza un vídeo de referencia para derivar cadencia de movimiento, trayectoria de cámara y cortes.
+PromptRig no entrena ni ejecuta pesos propios: es un nodo de ComfyUI que actua como capa de autoria sobre el modelo base Comfy-Org/MiniMax-H3. Su motor principal es un ensamblador jerarquico determinista ("Shot-Tree & StateLedger") que combina los diales activos de direccion, la continuidad por plano de camara, vestuario y orientacion, lineas de tiempo de micro-beats ponderadas entre 5 y 15 segundos, y las descripciones de la Reference Bible. Este modo no requiere LLM y funciona en CPU con 0 VRAM.
 
-El nodo implementa reglas específicas de MiniMax H3: eliminación de negaciones fuera de etiquetas `<d>`, limpieza automática de texto TTS en formato `<d>[voice] "..."</d>`, eliminación de punto y coma y marcas de habla en los campos `overall_soundscape:` y `non_diegetic_music:`, doce primitivas de movimiento H3, y leyes de amplitud para rango abierto y placa de fondo. Incluye además un contador en vivo del límite de 7.000 caracteres del encoder. La integración con el modelo base se realiza mediante dos modos de cableado: salida de `prompt` (STRING) hacia nodos estándar de H3, o salida directa de `positive` (CONDITIONING) y `latent` (LATENT) hacia `BasicGuider` y `SamplerCustomAdvanced`.
+Opcionalmente, el nodo puede invocar cualquier servidor local compatible con OpenAI (LM Studio, nInfer, llama.cpp, vLLM) para generar una salida estructurada con etiquetas de plano y estado, incluyendo contexto visual de un "Eye Scan" de 2,5 MP y una segunda pasada de verificacion de continuidad denominada Double-Knot. Tambien incorpora un extractor OpenCV a 24 FPS que analiza un `.mp4` de referencia y traduce cadencia de movimiento, trayectoria de camara y cortes en beats `[Shot N]` temporizados.
 
 ## Capacidades
 
-- Generación determinista de prompts de seis campos para MiniMax H3 en modo CPU, sin uso de VRAM.
-- Generación asistida por LLM local con salida estructurada y segunda pasada de verificación de continuidad.
-- Extracción de beats y trayectorias de cámara desde vídeo de referencia `.mp4` con OpenCV a 30 FPS, con recorte IN/OUT.
-- 19 diales de dirección en dos niveles (8 primarios y 11 en cajón de óptica, grado y audio), con 61 opciones en el dial de iluminación.
-- 33 presets integrados, Surprise Roll con bloqueo de dominio y aspecto (16:9 y 9:16), Match Dials por palabras clave y Compose Brief.
-- 22 guiones de demostración y reescritura de diálogo (`Fresh Dialogue`).
-- Sockets dinámicos `Autogrow`: de 1 a 9 imágenes de referencia, 3 vídeos y 3 audios de referencia.
-- Biblia de referencias persistente (`S1..S9`) con Eye Scan de 2,5 MP en caché y asignación de voces `.wav`.
-- Soporte de los seis formatos de salida de H3: `Ref2VA`/`T2VA`, `I2VA`, `FL2VA`, `L2VA`, `Start Frame Prep` (`p-h3-image`) y `Storyboard Beats Only`.
-- Integración con servidores locales compatibles con OpenAI (LM Studio, nInfer, llama.cpp, vLLM) para los modos de una y dos pasadas.
+- Generacion automatica de prompts H3 de seis campos con sintaxis estricta y ritmo `MM:SS.mmm`.
+- Enlazado limpio de etiquetas `<Picture N>`, `<Subject N>` y `<Audio N>`.
+- Sockets dinamicos `Autogrow`: de 1 a 9 imagenes de referencia, 3 videos y 3 audios.
+- Dos modos de salida: `prompt` como cadena para nodos H3 estandar, o `positive` (CONDITIONING) + `latent` (LATENT) para `BasicGuider` y `SamplerCustomAdvanced`.
+- Reference Bible persistente (S1..S9) con Eye Scan cacheado de 2,5 MP y asignacion de voces `.wav`.
+- 19 diales de direccion en dos niveles (camara, luz, estilo, lugar, vestuario, accion, escena, habla, optica, grade, FX, danza, playbook, reparto, genero, era, acento, ambiente, musica).
+- Chips de rendimiento y audio: MOTION, ENERGY, EXPRESSION, LIFE, TALK, SOUND y POV.
+- 168 combos integrados, Surprise Roll consciente del reparto y del aspecto (16:9, 4:3, 9:16), Match Dials y Compose Brief.
+- 54 guiones de demostracion incluidos.
+- Extraccion de beats desde video de referencia con OpenCV a 24 FPS.
+- Integracion opcional con LLM local via API compatible con OpenAI.
 
 ## Casos de uso
 
-- Producción de vídeo con MiniMax H3 en ComfyUI: el nodo genera el prompt de seis campos que exige el modelo y lo inyecta directamente en `MiniMaxH3ReferenceToVideo.prompt` o `ImageToVideo.prompt`, eliminando la escritura manual y los errores de formato.
-- Flujos con múltiples referencias visuales: los sockets `Autogrow` permiten conectar hasta 9 imágenes, 3 vídeos y 3 audios de referencia, y la Biblia persistente reutiliza el reparto entre flujos sin reconstruir árboles de `LoadImage`.
-- Generación de storyboards con ritmo temporal: el extractor `Video -> Beats` convierte un vídeo de referencia en beats `[Shot N]` con cadencia y cortes, útil para replicar la estructura de un anuncio o escena existente.
-- Automatización de pipelines de vídeo sin GPU dedicada: el modo `CPU Tie` produce prompts deterministas sin VRAM, adecuado para entornos de CI o servidores sin acelerador.
-- Asistencia con LLM local para prompts complejos: el modo `Plan -> Write` con `Double-Knot` permite generar y verificar la continuidad de prompts largos usando LM Studio o vLLM en local, sin depender de APIs externas.
-- Estandarización de prompts en equipos: los 33 presets y los diales de dirección permiten que varios operadores produzcan prompts coherentes con el mismo estilo, iluminación y formato de salida.
-- Preparación de fotogramas iniciales: el formato `Start Frame Prep` (`p-h3-image`) genera la estructura necesaria para flujos de imagen a vídeo con ancla en `0.00 seconds`.
+- Produccion de video con MiniMax H3 en ComfyUI: el nodo genera el prompt de seis campos completo y lo inyecta directamente en `MiniMaxH3ReferenceToVideo.prompt` o `ImageToVideo.prompt`, eliminando la escritura manual y los errores de sintaxis.
+- Series con reparto recurrente: la Reference Bible permite subir una vez las referencias S1..S9, asignar voces y reutilizar el mismo elenco en multiples flujos de trabajo sin reconstruir arboles de `LoadImage`.
+- Iteracion rapida de storyboards: el modo CPU Tie ensambla prompts deterministas al instante sin consumir VRAM, adecuado para probar combinaciones de diales antes de lanzar la generacion.
+- Reproduccion de cadencia a partir de material existente: el extractor Video -> Beats convierte un `.mp4` de referencia en beats temporizados, util para replicar el ritmo de un anuncio o un videoclip.
+- Automatizacion con LLM local: en modo Plan -> Write, un servidor LM Studio o vLLM recibe el brief y devuelve el blueprint estructurado, integrable en pipelines por lotes.
+- Control fino de estilo y continuidad: los 19 diales y los chips de rendimiento permiten fijar luz, optica, grade y energia de forma reproducible entre planos de una misma secuencia.
+- Integracion en plantillas existentes: al no depender de Hand-Tie-Clips y no colisionar con rutas HTTP ni CSS, se puede anadir a flujos FastH3 o plantillas H3 estandar sin refactorizar.
 
 ## Benchmarks y rendimiento
 
@@ -56,38 +57,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM en modo `CPU Tie`: 0 VRAM, según declara el autor.
-- VRAM en modo directo: depende del modelo MiniMax H3 subyacente y del CLIP/VAE conectados; el nodo no especifica cifras.
-- GPU recomendadas: no disponible. El nodo no impone requisitos de GPU propios; los requisitos vienen determinados por el modelo H3 y el servidor LLM local opcional.
-- Compatibilidad con GPU de consumo: no disponible para el modelo base; el nodo en sí puede ejecutarse en CPU.
-- Opciones de despliegue: ComfyUI v0.38.0 o superior; para el modo LLM, cualquier servidor compatible con OpenAI (LM Studio, nInfer, llama.cpp, vLLM).
-- Latencia y throughput: no disponible. El autor describe el modo CPU como instantáneo, sin cifras concretas.
+- VRAM en modo CPU Tie: 0 VRAM (ensamblador determinista en CPU).
+- VRAM en modo Direct H3 Conditioning: la del modelo MiniMax H3 subyacente mas el coste del CLIP y VAE cargados; no se especifica cifra en la informacion disponible.
+- VRAM en modo Plan -> Write: la del servidor LLM local elegido (LM Studio, nInfer, llama.cpp o vLLM), externo al nodo.
+- GPU recomendadas: no disponible para el nodo; dependera del modelo H3 y del LLM local.
+- Compatibilidad con GPU de consumo: el nodo en si no requiere GPU; la generacion H3 dependera del modelo base.
+- Despliegue: ComfyUI version 0.38.0 o superior; servidores LLM locales compatibles con OpenAI para el modo Plan -> Write.
+- Latencia y throughput: no disponibles; el modo CPU Tie se describe como instantaneo, sin cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Herramienta | Tipo | Dependencia del modelo base | Modos de autoría | Licencia | Disponibilidad |
+| Herramienta | Tipo | Parametros | Contexto | Licencia | Dependencias |
 |---|---|---|---|---|---|
-| SandTie PromptRig (H3) | Custom node ComfyUI | MiniMax H3 (Comfy-Org) | CPU determinista, LLM local 1-2 pasadas, extracción de vídeo | MIT | Hugging Face y GitHub |
-| ComfyUI-Hand-Tie-Clips | Motor de cadena multi-hop | MiniMax H3 (Comfy-Org) | Motor completo de autoría | no disponible | GitHub |
-| Escritura manual de prompts H3 | Ninguna | MiniMax H3 (Comfy-Org) | Manual | no aplica | no aplica |
+| SandTie PromptRig (H3) | Nodo ComfyUI de autoria de prompts | no aplica | no disponible | MIT | Ninguna obligatoria |
+| ComfyUI-Hand-Tie-Clips | Motor completo de cadena multi-hop | no aplica | no disponible | no disponible | Motor HTC |
+| Nodos H3 estandar de ComfyUI | Nodos nativos de inferencia | no aplica | no disponible | segun ComfyUI | Modelo H3 |
 
-No se dispone de datos de rendimiento comparativo entre estas opciones en la información proporcionada.
+La comparativa se limita a herramientas de la misma categoria (autoria e integracion en ComfyUI); no se dispone de datos de rendimiento comparables.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce vídeo ni texto por sí mismo; depende de MiniMax H3 y de ComfyUI para funcionar.
-- Requiere ComfyUI v0.38.0 o superior; versiones anteriores no son compatibles.
-- El modo LLM local requiere un servidor externo compatible con OpenAI correctamente configurado (URL, modelo y ruta); sin él, solo están disponibles el modo CPU y la extracción de vídeo.
-- El contador de encoder está limitado a 7.000 caracteres; prompts más largos pueden truncarse o rechazarse.
-- La calidad de los prompts generados en modo CPU es determinista y basada en reglas, no en comprensión semántica; puede ser menos flexible que la generación asistida por LLM.
-- El proyecto tiene 0 descargas y 0 likes en el momento de la ficha, por lo que no hay evidencia de uso en producción ni validación comunitaria.
-- No se documentan sesgos, riesgos de alucinación ni restricciones de idioma del nodo; al delegar en H3, hereda las limitaciones del modelo base.
-- La licencia MIT permite uso comercial del nodo, pero el uso comercial de MiniMax H3 y de ComfyUI depende de sus propias licencias, no especificadas en la información disponible.
+- No es un modelo generativo: no produce video ni texto por si mismo; depende de MiniMax H3 y, opcionalmente, de un LLM local.
+- La calidad del prompt depende de la correccion de los diales y de la Reference Bible; una configuracion incoherente produce prompts incoherentes.
+- El modo Plan -> Write requiere un servidor LLM local compatible con OpenAI correctamente configurado (URL, modelo y ruta); sin el, solo estan disponibles CPU Tie y Video -> Beats.
+- El extractor Video -> Beats usa OpenCV a 24 FPS; la fidelidad en videos con framerate distinto o cortes atipicos no esta documentada.
+- No se documentan sesgos, tasas de alucinacion ni cobertura idiomatica del nodo; los prompts generados estan en el formato que exige H3.
+- Licencia MIT: permite uso comercial, pero el modelo base MiniMax H3 y los LLM locales tienen sus propias licencias que deben verificarse por separado.
+- Requiere ComfyUI 0.38.0 o superior; versiones anteriores pueden no soportar los sockets `Autogrow`.
+- El proyecto tiene 0 descargas y 7 likes en el momento de la consulta; madurez y soporte comunitario limitados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sandpies/ComfyUI-SandTie-PromptRig
 - Repositorio GitHub: https://github.com/sandpies/ComfyUI-SandTie-PromptRig
-- Motor multi-hop relacionado: https://github.com/sandpies/ComfyUI-Hand-Tie-Clips
+- Motor completo Hand-Tie-Clips: https://github.com/sandpies/ComfyUI-Hand-Tie-Clips
 - Modelo base MiniMax H3: https://huggingface.co/Comfy-Org/MiniMax-H3
 - ComfyUI: https://github.com/comfyanonymous/ComfyUI

@@ -2,98 +2,92 @@
 
 ## Resumen
 
-krea2-anime-capgen es una herramienta de generación de leyendas (captions) para el entrenamiento de modelos de difusión de anime, publicada por el usuario ricecake en Hugging Face. No es un modelo neuronal: es un generador procedural que, a partir de un conjunto de etiquetas de Danbooru (por ejemplo `beach`, `bikini`, `cat ears`), compone descripciones textuales completas en el estilo de las captions de entrenamiento empleadas por los modelos Krea 2 Anime-tuned (`anime illustration of ..., comma phrases, ...`).
+krea2-anime-capgen es una herramienta de generación de pies de foto (captioning) para imágenes de estilo anime, desarrollada por el usuario ricecake. A diferencia de un modelo de lenguaje generativo, no emplea ninguna red neuronal: cada caption se ensambla a partir de grupos de frases completas extraídos de captions de entrenamiento reales, siguiendo el estilo de las captions de los modelos Krea 2 Anime-tuned (por ejemplo, "anime illustration of ..., comma phrases, ..."). El usuario proporciona una serie de etiquetas de Danbooru y la herramienta devuelve tantas captions distintas como se soliciten, cada una expresando el conjunto de etiquetas de entrada.
 
-El sistema funciona exclusivamente en CPU con Python y numpy, sin dependencias de LLM, pyarrow ni ficheros pickle, y ocupa 0,4 GB en el repositorio. Cada caption se ensambla a partir de grupos de frases completas extraídas de captions de entrenamiento reales, lo que produce textos sintácticamente coherentes y alineados con la distribución del dataset original. El modelo se distribuye bajo licencia MIT y está pensado como utilidad auxiliar dentro del ecosistema de entrenamiento de LoRAs y checkpoints de anime.
+La relevancia de esta herramienta es práctica: permite generar captions de entrenamiento con diversidad léxica y sintáctica para el ajuste fino de modelos de difusión orientados a anime, sin necesidad de GPU ni de un LLM. Funciona únicamente con Python y numpy sobre CPU, con un consumo inferior a 1 GB de RAM y un tiempo de carga de aproximadamente 5 segundos. El repositorio ocupa 0,4 GB e incluye los ficheros de datos junto al código (`capgen.py`), sin dependencias de pyarrow ni de ficheros pickle.
 
-Su relevancia actual radica en que automatiza una tarea tediosa del pipeline de fine-tuning (la generación de captions variadas y consistentes a partir de etiquetas) sin coste de GPU ni dependencia de APIs externas, y con control explícito sobre longitud, variedad, exclusiones y trazabilidad de cada frase.
+El proyecto se publica bajo licencia MIT y se acompaña de un nodo personalizado para ComfyUI y de una demo en Hugging Face Spaces. Su alcance está deliberadamente acotado: solo genera captions de un único personaje, sobre datos de entrenamiento compuestos mayoritariamente por imágenes `1girl` de Danbooru.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Generador procedural basado en plantillas y grupos de frases; sin red neuronal ni LLM |
-| Parametros totales | no disponible (no aplica; no es un modelo neuronal) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; opera sobre listas de etiquetas) |
-| Tipos de cuantizacion | no disponible (no aplica; no hay pesos que cuantizar) |
-| Idiomas soportados | no disponible (las captions se generan en ingles, segun los ejemplos de la model card) |
+| Arquitectura | No es una red neuronal; ensamblador determinista de frases extraídas de captions reales |
+| Parametros totales | No disponible (no aplica) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No aplica |
+| Tipos de cuantizacion | No disponible (no aplica) |
+| Idiomas soportados | No disponible (las captions se generan en inglés, según el estilo de entrenamiento) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (no hay pesos; ficheros de datos propios junto a `capgen.py`, descritos en `RUNTIME.json` con tamano y sha256) |
+| Formato de pesos | Ficheros de datos propios del repositorio (0,4 GB), con `RUNTIME.json` que lista tamano y sha256 de cada fichero; no usa safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un transformer ni de un modelo generativo entrenado con descenso de gradiente. El sistema es un ensamblador de captions que recombina grupos de frases completas procedentes de captions de entrenamiento reales del dataset Krea 2 Anime-tuned. La generacion se controla mediante varios parametros: `n` (numero de captions distintas), `length` (`long`, `medium`, `short`), `seed` (reproducibilidad), `wild` y `beta` (control de sorpresa frente a plausibilidad mediante ponderacion de compatibilidad y rechazo de conflictos), `order` (`template` o `facet`), `mix_look` (combinar rasgos de pelo, ojos y cuerpo de tres captions distintas) y `distinct_donor_chars` (un personaje nombrado aporta como maximo una parte de la caption).
+La herramienta no contiene un modelo entrenado en el sentido habitual. Su funcionamiento se basa en un corpus de captions de entrenamiento reales, del que extrae grupos de frases completas y los recombina para construir nuevas captions que cubran las etiquetas solicitadas. Cada resultado se compone de fragmentos íntegros de captions auténticas, de modo que la sintaxis y el vocabulario reproducen la distribución del corpus original. No hay inferencia neuronal ni generación token a token.
 
-El modelo tambien incorpora logica de comprension de etiquetas: acepta etiquetas generales, personajes (`kanami (strinova)`) y series (`blue archive`, que selecciona un personaje distinto de esa serie por caption cuando existen personajes de entrenamiento). Distingue etiquetas de artista y meta (como `highres`), que descarta y reporta en `dropped`, y solicitudes no soportadas (como `2girls`), que rechaza con aviso. Los datos de entrenamiento subyacentes son imagenes solo de un personaje, mayoritariamente `1girl`, y el autor advierte que `1boy` dispone de muchos menos datos. No se documenta el numero de tokens ni la composicion exacta del dataset.
+El proceso de ensamblaje admite control fino mediante parámetros. El parámetro `wild` regula la sorpresa de las combinaciones (1,0 selecciona captions donantes de forma uniforme; 0 prioriza donantes ponderados por compatibilidad y rechaza conflictos), mientras que `beta` ajusta la nitidez de esa compatibilidad. `order` permite conservar el orden de frases de una caption real o aplicar un orden aprendido fijo. `mix_look` combina rasgos de pelo, ojos y cuerpo de tres captions distintas, y `distinct_donor_chars` limita a un solo fragmento por personaje nombrado. No se documentan datos sobre volumen del corpus, número de tokens ni procesos de RLHF o DPO, que no aplican a esta arquitectura.
 
 ## Capacidades
 
-- Generacion de captions de entrenamiento para anime en estilo Krea 2 Anime-tuned a partir de etiquetas de Danbooru.
-- Produccion de multiples captions distintas para el mismo conjunto de etiquetas (`n` configurable), con longitudes corta, media y larga.
-- Comprension de etiquetas con guion bajo o espacios (`cat_ears` equivale a `cat ears`).
-- Soporte de personajes con nombre y de series (un personaje distinto de la serie por caption).
-- Exclusiones mediante prefijo `-` (por ejemplo `-white background`, `-simple background`), aplicables a etiquetas y palabras.
-- Autocompletado de etiquetas con categoria de Danbooru, recuento de entrenamiento y recuento de posts (`suggest_info`, `suggest`).
-- Diagnostico de como se ha interpretado cada entrada (`describe`), con tipos como `tag`, `char`, `series`, `dropped`, `rejected`, `raw` o `exclude`.
-- Trazabilidad opcional de la fuente de cada fragmento (`explain=True`, `s.explain_text()`).
-- Control de variedad y plausibilidad (`wild`, `beta`), orden de frases (`template`, `facet`) y mezcla de rasgos (`mix_look`).
-- Gestion de marcas sobre la imagen (marca de agua, firma de artista, texto en esquina, logo) y de texto sobre objetos de la escena (`overlay_text`, `scene_text`).
-- Ejecucion en CPU con Python y numpy, con carga en aproximadamente 5 segundos y menos de 1 GB de RAM.
-- Interfaz de linea de comandos equivalente a la API de biblioteca.
+- Generación de captions en el estilo de entrenamiento de Krea 2 Anime-tuned a partir de etiquetas de Danbooru.
+- Producción de múltiples captions distintas para un mismo conjunto de etiquetas, con control del número (`n`), la longitud (`long`, `medium`, `short`) y la semilla para reproducibilidad.
+- Comprensión de etiquetas generales, personajes (`kanami (strinova)`) y series (`blue archive`), seleccionando un personaje distinto de la serie por caption cuando hay datos de entrenamiento.
+- Exclusión de etiquetas y palabras mediante el prefijo `-` (por ejemplo, `-white background`).
+- Autocompletado de etiquetas con categoría de Danbooru, recuento en entrenamiento y recuento de posts (`suggest_info`, `suggest`).
+- Trazabilidad de la interpretación de cada entrada mediante `describe` y `explain`, que informan de etiquetas descartadas, rechazadas, en crudo o no materializadas.
+- Control de marcas superpuestas en la imagen (`overlay_text`) y de texto sobre objetos de la escena (`scene_text`).
+- Uso desde línea de comandos (`python capgen.py "beach, bikini, cat ears" -n 5 --length short --seed 1`) y como biblioteca Python.
 
 ## Casos de uso
 
-- Generacion masiva de captions para entrenar LoRAs de personajes: dado un conjunto de etiquetas que describen al personaje, el generador produce decenas de captions variadas con una semilla fija, lo que reduce el coste manual de anotacion y mantiene el estilo del dataset base.
-- Preparacion de datasets para fine-tuning de checkpoints de anime: se pueden generar captions en tres longitudes para experimentar con la longitud optima de texto durante el entrenamiento, sin necesidad de GPU.
-- Aumento de datos con control de sesgo: las exclusiones (`-white background`, `-simple background`) permiten eliminar patrones repetitivos del dataset original y reducir el sesgo hacia fondos simples.
-- Integracion en ComfyUI: el nodo personalizado `ComfyUI-Krea2-Anime-Capgen` permite autocompletar etiquetas y generar captions dentro del propio flujo de trabajo de generacion de imagenes, con descarga automatica del repositorio en el primer uso.
-- Exploracion de series y personajes: al pasar una serie (`blue archive`), el generador selecciona un personaje distinto por caption, util para crear datasets balanceados de una franquicia.
-- Auditoria de datasets: `describe` y `explain_text()` permiten verificar que etiquetas se han descartado, rechazado o insertado en crudo, lo que facilita la depuracion de listas de etiquetas antes de un entrenamiento.
-- Prototipado rapido en entornos sin GPU: al ejecutarse solo con numpy en CPU, puede desplegarse en un portatil o en un contenedor ligero para generar captions de prueba en segundos.
+- Generación de datasets de captioning para ajuste fino de modelos de difusión de anime: la herramienta produce captions variadas y fieles al estilo Krea 2 a partir de las etiquetas de cada imagen de un dataset Danbooru, reduciendo el trabajo manual de anotación.
+- Aumento de datos en pipelines de entrenamiento: para un mismo conjunto de etiquetas se pueden generar decenas de captions con `n` alto y semillas distintas, ampliando la diversidad textual sin duplicar imágenes.
+- Integración en ComfyUI: el nodo personalizado `ComfyUI-Krea2-Anime-Capgen` permite autocompletar etiquetas y generar captions dentro del propio flujo de trabajo de generación de imágenes, útil para prototipado rápido.
+- Normalización y enriquecimiento de metadatos: dado un conjunto de etiquetas de una imagen, la herramienta devuelve una caption en lenguaje natural que puede almacenarse como descripción legible junto al fichero original.
+- Exploración de combinaciones de etiquetas: el modo `wild` y el control de `mix_look` permiten estudiar qué combinaciones de rasgos (pelo, ojos, cuerpo) resultan plausibles según la distribución del corpus, útil para investigar sesgos en los datos de Danbooru.
+- Filtrado y limpieza de etiquetas: el informe de `describe` clasifica cada entrada como etiqueta, personaje, serie, descartada o rechazada, lo que facilita auditar y depurar listas de etiquetas antes de usarlas en entrenamiento.
+- Generación de descripciones en entornos sin GPU: al ejecutarse en CPU con menos de 1 GB de RAM, es adecuada para servidores ligeros o entornos de CI donde no hay acelerador disponible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el sistema se ejecuta en CPU y no utiliza GPU.
-- RAM: menos de 1 GB durante la carga, segun la model card.
-- GPU recomendadas: ninguna; no requiere GPU.
-- Cabe en cualquier equipo consumer: si, siempre que disponga de Python 3 y numpy (probado con Python 3.12 y numpy 2.5).
-- Opciones de despliegue: uso como biblioteca Python (anadiendo el directorio del repositorio a `sys.path`), linea de comandos (`python capgen.py`) y nodo personalizado de ComfyUI. No se contemplan vLLM, llama.cpp, Ollama ni TGI porque no hay pesos de red neuronal.
-- Latencia y throughput: tiempo de carga de aproximadamente 5 segundos; no se especifican cifras de generacion por caption en la informacion disponible.
-- Espacio en disco: 0,4 GB para el repositorio completo.
+- CPU únicamente; no requiere GPU.
+- RAM inferior a 1 GB durante la carga y el uso.
+- Tiempo de carga de aproximadamente 5 segundos (instancia reutilizable; se recomienda cargar una vez y conservarla).
+- Python 3 con numpy (probado con Python 3.12 y numpy 2.5).
+- No requiere vLLM, llama.cpp, Ollama ni TGI; la integración es mediante importación directa del módulo `capgen` o la línea de comandos.
+- Almacenamiento: 0,4 GB para el repositorio completo.
+- Latencia y throughput: no disponibles de forma numérica; la generación es de naturaleza determinista y ligera, sin inferencia neuronal.
+- Advertencia de concurrencia: una instancia de `Generator` no es segura para hilos; debe protegerse con un lock si se comparte entre hilos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Herramienta | Enfoque | Requiere GPU | Dependencias | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| krea2-anime-capgen | Generador procedural de captions (CPU, numpy) | no aplica | no aplica | MIT | Hugging Face, ComfyUI |
-| Krea 2 Anime-tuned Turbo | Modelo de difusion de anime (checkpoint) | no disponible | no disponible | no disponible | Hugging Face (ricecake) |
-| Krea 2 Anime-tuned Raw | Modelo de difusion de anime (checkpoint) | no disponible | no disponible | no disponible | Hugging Face (ricecake) |
-| Krea2-Anime v1.5 (Civitai) | Checkpoint de anime para difusion | no disponible | no disponible | no disponible | Civitai |
+| krea2-anime-capgen | Ensamblaje de frases de captions reales | No | Python y numpy | MIT | Hugging Face, ComfyUI, Space |
+| Modelos de captioning neuronal (por ejemplo, BLIP, LLaVA) | Red neuronal visión-lenguaje | Sí (o CPU lenta) | Frameworks de deep learning | Variable | Amplia |
+| Anotación manual de etiquetas Danbooru | Humano | No | Ninguna | No aplica | No aplica |
 
-La comparativa directa con generadores de captions basados en LLM no esta disponible en la informacion proporcionada; la diferencia principal es que krea2-anime-capgen no emplea inferencia neuronal y, por tanto, no compite en calidad linguistica general, sino en fidelidad al estilo de caption del dataset Krea 2 Anime.
+No se dispone de datos de rendimiento comparativo con alternativas concretas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo genera captions de un unico personaje: las peticiones multi-personaje (`2girls`, `multiple girls`) se rechazan con aviso, y `1boy` dispone de muchos menos datos de entrenamiento.
-- Las entradas no vistas en entrenamiento (ni etiqueta, ni alias, ni personaje, ni serie) no se comprenden y se insertan literalmente como frase, quedando registradas en `s.raw`.
-- Las etiquetas de artista y meta (como `highres`) se descartan siempre y se reportan en `s.dropped`.
-- Las exclusiones no funcionan sobre personajes, series ni `1boy` (se registra `exclude_unsupported`), y una exclusion contenida en una etiqueta requerida se rechaza porque prevalece el requisito.
-- Sesgo documentado por el autor: las captions auto-generadas contienen con frecuencia `white background` y tienden hacia la calificacion s de Danbooru (aproximadamente R-12 a R-15). No existe filtro de calificacion; el sesgo debe corregirse manualmente con exclusiones.
-- La instancia de `Generator` no es segura para hilos: es necesario sincronizar `generate()` y `describe()` si se comparte entre hilos.
-- No hay garantia de coherencia semantica global mas alla de la compatibilidad entre grupos de frases; el texto generado puede resultar repetitivo o poco natural en combinaciones de etiquetas poco frecuentes.
-- La licencia MIT permite uso comercial, pero el contenido generado hereda los sesgos del dataset de entrenamiento subyacente, por lo que su uso en produccion requiere revision editorial.
+- Solo genera captions de un único personaje: las peticiones multicarácter (`2girls`, `multiple girls`) se rechazan con una advertencia, y `1boy` dispone de muchos menos datos de respaldo.
+- Las entradas no vistas en entrenamiento (ni etiqueta, alias, personaje o serie) no se comprenden: se insertan literalmente como frase y se reportan en `s.raw`.
+- Las etiquetas de artista y meta (como `highres`) se descartan y se reportan en `s.dropped`.
+- Las exclusiones solo funcionan sobre etiquetas y palabras; excluir un personaje, una serie o `1boy` se ignora (`exclude_unsupported`), y una exclusión contenida en una etiqueta requerida se rechaza (prevalece el requisito).
+- Sesgo documentado por el autor: las captions generadas contienen con frecuencia "white background" y se inclinan hacia la calificación s de Danbooru (aproximadamente R-12 a R-15). No existe filtro de calificación; el usuario debe excluir los elementos no deseados mediante etiquetas negativas.
+- Riesgo de alucinación no aplica en el sentido habitual, pero las combinaciones con `wild` alto pueden producir asociaciones poco plausibles por construcción.
+- La instancia de `Generator` no es segura para hilos; en producción concurrente debe protegerse con un lock.
+- Aunque la licencia es MIT, el corpus subyacente procede de captions de Danbooru, por lo que conviene revisar las condiciones de uso de esos datos en contextos comerciales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ricecake/krea2-anime-capgen
-- Demo (Hugging Face Space): https://huggingface.co/spaces/ricecake/krea2-anime-capgen
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/ricecake/krea2-anime-capgen
+- Nodo para ComfyUI: https://github.com/ricecake000/ComfyUI-Krea2-Anime-Capgen
 - Modelo relacionado Krea 2 Anime-tuned Turbo: https://huggingface.co/ricecake/Krea-2-Anime-tuned-Turbo
 - Modelo relacionado Krea 2 Anime-tuned Raw: https://huggingface.co/ricecake/Krea-2-Anime-tuned-Raw
-- Nodo personalizado para ComfyUI: https://github.com/ricecake000/ComfyUI-Krea2-Anime-Capgen
-- Krea2-Anime v1.5 en Civitai: https://civitai.red/models/2908999/krea2-anime?modelVersionId=3310477
-- Etiqueta Krea2 en Civitai: https://civitai.com/tag/krea2

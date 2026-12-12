@@ -38,31 +38,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - zeveck/photoslop2: Browser-based Photoshop replacement with AI ...",
-      "url": "https://github.com/zeveck/photoslop2",
-      "snippet": "Browser-based Photoshop replacement with AI heal, generative expand & background removal — a Claude Fable 5 one-shot - zeveck/photoslop2"
-    },
-    {
-      "title": "pearhoang99 (le hoang) - Hugging Face",
-      "url": "https://huggingface.co/pearhoang99",
-      "snippet": "Recent Activity liked a model29 days ago moonshotai/Kimi-K3 published a modelover 1 year ago pearhoang99/core_lora liked a Spacealmost 2 years ago fancyfeast/joy-caption-pre-alpha View all activity"
-    },
-    {
-      "title": "PhotoSlop - AI Photo Editor - nunuworks.com",
-      "url": "https://nunuworks.com/apps/photoslop",
-      "snippet": "Create images, edit photos and remove backgrounds by describing what you want. PhotoSlop saves every version on your computer and includes three free creations, edits or background removals."
-    },
-    {
-      "title": "PHOTOSLOP",
-      "url": "https://slop.photo/",
-      "snippet": "Like a selfie app, but AI ruins your photo."
-    },
-    {
-      "title": "pearhoang99-Shakker",
-      "url": "https://www.shakker.ai/modelinfo/1af690aeaefb48da8ec459a1ea8bfb74",
-      "snippet": "Our hub provides members with exclusive access to an elite selection of AI image generation models, designed to produce superior quality images that stand out in any creative project"
-    }
-  ]
+  "sources": []
 }

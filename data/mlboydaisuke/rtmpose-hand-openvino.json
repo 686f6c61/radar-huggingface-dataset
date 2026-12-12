@@ -42,16 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "RTMpose-OpenVINO (Face, Body, Hand) - GitHub",
-      "url": "https://github.com/coldchanP/RTMpose-OpenVINO",
-      "snippet": "Model Requirements: Face models: For facial landmark detection (68 or 106 keypoints) Body models: For human body pose estimation (17 or 133 keypoints) Hand models: For hand keypoint detection (21 keypoints) Note: You need to convert RTMPose models to OpenVINO IR format (.xml/.bin) using the OpenVINO Model Optimizer or export them directly from the original framework."
-    },
-    {
-      "title": "mlboydaisuke/RTMPose-m-Hand-ExecuTorch at main",
-      "url": "https://huggingface.co/mlboydaisuke/RTMPose-m-Hand-ExecuTorch/tree/main",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    }
-  ]
+  "sources": []
 }

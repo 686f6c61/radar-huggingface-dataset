@@ -41,16 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "moeKedama (moeKedama) - Hugging Face",
-      "url": "https://huggingface.co/moeKedama",
-      "snippet": "None public yet. datasets 4. Sort: Recently updated. moeKedama/svgicons_curriculum_v2_minimal. Preview • Updated 17 days ago • 39. moeKedama/svgicons-curriculum-sft-v2"
-    },
-    {
-      "title": "JadePuffer agentic attacks now target AI model data with ransomware",
-      "url": "https://www.bleepingcomputer.com/news/security/jadepuffer-agentic-attacks-now-target-ai-model-data-with-ransomware/",
-      "snippet": "The JadePuffer autonomous AI agent has upgraded with custom malware called EncForge that focuses on encrypting AI assets, such as training datasets, vector databases, and model checkpoints."
-    }
-  ]
+  "sources": []
 }

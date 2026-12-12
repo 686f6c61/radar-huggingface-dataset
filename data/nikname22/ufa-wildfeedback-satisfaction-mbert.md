@@ -2,91 +2,107 @@
 
 ## Resumen
 
-UFA WildFeedback satisfaction es un clasificador de texto de tres clases (satisfacción, insatisfacción y ausencia de señal) construido mediante fine-tuning del encoder multilingüe `google-bert/bert-base-multilingual-cased`. Lo publica el usuario `nikname22` en el contexto del proyecto académico INF01100 (Grupo 16), y deriva del conjunto de datos `microsoft/WildFeedback`, en concreto de la anotación `sat_dsat_annotation`. El modelo está pensado para detectar señales de satisfacción o descontento en el feedback de usuarios de sistemas conversacionales, una tarea relevante para pipelines de alineación y evaluación de asistentes basados en LLM.
+UFA WildFeedback satisfaction mBERT es un modelo de clasificación de texto multilingüe derivado de `google-bert/bert-base-multilingual-cased` (mBERT), ajustado por el usuario nikname22 para la tarea de clasificación de satisfacción en feedback de usuarios. El modelo clasifica cada mensaje en tres categorías: satisfacción (SAT), insatisfacción (DSAT) y ausencia de señal (sem sinal). El ajuste se realizó sobre el subconjunto `sat_dsat_annotation` del dataset `microsoft/WildFeedback`, en el contexto de un trabajo académico (INF01100, Grupo 16) cuyo código se publica en el repositorio UserFeedbackAnalysis.
 
-Arquitectura transformer encoder (BERT base) con una cabeza lineal de tres clases añadida sobre el pooled output. El checkpoint se publica bajo licencia MIT y declara soporte para inglés y portugués, aunque el encoder base es multilingüe y cubre 104 idiomas. En el momento de redactar esta ficha, el repositorio no contiene los pesos entrenados: la model card indica explícitamente que el checkpoint se anexará tras la corrida oficial con las semillas 0, 1 y 2.
+La arquitectura es un encoder transformer BERT base multilingüe (12 capas, dimensión oculta 768) con una cabeza lineal de clasificación `nn.Linear(768, 3)` aplicada sobre el token `[CLS]`, en lugar del habitual `AutoModelForSequenceClassification`. El entrenamiento emplea cross-entropy sin ponderación, early stopping por macro F1 en validación y una partición estratificada del 12 % para test, con unidad de división por conversación y rol de usuario.
 
-La relevancia del modelo es doble: por un lado, aplica el corpus WildFeedback (20.281 pares de preferencia derivados de 148.715 conversaciones reales usuario-ChatGPT) a una tarea de clasificación ligera; por otro, sirve como ejemplo de reutilización de un encoder multilingüe de 178M de parámetros para tareas de moderación y análisis de feedback sin necesidad de infraestructura de GPU de gran escala.
+El modelo es relevante como ejemplo reproducible de clasificación de satisfacción multilingüe sobre feedback real, con protocolo experimental documentado y tres semillas por configuración. Su rendimiento es modesto (macro F1 medio de 0,5695 en la corrida oficial), lo que refleja la dificultad intrínseca de la tarea, especialmente en las clases SAT y DSAT. El repositorio ocupa 4,3 GB e incluye múltiples corridas (protocolo oficial, ablación y semillas heredadas).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERT base) con cabeza lineal de 3 clases |
-| Parametros totales | ~178 M (heredados de bert-base-multilingual-cased) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (límite estándar de BERT base) |
-| Tipos de cuantizacion | no disponible (no se documentan cuantizaciones publicadas) |
-| Idiomas soportados | en, pt (declarados); el encoder base soporta 104 idiomas |
-| Licencia | MIT |
-| Formato de pesos | no disponible (los pesos aún no se han publicado) |
+| Arquitectura | Transformer encoder BERT base multilingüe con cabeza lineal `nn.Linear(768, 3)` sobre `[CLS]` |
+| Parametros totales | no disponible (mBERT base: ~178 M según arquitectura estándar; no confirmado en la información) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (límite estándar de BERT; el entrenamiento usó `max_length` 128) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en, pt (según metadatos); el encoder base es multilingüe |
+| Licencia | apache-2.0 (pesos del encoder); corpus WildFeedback bajo ODC-By |
+| Formato de pesos | safetensors (encoder y `classifier_head.safetensors`), tokenizer de transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `bert-base-multilingual-cased`, un transformer encoder de 12 capas, 768 dimensiones ocultas y 12 cabezas de atención, con un vocabulario multilingüe de aproximadamente 119.000 tokens. Sobre el vector `[CLS]` se añade una cabeza lineal de tres unidades que produce logits para las clases satisfacción (SAT), insatisfacción (DSAT) y sin señal. La función de pérdida es entropía cruzada sin ponderación por clase, según indica la model card.
+El modelo parte de `bert-base-multilingual-cased`, un encoder transformer de 12 capas con atención bidireccional y vocabulario multilingüe, y le añade una cabeza lineal de 768 a 3 dimensiones aplicada sobre la representación del token `[CLS]` (`last_hidden_state[:, 0]`). No se usa `AutoModelForSequenceClassification`, sino una exportación manual con `classifier_head.safetensors` y `label_map.json` (0 SAT, 1 DSAT, 2 sem sinal). La función de pérdida es cross-entropy sin ponderación de clases y el early stopping se realiza por macro F1 en validación.
 
-El fine-tuning se realiza sobre la anotación `sat_dsat_annotation` del dataset `microsoft/WildFeedback`, un corpus construido a partir de conversaciones reales entre usuarios y ChatGPT en las que se detectan expresiones explícitas o implícitas de insatisfacción. El dataset original contiene 20.281 pares de preferencia extraídos de 148.715 conversaciones multiturno. No se especifican en la información disponible el número de épocas, la tasa de aprendizaje, el tamaño de batch ni la composición exacta del split de entrenamiento. Tampoco se documenta el uso de RLHF, DPO u otras técnicas de alineación, algo esperable en un clasificador supervisado de este tipo.
+El entrenamiento se realizó sobre el subconjunto `sat_dsat_annotation` de `microsoft/WildFeedback`, con partición estratificada `test_fraction=0.12`, unidad de división por conversación y rol de usuario. Se documentan dos configuraciones: la corrida oficial (protocolo 01/11) con 5000 muestras por clase, validación estricta y `val-size` 15000, y una ablación con techo de 10000 por clase (SAT limitado a ~5110). El entrenamiento se ejecutó en una RTX 4060 de 8 GB, con batch 16, `max_length` 128 y fp16. Se generaron tres semillas por configuración; la agregación de semillas no está cerrada en el protocolo y las medias son descriptivas.
 
 ## Capacidades
 
-- Clasificación de texto en tres clases: satisfacción, insatisfacción y ausencia de señal.
-- Análisis de feedback de usuario en conversaciones con asistentes LLM.
-- Soporte multilingüe limitado a los idiomas declarados (inglés y portugués), aunque el encoder subyacente cubre más idiomas.
-- Inferencia ligera en CPU o GPU de consumo gracias al tamaño de 178M de parámetros.
-- No soporta tool calling ni function calling: es un encoder de clasificación, no un modelo generativo.
-- No soporta razonamiento multi-paso ni modo thinking.
-- No soporta visión, audio ni otras modalidades.
-- No genera texto: la salida es una etiqueta con su distribución de probabilidad.
+- Clasificación de texto en tres clases: satisfacción (SAT), insatisfacción (DSAT) y ausencia de señal (sem sinal).
+- Procesamiento multilingüe heredado del encoder mBERT, con foco declarado en inglés y portugués.
+- Análisis de feedback de usuario a nivel de mensaje individual, con unidad de evaluación por conversación.
+- No soporta generación de texto, razonamiento, código, matemáticas, visión ni audio.
+- No soporta tool calling ni function calling.
+- No está diseñado para razonamiento multi-paso ni para uso como agente.
+- Salida determinista de clasificación con etiquetas fijas definidas en `label_map.json`.
 
 ## Casos de uso
 
-- Monitorización de satisfacción en atención al cliente: el clasificador puede etiquetar cada turno de una conversación con un asistente virtual y alimentar dashboards de calidad, aprovechando la ventana de 512 tokens para analizar mensajes individuales o pares pregunta-respuesta.
-- Filtrado previo en pipelines de alineación: dado que WildFeedback se diseñó para alineación con feedback in-situ, el modelo puede usarse como primer filtro para seleccionar conversaciones con señal de insatisfacción antes de aplicar técnicas como DPO o RLHF.
-- Investigación académica en análisis de feedback: útil como baseline reproducible en estudios sobre detección de descontento en diálogos, con la ventaja de una licencia MIT permisiva y un tamaño que permite entrenar y evaluar en una sola GPU.
-- Moderación de comunidades y foros: clasificación de mensajes de usuarios en inglés o portugués para detectar frustración y priorizar respuestas del equipo de soporte.
-- Análisis de encuestas abiertas: procesamiento de respuestas de texto libre para agregar métricas de satisfacción (SAT/DSAT/sin señal) a escala, con inferencia en CPU a bajo coste.
-- Enrutamiento inteligente de tickets: los mensajes clasificados como DSAT pueden derivarse automáticamente a agentes humanos o a colas de escalado, reduciendo el tiempo de respuesta en casos críticos.
-- Evaluación de asistentes conversacionales: uso como métrica auxiliar para comparar versiones de un chatbot midiendo la proporción de turnos con señal de insatisfacción.
+- Análisis de satisfacción en encuestas abiertas: el modelo clasifica respuestas de texto libre en SAT, DSAT o sin señal, permitiendo agregar métricas de satisfacción a partir de comentarios no estructurados en inglés y portugués.
+- Monitorización de feedback en soporte al cliente: integrado en un pipeline que procesa transcripciones de conversaciones (rol de usuario) y etiqueta cada mensaje para detectar insatisfacción temprana y activar escalados.
+- Investigación académica en PLN: sirve como baseline reproducible para experimentos de clasificación de satisfacción sobre WildFeedback, con protocolo y semillas documentados.
+- Análisis de reseñas de producto: clasificación de reseñas cortas en portugués o inglés para segmentar opiniones positivas, negativas y neutras, con la cautela de la baja F1 en SAT y DSAT.
+- Filtrado previo en pipelines de moderación o CX: uso como primera etapa para separar mensajes con señal de satisfacción de los que no la tienen (clase "sem sinal" con F1 ~0,91), reduciendo el volumen a analizar manualmente.
+- Estudio comparativo de arquitecturas: el repositorio incluye corridas oficial y de ablación con distintas configuraciones de muestreo, útil para evaluar el efecto del balanceo de clases en tareas de clasificación desbalanceada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que el checkpoint entrenado se anexará tras la corrida oficial con las semillas 0, 1 y 2, por lo que no existen métricas de accuracy, F1 ni comparaciones con otros clasificadores en el momento de redactar esta ficha.
+Resultados de la corrida oficial (`protocol-5000`, 5000 por clase, strict, val 15000):
+
+| Seed | n test | Precisión macro | Recall macro | Macro F1 | SAT F1 | DSAT F1 | sem sinal F1 | best epoch |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 63000 | 0,5310 | 0,7932 | 0,5844 | 0,3607 | 0,4798 | 0,9127 | 2 |
+| 1 | 62865 | 0,4914 | 0,7937 | 0,5414 | 0,3583 | 0,3927 | 0,8733 | 3 |
+| 2 | 62920 | 0,5226 | 0,7873 | 0,5826 | 0,4399 | 0,4138 | 0,8941 | 1 |
+| media | — | 0,5150 | 0,7914 | 0,5695 | — | — | — | — |
+
+Resultados de la ablación (`ablation-perclass10000`, sin strict):
+
+| Seed | n test | Precisión macro | Recall macro | Macro F1 | SAT F1 | DSAT F1 | sem sinal F1 | best epoch |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 63000 | 0,5683 | 0,7927 | 0,6349 | 0,4875 | 0,4901 | 0,9270 | 1 |
+| 1 | 62865 | 0,5373 | 0,7911 | 0,5971 | 0,4872 | 0,4086 | 0,8954 | 3 |
+| 2 | 62920 | 0,5378 | 0,8141 | 0,6043 | 0,4536 | 0,4537 | 0,9055 | 1 |
+| media | — | 0,5478 | 0,7993 | 0,6121 | — | — | — | — |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,7 GB para los pesos (178M parámetros × 4 bytes) más overhead de activaciones, en torno a 1-1,5 GB en total.
-- VRAM estimada en fp16: aproximadamente 0,35 GB para los pesos, con un total de inferencia por debajo de 1 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 3060, RTX 4090, A100 o H100 son sobredimensionadas para este modelo.
-- Cabe en GPU de consumo: sí, en cualquier GPU moderna (GTX 1650 en adelante) e incluso en CPU para lotes pequeños.
-- Opciones de despliegue: PyTorch con `transformers` (`AutoModelForSequenceClassification`), ONNX Runtime, TorchScript, o servidores de inferencia como TGI y vLLM (soporte de encoders limitado en vLLM). llama.cpp y Ollama no están orientados a clasificadores BERT.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; en la práctica, un BERT base procesa cientos de secuencias por segundo en una GPU moderna con batch adecuado, pero no se aportan cifras oficiales.
+- VRAM estimada para inferencia: inferior a 1 GB en fp16 para el encoder base (mBERT ~178 M parámetros) más la cabeza lineal; el repositorio completo ocupa 4,3 GB por acumular múltiples corridas y semillas.
+- GPU recomendadas: cualquier GPU consumer con al menos 2-4 GB de VRAM; el entrenamiento documentado se realizó en una RTX 4060 de 8 GB.
+- Cabe en GPU consumer: sí, en GTX 1660, RTX 3050, RTX 4060 y superiores.
+- Opciones de despliegue: `transformers` (carga estándar del encoder más la cabeza desde `classifier_head.safetensors`), exportación a ONNX, y potencialmente vLLM o TGI para servir el encoder (aunque no está validado en la información).
+- Latencia y throughput estimados: no disponibles. Con `max_length` 128 y batch 16 en RTX 4060, el entrenamiento fue viable, lo que sugiere inferencia en milisegundos por lote en GPU consumer.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| nikname22/ufa-wildfeedback-satisfaction-mbert | ~178 M | 512 | Clasificación 3 clases (SAT/DSAT/sin señal) | MIT | Pesos no publicados aún |
-| google-bert/bert-base-multilingual-cased | ~178 M | 512 | Encoder base multilingüe | Apache 2.0 | Pesos disponibles |
-| roberta-base | ~125 M | 512 | Encoder base en inglés | MIT | Pesos disponibles |
-| cardiffnlp/twitter-roberta-base-sentiment-latest | ~125 M | 512 | Análisis de sentimiento (3 clases) | MIT | Pesos disponibles |
+| Modelo | Parametros | Contexto | Tarea | Macro F1 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| ufa-wildfeedback-satisfaction-mbert | no disponible (~178 M) | 512 | Clasificación 3 clases (SAT/DSAT/sin señal) | 0,5695 (oficial) | apache-2.0 | Hugging Face |
+| bert-base-multilingual-cased (base) | ~178 M | 512 | Representación general | no aplica (no ajustado) | apache-2.0 | Hugging Face |
+| Modelos de análisis de sentimiento multilingües genéricos | variable | variable | Sentimiento positivo/negativo/neutro | no disponible | variable | Hugging Face |
 
-La comparación directa con clasificadores de sentimiento comerciales no es posible sin métricas publicadas. El modelo se diferencia de los encoders base en que está especializado en la tarea SAT/DSAT sobre feedback conversacional, pero su utilidad práctica queda condicionada a la publicación de los pesos.
+No se dispone de comparativas directas con otros modelos ajustados sobre WildFeedback en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los pesos del modelo no están publicados en el repositorio; la model card indica que se anexarán tras la corrida oficial. No es posible usar el modelo en producción en el estado actual.
-- El modelo se entrena sobre feedback de conversaciones con ChatGPT, lo que puede introducir sesgos hacia los patrones de expresión de ese asistente y no generalizar a otros dominios.
-- Riesgo de alucinación no aplicable en sentido estricto (es un clasificador), pero sí riesgo de falsos positivos y falsos negativos en la detección de insatisfacción, especialmente en mensajes irónicos o ambiguos.
-- Cobertura de idiomas limitada a inglés y portugués según la model card, aunque el encoder base es multilingüe; el rendimiento en otros idiomas no está documentado.
-- Ventana de contexto de 512 tokens: los mensajes o hilos más largos requieren truncado o segmentación, lo que puede perder señal relevante.
-- Licencia MIT permisiva para uso comercial, pero al derivar de `bert-base-multilingual-cased` (Apache 2.0) conviene verificar el cumplimiento de las condiciones de atribución del modelo base.
-- No se documentan sesgos demográficos, de género ni culturales; al tratarse de un fine-tuning sobre conversaciones reales, es probable que herede sesgos presentes en el corpus WildFeedback.
-- El proyecto tiene carácter académico (INF01100, Grupo 16) y no se aporta información sobre validación externa, calibración de probabilidades ni robustez frente a adversarial inputs.
+- Rendimiento modesto: macro F1 medio de 0,5695 en la corrida oficial y 0,6121 en la ablación; las clases SAT y DSAT presentan F1 bajos (0,36-0,49), lo que limita su uso en producción sin revisión humana.
+- Desbalanceo de clases: la clase "sem sinal" domina el rendimiento (F1 ~0,91) mientras SAT y DSAT son difíciles de separar.
+- El campo `official_result` de los JSON es `false` hasta que el grupo valide los números para el artículo; los resultados deben tratarse como preliminares.
+- La agregación de las tres semillas no está cerrada en el protocolo; medias y desviaciones son descriptivas.
+- Las carpetas `seed-0`, `seed-1` y `seed-2` en la raíz corresponden a la ablación de 10k, no a la corrida oficial; usar `protocol-5000/seed-*` para el protocolo cerrado.
+- Idiomas declarados: en y pt; el encoder base es multilingüe, pero el ajuste se realizó sobre un corpus concreto y el rendimiento en otros idiomas no está validado.
+- Licencia: pesos bajo Apache-2.0, pero el corpus WildFeedback está bajo ODC-By y requiere citar el dataset en usos derivados.
+- Riesgo de alucinación: al ser un clasificador, no genera texto; el riesgo se limita a clasificaciones erróneas, especialmente en mensajes ambiguos o sarcásticos.
+- Sesgos: no documentados en la información disponible; el corpus WildFeedback puede introducir sesgos de dominio y de idioma.
+- No apto para generación, razonamiento, código ni tareas fuera de la clasificación de satisfacción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nikname22/ufa-wildfeedback-satisfaction-mbert
-- Repositorio del proyecto: https://github.com/JoaoVitorBaggio/UserFeedbackAnalysis
-- Dataset WildFeedback en Hugging Face: https://huggingface.co/datasets/microsoft/WildFeedback
-- Paper WildFeedback (arXiv): https://arxiv.org/html/2408.15549v2
+- Dataset WildFeedback: https://huggingface.co/datasets/microsoft/WildFeedback
+- Dataset de resultados del protocolo: https://huggingface.co/datasets/pln-ufrgs/ufa-transformer-protocol-5000-runs
+- Repositorio de código: https://github.com/JoaoVitorBaggio/UserFeedbackAnalysis
 - Modelo base: https://huggingface.co/google-bert/bert-base-multilingual-cased

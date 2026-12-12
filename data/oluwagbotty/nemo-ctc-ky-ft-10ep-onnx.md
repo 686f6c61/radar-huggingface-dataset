@@ -2,82 +2,97 @@
 
 ## Resumen
 
-`oluwagbotty/nemo-ctc-ky-ft-10ep-onnx` es la exportación a ONNX de un modelo de reconocimiento automático del habla (ASR) basado en NeMo CTC, afinado sobre kinyarwanda (código ISO `rw`). El modelo original, `oluwagbotty/nemo-ctc-ky-ft-10ep`, se ha convertido en un único grafo ONNX que abarca desde audio crudo mono a 16 kHz hasta log-probabilidades, incluyendo el front-end de audio de NeMo, el encoder y el decoder. El resultado es que el despliegue en dispositivo solo requiere `onnxruntime`, sin necesidad de la pila completa de NeMo.
+`oluwagbotty/nemo-ctc-ky-ft-10ep-onnx` es la exportación a ONNX de un modelo de reconocimiento automático del habla (ASR) basado en arquitectura CTC de NVIDIA NeMo, afinado para kinyarwanda (`rw`). Lo publica el usuario `oluwagbotty` y su interés principal es práctico: condensa en un único grafo ONNX todo el pipeline de NeMo (front-end de audio, encoder y decoder), de modo que el dispositivo de destino solo necesita `onnxruntime` para ejecutar la inferencia desde audio PCM mono de 16 kHz hasta log-probabilidades por token.
 
-El modelo se distribuye bajo licencia CC-BY-4.0 y está pensado para reconocimiento de voz en kinyarwanda en entornos de bajos recursos computacionales. El repositorio ocupa 0,5 GB y contiene los pesos en formato ONNX con un fichero de datos externo (`model.onnx.data`), además de un `labels.json` con el vocabulario de tokens. La exportación preserva la precisión del modelo padre: según la model card, el grafo ONNX produce el mismo texto greedy que NeMo en 50 de 50 grabaciones de test.
+El modelo resuelve el problema de desplegar un ASR de NeMo en entornos sin la pila completa de NVIDIA NeMo (aplicaciones móviles, dispositivos con CPU, servicios ligeros). El repositorio incluye además una variante cuantizada a int8 con cuantización dinámica, que reduce el tamaño de 509 MB a 196 MB manteniendo un WER prácticamente idéntico (37,2 frente a 37,0 en el conjunto de prueba estratificado de 200 grabaciones).
 
-La relevancia de esta ficha radica en que se trata de un modelo especializado en una lengua de bajos recursos (kinyarwanda), empaquetado para inferencia ligera vía ONNX Runtime. No obstante, la información pública disponible es muy limitada: no se detallan la arquitectura interna, el número de parámetros ni los resultados de benchmarks, por lo que muchos campos de esta ficha se marcan como "no disponible".
+La relevancia es doble: por un lado, aporta ASR para una lengua de bajos recursos como el kinyarwanda; por otro, el trabajo se apoya en el CDLI Non-Standard Speech Dataset (UCL, 2025), centrado en habla no estándar (repeticiones, bloqueos, prolongaciones), un dominio poco cubierto por los ASR comerciales. El contexto es de 16 kHz mono y la salida es CTC codiciosa, sin LM externo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | NeMo CTC (encoder-decoder CTC; detalles internos no disponibles) |
+| Arquitectura | CTC de NVIDIA NeMo (front-end de audio + encoder + decoder) exportada como un unico grafo ONNX |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo ASR; entrada de audio variable en muestras) |
-| Tipos de cuantizacion | no disponible (el repositorio contiene pesos ONNX; el modelo base está etiquetado como `quantized`) |
+| Longitud de contexto | no disponible (audio de entrada de longitud variable, `[1, samples]`) |
+| Tipos de cuantizacion | fp32 (`model.onnx`, 509 MB) e int8 con cuantizacion dinamica (`model.int8.onnx`, 196 MB) |
 | Idiomas soportados | kinyarwanda (`rw`) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | ONNX (`model.onnx` + `model.onnx.data`) |
-| Entrada | `audio` float32 [1, samples] a 16 kHz mono; `length` int64 [1] |
-| Salida | `log_probs` [1, frames, tokens + blank]; `frames` |
-| Tamano del repositorio | 0,5 GB |
-| Libreria | onnxruntime |
+| Licencia | CC BY 4.0 |
+| Formato de pesos | ONNX (`model.onnx` + `model.onnx.data`; `model.int8.onnx` en un unico fichero) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un sistema ASR de tipo CTC construido con NVIDIA NeMo y posteriormente exportado a un único grafo ONNX que integra el front-end de audio (extracción de features), el encoder y el decoder. La salida son log-probabilidades por frame sobre un vocabulario de tokens definido en `labels.json`, donde el token blank ocupa la última posición y el prefijo `▁` marca el inicio de palabra (esquema típico de tokenización tipo SentencePiece/BPE). La decodificación es greedy: se toma el mejor token por frame, se fusionan repeticiones y se descartan los blanks.
+El modelo base es `oluwagbotty/nemo-ctc-ky-ft-10ep`, un CTC de NeMo afinado durante 10 épocas sobre el dataset CDLI de habla no estándar en kinyarwanda. La exportación ONNX integra el front-end de audio (extracción de features), el encoder y el decoder en un solo grafo, con entradas `audio` (float32, `[1, samples]`) y `length` (int64, `[1]`) y salidas `log_probs` (`[1, frames, tokens + blank]`) y `frames`. La decodificación es codiciosa: mejor token por frame, fusión de repeticiones y eliminación de blancos. El token `▁` marca inicio de palabra y el blank va al final, según `labels.json`.
 
-El modelo base `oluwagbotty/nemo-ctc-ky-ft-10ep` fue afinado durante 10 épocas (según el nombre) sobre el CDLI Non-Standard Speech Dataset del Centre for Digital Language Inclusion (UCL, 2025), financiado por UK International Development a través del programa AT2030 con apoyo de Google.org. El dataset es `cdli/rwandan_kinyarwanda_nonstandard_speech_v1.0` (acceso restringido, no incluido en el repositorio). Las grabaciones se realizaron en Ruanda en 2026, en interiores con bajo ruido, mediante una app de tablet, a partir de estímulos con imágenes (descripciones libres) y estímulos de texto (frases leídas). No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF/DPO (no aplicables habitualmente en ASR CTC).
+El entrenamiento se realizó sobre grabaciones recogidas en Ruanda en 2026, en interiores con bajo ruido, mediante una app de tableta, a partir de indicaciones con imágenes (descripciones libres) y de texto (frases leídas). El dataset de origen, `cdli/rwandan_kinyarwanda_nonstandard_speech_v1.0`, está bajo acceso restringido y no se distribuye con el modelo. No se detalla en la información disponible el número de tokens de audio, la composición exacta del corpus ni si se aplicó RLHF/DPO (poco habitual en ASR CTC). La innovación técnica destacable es la exportación completa a ONNX con verificación de equivalencia: el grafo ONNX produce el mismo texto codicioso que NeMo en 50 de 50 grabaciones de prueba, con una diferencia máxima de log-probabilidad de 0,0045.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en kinyarwanda a partir de audio mono a 16 kHz.
-- Decodificación CTC greedy integrada en el propio grafo ONNX (salida de log-probabilidades por frame).
-- Inferencia ligera mediante `onnxruntime`, sin dependencia de la pila NeMo completa.
-- Procesamiento de audio de duración variable (la entrada `audio` acepta un número arbitrario de muestras y `length` indica la longitud válida).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio adicional ni modo thinking.
-- Capacidad multilingüe limitada al kinyarwanda (`rw`); no se indica soporte de code-switching.
+- Reconocimiento automático del habla (ASR) en kinyarwanda a partir de audio PCM mono de 16 kHz en float32.
+- Salida de log-probabilidades por frame y por token, apta para decodificación codiciosa o para decodificación con LM externo si se implementa aparte.
+- Ejecución con solo `onnxruntime`, sin dependencia de NeMo ni de PyTorch en el dispositivo.
+- Variante int8 con cuantización dinámica de las multiplicaciones matriciales (las convoluciones permanecen en 32 bits), ejecutable en cualquier build de CPU de onnxruntime.
+- Manejo de habla no estándar (repeticiones de tartamudeo transcritas de forma literal en los targets), aunque con las limitaciones descritas más abajo.
+- No soporta tool calling, function calling, agentes, visión, audio de salida ni modo de razonamiento: es un ASR CTC puro.
 
 ## Casos de uso
 
-- Transcripción de voz en kinyarwanda en dispositivos con recursos limitados: al requerir solo `onnxruntime` y un grafo de 0,5 GB, puede ejecutarse en tablets o equipos de gama baja para transcribir grabaciones de campo.
-- Digitalización de encuestas y entrevistas en Ruanda: el modelo permite convertir grabaciones de audio en texto para su posterior análisis, aunque las condiciones de entrenamiento (interiores silenciosos, tablet) limitan su fiabilidad en entornos ruidosos.
-- Accesibilidad para hablantes de kinyarwanda: subtitulado o transcripción de contenido hablado en esta lengua, con la advertencia de revisar el texto antes de actuar sobre él.
-- Investigación lingüística y de inclusión digital: el modelo sirve como base para estudiar el rendimiento de ASR en lenguas de bajos recursos y en habla no estándar, dado su origen en el CDLI.
-- Prototipado rápido de pipelines ASR: la exportación ONNX facilita integrar el modelo en aplicaciones Python/C++ con `onnxruntime` sin gestionar dependencias de NeMo.
-- Evaluación comparativa de exportaciones ONNX frente a NeMo: la model card documenta paridad de salida greedy en 50 de 50 grabaciones, lo que permite usar el modelo como referencia en pruebas de portabilidad.
+- Transcripción en dispositivos sin GPU: al necesitar solo `onnxruntime`, el modelo se puede integrar en apps móviles o de escritorio que transcriban audio de 16 kHz sin empaquetar NeMo ni PyTorch.
+- Servicio ligero de subtitulado para kinyarwanda: un endpoint HTTP que reciba audio PCM mono y devuelva texto mediante decodificación codiciosa, útil para contenidos en esta lengua de bajos recursos.
+- Procesamiento por lotes de grabaciones del CDLI: transcripción de corpus de habla no estándar para investigación lingüística, con la advertencia de revisión humana antes de cualquier uso.
+- Prototipado de ASR en CPU con la variante int8: 196 MB en un único fichero facilitan el despliegue en contenedores pequeños y entornos con memoria limitada.
+- Pipelines de evaluación de ASR: el grafo ONNX sirve como referencia reproducible (mismo texto que NeMo en 50 de 50 grabaciones) para comparar decodificadores o cuantizaciones.
+- Integración en aplicaciones de accesibilidad en kinyarwanda: transcripción de descripciones de imágenes y frases leídas, con visualización del texto al hablante antes de actuar sobre él.
+- Base para experimentos de decodificación con LM: las log-probabilidades por frame permiten acoplar un modelo de lenguaje externo en kinyarwanda para reducir el WER.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La única métrica documentada es la paridad de salida: el grafo ONNX produce el mismo texto greedy que NeMo en 50 de 50 grabaciones de test (`check.json`).
+Resultados publicados en la model card sobre 200 grabaciones de prueba estratificadas (WER estilo CDLI y CER simple):
+
+| Modelo | WER / CER |
+|---|---|
+| `model.onnx` (fp32) | 37,0 / 11,6 |
+| `model.int8.onnx` | 37,2 / 11,6 |
+
+La diferencia de WER entre int8 y fp32 es de +0,2 (intervalo del 95 %: -0,7 a +1,1, con remuestreo de hablantes), por lo que no se observa una pérdida clara. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que no aplican a un modelo ASR. No se dispone de datos de latencia ni de throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el repositorio ocupa 0,5 GB, por lo que la huella en memoria es del orden de cientos de MB, pero no se detalla el desglose.
-- GPU recomendadas: no disponible. Al ser un modelo ONNX ligero, es plausible su ejecución en CPU, aunque no se documenta.
-- Compatibilidad con GPU de consumo: no confirmada explícitamente; el tamaño del repositorio sugiere que cabría en GPUs de consumo, pero no hay datos oficiales.
-- Opciones de despliegue: `onnxruntime` (requisito indicado en la model card). También es compatible con el ecosistema sherpa-onnx según la documentación de NeMo/sherpa, aunque no se confirma para este modelo concreto.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el modelo está pensado para ejecución en CPU con onnxruntime y no requiere GPU.
+- GPU recomendadas: no aplica; cualquier GPU compatible con onnxruntime puede ejecutarlo, pero no se documentan requisitos.
+- Cabe en GPU de consumo: sí, en principio cualquier GPU de consumo con onnxruntime, dado el tamaño (509 MB fp32, 196 MB int8), aunque no hay cifras verificadas.
+- Opciones de despliegue: onnxruntime (CPU o GPU) es la vía documentada. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son adecuados para un modelo ASR CTC.
+- Latencia y throughput estimados: no disponibles.
+- Almacenamiento: mantener `model.onnx.data` junto a `model.onnx`; la variante int8 solo necesita `labels.json` al lado.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de modelos comparables de ASR en kinyarwanda ni de otros modelos NeMo CTC exportados a ONNX con los que establecer una comparación rigurosa de parámetros, contexto, rendimiento y licencia.
+No se dispone de comparativas publicadas con otros modelos ASR en kinyarwanda en la información proporcionada. Como referencia cualitativa, se puede comparar con el modelo base del que deriva:
+
+| Modelo | Formato | Tamano | Licencia | Dependencias de ejecucion |
+|---|---|---|---|---|
+| `nemo-ctc-ky-ft-10ep-onnx` (fp32) | ONNX | 509 MB | CC BY 4.0 | onnxruntime |
+| `nemo-ctc-ky-ft-10ep-onnx` (int8) | ONNX | 196 MB | CC BY 4.0 | onnxruntime |
+| `oluwagbotty/nemo-ctc-ky-ft-10ep` (base) | NeMo | no disponible | no disponible en la informacion | NeMo, PyTorch |
+
+No se conocen modelos comparables de ASR CTC para kinyarwanda con datos públicos en esta información; se indica "no disponible" para el resto de la comparativa.
 
 ## Limitaciones y advertencias
 
-- Pocos hablantes y condiciones estrechas: 9 hablantes de test, en su mayoría hombres jóvenes adultos, grabaciones en interiores silenciosos, habla leída y descrita por imágenes, no conversacional. Se desconoce el rendimiento en niños, otras discapacidades, entornos ruidosos, audio telefónico o habla con code-switching.
-- Objetivos verbatim: las repeticiones por tartamudeo se escriben literalmente en las transcripciones, y los modelos entrenados con ellas pueden escribirlas o no; los bloqueos y prolongaciones no son visibles en el texto.
-- Los estímulos de texto son más fáciles: las frases leídas también aparecen en las transcripciones de entrenamiento; los resultados con estímulos de imagen son la mejor guía para habla abierta.
-- No apto para decisiones sobre personas: no debe usarse para diagnosticar o evaluar ninguna condición del habla, identificar hablantes, ni para decisiones clínicas, legales o de aplicación de la ley. Los términos del CDLI prohíben reidentificar hablantes y crear voces que imiten a una persona.
-- Riesgo de alucinación y errores de transcripción: una transcripción errónea puede cambiar el significado de lo dicho; se recomienda mostrar el texto al hablante antes de actuar sobre él.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero los términos del dataset CDLI imponen restricciones adicionales sobre reidentificación y clonación de voz.
-- El repositorio requiere mantener `model.onnx.data` junto a `model.onnx` para que la inferencia funcione.
+- Pocos hablantes y condiciones estrechas: 9 hablantes de prueba, mayoritariamente hombres jóvenes, grabaciones en interiores silenciosos, habla leída y descrita por imágenes, no conversacional. El rendimiento en niños, otras discapacidades, entornos ruidosos, audio telefónico o habla con cambio de código es desconocido.
+- Targets literales: las repeticiones de tartamudeo se escriben en las transcripciones y los modelos entrenados con ellas pueden escribirlas o no; los bloqueos y prolongaciones no son visibles en el texto.
+- Las frases leídas son más fáciles: las oraciones de los prompts de texto también aparecen en las transcripciones de entrenamiento, por lo que los resultados con prompts de imagen son la mejor guía para habla abierta.
+- No usar para decisiones sobre personas: no sirve para diagnosticar ni evaluar condiciones del habla, identificar hablantes ni para decisiones clínicas, legales o policiales. Los términos del CDLI prohíben reidentificar hablantes y construir voces que imiten a una persona.
+- Riesgo de alucinación y errores de transcripción: un texto erróneo puede cambiar el significado de lo que dijo una persona; debe mostrarse al hablante antes de actuar sobre él.
+- Restricciones de licencia: CC BY 4.0 permite uso comercial con atribución, pero los términos del dataset CDLI añaden restricciones sobre reidentificación y clonación de voz que deben respetarse.
+- El dataset de entrenamiento es de acceso restringido y no se distribuye con el modelo; la reproducibilidad completa del entrenamiento no es posible desde este repositorio.
+- Sin datos publicados de latencia, throughput ni comportamiento con audios largos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/oluwagbotty/nemo-ctc-ky-ft-10ep-onnx
 - Modelo base: https://huggingface.co/oluwagbotty/nemo-ctc-ky-ft-10ep
 - Dataset CDLI (acceso restringido): https://huggingface.co/datasets/cdli/rwandan_kinyarwanda_nonstandard_speech_v1.0
-- Documentación de NeMo en sherpa-onnx: https://csukuangfj.github.io/sherpa/onnx/nemo/index.html
+- Script de exportación citado: `src/export_nemo_onnx.py` del repositorio del proyecto (no se proporciona URL)
+- Script de cuantización citado: `src/quantize_onnx.py` del repositorio del proyecto (no se proporciona URL)

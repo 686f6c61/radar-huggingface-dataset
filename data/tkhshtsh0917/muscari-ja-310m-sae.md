@@ -2,92 +2,103 @@
 
 ## Resumen
 
-muscari-ja-310m-sae es un modelo de recuperación dispersa (sparse retrieval) para japonés, desarrollado por tkhshtsh0917 y publicado bajo licencia Apache 2.0. Se construye sobre el encoder denso cl-nagoya/ruri-v3-pt-310m (315M parámetros) y lo transforma en un recuperador léxico aprendido: en lugar de producir un vector denso, genera un vector disperso cuyas dimensiones corresponden a los 65.536 latentes de un autoencoder disperso (SAE) entrenado sobre el propio encoder. El resultado se indexa directamente en un índice invertido, lo que permite búsquedas de baja latencia con motores de recuperación clásicos.
+muscari-ja-310m-sae es un recuperador disperso (sparse retriever) para japones construido sobre el encoder denso cl-nagoya/ruri-v3-pt-310m (315M parametros). Lo desarrolla tkhshtsh0917 como modelo de referencia del toolkit muscari, y su caracteristica distintiva es que las dimensiones del vector disperso no son tokens del vocabulario, sino los 65.536 latentes de un autoencoder disperso (SAE) entrenado sobre las activaciones del encoder; 27 de esos latentes quedan excluidos por activarse en mas de la mitad de los documentos de entrenamiento.
 
-El modelo forma parte del toolkit muscari, una librería que implementa recuperación dispersa aprendida sobre Sentence Transformers. Existe un hermano gemelo, muscari-ja-310m-vocab, que usa dimensiones basadas en el vocabulario en lugar de latentes SAE; ambos se entrenaron con las mismas filas, pérdida, pasos y tasa de aprendizaje para permitir una comparación controlada entre ambos tipos de cabeza.
+El modelo transforma consultas y documentos en vectores dispersos aptos para un indice invertido (impact index), con similitud por producto escalar. Resuelve el problema de la recuperacion lexica en japones sin depender de coincidencia exacta de terminos: al proyectar sobre latentes del SAE, captura relaciones semanticas que un SPLADE clasico sobre vocabulario no alcanza, manteniendo la eficiencia de un motor de busqueda tradicional.
 
-Es relevante porque cubre un hueco poco poblado: recuperadores dispersos de calidad para japonés, un idioma con tokenización costosa y donde los enfoques densos multilingües suelen rendir por debajo de lo deseable. Al reutilizar un encoder japonés ya validado (ruri-v3) y convertirlo en disperso, ofrece una vía práctica para desplegar búsqueda semántica-léxica en producción con índices invertidos estándar.
+Es relevante porque iguala a un modelo denso del mismo tamano en las tareas de retrieval y reranking de JMTEB-lite (nDCG@10 medio de 0,785 frente a 0,776 de ruri-v3-310m a 8.192 tokens), permite recortar los vectores a los 64 pesos mayores por consulta y 256 por documento con una perdida de nDCG@10 de como maximo 0,005, y ofrece latencias de busqueda de 2,4 ms por consulta sobre un indice Lucene en un solo hilo de CPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT) con cabeza de pooling SAE dispersa |
+| Arquitectura | ModernBERT (encoder de cl-nagoya/ruri-v3-pt-310m) con cabeza de pooling SAE de 65.536 latentes |
 | Parametros totales | 314.611.968 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens por defecto; configurable hasta 8.192 (`model.max_seq_length`); entrenado a 256 tokens por texto |
-| Tipos de cuantizacion | no disponible (pesos safetensors; compatible con cuantización estándar de sentence-transformers, sin datos publicados) |
-| Idiomas soportados | japonés (ja) |
+| Longitud de contexto | 512 tokens por defecto; configurable hasta 8.192 via `model.max_seq_length`; entrenado a 256 tokens |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | japones (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria sentence-transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del encoder denso cl-nagoya/ruri-v3-pt-310m, de arquitectura ModernBERT con 315M parámetros. Sobre él se aplica una cabeza de pooling que proyecta la representación del texto a un espacio disperso de 65.536 dimensiones, correspondientes a los latentes de un autoencoder disperso (SAE) preentrenado (tkhshtsh0917/ruri-v3-pt-310m-sae-65k). De esas 65.536 dimensiones se excluyen 27, aquellas activas en más de la mitad de los documentos de entrenamiento, por ser demasiado frecuentes para discriminar. La similitud se calcula por producto escalar. El encoder SAE se almacena dentro del modelo en `1_SAEPooling/model.safetensors`, de modo que cargar el modelo no requiere descargar el SAE original, cuyo encoder queda intacto tras el entrenamiento.
+El modelo parte del encoder denso ruri-v3-pt-310m de cl-nagoya, basado en ModernBERT, y le superpone una cabeza de pooling que proyecta las representaciones sobre los 65.536 latentes de un autoencoder disperso preentrenado (tkhshtsh0917/ruri-v3-pt-310m-sae-65k). El encoder del SAE se almacena dentro del propio modelo en `1_SAEPooling/model.safetensors` y permanece congelado durante el ajuste fino, de modo que la carga no requiere descargar el repositorio del SAE por separado. La similitud se calcula por producto escalar y los prompts registrados son `検索クエリ: ` (query) y `検索文書: ` (document), heredados de los modelos ruri-v3.
 
-El entrenamiento usó 352.000 filas de consulta, positivo y cuatro negativos, muestreadas por fuente con semilla 42: cuatro partes de Wikipedia con preguntas y respuestas, tres de FAQ web y tres de páginas web con consultas sintéticas. Tras el filtro de falsos negativos quedaron 330.078 filas (139.195, 86.488 y 104.395), leídas una vez y luego desde el inicio hasta 352.000 (11.000 pasos de 32). Los negativos de las filas de Wikipedia se tomaron de los siete disponibles por fila; para mqa-ja y JFWIR se minaron con cl-nagoya/ruri-v3-310m y se filtraron con el reranker cl-nagoya/ruri-v3-reranker-310m, descartando negativos que el profesor puntuaba igual o por encima del positivo. Se aplicaron los prompts `検索クエリ: ` y `検索文書: `, registrados como `query` y `document`, heredados de los modelos ruri-v3.
+El entrenamiento consistio en una unica ejecucion sobre 330.078 filas de preguntas y respuestas en japones, FAQ web y paginas web, ampliadas a 352.000 filas con un positivo y cuatro negativos muestreados aleatoriamente por fuente con semilla 42 (4 partes de Wikipedia QA, 3 de FAQ web y 3 de paginas web, segun la composicion truncada en la model card). Se usaron los datasets cl-nagoya/ruri-v3-dataset-ft, hpprc/mqa-ja y hotchpotch/JFWIR. El modelo se entreno con el toolkit muscari en el commit 5e960b8 (entre las versiones 0.1.2 y 0.1.3). Existe un hermano, muscari-ja-310m-vocab, entrenado sobre las mismas filas con la misma perdida, pasos y tasa de aprendizaje, pero con dimensiones basadas en vocabulario, lo que permite comparar ambos tipos de cabeza.
 
 ## Capacidades
 
-- Generación de embeddings dispersos para consultas y documentos, orientados a indexación en motores de recuperación con índice invertido.
-- Recuperación léxico-semántica en japonés: combina coincidencia de términos con señal semántica aprendida por el encoder subyacente.
-- Recorte de dimensiones activas en tiempo de búsqueda (`max_active_dims`), por ejemplo 64 pesos por consulta y 256 por documento, para controlar coste y latencia.
-- Soporte de prompts diferenciados para consulta y documento, lo que mejora la asimetría típica de la recuperación.
-- Integración con Sentence Transformers mediante `SparseEncoder` y con la librería muscari mediante `load_model`.
-- Compatibilidad con Text Embeddings Inference (tag `text-embeddings-inference`) y endpoints compatibles.
-- No soporta tool calling, agentes, visión ni audio: es un modelo de extracción de características, no generativo.
+- Generacion de representaciones dispersas para recuperacion de informacion (retrieval) en japones, tanto para consultas como para documentos.
+- Busqueda en indice invertido con impacto (impact index), apta para motores como Lucene.
+- Recorte de vectores en tiempo de busqueda a los N pesos mayores (`max_active_dims`), con perdida minima de calidad.
+- Manejo de entradas largas: aunque se entrena a 256 tokens, lee hasta 8.192, lo que mejora el rendimiento en documentos largos (MLDR: 0,562 frente a 0,440 de ruri-v3-310m).
+- Soporte de reranking ademas de retrieval, segun los resultados agregados de JMTEB-lite.
+- Carga sin `trust_remote_code` mediante `load_model` de muscari; compatible con Sentence Transformers.
+- No es un modelo generativo: no produce texto, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Motor de búsqueda interno en japonés: se indexan documentos con `encode_document` en un índice invertido y se consultan con `encode_query`; la dispersión permite usar motores como Lucene, Tantivy o similares sin infraestructura vectorial dedicada.
-- Preguntas y respuestas sobre Wikipedia o bases de conocimiento: el modelo se entrenó con filas de auto-wiki-qa-nemotron, jsquad, jaquad y quiz-works, por lo que recupera pasajes relevantes para preguntas factuales en japonés.
-- Atención al cliente sobre FAQ: las filas de mqa-ja (FAQ web) lo hacen adecuado para emparejar consultas de usuarios con respuestas frecuentes ya redactadas.
-- Búsqueda en sitios web con consultas sintéticas: el entrenamiento con JFWIR (páginas web y consultas generadas por un modelo) lo orienta a recuperar páginas a partir de consultas cortas y coloquiales.
-- Filtrado previo en pipelines RAG: al ser un recuperador de primera etapa rápido, puede alimentar a un reranker (por ejemplo ruri-v3-reranker-310m) en una arquitectura de dos fases.
-- Deduplicación y similitud documental: el producto escalar sobre vectores dispersos permite detectar documentos cercanos sin mantener un índice denso completo.
-- Recuperación en dominios con vocabulario técnico japonés: la señal léxica del índice invertido captura términos raros que los embeddings densos tienden a diluir.
+- Motor de busqueda documental en japones: indexar los vectores dispersos en un indice de impacto (por ejemplo, Lucene) y servir consultas con latencias de pocos milisegundos por hilo de CPU, adecuado para corpus de cientos de miles de documentos.
+- Busqueda semantica en FAQ y atencion al cliente: el modelo se entreno con FAQ web y puede emparejar preguntas de usuarios con respuestas canonicas aunque no compartan terminos exactos, gracias a la proyeccion sobre latentes del SAE.
+- Recuperacion sobre documentos largos: con `model.max_seq_length` elevado a 8.192, puede indexar articulos, informes o paginas extensas donde un recuperador limitado a 512 tokens perderia contexto (ventaja demostrada en MLDR).
+- Primera etapa de un pipeline RAG: generar vectores dispersos para el recall inicial y combinarlos con un reranker denso o cross-encoder en la segunda etapa, aprovechando su bajo coste de almacenamiento tras el recorte a 64/256 pesos.
+- Busqueda en corpus academicos o periodisticos japoneses: su rendimiento en las tareas de NLP Journal a 8.192 tokens lo hace util para indexar publicaciones tecnicas y prensa.
+- Despliegue en infraestructura sin GPU: la codificacion de consultas tarda entre 118 y 302 ms en CPU, viable para servicios de baja concurrencia o entornos edge, mientras que la codificacion en GPU (RTX 4090) baja a unos 18 ms.
+- Experimentacion en recuperacion dispersa: al ser el modelo de referencia del toolkit muscari y tener un gemelo con cabeza de vocabulario, sirve para comparar estrategias de dimensiones (SAE frente a vocabulario) en investigacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que las tablas del repositorio recogen cifras a 64 pesos por consulta y 256 por documento, pero no se incluyen valores numéricos en la información proporcionada.
+| Benchmark / metrica | muscari-ja-310m-sae | Referencia |
+|---|---|---|
+| JMTEB-lite retrieval + reranking, nDCG@10 medio (16 tareas, 8.192 tokens) | 0,785 | 0,776 (ruri-v3-310m denso a 8.192) |
+| JMTEB-lite, nDCG@10 medio (512 tokens, por defecto) | 0,760 | no disponible |
+| MLDR | 0,562 | 0,440 (ruri-v3-310m) |
+| Perdida de nDCG@10 al recortar a 64/256 pesos | como maximo 0,005 | no aplica |
+| Latencia de busqueda (MIRACL Lite, 105.064 docs, Lucene, 1 hilo CPU) | 2,4 ms/consulta (2,0 ms con vectores recortados) | 1,9 ms (japanese-splade-v2) |
+| Codificacion de consulta en RTX 4090 | ~18 ms | no disponible |
+| Codificacion de consulta en CPU | 118-302 ms | no disponible |
+
+Los resultados corresponden a una unica ejecucion por modelo segun la model card. El modelo es mas debil que ruri-v3-310m en JaGovFaqs y Mintaka, y que japanese-splade-v2 en Mr. TyDi y MIRACL.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo tiene 314,6M parámetros; en fp16 ocupa aproximadamente 0,6 GB y en fp32 alrededor de 1,3 GB, más overhead de activaciones. Cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM sirve para inferencia; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son válidas. Para alto throughput, A100/H100 o L4.
-- Cabe en GPU consumer: sí, en todas las GPU modernas con 4 GB o más; también puede ejecutarse en CPU para volúmenes moderados.
-- Opciones de despliegue: Sentence Transformers con `SparseEncoder`, la librería muscari (`load_model`), Text Embeddings Inference y endpoints compatibles.
-- Latencia y throughput: no disponible en la información proporcionada; al ser un encoder de 315M con contexto de 512 tokens, se espera una latencia por debajo de los 10 ms por lote pequeño en GPU moderna, pero no hay cifras publicadas.
+- VRAM estimada para inferencia en fp16: en torno a 0,7 GB para los 315M parametros, mas el overhead de activaciones; cabe holgadamente en cualquier GPU consumer con 4 GB o mas.
+- GPU recomendadas: RTX 4090 para codificacion de baja latencia (~18 ms por consulta); A100 o H100 para lotes grandes de indexacion; tambien funciona en GPUs modestas (RTX 3060, T4).
+- Cabe en GPU consumer: si, en practicamente todas las GPU dedicadas modernas; tambien es viable en CPU para consultas individuales (118-302 ms).
+- Opciones de despliegue: sentence-transformers con el paquete muscari (`load_model`), Text Embeddings Inference (tag `text-embeddings-inference`), y exportacion de vectores a un motor de busqueda con indice de impacto como Lucene (guia oficial de muscari).
+- Latencia y throughput: busqueda de 2,4 ms por consulta (2,0 ms con vectores recortados) en un hilo de CPU sobre MIRACL Lite; codificacion de consulta de ~18 ms en RTX 4090. Throughput de indexacion no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo | JMTEB-lite nDCG@10 | Licencia |
 |---|---|---|---|---|---|
-| muscari-ja-310m-sae | 314,6M | 512 (hasta 8.192) | Disperso (SAE) | Apache 2.0 | Hugging Face |
-| muscari-ja-310m-vocab | no disponible | 512 (hasta 8.192) | Disperso (vocabulario) | Apache 2.0 | Hugging Face |
-| cl-nagoya/ruri-v3-pt-310m | 315M | no disponible | Denso | Apache 2.0 | Hugging Face |
-| cl-nagoya/ruri-v3-310m | no disponible | no disponible | Denso | Apache 2.0 | Hugging Face |
-
-La comparación directa más relevante es con su hermano vocab, entrenado con las mismas filas y configuración, y con el encoder denso del que deriva. No se dispone de cifras de rendimiento comparadas en la información proporcionada.
+| muscari-ja-310m-sae | 315M | 512 por defecto, hasta 8.192 | Disperso (SAE) | 0,785 (8.192 tok) | Apache 2.0 |
+| cl-nagoya/ruri-v3-310m | ~315M | no disponible | Denso | 0,776 (8.192 tok) | no disponible |
+| japanese-splade-v2 | no disponible | no disponible | Disperso (vocabulario) | no disponible (mejor en Mr. TyDi y MIRACL) | no disponible |
+| muscari-ja-310m-vocab | 315M (base) | hasta 8.192 | Disperso (vocabulario) | no disponible | Apache 2.0 |
 
 ## Limitaciones y advertencias
 
-- Solo japonés: no se ha entrenado ni evaluado en otros idiomas, por lo que su uso multilingüe no está respaldado.
-- Longitud de contexto efectiva: aunque admite hasta 8.192 tokens, el entrenamiento se hizo a 256 tokens por texto; los documentos largos pueden degradar la calidad de la representación.
-- Riesgo de falsos negativos en el entrenamiento: se descartaron 21.922 filas (la mayoría de FAQ web) por no quedar cuatro negativos válidos, lo que puede sesgar la cobertura hacia dominios con más datos.
-- Dependencia de la librería muscari: la carga sin `trust_remote_code` requiere instalar muscari; sin ella, Sentence Transformers rechaza la carpeta. Existe una revisión `muscari-0.1` para compatibilidad con versiones antiguas.
-- Licencias de los datos de entrenamiento: aunque el modelo es Apache 2.0, las fuentes incluyen datasets con CC BY-SA 4.0, CC BY-SA 3.0 y ODC-By; las licencias de mqa-ja y JFWIR no son concesiones de los propietarios de las páginas originales, lo que conviene revisar antes de un uso comercial a gran escala.
-- Naturaleza no generativa: no produce texto, por lo que no debe usarse para tareas de generación, razonamiento o agentes.
-- Alucinación: al ser un recuperador, no genera contenido, pero puede devolver documentos poco relevantes si la consulta cae fuera de la distribución de entrenamiento.
+- Solo soporta japones; no se ha entrenado ni evaluado en otros idiomas.
+- Es un modelo de representaciones, no generativo: no responde preguntas ni genera texto por si mismo.
+- Rendimiento inferior al denso ruri-v3-310m en JaGovFaqs y Mintaka, y a japanese-splade-v2 en Mr. TyDi y MIRACL; conviene evaluar por dominio antes de adoptarlo.
+- Los resultados de JMTEB-lite provienen de una unica ejecucion por modelo, sin intervalos de confianza; la variabilidad entre ejecuciones no se ha caracterizado.
+- Requiere el paquete muscari (version 0.2.1 recomendada) para cargarse sin `trust_remote_code`; con muscari 0.1.x hay que usar la revision `muscari-0.1`. Sin muscari, Sentence Transformers rechaza la carpeta.
+- El `tokenizer.json` del repositorio ya no trunca a 256 tokens; las herramientas que lo lean directamente veran textos completos y deben aplicar su propio limite.
+- Riesgo de sesgo y alucinacion no evaluado en la model card; al ser un recuperador, el riesgo principal es recuperar documentos irrelevantes o sesgados del corpus indexado.
+- Licencia Apache 2.0 permite uso comercial, pero no se documentan garantias ni evaluaciones de robustez en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tkhshtsh0917/muscari-ja-310m-sae
-- Modelo hermano (dimensiones de vocabulario): https://huggingface.co/tkhshtsh0917/muscari-ja-310m-vocab
+- Modelo gemelo con cabeza de vocabulario: https://huggingface.co/tkhshtsh0917/muscari-ja-310m-vocab
 - Autoencoder disperso base: https://huggingface.co/tkhshtsh0917/ruri-v3-pt-310m-sae-65k
 - Encoder base: https://huggingface.co/cl-nagoya/ruri-v3-pt-310m
-- Toolkit muscari: https://github.com/tkhshtsh0917/muscari
-- Documentación de muscari (guía de motor de búsqueda): https://tkhshtsh0917.github.io/muscari/guides/search-engine/
-- Dataset ruri-v3-dataset-ft: https://huggingface.co/datasets/cl-nagoya/ruri-v3-dataset-ft
+- Repositorio del toolkit muscari: https://github.com/tkhshtsh0917/muscari
+- Release v0.2.1: https://github.com/tkhshtsh0917/muscari/releases/tag/v0.2.1
+- Documentacion: https://tkhshtsh0917.github.io/muscari/
+- Guia de busqueda con motor: https://tkhshtsh0917.github.io/muscari/guides/search-engine/
+- Dataset de ajuste: https://huggingface.co/datasets/cl-nagoya/ruri-v3-dataset-ft
 - Dataset mqa-ja: https://huggingface.co/datasets/hpprc/mqa-ja
 - Dataset JFWIR: https://huggingface.co/datasets/hotchpotch/JFWIR

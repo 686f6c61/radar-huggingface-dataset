@@ -2,85 +2,79 @@
 
 ## Resumen
 
-VoxNexus-ASR-en-24M-v1 es un modelo de reconocimiento automatico del habla (ASR) en ingles desarrollado por voxnexusai, con aproximadamente 24 millones de parametros. Emplea una arquitectura Zipformer en modo streaming, lo que lo hace adecuado para transcripcion en tiempo real con baja latencia. El modelo se distribuye en formatos ONNX y MNN, y esta integrado con el ecosistema sherpa-onnx, lo que facilita su despliegue en entornos de produccion y en dispositivos con recursos limitados.
+VoxNexus-ASR-en-24M-v1 es un modelo de reconocimiento automático del habla (ASR) en inglés desarrollado por voxnexusai. Se trata de un modelo compacto de aproximadamente 24 millones de parámetros construido sobre la arquitectura Zipformer, optimizado para inferencia en streaming y desplegado en formatos ONNX y MNN a través del ecosistema sherpa-onnx. Su reducido tamaño lo orienta a escenarios de baja latencia y ejecución en dispositivos con recursos limitados, como CPUs de servidor, sistemas embebidos o hardware de borde.
 
-El modelo esta disenado para resolver el problema de la transcripcion de voz a texto en ingles con un coste computacional muy reducido. Su tamano compacto (repo de 0,3 GB) y su orientacion a streaming lo posicionan como una opcion para aplicaciones de dictado, subtitulado en vivo y asistentes de voz embebidos, donde el rendimiento por vatio y la latencia importan mas que la maxima precision posible.
+El modelo aparece referenciado con el identificador arXiv 2612.14803 en sus metadatos, lo que sugiere un artículo técnico asociado, aunque no se dispone del contenido del mismo en la información proporcionada. Está publicado bajo la licencia propietaria voxnexus-asr-community-1.0 y su acceso es restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de poder descargarlo.
 
-Es relevante ahora porque el despliegue de ASR en el borde (edge computing) y en aplicaciones moviles exige modelos pequenos y exportables a runtimes ligeros como ONNX Runtime y MNN. La licencia es propia (voxnexus-asr-community-1.0) y el acceso esta restringido: requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
+Con 112 descargas y 121 likes en el momento de la consulta, el modelo se posiciona como una opción de nicho dentro del ecosistema sherpa-onnx para transcripción en tiempo real en inglés. Su relevancia actual radica en la combinación de un tamaño muy reducido con soporte de streaming nativo, un perfil poco común entre los modelos ASR publicados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | Zipformer (streaming) |
-| Parametros totales | ~24 millones |
-| Parametros activos | no disponible (no es MoE) |
+| Parámetros totales | aproximadamente 24 M (según el nombre del modelo) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuye en ONNX y MNN; variantes concretas no especificadas) |
-| Idiomas soportados | ingles (en) |
-| Licencia | voxnexus-asr-community-1.0 (acceso restringido) |
+| Tipos de cuantización | no disponible (formatos ONNX y MNN; cuantizaciones concretas no especificadas) |
+| Idiomas soportados | inglés (en) |
+| Licencia | voxnexus-asr-community-1.0 (propietaria, acceso restringido) |
 | Formato de pesos | ONNX, MNN |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Zipformer, una arquitectura de codificador para ASR que combina bloques tipo U-Net con atencion y convolucion sobre multiples resoluciones temporales, disenada originalmente para reducir el coste computacional manteniendo la precision. La variante aqui publicada opera en modo streaming, lo que implica que procesa el audio por fragmentos y puede emitir transcripciones parciales de forma incremental, con un estado interno que se propaga entre chunks.
+El modelo emplea la arquitectura Zipformer, un diseño de transformer eficiente orientado a ASR que combina codificadores de múltiples resoluciones temporales para reducir el coste computacional manteniendo la precisión. La variante publicada está optimizada para streaming, lo que implica atención causal y procesamiento por chunks de audio, adecuada para transcripción en tiempo real.
 
-No se dispone de informacion sobre el numero de horas de audio de entrenamiento, la composicion del dataset, el uso de tecnicas como specaugment o regularizacion, ni sobre el decodificador o el tokenizador empleados. Tampoco se documenta si hubo ajuste fino con RLHF u otras tecnicas de alineacion (no aplicables habitualmente en ASR). La innovacion principal documentada es la exportacion a ONNX y MNN para inferencia ligera y la integracion con sherpa-onnx, que permite ejecutar el modelo en C++, Python, Android y otras plataformas.
+No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset, el uso de técnicas de alineación como RLHF o DPO, ni detalles sobre aumentación de datos o estrategias de destilación. El identificador arXiv 2612.14803 podría contener estos detalles, pero su contenido no está incluido en la información proporcionada. Los formatos de exportación ONNX y MNN, junto con la integración en sherpa-onnx, indican un enfoque claro hacia el despliegue en producción sobre CPU y dispositivos de borde.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en ingles con salida de texto.
-- Transcripcion en streaming: emision incremental de resultados a medida que llega el audio.
-- Exportacion a ONNX y MNN para inferencia en CPU y dispositivos de borde.
-- Integracion con sherpa-onnx, lo que habilita despliegue en aplicaciones de escritorio, moviles y embebidos.
-- Modelo unicamente de ASR: no se documentan capacidades de traduccion, diarizacion, deteccion de idioma, tool calling ni razonamiento multi-paso.
-- Soporte multilingue: limitado a ingles.
+- Reconocimiento automático del habla en inglés con soporte de streaming (procesamiento incremental de audio).
+- Transcripción de audio por chunks, apta para aplicaciones de tiempo real.
+- Exportación a ONNX y MNN para inferencia en CPU y dispositivos de borde mediante sherpa-onnx.
+- Modelo exclusivamente de ASR: no se documentan capacidades de generación de texto, razonamiento, código, matemáticas o visión.
+- No se documenta soporte de tool calling ni de razonamiento multi-paso.
+- Capacidad multilingüe limitada al inglés; no se declaran otros idiomas.
+- No se documentan modos especiales como thinking mode, audio generation o diálogo.
 
 ## Casos de uso
 
-- Subtitulado en vivo: el modo streaming permite generar subtitulos incrementales en ingles con baja latencia, adecuado para retransmisiones o videoconferencias.
-- Dictado por voz en aplicaciones de escritorio o moviles: el tamano de 24M de parametros y la exportacion a MNN permiten ejecutar el modelo en el propio dispositivo sin enviar audio a la nube.
-- Asistentes de voz embebidos: la integracion con sherpa-onnx facilita incorporar ASR a dispositivos con recursos limitados, como Raspberry Pi o telefonos, dentro de un pipeline de comandos de voz.
-- Transcripcion de reuniones en tiempo real: el procesamiento por chunks permite alimentar un transcriptor que muestre texto parcial mientras se habla, reduciendo la dependencia de servicios externos.
-- Preprocesado de audio para pipelines de NLP: convertir grabaciones en ingles a texto antes de pasarlas a un modelo de lenguaje o a un sistema de busqueda.
-- Prototipado rapido de aplicaciones de voz: al estar disponible en ONNX, se puede integrar en Python o C++ con ONNX Runtime para validar ideas sin infraestructura GPU.
+- Subtitulado en tiempo real: el modo streaming permite transcribir audio conforme llega, adecuado para subtítulos en directo en inglés con baja latencia.
+- Asistentes de voz en dispositivos de borde: su tamaño de 24 M y los formatos ONNX/MNN permiten ejecutarlo en hardware con recursos limitados sin depender de la nube.
+- Transcripción de reuniones y notas de voz: integrable en aplicaciones de escritorio o móviles mediante sherpa-onnx para convertir audio en texto en inglés.
+- Dictado por voz en aplicaciones: la inferencia en CPU y el bajo consumo de memoria facilitan su integración en editores de texto o herramientas de productividad.
+- Análisis de llamadas y atención al cliente: transcripción por lotes de grabaciones en inglés para extracción de métricas y búsqueda sobre el texto generado.
+- Sistemas de accesibilidad: conversión de voz a texto en aplicaciones de apoyo a personas con discapacidad auditiva, con despliegue local que evita enviar audio a servidores externos.
+- Preprocesado en pipelines de voz: primer paso de transcripción antes de etapas de NLP (clasificación, extracción de entidades) en sistemas de análisis de audio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de ~24M de parametros, la huella de memoria es muy reducida; en FP32 rondaria los 100 MB y en cuantizaciones de 8 bits, la mitad o menos. No se especifican variantes de cuantizacion concretas.
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. Cualquier GPU consumer (por ejemplo, RTX 3060 o superior) seria mas que suficiente si se desea acelerar.
-- Cabe en GPU consumer: si, en cualquier GPU moderna, e incluso en CPU y en dispositivos embebidos.
-- Opciones de despliegue: ONNX Runtime, MNN y sherpa-onnx son las vias documentadas. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo ASR de este tipo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible. Con 24 M de parámetros, el modelo es muy ligero; en FP32 ocuparía del orden de decenas de MB, aunque no se confirman cifras exactas.
+- GPU recomendadas: no se especifican. Por tamaño, cualquier GPU consumer moderna podría ejecutarlo, pero el modelo está orientado a CPU.
+- Compatibilidad con GPU consumer: previsiblemente sí por su tamaño, aunque no se documenta.
+- Opciones de despliegue: sherpa-onnx (soporte nativo), runtime ONNX y runtime MNN.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| VoxNexus-ASR-en-24M-v1 | ~24M | no disponible | en | voxnexus-asr-community-1.0 (restringida) | ONNX, MNN |
-| Whisper tiny (OpenAI) | ~39M | 30 s de audio | multilingue | MIT | PyTorch, ONNX, GGML |
-| Zipformer modelos de k2-fsa/sherpa-onnx | variable (decenas de M) | streaming | varios | Apache 2.0 en la mayoria | ONNX |
-| Wav2Vec2 base (Meta) | ~95M | no streaming nativo | multilingue (fine-tuning) | MIT / Apache 2.0 | PyTorch |
-
-La comparativa se basa en caracteristicas publicas de modelos de la misma categoria; no se dispone de datos de rendimiento comparativo para VoxNexus-ASR-en-24M-v1.
+No disponible. No se han proporcionado datos de benchmarks ni especificaciones de modelos comparables en la información recibida.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se documenta deteccion automatica de idioma ni soporte multilingue.
-- No hay informacion publica sobre sesgos, calidad en acentos o robustez ante ruido.
-- Riesgo de alucinacion y errores de transcripcion inherente a todo modelo ASR, especialmente en audio con ruido o habla solapada.
-- La licencia voxnexus-asr-community-1.0 es propia y el acceso esta restringido (gated): es necesario aceptar condiciones en Hugging Face. No se detallan en la informacion disponible las restricciones exactas para uso comercial.
-- No se especifican requisitos de atribucion ni limitaciones de redistribucion mas alla del nombre de la licencia.
-- El modelo esta orientado a streaming; su comportamiento en transcripcion offline de audio largo no esta documentado.
-- Al ser un modelo de 24M de parametros, la precision esperada sera inferior a la de modelos ASR de mayor tamano en condiciones dificiles.
+- Solo admite inglés; no es adecuado para otros idiomas sin un modelo específico.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de la descarga.
+- Licencia propietaria voxnexus-asr-community-1.0: deben revisarse las restricciones de uso comercial antes de integrarlo en producción.
+- Al ser un modelo de 24 M de parámetros, es esperable una precisión inferior a la de modelos ASR de mayor tamaño en condiciones de ruido o acentos marcados, aunque no se dispone de datos que lo cuantifiquen.
+- No se documentan sesgos específicos ni tasas de error por dominio.
+- Riesgo de errores de transcripción en audio con ruido, solapamiento de hablantes o vocabulario técnico; no se dispone de métricas WER publicadas.
+- No se especifican limitaciones de longitud de audio ni de contexto; conviene validar el comportamiento en streaming con chunks largos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/voxnexusai/VoxNexus-ASR-en-24M-v1
-- sherpa-onnx (ecosistema de despliegue): https://github.com/k2-fsa/sherpa-onnx
-- ONNX Runtime: https://onnxruntime.ai/
-- MNN: https://github.com/alibaba/MNN
+- Modelo en Hugging Face: https://huggingface.co/voxnexusai/VoxNexus-ASR-en-24M-v1
+- Referencia arXiv (identificador en metadatos, contenido no verificado): arXiv 2612.14803
+- sherpa-onnx (ecosistema de despliegue referenciado en las etiquetas): no se proporciona URL en la información disponible.

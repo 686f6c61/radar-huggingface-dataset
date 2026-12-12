@@ -2,55 +2,53 @@
 
 ## Resumen
 
-El modelo `emdasterisk_doublequash_14B` es un ajuste fino (finetune) publicado por el usuario schonsense en Hugging Face, derivado del modelo `schonsense/emdasterisk_go_home_14B`. Se distribuye bajo la etiqueta de pipeline `image-text-to-text` y la arquitectura declarada `mistral3`, lo que indica que está orientado a tareas multimodales de entrada imagen y texto con salida textual. Cuenta con aproximadamente 13.945 millones de parámetros (unos 14B) en formato safetensors, con un repositorio de 55,8 GB que sugiere pesos en precisión alta (probablemente bf16).
+emdasterisk_doublequash_14B es un ajuste fino del modelo schonsense/emdasterisk_go_home_14B, que a su vez deriva de Ministral 14B (Mistral). Lo desarrolla el usuario schonsense, un autor independiente que publica en Hugging Face. El objetivo declarado del ajuste es corregir el exceso de marcado (mark-up) en las respuestas del modelo: segun la model card, se ha entrenado on-policy contra una funcion de perdida IPO (Identity Preference Optimization) para que deje de producir "todo el dichoso marcado". Fuera de ese cambio, el modelo se presenta como "fully base", es decir, sin otras modificaciones sustanciales respecto a su base.
 
-La relevancia de este modelo es limitada en el momento de redactar esta ficha: registra cero descargas y cero likes, no dispone de una model card sustantiva (el README se limita a un título y dos imágenes) y no publica información sobre datos de entrenamiento, benchmarks ni idiomas soportados. La licencia Apache 2.0 permite uso comercial y modificación, lo que constituye uno de sus pocos datos verificables y favorables.
+El modelo tiene 13.945.031.680 parametros (aproximadamente 14B) y se distribuye en formato safetensors con la libreria transformers, con un tamano de repositorio de 55,8 GB. Esta etiquetado como image-text-to-text, lo que indica capacidades multimodales de entrada imagen-texto, y su licencia es Apache 2.0. El pipeline conversacional y la compatibilidad con endpoints lo hacen desplegable en infraestructura estandar de transformers.
 
-Por tanto, esta ficha se construye a partir de los metadatos del repositorio y de la información estructural inferible (arquitectura, tamaño, pipeline), marcando explícitamente como "no disponible" todo aquello que el autor no ha documentado. Se recomienda precaución antes de emplearlo en producción dado el escaso soporte documental y la ausencia de validación externa.
+La relevancia de este modelo es acotada: se trata de un experimento de alineacion de nicho (reducir mark-up) sobre una base multimodal de 14B, con muy poca traccion en la comunidad (78 descargas y 0 likes en el momento de la consulta). No hay datos publicados de benchmarks ni de composicion del dataset de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | mistral3 (transformer multimodal, según etiqueta del repo) |
+| Arquitectura | Transformer multimodal (image-text-to-text), derivada de Ministral 14B |
 | Parametros totales | 13.945.031.680 (~14B) |
-| Parametros activos | no disponible (no se declara como MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo contiene safetensors; no se publican GGUF ni cuantizaciones oficiales) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Pipeline | image-text-to-text |
-| Modelo base | schonsense/emdasterisk_go_home_14B |
-| Tamano del repositorio | 55,8 GB |
 | Libreria | transformers |
-| Fecha de creacion | 2026-11-14 |
-| Fecha de actualizacion | 2026-11-14 |
+| Tamano del repositorio | 55,8 GB |
+| Modelo base | schonsense/emdasterisk_go_home_14B |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-La etiqueta `mistral3` del repositorio indica que el modelo parte de la familia Mistral 3, una arquitectura transformer con capacidades multimodales (procesamiento conjunto de imagen y texto). El pipeline declarado `image-text-to-text` confirma la orientación a tareas de visión-lenguaje, si bien el autor no detalla el codificador visual, la resolución de imagen soportada ni la estrategia de fusión entre modalidades.
+La arquitectura es un transformer multimodal de tipo image-text-to-text, heredada de Ministral 14B a traves de la cadena de ajustes emdasterisk_go_home_14B. La model card no detalla la configuracion interna (numero de capas, dimension oculta, cabezas de atencion, codificador visual), por lo que esos datos no estan disponibles.
 
-No se dispone de información sobre el proceso de entrenamiento: ni el número de tokens, ni la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF, DPO o SFT. El nombre del modelo ("doublequash") y su modelo base ("emdasterisk_go_home_14B") sugieren una cadena de ajustes finos sucesivos de carácter experimental, pero no hay documentación técnica que lo confirme. Tampoco se documentan innovaciones como decodificación especulativa, atención lineal o modos de razonamiento explícito.
+El entrenamiento especifico de este ajuste consiste en un entrenamiento on-policy contra una perdida IPO (Identity Preference Optimization), cuyo proposito declarado es eliminar el exceso de marcado en las respuestas generadas. La model card indica que el resto del modelo permanece como base, sin otras modificaciones. No se especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases adicionales de RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional, según la etiqueta `conversational` del repositorio.
-- Procesamiento de entrada multimodal imagen-texto con salida textual (pipeline `image-text-to-text`).
-- Compatibilidad con `transformers` y con endpoints compatibles (etiqueta `endpoints_compatible`), lo que facilita su despliegue mediante la infraestructura estándar de Hugging Face.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no se declaran idiomas).
-- Capacidades especiales (modo thinking, audio, visión detallada): solo se confirma visión por el pipeline; el resto no disponible.
+- Generacion de texto conversacional multi-turno, segun el pipeline declarado.
+- Procesamiento de entrada imagen-texto (image-text-to-text), con capacidad multimodal de entrada.
+- Reduccion de mark-up en las respuestas gracias al ajuste IPO, orientado a salidas mas limpias.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Capacidades especiales (modo thinking, audio, etc.): no disponible; la model card no las menciona.
 
 ## Casos de uso
 
-- Prototipado de asistentes visuales: al aceptar pares imagen-texto, puede usarse para experimentar con descripción de imágenes o respuesta a preguntas sobre contenido visual en entornos de laboratorio, siempre validando la calidad de salida por la ausencia de benchmarks.
-- Investigación sobre cadenas de finetuning: sirve como caso de estudio de ajustes sucesivos sobre un modelo base Mistral 3, útil para analizar deriva de comportamiento entre versiones.
-- Despliegue interno con licencia permisiva: la licencia Apache 2.0 permite integrarlo en flujos corporativos internos sin obligaciones de copyleft, previa evaluación de calidad.
-- Generación de texto conversacional en demos: su etiqueta `conversational` y compatibilidad con `transformers` permiten montar demos rápidas con la librería estándar.
-- Pruebas de integración con endpoints compatibles: la etiqueta `endpoints_compatible` facilita desplegarlo en infraestructura tipo TGI o endpoints gestionados para pruebas de latencia y formato.
-- Base para nuevos ajustes finos: al ser un modelo de ~14B con pesos safetensors accesibles, puede reutilizarse como punto de partida para tareas específicas, asumiendo el coste de reentrenamiento y evaluación.
+- Generacion de texto limpio en interfaces de chat: el ajuste IPO reduce el mark-up excesivo, lo que resulta util cuando la salida se renderiza en clientes que no interpretan Markdown o cuando se busca texto plano para correo, SMS o mensajeria.
+- Preprocesado de respuestas para pipelines de datos: al producir menos marcado, las salidas son mas faciles de parsear y postprocesar en sistemas de extraccion de informacion.
+- Prototipado de asistentes multimodales: la entrada image-text-to-text permite experimentar con descripcion de imagenes y preguntas sobre contenido visual en entornos de investigacion.
+- Evaluacion de tecnicas de alineacion: sirve como caso de estudio de entrenamiento on-policy con perdida IPO aplicado a un problema concreto (exceso de formato), util para investigadores que comparan metodos de preferencia.
+- Base para ajustes posteriores: al ser "fully base" salvo por el cambio de formato, puede servir como punto de partida para fine-tunes especificos con licencia Apache 2.0.
+- Despliegue en endpoints compatibles: la etiqueta endpoints_compatible y el formato safetensors facilitan su servicio en infraestructura estandar de transformers para pruebas internas.
 
 ## Benchmarks y rendimiento
 
@@ -58,37 +56,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16/fp16: aproximadamente 28 GB solo para pesos (14B × 2 bytes), más overhead de activaciones y caché KV; en la práctica se recomienda 32 GB o más para contexto corto.
-- Cuantización a 8 bits: en torno a 14-16 GB de VRAM; a 4 bits: en torno a 8-10 GB, si bien no se publican cuantizaciones oficiales y habría que generarlas.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o A6000 para precisión completa; RTX 4090 (24 GB) solo viable con cuantización de 8 bits o inferior.
-- Cabe en GPU de consumo: sí, en RTX 3090/4090 (24 GB) con cuantización; no en precisión bf16 completa.
-- Opciones de despliegue: `transformers` (soporte nativo declarado), endpoints compatibles de Hugging Face; vLLM, llama.cpp, Ollama o TGI no están confirmados para esta arquitectura multimodal concreta y requerirían verificación.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 28 GB solo para pesos (14B x 2 bytes), mas overhead de activaciones y cache KV; en la practica se recomienda 32-40 GB.
+- Cuantizacion a 8 bits: alrededor de 14 GB de pesos, viable en GPUs de 24 GB con margen ajustado.
+- Cuantizacion a 4 bits: alrededor de 7-8 GB de pesos, viable en GPUs consumer de 12-16 GB.
+- GPU recomendadas: A100 40/80 GB, H100, L40S para FP16; RTX 4090 (24 GB) para 8 bits o FP16 con offloading; RTX 3090/4080 para cuantizacion.
+- Cabe en GPU consumer: si, en RTX 4090, RTX 3090 y similares con cuantizacion; en FP16 completo requiere GPUs profesionales o multi-GPU.
+- Opciones de despliegue: transformers (nativo), vLLM y TGI para serving; llama.cpp/Ollama solo si existen conversiones GGUF, que no se documentan en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion | Disponibilidad |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| emdasterisk_doublequash_14B | ~14B | no disponible | Apache 2.0 | Model card mínima, sin benchmarks | 0 descargas |
-| schonsense/emdasterisk_go_home_14B (base) | no disponible | no disponible | no disponible | no disponible | Repositorio del mismo autor |
-| Mistral Small 3 (referencia de familia) | ~24B | no disponible en esta ficha | Apache 2.0 | Model card completa y benchmarks publicados | Amplia adopción |
+| emdasterisk_doublequash_14B | ~14B | no disponible | Si (image-text-to-text) | Apache 2.0 | Hugging Face, 78 descargas |
+| Ministral 14B (base de referencia) | ~14B | no disponible | No documentado en esta ficha | Licencia Mistral (no confirmada aqui) | Hugging Face / Mistral |
+| emdasterisk_go_home_14B (modelo base directo) | ~14B | no disponible | Si (segun cadena de ajustes) | Apache 2.0 | Hugging Face |
 
-La comparación con alternativas consolidadas resulta limitada porque el autor no publica métricas ni detalles de contexto. Frente a modelos de la misma familia con documentación completa, este finetune carece de validación externa y de tracción comunitaria.
+No se dispone de datos de rendimiento comparado (benchmarks) para establecer diferencias cuantitativas con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks y de evaluación independiente: no hay evidencia publicada de su calidad en tareas concretas.
-- Model card prácticamente vacía: sin datos de entrenamiento, idiomas ni contexto, lo que impide evaluar sesgos y riesgos de forma rigurosa.
-- Riesgo de alucinación desconocido y no cuantificado por el autor.
-- Idiomas soportados no declarados: no puede asumirse un buen rendimiento en castellano sin pruebas.
-- Cadena de finetunes experimentales ("doublequash" sobre "go_home"): posible deriva de comportamiento respecto al modelo base original.
-- Cero descargas y cero likes: sin validación por parte de la comunidad, mayor probabilidad de errores no detectados.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario asume toda la responsabilidad sobre el comportamiento del modelo.
-- Compatibilidad de despliegue no verificada con vLLM, llama.cpp u Ollama; conviene probar con `transformers` antes de asumir otras rutas.
-- No apto para producción sin una fase previa de evaluación propia en el dominio objetivo.
+- El ajuste se centra en reducir mark-up; no hay evidencia publicada de que mejore razonamiento, codigo o matematicas respecto a su base.
+- Riesgo de alucinacion inherente a los modelos de lenguaje de 14B; no se documentan mitigaciones especificas.
+- No se especifican idiomas soportados, por lo que el rendimiento multilingue es incierto.
+- No se documenta la longitud de contexto efectiva, lo que dificulta planificar cargas con documentos largos.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia de la cadena de modelos base (Ministral) antes de produccion, ya que la model card no la detalla.
+- Traccion muy baja en la comunidad (78 descargas, 0 likes) y ausencia de benchmarks: no se recomienda para produccion sin evaluacion propia.
+- El autor no publica detalles de dataset ni de hiperparametros del entrenamiento IPO, lo que limita la reproducibilidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/schonsense/emdasterisk_doublequash_14B
-- Modelo base: https://huggingface.co/schonsense/emdasterisk_go_home_14B
-- Perfil del autor: https://huggingface.co/schonsense
+- Hugging Face: https://huggingface.co/schonsense/emdasterisk_doublequash_14B
+- Modelo base directo: https://huggingface.co/schonsense/emdasterisk_go_home_14B
+- Imagen de portada citada en la model card: https://cdn-uploads.huggingface.co/production/uploads/6317d4867690c5b55e61ce3d/OlVN3U2yMouQSwMAhg6LR.png
+- Segunda imagen citada en la model card: https://cdn-uploads.huggingface.co/production/uploads/6317d4867690c5b55e61ce3d/KUopd5YZLjiOTrjLNXFvd.png

@@ -2,89 +2,87 @@
 
 ## Resumen
 
-RFdiffusion es un modelo generativo de estructuras proteicas que invierte un proceso de difusión sobre marcos de residuos (frames) para generar esqueletos (backbones) de proteínas de novo, así como para hacer scaffolding de motivos estructurales. La implementación original corresponde a Watson et al. (2023) en el laboratorio de David Baker, publicada en *Nature*; esta ficha concreta, `oteam/rfdiffusion-base-epoch8`, es una reimplementación no oficial mantenida por el equipo OFoldX dentro de su librería `ofoldx`, y corresponde al checkpoint temprano `Base_epoch8_ckpt.pt` de la variante base.
+RFdiffusion es un modelo de difusión para la generación de esqueletos proteicos (backbones) descrito originalmente en el artículo "De novo design of protein structure and function with RFdiffusion" publicado en Nature en 2023 por el grupo de David Baker. Esta ficha concreta, `oteam/rfdiffusion-base-epoch8`, es una reimplementación no oficial del checkpoint base temprano (`Base_epoch8_ckpt.pt`) distribuida por el equipo OFoldX dentro de su librería `ofoldx`. El modelo genera coordenadas de cadena principal proteica a partir de especificaciones de contigs y motivos estructurales opcionales, revirtiendo un proceso de difusión sobre marcos de residuos.
 
-El modelo emplea un denoiser con arquitectura tipo RoseTTAFold (32 bloques principales, 4 bloques extra y 4 de refinamiento) con actualizaciones estructurales SE(3)-equivariantes, y muestrea acoplando difusión gaussiana de traslación sobre el C-alpha con difusión rotacional IGSO(3). Con 60,88 millones de parámetros (59,879 M según la model card), un contexto de MSA de 256 y de pares de 128, y 50 pasos de difusión, es un modelo compacto orientado a diseño computacional de proteínas, no a generación de texto.
+Técnicamente se trata de un modelo de difusión SE(3)-equivariante con un denoiser de estilo RoseTTAFold de 32 bloques principales, 4 bloques extra y 4 bloques de refinamiento, con un total de aproximadamente 60,9 millones de parámetros (según los pesos en safetensors del repositorio). El sampler combina difusión gaussiana sobre traslaciones de C-alfa con difusión de rotaciones IGSO(3), y el modelo se condiciona mediante características de secuencia, MSA, pares, plantillas y timestep.
 
-Su relevancia actual radica en que permite reproducir y extender el pipeline de diseño de proteínas de Baker en un stack Python abierto (`ofoldx`), con variantes específicas para complejos, binders, inpainting condicionado por secuencia y scaffolding de sitio activo. El checkpoint `epoch8` es una instantánea anterior al `base` final, útil para experimentación y comparación de curvas de entrenamiento.
+La relevancia de esta variante es doble: por un lado, permite reproducir el comportamiento del checkpoint base temprano de RFdiffusion, útil para comparaciones de ablación y estudios de evolución del entrenamiento; por otro, su empaquetado en la librería `ofoldx` facilita el uso directo en pipelines de diseño de proteínas sin depender del repositorio original de RosettaCommons. No obstante, se trata de un artefacto de investigación con licencia AGPL-3.0 y con un uso muy especializado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Denoiser tipo RoseTTAFold con actualizaciones SE(3)-equivariantes; difusión sobre frames de residuos |
-| Parámetros totales | 60.880.638 (safetensors); 59,879 M según model card |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica como contexto de texto; MSA de 256 secuencias y pares de 128 en el denoiser |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponible (modelo biológico, no lingüístico) |
+| Arquitectura | Modelo de difusión SE(3)-equivariante sobre marcos de residuos, con denoiser de estilo RoseTTAFold (32 bloques principales, 4 extra, 4 de refinamiento) |
+| Parametros totales | 60.893.745 (según safetensors); la model card indica 59,892 M con el vocabulario de tokens de OFoldX |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (condicionado por MSA de tamaño 256 y pares de tamaño 128; no aplica una ventana de contexto de texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo biológico, no lingüístico) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | safetensors (librería `ofoldx`) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-RFdiffusion invierte un proceso de difusión definido sobre marcos de residuos proteicos (N, CA, C, O). El denoiser sigue un esquema RoseTTAFold con 32 bloques principales, 4 bloques extra y 4 de refinamiento, y produce actualizaciones estructurales SE(3)-equivariantes. El sampler combina difusión gaussiana de traslación sobre el C-alpha con difusión rotacional IGSO(3) sobre la orientación del frame, con 50 pasos de difusión y self-conditioning entre timesteps. Las features de secuencia, MSA (tamaño 256), pares (tamaño 128), plantilla y timestep proporcionan el condicionamiento específico del modelo.
+RFdiffusion invierte un proceso de difusión sobre marcos de residuos proteicos. El denoiser sigue la arquitectura de RoseTTAFold, con 32 bloques principales, 4 bloques extra y 4 bloques de refinamiento, y produce actualizaciones estructurales SE(3)-equivariantes. El sampler acopla difusión gaussiana sobre traslaciones de C-alfa con difusión de rotaciones IGSO(3), con 50 pasos de difusión. Las características de condicionamiento incluyen secuencia, MSA (tamaño 256), pares (tamaño 128), plantillas y timestep, lo que permite condicionar la generación a motivos estructurales y especificaciones de contigs.
 
-El entrenamiento parte de una red tipo RoseTTAFold preentrenada y se afina sobre estructuras proteicas del PDB: se añade ruido gaussiano a las traslaciones del C-alpha y movimiento browniano rotacional a los frames, y la red aprende a denoisificarlos. La model card indica que la construcción de datos upstream se describe en el paper y que OFoldX no redistribuye el conjunto de entrenamiento. El checkpoint `epoch8` corresponde a una época temprana del afinado base, anterior al checkpoint `Base_ckpt.pt` publicado como `oteam/rfdiffusion-base`.
+El modelo se afina a partir de RoseTTAFold usando estructuras proteicas del PDB, incluyendo monómeros y complejos proteicos. El entrenamiento se basa en recuperar esqueletos proteicos a partir de coordenadas ruidosas con condicionamiento estructural opcional, empleando self-conditioning a lo largo de los pasos de difusión. Esta variante concreta corresponde al checkpoint base temprano (época 8, `Base_epoch8_ckpt.pt`), anterior al checkpoint base final; la model card no detalla el número exacto de tokens de entrenamiento ni la composición completa del dataset más allá de la referencia al PDB.
 
 ## Capacidades
 
-- Generación de novo de esqueletos proteicos a partir de especificaciones de contig (segmentos generados con longitud definida).
-- Scaffolding de motivos estructurales: mantiene coordenadas y frames de motivos fijados y difunde el resto de la cadena.
-- Condicionamiento por features de secuencia, MSA, pares y plantilla en el denoiser.
-- Generación de coordenadas N, CA, C y O para residuos generados; las cadenas laterales no predichas quedan sin coordenadas.
-- Los residuos generados conservan identidad `UNK`; requieren un modelo de diseño de secuencia posterior (p. ej. ProteinMPNN) para asignar aminoácidos.
-- Soporte de simetría: las unidades de salida relacionadas por simetría comparten entidad y secuencia.
-- Validación topológica en la construcción: comprueba conexiones retenidas y nuevos enlaces solicitados, y exige frames con N, CA y C completos y no colineales.
-- No soporta tool calling, agentes, texto, visión ni audio: es un modelo biológico de difusión estructural.
+- Generación de esqueletos proteicos de novo a partir de especificaciones de contigs (por ejemplo, segmentos generados de longitud fija como 100 residuos).
+- Scaffolding de motivos estructurales: condicionamiento a motivos existentes para diseñar el resto de la cadena.
+- Generación de complejos y diseño de binders (en las variantes `complex-*`, no en esta base).
+- Condicionamiento por pliegue (variantes `fold`), inpainting condicionado por secuencia (variantes `inpaint-seq`) y scaffolding de sitio activo (variante `active-site`), disponibles como checkpoints separados.
+- Salida de coordenadas de backbone con identidad de residuo desconocida (`UNK`), pensada para acoplarse a un modelo de diseño de secuencia como ProteinMPNN.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso lingüístico ni capacidades multilingües; no es un modelo de lenguaje.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Diseño de proteínas de novo: generar backbones de longitud controlada (p. ej. 100 residuos) mediante `RfDiffusionPlacements` y `GeneratedSegment`, y pasar la salida a ProteinMPNN para el diseño de secuencia.
-- Scaffolding de motivos funcionales: fijar un sitio activo o un motivo estructural conocido y difundir el resto del esqueleto, útil para trasplantar funciones entre proteínas.
-- Generación de candidatos para cribado computacional: producir lotes de backbones con semillas distintas (`seed`) como entrada a pipelines de plegado y scoring.
-- Investigación en métodos generativos: el denoiser es diferenciable y se expone para entrenamiento y fine-tuning, lo que permite estudiar variantes de difusión sobre frames.
-- Comparación de checkpoints: al ser un checkpoint temprano (`epoch8`), sirve para analizar la evolución del aprendizaje frente al `base` final en métricas de diseño.
-- Docencia y reproducción: reproducción del pipeline de RFdiffusion en un stack Python abierto (`ofoldx`) sin depender del repositorio original de RosettaCommons.
-- Diseño de complejos y binders: aunque este checkpoint es la variante base, el ecosistema OFoldX ofrece variantes específicas (`complex-base`, `complex-beta`, `complex-fold-base`) para estos escenarios.
+- Diseño de novo de proteínas monoméricas: generar esqueletos de longitud controlada (por ejemplo, 100 residuos) especificando segmentos generados mediante `GeneratedSegment`, útil para explorar el espacio conformacional antes de asignar secuencia con ProteinMPNN.
+- Scaffolding de motivos funcionales: fijar un motivo estructural conocido (sitio activo, epítopo) y generar el resto del esqueleto que lo soporte, empleando el condicionamiento por motivos del modelo.
+- Generación de candidatos para cribado computacional: producir lotes de backbones diversos con semillas controladas (`seed`) para alimentar pipelines de plegado y scoring downstream.
+- Estudio de ablación del entrenamiento: al ser el checkpoint de época 8, permite comparar el comportamiento del modelo en una fase temprana frente al checkpoint base final, útil en investigación sobre dinámica de entrenamiento de modelos de difusión estructural.
+- Diseño de binders y complejos: aunque esta variante base no está especializada, el ecosistema OFoldX ofrece checkpoints `complex-base`, `complex-beta` y `complex-fold-base` para diseño de uniones proteína-proteína.
+- Integración en pipelines de diseño de proteínas basados en `ofoldx`: usar la API `ofoldx.pipeline("design", ...)` para encadenar generación de backbone, diseño de secuencia y evaluación estructural en un flujo reproducible.
+- Docencia e investigación metodológica: reproducir el sampler de difusión SE(3) y el denoiser RoseTTAFold en entornos controlados, dado el empaquetado ligero (0,2 GB) y la licencia AGPL-3.0.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; con 60,88 M de parámetros, el peso en FP32 ocupa aproximadamente 0,24 GB, por lo que el cuello de botella real es el muestreo de 50 pasos de difusión y el tamaño de las features (MSA 256, pares 128), no el peso del modelo.
-- GPU recomendadas: no disponibles de forma específica en la información; por tamaño, cualquier GPU con suficiente memoria para las features de MSA y pares debería poder ejecutarlo.
-- Cabe en GPU de consumo: previsiblemente sí por tamaño de parámetros, aunque la memoria efectiva depende del tamaño de la proteína y de las features; no hay cifras confirmadas.
-- Opciones de despliegue: librería `ofoldx` (`pip install ofoldx`) con `ofoldx.pipeline("design", model="oteam/rfdiffusion-base")`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; con ~60,9 M de parámetros, el peso en precisión completa ronda los 0,24 GB, aunque el consumo real depende del sampler de difusión, del tamaño de MSA (256) y de los pares (128), que dominan el uso de memoria.
+- GPU recomendadas: no disponible de forma explícita; por tamaño de parámetros cabría en GPUs consumer, pero el coste de los tensores de MSA y pares y los 50 pasos de difusión pueden requerir GPUs con más memoria (A100, H100) para lotes grandes.
+- ¿Cabe en GPU consumer? Probablemente sí para un único diseño de longitud moderada, aunque no hay datos confirmados en la información disponible.
+- Opciones de despliegue: librería `ofoldx` (instalable con `pip install ofoldx`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto / condicionamiento | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `oteam/rfdiffusion-base-epoch8` (este) | 60,88 M | MSA 256, pares 128, 50 pasos de difusión | Backbone de novo y scaffolding de motivos | AGPL-3.0 | Hugging Face, vía `ofoldx` |
-| `oteam/rfdiffusion-base` | 59,879 M (model card) | Igual | Igual, checkpoint final | AGPL-3.0 | Hugging Face, vía `ofoldx` |
-| `oteam/rfdiffusion-complex-base` | No disponible | Igual | Diseño de complejos y binders | AGPL-3.0 | Hugging Face, vía `ofoldx` |
-| RFdiffusion oficial (RosettaCommons) | No disponible en la información | Igual (implementación de referencia) | Backbone de novo y scaffolding | No disponible en la información | GitHub RosettaCommons/RFdiffusion |
+| oteam/rfdiffusion-base-epoch8 | ~60,9 M | MSA 256, pares 128, 50 timesteps | Difusión de backbones proteicos (checkpoint base temprano) | AGPL-3.0 | Hugging Face (OFoldX) |
+| oteam/rfdiffusion-base | ~59,9 M (según model card) | MSA 256, pares 128, 50 timesteps | Difusión de backbones proteicos (checkpoint base final) | AGPL-3.0 | Hugging Face (OFoldX) |
+| RosettaCommons/RFdiffusion (oficial) | no disponible en la información | MSA, pares, plantillas | Difusión de backbones proteicos | no disponible en la información | GitHub (RosettaCommons) |
+| oteam/rfdiffusion-complex-base | ~59,9 M | MSA 256, pares 128, 50 timesteps | Diseño de complejos y binders | AGPL-3.0 | Hugging Face (OFoldX) |
 
 ## Limitaciones y advertencias
 
-- Implementación no oficial: la model card indica explícitamente que el equipo de RFdiffusion no escribió esta card y que la implementación es de OFoldX; los resultados pueden diferir de los del repositorio original.
-- Checkpoint temprano: `epoch8` es anterior al `base` final; se espera menor calidad de generación que el checkpoint maduro, aunque no hay métricas publicadas que lo cuantifiquen.
-- Salida sin secuencia: los residuos generados son `UNK`; el modelo no diseña secuencia y requiere un paso posterior (ProteinMPNN u otro).
-- Sin cadenas laterales: solo se generan N, CA, C y O; las cadenas laterales no predichas no están disponibles, lo que limita el análisis de interacciones atómicas directas.
-- Dependencia de la librería `ofoldx`: el uso requiere esa librería y su pipeline; no hay pesos en formatos alternativos documentados.
-- Licencia AGPL-3.0: impone obligaciones de copyleft sobre obras derivadas y sobre el uso en red; conviene revisar implicaciones antes de uso comercial o en servicios expuestos.
-- Riesgo de alucinación estructural: como modelo generativo, puede producir backbones plausibles pero no funcionales o no plegables; se requiere validación con predictores de estructura y scoring.
-- Sesgos de datos: entrenado sobre estructuras del PDB, con el sesgo de composición y cobertura de ese repositorio; la model card no detalla la composición del dataset.
-- Idiomas: no aplica; no es un modelo lingüístico.
-- Sin benchmarks publicados en la información disponible: no es posible comparar su rendimiento de forma cuantitativa con alternativas.
+- Implementación no oficial: la model card indica explícitamente que el equipo original de RFdiffusion no escribió esta model card ni validó necesariamente este checkpoint; los resultados pueden diferir del repositorio oficial.
+- Checkpoint temprano: al corresponder a la época 8, su calidad es presumiblemente inferior a la del checkpoint base final; no debe usarse como referencia de rendimiento del modelo publicado.
+- Salida con identidad `UNK`: el modelo genera solo coordenadas de backbone; requiere un modelo de diseño de secuencia (por ejemplo, ProteinMPNN) para obtener secuencias aminoacídicas utilizables.
+- Sesgos: no documentados en la información disponible; al entrenarse con el PDB, puede heredar los sesgos de composición y cobertura estructural de dicha base de datos.
+- Riesgo de alucinación estructural: como modelo generativo, puede producir esqueletos no físicamente plausibles o no plegables; se recomienda validación con predictores de estructura y scoring energético.
+- Limitaciones de contexto e idioma: no aplica ventana de contexto lingüística; el condicionamiento está limitado por los tamaños de MSA (256) y pares (128) y por la longitud de los contigs especificados.
+- Licencia AGPL-3.0: impone obligaciones de copyleft sobre obras derivadas y su uso en servicios en red; revisar compatibilidad antes de uso comercial o en productos propietarios.
+- Dependencia de la librería `ofoldx`: el uso requiere instalar y mantener dicha librería, con el riesgo de acoplamiento a su API y a su evolución.
+- Repositorio con muy baja adopción (14 descargas, 0 likes en el momento de la consulta): menor probabilidad de soporte comunitario y de validación independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/oteam/rfdiffusion-base-epoch8
+- Modelo en Hugging Face: https://huggingface.co/oteam/rfdiffusion-base-epoch8
 - Variante base final: https://huggingface.co/oteam/rfdiffusion-base
 - Variante complex-base: https://huggingface.co/oteam/rfdiffusion-complex-base
 - Variante complex-beta: https://huggingface.co/oteam/rfdiffusion-complex-beta
@@ -92,8 +90,9 @@ No se han publicado resultados de benchmarks en la información disponible.
 - Variante inpaint-seq: https://huggingface.co/oteam/rfdiffusion-inpaint-seq
 - Variante inpaint-seq-fold: https://huggingface.co/oteam/rfdiffusion-inpaint-seq-fold
 - Variante active-site: https://huggingface.co/oteam/rfdiffusion-active-site
-- Paper: https://doi.org/10.1038/s41586-023-06415-8
-- Repositorio oficial: https://github.com/RosettaCommons/RFdiffusion
-- Código OFoldX (modelo): https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/rfdiffusion
-- Guía de pipelines OFoldX: https://github.com/OTeam-AI4S/OFoldX/blob/main/ofoldx/pipelines/README.md
-- Documentación OFoldX: https://ofoldx.valtech.ai/
+- Paper original (Nature): https://doi.org/10.1038/s41586-023-06415-8
+- Repositorio oficial RFdiffusion: https://github.com/RosettaCommons/RFdiffusion
+- Código de la implementación en OFoldX: https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/rfdiffusion
+- Proyecto OFoldX: https://ofoldx.valtech.ai/
+- Repositorio OFoldX en GitHub: https://github.com/OTeam-AI4S/OFoldX
+- Base de datos PDB: https://www.rcsb.org/

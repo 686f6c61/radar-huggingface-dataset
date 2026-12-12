@@ -2,88 +2,86 @@
 
 ## Resumen
 
-Newton net es un proyecto experimental de modelo neuro-simbólico desarrollado por el usuario prteek, orientado a resolver preguntas cortas de física newtoniana (cinemática y dinámica) combinando un pequeño modelo de lenguaje con un planificador simbólico diferenciable. El objetivo es responder cuestiones del tipo "circulando a 70 mph bajo la lluvia, ¿qué distancia necesito para detenerme?" con matemáticas exactas y una traza de cada paso del razonamiento, rechazando de forma explícita cualquier pregunta que no pueda resolver e indicando el motivo.
+Newton net es un proyecto de modelo neuro-simbólico desarrollado por el usuario prteek que combina un modelo de lenguaje de pequeno tamano con un planificador newtoniano fijo y diferenciable (las ecuaciones del movimiento y F = m·a) dentro de un mismo grafo de computacion. Su objetivo es responder preguntas cortas de conduccion, del estilo "circulando a 70 mph bajo la lluvia, que distancia necesito para detenerme", con matematicas exactas y una traza de cada paso del calculo, rechazando de forma explicita cualquier consulta que no pueda resolver.
 
-La propuesta técnica consiste en integrar las ecuaciones del movimiento y la segunda ley de Newton (F = m·a) dentro del propio grafo de computación del modelo, de modo que la física se ejecuta en el forward pass en lugar de delegarse en un sistema externo de tool calling. El repositorio se encuentra en estado de trabajo en curso y, según la model card, todavía no contiene pesos entrenados: solo incluye el código de las etapas de extracción, ensamblado y planificación, mientras que el codificador LLM (lector y enrutador) está pendiente de desarrollo.
+La propuesta se presenta como una alternativa al tool calling de los LLM: en lugar de delegar el calculo fisico a una herramienta externa, la fisica se ejecuta dentro del forward pass del modelo, de modo que el lector aprende a interpretar las preguntas a partir de si la fisica acierta la respuesta. El repositorio esta estructurado en cuatro etapas (extractor, reader/router, assembler y planner) implementadas como scripts de Python.
 
-Por su naturaleza, no es un modelo de propósito general ni compite con los LLM convencionales: es una prueba de concepto de programación diferenciable aplicada a dominios con reglas formales estrictas, con licencia CC-BY-4.0 y únicamente idioma inglés.
+El estado del proyecto es de trabajo en curso y sin pesos entrenados: la model card indica explicitamente que no hay pesos disponibles y que el reader se sustituye por reglas de palabras clave hasta que se entrene el TinyLLM. La licencia es CC BY 4.0 y el unico idioma declarado es el ingles. No se dispone de informacion sobre arquitectura del modelo de lenguaje, numero de parametros ni longitud de contexto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida neuro-simbólica: pequeño modelo de lenguaje (encoder) + planificador newtoniano diferenciable sobre tensores de PyTorch |
-| Parámetros totales | no disponible (el codificador TinyLLM no está implementado ni entrenado) |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | Neuro-simbolica: TinyLLM (no detallado) + planificador newtoniano diferenciable sobre tensores de torch |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | inglés (en) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | no disponible (sin pesos entrenados en el repositorio) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (ingles) |
+| Licencia | CC BY 4.0 |
+| Formato de pesos | no disponible (sin pesos entrenados; el repositorio contiene codigo Python) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se organiza en cuatro etapas según la model card. La etapa 1 es un extractor que convierte cada número con su unidad en una dimensión física y un valor en unidades del SI, usando las librerías quantulum3 y pint, y sustituye los valores del texto por marcadores. La etapa 2, aún no implementada, corresponde a un codificador TinyLLM que actúa como lector y enrutador aprendido: debe identificar el objetivo de la pregunta, el orden de velocidades, el signo, los valores implícitos y el valor absoluto de la aceleración según la superficie de la carretera. La etapa 3 es un ensamblador que combina los valores extraídos con las decisiones del lector para producir un valor por magnitud y registrar cada lectura para el entrenamiento. La etapa 4 es el planificador: calcula la cadena más corta de ecuaciones con guardas desde los valores conocidos hasta el objetivo, con comprobaciones de conflictos y motivos de rechazo, y es diferenciable sobre tensores de torch.
+El sistema se organiza en cuatro etapas encadenadas. La primera, `extract.py`, es un extractor que identifica cada numero y su unidad mediante expresiones regulares sobre una tabla de unidades, los convierte a dimension y valor en unidades del SI y sustituye los valores del texto por marcadores. La segunda, `reader.py`, cumple las funciones de reader y router: determina que se pregunta y como encajan los valores entre si; en la version actual se implementa con reglas de palabras clave en lugar del TinyLLM. La tercera, `assembler.py`, combina los valores extraidos con las elecciones del reader para producir un valor por magnitud. La cuarta, `planner.py`, encadena las ecuaciones del movimiento hasta la magnitud objetivo y es diferenciable sobre tensores de torch.
 
-No se han publicado datos sobre el número de tokens de entrenamiento, la composición del corpus ni el uso de RLHF o DPO. El conjunto de datos asociado es prteek/newton-net-questions, alojado en Hugging Face. La innovación principal es que la física se ejecuta dentro del forward pass del modelo, de forma que el lector aprende a interpretar las preguntas a partir de si la física obtiene la respuesta correcta, lo que constituye una alternativa al tool calling convencional.
+El entrenamiento previsto se apoyaria en el dataset `prteek/newton-net-questions`, pero no se han publicado detalles sobre numero de tokens, composicion del dataset, uso de RLHF/DPO ni innovaciones de decodificacion. La innovacion tecnica declarada es la integracion de la fisica en el propio forward pass como sustituto del tool calling, con trazabilidad de cada paso del calculo.
 
 ## Capacidades
 
-- Resolución de problemas de cinemática y dinámica newtoniana con matemáticas exactas y traza paso a paso de las ecuaciones aplicadas.
-- Rechazo explícito de preguntas fuera de dominio, acompañado del motivo del rechazo.
-- Planificación simbólica: búsqueda de la cadena más corta de ecuaciones con guardas entre magnitudes conocidas y objetivo, con detección de conflictos.
-- Extracción de magnitudes y unidades a dimensiones del SI mediante quantulum3 y pint.
-- Diferenciabilidad del planificador sobre tensores de PyTorch, lo que permite entrenamiento end-to-end en el futuro.
-- Soporte de tool calling: no disponible; la propuesta es precisamente sustituirlo por física embebida en el grafo.
-- Soporte de agentes y razonamiento multi-paso: limitado al encadenamiento de ecuaciones dentro del planificador.
-- Capacidades multilingües: no disponibles; solo inglés.
-- Modo thinking, visión o audio: no disponibles.
+- Resolucion de preguntas cortas de fisica newtoniana aplicada a conduccion, con matematicas exactas y traza de los pasos intermedios.
+- Extraccion de numeros y unidades con conversion al SI mediante reglas y tabla de unidades.
+- Encadenamiento de ecuaciones del movimiento hasta la magnitud solicitada.
+- Rechazo explicito de consultas que no puede responder.
+- Diferenciabilidad del planificador sobre tensores de torch, lo que permite en principio entrenar el reader a partir de la correccion de la fisica.
+- Soporte de tool calling: no disponible; la propuesta es precisamente sustituirlo por fisica embebida.
+- Soporte de agentes y razonamiento multi-paso: no disponible mas alla del encadenamiento de ecuaciones.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades especiales (vision, audio, thinking mode): no disponible.
 
 ## Casos de uso
 
-- Educación en física de secundaria y bachillerato: el modelo puede resolver problemas de cinemática mostrando la traza de ecuaciones, lo que permite al estudiante verificar cada paso del cálculo en lugar de recibir solo el resultado.
-- Asistentes de conducción y seguridad vial: responder a preguntas sobre distancias de frenado en función de velocidad, superficie y condiciones meteorológicas, con cálculo exacto de la distancia a partir de u, v y a.
-- Validación de respuestas de LLM en dominios físicos: usar el planificador como verificador simbólico de las soluciones numéricas producidas por otro modelo, comparando la traza de ecuaciones con la respuesta candidata.
-- Sistemas de tutoría automática con rechazo controlado: al indicar el motivo del rechazo cuando la pregunta queda fuera de dominio, el modelo puede derivar al usuario a un recurso adecuado sin inventar respuestas.
-- Investigación en programación diferenciable: el planificador diferenciable sirve como banco de pruebas para estudiar cómo un lector aprendido puede alinearse con reglas físicas formales mediante gradientes.
-- Integración en pipelines de ingeniería con requisitos de trazabilidad: en cálculos de frenado o movimiento uniformemente acelerado donde se exige auditar cada paso intermedio del cálculo.
-- Prototipado de alternativas a tool calling: evaluar si embeber la lógica de dominio en el forward pass reduce errores frente a delegar en herramientas externas.
+- Educacion en fisica basica: el modelo puede generar la resolucion paso a paso de problemas de cinematica con unidades, lo que resulta adecuado para explicar el procedimiento y no solo el resultado.
+- Asistencia en simulacion de frenado: dado un vehiculo con velocidad y desaceleracion, calcula tiempo y distancia de parada con trazabilidad, util en herramientas de formacion vial.
+- Verificacion de calculos en pipelines de ingenieria: al ser diferenciable y determinista en la parte fisica, puede integrarse como comprobador de magnitudes en flujos de datos donde se exige exactitud.
+- Prototipado de asistentes de conduccion: responde consultas acotadas sobre distancias y tiempos de reaccion sin depender de una API externa de herramientas.
+- Investigacion en modelos neuro-simbolicos: sirve como banco de pruebas minimo para estudiar si un reader puede aprender a interpretar preguntas a partir de la senal de correccion de la fisica.
+- Generacion de trazas auditables: en entornos donde se requiere justificar cada operacion, el planner devuelve los pasos intermedios, lo que facilita la revision manual.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no existir pesos entrenados ni tamaño de codificador definido.
+- VRAM estimada para inferencia: no disponible, al no existir pesos entrenados ni tamano de modelo declarado.
 - GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no determinable sin pesos; el planificador simbólico es ligero y podría ejecutarse en CPU.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el código se distribuye como módulos de Python (`model.extract`, `model.planner`) y una demo en Hugging Face Spaces con reglas de palabras clave en lugar del lector.
-- Latencia y throughput: no disponibles.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el repositorio se presenta como codigo Python con dependencia de torch; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Parámetros | Contexto | Licencia | Estado |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Newton net (prteek) | Neuro-simbólico para física newtoniana | no disponible | no disponible | CC-BY-4.0 | Sin pesos entrenados |
-| LLM general con tool calling | LLM + herramientas externas | variable | variable | variable | Disponible |
-| Solver simbólico clásico (p. ej. SymPy) | Simbólico puro | no aplica | no aplica | BSD | Disponible |
+| Newton net (prteek) | no disponible | no disponible | Neuro-simbolico con planificador fisico diferenciable | CC BY 4.0 | Codigo sin pesos entrenados |
+| Alternativas de razonamiento fisico con LLM + tool calling | no disponible | no disponible | LLM general con herramientas externas | no disponible | no disponible |
+| Modelos de matematicas simbolicas (CAS) | no disponible | no disponible | Simbolico puro | no disponible | no disponible |
 
-No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas.
+No se dispone de informacion suficiente para establecer una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos entrenados: no es utilizable para inferencia real en su estado actual.
-- El codificador TinyLLM (lector y enrutador) no está implementado; la demo usa reglas de palabras clave como sustituto.
-- Dominio muy restringido: únicamente problemas de física newtoniana de cinemática y dinámica con magnitudes y unidades reconocibles.
-- Solo admite inglés, lo que limita su uso en entornos en castellano.
-- Riesgo de rechazo o de lectura incorrecta si la extracción de unidades falla o si la pregunta contiene valores implícitos que el lector no identifica.
-- No hay información sobre sesgos, alucinación o robustez en producción; al ser un proyecto en desarrollo, no debe desplegarse en entornos críticos.
-- La licencia CC-BY-4.0 permite uso comercial con atribución, pero la ausencia de pesos y de garantías hace inviable su explotación actual.
+- No existen pesos entrenados: el repositorio es un pipeline minimo y el reader se sustituye por reglas de palabras clave, por lo que no puede usarse como modelo de lenguaje en produccion.
+- El alcance esta restringido a preguntas cortas de fisica newtoniana orientadas a conduccion; fuera de ese dominio el modelo rechaza la consulta.
+- Solo se declara soporte de ingles.
+- No hay informacion sobre sesgos, riesgo de alucinacion ni comportamiento en contextos largos, al no haber modelo entrenado que evaluar.
+- La licencia CC BY 4.0 permite uso comercial con atribucion, pero al no haber pesos ni pipeline de inferencia validado, la viabilidad en produccion es nula en el estado actual.
+- El uso de expresiones regulares y tablas de unidades limita la robustez ante formatos de entrada no previstos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/prteek/newton-net
-- Dataset de preguntas: https://huggingface.co/datasets/prteek/newton-net-questions
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/prteek/newton-net
-- Código y notas de diseño: https://github.com/prteek/newton-net
+- Dataset de entrenamiento: https://huggingface.co/datasets/prteek/newton-net-questions
+- Demo en Spaces: https://huggingface.co/spaces/prteek/newton-net
+- Codigo y notas de diseno: https://github.com/prteek/newton-net

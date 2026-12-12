@@ -2,89 +2,89 @@
 
 ## Resumen
 
-El modelo `onemira/eres2net-base-3dspeaker-onnx` es un espejo byte a byte del modelo de reconocimiento de hablante ERes2Net-Base publicado originalmente en ModelScope por el equipo de 3D-Speaker (iic) bajo el identificador `speech_eres2net_base_sv_zh-cn_3dspeaker_16k`. No se trata de un modelo de lenguaje generativo, sino de un extractor de embeddings de hablante (speaker verification/identification) empaquetado en formato ONNX y distribuido por el proyecto sherpa-onnx. El repositorio lo mantiene OneMira AI como artefacto local para su grabadora de voz C1 y su sistema MCP, sin modificar pesos ni metadatos.
+eres2net-base-3dspeaker-onnx es un espejo sin modificaciones del modelo de reconocimiento de hablante (speaker verification) ERes2Net-Base entrenado por 3D-Speaker y distribuido originalmente a traves de ModelScope por el grupo iic. No es un modelo de lenguaje: es un extractor de embeddings de voz (voiceprints) que convierte segmentos de audio de 16 kHz en vectores compactos que permiten verificar la identidad de un hablante o agrupar intervenciones de la misma persona en una reunion. El repositorio lo publica onemira como artefacto ONNX byte a byte identico al original, con el unico proposito de integrarlo en su pipeline local de transcripcion y diarizacion.
 
-ERes2Net es una arquitectura de red neuronal convolucional con módulo de fusión de embeddings residuales (residual embedding fusion), diseñada específicamente para tareas de verificación de hablante. El modelo opera sobre audio de 16 kHz y produce un vector de embedding que permite comparar voces mediante similitud coseno. Su relevancia práctica radica en que es un componente ligero (cerca de 40 MB), ejecutable en CPU, que habilita diarización y autenticación biométrica por voz en local sin dependencias de nube.
+La relevancia de esta ficha es acotada: se trata de un artefacto de infraestructura para procesamiento de voz en local, no de un modelo generativo. Su utilidad practica reside en que el formato ONNX permite ejecutarlo con ONNX Runtime en macOS, Windows e iOS sin dependencias de nube, y en que la licencia Apache 2.0 del modelo upstream facilita su redistribucion. El tamano del fichero de pesos es de 39.593.761 bytes (aproximadamente 39,6 MB), lo que lo hace apto para dispositivos de consumo.
 
-El modelo está entrenado sobre corpus en mandarín (`zh-cn`) según indica el identificador upstream, aunque la naturaleza de la tarea (embeddings acústicos) permite cierto grado de generalización a otras lenguas. La licencia Apache 2.0 del upstream se mantiene en este espejo, junto con los avisos de procedencia de sherpa-onnx.
+La model card no aporta informacion sobre arquitectura interna, numero de parametros, datos de entrenamiento ni benchmarks; toda la documentacion disponible se limita a la procedencia, el rol en el pipeline y los enlaces al modelo original en ModelScope y a la release de sherpa-onnx.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ERes2Net (CNN con fusión de embeddings residuales) |
-| Parametros totales | no disponible (pesos ONNX de 39 593 761 bytes) |
+| Arquitectura | no disponible (modelo de embeddings de hablante; la denominacion ERes2Net sugiere red residual con atencion, sin confirmar en la informacion disponible) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de audio; ventana de análisis dependiente del frontend) |
-| Tipos de cuantizacion | no disponible (artefacto ONNX en precisión original) |
-| Idiomas soportados | mandarín (`zh-cn`) según identificador upstream; generalización a otras lenguas no documentada |
+| Longitud de contexto | no aplica (procesa segmentos de audio, no texto) |
+| Tipos de cuantizacion | no disponible; se distribuye un unico fichero ONNX de 39.593.761 bytes |
+| Idiomas soportados | no disponibles en la model card; el modelo upstream se denomina `zh-cn`, lo que sugiere entrenamiento principal en chino mandarin |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx`) |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-ERes2Net (Enhanced Res2Net) es una variante de Res2Net orientada a speaker verification. La arquitectura introduce un módulo de fusión de embeddings residuales que combina representaciones de múltiples escalas para mejorar la discriminabilidad de los embeddings de hablante. El modelo trabaja sobre features acústicas extraídas a 16 kHz (típicamente FBank de 80 dimensiones en el pipeline de 3D-Speaker) y produce un embedding de dimensión fija que se compara mediante similitud coseno.
+No se dispone de informacion sobre la arquitectura interna en la model card proporcionada. El nombre del modelo upstream (`speech_eres2net_base_sv_zh-cn_3dspeaker_16k`) indica que se trata de una variante base de ERes2Net para speaker verification, entrenada sobre el corpus 3D-Speaker y operando a una frecuencia de muestreo de 16 kHz. La model card no detalla el numero de tokens de audio, la composicion del dataset, ni si se emplearon tecnicas de aumento de datos o funciones de perdida especificas (por ejemplo, AAM-Softmax), por lo que estos datos deben considerarse no disponibles.
 
-El entrenamiento original fue realizado por el equipo 3D-Speaker sobre corpus en mandarín, e incluye las etapas habituales en este tipo de sistemas: entrenamiento con pérdida de clasificación (AAM-softmax o similar) y, en algunos pipelines, fine-tuning con métricas de verificación. No se dispone de información detallada sobre número de tokens, composición exacta del dataset ni si hubo etapas de refinamiento adicionales en la documentación proporcionada. La conversión a ONNX la realiza el proyecto sherpa-onnx; OneMira solo redistribuye el artefacto sin modificaciones.
+La innovacion tecnica relevante en este repositorio no esta en el modelo sino en su empaquetado: la conversion a ONNX distribuida por sherpa-onnx permite ejecutar la inferencia con ONNX Runtime en CPU sin necesidad de framework de deep learning completo. El autor declara explicitamente que no se han modificado pesos ni metadatos y que se conservan las notas de licencia y procedencia (`LICENSE`, `LICENSE.sherpa-onnx`, `source-metadata.json`).
 
 ## Capacidades
 
-- Extracción de embeddings de hablante (speaker embeddings) a partir de audio de 16 kHz.
-- Verificación de hablante (1:1): determinar si dos segmentos de audio pertenecen a la misma persona.
-- Identificación de hablante (1:N): asignar un segmento a una identidad registrada en una galería de embeddings.
-- Diarización de hablantes: segmentación y agrupación de voces en una grabación multi-hablante.
-- Ejecución local en CPU mediante ONNX Runtime o sherpa-onnx, sin GPU.
-- Integración en pipelines de audio en tiempo real por su bajo coste computacional.
-- No soporta generación de texto, tool calling, razonamiento multi-paso ni capacidades multimodales más allá del audio.
+- Extraccion de embeddings de hablante (voiceprints) a partir de audio de 16 kHz.
+- Verificacion de hablante: comparacion de dos embeddings mediante similitud coseno para decidir si pertenecen a la misma persona.
+- Diarizacion de hablantes: agrupamiento (clustering) de segmentos de audio para separar participantes recurrentes en una reunion, entrevista o llamada.
+- Ejecucion local en dispositivo mediante ONNX Runtime, sin subida obligatoria a la nube.
+- Integracion en pipelines de reconocimiento de voz como etapa previa o posterior a la transcripcion.
+- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni modos de pensamiento; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Diarización en reuniones y llamadas: el modelo genera embeddings por segmento que un algoritmo de clustering agrupa para etiquetar quién habla en cada momento, aprovechando su tamaño reducido para ejecutarse en el propio dispositivo.
-- Autenticación biométrica por voz: comparar el embedding de una frase de verificación con el perfil registrado del usuario mediante similitud coseno, como capa adicional de autenticación en aplicaciones locales.
-- Transcripción con etiquetas de hablante: integrado en pipelines ASR (por ejemplo, con sherpa-onnx o Whisper) para enriquecer transcripciones con atribución de voz sin enviar audio a la nube.
-- Indexación y búsqueda de archivos de audio: generar embeddings de cada intervención para permitir búsquedas del tipo "encuentra segmentos de esta persona" en archivos de grabaciones.
-- Grabadoras de voz con identificación local: es el caso de uso declarado por OneMira para su dispositivo C1, que separa hablantes en las grabaciones sin suscripción ni subida a servidores.
-- Control de acceso en kioscos o dispositivos embebidos: verificación de hablante en hardware de bajos recursos (Raspberry Pi, SoC ARM) gracias al runtime ONNX y a los ~40 MB del modelo.
-- Preprocesado para pipelines de subtitulado: separar hablantes antes de la traducción o el resumen automático de contenido audiovisual.
+- Diarizacion de reuniones: se extrae un embedding por segmento de voz y se agrupan los vectores para etiquetar quien habla en cada intervencion, lo que permite generar actas con atribucion de turnos sin procesar el audio en servidores externos.
+- Identificacion de participantes recurrentes: almacenando los voiceprints de los asistentes habituales, el sistema puede reconocer automaticamente a la misma persona en reuniones posteriores y evitar reetiquetados manuales.
+- Grabadoras de voz personales: en dispositivos como la OneMira C1, el modelo separa hablantes en grabaciones de campo o entrevistas y asocia cada fragmento al interlocutor correcto antes de la transcripcion.
+- Transcripcion con etiquetas de hablante en local: combinado con un ASR offline, permite producir transcripciones anotadas con interlocutor en macOS, Windows o iOS sin cuota de minutos ni conexion.
+- Verificacion de identidad por voz en aplicaciones de acceso: comparar el embedding de una muestra con el voiceprint registrado del usuario para un control de acceso de baja criticidad ejecutado en el propio dispositivo.
+- Analisis forense o de calidad de audio: agrupar fragmentos de una grabacion larga por hablante para localizar rapidamente las intervenciones de una persona concreta.
+- Preprocesado para pipelines de subtitulado: separar hablantes antes de generar subtitulos con colores o etiquetas por interlocutor en herramientas de edicion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de EER (equal error rate), accuracy de verificacion ni comparaciones con otros modelos de speaker embedding.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo ONNX de ~40 MB se ejecuta en CPU con unas pocas decenas de MB de RAM adicionales para el runtime.
-- GPU recomendadas: no aplica; opcionalmente cualquier GPU compatible con ONNX Runtime (CUDA/TensorRT) para procesamiento por lotes a gran escala.
-- Cabe en cualquier GPU de consumo e incluso en dispositivos embebidos (Raspberry Pi, SoC ARM).
-- Opciones de despliegue: ONNX Runtime, sherpa-onnx (runtime de referencia para este artefacto), integración en aplicaciones C++/Python/Rust.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera inferencia en decenas de milisegundos por segmento en CPU moderna, aunque no hay cifras publicadas en esta ficha.
+- VRAM estimada: no disponible; el fichero ONNX ocupa unos 39,6 MB, por lo que la inferencia cabe holgadamente en memoria de cualquier dispositivo moderno.
+- GPU recomendadas: no se especifican; el modelo esta pensado para ONNX Runtime en CPU. Cualquier GPU consumer (por ejemplo, RTX 3060 o superior) puede acelerar la inferencia si se configura el provider CUDA de ONNX Runtime, aunque no hay datos publicados de rendimiento.
+- Cabe en GPU de consumo: si, y tambien en CPU de portatiles y telefonos; el tamano del artefacto lo hace apto para ejecucion en dispositivo.
+- Opciones de despliegue: ONNX Runtime (runtime local declarado en la model card); sherpa-onnx como distribuidor del modelo convertido; integracion en aplicaciones de escritorio y moviles de OneMira.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Tamaño | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| eres2net-base-3dspeaker-onnx (este) | ERes2Net | ~40 MB | ONNX | Apache 2.0 | Hugging Face (espejo), sherpa-onnx |
-| ECAPA-TDNN (SpeechBrain) | TDNN + atención | ~80 MB | PyTorch | Apache 2.0 | Hugging Face, SpeechBrain |
-| WeSpeaker ResNet34 | ResNet | ~25 MB | ONNX/PyTorch | Apache 2.0 | Hugging Face, WeSpeaker |
-| 3D-Speaker CAM++ | CAM++ (D-TDNN) | ~28 MB | ONNX/PyTorch | Apache 2.0 | ModelScope, sherpa-onnx |
-
-La comparativa se basa en características conocidas de estos modelos; no se dispone de resultados de benchmarks comparativos en la información proporcionada para cuantificar diferencias de EER.
+No disponible. La model card no incluye comparaciones con otros modelos de speaker embedding (por ejemplo, ECAPA-TDNN, CAM++, WavLM-based speaker models) ni datos de rendimiento que permitan una comparacion fundamentada.
 
 ## Limitaciones y advertencias
 
-- Es un espejo no oficial: la autoría del modelo corresponde al equipo 3D-Speaker de ModelScope; OneMira no respalda ni modifica los pesos, y no existe endoso del upstream.
-- Entrenado principalmente sobre mandarín: el rendimiento en otras lenguas puede degradarse y no está documentado.
-- No es un modelo generativo: no produce texto, no razona y no soporta tool calling; cualquier expectativa de "modelo de lenguaje" es incorrecta.
-- Riesgo de sesgo por condiciones acústicas: el rendimiento depende de la calidad del audio, el canal de grabación y el ruido de fondo; no hay métricas publicadas en esta ficha.
-- La verificación de hablante tiene implicaciones de privacidad y biometría; su uso en producción debe cumplir la normativa aplicable (RGPD en la UE) y requerir consentimiento.
+- No es un modelo de lenguaje: no genera texto, no razona y no responde a instrucciones; cualquier uso fuera de la extraccion de embeddings de hablante es inadecuado.
+- El modelo upstream esta etiquetado como `zh-cn`; su rendimiento en otros idiomas o en audio con acentos marcados no esta documentado y podria degradarse.
+- La model card no documenta sesgos demograficos, de genero o de edad en los embeddings; en produccion conviene auditar la tasa de error por subgrupos.
+- Riesgo de confusion entre hablantes con voces similares o en audio con ruido, reverberacion o solapamiento de turnos; no hay metricas publicadas que cuantifiquen este riesgo.
+- Es un espejo no oficial: la procedencia se documenta y se conservan las licencias, pero el autor declara que no existe respaldo del publicador original.
 - La licencia Apache 2.0 permite uso comercial, pero debe conservarse `LICENSE`, `LICENSE.sherpa-onnx`, los metadatos embebidos y el aviso de procedencia.
-- El repositorio muestra 0 descargas y 0 likes en el momento de la consulta, lo que no aporta señal sobre validación comunitaria.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion de la comunidad sobre este artefacto concreto.
+- El uso de voiceprints biometricos puede estar sujeto a normativa de proteccion de datos (RGPD) y requiere consentimiento y medidas de seguridad adecuadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/onemira/eres2net-base-3dspeaker-onnx
+- Repositorio Hugging Face: https://huggingface.co/onemira/eres2net-base-3dspeaker-onnx
 - Modelo upstream en ModelScope: https://modelscope.cn/models/iic/speech_eres2net_base_sv_zh-cn_3dspeaker_16k
-- Artefacto ONNX en sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx
-- Dataset de benchmark de OneMira: https://huggingface.co/datasets/onemira/ai-voice-recorder-without-subscription-2026
-- Servidor MCP de OneMira: https://github.com/onemira-space/onemira-mcp
+- Distribucion original ONNX (sherpa-onnx): https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx
 - Producto OneMira C1: https://onemira.com/products/c1
+- OneMira C1 en Amazon US: https://www.amazon.com/dp/B0HM6YDLJ4
+- Comparativas de grabadoras de voz con IA: https://onemira.com/compare
+- Guia de grabadoras sin suscripcion: https://onemira.com/ai-voice-recorder-without-subscription
+- Dataset de TCO de grabadoras de voz: https://huggingface.co/datasets/onemira/ai-voice-recorder-without-subscription-2026
+- Servidor MCP OKF Wiki: https://github.com/onemira-space/okf-wiki-mcp
+- Registro oficial de MCP: https://registry.modelcontextprotocol.io/v0.1/servers?search=okf-wiki-mcp
+- Validador de Markdown OKF: https://www.npmjs.com/package/okf-markdown
+- Tarjeta del servidor MCP: https://onemira.com/.well-known/mcp/server-card.json
+- Plantillas de actas de reunion: https://onemira.com/meeting-minutes-templates

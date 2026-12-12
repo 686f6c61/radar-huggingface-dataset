@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "shashi0001/colexpand-column-expander-14m",
+  "slug": "shashi0001-colexpand-column-expander-14m",
+  "author": "shashi0001",
+  "url": "https://huggingface.co/shashi0001/colexpand-column-expander-14m",
+  "created_at": "2026-12-12T15:02:46.000Z",
+  "updated_at": "2026-12-12T15:02:47.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gpt_neox",
+    "text-generation",
+    "column-names",
+    "abbreviation-expansion",
+    "en",
+    "base_model:EleutherAI/pythia-14m",
+    "base_model:finetune:EleutherAI/pythia-14m",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 14067712,
+  "parameters_human": "14.1M",
+  "storage_bytes": 56285057,
+  "storage_human": "56 MB",
+  "context_length": null,
+  "base_model": "EleutherAI/pythia-14m",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

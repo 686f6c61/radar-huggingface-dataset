@@ -1,0 +1,81 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Gemma-4-E2B-Kurdish-Sorani-GGUF",
+  "slug": "mradermacher-gemma-4-e2b-kurdish-sorani-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Gemma-4-E2B-Kurdish-Sorani-GGUF",
+  "created_at": "2026-12-12T13:18:22.000Z",
+  "updated_at": "2026-12-12T13:26:59.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "ckb",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "kurdish",
+    "sorani",
+    "central-kurdish",
+    "ckb",
+    "gemma4",
+    "cpt",
+    "sft",
+    "dpo",
+    "imatrix",
+    "ollama",
+    "en",
+    "dataset:SoftMaxRD/kurdish-sorani-tier-c",
+    "base_model:SoftMaxRD/Gemma-4-E2B-Kurdish-Sorani",
+    "base_model:quantized:SoftMaxRD/Gemma-4-E2B-Kurdish-Sorani",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 475729088,
+  "parameters_human": "475.7M",
+  "storage_bytes": 1543022976,
+  "storage_human": "1.5 GB",
+  "context_length": null,
+  "base_model": "SoftMaxRD/Gemma-4-E2B-Kurdish-Sorani",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "mradermacher/Qwen3-30B-A3B-abliterated-GGUF · Hugging Face",
+      "url": "https://huggingface.co/mradermacher/Qwen3-30B-A3B-abliterated-GGUF",
+      "snippet": "Instructions to use mradermacher/Qwen3-30B-A3B-abliterated-GGUF with libraries, inference providers, notebooks, and local apps. …"
+    },
+    {
+      "title": "mradermacher · GitHub",
+      "url": "https://github.com/mradermacher",
+      "snippet": "Contribution activity December 2026 mradermacher has no activity yet for this period."
+    },
+    {
+      "title": "mradermacher/model_requests · Hugging Face",
+      "url": "https://huggingface.co/mradermacher/model_requests",
+      "snippet": "Machine learning model. Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "Mradermacher - Find Top AI Models on Hugging Face",
+      "url": "https://www.aimodels.fyi/creators/huggingFace/mradermacher",
+      "snippet": "1 day ago · Overview A static GGUF quantization of the Qwen3.8-9B-Distill-uncensored-heretic model, maintained by mradermacher. …"
+    }
+  ]
+}

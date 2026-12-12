@@ -2,102 +2,103 @@
 
 ## Resumen
 
-BEN3-QAIRT es un port del modelo de segmentación de imagen BEN3 (de Prama LLC) al hardware NPU del Qualcomm Snapdragon 8 Elite Gen 5 (SM8850), empaquetado junto con un runner de Android para ejecutar eliminación de fondo (background removal) directamente en el dispositivo. El trabajo de portabilidad y optimización lo ha realizado nnopt, una plataforma de agentes de IA que adaptan modelos a hardware específico; los pesos originales pertenecen a PramaLLC/BEN3. El repositorio incluye los binarios de contexto QNN en FP16 compilados para la NPU Hexagon HTP v81 y el código fuente del runner Android.
+BEN3-QAIRT es un port optimizado del modelo de segmentación de imágenes BEN3 (PramaLLC/BEN3) para la NPU Hexagon del Qualcomm Snapdragon 8 Elite Gen 5 (SM8850), el chip que equipa el Samsung Galaxy S26+. Lo desarrolla nnopt-dev mediante su plataforma de agentes de IA que adaptan y optimizan modelos para hardware concreto. El resultado es un conjunto de cinco binarios de contexto QNN (encoder en FP16 y cabeza en INT8) más un runner de Android en C++ que ejecuta la eliminación de fondos íntegramente en la NPU del teléfono.
 
-El modelo resuelve el problema de ejecutar un segmentador de imagen de alta calidad en un teléfono móvil sin depender de la nube: recibe una imagen y devuelve una máscara alfa y un recorte RGBA con el fondo eliminado. La red completa se ejecuta en la NPU (5 grafos QNN), mientras que la CPU se encarga del redimensionado Lanczos, la normalización, la selección de máscara, el redimensionado bilineal y la composición final.
+El modelo resuelve una tarea concreta: dada una imagen, genera una máscara alfa y un recorte RGBA con el fondo eliminado. La relevancia está en el rendimiento en dispositivo: 287 ms por imagen de 1200x1200, 285 ms de carga y 390 MB de memoria pico, con una precisión verificada frente al código de referencia del modelo original (coseno mínimo de 0,9987 e IoU de 0,966 en la foto de demostración). El repositorio ocupa 0,6 GB e incluye los pesos compilados (295 MB).
 
-Es relevante porque demuestra la viabilidad de portar modelos de segmentación basados en DINOv3 (el encoder del modelo incluye Meta DINOv3) a NPUs móviles con precisión FP16, con latencias de 422 ms por imagen y un pico de memoria de 420 MB en un dispositivo comercial como el Galaxy S26+. El repositorio ocupa 0,3 GB e incluye los pesos compilados (315 MB) junto con el runtime de nnopt.
+No se trata de un modelo de lenguaje ni de un transformer generativo: es un pipeline de segmentación basado en el encoder DINOv3 de Meta (bajo licencia DINOv3, incluida en el repositorio) combinado con la cabeza de segmentación de BEN3. La licencia del port es MIT, igual que la del modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder DINOv3 (Meta) + cabecera de segmentación, compilado a 5 grafos QNN (enc0-enc3 + head) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | Encoder DINOv3 (ViT) + cabeza de segmentación de BEN3, compilado a 5 grafos QNN HTP |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo de visión, entrada de imagen) |
-| Tipos de cuantización | FP16 en HTP (precisión verificada); pesos en binarios de contexto QNN FP16 |
+| Tipos de cuantizacion | FP16 (encoder) + INT8 A8W8 (cabeza) en la NPU HTP |
 | Idiomas soportados | no aplica (procesamiento de imagen) |
-| Licencia | MIT (pesos y runner); runtime QAIRT de Qualcomm bajo licencia de Qualcomm; encoder DINOv3 bajo DINOV3_LICENSE |
-| Formato de pesos | Binarios de contexto QNN (.bin) para HTP v81; no se distribuyen safetensors ni GGUF |
+| Licencia | MIT (runtime QAIRT de Qualcomm bajo licencia propia) |
+| Formato de pesos | binarios de contexto QNN (`.bin`) para Hexagon v81, SM8850 |
+| Entrada / salida | imagen -> máscara alfa + recorte RGBA |
+| Resolución de referencia | 768x1024 y 1200x1200 en las pruebas |
+| Tamaño del repositorio | 0,6 GB (pesos: 295 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base PramaLLC/BEN3 combina un encoder DINOv3 de Meta con una cabecera de segmentación para producir máscaras alfa de alta calidad. En este repositorio, nnopt ha compilado el modelo original (ben3.pth) a cinco grafos de contexto QNN mediante qairt-converter y qnn-context-binary-generator, dirigidos a la NPU Hexagon HTP v81 del Snapdragon 8 Elite Gen 5 (SM8850). Los cinco grafos son enc0, enc1, enc2, enc3 y head, cada uno con su fichero .sha256 de verificación.
+El modelo base BEN3 combina el encoder de visión DINOv3 de Meta con una cabeza de segmentación propia de Prama LLC, orientada a la eliminación de fondos. El port de nnopt no reentrena nada: toma el checkpoint `ben3.pth` original y lo convierte a binarios de contexto QNN mediante `qairt-converter` y `qnn-context-binary-generator` (QAIRT 2.50.0.260828), dividiendo la red en cinco grafos HTP: cuatro para el encoder (`enc0`-`enc3`) y uno para la cabeza (`head`).
 
-La inferencia se reparte entre NPU y CPU: la NPU ejecuta el 100% de la red neuronal (los 5 grafos), mientras que la CPU realiza el preprocesado (redimensionado Lanczos, normalización) y el postprocesado (selección de máscara, redimensionado bilineal, composición RGBA). No se dispone de información sobre el dataset de entrenamiento, el número de tokens ni si hubo RLHF/DPO, ya que la model card no detalla el proceso de entrenamiento del modelo base.
+La optimización clave respecto al primer port es la cuantización mixta: el encoder se mantiene en FP16 y la cabeza pasa a INT8 (A8W8), lo que reduce el tiempo por imagen de 412 ms a 287 ms y el tiempo de carga de 529 ms a 285 ms, con una pérdida de precisión aceptada dentro del umbral "small-drop-OK" del kit de verificación de nnopt. El preprocesado (redimensionado Lanczos, normalización) y el postprocesado (selección de máscara, redimensionado bilineal y composición) se ejecutan en CPU; el resto de la red, al 100 % en la NPU. No se dispone de información sobre el dataset de entrenamiento original de BEN3 en la documentación proporcionada.
 
 ## Capacidades
 
-- Segmentación de imagen para eliminación de fondo: genera una máscara alfa y un recorte RGBA a partir de una imagen de entrada.
-- Ejecución íntegra en NPU móvil (Hexagon HTP v81) con precisión FP16.
-- Preprocesado y postprocesado en CPU (Lanczos, normalización, bilineal, composición).
-- Inferencia on-device sin conexión a la nube.
-- Verificación de reproducibilidad mediante kit de comprobación contra el código de referencia del modelo.
-- No soporta texto, tool calling, agentes ni capacidades multilingües (es un modelo exclusivamente de visión).
+- Segmentación de imágenes para eliminación de fondos: genera máscara alfa y recorte RGBA.
+- Ejecución íntegra en NPU Hexagon v81 del Snapdragon 8 Elite Gen 5 (5 grafos QNN, NPU al 100 %).
+- Precisión verificada frente al código de referencia del modelo original: coseno mínimo 0,9987 y error relativo máximo del 5,2 %.
+- Procesamiento por lotes dentro de un mismo proceso (varias fotos de 768x1024 por ejecución).
+- Runner de Android en C++ con scripts de compilación (`build.sh`), despliegue (`deploy.sh`) y ejecución (`run.sh`).
+- No soporta tool calling, agentes, texto, audio ni razonamiento multi-paso: es exclusivamente un modelo de visión para segmentación.
 
 ## Casos de uso
 
-- Eliminación de fondo en apps de fotografía móvil: el modelo procesa la imagen en la NPU del teléfono en 422 ms, permitiendo recortes de sujeto sin subir la foto a un servidor.
-- Edición de imágenes en tiempo real en Android: con 420 MB de pico de memoria y 501 ms de carga, encaja en flujos de edición que requieren respuesta inmediata en el dispositivo.
-- Generación de stickers y avatares: el recorte RGBA con máscara alfa se puede componer directamente sobre fondos personalizados en la app.
-- Procesamiento por lotes en el dispositivo: la inferencia local evita costes de API y preserva la privacidad de las imágenes del usuario.
-- Integración en pipelines de cámaras o galerías: el runner de Android y el script run.sh permiten automatizar el procesado mediante adb para pruebas o flujos de producción.
-- Prototipado de modelos de segmentación en hardware móvil: sirve como referencia para portar otros modelos DINOv3 a NPUs Qualcomm mediante QAIRT.
-- Aplicaciones de realidad aumentada: la máscara alfa permite separar al sujeto del fondo para composición en tiempo real sobre vídeo o cámara.
+- Eliminación de fondos en apps de fotografía móvil: el modelo procesa una imagen de 1200x1200 en 287 ms en la NPU del Galaxy S26+, lo que permite edición interactiva sin enviar la foto a la nube.
+- Recorte automático para catálogos de producto: el pipeline devuelve máscara alfa y RGBA listos para composición sobre fondos blancos o transparentes, apto para lotes por proceso.
+- Videollamadas y captura de vídeo con fondo virtual: al ejecutarse en NPU con 390 MB de memoria pico, deja CPU y GPU libres para el resto de la aplicación.
+- Preprocesado en apps de diseño y collage: separar el sujeto del fondo antes de aplicar plantillas o filtros, con latencia inferior a 300 ms por imagen.
+- Privacidad en aplicaciones de mensajería: el procesado es local, sin salida de datos a servidores externos.
+- Integración en pipelines de generación aumentada: usar el recorte RGBA como entrada para modelos de imagen o vídeo que necesiten el sujeto aislado.
+- Prototipado de modelos de segmentación en hardware Qualcomm: el repositorio sirve como referencia reproducible (REPRO.md) para portar otros modelos a QAIRT.
 
 ## Benchmarks y rendimiento
 
-Los datos de verificación publicados en la model card son los siguientes (medidos en un Samsung Galaxy S26+ real):
+| Metrica | Port inicial (FP16) | Port optimizado (FP16 + INT8) |
+|---|---|---|
+| Tiempo por imagen (1200x1200) | 412 ms | 287 ms |
+| Tiempo de carga | 529 ms | 285 ms |
+| Comando completo (inicio a fin) | 1.183 ms | 794 ms |
+| Tiempo por imagen en benchmark interno (768x1024) | no disponible | 264 ms |
+| Memoria pico | no disponible | 390 MB |
+| Grafos en NPU | 5 | 5 (NPU al 100 %) |
+| Coseno mínimo vs. referencia | no disponible | 0,9987 |
+| Error relativo máximo vs. referencia | no disponible | 5,2 % |
+| IoU de máscara vs. modelo original | no disponible | 0,966 |
 
-| Métrica | Resultado |
-|---|---|
-| Casos comparados | 10 de 10 superados |
-| Peor similitud coseno | 0,9994 (umbral ≥ 0,99) |
-| Peor error relativo | 3,6% (umbral ≤ 10%) |
-| Tiempo por imagen | 422 ms |
-| Tiempo de carga | 501 ms |
-| Memoria pico | 420 MB |
-| Grafos ejecutados en NPU | 5 (NPU 100%) |
-| Precisión | FP16 en HTP |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, al tratarse de un modelo de segmentación de imagen.
+Medido en un Samsung Galaxy S26+ (Android 16, SM8850), alternando ambas compilaciones, mediana de 5 ejecuciones. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, etc.) en la información disponible, ya que no aplican a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- Dispositivo: teléfono con Snapdragon SM8850 (Galaxy S26+, Hexagon v81); deploy.sh comprueba el SoC y rechaza otros.
-- Sistema: Android 16; adb para despliegue.
+- Dispositivo objetivo: teléfono con Snapdragon SM8850 (Samsung Galaxy S26+, Hexagon v81); `deploy.sh` comprueba el SoC.
+- Memoria pico en dispositivo: 390 MB.
+- Runtime: Qualcomm QAIRT 2.50.0.260828 con backend QNN HTP; `fetch.sh` descarga el SDK (2,6 GB).
 - Host de compilación: Linux x86-64 o macOS arm64 con bash, curl, git, python3 y unzip; el NDK r27d se descarga automáticamente.
-- Runtime: Qualcomm QAIRT 2.50.0.260828 (SDK de 2,6 GB, descargado por fetch.sh desde el centro de software de Qualcomm).
-- Memoria en dispositivo: pico de 420 MB durante la inferencia.
-- Regeneración de binarios de contexto: requiere Linux x86-64, unos 16 GB de RAM y el ben3.pth original (REBUILD_MODEL=1).
-- No cabe en GPU de consumo tipo RTX 4090 ni A100: está compilado exclusivamente para la NPU Hexagon v81 del SM8850.
-- Opciones de despliegue: runner propio de nnopt vía adb; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este formato QNN).
+- Regenerar los binarios de contexto: requiere Linux x86-64, unos 16 GB de RAM y el `ben3.pth` original.
+- Despliegue: adb sobre Android; no se contemplan vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- No cabe en GPU de consumo convencional: depende de la NPU Hexagon del chip Qualcomm concreto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto/entrada | Licencia | Disponibilidad |
+| Modelo | Tipo | Ejecución | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| BEN3-QAIRT (este) | Segmentación de imagen, port QNN para NPU SM8850 | Imagen | MIT (runtime Qualcomm aparte) | Hugging Face, requiere dispositivo SM8850 |
-| PramaLLC/BEN3 | Segmentación de imagen, modelo original | Imagen | MIT | Hugging Face |
-| Meta DINOv3 | Encoder visual (base del encoder) | Imagen | DINOV3_LICENSE | Hugging Face / Meta |
+| BEN3-QAIRT (este) | Segmentación / eliminación de fondos | NPU Hexagon v81, SM8850 | MIT | Hugging Face, requiere Galaxy S26+ |
+| PramaLLC/BEN3 | Segmentación / eliminación de fondos | GPU/CPU genérica (PyTorch) | MIT | Hugging Face |
+| DINOv3 (Meta) | Encoder de visión de propósito general | GPU/CPU | Licencia DINOv3 | Hugging Face / Meta |
 
-No se dispone de datos de rendimiento comparables de otros ports de segmentación a NPU móvil en la información proporcionada.
+No se dispone de datos de rendimiento de los modelos comparables en la información proporcionada, por lo que no se incluye comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Solo funciona en dispositivos con Snapdragon SM8850 (Galaxy S26+, Hexagon v81); no es portable a otras NPUs sin recompilar.
-- Requiere el runtime QAIRT de Qualcomm, que no se incluye en el repositorio y se descarga bajo licencia de Qualcomm.
-- El encoder DINOv3 incluido está sujeto a DINOV3_LICENSE, adicional a la licencia MIT del conjunto.
-- El modelo base y los pesos pertenecen a Prama LLC; el port es trabajo de nnopt, por lo que la responsabilidad sobre el modelo original recae en su autor.
-- No procesa texto ni otros idiomas; es exclusivamente de visión.
-- Riesgo de alucinación no aplica en el sentido textual, pero la segmentación puede fallar en imágenes con fondos complejos, sujetos múltiples o bordes poco definidos; no se documentan sesgos específicos.
-- La verificación se realizó con 10 casos y umbrales de tolerancia (coseno ≥ 0,99, error relativo ≤ 10%), no con una validación exhaustiva de calidad perceptual.
-- El tiempo de 422 ms por imagen está medido en un dispositivo concreto; puede variar según carga térmica y versión de firmware.
+- Solo funciona en teléfonos con Snapdragon SM8850 (Hexagon v81); los binarios de contexto no son portables a otros SoC.
+- El recorte no es idéntico al del modelo original: IoU de 0,966 con diferencias en bordes finos.
+- La cuantización INT8 de la cabeza introduce un error relativo de hasta el 5,2 % frente a la referencia.
+- El preprocesado y postprocesado en CPU pueden dominar la latencia en imágenes muy grandes.
+- Riesgo de sesgos y alucinaciones del modelo base BEN3 no documentado en la información disponible; la calidad de la máscara depende de la foto de entrada.
+- El runtime QAIRT de Qualcomm no se incluye en el repositorio y está sujeto a la licencia de Qualcomm, distinta de la MIT del port.
+- El uso comercial del encoder DINOv3 está sujeto a los términos de la licencia DINOv3 incluida en el repositorio.
+- No apto para tareas de texto, razonamiento, código ni agentes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nnopt-dev/BEN3-QAIRT
-- Carpeta del port: https://huggingface.co/nnopt-dev/BEN3-QAIRT/tree/main/sm8850-npu-fp16
+- Repositorio Hugging Face: https://huggingface.co/nnopt-dev/BEN3-QAIRT
+- Carpeta del port optimizado: https://huggingface.co/nnopt-dev/BEN3-QAIRT/tree/main/sm8850-npu-fp16
 - Modelo base: https://huggingface.co/PramaLLC/BEN3
-- nnopt: https://nnopt.dev
+- Plataforma nnopt: https://nnopt.dev

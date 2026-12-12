@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "n4ze3m/tiny-eco",
+  "slug": "n4ze3m-tiny-eco",
+  "author": "n4ze3m",
+  "url": "https://huggingface.co/n4ze3m/tiny-eco",
+  "created_at": "2026-12-12T17:18:26.000Z",
+  "updated_at": "2026-12-12T17:45:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "automatic-speech-recognition",
+    "ctc",
+    "live-captions",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 126329199,
+  "storage_human": "126 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

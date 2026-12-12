@@ -42,16 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "OpenVINO (OpenVINO Toolkit) – Models - Hugging Face",
-      "url": "https://huggingface.co/OpenVINO/models",
-      "snippet": "AI & ML interests. Deep Learning Inference, Deep Learning Model Optimization. Recent Activity. amokrov published a model 1 day ago. OpenVINO/Qwen3-30B-A3B-nf4-ov"
-    },
-    {
-      "title": "OpenVINO 2026.4 — OpenVINO™ documentation — Version (2026)",
-      "url": "https://docs.openvino.ai/",
-      "snippet": "OpenVINO is an open-source toolkit for deploying high-performance AI solutions across cloud, AI PCs, edge devices, and Physical AI alike. Develop your applications with both generative and conventional AI models, coming from the most popular model frameworks."
-    }
-  ]
+  "sources": []
 }

@@ -2,89 +2,96 @@
 
 ## Resumen
 
-Qwen-Sharp-Chat-Templates no es un modelo de lenguaje, sino una plantilla de chat (chat template) en formato Jinja que modifica el comportamiento de modelos Qwen3.5 y Qwen3.6. Desarrollada por el usuario peculiar-ragdoll, se basa en la plantilla `v21.3` de froggeric/Qwen-Fixed-Chat-Templates y le añade once líneas de system prompt orientadas a la concisión (terseness). El resultado es una plantilla que reduce drásticamente la verbosidad de las respuestas sin sacrificar precisión, y que se ha utilizado en los modelos Dagger-Qwen3.6-27B y Nail-Qwen3.6-35B-A3B.
+Qwen Sharp Chat Templates es una colección de plantillas de chat Jinja para modelos de la familia Qwen, publicada por el usuario peculiar-ragdoll sobre el trabajo previo de froggeric (Qwen-Fixed-Chat-Templates v22.5). No es un modelo de lenguaje con pesos propios, sino un artefacto de configuración conversacional que se aplica a modelos Qwen3.5, Qwen3.6, Qwen3.8 y, en una plantilla separada, a Qwen4. Su objetivo es corregir errores de las plantillas oficiales y optimizar el comportamiento del modelo en tareas de trabajo con conocimiento y programación, reduciendo tokens de razonamiento y mejorando la precisión por token.
 
-La relevancia de esta pieza radica en que el ahorro de tokens de salida se traduce directamente en menor latencia y menor coste de inferencia, algo crítico en despliegues de producción con modelos grandes. La plantilla es agnóstica al modelo: no menciona ningún nombre concreto, por lo que puede aplicarse a cualquier build de Qwen3.5 o Qwen3.6 sin pretender ser algo que no es. Se distribuye bajo licencia Apache-2.0 y está pensada para integrarse en runtimes como MLX, llama.cpp, LM Studio o vLLM.
+La propuesta central es que el modelo sea más inteligente por token y comunique más información por token, eliminando relleno sin sacrificar corrección ni sustancia. Según la model card, en Qwen3.8-27b (esfuerzo medio) la plantilla Sharp mejora la precisión y reduce los tokens de pensamiento antes de responder, con efectos comparables en otros modelos compatibles. En Qwen4-35B-A3B reporta 13,3 frente a 12,0 problemas resueltos en SWE-bench-Live y una velocidad de resolución 1,3 veces mayor.
 
-## Especificaciones tecnicas
+El repositorio tiene 0 descargas, 517 likes y un tamaño de 0,0 GB, coherente con un artefacto de plantillas y no con pesos. Está etiquetado como mlx y jinja, con licencia Apache 2.0, y se distribuye como ficheros Jinja para su uso en llama.cpp, LM Studio, vLLM y entornos MLX.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No aplica (plantilla de chat Jinja, no un modelo) |
-| Parametros totales | No aplica |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica (depende del modelo base) |
-| Tipos de cuantizacion | No aplica |
+| Arquitectura | No aplica: plantilla de chat Jinja, no es un modelo de pesos |
+| Parámetros totales | No disponible (no es un modelo) |
+| Parámetros activos | No disponible (no es un modelo) |
+| Longitud de contexto | No disponible (depende del modelo Qwen sobre el que se aplique) |
+| Tipos de cuantización | No aplica a la plantilla; los modelos Qwen subyacentes admiten cuantizaciones como UD-Q4_K_M (mencionada en la model card para Qwen4) |
 | Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Jinja (`chat_template.jinja`), version minificada en `chat_template_oneline.txt` |
+| Licencia | Apache 2.0 |
+| Formato de pesos | No aplica; se distribuyen ficheros `chat_template.jinja` (Jinja) |
 
 ## Arquitectura y entrenamiento
 
-Este artefacto no es un modelo entrenado, sino una plantilla de chat que se inyecta en el runtime de inferencia. La plantilla base es `froggeric/Qwen-Fixed-Chat-Templates` v21.3, que a su vez es una corrección de las plantillas oficiales de Qwen. Sobre esa base, peculiar-ragdoll añade un bloque de system prompt de terseness que se inserta mediante lógica condicional en Jinja: si el usuario ya ha pasado un system prompt propio, el bloque de concisión se añade después de él; si no, se usa solo el bloque de terseness. El código insertado son exactamente once líneas, y el resto es byte-idéntico a la versión upstream.
+No se trata de un modelo entrenado, sino de una plantilla de chat Jinja que define el formato de las conversaciones (roles, bloques de sistema, instrucciones de herramientas, etiquetas think y control de esfuerzo de razonamiento). La plantilla de Qwen3.x deriva de froggeric Qwen-Fixed-Chat-Templates v22.5, con un system prompt forzado añadido y revisiones propias del autor. La versión v22.5.0 se rebasa sobre la v22.5 de froggeric y resuelve dos conflictos a favor de upstream: la línea de versión y las instrucciones de herramientas con conciencia de pensamiento, que upstream ya corrigió. La salida renderizada es byte-idéntica entre el parche local y el de upstream en las cuatro combinaciones xml/json y thinking on/off.
 
-La innovación técnica destacable es que la plantilla no reemplaza el system prompt del usuario, sino que lo preserva y le añade las instrucciones de concisión. Además, la plantilla base de froggeric tiene una opción `preserve_thinking` que por defecto es `true`, lo que mantiene el razonamiento de turnos anteriores en el contexto. Esto tiene implicaciones importantes en bucles multi-turno, como se detalla en la sección de limitaciones.
+La plantilla de Qwen4 es independiente, construida sobre la plantilla oficial de Qwen4 en lugar de la de froggeric, e incorpora el mismo bloque de concisión. Entre las correcciones destacadas: acepta `reasoning_effort: "medium"` (lo mapea a `high`, el nivel por defecto de Qwen4, que no tiene nivel medio), acepta argumentos de llamada a herramientas enviados como cadenas JSON, y hace que `enable_thinking=false` prevalezca siempre. También escapa cadenas de tokens de control en los datos de mensaje para llama.cpp y LM Studio. La versión v22.5 incorpora aceptación de elementos `video_url` junto a `video` y restringe la truncación de respuestas de herramienta a payloads que realmente parecen JSON.
 
 ## Capacidades
 
-- Reduccion de verbosidad: instruye al modelo a responder directamente, sin preámbulos, sin repetir la pregunta y sin transiciones de relleno.
-- Preservacion de la correccion: la plantilla indica explicitamente que no se debe omitir pasos esenciales, advertencias o incertidumbres por brevedad.
-- Compatibilidad con system prompts del usuario: el bloque de terseness se anade despues del system prompt existente, sin reemplazarlo.
-- Soporte de tool calling y thinking: al basarse en la plantilla de froggeric, hereda el soporte para tool calling y el modo de razonamiento de Qwen3.5/Qwen3.6.
-- Ahorro de tokens de salida: medido en un 59% menos de tokens de respuesta en Claw-Eval y un 22% menos en MMLU-Pro, manteniendo o mejorando la precision.
-- Portabilidad: se puede aplicar a cualquier modelo Qwen3.5 o Qwen3.6 sin necesidad de reentrenar ni requantizar.
+- Generación de texto y razonamiento conversacional multi-turno sobre modelos Qwen3.5, 3.6, 3.8 y Qwen4.
+- Soporte de tool calling y function calling, con formatos xml y json y control de instrucciones de herramientas según el estado de pensamiento.
+- Compatibilidad con modo thinking y control de esfuerzo de razonamiento (`reasoning_effort`), incluyendo mapeo de `medium` a `high` en Qwen4.
+- Bloque de concisión (terse) activable o desactivable por petición, orientado a reducir tokens de relleno.
+- Escapado de cadenas de tokens de control para runtimes que renderizan cadena plana (llama.cpp, LM Studio).
+- Aceptación de elementos de contenido `video_url` además de `video` en clientes estilo OpenAI.
+- Truncación configurable de respuestas de herramienta mediante `max_tool_response_chars`.
+- Compatibilidad declarada con MLX, llama.cpp, LM Studio y vLLM.
 
 ## Casos de uso
 
-- Inferencia economica en produccion: al reducir los tokens de salida en mas de la mitad, se reduce el coste por peticion y la latencia de generacion, lo que la hace adecuada para APIs de chat con alto volumen de peticiones.
-- Agentes de codigo y auditoria: la plantilla protege los fragmentos de codigo y las advertencias necesarias, por lo que es util en tareas donde la precision tecnica es critica y la verbosidad es un problema.
-- Evaluacion de modelos: al comparar el rendimiento de diferentes modelos Qwen3.5/Qwen3.6, usar esta plantilla estandariza la verbosidad y permite medir la calidad intrinseca sin ruido de relleno.
-- Despliegue en LM Studio u oMLX: se puede integrar como archivo `chat_template.jinja` en el directorio del modelo, y el runtime la aplicara automaticamente en versiones recientes de transformers.
-- Conversion de GGUF sin requantizacion: mediante `gguf-new-metadata` se puede reescribir la plantilla embebida en un archivo GGUF sin tocar los pesos, util para distribuir modelos ya cuantizados con la plantilla aplicada.
-- Multi-turno con control de contexto: en bucles agente, se puede pasar `preserve_thinking=false` en `chat_template_kwargs` para evitar el crecimiento excesivo del contexto, manteniendo la concision en cada turno.
+- Agentes de resolución de incidencias en repositorios: la plantilla reduce el tiempo mediano hasta la corrección en SWE-bench-Live (20,0 frente a 54,6 minutos en Qwen3.8-27b, y 21,7 frente a 28,4 en Qwen4-35B-A3B), por lo que es adecuada para pipelines de agentes que iteran sobre código real.
+- Asistentes de programación en producción: al corregir el manejo de argumentos de herramienta como cadenas JSON y el protocolo de tool calling, evita fallos de integración en clientes OpenAI-style y en runtimes como vLLM.
+- Despliegue en LM Studio y llama.cpp: el escapado de tokens de control y la retirada del bloque de herramientas cuando el runtime aporta su propio protocolo evitan protocolos contradictorios y comportamientos aleatorios del modelo.
+- Conversaciones multi-turno de trabajo con conocimiento: el bloque terse reduce tokens de respuesta y de pensamiento, lo que abarata y acelera interacciones largas sin perder sustancia.
+- Evaluación comparativa de plantillas: permite alternar `terse: true/false` y distintos formatos xml/json para medir el impacto en precisión y coste por respuesta.
+- Integración con Qwen4 en flujos agénticos: corrige los errores de la plantilla oficial con `reasoning_effort: "medium"`, cadenas JSON y `enable_thinking` combinado con esfuerzo, habituales en clientes que envían valores por defecto.
+- Ajuste de coste en inferencia: al reducir tokens de pensamiento antes de responder, disminuye el coste por consulta en despliegues con facturación por token.
 
 ## Benchmarks y rendimiento
 
-Los datos de la model card miden el efecto de la plantilla sobre los mismos pesos de ThinkingCap-Qwen3.6-27B, con MLX 6-bit, temperatura 1.0 y 3 semillas. La comparacion es entre la plantilla stock y la Sharp:
+| Evaluación | Modelo | Plantilla stock | Plantilla Sharp | Notas |
+|---|---|---|---|---|
+| SWE-bench-Live (problemas resueltos) | Qwen3.8-27b | 16 de 25 | 15 de 25 | Esfuerzo medio en ambos brazos |
+| SWE-bench-Live (tiempo mediano hasta la corrección) | Qwen3.8-27b | 54,6 min | 20,0 min | 2,7 veces más rápido con Sharp |
+| SWE-bench-Live (problemas resueltos) | Qwen4-35B-A3B | 12,0 | 13,3 | Mismos pesos UD-Q4_K_M |
+| SWE-bench-Live (tiempo por corrección) | Qwen4-35B-A3B | 28,4 min | 21,7 min | 1,3 veces más rápido con Sharp |
+| MMLU-Pro | Qwen4-35B-A3B | 86,3 % | 81,7 % | 3 ejecuciones por brazo; Wilcoxon pareado p = 0,045; cada respuesta correcta tarda 1,2 veces menos |
+| Claw-Eval | ThinkingCap-Qwen3.6-27B | No disponible | +7,4 en puntuación de respuesta, +3,8 global, -59 % tokens de respuesta | Datos de la model card |
 
-| Metrica | Plantilla stock | Plantilla Sharp | Cambio |
-|---|---|---|---|
-| Claw-Eval, componente de respuesta | 59.3 | 66.7 | +7.4% |
-| Claw-Eval, puntuacion global | 55.0 | 58.8 | +3.8% |
-| Claw-Eval, tokens de respuesta | 5393 | 2217 | -59% |
-| MMLU-Pro, tokens por respuesta correcta | 1601 | 1248 | -22% |
-
-Los cambios de precision son diferencias absolutas en la puntuacion; los cambios de tokens son relativos. El autor advierte que estos datos provienen de un unico modelo de 27B en dos benchmarks de un solo turno, y que no son una promesa de resultados en otros modelos.
+No se han publicado en la información disponible resultados adicionales de MMLU, HumanEval o GSM8K para la plantilla Qwen3.x.
 
 ## Requisitos de hardware
 
-No aplica: al ser una plantilla de chat, no tiene requisitos de hardware propios. Los requisitos dependen del modelo base sobre el que se aplique. La plantilla puede usarse en cualquier runtime que soporte plantillas Jinja, incluyendo MLX, llama.cpp, LM Studio, oMLX y vLLM. El unico coste adicional es el procesamiento del template en el prefill, que es despreciable frente a la inferencia del modelo.
+- No aplica a la plantilla en sí: es un fichero Jinja de tamaño despreciable (repositorio de 0,0 GB) que no consume VRAM.
+- Los requisitos de hardware dependen del modelo Qwen subyacente sobre el que se aplique la plantilla.
+- Para Qwen4-35B-A3B con pesos UD-Q4_K_M, la model card cita esos pesos, pero no detalla VRAM ni GPU concretas.
+- Opciones de despliegue declaradas: MLX, llama.cpp, LM Studio y vLLM.
+- Latencia y throughput: solo se reportan tiempos de resolución en SWE-bench-Live (20,0 y 21,7 minutos medianos por corrección en los modelos citados), no métricas de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-No hay modelos comparables en el sentido tradicional, porque esto no es un LLM. La comparacion relevante es con la plantilla stock de Qwen y con la plantilla base de froggeric:
+| Artefacto | Tipo | Modelos objetivo | Licencia | Correcciones destacadas | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen Sharp Chat Templates | Plantilla Jinja | Qwen3.5, 3.6, 3.8 y Qwen4 | Apache 2.0 | Terse, tool calling, `reasoning_effort`, escapado de tokens de control | Hugging Face |
+| froggeric Qwen-Fixed-Chat-Templates v22.5 | Plantilla Jinja | Qwen3.x | No disponible en la información | Base de correcciones de tool calling y thinking | Hugging Face |
+| Plantilla oficial de Qwen4 | Plantilla Jinja | Qwen4 | No disponible en la información | No acepta `medium`, ni argumentos JSON en herramientas, ni `enable_thinking` con esfuerzo | Incluida con el modelo |
 
-| Aspecto | Plantilla stock de Qwen | froggeric/Qwen-Fixed-Chat-Templates v21.3 | Qwen-Sharp-Chat-Templates |
-|---|---|---|---|
-| Base | Plantilla oficial de Qwen | Correccion de la plantilla oficial | v21.3 + bloque de terseness |
-| System prompt del usuario | Se reemplaza o se ignora | Se preserva | Se preserva y se anade terseness |
-| Verbosidad | Alta | Media | Baja |
-| Tokens de respuesta | Referencia | Menor que stock | ~59% menos que stock |
-| Precision | Referencia | Similar a stock | Mejora en Claw-Eval y MMLU-Pro |
-| Licencia | Apache-2.0 | Apache-2.0 | Apache-2.0 |
+No se dispone de datos para comparar con otras plantillas alternativas de la comunidad.
 
 ## Limitaciones y advertencias
 
-- Coste en multi-turno: con `preserve_thinking=true` (valor por defecto), el razonamiento de turnos anteriores se mantiene en el contexto, lo que hace crecer el prefill en cada paso. Un usuario midio una regresion del 19% en tiempo de pared en una carga de trabajo multi-turno de codigo y auditoria, aunque la calidad de salida se mantuvo.
-- Dependencia del runtime: en runtimes antiguos que solo leen la clave `chat_template` embebida en `tokenizer_config.json`, el archivo `chat_template.jinja` se ignora silenciosamente. Hay que parchear ambas ubicaciones si no se esta seguro del runtime.
-- Efecto limitado en salidas estructuradas: la plantilla reduce principalmente el relleno en prosa; en tareas donde el entregable es mayoritariamente codigo o un artefacto estructurado, el ahorro de tokens es menor.
-- Evidencia limitada: los benchmarks provienen de un unico modelo de 27B y dos benchmarks de un solo turno. No hay datos sobre otros tamanos de modelo ni sobre tareas multi-turno.
-- No es un modelo: no se puede usar directamente para generar texto; requiere un modelo base Qwen3.5 o Qwen3.6 al que aplicar la plantilla.
+- En Qwen4, el bloque terse reduce la precisión en MMLU-Pro de 86,3 % a 81,7 % (p = 0,045); si prima la precisión sobre la velocidad agéntica, debe pasarse `terse: false`.
+- La plantilla no es un modelo: no añade capacidades nuevas, solo modifica el formato y las instrucciones del prompt.
+- El rendimiento depende del modelo Qwen concreto y del runtime; los resultados reportados se limitan a los modelos y configuraciones citados.
+- Los benchmarks proceden de la propia model card del autor, sin verificación independiente en la información disponible.
+- El repositorio registra 0 descargas, por lo que la adopción y validación por terceros es aún muy limitada.
+- No se detallan sesgos, idiomas soportados ni riesgos de alucinación específicos de la plantilla.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia de los modelos Qwen subyacentes y de la plantilla base de froggeric.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/peculiar-ragdoll/Qwen-Sharp-Chat-Templates
-- Arbol de archivos: https://huggingface.co/peculiar-ragdoll/Qwen-Sharp-Chat-Templates/tree/main
+- Repositorio Hugging Face: https://huggingface.co/peculiar-ragdoll/Qwen-Sharp-Chat-Templates
 - Modelo base: https://huggingface.co/froggeric/Qwen-Fixed-Chat-Templates
-- Mirror en GitHub del repo de froggeric: https://github.com/clach04/froggeric_Qwen-Fixed-Chat-Templates
-- Modelos que usan esta plantilla: https://huggingface.co/peculiar-ragdoll/Dagger-Qwen3.6-27B-MLX y https://huggingface.co/peculiar-ragdoll/Nail-Qwen3.6-35B-A3B-MLX
+- Plantilla Qwen4: https://huggingface.co/peculiar-ragdoll/Qwen-Sharp-Chat-Templates/tree/main/qwen4
+- README de Qwen4: https://huggingface.co/peculiar-ragdoll/Qwen-Sharp-Chat-Templates/blob/main/qwen4/README.md

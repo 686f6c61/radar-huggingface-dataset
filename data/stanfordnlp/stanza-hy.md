@@ -2,53 +2,49 @@
 
 ## Resumen
 
-Stanza-hy es el paquete de modelos de procesamiento del lenguaje natural para armenio (codigo ISO `hy`) desarrollado por el Stanford NLP Group dentro del proyecto Stanza. No se trata de un modelo generativo ni de un LLM conversacional, sino de una coleccion de modelos especializados que cubren el pipeline clasico de analisis linguistico: tokenizacion, segmentacion de frases, etiquetado morfosintactico (POS), lematizacion, analisis de dependencias y reconocimiento de entidades nombradas (NER).
+Stanza-hy es el paquete de modelos linguisticos de Stanza para el armenio (codigo ISO `hy`), desarrollado por el grupo Stanford NLP. Stanza es una coleccion de herramientas para el analisis linguistico de texto crudo que cubre desde la tokenizacion y el etiquetado morfosintactico hasta el analisis sintactico de dependencias y el reconocimiento de entidades nombradas. Este repositorio concreto agrupa los modelos entrenados especificamente para el armenio y se distribuye con la libreria `stanza` como interfaz de uso.
 
-El modelo se distribuye como un repositorio de 11,9 GB que empaqueta todos los componentes neuronales del pipeline para armenio, entrenados sobre treebanks y corpus anotados. La libreria Stanza actua como orquestador: el usuario carga el paquete con `stanza.Pipeline('hy')` y obtiene anotaciones linguisticas completas en una sola llamada. La tarea declarada en Hugging Face es `token-classification`, coherente con el componente de NER y POS.
+El modelo se publica bajo la pipeline `token-classification` en Hugging Face, aunque en la practica el paquete incluye varios componentes (tokenizador, lematizador, POS tagger, parser de dependencias y NER) que se ejecutan en cadena. La version etiquetada en el repositorio es la v1.16.0 y el contenido se regenera automaticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`.
 
-Su relevancia radica en que el armenio es un idioma de bajos recursos con poca cobertura en herramientas NLP de calidad. Stanza ofrece un pipeline unificado, reproducible y con licencia Apache 2.0 que permite integrar analisis morfosintactico y sintactico de armenio en aplicaciones de investigacion, traduccion asistida, indexacion linguistica o construccion de corpus anotados.
+Es relevante para quienes necesitan procesamiento linguistico del armenio en pipelines de NLP: al ser un modelo especializado en una lengua de recursos limitados, cubre una necesidad que los modelos multilingues genericos suelen resolver con menor precision. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Redes neuronales por componente (BiLSTM y variantes transformer segun el modulo del pipeline Stanza); no es un transformer generativo unico |
-| Parametros totales | no disponible (repositorio de 11,9 GB con multiples modelos) |
+| Arquitectura | Pipeline de modelos Stanza (tokenizador, lematizador, POS tagger, parser de dependencias y NER); arquitectura interna no detallada en la model card |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa a nivel de frase/oracion, sin ventana fija declarada) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | armenio (`hy`) |
+| Idiomas soportados | armenio (hy) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | pesos PyTorch gestionados por la libreria Stanza (no se distribuyen en safetensors ni GGUF) |
+| Formato de pesos | no disponible (paquete distribuido a traves de la libreria `stanza`; tamano del repo 11,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-Stanza es un toolkit modular: cada tarea del pipeline (tokenizacion, segmentacion de frases, POS, lematizacion, dependencias, NER) se resuelve con un modelo neuronal independiente. Historicamente Stanza uso BiLSTM con embeddings contextuales; versiones mas recientes incorporan variantes basadas en transformers. El paquete `stanza-hy` agrega los pesos entrenados especificamente para armenio.
+La model card no detalla la arquitectura interna de los componentes. Stanza se describe como una coleccion de herramientas para el analisis linguistico, desde texto crudo hasta analisis sintactico y reconocimiento de entidades, con modelos de ultima generacion para cada lengua. El paquete incluye los modulos necesarios para el procesamiento completo del armenio: segmentacion de frases y tokens, lematizacion, etiquetado de partes de la oracion, analisis de dependencias y reconocimiento de entidades nombradas.
 
-Los datos de entrenamiento concretos (numero de tokens, composicion del corpus, uso de treebanks como Universal Dependencies para armenio) no se detallan en la model card proporcionada. La model card indica que el repositorio se genera automaticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, por lo que no incluye informacion sobre hiperparametros ni procedimiento de entrenamiento. No se declara uso de RLHF ni DPO, algo esperable en modelos discriminativos de etiquetado.
+No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del corpus, ni si se aplicaron tecnicas de RLHF o DPO (poco habituales en tareas de etiquetado linguistico). El repositorio se regenera automaticamente con cada version de Stanza, lo que sugiere un proceso de publicacion estandarizado mas que un entrenamiento ad hoc para este modelo.
 
 ## Capacidades
 
 - Tokenizacion y segmentacion de frases en armenio.
-- Etiquetado morfosintactico (POS) y rasgos morfologicos.
-- Lematizacion de formas armenias.
-- Analisis de dependencias sintacticas (parseo).
+- Lematizacion de formas verbales y nominales.
+- Etiquetado de partes de la oracion (POS tagging) con inventario universal.
+- Analisis sintactico de dependencias (dependency parsing).
 - Reconocimiento de entidades nombradas (NER).
-- Procesamiento por lotes de documentos y corpus.
-- Integracion con la API de Stanza en Python.
-- No soporta generacion de texto, razonamiento, codigo ni vision.
-- No soporta tool calling ni comportamiento agentico.
-- Multilingue solo en el sentido de que Stanza ofrece paquetes por idioma; este paquete concreto es exclusivo de armenio.
+- Procesamiento de texto crudo de extremo a extremo mediante la pipeline de Stanza.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, audio ni tool calling: es un modelo de etiquetado, no un modelo generativo.
 
 ## Casos de uso
 
-- Anotacion linguistica de corpus armenios: usar `stanza.Pipeline('hy')` para generar capas de POS, lemas y dependencias sobre textos crudos, facilitando la creacion de treebanks y corpus anotados para investigacion.
-- Indexacion y busqueda linguistica: extraer lemas y entidades para normalizar indices de busqueda en armenio, mejorando el recall frente a busquedas por forma superficial.
-- Preprocesamiento para traduccion automatica: tokenizar y lematizar texto armenio antes de alimentar un sistema de traduccion o un modelo multilingue, reduciendo la variabilidad morfologica.
-- Extraccion de entidades en documentos: aplicar el componente NER para identificar personas, organizaciones y lugares en noticias o textos administrativos armenios.
-- Analisis de sentimiento o clasificacion de textos: emplear las anotaciones POS y de dependencias como caracteristicas en pipelines de clasificacion supervisada.
-- Investigacion en linguistica computacional del armenio: comparar el rendimiento del parser y del etiquetador con otros recursos para idiomas de bajos recursos.
-- Ensenanza y herramientas educativas: generar analisis gramaticales automaticos de oraciones armenias para materiales didacticos.
+- Analisis linguistico de corpus en armenio: extraer estructuras sintacticas y morfologicas de textos para investigacion en linguistica computacional, usando la pipeline completa de Stanza sobre documentos crudos.
+- Construccion de arboles de dependencias para estudios tipologicos: el parser permite obtener representaciones sintacticas comparables entre lenguas dentro del ecosistema Stanza.
+- Preprocesado para pipelines de NLP en armenio: tokenizacion y lematizacion como paso previo a tareas de recuperacion de informacion, indexacion o clasificacion de documentos.
+- Extraccion de entidades nombradas en textos armenios: identificacion de personas, organizaciones y lugares en noticias o documentos administrativos para tareas de enriquecimiento de metadatos.
+- Enriquecimiento de bases de datos documentales: anotacion morfosintactica de archivos para busquedas linguisticas avanzadas (por lema, por categoria gramatical).
+- Investigacion en lenguas de recursos limitados: el modelo sirve como referencia base para experimentos de transferencia y evaluacion en armenio, dado que Stanza publica modelos por lengua con interfaces homogeneas.
 
 ## Benchmarks y rendimiento
 
@@ -56,35 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 11,9 GB, pero la inferencia carga solo los componentes del pipeline solicitados; el consumo de VRAM depende de los modulos activados.
-- Inferencia en CPU viable para procesamiento por lotes; GPU recomendable para grandes volumenes.
-- GPU consumer (por ejemplo, RTX 3060 o superiores) suficiente para el pipeline completo, dado que los modelos por componente son de tamano moderado.
-- Despliegue mediante la libreria Stanza en Python; no es compatible de forma nativa con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo generativo.
-- Latencia y throughput no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible en la model card; el tamano del repositorio (11,9 GB) incluye todos los componentes del paquete y no equivale a la memoria necesaria en ejecucion.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; al tratarse de modelos de etiquetado de tamano moderado, es probable que quepan en GPU de consumo, pero no se confirma en la informacion proporcionada.
+- Opciones de despliegue: libreria `stanza` (Python); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tipo | Contexto | Licencia | Disponibilidad |
+| Modelo | Idioma | Tarea | Parametros | Contexto | Licencia |
 |---|---|---|---|---|---|
-| stanfordnlp/stanza-hy | Armenio | Pipeline linguistico (POS, NER, dependencias) | no aplica | Apache 2.0 | Hugging Face / Stanza |
-| spaCy (modelos para armenio) | Armenio | Pipeline linguistico | no aplica | MIT (libreria); modelos con licencias variables | spaCy |
-| UDPipe (modelos UD) | Multiples, incluido armenio | Pipeline linguistico | no aplica | varía segun modelo | LINDAT |
+| stanfordnlp/stanza-hy | armenio | Pipeline linguistico (tokenizacion, POS, dependencias, NER) | no disponible | no disponible | Apache 2.0 |
+| stanfordnlp/stanza-multilingual | multilingue | Pipeline linguistico | no disponible | no disponible | Apache 2.0 |
+| spaCy models para armenio | armenio | Pipeline linguistico | no disponible | no disponible | MIT (mayoria) |
 
-No se dispone de datos comparativos de rendimiento entre estas alternativas en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada. La comparativa se limita a aspectos de cobertura, licencia y ecosistema.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no puede usarse para chat, generacion de texto ni razonamiento.
-- El rendimiento depende de la calidad y dominio de los datos de entrenamiento; puede degradarse en texto armenio informal, dialectal o de dominios especializados.
-- Riesgo de errores en la tokenizacion y lematizacion de formas poco frecuentes o neologismos.
-- El NER puede fallar en entidades ambiguas o fuera de los tipos cubiertos.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las licencias de los treebanks subyacentes si se redistribuyen los pesos.
-- El repositorio es grande (11,9 GB); la descarga y el almacenamiento pueden ser costosos.
-- No hay informacion publica sobre sesgos especificos del modelo en la model card.
+- El modelo esta entrenado exclusivamente para armenio; no procesa otras lenguas.
+- Al ser un modelo de etiquetado y no generativo, no produce texto libre ni razonamiento; no debe evaluarse con benchmarks de generacion.
+- No se documentan sesgos especificos ni tasas de error; la calidad dependera del dominio y del registro del texto de entrada (formal, coloquial, redes sociales).
+- Riesgo de errores en textos ruidosos, con ortografia no estandar o con mezcla de lenguas.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las dependencias de la libreria `stanza` y los corpus de origen de los modelos.
+- No hay informacion sobre limites de longitud de entrada ni sobre el comportamiento con documentos muy largos; la segmentacion se gestiona por frases dentro de la pipeline.
+- El repositorio se regenera automaticamente con cada version; fijar la version (v1.16.0) es recomendable para reproducibilidad en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stanfordnlp/stanza-hy
-- Web de Stanza: https://stanfordnlp.github.io/stanza
+- Web oficial de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
-- Repositorio de generacion de modelos: https://github.com/stanfordnlp/huggingface-models
+- Repositorio de modelos de Hugging Face: https://github.com/stanfordnlp/huggingface-models

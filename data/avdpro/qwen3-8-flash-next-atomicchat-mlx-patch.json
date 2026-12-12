@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "Avdpro/Qwen3.8-Flash-Next-AtomicChat-MLX-Patch",
+  "slug": "avdpro-qwen3-8-flash-next-atomicchat-mlx-patch",
+  "author": "Avdpro",
+  "url": "https://huggingface.co/Avdpro/Qwen3.8-Flash-Next-AtomicChat-MLX-Patch",
+  "created_at": "2026-12-12T07:25:34.000Z",
+  "updated_at": "2026-12-12T07:27:01.000Z",
+  "license": "qwen-community-1.0",
+  "license_family": "non-commercial",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 2,
+  "trending_score": 0,
+  "parameters": 79470592,
+  "parameters_human": "79.5M",
+  "storage_bytes": 317905216,
+  "storage_human": "318 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

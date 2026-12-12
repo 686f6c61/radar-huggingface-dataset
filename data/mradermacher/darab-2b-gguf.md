@@ -2,79 +2,91 @@
 
 ## Resumen
 
-Darab-2B-GGUF es una colección de cuantizaciones estáticas en formato GGUF generadas por mradermacher a partir del modelo base Darab-2B, publicado por el usuario mzakersh en Hugging Face. El repositorio no incluye model card técnica propia: únicamente contiene metadatos del proceso de conversión (versión de cuantización 2, conversión desde formato HF, tensor de salida cuantizado) y la lista de cuantizaciones producidas. No se dispone de información sobre arquitectura, datos de entrenamiento, idiomas ni licencia del modelo original.
+Darab-2B-GGUF es la versión cuantizada en formato GGUF del modelo Darab-2B, desarrollado originalmente por el usuario mzakersh y empaquetado por mradermacher. Se trata de un modelo de lenguaje de aproximadamente 2.610 millones de parámetros, afinado a partir de una base Gemma y especializado en preguntas y respuestas financieras y razonamiento numérico, con especial atención al persa (farsi) y al inglés. El repositorio pone a disposición una batería de cuantizaciones estáticas que van desde Q2_K hasta f16, lo que permite ejecutar el modelo en hardware de consumo.
 
-El interés de este repositorio es práctico: permite ejecutar Darab-2B en entornos con recursos limitados mediante llama.cpp u otros runners compatibles con GGUF, cubriendo desde cuantizaciones de 2 bits (Q2_K) hasta 8 bits (Q8_0) y punto flotante de 16 bits (F16). Al tratarse de un modelo de aproximadamente 2 000 millones de parámetros, es candidato a inferencia en GPU de consumo e incluso en CPU.
+El modelo resuelve el problema de disponer de un asistente conversacional ligero y desplegable localmente para dominios financieros en persa, un nicho poco cubierto por los modelos generalistas. Su tamaño compacto (unos 2,6 mil millones de parámetros) lo hace adecuado para entornos con recursos limitados, y la disponibilidad de cuantizaciones de 1,3 a 5,3 GB facilita su integración en aplicaciones de escritorio, servidores modestos o incluso dispositivos con GPU de gama media.
 
-La ficha se limita a documentar lo verificable en la información disponible. Cualquier dato sobre capacidades, rendimiento o licencia del modelo base debe consultarse en el repositorio original de mzakersh/Darab-2B, que no forma parte de la información proporcionada.
+La relevancia actual del repositorio radica en que ofrece una vía práctica para probar el modelo base sin necesidad de infraestructura de alto rendimiento, manteniendo la licencia Gemma del modelo original. No obstante, la información pública sobre el entrenamiento, los datos exactos y los resultados de evaluación es escasa, lo que limita la evaluación rigurosa de su calidad.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | aproximadamente 2B (inferido del nombre; no confirmado en la informacion) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (basado en Gemma, según la licencia y la etiqueta del modelo base) |
+| Parámetros totales | 2.614.341.888 |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (generado a partir de pesos en formato HF) |
+| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | Persa (fa) e inglés (en) |
+| Licencia | Gemma |
+| Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo base Darab-2B en los datos disponibles. El repositorio es exclusivamente una conversión de formato: los metadatos indican `convert_type: hf` (conversión desde pesos Hugging Face), `output_tensor_quantised: 1` y `quantize_version: 2`, lo que corresponde al pipeline estándar de llama.cpp para producir GGUF estáticos. No hay datos sobre número de tokens de entrenamiento, composición del dataset, técnicas de alineación (RLHF, DPO) ni innovaciones arquitectónicas.
+El modelo base Darab-2B se presenta como un ajuste fino completo (full fine-tuning) del modelo Gemma, según las etiquetas de la model card (unsloth, full-finetuning). La arquitectura subyacente es, por tanto, la de un transformer decoder-only de la familia Gemma, con aproximadamente 2.610 millones de parámetros. El ajuste se realizó sobre el dataset mzakersh/Persian-TAT-QA, orientado a preguntas y respuestas financieras y razonamiento numérico en persa.
 
-El único aspecto técnico reseñable es la disponibilidad de cuantizaciones K-quant e I-quant (IQ4_XS), que aplican cuantización por bloques con escalas y mínimos para preservar la calidad en rangos de 2 a 6 bits, además de las variantes clásicas de 8 bits y F16 sin pérdida apreciable.
+No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición exacta del dataset, ni sobre si se aplicaron técnicas de RLHF o DPO. La model card del repositorio cuantizado no incluye estos datos, y la del modelo base no se ha proporcionado en la información disponible. La innovación principal del repositorio es la propia cuantización estática en múltiples niveles, generada con herramientas de la familia GGUF, que permite adaptar el modelo a distintos presupuestos de memoria.
 
 ## Capacidades
 
-- No se dispone de información verificada sobre las capacidades del modelo base.
-- No se confirma soporte de tool calling ni function calling.
-- No se confirma soporte de razonamiento multi-paso ni uso como agente.
-- No se confirman capacidades multilingües ni idiomas cubiertos.
-- No se confirman capacidades de visión, audio ni modo de razonamiento extendido.
-- La única capacidad verificable es la de ejecución en inferencia local mediante el formato GGUF con llama.cpp y runners compatibles.
+- Generación de texto conversacional en persa e inglés.
+- Respuesta a preguntas financieras (financial-qa) y razonamiento numérico.
+- Capacidad de mantener diálogos multi-turno (etiqueta conversational).
+- Especialización en el dominio financiero en persa, según las etiquetas del modelo.
+- No se ha documentado soporte de tool calling ni function calling.
+- No se ha documentado soporte de agentes ni razonamiento multi-paso.
+- No se ha documentado capacidad de visión, audio ni modo de pensamiento explícito.
+- Capacidades multilingües limitadas a persa e inglés según la model card.
 
 ## Casos de uso
 
-- Inferencia local en CPU: las cuantizaciones Q2_K, Q3_K_S y Q4_K_S permiten ejecutar un modelo de ~2B parámetros en equipos sin GPU dedicada, usando llama.cpp con RAM del orden de 2 a 4 GB.
-- Prototipado en GPU de consumo: la variante Q4_K_M o Q5_K_M encaja en GPUs con 4-6 GB de VRAM, útil para pruebas de integración antes de escalar a modelos mayores.
-- Despliegue en dispositivos de borde: el tamaño reducido del GGUF facilita empaquetar el modelo en entornos con almacenamiento y memoria limitados, siempre que la licencia del modelo base lo permita (dato no disponible).
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece el mismo modelo en 12 niveles de cuantización, lo que permite medir la degradación de calidad frente a tamaño en un pipeline propio.
-- Servicio de inferencia ligero con Ollama o llama.cpp server: al ser GGUF, se integra directamente en flujos de trabajo que ya usan estos runners sin conversión adicional.
-- Filtrado o clasificación de texto a pequeña escala: un modelo de ~2B puede emplearse en tareas acotadas de etiquetado o extracción, aunque la calidad real no puede confirmarse sin benchmarks del modelo base.
+- Asistente financiero en persa para atención al cliente: el modelo puede responder consultas sobre productos financieros, cálculos de intereses o interpretación de términos bancarios, aprovechando su ajuste específico en financial-qa y su soporte nativo del persa.
+- Resolución de problemas numéricos en entornos educativos: dado su entrenamiento en razonamiento numérico, puede emplearse para explicar cálculos financieros básicos o resolver ejercicios de matemáticas aplicadas a finanzas en persa.
+- Despliegue local en estaciones de trabajo con GPU de consumo: las cuantizaciones Q4_K_M (1,8 GB) y Q5_K_M (2,0 GB) permiten ejecutar el modelo en GPUs con 4-6 GB de VRAM, lo que facilita prototipos y demos sin infraestructura en la nube.
+- Integración en aplicaciones de escritorio o móviles con llama.cpp u Ollama: el formato GGUF y los tamaños reducidos (desde 1,3 GB en Q2_K) permiten incorporar el modelo en aplicaciones offline para consultas financieras puntuales.
+- Análisis de documentos financieros en persa: el modelo puede resumir o extraer información de textos financieros, aunque su ventana de contexto no está documentada y conviene validar su comportamiento en documentos largos.
+- Chatbot de soporte para pymes iraníes: al manejar persa e inglés, puede atender a usuarios bilingües en consultas sobre facturación, presupuestos o cálculos de impuestos, con la salvedad de que requiere supervisión humana por el riesgo de alucinación en datos numéricos.
+- Evaluación comparativa de cuantizaciones: investigadores pueden usar las distintas versiones GGUF para medir la degradación de calidad entre Q2_K y Q8_0 en tareas de razonamiento numérico, un caso de uso meta pero realista dado el catálogo disponible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, según tamaño de fichero típico para ~2B parámetros):
-  - Q2_K: en torno a 1,0-1,5 GB.
-  - Q4_K_M: en torno a 1,5-2,0 GB.
-  - Q8_0: en torno a 2,5-3,0 GB.
-  - F16: en torno a 4,0-5,0 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para Q4_K_M (GTX 1650, RTX 3050, RTX 4060); A100/H100 no son necesarias para este tamaño.
-- Cabe en GPU de consumo: sí, previsiblemente en la mayoría de modelos con 4 GB o más de VRAM en cuantizaciones de 4-5 bits.
-- Opciones de despliegue: llama.cpp, Ollama, llama-cpp-python, servidores compatibles con GGUF (koboldcpp, text-generation-webui). vLLM y TGI no son la vía natural para GGUF, aunque vLLM soporta algunos modelos GGUF de forma experimental.
-- Latencia y throughput: no disponibles; dependerán del hardware y de la cuantización elegida.
+- VRAM estimada para inferencia: aproximadamente 1,5-2,5 GB para cuantizaciones Q2_K a Q4_K_M; 2,5-3,5 GB para Q5_K_M a Q8_0; alrededor de 6 GB para f16 (pesos de 5,3 GB más overhead).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones Q4; RTX 3060, RTX 4060, RTX 4090, A100 o H100 para mayor throughput; también puede ejecutarse en CPU con llama.cpp.
+- Cabe en GPU de consumo: sí, en modelos como GTX 1650 (4 GB) con Q4_K_S, RTX 3060 (12 GB) con cualquier cuantización, o incluso en iGPU con Q2_K.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF; el repositorio indica compatibilidad con endpoints (endpoints_compatible).
+- Latencia y throughput estimados: no disponibles; dependerán del hardware y de la cuantización elegida.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones del modelo base que permitan una comparación rigurosa con alternativas de la misma categoría.
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| Darab-2B-GGUF | 2,61 B | no disponible | fa, en | Gemma | GGUF |
+| Gemma 2B (original) | 2,5 B | 8K (típico en Gemma) | multilingüe | Gemma | safetensors, GGUF |
+| Qwen2.5-3B | 3,1 B | 32K | multilingüe | Apache 2.0 | safetensors, GGUF |
+
+La comparativa se limita a modelos de tamaño similar; no se dispone de datos de rendimiento del Darab-2B para establecer comparaciones cuantitativas. Frente a Gemma 2B, el Darab-2B añade especialización financiera y persa, pero hereda la licencia Gemma, más restrictiva que Apache 2.0. Frente a Qwen2.5-3B, el Darab-2B ofrece menor contexto documentado y menor cobertura idiomática, aunque su enfoque de nicho puede ser ventajoso en tareas financieras en persa.
 
 ## Limitaciones y advertencias
 
-- La model card del repositorio no aporta información sobre sesgos, alucinación o limitaciones del modelo base; no pueden evaluarse sin consultar el repositorio original.
-- La licencia no está indicada, por lo que no se puede confirmar el uso comercial; es imprescindible verificar la licencia de mzakersh/Darab-2B antes de cualquier despliegue en producción.
-- El repositorio es una conversión de terceros (mradermacher), no el modelo oficial; la calidad de la cuantización depende del pipeline aplicado y no hay validación publicada.
-- Las cuantizaciones de 2 y 3 bits (Q2_K, Q3_K_S) degradan la calidad de forma notable en modelos pequeños; para uso real se recomienda Q4_K_M o superior.
-- No hay información sobre longitud de contexto efectiva ni idiomas; no debe asumirse cobertura multilingüe.
-- Creado y actualizado en diciembre de 2026 con 0 descargas y 0 likes: no hay evidencia de uso ni validación por la comunidad.
+- Sesgos conocidos: no documentados; al entrenarse sobre un dataset financiero en persa, puede reflejar sesgos de dicho corpus.
+- Riesgo de alucinación: elevado en cálculos numéricos y datos financieros, especialmente en cuantizaciones bajas (Q2_K, Q3_K_S) donde la degradación es mayor.
+- Limitaciones de contexto: la longitud de contexto no está documentada, lo que impide garantizar el manejo de documentos largos.
+- Limitaciones de idioma: solo persa e inglés según la model card; el rendimiento en otros idiomas no está garantizado.
+- Restricciones de licencia: licencia Gemma, que impone condiciones de uso comercial y obligaciones de atribución; es necesario revisar los términos de Gemma antes de un despliegue en producción.
+- Caveat para producción: la información sobre el entrenamiento y la evaluación es muy escasa; se recomienda validar el modelo en el dominio concreto antes de usarlo en entornos críticos.
+- Las cuantizaciones IQ no están disponibles (solo estáticas); las versiones Q2_K y Q3_K_M pueden presentar calidad notablemente inferior según las notas del propio repositorio.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Darab-2B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Darab-2B-GGUF
 - Modelo base: https://huggingface.co/mzakersh/Darab-2B
+- Dataset: https://huggingface.co/datasets/mzakersh/Persian-TAT-QA
+- Página de descargas del cuantizador: https://hf.tst.eu/model#Darab-2B-GGUF
+- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Gráfico de perplejidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Ejemplo de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

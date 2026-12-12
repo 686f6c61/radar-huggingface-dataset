@@ -2,86 +2,98 @@
 
 ## Resumen
 
-SOMA-X es un marco unificado de modelos paramétricos de cuerpo humano desarrollado por NVIDIA. Su principal innovación es desacoplar la representación de la identidad corporal de la parametrización de pose, de modo que diferentes modelos de identidad (SMPL, SMPL-X, MHR, ANNY, GarmentMeasurements y el propio SOMA-shape) se mapean a una topología canónica de cuerpo y manos. Esto permite compartir un único pipeline de Linear Blend Skinning (LBS) y de animación entre backends distintos, sin necesidad de reentrenar ni de realizar retargeting manual.
+SOMA-X es un modelo paramétrico de cuerpo humano desarrollado por NVIDIA que unifica distintos modelos corporales paramétricos (SOMA-shape, SMPL, SMPL-X, MHR, ANNY y GarmentMeasurements) bajo una representación canónica de topología y esqueleto. La versión v0.3.0 añade capas de mano locales a la muñeca (izquierda y derecha) con identidad nativa SOMA y articulación, además de interoperabilidad con modelos MANO proporcionados por el usuario. El objetivo es desacoplar la identidad del cuerpo de la parametrización de la pose, de modo que un mismo pipeline de skinning (LBS) sirva para cualquier backend.
 
-La arquitectura es fundamentalmente analítica y paramétrica: los módulos centrales son de forma cerrada y no contienen parámetros aprendidos. Un MLP superficial opcional puede añadirse para aplicar correctivos dependientes de la pose. La versión publicada es SOMA-X v0.3.0, con licencia Apache 2.0 y apta para uso comercial. El modelo está pensado para investigadores y profesionales de visión por computador, gráficos, animación y robótica.
+A diferencia de los modelos generativos basados en transformers, SOMA-X es un sistema analítico y paramétrico: su núcleo no contiene componentes neuronales entrenados. Se compone de tres módulos en forma cerrada (transferencia de malla baricéntrica, ajuste de esqueleto por RBF y Linear Blend Skinning), con un MLP opcional poco profundo para correcciones de superficie dependientes de la pose. Esto lo hace extremadamente ligero y determinista, adecuado para gráficos por computador, animación, captura de movimiento y robótica.
 
-## Especificaciones tecnicas
+El modelo es relevante ahora porque ofrece una interfaz unificada de pose (77 articulaciones) y permite sustituir identidades entre backends sin reentrenar, lo que simplifica pipelines de producción en animación y simulación. Su licencia Apache 2.0 y su preparación declarada para uso comercial lo posicionan como una pieza de infraestructura reutilizable en herramientas de creación digital y robótica.
+
+## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Analítica/paramétrica: transferencia de malla baricéntrica + ajuste de esqueleto RBF + LBS; MLP opcional de correctivos de pose |
-| Parámetros totales | Núcleo analítico: 0 parámetros aprendidos; PCA SOMA-shape: ~3,1 x 10^6 coeficientes preajustados; MLP opcional: ~1 x 10^8 parámetros |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (modelo no lingüístico) |
+| Arquitectura | Analítica/paramétrica; MLP opcional para correcciones de superficie dependientes de la pose |
+| Parámetros totales | 0 en el núcleo analítico; ~3,1 × 10^6 coeficientes PCA (SOMA-shape, preajustados); ~1 × 10^8 si se habilita el MLP correctivo |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo geométrico, no de lenguaje) |
+| Tipos de cuantización | No disponible (no es un modelo de pesos neuronales en el núcleo) |
+| Idiomas soportados | No disponible (no aplica) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (coeficientes PCA y pesos de MLP en PyTorch; no se especifica safetensors ni GGUF) |
+| Formato de pesos | PyTorch (float32); repo de 1,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El núcleo de SOMA-X no emplea redes neuronales entrenadas con gradientes. Su pipeline se compone de tres módulos analíticos: la transferencia de malla baricéntrica, que usa una matriz dispersa de correspondencias precomputada por backend y se ejecuta como un producto matriz-vector en tiempo O(V_h); el ajuste de esqueleto mediante regresión con funciones de base radial (RBF) y alineación de rotación Kabsch, que produce los transforms de las 77 articulaciones en una única resolución lineal por identidad; y el Linear Blend Skinning estándar con parametrización de orientación relativa a la pose T, acelerado con kernels personalizados de NVIDIA Warp y compatible con `torch.export`.
+El núcleo es analítico y consta de tres módulos en forma cerrada: (1) transferencia de malla baricéntrica mediante una matriz dispersa de correspondencia precalculada por backend, con coste O(V_h) por producto matriz-vector; (2) ajuste de esqueleto por regresión con funciones de base radial (RBF) y alineación de rotación Kabsch, que produce las transformaciones de un esqueleto de 77 articulaciones en una única resolución lineal por identidad; y (3) Linear Blend Skinning estándar con parametrización joint-orient relativa a T-pose, acelerado en GPU mediante kernels de NVIDIA Warp con interfaz compatible con `torch.export`.
 
-La capa de cuerpo completo admite seis backends de identidad: SOMA-shape, SMPL, SMPL-X, MHR, ANNY y GarmentMeasurements. La versión v0.3 también incorpora capas de mano izquierda y derecha locales, con identidad SOMA nativa, prior de articulación muestreado e interoperabilidad con modelos MANO suministrados por el usuario. El espacio de forma de SOMA-shape se obtiene mediante análisis de componentes principales (PCA) ajustado de forma offline a partir de datos de escaneo corporal; no se reporta entrenamiento con gradientes para el pipeline central. El MLP opcional de correctivos dependientes de pose, de aproximadamente 100 millones de parámetros, se activaría si se desea reducir artefactos de superficie.
+Opcionalmente se puede activar un MLP correctivo poco profundo (2 capas ocultas, activaciones ReLU, ~1 × 10^8 parámetros) para reducir artefactos de superficie dependientes de la pose. El espacio de forma SOMA-shape se ajusta offline mediante PCA sobre datos de escaneo corporal (128 componentes principales × ~18.000 vértices de LOD medio × 3 ≈ 3,1 × 10^6 coeficientes), sin entrenamiento por gradiente. El modelo fue desarrollado de forma independiente por NVIDIA y no requiere cómputo de entrenamiento para su pipeline principal.
 
 ## Capacidades
 
-- Estimación de pose y reconstrucción humana: interfaz de pose unificada que permite sustituir la identidad entre backends sin reentrenar.
-- Generación de movimiento y animación: aplica secuencias de captura de movimiento a cualquier modelo de identidad soportado usando la misma parametrización axis-angle.
-- Síntesis de avatares y humanos digitales: mezcla libremente fuentes de identidad con la representación de pose de SOMA.
-- Simulación y robótica: forward pass analítico ligero, apto para pipelines de simulación en tiempo real con diversos tipos corporales.
-- Animación y reconstrucción de manos: capas de mano izquierda/derecha en coordenadas locales de muñeca, con tres niveles de detalle (mid, low, extra-low) y prior de articulación.
-- Diferenciabilidad total: la representación es diferenciable y está acelerada por GPU, lo que permite integrarla en pipelines de optimización basados en gradientes.
-- Interoperabilidad entre modelos: soporta SMPL, SMPL-X, MHR, ANNY y GarmentMeasurements como backends de identidad.
-- Niveles de detalle (LOD) configurables: mallas de salida de 18 056 vértices (mid), 4 505 (low) y 612 (extra-low), además de mallas de mano de 2 859, 718 y 134 vértices respectivamente.
+- Estimación de pose y reconstrucción humana con interfaz de pose unificada y sustitución de identidad entre backends sin reentrenar.
+- Generación y animación de movimiento aplicando secuencias de captura a cualquier modelo de identidad soportado mediante parametrización axis-angle.
+- Síntesis de avatares y humanos digitales combinando libremente fuentes de identidad con la representación de pose de SOMA.
+- Simulación y robótica: paso directo analítico ligero que permite pipelines en tiempo real con formas corporales diversas.
+- Animación y reconstrucción de manos: capas locales a la muñeca izquierda/derecha con LOD medio, bajo y extra-bajo, y un prior de articulación muestreado.
+- Interoperabilidad con modelos MANO proporcionados por el usuario y con los backends SMPL, SMPL-X, MHR, ANNY y GarmentMeasurements.
+- Salida de mallas posadas en metros con LOD configurable (18.056, 4.505 o 612 vértices) y 77 posiciones articulares 3D.
+- No soporta tool calling, agentes ni capacidades lingüísticas: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Estimación de pose humana en vídeo: el modelo recibe coeficientes de identidad y parámetros de pose y devuelve una malla posada en metros, lo que permite reconstruir la forma tridimensional de una persona en cada fotograma.
-- Animación de personajes virtuales en producción: al unificar la topología de cuerpo y manos, un rig de animación creado para SOMA puede aplicarse sin cambios a cualquier backend de identidad, reduciendo retargeting manual.
-- Aplicación de captura de movimiento: un clip de mocap con poses axis-angle puede proyectarse sobre SMPL, SMPL-X o SOMA-shape con el mismo código, acelerando el flujo de trabajo de estudios de animación.
-- Simulación robótica y ergonómica: gracias al forward pass analítico de 2,1 ms por malla en GPU y 12,1 ms en CPU, el modelo puede integrarse en entornos de simulación para analizar interacciones humano-robot con distintas constituciones físicas.
-- Generación de datasets sintéticos: la diferenciabilidad y la variedad de backends permiten producir grandes volúmenes de datos de cuerpos y manos con variaciones controladas de forma y pose, útiles para entrenar modelos de percepción.
-- Avatares y humanos digitales en tiempo real: los distintos niveles de detalle permiten elegir la resolución de malla adecuada según la distancia de la cámara, optimizando el rendimiento en aplicaciones interactivas.
-- Animación de manos para realidad virtual: las capas de mano locales, con soporte de modelos MANO, permiten generar gestos precisos con un prior de articulación que reduce posiciones implausibles.
+- Captura de movimiento y retargeting: aplicar secuencias mocap a cualquier identidad soportada usando la misma parametrización axis-angle, sin reentrenar por backend.
+- Producción de animación y videojuegos: generar mallas posadas a más de 7.000 mallas/segundo en A100, integrable en pipelines de renderizado y exportación.
+- Avatares y humanos digitales: mezclar fuentes de identidad (SMPL, SMPL-X, MHR, ANNY) con la representación de pose de SOMA para crear personajes diversos.
+- Robótica y simulación: usar el paso directo analítico (2,1 ms por malla en GPU, batch 1) para simulación en tiempo real con formas corporales variadas.
+- Antropometría y ajuste de prendas: emplear el backend GarmentMeasurements y el espacio PCA de forma para generar cuerpos con medidas específicas.
+- Reconstrucción y animación de manos: usar las capas locales a la muñeca con LOD bajo o extra-bajo para aplicaciones de realidad aumentada o interfaces hápticas.
+- Herramientas de creación 3D: integrar la API PyTorch compatible con `torch.export` en editores y motores para sustituir identidades en tiempo de ejecución.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Métrica | Valor |
+|---|---|
+| Throughput (A100 80GB, batch 128, GPU Warp) | > 7.033 mallas posadas/segundo |
+| Latencia (batch 1, GPU) | 2,1 ms por malla |
+| Latencia (batch 1, CPU 32 núcleos) | 12,1 ms por malla |
+| Ajuste de esqueleto (batch 1) | < 1,68 ms |
+| Cómputo de entrenamiento | No aplica (pipeline sin entrenamiento por gradiente) |
+
+No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no especificada por el autor. El repositorio ocupa 1,2 GB y los tensores de salida son de tamaño moderado dependiendo del LOD, por lo que se espera que funcione en GPUs de consumo, aunque no hay cifras oficiales.
-- GPU recomendadas: NVIDIA A100 80GB para máximo throughput (más de 7 033 mallas posadas por segundo con batch 128). Cualquier GPU NVIDIA con soporte CUDA y NVIDIA Warp es adecuada para los kernels personalizados.
-- Compatibilidad con consumer GPU: presumiblemente sí, dado el tamaño del modelo y la naturaleza analítica del pipeline, pero no se ha confirmado oficialmente.
-- Opciones de despliegue: no es un modelo de lenguaje, por lo que no aplican vLLM, llama.cpp, Ollama ni TGI. Se despliega como biblioteca Python con PyTorch y aceleración mediante kernels NVIDIA Warp, con interfaz compatible con `torch.export`.
-- Latencia y throughput reportados: 2,1 ms por malla en GPU (batch = 1), 12,1 ms en CPU de 32 núcleos, y > 7 033 mallas/s en A100 80GB con batch 128. El ajuste de esqueleto tarda menos de 1,68 ms por malla.
+- VRAM estimada: el núcleo analítico no requiere VRAM significativa más allá de los tensores de entrada y salida; con el MLP correctivo opcional (~1 × 10^8 parámetros) se estiman varios cientos de MB en float32.
+- GPU recomendadas: NVIDIA A100 80GB para máximo throughput; cualquier GPU NVIDIA compatible con Warp para el pipeline GPU.
+- Cabe en GPU de consumo: sí, el núcleo analítico funciona en GPUs consumer; el MLP opcional también es ligero.
+- Opciones de despliegue: PyTorch con NVIDIA Warp; interfaz compatible con `torch.export`; ejecución en CPU (32 núcleos) viable con latencia de 12,1 ms por malla.
+- Latencia y throughput: ver tabla de benchmarks (2,1 ms GPU batch 1; > 7.033 mallas/s en A100 batch 128).
 
 ## Comparativa con modelos similares
 
-SOMA-X no compite directamente con los modelos que unifica; actúa como capa de abstracción superior. La siguiente tabla resume su relación con las alternativas de la misma categoría:
+| Modelo | Tipo | Articulaciones | Backends de identidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SOMA-X v0.3.0 | Paramétrico analítico unificado | 77 (+25 por mano) | SOMA-shape, SMPL, SMPL-X, MHR, ANNY, GarmentMeasurements, MANO | Apache 2.0 | Hugging Face (nvidia/SOMA-X) |
+| SMPL | Paramétrico lineal | 24 | Propio | Licencia específica (no comercial sin acuerdo) | Sitio oficial |
+| SMPL-X | Paramétrico lineal con manos y cara | 54 | Propio | Licencia específica (no comercial sin acuerdo) | Sitio oficial |
+| MHR (Meta) | Rig humano | No disponible en la información | Propio | No disponible | No disponible |
 
-| Modelo | Relación con SOMA-X |
-|---|---|
-| SMPL | Backend de identidad soportado. SOMA-X lo mapea a su topología canónica de cuerpo y esqueleto. |
-| SMPL-X | Backend de identidad soportado. Incluye cara y manos; SOMA-X lo reparametriza en su esquema de 77 articulaciones. |
-| MHR | Backend de identidad soportado. SOMA-X integra su representación de identidad mediante transferencia de malla y ajuste RBF. |
-| ANNY | Backend de identidad soportado. Modelo antropométrico que cubre toda la vida humana, unificado en el pipeline de SOMA. |
-| GarmentMeasurements | Backend de identidad soportado. Permite derivar la forma corporal a partir de medidas de prenda dentro del mismo marco. |
-
-No se han publicado comparativas numéricas de precisión (p. ej. error de malla) entre SOMA-X y estos modelos en la información disponible.
+SOMA-X se distingue por unificar varios backends bajo una sola interfaz de pose y por su licencia Apache 2.0 permisiva para uso comercial, frente a las licencias restrictivas habituales de SMPL y SMPL-X.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo de lenguaje ni de texto; su entrada y salida son tensores geométricos.
-- Los coeficientes de identidad deben mantenerse dentro del espacio de forma del backend correspondiente. Valores extremos fuera de distribución pueden producir geometría con artefactos.
-- El modelo no incluye validación de sesgos en la información disponible. Al estar basado en datos de escaneo corporal, es probable que la cobertura de diferentes etnias, edades y constituciones sea desigual.
-- La licencia Apache 2.0 permite uso comercial, pero los backends soportados (SMPL, SMPL-X, MHR, ANNY, MANO) pueden tener licencias propias. Es responsabilidad del usuario verificar las condiciones de cada backend antes de desplegar.
-- El MLP opcional de correctivos dependientes de pose (~100 millones de parámetros) no está documentado en detalle en la model card; si se activa, su entrenamiento y uso pueden requerir recursos adicionales.
-- No se han publicado benchmarks de precisión ni pruebas de robustez frente a datos extremos o parcialmente observados.
+- No es un modelo de lenguaje ni generativo: no genera texto, código ni respuestas; su ámbito es la geometría 3D del cuerpo humano.
+- Los coeficientes de identidad fuera de la distribución del espacio de forma pueden producir geometría con artefactos; no hay recorte duro.
+- La calidad depende del backend de identidad elegido y de la corrección de los parámetros de pose introducidos.
+- El MLP correctivo es opcional; sin él pueden aparecer artefactos de superficie dependientes de la pose.
+- No se han documentado sesgos demográficos del espacio de forma en la información disponible; la cobertura antropométrica depende de los datos de escaneo usados en el ajuste PCA offline.
+- Aunque la licencia es Apache 2.0, el uso de backends de terceros (SMPL, SMPL-X, MANO) puede estar sujeto a sus propias licencias restrictivas, que el usuario debe verificar por separado.
+- No se proporcionan datos de benchmarks comparativos frente a alternativas, lo que limita la evaluación objetiva del rendimiento relativo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nvidia/SOMA-X
-- GitHub: https://github.com/NVlabs/SOMA-X
+- Repositorio GitHub (LICENSE): https://github.com/NVlabs/SOMA-X/blob/main/LICENSE
+- Referencia SMPL (Loper et al., 2015): no disponible en la información proporcionada
+- Referencia SMPL-X (Pavlakos et al., 2019): no disponible en la información proporcionada
+- Referencia MHR (Momentum Human Rig, Meta): no disponible en la información proporcionada
+- Referencia ANNY: no disponible en la información proporcionada

@@ -1,0 +1,87 @@
+{
+  "schema": 2,
+  "id": "kari512/ML-VBCGCD",
+  "slug": "kari512-ml-vbcgcd",
+  "author": "kari512",
+  "url": "https://huggingface.co/kari512/ML-VBCGCD",
+  "created_at": "2026-12-12T17:37:46.000Z",
+  "updated_at": "2026-12-12T18:08:52.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-feature-extraction",
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "continual-learning",
+    "category-discovery",
+    "multi-label-classification",
+    "vision-transformer",
+    "dino",
+    "region-based",
+    "pascal-voc",
+    "c-gcd",
+    "image-feature-extraction",
+    "dataset:pascal_voc",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2142126313,
+  "storage_human": "2.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Multi-label Continual Generalized Category Discovery",
+      "dataset": "PASCAL VOC 2007",
+      "metric": null,
+      "value": 67.37
+    },
+    {
+      "task": "Multi-label Continual Generalized Category Discovery",
+      "dataset": "PASCAL VOC 2007",
+      "metric": null,
+      "value": 68.81
+    },
+    {
+      "task": "Multi-label Continual Generalized Category Discovery",
+      "dataset": "PASCAL VOC 2007",
+      "metric": null,
+      "value": 66.49
+    },
+    {
+      "task": "Multi-label Continual Generalized Category Discovery",
+      "dataset": "PASCAL VOC 2012",
+      "metric": null,
+      "value": 65.8
+    },
+    {
+      "task": "Multi-label Continual Generalized Category Discovery",
+      "dataset": "PASCAL VOC 2012",
+      "metric": null,
+      "value": 68.38
+    },
+    {
+      "task": "Multi-label Continual Generalized Category Discovery",
+      "dataset": "PASCAL VOC 2012",
+      "metric": null,
+      "value": 65.93
+    }
+  ],
+  "sources": []
+}

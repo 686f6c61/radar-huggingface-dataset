@@ -2,102 +2,103 @@
 
 ## Resumen
 
-El modelo `okayuji/Gemma-4-E2B-it-coreml-speculative` es una conversión nativa a Core ML del modelo `google/gemma-4-E2B-it` de Google, realizada por el desarrollador okayuji. Su objetivo es ejecutar un LLM de chat multimodal directamente en el Neural Engine de un iPhone, incorporando una implementación pionera de decodificación especulativa lossless (sin pérdida de calidad) mediante prompt-lookup. Esto permite acelerar la inferencia en dispositivos móviles sin alterar la salida generada, algo que hasta ahora no se había logrado de forma abierta en el ecosistema de Apple.
+Gemma 4 E2B IT Core ML Speculative es una distribución de pesos del modelo Gemma 4 E2B IT de Google, convertida a formato Core ML y optimizada para ejecutarse en la Apple Neural Engine (ANE) de dispositivos iPhone y Macs con Apple Silicon. El autor de la conversión es el desarrollador independente okayuji, y el paquete se publica bajo licencia Apache 2.0. El modelo base es google/gemma-4-E2B-it, un transformer multimodal de la familia Gemma 4 con capacidades de texto, visión y reconocimiento automático de voz.
 
-El paquete incluye, además del modelo de lenguaje, los encoders de visión y audio convertidos al mismo formato, lo que habilita capacidades multimodales (lectura de imágenes y transcripción de voz) en el mismo dispositivo. La arquitectura subyacente corresponde a Gemma 4 E2B, un modelo transformer de la familia Gemma 4, aunque no se especifican los parámetros exactos en la información proporcionada. El contexto máximo tampoco se detalla para esta conversión, pero la familia Gemma 4 soporta hasta 256K tokens según la documentación oficial.
+La propuesta de valor de este bundle no es el modelo en sí, sino el runtime: incluye una implementación de decodificación especulativa por búsqueda en el prompt (prompt-lookup speculation) que el autor denomina "lossless", es decir, que produce salidas byte a byte idénticas a la decodificación convencional, solo que más rápido cuando el texto generado copia fragmentos del prompt (nombres, fechas, entidades). El paquete ocupa 5,8 GB e incluye codificadores de imagen y audio, y requiere iOS 26 o macOS 26 o superior.
 
-La relevancia de este modelo radica en que demuestra la viabilidad de ejecutar LLMs con especulación lossless en hardware de consumo (iPhone) mediante APIs oficiales de Core ML, y sirve como referencia técnica para desarrolladores que construyen runtimes de LLM en iOS o investigan técnicas de aceleración en dispositivos.
+Es relevante ahora porque demuestra inferencia local multimodal sobre la Neural Engine de Apple con aceleración especulativa verificada en dispositivo, un nicho poco cubierto por las distribuciones habituales de GGUF o MLX. No obstante, no es una aplicación lista para instalar: necesita el runtime Swift complementario del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 4 E2B, base `google/gemma-4-E2B-it`) |
-| Parametros totales | no disponible (el nombre sugiere ~2B, sin confirmar) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (la familia Gemma 4 soporta hasta 256K tokens, no confirmado para esta conversion) |
-| Tipos de cuantizacion | pal6 (cuantizacion de 6 bits, segun la model card) |
-| Idiomas soportados | no disponibles |
+| Arquitectura | Transformer multimodal (Gemma 4), convertido a Core ML con grafo multifunción |
+| Parametros totales | no disponible (modelo base Gemma 4 E2B; "E2B" sugiere ~2B efectivos, sin confirmar) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (la model card menciona contextos de 323 tokens en pruebas y limitaciones en telefonos de 6 GB; no se declara el maximo) |
+| Tipos de cuantizacion | Cuantizado (tag `quantized`); cabecera de verificacion int8 y cabecera `pal6`; detalles de bits no disponibles |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Core ML (grafo nativo Core ML) |
+| Formato de pesos | Core ML (paquete `.mlpackage` / bundle Core ML; no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversión del checkpoint `google/gemma-4-E2B-it`, un LLM de Google de la familia Gemma 4. La conversión, realizada por okayuji, genera un grafo Core ML de tres chunks con caché de KV en el host, pesos en formato `pal6` (cuantización de 6 bits) y soporte para guardar y restaurar la caché de KV. Esto permite recuperar contextos largos sin necesidad de rehacer el prefill, una limitación importante en dispositivos con poca memoria.
+El modelo base es Gemma 4 E2B IT, un transformer multimodal de Google entrenado para texto, visión y audio (reconocimiento automático de voz). Sobre esa base, el autor ha realizado una conversión a Core ML que compila un grafo multifunción ejecutable en la Apple Neural Engine, con un runtime host-side (`ChunkedSpeculativeChain`) que gestiona la caché KV fuera del grafo. Se incluyen codificadores separados de imagen y audio que alimentan soft tokens a la cadena de decodificación.
 
-La innovación técnica principal es la implementación de decodificación especulativa lossless mediante prompt-lookup. El modelo usa un mecanismo de especulación que copia secuencias del prompt como candidatos, los verifica con el modelo y solo acepta los que coinciden con la distribución real. Esto garantiza que la salida sea bit a bit idéntica a la decodificación sin especulación, pero con mayor velocidad. Además, se incluyen los encoders de visión y audio, también convertidos a Core ML, con una advertencia sobre la trampa de numerics en fp16 que puede corromper el tower de audio en el ANE.
-
-No se proporcionan detalles sobre el entrenamiento original del modelo base (datos, número de tokens, técnicas de alineación como RLHF o DPO). La model card solo describe el proceso de conversión y las características del runtime asociado.
+La innovación técnica destacable es la decodificación especulativa por búsqueda en el prompt (prompt-lookup decoding): el runtime propone fragmentos copiados del prompt como tokens candidatos y el modelo los verifica en un solo paso. El autor reporta que el resultado es bit-exacto respecto a la decodificación sin especulación (mismos hashes SHA-256), con aceleraciones de ×1,22 en tareas extractivas y prácticamente neutras en prosa libre. No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno, con soporte para system prompt (según la documentación de Gemma 4).
-- Procesamiento de imágenes: el modelo puede recibir una foto y responder preguntas sobre ella, gracias al encoder de visión incluido.
-- Reconocimiento de voz: transcripción de clips de audio mediante el encoder de audio integrado.
-- Decodificación especulativa lossless: acelera la inferencia sin cambiar la salida (verificado bit a bit).
-- Restauración de caché de KV: permite recuperar contextos largos sin rehacer el prefill, útil en dispositivos con memoria limitada.
-- Ejecución en el Neural Engine de Apple (ANE) mediante Core ML, con soporte para CPU y GPU en Mac.
-- Capacidades multimodales: combina texto, imagen y audio en un solo grafo.
+- Generación de texto conversacional y respuesta a instrucciones (variante IT).
+- Comprensión de imágenes mediante codificador visual integrado.
+- Transcripción de voz (reconocimiento automático de voz) mediante codificador de audio.
+- Extracción de información estructurada (por ejemplo, JSON con entidades y fechas) a partir de texto.
+- Decodificación especulativa sin pérdida de calidad (salida idéntica a la decodificación estándar).
+- Reutilización de caché KV entre turnos de conversación (hasta un 96 % de reutilización reportado).
+- Ejecución en dispositivo (on-device) en iPhone y Mac con Apple Silicon, sin conexión a servidores.
+- Soporte de cámara en vivo para generar leyendas (Live Camera captions) a través de la app complementaria.
+- Guardado y restauración de la caché de conversación.
+- No se documenta soporte explícito de tool calling ni de razonamiento multi-paso con agentes.
 
 ## Casos de uso
 
-- Asistente personal en el iPhone: el modelo puede mantener conversaciones con contexto largo gracias a la restauración de caché de KV, funcionando completamente en el dispositivo sin conexión a internet.
-- Transcripción de voz en tiempo real: el encoder de audio permite convertir clips de voz en texto, útil para notas de voz o dictado, con la ventaja de que el procesamiento es local y privado.
-- Análisis de imágenes en el dispositivo: apuntar la cámara a un objeto o escena y obtener descripciones o respuestas sobre la imagen, ideal para aplicaciones de accesibilidad o realidad aumentada.
-- Desarrollo de aplicaciones iOS con LLM on-device: sirve como referencia técnica para integrar un LLM multimodal en una app nativa, con ejemplos de código en el repositorio asociado.
-- Investigación sobre decodificación especulativa: al ser la primera implementación abierta de especulación lossless en ANE, es un punto de partida para estudiar y optimizar esta técnica en hardware móvil.
-- Chatbot con memoria persistente: la capacidad de guardar y restaurar la caché de KV permite mantener el estado de una conversación entre sesiones, reduciendo el coste de procesamiento.
+- Extracción de entidades en local: el modelo convierte notas de texto libre en JSON estructurado (personas, lugares, fechas) sin salir del dispositivo, lo que resulta adecuado para datos sensibles y para escenarios sin conectividad.
+- Asistente conversacional offline en iPhone: con reutilización de caché KV (96 % en el tercer turno, TTFT de 1,28 s en iPhone 15), permite conversaciones multi-turno fluidas sin red.
+- Descripción de imágenes en tiempo real: el codificador visual y la app complementaria permiten generar leyendas de la cámara en vivo, útil para accesibilidad o catalogación rápida.
+- Transcripción de audio a texto en el dispositivo: el codificador de ASR integrado permite dictado o notas de voz sin enviar audio a la nube.
+- Prototipado de runtimes Core ML: desarrolladores de iOS pueden estudiar una implementación funcional de grafo multifunción, caché KV host-side y especulación verificada, reutilizable en sus propias apps.
+- Automatización de respuestas extractivas: tareas donde la salida copia fragmentos del prompt (rellenar formularios, resumir con citas literales) se benefician de la especulación ×1,22 reportada.
+- Evaluación de viabilidad en hardware Apple: equipos que valoran desplegar un LLM multimodal en flota de iPhones pueden medir latencia, carga inicial (120,4 s en A16, 88,9 s en A19) y consumo antes de comprometerse.
 
 ## Benchmarks y rendimiento
 
-La model card reporta mediciones en un Apple M4 Max (128 GB, macOS 26.5.2) con el CLI, usando greedy decoding (temperatura 0). Los resultados se resumen en la siguiente tabla:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí publica mediciones de rendimiento en dispositivo:
 
-| Metrica | Sin especulacion | Con especulacion |
-|---|---|---|
-| TTFT (time to first token) | 1.52 s | 1.58 s |
-| Decode | 52.5 ms/tok (19.0 tok/s) | 43.3 ms/tok (23.1 tok/s) |
-| Aceptacion de draft | — | 0.54 |
-
-La salida fue idéntica byte a byte en ambos casos (212 bytes, mismo SHA-256), confirmando la naturaleza lossless de la especulación. El factor de aceleración fue ×1.22 en este ejemplo, que involucraba extracción de entidades (nombres, lugares, fechas) donde los spans copiados del prompt son frecuentes. En prosa libre, el rendimiento es cercano al punto de equilibrio.
-
-También se mencionan mediciones en iPhone 15 (A16 / 6 GB) y iPhone 17 Pro (A19 Pro / 12 GB) con iOS 26, pero los datos completos no se muestran en el fragmento disponible. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) para esta conversión.
+| Medicion | iPhone 15 (A16 / 6 GB) | iPhone 17 Pro (A19 Pro / 12 GB) | Mac M4 Max (cpuOnly) |
+|---|---|---|---|
+| Decodificacion sin especulacion | 11,9 tok/s (83 ms/tok) | no disponible | 19,0 tok/s (52,5 ms/tok) |
+| Decodificacion con especulacion | no disponible (aceptacion 0,74–0,775) | ~16 tok/s (60–64 ms/tok) | 23,1 tok/s (43,3 ms/tok) |
+| TTFT con cache KV reutilizada | 1,28 s (96 % reutilizado, 323 tokens) | 1,04 s (83 % reutilizado) | 1,52–1,58 s |
+| Carga inicial del modelo | 120,4 s | 88,9 s | no disponible |
+| Verificacion de lossless | byte-identico (138 B), 26/35 aceptados | no disponible | byte-identico (212 B), SHA-256 igual |
 
 ## Requisitos de hardware
 
-- iPhone con iOS 26 o posterior (probado en iPhone 15 y iPhone 17 Pro) para ejecutar el modelo en el Neural Engine.
-- Mac con Apple Silicon y macOS 26+ para usar el CLI o la demo de escritorio.
-- Espacio en disco: ~5.9 GB con los encoders de imagen y audio incluidos.
-- No se requiere VRAM específica porque la inferencia se realiza en el ANE del iPhone o en la GPU/CPU del Mac.
-- El modelo no puede hacer prefill de prompts largos en dispositivos con 6 GB de RAM; los contextos largos se recuperan mediante la restauración de caché de KV, no mediante prefill.
-- Opciones de despliegue: DemoApp (iOS) y CLI (macOS), ambos requieren el runtime Swift `ChunkedSpeculativeChain` del repositorio `coreml-llm-samples`.
+- Almacenamiento: ~5,9 GB en disco con codificadores de imagen y audio.
+- VRAM/unified memory: no se especifica; el iPhone 15 con 6 GB de RAM ejecuta el modelo, aunque el autor advierte que el prefill de prompts largos no es viable en teléfonos de 6 GB.
+- Dispositivos verificados: iPhone 15 (A16) e iPhone 17 Pro (A19 Pro) con iOS 26; Macs con Apple Silicon en macOS 26 o superior (probado en M4 Max de 128 GB).
+- GPU/ANE: usa la Apple Neural Engine con `--compute all`; `cpuOnly` sirve para verificar salidas sin el coste de especialización de kernels.
+- Despliegue: runtime Swift propio (`CoreLLMKit`, CLI `corellm-chat`) y app de ejemplo `CoreMLSamples-iOS`; no compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: 43–83 ms/token según dispositivo y modo; la primera ejecución en ANE especializa kernels una vez por lanzamiento, lo que añade latencia inicial.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| `google/gemma-4-E2B-it` | no disponible | hasta 256K (familia) | Apache 2.0 | safetensors | Modelo base original, sin conversión Core ML |
-| `okayuji/Gemma-4-E2B-it-coreml-speculative` | no disponible | no disponible | Apache 2.0 | Core ML | Conversión para iPhone ANE con especulación lossless |
-| `okayuji/Gemma-4-E4B-it-coreml-speculative` | no disponible | no disponible | Apache 2.0 | Core ML | Versión para Mac GPU, misma familia de conversiones |
+| Gemma 4 E2B IT Core ML Speculative (este) | no disponible (~2B efectivos segun nombre) | no disponible | Core ML | Apache 2.0 | On-device Apple, multimodal, especulacion |
+| Gemma 4 E2B IT (base, google) | no disponible | no disponible | safetensors | Gemma license (segun modelo base) | Modelo original, sin conversion |
+| Distribuciones GGUF de Gemma (llama.cpp) | variable | variable | GGUF | segun modelo base | Inferencia en CPU/GPU generica |
+| Formatos MLX para Apple Silicon | variable | variable | MLX | segun modelo base | Inferencia en GPU unificada de Apple |
 
-La comparativa se limita a los modelos relacionados directamente, ya que no se dispone de datos de otros modelos Core ML con especulación en el momento de la redacción. El modelo base original ofrece mayor flexibilidad de uso (puede ejecutarse con vLLM, llama.cpp, etc.), mientras que esta conversión está optimizada para el ecosistema Apple.
+No se dispone de datos de benchmarks comparativos entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es una aplicación de chat lista para usar: requiere el runtime Swift acompañante (`ChunkedSpeculativeChain`) para ejecutar las funciones de verificación y gestionar la caché de KV.
-- Limitación de prefill: en dispositivos con 6 GB de RAM no es posible procesar prompts largos; solo se puede restaurar contextos previamente guardados.
-- La especulación lossless solo aporta una ventaja significativa en textos con repetición de secuencias del prompt (por ejemplo, extracción de entidades); en prosa libre el beneficio es marginal.
-- Riesgo de sesgos y alucinaciones inherentes al modelo base Gemma 4, no mitigados por la conversión.
-- La licencia Apache 2.0 permite uso comercial, pero se debe verificar la licencia del modelo base de Google (aunque la model card indica apache-2.0, no se especifica si hay restricciones adicionales).
-- Es una demo de investigación, no un producto de producción; el autor advierte que no está diseñado para App Store.
-- El encoder de audio puede sufrir corrupción silenciosa por problemas de numerics en fp16 en el ANE, un riesgo documentado por el autor.
+- No es una app lista para instalar: requiere el runtime Swift complementario, Xcode 26 y firma de codigo.
+- El prefill de prompts largos no es viable en telefonos de 6 GB; los contextos largos solo se recuperan mediante restauracion de KV.
+- La especulacion solo aporta ganancias en tareas extractivas (×1,22); en prosa libre es practicamente neutra.
+- La carga inicial del modelo es lenta (120,4 s en A16), aunque ocurre una sola vez.
+- La primera ejecucion en ANE especializa kernels, lo que introduce latencia adicional por lanzamiento.
+- El autor documenta un fallo numerico en la Neural Engine relacionado con la entrada de audio; conviene revisar las notas de audio antes de usarlo en produccion.
+- No se documentan sesgos conocidos, pero al ser una conversión del modelo base, hereda los de Gemma 4 E2B IT, no detallados aquí.
+- Riesgo de alucinacion inherente al modelo base; no se han publicado evaluaciones de fidelidad.
+- Idiomas soportados no declarados; no se garantiza un rendimiento multilingue concreto.
+- La licencia Apache 2.0 del bundle no sustituye necesariamente las condiciones del modelo base de Google; conviene verificar la licencia de Gemma 4 E2B IT para uso comercial.
+- El repositorio tiene 0 descargas y 3 likes, por lo que la validación por parte de la comunidad es mínima.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/okayuji/Gemma-4-E2B-it-coreml-speculative
+- Hugging Face: https://huggingface.co/okayuji/Gemma-4-E2B-it-coreml-speculative
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Repositorio del runtime Swift: https://github.com/oka-yuji/coreml-llm-samples
-- Documentación del despliegue en dispositivo: https://github.com/oka-yuji/coreml-llm-samples/blob/main/docs/e2b-speculative-device.md
-- Versión E4B (para Mac GPU): https://huggingface.co/okayuji/Gemma-4-E4B-it-coreml-speculative
-- Model card de Gemma 4: https://ai.google.dev/gemma/docs/core/model_card_4
-- Visión general de Gemma 4: https://ai.google.dev/gemma/docs/core
-- Página de Gemma 4 en DeepMind: https://deepmind.google/models/gemma/gemma-4/
+- Runtime Swift y app: https://github.com/oka-yuji/coreml-llm-samples
+- Guia de configuracion en iPhone: https://github.com/oka-yuji/coreml-llm-samples/blob/main/docs/e2b-speculative-device.md

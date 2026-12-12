@@ -37,16 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Krea2-Anime - v1.5 | Krea 2 Checkpoint | Civitai",
-      "url": "https://civitai.red/models/2908999/krea2-anime?modelVersionId=3310477",
-      "snippet": "This model is build for all anime lovers. Important Prompts are absolutely crucial. If your prompt is too simple, the results will look just like b..."
-    },
-    {
-      "title": "Krea2 AI Models (456) | Civitai",
-      "url": "https://civitai.com/tag/krea2",
-      "snippet": "Browse 456 AI models tagged \"Krea2\" on Civitai, including checkpoints and LoRAs for Illustrious, Pony, SDXL, Flux and more. Download or generate online."
-    }
-  ]
+  "sources": []
 }

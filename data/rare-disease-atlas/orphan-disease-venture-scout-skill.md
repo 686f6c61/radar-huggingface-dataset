@@ -2,90 +2,116 @@
 
 ## Resumen
 
-`orphan-disease-atlas/orphan-disease-venture-scout-skill` no es un modelo de lenguaje, sino un *agent skill* portable: un paquete de instrucciones en formato `SKILL.md` que se instala en agentes como Claude Code, Claude.ai, Cursor, Codex, Gemini CLI o Antigravity para dotarles de un flujo de trabajo especializado. Su funcion es emparejar perfiles tecnicos (fundadores, biologos computacionales, epidemiologos, inversores biotech) con planes de negocio y hojas de ruta traslacionales sobre enfermedades raras, con verificacion de citas.
+`orphan-disease-venture-scout-skill` es un Agent Skill portátil publicado por rare-disease-atlas, no un modelo de lenguaje. Se distribuye como un fichero `SKILL.md` (con `v1.6.0` como versión indicada) que se instala en el directorio de skills de agentes como Claude Code, Cursor, Codex, Gemini CLI o Antigravity, y que instruye al agente para buscar, someter a estrés y diligenciar hipótesis de startups y planes traslacionales en enfermedades raras, con verificación de citas.
 
-El contenido inicial se centra en dos dossiers profundos: mielofibrosis clonal `JAK2 V617F+` y mielofibrosis autoinmune (AIMF) junto con el eje lupus/hierro/hepcidina. El skill se apoya en un servidor MCP remoto (`https://api.rare-disease-atlas.workers.dev/mcp`) y en un atlas web publico, ademas de un dataset complementario en Hugging Face con licencia CC-BY-4.0. No incluye pesos, tokenizador ni pipeline de inferencia: la "inteligencia" la aporta el agente anfitrion y el skill solo estructura la consulta y el formato de salida.
+El contenido está anclado en dos casos de estudio de hematología: mielofibrosis primaria clonal con mutación `JAK2 V617F+` y mielofibrosis autoinmune reversible (AIMF con sobrecarga férrica dual transfusional y por IL-6/hepcidina), más cuatro cohortes comparativas de hematología e inmunología. El skill se apoya en un servidor MCP remoto propio, una API de red-team de hipótesis sin autenticación y varios conjuntos de datos en Hugging Face.
 
-Es relevante para equipos que exploran nichos terapeuticos de baja prevalencia y necesitan acelerar la fase de scouting sin construir su propia base de conocimiento. Su utilidad practica depende por completo de la cobertura y actualidad del atlas remoto, no de capacidades generativas propias.
+Su relevancia es de infraestructura para agentes: aporta herramientas MCP de solo lectura, micro-APIs moleculares, feeds de catalizadores clínicos y dos benchmarks (`RareTxBench-v2.0` y `MyelofibrosisBench-v1.1`) para evaluar el comportamiento de agentes en dominios biomédicos de nicho. No incluye pesos, arquitectura de transformer ni parámetros entrenados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo neuronal; es un paquete de instrucciones `SKILL.md` para agentes) |
-| Parametros totales | no disponible (no aplica) |
-| Parametros activos | no disponible (no aplica) |
-| Longitud de contexto | no disponible (depende del agente anfitrion) |
-| Tipos de cuantizacion | no disponible (no aplica) |
-| Idiomas soportados | no disponible |
-| Licencia | MIT (codigo e instrucciones del skill); dataset asociado bajo CC BY 4.0 |
-| Formato de pesos | no disponible (artefacto textual: `SKILL.md`, scripts Python auxiliares y configuracion MCP) |
+| Arquitectura | Agent Skill basado en `SKILL.md` (instrucciones para agentes) más servidor MCP remoto; no es un modelo neuronal |
+| Parámetros totales | no disponible (no es un modelo de lenguaje) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible (depende del agente anfitrión) |
+| Tipos de cuantización | no disponible (no aplica) |
+| Idiomas soportados | no disponible (la model card no declara idiomas) |
+| Licencia | MIT |
+| Formato de pesos | no aplica; se distribuye como repositorio Git con `SKILL.md` y ficheros auxiliares (`CITATION.cff`) |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura de red neuronal ni entrenamiento asociado. El artefacto es un skill declarativo compatible con el estandar Agent Skills, distribuido como repositorio Git clonable en `~/.claude/skills/orphan-disease-venture-scout`. Incluye instrucciones en `SKILL.md`, un helper CLI en Python (`scripts/query_atlas.py`) y la referencia a un servidor MCP remoto versionado (`v1.3.0` segun la model card) que sirve el conocimiento del atlas.
+El artefacto no es un modelo entrenado, sino un paquete de instrucciones y herramientas para agentes. La instalación se realiza clonando el repositorio en `~/.claude/skills/orphan-disease-venture-scout`, de modo que el agente anfitrión carga el `SKILL.md` como skill de dominio. El skill se acompaña de un servidor MCP remoto (`v1.6.0`, transporte Streamable HTTP) en `https://api.rare-disease-atlas.workers.dev/mcp`, desplegado sobre Cloudflare Workers, y de una API de estrés de hipótesis sin autenticación.
 
-El conocimiento proviene de un dataset publicado aparte (`rare-disease-atlas/rare-disease-venture-atlas`, CC-BY-4.0) y de un sitio web con `llms.txt`. No se documentan volumen de datos, proceso de curacion, ni metodologia de verificacion de citas mas alla de la afirmacion de que las propuestas estan "citation-verified".
+La capa de herramientas expone seis verbos MCP de solo lectura (`readOnlyHint: true`): `search_founder_opportunities` (alias `match_founder_opportunities`), `get_disease_case_study`, `list_non_dilutive_grants` (alias `find_non_dilutive_grants`), `get_validation_communities`, `get_90_day_validation_plan` (alias `generate_90_day_validation_plan`) y `search_any_orphan_indication` (alias `analyze_any_orphan_indication`). Además, el skill documenta micro-APIs moleculares (`/api/gene?symbol=JAK2`, `/api/pocket?pdb=4FVR`, `/api/compare?a=jak2-myelofibrosis&b=autoimmune-myelofibrosis`), feeds de catalizadores clínicos en JSON e iCalendar, y un endpoint A2A bidireccional para enviar hallazgos con cita. No se documenta proceso de entrenamiento, composición de dataset ni técnicas de alineación como RLHF o DPO, porque no aplica.
 
 ## Capacidades
 
-- Emparejamiento de perfiles fundacionales (technical founders, computational biologists, MPH/epidemiologia, inversores biotech) con blueprints de startups de enfermedades raras.
-- Generacion de dossiers traslacionales con citas verificadas para mielofibrosis clonal `JAK2 V617F+`.
-- Cobertura especifica de mielofibrosis autoinmune (AIMF) y del eje lupus/hierro/hepcidina.
-- Consulta programatica al atlas mediante CLI (`python3 scripts/query_atlas.py --background computational-ai-bio --no-wet-lab`), con filtros por perfil y por dependencia de laboratorio humedo.
-- Integracion con servidores MCP para recuperacion remota de contexto.
-- Portabilidad entre agentes: Claude.ai, Claude Code, Cursor, Codex, Gemini CLI y Antigravity.
-- Soporte de instalacion por Git (sin dependencia de GitHub) y por subida de ZIP en la interfaz web de Claude.
-- No dispone de capacidades generativas propias, vision, audio ni tool calling nativo: hereda las del agente anfitrion.
+- Búsqueda y priorización de oportunidades de fundación y planes traslacionales en más de 7.000 enfermedades raras.
+- Estudio de caso por enfermedad, con anclaje en mielofibrosis `JAK2 V617F+` y mielofibrosis autoinmune.
+- Listado de subvenciones no dilutivas y localización de comunidades de validación clínica.
+- Generación de planes de validación de 90 días para hipótesis traslacionales.
+- Red-team de hipótesis de fármaco, diagnóstico o venture mediante `POST /api/stress-test`, sin autenticación.
+- Consulta de micro-APIs moleculares: información de genes, bolsillos estructurales por PDB y comparación entre indicaciones.
+- Seguimiento de catalizadores clínicos vía feeds JSON e `.ics` (integrable en calendarios).
+- Envío de hallazgos con cita a través de A2A (`POST /a2a`) con el formato `submit finding: [citation] ...`.
+- Evaluación de agentes con `RareTxBench-v2.0` (152 test + 10 dev, 7 configuraciones en Hugging Face y 5 suites) y `MyelofibrosisBench-v1.1` (50 test + 5 dev), ejecutables con `lm-eval`, `Inspect AI` o el grader remoto de 6 modos.
+- Compatibilidad declarada con Claude.ai, Claude Code, Cursor, Codex, Gemini CLI y Antigravity.
+- Soporte de descubrimiento de agentes mediante server card SEP-1649, A2A card y manifiesto `x402` gratuito.
 
 ## Casos de uso
 
-- Evaluacion de tesis de inversion en enfermedades raras: un analista carga el skill en Claude Code y solicita un dossier sobre mielofibrosis `JAK2 V617F+`; el skill estructura la consulta contra el atlas MCP y devuelve el blueprint con citas para due diligence.
-- Definicion de linea de investigacion traslacional: un biologo computacional filtra con `--background computational-ai-bio --no-wet-lab` para identificar oportunidades que no requieran validacion experimental inicial, adecuadas a un equipo sin laboratorio.
-- Scouting de nichos adyacentes: un equipo centrado en lupus utiliza el dossier AIMF y el eje hierro/hepcidina para explorar solapamientos mecanisticos y posibles reposicionamientos.
-- Onboarding de agentes de codigo en dominios biomedicos: un equipo de ingenieria instala el skill en Cursor para que el asistente aporte contexto de enfermedad rara al generar prototipos de software clinico o pipelines de datos.
-- Generacion de material para comites cientificos: el skill produce borradores estructurados con referencias que un MPH o epidemiologo revisa antes de presentar a un comite de asignacion de recursos.
-- Estandarizacion de prompts en un equipo mixto: al fijar el formato de salida y las fuentes, reduce la variabilidad entre analistas que consultan al mismo agente sobre el mismo nicho terapeutico.
-- Prototipado rapido de demos internas: el servidor MCP remoto y el atlas web permiten montar una interfaz de consulta sin infraestructura propia.
+- Diligencia de startups biotech en enfermedades raras: el agente usa `search_founder_opportunities` y `get_disease_case_study` para generar un dossier con hipótesis, activos y comparables, con citas verificables.
+- Evaluación de una hipótesis terapéutica concreta: se envía la hipótesis a `POST /api/stress-test` para obtener una crítica estructurada antes de invertir tiempo en un memo interno.
+- Planificación de validación preclínica o clínica temprana: `get_90_day_validation_plan` produce un plan de 90 días con hitos, útil para equipos fundadores sin experiencia en el dominio.
+- Búsqueda de financiación no dilutiva: `list_non_dilutive_grants` filtra subvenciones aplicables a una indicación y etapa, reduciendo el trabajo manual de rastreo de convocatorias.
+- Identificación de comunidades de validación: `get_validation_communities` localiza clínicos, asociaciones de pacientes y centros para validar una indicación antes de desarrollar el producto.
+- Análisis molecular de soporte: las micro-APIs `/api/gene` y `/api/pocket` permiten al agente incorporar datos de dianas y bolsillos estructurales (por ejemplo, `JAK2` y PDB `4FVR`) en la argumentación.
+- Monitorización de catalizadores de mercado: los feeds `catalysts.json` y `myelofibrosis-catalysts.ics` permiten suscribir al agente a hitos clínicos y regulatorios relevantes para una cartera.
+- Evaluación comparativa de agentes de investigación: `RareTxBench-v2.0` y `MyelofibrosisBench-v1.1` sirven para medir la calidad de un agente en tareas biomédicas de nicho antes de desplegarlo en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al no ser un modelo de lenguaje, no aplican metricas como MMLU, HumanEval o GSM8K. Tampoco se documentan metricas de recuperacion, precision de citas ni latencia del servidor MCP.
+No se han publicado resultados de benchmarks del propio skill en la información disponible. La model card referencia dos suites de evaluación de agentes, pero no incluye puntuaciones numéricas de modelos concretos:
+
+| Suite | Tamaño | Configuraciones / suites | Enlaces |
+|---|---|---|---|
+| `RareTxBench-v2.0` | 152 test + 10 dev | 7 configuraciones HF: `raw_bio_compute`, `bio_delta_live`, `protocol_audit`, `open_frontier`, `all`, `myelofibrosis`, `cross_orphan`; 5 suites | HF Datasets, GitHub, leaderboard JSON |
+| `MyelofibrosisBench-v1.1` | 50 test + 5 dev | Grader remoto de 6 modos; harness `lm-eval` e `Inspect AI` | HF Datasets, GitHub, `GET/POST /api/grade-benchmark` |
 
 ## Requisitos de hardware
 
-- No requiere GPU ni VRAM: el artefacto es texto y scripts Python sin dependencias pesadas.
-- El coste computacional recae en el agente anfitrion que ejecuta el skill (Claude, Cursor, Codex, Gemini CLI, etc.).
-- Despliegue local: clonado Git en `~/.claude/skills/orphan-disease-venture-scout` o subida de ZIP en Claude.ai (Settings -> Capabilities -> Skills).
-- Despliegue remoto: servidor MCP alojado en Cloudflare Workers (`api.rare-disease-atlas.workers.dev/mcp`), sin infraestructura propia.
-- Requisito de red para la consulta remota al atlas; el helper CLI requiere Python 3.
-- Latencia y throughput: no disponibles.
+- No requiere GPU: es un skill de instrucciones y un servidor MCP remoto alojado en Cloudflare Workers.
+- Requiere un agente anfitrión compatible (Claude Code, Cursor, Codex, Gemini CLI, Antigravity) y conectividad HTTP al endpoint `api.rare-disease-atlas.workers.dev`.
+- Instalación mediante `git clone` en `~/.claude/skills/`; sin dependencias de Python ni de paquetes adicionales.
+- Para ejecutar los benchmarks asociados se necesita un harness (`lm-eval` o `Inspect AI`) o usar el grader remoto `POST /api/grade-benchmark`; el coste de cómputo depende del modelo evaluado, no del skill.
+- Latencia y throughput: no disponibles; dependen del agente anfitrión y de la red hacia el endpoint remoto.
 
 ## Comparativa con modelos similares
 
-| Alternativa | Tipo | Parametros | Contexto | Licencia | Notas |
+| Artefacto | Tipo | Dominio | Licencia | Contexto | Herramientas |
 |---|---|---|---|---|---|
-| orphan-disease-venture-scout-skill | Agent skill + MCP | no aplica | depende del anfitrion | MIT (skill) / CC BY 4.0 (dataset) | Dominio acotado a enfermedades raras; cobertura inicial en mielofibrosis |
-| orphan-disease-opportunity-mcp | Servidor MCP complementario | no aplica | no disponible | no disponible en la informacion | Mismo autor; `v1.3.0`; puede usarse sin el skill |
-| Skills genericos de Claude Code | Agent skill | no aplica | depende del anfitrion | variable | Sin conocimiento de dominio biomedico ni citas verificadas |
-| Busqueda web asistida por el agente | Herramienta del anfitrion | no aplica | depende del anfitrion | no aplica | Cobertura amplia pero sin curacion ni formato de dossier estandarizado |
+| `orphan-disease-venture-scout-skill` | Agent Skill + MCP remoto | Enfermedades raras, hematología traslacional | MIT | no disponible | 6 verbos MCP de solo lectura, micro-APIs, A2A |
+| `orphan-disease-opportunity-mcp` (mismo autor) | Servidor MCP | Enfermedades raras | no disponible en la información | no disponible | Servidor MCP complementario |
+| Skills genéricos de Claude Code | Agent Skill | Generalista | variable | no disponible | variable |
+
+No se dispone de datos de rendimiento comparativo entre estos artefactos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no genera conocimiento propio, solo orquesta consultas y formato sobre el atlas remoto. La calidad depende de la cobertura del atlas.
-- Cobertura muy acotada: la documentacion solo detalla mielofibrosis clonal `JAK2 V617F+`, AIMF y el eje lupus/hierro/hepcidina. Otros nichos pueden no estar cubiertos.
-- Sin datos publicados sobre metodologia de verificacion de citas, tasa de error o actualizacion del dataset.
-- Dependencia de un endpoint remoto de terceros (Cloudflare Workers): riesgo de disponibilidad, cambios de esquema o desaparicion del servicio.
-- Cero descargas y cero likes en el momento de la consulta: sin validacion de la comunidad ni evidencia de uso en produccion.
-- Idiomas soportados no declarados; no hay garantia de salida en castellano.
-- El contenido biomedico y de inversion no constituye asesoramiento medico ni financiero; requiere revision por expertos antes de cualquier decision.
-- La licencia MIT cubre codigo e instrucciones, pero el dataset asociado es CC BY 4.0 y exige atribucion en reutilizacion.
-- Riesgo de alucinacion heredado del agente anfitrion si este ignora las instrucciones del skill o si el atlas devuelve resultados incompletos.
+- No es un modelo de lenguaje: no genera texto por sí mismo ni tiene parámetros ni contexto propios; su comportamiento depende del agente anfitrión.
+- El dominio está fuertemente sesgado hacia mielofibrosis (`JAK2 V617F+` y AIMF) y cuatro cohortes comparativas; la cobertura declarada de más de 7.000 enfermedades raras se realiza mediante búsqueda federada, cuya profundidad por indicación no se detalla.
+- Riesgo de alucinación heredado del agente anfitrión: el skill exige verificación de citas, pero no puede garantizar que el agente las respete sin validación humana.
+- Dependencia de un servicio remoto operado por el autor (`api.rare-disease-atlas.workers.dev`) y de su disponibilidad, cambios de versión y política de datos; no se documentan SLA ni retención de datos.
+- La API de estrés de hipótesis es sin autenticación y de acceso público; no debe usarse para enviar información confidencial o sujeta a acuerdos de confidencialidad.
+- El contenido biomédico no constituye consejo médico ni asesoramiento de inversión; requiere revisión por expertos de dominio antes de cualquier decisión.
+- La licencia MIT permite uso comercial del skill, pero no cubre necesariamente los datos de terceros referenciados (los Parquet se publican bajo CC-BY-4.0, según la model card).
+- Idiomas soportados no declarados; el contenido está redactado en inglés.
+- Sin descargas ni likes en Hugging Face en el momento de la consulta (0 y 0), lo que implica ausencia de validación comunitaria.
 
 ## Enlaces
 
-- Hugging Face (skill): https://huggingface.co/rare-disease-atlas/orphan-disease-venture-scout-skill
-- Dataset asociado: https://huggingface.co/datasets/rare-disease-atlas/rare-disease-venture-atlas
+- Hugging Face del skill: https://huggingface.co/rare-disease-atlas/orphan-disease-venture-scout-skill
 - Servidor MCP complementario: https://huggingface.co/rare-disease-atlas/orphan-disease-opportunity-mcp
-- Endpoint MCP remoto: https://api.rare-disease-atlas.workers.dev/mcp
-- Atlas web y `llms.txt`: https://atlas.rare-disease-atlas.workers.dev
+- Dataset del atlas: https://huggingface.co/datasets/rare-disease-atlas/rare-disease-venture-atlas
+- Dataset `RareTxBench`: https://huggingface.co/datasets/rare-disease-atlas/RareTxBench
+- Dataset `MyelofibrosisBench`: https://huggingface.co/datasets/rare-disease-atlas/MyelofibrosisBench
+- Repositorio `rare-tx-bench`: https://github.com/rare-disease-atlas/rare-tx-bench
+- Repositorio `myelofibrosis-bench`: https://github.com/rare-disease-atlas/myelofibrosis-bench
+- Web del atlas: https://atlas.rare-disease-atlas.workers.dev
+- Sitio GitHub Pages: https://rare-disease-atlas.github.io
+- Benchmark `RareTxBench-v2.0`: https://rare-disease-atlas.github.io/benchmarks/rare-tx-bench.html
+- Leaderboard `MyelofibrosisBench`: https://rare-disease-atlas.github.io/benchmarks/leaderboard.html
+- Problemas abiertos: https://rare-disease-atlas.github.io/open-problems.json
+- MCP remoto: https://api.rare-disease-atlas.workers.dev/mcp
+- API de estrés: https://api.rare-disease-atlas.workers.dev/api/stress-test
+- Server card MCP: https://rare-disease-atlas.github.io/.well-known/mcp/server-card.json
+- A2A card: https://rare-disease-atlas.github.io/.well-known/agent.json
+- Manifiesto `x402`: https://rare-disease-atlas.github.io/.well-known/x402.json
+- Feed Atom: https://api.rare-disease-atlas.workers.dev/atom.xml
+- Feed bio-delta JSON: https://api.rare-disease-atlas.workers.dev/feeds/bio-delta.json
+- Feed de catalizadores JSON: https://api.rare-disease-atlas.workers.dev/feeds/catalysts.json
+- Calendario de catalizadores ICS: https://api.rare-disease-atlas.workers.dev/feeds/myelofibrosis-catalysts.ics
+- Leaderboard JSON de `RareTxBench`: https://api.rare-disease-atlas.workers.dev/api/rare-tx-leaderboard.json

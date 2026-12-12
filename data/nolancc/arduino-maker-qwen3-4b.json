@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "id": "NolanCC/arduino-maker-qwen3-4b",
+  "slug": "nolancc-arduino-maker-qwen3-4b",
+  "author": "NolanCC",
+  "url": "https://huggingface.co/NolanCC/arduino-maker-qwen3-4b",
+  "created_at": "2026-12-12T16:32:49.000Z",
+  "updated_at": "2026-12-12T16:38:56.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "arduino",
+    "esp32",
+    "embedded",
+    "microcontroller",
+    "code",
+    "cpp",
+    "lora",
+    "sft",
+    "trl",
+    "conversational",
+    "en",
+    "dataset:NolanCC/arduino-maker-sft",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:finetune:Qwen/Qwen3-4B-Instruct-2507",
+    "license:apache-2.0",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 8188592538,
+  "storage_human": "8.2 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Arduino sketch writing and fixing",
+      "dataset": "arduino-maker-sft (eval config, 184 tasks)",
+      "metric": "Pass rate (compiles and passes checks)",
+      "value": 92.9
+    },
+    {
+      "task": "Arduino sketch writing and fixing",
+      "dataset": "arduino-maker-sft (eval config, 184 tasks)",
+      "metric": "Compile rate",
+      "value": 97.8
+    }
+  ],
+  "sources": []
+}

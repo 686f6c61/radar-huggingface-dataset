@@ -1,0 +1,54 @@
+{
+  "schema": 2,
+  "id": "auukjkjk/best_configuration",
+  "slug": "auukjkjk-best_configuration",
+  "author": "auukjkjk",
+  "url": "https://huggingface.co/auukjkjk/best_configuration",
+  "created_at": "2026-12-12T19:37:47.000Z",
+  "updated_at": "2026-12-12T19:37:51.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "generated_from_trainer",
+    "grpo",
+    "trl",
+    "arxiv:2402.03300",
+    "base_model:Qwen/Qwen2.5-1.5B-Instruct",
+    "base_model:finetune:Qwen/Qwen2.5-1.5B-Instruct",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 48410695,
+  "storage_human": "48 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Walking Vs Running For Exercise Which Is Better For You | adidas US",
+      "url": "https://www.adidas.com/us/blog/walking-vs-running-for-exercise-which-is-better-for-you?msockid=1ba019e8cfdd658c1a1701c5ce86643f",
+      "snippet": "Walking vs. running — you know it’s all good for you, but which is best? Learn about the benefits of walking and running and choose …"
+    }
+  ]
+}

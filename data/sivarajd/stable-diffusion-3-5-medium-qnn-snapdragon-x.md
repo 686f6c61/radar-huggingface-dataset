@@ -2,103 +2,114 @@
 
 ## Resumen
 
-Stable Diffusion 3.5 Medium para la NPU Snapdragon X es una conversión del modelo text-to-image de Stability AI que ejecuta la totalidad del pipeline de difusión sobre la NPU Hexagon de portátiles con Snapdragon X Elite o X Plus (Windows on ARM). Lo desarrolla el usuario sivarajd y se distribuye como un conjunto de binarios QNN compilados, sin necesidad de GPU dedicada, sin cloud y sin PyTorch en tiempo de inferencia. Resuelve el problema de generar imágenes de forma local en hardware ARM de bajo consumo, un escenario hasta ahora poco cubierto por las herramientas habituales de difusión.
+Stable Diffusion 3.5 Medium para NPU Snapdragon X es una conversión del modelo de generación de imágenes text-to-image de Stability AI, adaptada por el usuario sivarajd para ejecutarse íntegramente en la NPU Hexagon de portátiles con procesador Snapdragon X (Windows on ARM). A diferencia de las implementaciones convencionales que requieren GPU dedicada o servicios en la nube, esta versión utiliza el backend QNN de Qualcomm y no necesita PyTorch salvo para el codificador de texto T5 opcional. El resultado es un pipeline de difusión que funciona en local sobre hardware de bajo consumo.
 
-El modelo mantiene la arquitectura MMDiT de SD 3.5 Medium pero la reescribe para que sea eficiente en la NPU: se eliminan operaciones elementales costosas y se reorganiza la atención. El transformer se cuantiza a w8a16, mientras que los codificadores CLIP y el decodificador VAE se ejecutan en fp16 sobre el HTP. El resultado son tiempos de aproximadamente 2 a 2,5 minutos por imagen a 20 pasos, con un pico de RAM de unos 5,5 GB y una carga inicial de 11 segundos.
+El modelo hereda las capacidades del SD 3.5 Medium original (arquitectura MMDiT, generación de imágenes a partir de descripciones textuales), pero con los pesos cuantizados en formato w8a16 para su ejecución en la NPU. El repositorio ocupa 14,7 GB e incluye binarios precompilados por resolución, además de un script Python que gestiona la carga del modelo, la inferencia y la exportación de resultados. Se distribuye bajo la licencia comunitaria de Stability AI.
 
-Es relevante ahora porque demuestra que SD 3.5 Medium puede correr íntegramente en la NPU de un portátil Copilot+ PC sin GPU, con cinco resoluciones fijas que incluyen 16:9 y 9:16 para fotogramas de vídeo. La limitación principal es la ausencia del codificador T5, que reduce la adherencia al prompt a 75 tokens.
+La relevancia de esta ficha radica en que demuestra la viabilidad de ejecutar difusión de alta calidad en NPUs integradas de portátiles, con tiempos de 2 a 2,5 minutos por imagen a 20 pasos y un pico de RAM de aproximadamente 5,5 GB. No es un modelo nuevo en cuanto a capacidades generativas, sino una optimización de despliegue orientada a hardware ARM con NPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MMDiT (transformer de difusión multimodal) convertido a QNN context binaries |
-| Parametros totales | no disponible (corresponde a SD 3.5 Medium; el repo no detalla el recuento) |
+| Arquitectura | MMDiT (Multimodal Diffusion Transformer) del SD 3.5 Medium original, convertida a binarios QNN para NPU Hexagon |
+| Parametros totales | no disponible (el modelo base SD 3.5 Medium tiene 2,5 mil millones de parametros, pero esta ficha no lo confirma explicitamente) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 75 tokens de prompt (solo CLIP-L y CLIP-G; sin T5) |
-| Tipos de cuantizacion | w8a16 en el transformer; fp16 en CLIP-L, CLIP-G y VAE decoder |
-| Idiomas soportados | no disponible |
-| Licencia | stabilityai-ai-community (license: other) |
-| Formato de pesos | binarios QNN (.bin), safetensors (time_text_embed), tokenizers CLIP |
-| Resoluciones soportadas | 1024x1024, 1152x896, 896x1152, 1408x768, 768x1408 |
-| Pasos de muestreo | 16-20 recomendados; CFG 4.5 |
-| Tamano del repo | 14,7 GB |
+| Longitud de contexto | no disponible (modelo de difusion, no de texto; la longitud de prompt depende de los codificadores CLIP-L, CLIP-G y T5-XXL opcional) |
+| Tipos de cuantizacion | w8a16 (pesos 8 bits, activaciones 16 bits) en NPU; T5 opcional en fp8_e4m3fn sobre CPU |
+| Idiomas soportados | no disponible (el modelo base soporta principalmente ingles; no se detalla en la informacion) |
+| Licencia | stabilityai-ai-community (licencia comunitaria de Stability AI) |
+| Formato de pesos | Binarios QNN propietarios para NPU, mas safetensors para el T5 opcional |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es el MMDiT de Stable Diffusion 3.5 Medium, un transformer de difusión con bloques de doble atención para texto e imagen. La conversión mantiene las matemáticas originales pero reescribe el grafo para la NPU: se reexpresa la atención con RMSNorm en orden head-major y la escala de query plegada, K transpuesta explícita, 4 grupos de cabezas y GELU de una sola operación (opset 20). Según el autor, el grafo coincide con PyTorch a coseno 1.000000. El transformer se exportó a ONNX en formas fijas y se dividió en cuatro partes para la exportación.
+La arquitectura subyacente es la del Stable Diffusion 3.5 Medium de Stability AI, un transformer de difusion multimodal (MMDiT) que combina atención sobre tokens de texto e imagen. Esta conversión no reentrena el modelo: toma los pesos originales y los cuantiza a w8a16 para ejecutarse en la NPU Hexagon mediante el backend QNN de Qualcomm. El pipeline divide el transformer en dos partes (part 0 y part 1) que se ejecutan secuencialmente en la NPU, con el codificador CLIP-L y CLIP-G también convertidos a binarios QNN. El codificador T5-XXL es opcional y se ejecuta en CPU con pesos fp8, importados de un repositorio externo (comfyanonymous/flux_text_encoders, Apache-2.0).
 
-La cuantización se realizó con AI Hub produciendo modelos QDQ w8a16, calibrados sobre 64 entradas reales de denoising (16 prompts, timesteps mixtos, condicionales e incondicionales). Las cuatro partes cuantizadas se fusionaron en dos mitades porque un único grafo excede la memoria por contexto de la NPU (unos 3,75 GB). La compilación se hizo a qnn_dlc y el enlazado a context binaries con QAIRT 2.52 y Hexagon v73. No se detalla el entrenamiento original del modelo base en la información disponible; esta conversión no reentrena, solo reescribe y cuantiza.
+No se dispone de información sobre el dataset de entrenamiento original ni sobre procesos de RLHF o DPO en esta conversión, ya que se trata de una cuantización del modelo base. La innovación técnica principal es la ejecución completa del proceso de difusión en NPU sin GPU, con gestión de memoria que mantiene un pico de 5,5 GB de RAM y tiempos de carga de 10 a 12 segundos por resolución. El script permite exportar a 1920x1080 mediante recorte central y escalado Lanczos desde 1408x768.
 
 ## Capacidades
 
-- Generación de imágenes text-to-image en cinco resoluciones fijas, incluidas 16:9 y 9:16 para fotogramas de vídeo.
-- Ejecución completa en NPU Hexagon de Snapdragon X Elite / X Plus, sin GPU ni PyTorch.
-- Exportación a 1920x1080 mediante recorte central a 16:9 exacto (1365x768) y escalado Lanczos.
-- Soporte de múltiples semillas por invocación (`--seeds`).
-- Estilos artísticos variados (fotografía de fauna, linograbado, boceto al óleo) según los ejemplos del autor.
-- No soporta tool calling ni function calling (no es un modelo de lenguaje).
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles; el prompt se procesa con tokenizers CLIP sin T5.
-- Sin modo thinking ni visión de entrada; es exclusivamente generación de imagen.
+- Generación de imágenes text-to-image a partir de descripciones en lenguaje natural, con cinco resoluciones predefinidas: 1024x1024, 1152x896, 896x1152, 1408x768 y 768x1408.
+- Ejecución local en NPU Hexagon de Snapdragon X, sin GPU ni conexión a la nube.
+- Soporte opcional del codificador T5-XXL en CPU para mejorar el seguimiento de prompts complejos (escenas con múltiples objetos y relaciones).
+- Exportación a 16:9 exacto (1920x1080) mediante recorte central y escalado, útil para frames de vídeo.
+- Generación por lotes con múltiples semillas en una sola invocación.
+- Interfaz de Python (`SD35NPU`) y línea de comandos con parámetros de prompt, tamaño, semillas, pasos y exportación.
+- No se mencionan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento; es exclusivamente generación de imágenes.
 
 ## Casos de uso
 
-- Generación de imágenes en portátiles sin GPU: el pipeline corre íntegramente en la NPU, por lo que un portátil Snapdragon X puede producir imágenes sin tarjeta gráfica dedicada ni conexión a la nube, útil en entornos con requisitos de privacidad.
-- Creación de fotogramas para vídeo: las resoluciones 1408x768 y 768x1408 con exportación a 1920x1080 permiten generar frames 16:9 listos para montaje sin deformación.
-- Prototipado de conceptos artísticos: con 20 pasos y estilos como linograbado o boceto al óleo, sirve para explorar direcciones visuales rápidamente en local.
-- Ilustración de documentación técnica: la salida a 1024x1024 en unos 122 segundos permite generar imágenes de apoyo para manuales o presentaciones sin depender de servicios externos.
-- Educación y demostraciones de IA en el dispositivo: al no requerir cloud ni PyTorch, es adecuado para talleres que muestran inferencia local en NPU.
-- Generación por lotes de baja frecuencia: con 2-2,5 minutos por imagen, encaja en flujos donde la latencia no es crítica pero se quiere evitar el coste por API.
-- Privacidad de prompts: al ejecutarse localmente, los prompts no salen del equipo, lo que resulta útil en contextos con datos sensibles.
+- Generación de ilustraciones para documentación técnica en portátiles ARM: un desarrollador puede crear diagramas conceptuales o imágenes de portada sin salir del equipo, usando la NPU y manteniendo la batería, con tiempos de 2 a 2,5 minutos por imagen.
+- Creación de frames para vídeo en 16:9: la opción `--export 1920x1080` permite generar imágenes de fondo o storyboards con proporción exacta para edición de vídeo, recortando y escalando desde 1408x768.
+- Prototipado de prompts en local para proyectos de difusión: al no requerir GPU ni servicios externos, es adecuado para experimentar con semillas y pasos en un entorno Windows on ARM, comparando resultados con y sin T5.
+- Generación de imágenes de estilo artístico (linograbado, boceto al óleo, fotografía de fauna) para blogs o materiales divulgativos, con la posibilidad de fijar semillas para reproducibilidad.
+- Evaluación de rendimiento de NPUs en cargas de difusión: el repositorio incluye métricas de tiempo por llamada al transformer (2,25 s + 1,12 s a 1024x1024) que sirven para comparar hardware Snapdragon X.
+- Docencia y demostraciones de IA generativa en hardware de consumo: al necesitar solo 15 GB de disco y 5,5 GB de RAM, se puede desplegar en aulas con portátiles ARM sin infraestructura adicional.
+- Generación de imágenes con múltiples objetos y relaciones espaciales usando T5 opcional: aunque el coste es de 25 a 55 segundos adicionales por prompt nuevo, mejora la fidelidad en escenas complejas (por ejemplo, "un gato negro sobre libros y un perro blanco al lado").
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor sí reporta métricas de rendimiento medidas en un portátil Snapdragon X Elite (20 pasos, CFG 4.5, 40 llamadas al transformer por imagen):
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que se trata de un modelo de generación de imágenes. Sin embargo, la model card incluye métricas de rendimiento en hardware y una comparación cualitativa con y sin T5:
 
-| Tamano | Relacion | Tiempo por imagen | Llamada al transformer (parte 0 + parte 1) |
-|---|---|---|---|
-| 1024x1024 | 1:1 | aprox. 122 s | 2,25 s + 1,12 s |
-| 1152x896 / 896x1152 | aprox. 9:7 | aprox. 127-130 s | 2,34 s + 1,10 s |
-| 1408x768 / 768x1408 | 16:9 / 9:16 | aprox. 144-148 s | 2,43 s + 1,35 s |
+| Metrica | Valor |
+|---|---|
+| Tiempo por imagen a 1024x1024 (20 pasos, CFG 4.5) | ~122 s |
+| Tiempo por imagen a 1152x896 / 896x1152 | ~127–130 s |
+| Tiempo por imagen a 1408x768 / 768x1408 | ~144–148 s |
+| Llamada al transformer (parte 0 + parte 1) a 1024x1024 | 2,25 s + 1,12 s |
+| Carga del modelo por resolución | ~10–12 s |
+| Pico de RAM | ~5,5 GB |
+| Espacio en disco | ~15 GB (2,6 GB por resolución + 1,6 GB compartido) |
 
-Carga de modelos: aprox. 10-12 s, una vez por tamaño. Pico de RAM: aprox. 5,5 GB. El tiempo crece linealmente con los pasos; 8 pasos produce un denoising visiblemente incompleto.
+Prueba cualitativa con T5 (10 prompts × 2 semillas, 1024x1024, puntuación por modelo de IA):
+
+| Categoria | T5 off | T5 on |
+|---|---|---|
+| Quién hace qué y dónde | 18/32 | 28/32 |
+| Colores en persona/objeto correcto | 9/12 | 11/12 |
+| Texto en imagen (mayúsculas incluidas) | 10/12 | 11/12 |
+| Recuento de objetos | 5/6 | 4/6 |
+| Escenas simples | 27/28 | 27/28 |
+| Total | 69/90 | 81/90 |
 
 ## Requisitos de hardware
 
-- Portátil Windows 11 ARM64 con Snapdragon X Elite o X Plus (NPU Hexagon v73).
-- Python 3.12 (ARM64) y numpy para la parte de CPU.
-- Aprox. 15 GB de disco para el repo completo; aprox. 2,6 GB por tamaño más 1,6 GB compartidos si se descargan solo algunas resoluciones.
-- VRAM: no aplica; se ejecuta en NPU con pico de RAM de aprox. 5,5 GB.
-- No cabe en GPU consumer convencional porque los binarios son específicos de QNN/Hexagon; no se distribuyen pesos en safetensors completos para PyTorch.
-- Despliegue mediante el script `sd35_npu.py` y `qai_appbuilder`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este formato).
-- Latencia: aprox. 122-148 s por imagen a 20 pasos según resolución; carga inicial de 11-12 s.
+- Portátil con Windows 11 ARM64 y chip Snapdragon X series (probado en Snapdragon X X1-26-100; no se confirma compatibilidad con otras variantes).
+- RAM: aproximadamente 5,5 GB de pico durante la inferencia; 16 GB de RAM en el equipo de prueba.
+- Disco: unos 15 GB para el repositorio completo; se pueden descargar solo las resoluciones necesarias (2,6 GB por resolución más 1,6 GB compartido).
+- Python 3.12 ARM64 y el paquete `qai_appbuilder` (con nota específica en requirements.txt).
+- No requiere GPU dedicada; la NPU Hexagon es la unidad de cómputo principal.
+- El T5 opcional requiere 4,9 GB adicionales de pesos y unos 5,6 GB de RAM durante la codificación, ejecutándose en CPU.
+- Opciones de despliegue: script Python propio (`sd35_npu.py`), interfaz `SD35NPU` desde Python. No se mencionan vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- Latencia y throughput: ver tabla de benchmarks; el tiempo escala linealmente con el número de pasos (16–20 pasos recomendado; 8 pasos produce resultados visiblemente subdesarrollados).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Resoluciones | Licencia | Despliegue |
+| Modelo | Parametros | Contexto | Licencia | Despliegue | Notas |
 |---|---|---|---|---|---|
-| sivarajd/stable-diffusion-3.5-medium-qnn-snapdragon-x | no disponible (base SD 3.5 Medium) | 75 tokens (sin T5) | 5 fijas | stabilityai-ai-community | NPU Snapdragon X (QNN) |
-| stabilityai/stable-diffusion-3.5-medium | no disponible | 75 tokens con T5 | multiples | stabilityai-ai-community | GPU/PyTorch |
-| stable-diffusion-3.5-large | no disponible | 75 tokens con T5 | multiples | stabilityai-ai-community | GPU/PyTorch |
+| sivarajd/stable-diffusion-3.5-medium-qnn-snapdragon-x | no disponible (base 2,5 mil millones) | no aplica | stabilityai-ai-community | NPU Snapdragon X, Windows on ARM | Cuantizado w8a16, 2–2,5 min/imagen, 5,5 GB RAM |
+| stabilityai/stable-diffusion-3.5-medium (original) | 2,5 mil millones | no aplica | stabilityai-ai-community | GPU (PyTorch, Diffusers) | Requiere GPU; calidad completa sin cuantizar |
+| stable-diffusion-3.5-large (original) | no disponible en esta información | no aplica | stabilityai-ai-community | GPU | Mayor tamaño y calidad, no ejecutable en NPU de portátil |
+| Modelos de difusión para NPU Snapdragon (otros repositorios) | no disponible | no aplica | variable | NPU Snapdragon | No se dispone de comparativa directa en la información |
 
-La comparativa se limita al modelo base y a la variante large de la misma familia; no se dispone de datos de benchmarks ni de recuentos de parámetros en la información proporcionada para cuantificar diferencias de rendimiento.
+No se dispone de datos de rendimiento comparativo con alternativas en el mismo hardware; la comparación se limita a características de despliegue y licencia.
 
 ## Limitaciones y advertencias
 
-- Sin codificador T5: solo CLIP-L y CLIP-G, por lo que el prompt se lee hasta 75 tokens y la adherencia es menor que en SD 3.5 completo.
-- Las listas de varios objetos tienden a perder algunos; se recomienda poner el estilo primero y describir un sujeto principal.
-- Solo cinco resoluciones fijas; no admite tamaños arbitrarios.
-- Los tamaños con rejilla de parches de lado impar (por ejemplo 1360x768, rejilla 48x85) enlazan a contextos NPU mayores que no cargan; solo se distribuyen tamaños con lados múltiplos de 8.
-- Un único programa NPU a la vez (según el texto truncado de la model card).
-- Licencia stabilityai-ai-community: revisar restricciones de uso comercial en LICENSE.md antes de producción.
-- Riesgo de alucinación visual y de sesgos heredados del modelo base; no se documentan sesgos específicos en la información disponible.
-- Dependencia de hardware concreto (Snapdragon X Elite / X Plus); no es portable a otras NPU o GPU sin reconversión.
-- Repo con 0 descargas y 0 likes en el momento de la consulta; madurez y soporte comunitario limitados.
+- El modelo está diseñado exclusivamente para Windows 11 ARM64 con Snapdragon X; no funciona en x86, Linux ni GPUs convencionales.
+- La cuantización w8a16 puede degradar la calidad de imagen respecto al modelo original en fp16, aunque no se proporcionan métricas de fidelidad.
+- El recuento de objetos y la ortografía en texto dentro de la imagen siguen siendo débiles incluso con T5 (4/6 y 11/12 en las pruebas del autor); pueden aparecer extremidades o troncos adicionales.
+- La licencia stabilityai-ai-community impone restricciones de uso comercial; es necesario revisar el archivo LICENSE.md del repositorio.
+- El T5 opcional añade 25–55 segundos por prompt nuevo y 5,6 GB de RAM, y no corrige recuento ni ortografía.
+- Los benchmarks cualitativos fueron puntuados por un modelo de IA que conocía qué imagen correspondía a cada configuración, por lo que deben tomarse como orientativos.
+- No se detallan sesgos específicos del modelo base en la información disponible; se heredan los del SD 3.5 Medium original.
+- El rendimiento puede variar en chips Snapdragon X distintos al X1-26-100 probado; no se confirma compatibilidad con Snapdragon X Elite o Plus.
+- El repositorio tiene muy pocas descargas (19) y ningún "like", lo que sugiere poca validación por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sivarajd/stable-diffusion-3.5-medium-qnn-snapdragon-x
+- Repositorio Hugging Face: https://huggingface.co/sivarajd/stable-diffusion-3.5-medium-qnn-snapdragon-x
 - Modelo base: https://huggingface.co/stabilityai/stable-diffusion-3.5-medium
-- Licencia: LICENSE.md en el repositorio
-- Ejemplos y prompts: `examples/prompts.json` en el repositorio
+- Codificador T5 opcional (comfyanonymous/flux_text_encoders): https://huggingface.co/comfyanonymous/flux_text_encoders
+- Licencia del modelo base: LICENSE.md dentro del repositorio (stabilityai-ai-community)
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información proporcionada.

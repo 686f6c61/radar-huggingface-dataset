@@ -2,82 +2,80 @@
 
 ## Resumen
 
-GigaBrain-WBC-0.5 es un modelo de control corporal completo (whole-body control, WBC) para el robot humanoide Unitree G1, desarrollado por open-gigaai. Se presenta como un "behavior world model" orientado a seguimiento robusto de movimiento con interaccion con el entorno: una unica politica neuronal cubre tareas de motion tracking, recuperacion de caidas e interaccion con terreno irregular. El modelo se distribuye como par de redes ONNX (encoder y decoder) junto con un checkpoint de entrenamiento en PyTorch, lo que permite tanto el despliegue en inferencia como el ajuste fino posterior.
+GigaBrain-WBC-0.5 es una política de control de cuerpo completo (whole-body control, WBC) para robots humanoides, desarrollada por el equipo open-gigaai (vinculado a la Universidad de Tsinghua y a investigadores del ecosistema GigaAI, según la autoría del paper). Se presenta como un "behavior world model" que unifica en una sola política tres comportamientos habitualmente tratados por separado: seguimiento de movimiento (motion tracking), recuperación de caídas y interacción con terreno irregular. El modelo está entrenado mediante aprendizaje por refuerzo y se distribuye en formato ONNX para su despliegue en el robot Unitree G1, con un checkpoint adicional para el robot Maker L01.
 
-El modelo resuelve un problema clasico en robotica humanoide: la fragmentacion de controladores especializados por tarea. En lugar de mantener politicas separadas para caminar, levantarse tras una caida o adaptarse a pendientes, GigaBrain-WBC-0.5 propone una politica unica entrenada con aprendizaje por refuerzo que generaliza entre estos regimenes. Incluye ademas un modelo auxiliar para el robot Maker L01, con una politica AMP (Adversarial Motion Priors) para los estados base de locomocion y el par encoder/decoder de GIGA-WBC.
+La relevancia del modelo reside en su planteamiento de política única: en lugar de encadenar controladores especializados con lógicas de conmutación frágiles, GigaBrain-WBC-0.5 aprende un comportamiento que cubre el ciclo completo de locomoción, incluida la recuperación tras una caída, lo que simplifica la integración en producción y reduce los fallos por transiciones entre modos. El repositorio ocupa 1,3 GB e incluye el checkpoint de entrenamiento (para fine-tuning) y los pares encoder/decoder exportados a ONNX.
 
-La relevancia actual reside en su enfoque de "world model de comportamiento" aplicado a control motor, su publicacion en arXiv (2608.18234) y la disponibilidad de datos de entrenamiento y benchmark en abierto. El repositorio ocupa 0,9 GB y la licencia Apache-2.0 facilita su uso comercial e industrial. No es un modelo de lenguaje: no procesa texto ni imagenes, sino observaciones propioceptivas y comandos de referencia para producir acciones articulares a alta frecuencia.
+No se dispone de información sobre el número de parámetros, la longitud de contexto (concepto no aplicable a una política de control) ni los idiomas soportados, ya que no se trata de un modelo de lenguaje sino de una política robótica. La licencia es Apache-2.0, lo que permite uso comercial sin restricciones adicionales.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Politica neuronal encoder/decoder exportada a ONNX; entrenada con aprendizaje por refuerzo (RL); incluye politica AMP auxiliar para locomocion base |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de control, no de lenguaje); ventana de observacion definida en `model_config.yaml`, valor no disponible |
-| Tipos de cuantizacion | no disponible (se distribuye en ONNX y checkpoint PyTorch sin cuantizar) |
-| Idiomas soportados | no aplica (modelo de robotica; sin capacidades linguisticas) |
+| Arquitectura | Política de control entrenada por refuerzo (RL), exportada como par encoder/decoder ONNX; modelo de comportamiento ("behavior world model") para control de cuerpo completo |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (no aplicable: política de control robótico) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (no aplicable) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`policy_encoder.onnx`, `policy_decoder.onnx`, `amp_terrain.onnx`) y checkpoint PyTorch (`checkpoint.pt`) |
+| Formato de pesos | ONNX (encoder/decoder exportados) y checkpoint `.pt` de PyTorch para fine-tuning |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se compone de un encoder de referencia y un decoder de acciones, ambos exportados a ONNX, que en conjunto implementan la politica GIGA-WBC. El encoder procesa la referencia de movimiento y el estado del robot, y el decoder genera las acciones articulares de control corporal completo. Para el robot Maker L01 se incluye ademas `amp_terrain.onnx`, una politica de locomocion basada en Adversarial Motion Priors que cubre los estados de marcha base. El checkpoint `checkpoint.pt` del Unitree G1 se ofrece para ajuste fino, y `model_config.yaml` documenta la configuracion de observaciones de ese checkpoint.
+La model card describe GigaBrain-WBC-0.5 como un "behavior world model" para seguimiento robusto de cuerpo completo con interacción con el entorno. La política se distribuye como un par encoder/decoder en ONNX: el encoder procesa la referencia de movimiento y las observaciones, y el decoder produce las acciones de control. Además del par principal, el paquete incluye un checkpoint de entrenamiento en PyTorch (`checkpoint.pt`) acompañado de un `model_config.yaml` que define la configuración de observaciones, lo que permite fine-tuning sobre el propio checkpoint.
 
-El entrenamiento se basa en aprendizaje por refuerzo con interaccion explicita con el entorno, segun describe el paper. El modelo se plantea como un "behavior world model": aprende la dinamica de comportamiento del robot y su respuesta ante comandos implausibles, perturbaciones y terreno variable. No se dispone en la informacion proporcionada del numero de tokens o muestras de entrenamiento, la composicion exacta del dataset ni si se emplearon etapas de RLHF o DPO (no aplicables en este dominio). Los datos de entrenamiento y benchmark se publican en el dataset `open-gigaai/GigaBrain-WBC-0.5-TerrainData`, distribuido como dos archivos tar sin comprimir que contienen aproximadamente 29.000 ficheros de pocos kilobytes cada uno.
+El entrenamiento se realiza mediante aprendizaje por refuerzo, con un dataset de terreno publicado aparte (`GigaBrain-WBC-0.5-TerrainData`). La innovación declarada es la cobertura de tres regímenes con una sola política: seguimiento de movimiento, recuperación de caídas y locomoción sobre terreno irregular. Para el robot Maker L01 se incluye además una política AMP (Adversarial Motion Priors) para los estados base de marcha (`amp_terrain.onnx`), junto con el encoder de referencia GIGA-WBC y el decoder de acciones. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF/DPO (no aplicables en este dominio).
 
 ## Capacidades
 
-- Seguimiento de movimiento de cuerpo completo (motion tracking) para el humanoide Unitree G1.
-- Recuperacion de caidas integrada en la misma politica, sin conmutacion a un controlador separado.
-- Interaccion con terreno: adaptacion a superficies irregulares y pendientes.
-- Robustez ante comandos implausibles o inconsistentes.
-- Locomocion base mediante politica AMP entrenada con Adversarial Motion Priors (Maker L01).
-- Despliegue en inferencia mediante par encoder/decoder ONNX, compatible con el runner de evaluacion y el controlador de despliegue del repositorio.
-- Ajuste fino a partir del checkpoint PyTorch del Unitree G1.
-- No soporta tool calling, agentes conversacionales, vision, audio ni capacidades multilingues: es exclusivamente un modelo de control motor.
+- Seguimiento de movimiento de cuerpo completo (whole-body motion tracking) sobre el humanoide Unitree G1.
+- Recuperación de caídas integrada en la misma política, sin conmutación explícita a un controlador de recuperación separado.
+- Locomoción e interacción sobre terreno irregular (terrain interaction).
+- Política AMP adicional para los estados base de marcha en el robot Maker L01.
+- Exportación a ONNX para inferencia en el bucle de control del robot.
+- Checkpoint de PyTorch para fine-tuning con configuración de observaciones incluida.
+- No soporta tool calling, function calling, agentes de razonamiento ni capacidades multilingües: es una política de control motor, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Control de cuerpo completo en el Unitree G1: el par ONNX encoder/decoder se carga directamente en el controlador de despliegue del repositorio para generar acciones articulares a partir de referencias de movimiento y observaciones propioceptivas.
-- Recuperacion autonoma de caidas en entornos reales: al integrar la recuperacion en la misma politica, el robot puede levantarse tras una perturbacion sin necesidad de detectar el fallo y conmutar a un modulo especializado, lo que simplifica la maquina de estados del sistema.
-- Navegacion por terreno irregular: la interaccion con el entorno entrenada permite operar en superficies no planas, util en inspeccion industrial, almacenes y entornos de construccion.
-- Investigacion en aprendizaje por refuerzo para robotica: el checkpoint `checkpoint.pt` y el `model_config.yaml` permiten reproducir el entrenamiento y ajustar la politica a nuevas morfologias o tareas.
-- Benchmark de control corporal completo: el dataset TerrainData facilita la comparacion objetiva de politicas WBC bajo condiciones de terreno y comandos controlados.
-- Prototipado de politicas de locomocion con AMP: la politica `amp_terrain.onnx` del Maker L01 sirve como base para experimentar con estados de marcha antes de escalar al control corporal completo.
-- Integracion en simulacion: el runner de evaluacion del repositorio permite validar la politica en simulador antes de desplegarla en el robot fisico, reduciendo el riesgo de danos en hardware.
+- Despliegue de locomoción en el Unitree G1: cargar el par `policy_encoder.onnx`/`policy_decoder.onnx` en el controlador de despliegue del repositorio para ejecutar seguimiento de movimiento en el robot real.
+- Recuperación autónoma tras caídas: al integrar la recuperación en la misma política, el robot puede levantarse sin lógica de conmutación externa, reduciendo el tiempo de inactividad en entornos no estructurados.
+- Navegación en terreno irregular: el modelo está entrenado con datos de terreno (`GigaBrain-WBC-0.5-TerrainData`), lo que lo hace adecuado para superficies no planas en tareas de inspección o logística.
+- Investigación en aprendizaje por refuerzo para robótica: el checkpoint `.pt` y el `model_config.yaml` permiten reproducir el entrenamiento y hacer fine-tuning sobre nuevas morfologías o tareas.
+- Evaluación en simulación: el runner de evaluación del repositorio de código permite validar la política en simulación antes de transferirla al hardware.
+- Prototipado con el robot Maker L01: la política AMP y el par encoder/decoder específicos permiten arrancar un pipeline de locomoción base en esta plataforma.
+- Benchmarking de control de cuerpo completo: el dataset de terreno publicado facilita comparar políticas WBC bajo condiciones controladas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio completo ocupa 0,9 GB, pero el tamano individual de los ficheros ONNX no se detalla en la informacion proporcionada.
-- GPU recomendadas: no disponible. Al ser un modelo de control a alta frecuencia, se espera que requiera baja latencia, pero no se especifican modelos de GPU concretos.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 1,3 GB e incluye checkpoint de entrenamiento y exportaciones ONNX; el tamaño exacto de los modelos ONNX no se detalla.
+- GPU recomendadas: no disponible. Al ser una política de control con inferencia en el bucle del robot, es habitual el despliegue en CPU o en GPUs integradas del propio robot, pero la información proporcionada no lo confirma.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ONNX Runtime (formato nativo de los pesos); el repositorio de codigo incluye runner de evaluacion y controlador de despliegue. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este dominio.
+- Opciones de despliegue: ONNX Runtime (formato nativo del modelo), a través del runner de evaluación y el controlador de despliegue del repositorio `open-gigaai/giga-brain-wbc`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de control corporal completo para humanoides con los que establecer una comparacion de parametros, contexto o rendimiento.
+No disponible. La información proporcionada no incluye modelos comparables de control de cuerpo completo para humanoides con los que contrastar parámetros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- El modelo esta especializado en el Unitree G1 y, para la politica AMP, en el Maker L01; no es directamente transferible a otras morfologias sin reentrenamiento.
-- No dispone de capacidades de lenguaje, vision ni audio; no debe evaluarse con metricas de modelos generativos.
-- No se han publicado resultados de benchmarks en la informacion disponible, por lo que el rendimiento real frente a alternativas no puede verificarse.
-- El despliegue en robot fisico conlleva riesgos de seguridad: es imprescindible validar en simulacion con el runner del repositorio antes de ejecutar en hardware.
-- La licencia Apache-2.0 permite uso comercial, pero el usuario debe verificar el cumplimiento de las licencias de dependencias y del propio robot.
-- El dataset TerrainData se distribuye como archivos tar sin comprimir de aproximadamente 29.000 ficheros, lo que puede complicar su gestion en sistemas de almacenamiento con limites de inodos.
-- No se documentan sesgos en el sentido de modelos de lenguaje; sin embargo, el rendimiento puede degradarse ante condiciones fisicas no representadas en el entrenamiento (terrenos, cargas o perturbaciones fuera de distribucion).
+- El modelo está entrenado y validado para plataformas concretas (Unitree G1 y Maker L01); su transferencia a otras morfologías requiere fine-tuning y no está garantizada.
+- No se dispone de datos sobre sesgos, tasas de alucinación (concepto no aplicable) ni robustez fuera de las condiciones del dataset de entrenamiento.
+- La recuperación de caídas y la locomoción en terreno irregular dependen de la calidad y cobertura del dataset de terreno; no se detalla su composición.
+- El despliegue en robot real exige el controlador del repositorio de código y una configuración de observaciones coherente con `model_config.yaml`; un desajuste puede degradar el comportamiento.
+- La licencia Apache-2.0 permite uso comercial, pero no se especifican garantías ni soporte por parte de los autores.
+- No se documentan requisitos de seguridad para operación cerca de personas; en un humanoide, los fallos de control conllevan riesgo físico y requieren pruebas exhaustivas en simulación y entornos controlados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/open-gigaai/GigaBrain-WBC-0.5
-- Dataset de entrenamiento y benchmark: https://huggingface.co/datasets/open-gigaai/GigaBrain-WBC-0.5-TerrainData
-- Paper en arXiv: https://arxiv.org/abs/2608.18234
-- Pagina del proyecto: https://shepherd1226.github.io/gigabrain-wbc-0.5/
-- Codigo y documentacion: https://github.com/open-gigaai/giga-brain-wbc
+- Paper (arXiv): https://arxiv.org/abs/2608.18234
+- Página del proyecto: https://shepherd1226.github.io/gigabrain-wbc-0.5/
+- Código y documentación: https://github.com/open-gigaai/giga-brain-wbc
+- Dataset de terreno: https://huggingface.co/datasets/open-gigaai/GigaBrain-WBC-0.5-TerrainData

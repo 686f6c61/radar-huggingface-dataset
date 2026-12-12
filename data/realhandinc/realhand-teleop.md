@@ -2,111 +2,94 @@
 
 ## Resumen
 
-RealHand Teleop es un paquete de software y activos de robotica para teleoperar el robot bimanual RealHand P7 equipado con manos diestras RealHand L6, O6 o L20, utilizando un casco PICO 4 Ultra. Lo desarrolla realhandinc y se distribuye a traves de Hugging Face con el pipeline `robotics`. No se trata de un modelo de lenguaje ni de un modelo de IA con pesos entrenados: es un bundle de integracion para NVIDIA Isaac Sim, Isaac Lab e Isaac Teleop que incluye activos USD del robot, URDF y mallas de las manos, escenas de inspeccion y kitting, y scripts de lanzamiento y calibracion.
+RealHand Teleop es un paquete de software y activos de robotica publicado por RealHand Inc. en Hugging Face. No se trata de un modelo de IA en el sentido habitual: no contiene pesos preentrenados ni un modelo neuronal. Es un conjunto de integracion para teleoperar el robot bimanual RealHand P7, equipado con las manos diestras L6, O6 o L20, desde un casco PICO 4 Ultra a traves de OpenXR, Isaac Sim, Isaac Lab e Isaac Teleop.
 
-El paquete resuelve el problema de conectar un dispositivo XR comercial (PICO 4 Ultra via OpenXR y CloudXR) con un simulador fisicamente realista (Isaac Sim 6.0.0.1 sobre Isaac Lab `release/3.0.0-beta2`) para generar trayectorias de teleoperacion bimanual con manos diestras de multiples grados de libertad. Soporta tres modos de entrada: controladores PICO, seguimiento de manos OpenXR de 26 articulaciones y guantes RealForce FFG, combinables con tres modelos de mano.
+El paquete resuelve el problema de conectar un dispositivo XR comercial con un simulador fisico de robotica y un robot bimanual con manos diestras, incluyendo retargeting de manos, cinematica inversa de doble brazo basada en Pink y calibracion de guantes RealForce. Es relevante para laboratorios de robotica que necesitan capturar demostraciones de manipulacion diestra para entrenamiento de politicas (imitation learning, RL) sin depender de hardware propietario cerrado.
 
-Es relevante para equipos de robotica que necesiten recolectar demostraciones de manipulation diestra, validar cinematica inversa de doble brazo basada en Pink o prototipar celdas de trabajo de inspeccion y kitting sin depender de hardware fisico. El repositorio ocupa 0,2 GB y no contiene pesos de modelos preentrenados, runtimes de NVIDIA ni el SDK externo FFG, que deben instalarse por separado.
+El repositorio ocupa 0,2 GB y contiene activos USD, URDF y mallas, scripts de lanzamiento y calibracion, y una celda de trabajo de inspeccion y kitting autocontenida. La licencia es doble, Apache 2.0 y BSD 3-Clause, y el resto de dependencias (Isaac Sim, Isaac Lab, Isaac Teleop, CloudXR, runtime de PICO y SDK de FFG) se distribuyen por separado bajo sus propias licencias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (bundle de software y activos de robotica para Isaac Sim / Isaac Lab / Isaac Teleop) |
+| Arquitectura | No aplica (paquete de software y activos de robotica; no es un modelo neuronal) |
 | Parametros totales | No disponible (no contiene pesos de modelo) |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 y BSD-3-Clause (`apache-2.0-and-bsd-3-clause`, con campo `license: other` en la model card) |
-| Formato de pesos | No aplica; activos en USD (Isaac Lab), URDF y mallas para las manos L6, O6 y L20 |
-| Tamano del repositorio | 0,2 GB |
-| Robot soportado | RealHand P7 bimanual (14 articulaciones de brazo) |
-| Manos soportadas | RealHand L6, O6 y L20 |
-| Dispositivo XR | PICO 4 Ultra via OpenXR |
-| Modos de entrada | `controller`, `handtracking`, `controller_ffg` |
-| Version de Isaac Sim probada | 6.0.0.1 |
-| Version de Isaac Lab probada | `release/3.0.0-beta2` (commit `1a88953ca1cd246feebb9e33b8d381c2c0b4736d`, metadatos de paquete 6.1.5) |
-| Version de Isaac Teleop probada | 1.3.105rc1 |
-| Sistema operativo probado | Ubuntu 24.04.4 LTS |
-| Python probado | 3.12.3 |
-| Descargas en Hugging Face | 0 |
-| Likes en Hugging Face | 3 |
+| Idiomas soportados | No disponible (el paquete y la documentacion estan en ingles) |
+| Licencia | Apache 2.0 y BSD 3-Clause (doble) |
+| Formato de pesos | No aplica; activos en USD, URDF y mallas |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura de red neuronal ni proceso de entrenamiento en este repositorio. Se trata de una integracion de software compuesta por: activos USD versionados del robot P7 con ensamblajes verificados de brida de muneca para las manos L6, O6 y L20; activos URDF y mallas de las tres manos; un pipeline de teleoperacion que mapea poses de controladores PICO u OpenXR al robot; cinematica inversa de doble brazo basada en Pink; y una celda de trabajo autocontenida de inspeccion y kitting con gravedad y autocolision de manos activadas por defecto.
+No hay arquitectura de red neuronal ni proceso de entrenamiento. El paquete integra tres capas: el simulador NVIDIA Isaac Sim 6.0.0.1, el framework Isaac Lab (rama `release/3.0.0-beta2`, commit `1a88953ca1cd246feebb9e33b8d381c2c0b4736d`) e Isaac Teleop 1.3.105rc1 como capa de entrada XR. La comunicacion XR se realiza mediante OpenXR y CloudXR inalambrico desde el PICO 4 Ultra.
 
-El mapeo de entrada se organiza en tres modos. En `controller`, la pose de los brazos proviene de los controladores izquierdo y derecho y las articulaciones de la mano del gatillo correspondiente. En `handtracking`, la pose proviene de las munecas OpenXR y la mano se articula con el esqueleto de 26 articulaciones de OpenXR. En `controller_ffg`, los brazos se controlan con los controladores PICO y las manos con los guantes RealForce FFG, requiriendo el SDK `FFG_realhand_pure_python` (paquete `realhand_pure_python`) para lectura serie, carga de calibracion y retargeting. Los tres modelos de mano soportan los tres modos.
-
-La pose de reposo al arrancar y al resetear coloca ambos brazos rectos hacia abajo junto al cuerpo, con manos abiertas, dedos hacia abajo y dorsos hacia los lados externos (palmas hacia dentro); las 14 articulaciones de brazo parten de cero y los montajes fijos de mano en espejo fijan esa orientacion. El torso usa geometria de colision por descomposicion convexa para dejar libre el espacio junto al cuerpo donde se bajan los brazos; el cocinado inicial de colisiones puede tardar mas en el primer arranque y los ajustes de colision de dedos son independientes. Se incluye una montura imprimible en 3D para los controladores PICO en configuraciones con guantes FFG, ademas de herramientas de calibracion FFG en tiempo de ejecucion y offline.
+La cinematica inversa de doble brazo se resuelve con Pink, una libreria de IK basada en QP. El retargeting de manos admite tres modos: controladores PICO (pose de brazo por controlador y articulaciones de mano por gatillo), seguimiento de manos OpenXR con esqueleto de 26 articulaciones, y modo `controller_ffg` que combina poses de brazo por controlador con articulaciones de mano leidas de guantes RealForce mediante el SDK Python puro de FFG. La geometria de colision del torso usa descomposicion convexa para liberar el espacio lateral donde se apoyan los brazos en reposo.
 
 ## Capacidades
 
-- Teleoperacion bimanual del robot RealHand P7 con 14 articulaciones de brazo en Isaac Sim e Isaac Lab.
-- Control de manos diestras RealHand L6, O6 y L20, seleccionables con `P7_REALHAND_HAND_MODEL=l6|o6|l20`.
+- Teleoperacion bimanual del robot RealHand P7 con las manos L6, O6 o L20, seleccionables mediante `P7_REALHAND_HAND_MODEL=l6|o6|l20`.
 - Tres modos de entrada seleccionables con `P7_REALHAND_INPUT_MODE=controller|handtracking|controller_ffg`.
-- Seguimiento de manos OpenXR con esqueleto de 26 articulaciones.
-- Retargeting desde guantes RealForce FFG a las articulaciones de las manos L6, O6 y L20.
-- Cinematica inversa de doble brazo basada en Pink.
-- Celda de trabajo de inspeccion y kitting autocontenida, con gravedad y autocolision de manos activadas por defecto.
-- Herramientas de calibracion FFG en tiempo de ejecucion y offline.
-- Activos USD versionados resueltos directamente por las configuraciones de `isaaclab_assets`.
-- Montura imprimible en 3D para controladores PICO en configuraciones con guantes FFG.
-- No incluye capacidades de generacion de texto, vision por computador, codigo, matematicas, tool calling ni razonamiento multi-paso.
+- Seguimiento de manos OpenXR con esqueleto de 26 articulaciones para retargeting de dedos.
+- Lectura y calibracion de guantes RealForce (FFG) en tiempo de ejecucion y en modo offline.
+- Cinematica inversa de doble brazo con Pink para resolver poses de brazo a partir de objetivos de muneca.
+- Activos USD versionados con ensamblajes de brida de muneca verificados, resueltos directamente por las configuraciones de `isaaclab_assets`.
+- Celda de trabajo de inspeccion y kitting autocontenida, con gravedad y autocolision de mano activadas por defecto.
+- Soporte de montaje impreso en 3D para controladores PICO en configuraciones con guantes FFG.
 
 ## Casos de uso
 
-- Recoleccion de demostraciones para aprendizaje por imitacion: el modo `handtracking` captura poses de mano de 26 articulaciones desde PICO 4 Ultra y las retargetiza al robot P7, generando trayectorias bimanuales etiquetadas utiles para entrenar politicas de manipulacion diestra.
-- Validacion de cinematica inversa de doble brazo: la integracion con Pink permite comprobar en simulacion si una pose de muneca objetivo es alcanzable por ambos brazos antes de desplegar en hardware fisico.
-- Prototipado de celdas de inspeccion y kitting: la escena autocontenida con gravedad y autocolision permite evaluar secuencias de recogida y colocacion con las manos L6, O6 o L20 sin montar una celda real.
-- Teleoperacion con guantes hapticos en laboratorio: el modo `controller_ffg` combina controladores PICO para los brazos con guantes RealForce para las manos, adecuado para tareas que requieren control fino de dedos y registro de fuerza.
-- Evaluacion comparativa de morfologias de mano: al soportar L6, O6 y L20 con los mismos tres modos de entrada, permite medir el impacto del numero de dedos y grados de libertad en la destreza alcanzable dentro de la misma escena.
-- Formacion de operadores: un tecnico puede practicar secuencias de inspeccion en el simulador con el mismo casco y controladores que usaria en el robot real, reduciendo el riesgo de danar hardware durante el aprendizaje.
-- Desarrollo de integraciones XR-robotica: sirve como referencia funcional de como conectar OpenXR y CloudXR con Isaac Teleop para streaming inalambrico de poses a un simulador.
+- Captura de demostraciones para imitation learning: el modo `handtracking` registra trayectorias de brazo y dedos sobre el P7 en Isaac Lab, generando datasets de manipulacion diestra reutilizables para entrenar politicas.
+- Investigacion en manipulacion bimanual: la celda de inspeccion y kitting permite reproducir tareas de ensamblaje con dos brazos y manos de 6 a 20 grados de libertad por mano, con fisica y colisiones activas.
+- Evaluacion de retargeting de guantes: el modo `controller_ffg` compara la fidelidad de los guantes RealForce frente al seguimiento OpenXR en las mismas tareas, util para validar hardware de captura.
+- Desarrollo de algoritmos de IK: la integracion con Pink permite experimentar con solvers de doble brazo y comparar estrategias de resolucion ante objetivos de muneca alcanzables o singulares.
+- Formacion y teleoperacion remota: con CloudXR y PICO 4 Ultra, un operador puede controlar el robot simulado de forma inalambrica, lo que sirve para prototipar interfaces de operacion antes de desplegar en hardware real.
+- Pruebas de regresion de activos roboticos: los paquetes USD versionados permiten verificar que cambios en mallas, bridas o limites articulares no rompen las configuraciones de Isaac Lab en integracion continua.
+- Prototipado de montajes fisicos: el soporte impreso en 3D para controladores PICO facilita replicar la configuracion de captura en laboratorio sin comprar utillaje adicional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta compatibilidad de versiones (Ubuntu 24.04.4 LTS, Python 3.12.3, Isaac Sim 6.0.0.1, Isaac Lab `release/3.0.0-beta2`, Isaac Teleop 1.3.105rc1, PICO 4 Ultra con OpenXR) y advierte de que el cocinado inicial de colisiones puede tardar mas en el primer arranque, sin cifras de latencia ni throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas de exito de tareas, latencia de teleoperacion ni tasas de error de retargeting.
 
 ## Requisitos de hardware
 
-- GPU NVIDIA con driver Linux reciente compatible con Isaac Sim; validar con `nvidia-smi`. No se especifica modelo ni VRAM minima en la informacion disponible.
-- Casco PICO 4 Ultra con controladores para los tres modos de entrada.
-- Runtime CloudXR para el flujo actual de streaming XR inalambrico; requiere aceptar una vez el EULA de NVIDIA CloudXR.
-- Estacion de trabajo con Ubuntu 24.04.4 LTS y Python 3.12.3.
-- Isaac Sim 6.0.0.1, Isaac Lab en la rama/commit probados e Isaac Teleop 1.3.105rc1 instalados por separado; el bundle no los redistribuye.
-- SDK `FFG_realhand_pure_python` solo para el modo `controller_ffg`, instalado como hermano del repositorio en `$REALHAND_WORKSPACE/FFG_realhand_pure_python-main`.
-- Variables de entorno relevantes: `REALHAND_WORKSPACE`, `REALHAND_TELEOP_ROOT`, `ISAACLAB_ROOT`, `ISAACLAB_ENV`, `P7_REALHAND_FFG_SDK_PATH`.
-- Opciones de despliegue: lanzadores propios del bundle sobre Isaac Teleop (entry points de OpenXR y CloudXR); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este paquete.
-- Latencia y throughput: no disponibles.
+- GPU NVIDIA con driver Linux reciente compatible con Isaac Sim; validar con `nvidia-smi`. No se especifica VRAM minima en la informacion disponible.
+- Sistema operativo probado: Ubuntu 24.04.4 LTS, Python 3.12.3.
+- Isaac Sim 6.0.0.1, Isaac Lab `release/3.0.0-beta2` e Isaac Teleop 1.3.105rc1 como dependencias obligatorias en todos los modos.
+- Casco PICO 4 Ultra con controladores y ruta OpenXR a traves de Isaac Teleop.
+- Runtime CloudXR para el flujo inalambrico actual; requiere aceptar la EULA de NVIDIA CloudXR una vez antes del primer uso.
+- SDK Python puro de FFG (`FFG_realhand_pure_python`) solo para el modo `controller_ffg`.
+- No se documentan latencias ni throughput estimados. La primera cocion de colisiones del torso puede tardar mas en el primer arranque.
 
 ## Comparativa con modelos similares
 
-| Proyecto | Tipo | Robot / manos | Dispositivo XR | Licencia | Disponibilidad |
+| Proyecto | Tipo | Robot soportado | Entrada XR | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RealHand Teleop | Bundle de teleoperacion para Isaac Sim / Isaac Lab | RealHand P7 con L6, O6 o L20 | PICO 4 Ultra (OpenXR, CloudXR) | Apache-2.0 y BSD-3-Clause | Hugging Face `realhandinc/realhand-teleop`, 0 descargas |
-| NVIDIA Isaac Teleop | Framework de teleoperacion | Depende de los activos del usuario | OpenXR, CloudXR | Terminos de NVIDIA | Instalacion separada, no redistribuido aqui |
-| Alternativas de teleoperacion generica | No disponible | No disponible | No disponible | No disponible | No disponible |
+| RealHand Teleop | Paquete de integracion y activos | RealHand P7 con manos L6, O6 y L20 | PICO 4 Ultra via OpenXR y CloudXR | Apache 2.0 y BSD 3-Clause | Hugging Face |
+| Isaac Lab Teleop (NVIDIA) | Framework de teleoperacion | Generico, segun activos | OpenXR | BSD 3-Clause | GitHub de NVIDIA |
+| ALOHA / Mobile ALOHA | Stack de bajo coste | ALOHA y variantes | Teleoperacion fisica con brazos lider | MIT (segun repositorio) | GitHub |
 
-No se dispone de datos de benchmarks ni de otros bundles publicos equivalentes en la informacion proporcionada para establecer una comparacion cuantitativa.
+No se dispone de datos de rendimiento comparativo entre estas opciones en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no contiene pesos, no genera texto, no procesa imagenes y no admite tool calling ni razonamiento.
-- El repositorio no incluye los runtimes de NVIDIA (Isaac Sim, Isaac Lab, Isaac Teleop, CloudXR) ni el SDK FFG; deben instalarse por separado y sus licencias upstream aplican de forma independiente.
-- La licencia se declara como `other` con nombre `apache-2.0-and-bsd-3-clause`; conviene revisar el fichero LICENSE antes de uso comercial, ya que la combinacion de dos licencias puede implicar obligaciones distintas segun el componente.
-- La compatibilidad esta verificada unicamente contra versiones concretas (Isaac Sim 6.0.0.1, Isaac Lab `release/3.0.0-beta2`, Isaac Teleop 1.3.105rc1, Ubuntu 24.04.4 LTS, Python 3.12.3); otras versiones pueden romper la integracion.
-- El modo `controller_ffg` depende del SDK `FFG_realhand_pure_python` alojado en un repositorio externo de GitHub, lo que introduce una dependencia de disponibilidad y mantenimiento ajena al bundle.
-- El flujo XR actual requiere CloudXR y aceptar el EULA de NVIDIA, lo que anade una dependencia propietaria al pipeline.
-- El primer arranque puede tardar mas por el cocinado de colisiones del torso con descomposicion convexa.
-- El repositorio tiene 0 descargas y 3 likes, por lo que no hay evidencia publica de uso en produccion ni de robustez fuera del entorno probado.
-- No se documentan sesgos, tasas de alucinacion ni cobertura idiomatica porque no aplican a un bundle de robotica; los idiomas figuran como no disponibles.
+- No es un modelo de IA: no puede usarse para generacion de texto, codigo ni ninguna tarea cognitiva. Cualquier expectativa en ese sentido es un error de clasificacion del repositorio.
+- El paquete no incluye pesos, runtimes de NVIDIA ni el SDK externo de FFG; sin instalar Isaac Sim, Isaac Lab, Isaac Teleop, CloudXR y el runtime de PICO por separado, no funciona.
+- La compatibilidad esta verificada unicamente con las versiones listadas; otras versiones de Isaac Sim o Isaac Lab pueden romper la resolucion de activos o los entry points de OpenXR.
+- Dependencia de hardware propietario: casco PICO 4 Ultra y, opcionalmente, guantes RealForce. No hay soporte documentado para otros cascos o sistemas de captura.
+- La licencia del repositorio es doble (Apache 2.0 y BSD 3-Clause), pero las dependencias externas imponen terminos adicionales, incluida la EULA de CloudXR, que puede restringir el uso comercial del flujo inalambrico.
+- El repositorio tiene 0 descargas y 3 likes en el momento de la consulta, por lo que la validacion por parte de la comunidad es practicamente inexistente.
+- No se documentan sesgos, tasas de alucinacion ni limitaciones de contexto porque no aplican a este tipo de artefacto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/realhandinc/realhand-teleop
+- Repositorio en Hugging Face: https://huggingface.co/realhandinc/realhand-teleop
 - Licencia: https://huggingface.co/realhandinc/realhand-teleop/blob/main/LICENSE
-- Activos Isaac Lab: https://huggingface.co/realhandinc/realhand-teleop/tree/main/assets/isaaclab
-- Compatibilidad: https://huggingface.co/realhandinc/realhand-teleop/blob/main/COMPATIBILITY.md
-- SDK FFG / RealForce: https://github.com/RealHand-Robotics/FFG_realhand_pure_python
+- Documentacion de activos de Isaac Lab: https://huggingface.co/realhandinc/realhand-teleop/tree/main/assets/isaaclab
+- Guia de compatibilidad: https://huggingface.co/realhandinc/realhand-teleop/blob/main/COMPATIBILITY.md
+- SDK Python puro de FFG: https://github.com/RealHand-Robotics/FFG_realhand_pure_python
+- Isaac Sim: https://developer.nvidia.com/isaac/sim
+- Isaac Lab: https://github.com/isaac-sim/IsaacLab
+- Isaac Teleop: https://github.com/NVIDIA/IsaacTeleop
+- Pink (IK basada en QP): https://github.com/stephane-caron/pink

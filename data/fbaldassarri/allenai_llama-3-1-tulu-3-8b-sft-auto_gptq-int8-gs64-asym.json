@@ -61,5 +61,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Managing Certificates | TrueNAS Documentation Hub",
+      "url": "https://www.truenas.com/docs/scale/credentials/certificates/managingcertificates/",
+      "snippet": "Sep 15, 2026 · The TrueNAS Connect service automatically creates a default truenas_connect_ certificate after registering your …"
+    }
+  ]
 }

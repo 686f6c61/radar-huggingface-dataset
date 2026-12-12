@@ -5,7 +5,7 @@
   "author": "strangelab",
   "url": "https://huggingface.co/strangelab/stet-9b",
   "created_at": "2026-12-09T22:10:20.000Z",
-  "updated_at": "2026-12-11T05:27:44.000Z",
+  "updated_at": "2026-12-11T19:42:29.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -52,7 +52,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 129,
+  "downloads_30d": 220,
   "trending_score": 0,
   "parameters": 8953803264,
   "parameters_human": "8.95B",

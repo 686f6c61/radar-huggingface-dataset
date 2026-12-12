@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "leon6523/angrybert-nusabert-base-emot",
+  "slug": "leon6523-angrybert-nusabert-base-emot",
+  "author": "leon6523",
+  "url": "https://huggingface.co/leon6523/angrybert-nusabert-base-emot",
+  "created_at": "2026-12-12T14:55:17.000Z",
+  "updated_at": "2026-12-12T15:05:34.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "bert",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 110645765,
+  "parameters_human": "110.6M",
+  "storage_bytes": 3540852768,
+  "storage_human": "3.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

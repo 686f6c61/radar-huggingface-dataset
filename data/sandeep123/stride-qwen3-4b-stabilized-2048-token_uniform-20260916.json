@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Startseite - DHB Schiedsrichterportal",
-      "url": "https://www.dhb-schiedsrichterportal.de/",
-      "snippet": "2 days ago · Das DHB-Schiedsrichterportal – Kräfte bündeln Hinweis: Plattform im Übergangsbetrieb Die Anmeldung ist ab sofort …"
-    },
-    {
-      "title": "Log-in - DHB Schiedsrichterportal",
-      "url": "https://www.dhb-schiedsrichterportal.de/log-in/",
-      "snippet": "Als Schiedsrichter innerhalb des DHB können Sie sich einfach mit Ihren bekannten Zugangsdaten aus \"nuLiga\" oder „Handball4all“ …"
-    },
-    {
-      "title": "Regeltest - DHB Schiedsrichterportal",
-      "url": "https://www.dhb-schiedsrichterportal.de/regeltest/",
-      "snippet": "Bitte wählen Sie mindestens eine Kategorie aus! Erstellen"
-    },
-    {
-      "title": "Zeitnehmer und Sekretär - DHB Schiedsrichterportal",
-      "url": "https://www.dhb-schiedsrichterportal.de/regelwerk/grundwissen/schiedsrichter-sekretaer-und-zeitnehmer/zeitnehmer-und-sekretaer/?L=0",
-      "snippet": "Nur gültig für den Bereich des DHB: Es ist erlaubt, die Aufgaben von Sekretär und Zeitnehmer auf eine Person zu vereinigen. 18:2 …"
-    },
-    {
-      "title": "43 Schiedsrichter-Teams und ein neuer Kader - DHB Schiedsrichterportal",
-      "url": "https://www.dhb-schiedsrichterportal.de/online-magazin/detail/news/43-schiedsrichter-teams-und-ein-neuer-kader/?tx_news_pi1%5Bcontroller%5D=News&tx_news_pi1%5Baction%5D=detail&cHash=16e71f6fd09c1b3887adf31566f342a9",
-      "snippet": "Jul 9, 2026 · Die Weichen für die Saison 2026/27 sind gestellt: Der Deutsche Handballbund hat vergangene Woche die Einteilung der …"
-    }
-  ]
+  "sources": []
 }

@@ -2,96 +2,99 @@
 
 ## Resumen
 
-NusaEdu-8B v1.0 (GGUF) es una cuantización en formato GGUF del modelo NusaEdu-8B v1.0, un ajuste fino mediante LoRA sobre Qwen/Qwen3-8B orientado al dominio educativo y al idioma indonesio. Lo publica el usuario ridloabelian en Hugging Face y está pensado para su uso con llama.cpp y Ollama, con una licencia Apache 2.0 heredada del modelo base.
+NusaEdu-8B v1.0 (GGUF) es una versión cuantizada en formato GGUF del modelo NusaEdu-8B v1.0, un ajuste fino del modelo base Qwen/Qwen3-8B realizada por el desarrollador ridloabelian mediante un adaptador LoRA (ridloabelian/nusaedu-qwen3-8b-lora). El objetivo del proyecto es adaptar el modelo al dominio educativo en indonesio, mejorando la precisión en respuestas verificables y la pureza del razonamiento en ese idioma. La conversión a GGUF se realizó con llama.cpp release b13097, lo que permite su despliegue en entornos de inferencia local y en Ollama.
 
-El modelo resuelve un problema concreto: adaptar un modelo generalista de 8.000 millones de parámetros al razonamiento y la respuesta verificable en indonesio dentro de contextos educativos, reduciendo la deriva hacia el inglés y mejorando la precisión en respuestas de tipo exacto. Según la model card, el ajuste eleva la precisión de respuesta verificable del 42,78 % al 69,72 % en un conjunto no visto de 360 ejemplos, y la pureza de razonamiento en indonesio del 0,00 % al 99,44 %.
+El modelo se distribuye bajo licencia Apache 2.0, heredada del modelo base Qwen3-8B. El repositorio ocupa 5,2 GB e incluye un archivo autónomo fusionado en cuantización Q4_K_M (4,68 GB), un adaptador LoRA en F16 (166,5 MB) y un Modelfile para Ollama. La model card reporta mejoras sustanciales en una evaluación sobre un conjunto no visto de 360 ejemplos, incluyendo un salto en precisión de respuesta verificable del 42,78% al 69,72% y en pureza de razonamiento en indonesio del 0,00% al 99,44%.
 
-La relevancia actual reside en que ofrece un artefacto listo para desplegar en local (un GGUF Q4_K_M de 4,68 GB más un adaptador LoRA en F16 de 166,5 MB), con un flujo de un solo comando en Ollama. No obstante, el repositorio tiene cero descargas y cero likes en el momento de la consulta, y el campo de idiomas aparece como no disponible en los metadatos de Hugging Face.
+La relevancia del modelo radica en su especialización sectorial (educación) y lingüística (indonesio), un nicho poco cubierto por los ajustes finos de propósito general. Al estar basado en Qwen3-8B, conserva la arquitectura y las capacidades del modelo original, pero incorpora un comportamiento ajustado para el dominio educativo y la abstención calibrada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-8B); no se detalla en la model card |
-| Parametros totales | 87.293.952 según safetensors del repo; la nomenclatura del modelo indica 8B (dato no coherente, ver limitaciones) |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (GGUF standalone fusionado) y F16 (adaptador LoRA en GGUF) |
-| Idiomas soportados | indonesio (según tags y model card); lista oficial de idiomas no disponible |
+| Arquitectura | Transformer (derivada de Qwen3-8B) |
+| Parametros totales | 87.293.952 (dato reportado en safetensors del repo; discrepante con la denominación "8B" del modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_K_M (archivo fusionado), F16 (adaptador LoRA) |
+| Idiomas soportados | no disponibles (la model card menciona indonesio como idioma de especialización) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp release b13097); el modelo base original en safetensors |
+| Formato de pesos | GGUF (llama.cpp), adaptador LoRA en GGUF F16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-8B, un transformer decoder-only de la familia Qwen3, y se especializa mediante un adaptador LoRA (ridloabelian/nusaedu-qwen3-8b-lora) entrenado para el dominio educativo indonesio. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; únicamente documenta el proceso de conversión a GGUF con llama.cpp release b13097 y la fusión del adaptador en el fichero Q4_K_M.
+El modelo es un ajuste fino del transformer Qwen3-8B mediante un adaptador LoRA, posteriormente fusionado y cuantizado a GGUF con llama.cpp b13097. No se especifica en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La model card únicamente referencia el dataset ridloabelian/nusaedu-bench, utilizado para la evaluación, no necesariamente para el entrenamiento.
 
-La innovación destacable no está en la arquitectura, sino en el objetivo del ajuste: maximizar la precisión de respuestas verificables y la pureza del razonamiento en indonesio, además de mejorar la abstención ante preguntas sin respuesta. La evaluación reportada se realizó sobre un conjunto no visto de 360 ejemplos, con un subconjunto específico de 60 ejemplos para medir la abstención.
+La innovación destacable es la especialización en el dominio educativo en indonesio, con métricas que apuntan a un cambio de comportamiento: la "pureza de razonamiento en indonesio" pasa del 0,00% al 99,44%, lo que sugiere que el ajuste LoRA condiciona al modelo a razonar en ese idioma en lugar de hacerlo en inglés u otro idioma. También se reporta una mejora en la precisión de abstención (del 58,33% al 76,67%), indicando una calibración deliberada para no responder cuando no se dispone de información fiable.
 
 ## Capacidades
 
-- Generación de texto en indonesio con razonamiento orientado a contextos educativos.
-- Respuestas de tipo exacto y verificable, con una precisión reportada del 69,72 % en el conjunto de evaluación no visto.
-- Razonamiento en indonesio con una pureza reportada del 99,44 %, lo que reduce la mezcla con inglés.
-- Abstención calibrada: 76,67 % de acierto al declinar responder en 60 casos diseñados para ello.
-- Compatibilidad con llama.cpp y Ollama mediante el fichero GGUF y el Modelfile incluido.
+- Generación de texto en el dominio educativo, con especialización en indonesio.
+- Razonamiento en indonesio (pureza reportada del 99,44% en el conjunto de evaluación).
+- Respuestas verificables con mayor precisión (69,72% de exactitud en respuestas verificables).
+- Abstención calibrada ante preguntas sin respuesta fiable (76,67% de precisión de abstención).
+- Herencia de las capacidades del modelo base Qwen3-8B (generación de texto, razonamiento, código y matemáticas), aunque no se documentan explícitamente en la model card.
 - Soporte de tool calling y function calling: no disponible en la información proporcionada.
 - Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multimodales (visión, audio): no disponible; el pipeline declarado es text-generation.
+- Capacidades multilingües: no disponibles; la especialización declarada es el indonesio.
+- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Tutoría educativa en indonesio: el modelo puede mantener explicaciones paso a paso en indonesio gracias a su pureza de razonamiento del 99,44 %, lo que evita respuestas mezcladas con inglés en un aula donde el alumnado solo domina la lengua local.
-- Generación de preguntas y ejercicios con respuesta verificable: su precisión del 69,72 % en respuestas exactas lo hace adecuado para producir ítems de evaluación con solución comprobable, por ejemplo en plataformas de práctica adaptativa.
-- Despliegue local en centros educativos con hardware modesto: el GGUF Q4_K_M de 4,68 GB cabe en GPU de consumo y permite ejecutar el modelo con Ollama mediante un solo comando, sin depender de servicios en la nube.
-- Filtrado y abstención en asistentes de consulta: la mejora en abstención (del 58,33 % al 76,67 %) resulta útil en sistemas de preguntas y respuestas donde es preferible no responder antes que inventar, como bases de conocimiento escolar.
-- Evaluación comparativa de ajustes LoRA: el repositorio incluye tanto el modelo fusionado como el adaptador LoRA en F16 (166,5 MB), lo que permite reproducir la fusión, aplicar el adaptador sobre otras cuantizaciones o auditar el ajuste.
-- Investigación sobre alineación lingüística: sirve como caso de estudio de cómo un ajuste LoRA sobre un modelo multilingüe puede desplazar la distribución de idioma del razonamiento hacia una lengua concreta, con métricas antes y después publicadas.
-- Prototipado rápido con llama.cpp: el formato GGUF y la versión concreta de conversión (b13097) facilitan la integración en pipelines de inferencia en CPU o GPU sin conversión adicional.
+- Tutoría educativa automatizada en indonesio: el modelo puede mantener conversaciones de apoyo al estudiante en materias escolares, aprovechando su ajuste específico en el dominio educativo y su capacidad de razonar en indonesio.
+- Generación de material didáctico: producción de explicaciones, ejercicios y soluciones en indonesio para plataformas de e-learning, con respuestas verificables y un comportamiento de abstención calibrado ante preguntas ambiguas.
+- Evaluación automática de respuestas de estudiantes: el modelo puede comparar respuestas con criterios verificables y abstenerse cuando la respuesta no es evaluable con fiabilidad, reduciendo falsos positivos.
+- Asistente de estudio con despliegue local: gracias al formato GGUF y al tamaño Q4_K_M (4,68 GB), puede ejecutarse en equipos de sobremesa con GPU de consumo mediante Ollama o llama.cpp, sin depender de servicios en la nube.
+- Chatbot de atención a padres y alumnos: conversaciones multi-turno en indonesio sobre calendario escolar, trámites y dudas administrativas, con un comportamiento de abstención que evita inventar información institucional.
+- Investigación en adaptación lingüística: el adaptador LoRA en F16 (166,5 MB) permite estudiar el efecto de un ajuste fino de dominio sobre un modelo base Qwen3-8B, reutilizando o combinando el adaptador con otros modelos.
+- Prototipado rápido con Ollama: el comando `ollama run hf.co/ridloabelian/nusaedu-qwen3-8b-gguf:Q4_K_M` permite desplegar el modelo en un solo paso para pruebas de concepto.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Base (Qwen3-8B + LoRA sin ajustar, según model card) | NusaEdu-8B v1.0 | Conjunto |
-|---|---:|---:|---|
-| Exact Verifiable Answer Accuracy | 42,78 % | 69,72 % | n = 360 |
-| Bahasa Indonesia Reasoning Purity | 0,00 % | 99,44 % | no disponible |
-| Abstention Accuracy | 58,33 % | 76,67 % | n = 60 |
+La model card reporta resultados sobre un conjunto de evaluación no visto (`n = 360`), sin comparación con modelos similares:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Metrica | Base | NusaEdu-8B v1.0 |
+|---|---|---|
+| Exact Verifiable Answer Acc | 42,78% | 69,72% |
+| Bahasa Indonesia Reasoning Purity | 0,00% | 99,44% |
+| Abstention Accuracy (`n = 60`) | 58,33% | 76,67% |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5-6 GB con la cuantización Q4_K_M (fichero de 4,68 GB más overhead de contexto y caché KV); el adaptador LoRA F16 añade unos 0,2 GB si se aplica por separado.
-- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM para Q4_K_M; para mayor contexto o precisión, GPU de 16-24 GB (RTX 4090, A100, H100).
-- Cabe en GPU de consumo: sí, en tarjetas de 8 GB o superiores (RTX 3060 Ti, RTX 4060, RTX 3070, RTX 4070 y superiores); también es viable en CPU con llama.cpp, aunque con menor throughput.
-- Opciones de despliegue: Ollama (comando `ollama run hf.co/ridloabelian/nusaedu-qwen3-8b-gguf:Q4_K_M`), llama.cpp (release b13097 o posterior), y cualquier runtime compatible con GGUF.
-- Latencia y throughput estimados: no disponible en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 5-6 GB para el archivo Q4_K_M (4,68 GB de pesos más overhead de contexto y KV cache).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A100 y H100 para despliegues de mayor concurrencia.
+- Cabe en GPU de consumo: sí, en GPUs con al menos 8 GB de VRAM para Q4_K_M; el adaptador LoRA F16 (166,5 MB) requiere muy poca memoria adicional.
+- Opciones de despliegue: Ollama (soporte nativo mediante el Modelfile incluido), llama.cpp (release b13097 o posterior), y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa para este formato, por lo que se requeriría el modelo base en safetensors.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Especializacion |
 |---|---|---|---|---|---|
-| NusaEdu-8B v1.0 (GGUF) | 8B (nominal) | no disponible | Apache 2.0 | GGUF Q4_K_M, LoRA F16 | Ajuste LoRA para educación en indonesio; métricas propias publicadas |
-| Qwen/Qwen3-8B | 8B | no disponible | Apache 2.0 | safetensors y GGUF | Modelo base multilingüe generalista; sin especialización educativa |
-| Modelos indonesios de 7-8B (p. ej. variantes Sahabat-AI, Merak) | 7-8B | no disponible | variable | safetensors, GGUF | Especializados en indonesio; comparación directa no disponible en la información proporcionada |
+| NusaEdu-8B v1.0 (GGUF) | 8B (nominal) | no disponible | Apache 2.0 | GGUF | Educacion en indonesio |
+| Qwen/Qwen3-8B | 8B | no disponible | Apache 2.0 | safetensors, GGUF | Proposito general |
+| Modelos de ajuste fino en indonesio de proposito general | no disponible | no disponible | variable | variable | Indonesio general |
 
-La comparación cuantitativa con alternativas no está disponible en la información proporcionada; los únicos datos numéricos publicados son las métricas internas del propio ajuste frente a su punto de partida.
+La comparativa directa con alternativas de la misma categoría (ajustes finos educativos en indonesio) no está disponible en la información proporcionada. El principal punto de referencia es el modelo base Qwen3-8B, del cual hereda arquitectura y licencia.
 
 ## Limitaciones y advertencias
 
-- Incoherencia en el recuento de parámetros: los metadatos de safetensors indican 87.293.952 parámetros, mientras que el nombre del modelo y el modelo base apuntan a 8.000 millones; conviene verificar el contenido real del repositorio antes de confiar en la cifra.
-- El repositorio registra cero descargas y cero likes, y fue creado y actualizado el mismo día; no hay evidencia de uso en producción ni validación independiente de las métricas.
-- Las métricas de la model card proceden del autor y no se han replicado de forma externa; el conjunto de evaluación (n = 360) es pequeño y específico del dominio.
-- Riesgo de alucinación: aunque la abstención mejora hasta el 76,67 %, sigue habiendo un 23,33 % de fallo en los casos de abstención, por lo que no debe usarse como fuente de verdad sin verificación.
-- El ajuste está orientado al indonesio; el rendimiento en castellano u otros idiomas no está documentado y probablemente sea inferior al del modelo base.
-- La longitud de contexto no se especifica; no debe asumirse la del modelo base sin comprobación.
-- Licencia Apache 2.0: permite uso comercial, pero al derivar de Qwen3-8B conviene revisar también las condiciones del modelo base y citar la autoría original.
-- El campo de idiomas aparece como no disponible en los metadatos de Hugging Face, lo que dificulta el filtrado automático y la trazabilidad.
-- La conversión se realizó con una versión concreta de llama.cpp (b13097); versiones muy anteriores podrían no cargar el GGUF correctamente.
+- La model card no documenta sesgos conocidos; al ser un ajuste sobre Qwen3-8B, puede heredar los sesgos del modelo base.
+- Riesgo de alucinación: aunque la precisión de abstención mejora al 76,67%, sigue habiendo un 23,33% de casos en los que el modelo no se abstiene correctamente ante preguntas sin respuesta fiable.
+- La especialización declarada es el indonesio; el rendimiento en castellano u otros idiomas no está documentado y podría degradarse respecto al modelo base.
+- La longitud de contexto no se especifica en la información disponible; se desconoce si el ajuste LoRA preserva la ventana de contexto completa de Qwen3-8B.
+- Existe una discrepancia entre la denominación "8B" del modelo y el dato de parámetros totales reportado en safetensors (87.293.952), que conviene verificar antes de dimensionar el despliegue.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los términos del modelo base Qwen3-8B y del dataset de evaluación.
+- El repositorio tiene pocas descargas (452) y cero likes, lo que indica una validación comunitaria limitada; no se han publicado evaluaciones independientes.
+- El modelo se distribuye únicamente en GGUF; para despliegues con vLLM o TGI sería necesario convertir los pesos o usar el modelo base con el adaptador LoRA.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ridloabelian/nusaedu-qwen3-8b-gguf
+- Hugging Face: https://huggingface.co/ridloabelian/nusaedu-qwen3-8b-gguf
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
 - Adaptador LoRA: https://huggingface.co/ridloabelian/nusaedu-qwen3-8b-lora
-- Repositorio llama.cpp (conversión GGUF): https://github.com/ggml-org/llama.cpp
+- Dataset de evaluación: https://huggingface.co/datasets/ridloabelian/nusaedu-bench
+- llama.cpp (release b13097): https://github.com/ggml-org/llama.cpp/releases/tag/b13097
 - Ollama: https://ollama.com

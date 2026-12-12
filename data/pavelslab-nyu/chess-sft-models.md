@@ -2,82 +2,96 @@
 
 ## Resumen
 
-Chess-SFT-Models es una colección de modelos de lenguaje especializados en ajedrez, desarrollada por pavelslab-nyu como parte de un estudio sobre la asignación de cómputo en preentrenamiento (compute-allocation). Los modelos se basan en la arquitectura Qwen3 y se ajustan mediante supervisión fina (SFT) con un modo de razonamiento explícito ("thinking") que genera cadenas de pensamiento antes de producir el movimiento. El repositorio contiene decenas de variantes que van desde 20 millones hasta 680 millones de parámetros, cada una preentrenada con una cantidad distinta de tokens (de 0,08B a 53B), lo que permite analizar cómo el volumen de preentrenamiento afecta al rendimiento en una tarea concreta.
+Chess-SFT-Models es una colección de modelos de lenguaje de pequeno tamano especializados en ajedrez, publicada por el grupo pavelslab-nyu (NYU) como material suplementario del estudio "Understanding Reasoning from Pretraining to Post-Training" (arXiv:2607.16097). No se trata de un unico modelo, sino de un repositorio con 49 subcarpetas, cada una correspondiente a un modelo entrenado con un presupuesto concreto de parametros y de tokens de preentrenamiento, lo que permite analizar empiricamente como escala el razonamiento en ajedrez segun el reparto de computo entre preentrenamiento y post-entrenamiento.
 
-El objetivo principal es investigar la relación entre el tamaño del modelo, la cantidad de datos de preentrenamiento y la capacidad de razonamiento en un dominio restringido como el ajedrez. Para ello, los autores publican un benchmark multi-turno (test_B0) con métricas pass@1 y pass@16. El modelo más grande y mejor entrenado, `model_680m_32B`, alcanza un 85,3% de pass@1 y un 100% de pass@16, lo que demuestra que con suficiente cómputo incluso modelos pequeños pueden resolver tareas complejas de razonamiento secuencial. Todos los pesos se distribuyen bajo licencia MIT, lo que facilita su uso tanto en investigación como en aplicaciones comerciales.
+Los modelos van desde 20 millones hasta 680 millones de parametros y se han preentrenado con entre 0,080 y 53 mil millones de tokens, siempre sobre un corpus de partidas de ajedrez. Sobre cada base preentrenada se aplica un ajuste supervisado (SFT) en modo *thinking*, que ensena al modelo a emitir un razonamiento intermedio antes de jugar la jugada. El resultado es una familia de modelos que resuelve un problema muy concreto: el razonamiento multi-turno en un dominio cerrado y verificable (ajedrez), con la ventaja de que el exito se puede medir de forma objetiva mediante pass@k.
+
+La relevancia actual es metodologica: el repositorio permite comparar directamente, para cada tamano, el rendimiento del modelo base frente al modelo con SFT-thinking, y trazar curvas de escalado de razonamiento. El modelo mas capaz de la tabla, `model_680m_32B`, alcanza un 85,3 % de pass@1 y un 100 % de pass@16 en el benchmark test_B0, mientras que el modelo mas pequeno util (`model_50m_17B`) llega al 62,5 % de pass@1 con solo 50 millones de parametros. La licencia es MIT y los pesos se distribuyen en formato safetensors para transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer basado en Qwen3 (según tags del repositorio) |
-| Parametros totales | Familia de modelos: 20M, 32M, 50M, 100M, 200M, 410M y 680M (ver tabla de modelos) |
-| Parametros activos | No aplica (modelos densos, no MoE) |
+| Arquitectura | Transformer decoder-only (variante denominada qwen3 en las etiquetas del repositorio; detalles de capas y atencion no disponibles) |
+| Parametros totales | 20M, 32M, 50M, 100M, 200M, 410M y 680M segun la subcarpeta (49 variantes en total) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (probablemente inglés, no especificado) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF ni cuantizaciones oficiales) |
+| Idiomas soportados | no disponible (el dominio es notacion de ajedrez, no lenguaje natural) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria transformers, requiere `trust_remote_code=True` por tokenizer propio) |
 
 ## Arquitectura y entrenamiento
 
-Los modelos se basan en la arquitectura Qwen3, aunque no se detallan las modificaciones específicas. Cada variante se preentrena con una cantidad determinada de tokens (desde 0,08B hasta 53B) y posteriormente se ajusta mediante SFT con un enfoque "thinking": el modelo aprende a generar una cadena de razonamiento (rollout) antes de emitir el movimiento final. Para ello se utiliza un tokenizador personalizado que incorpora un token especial `<T>` que indica al modelo el inicio de su proceso de razonamiento. El entrenamiento se apoya en Stockfish para etiquetar árboles de búsqueda, y el pipeline incluye generación de cadenas de pensamiento basadas en política del modelo o en política aleatoria/Stockfish (esta última solo requiere CPU). No se especifica el uso de RLHF o DPO; el ajuste es puramente supervisado.
+La familia sigue una receta de dos fases sobre un transformer decoder-only de escala reducida. En la primera fase, cada modelo se preentrena sobre partidas de ajedrez con un presupuesto fijo de tokens que varia entre 0,080 y 53 mil millones, segun la variante. En la segunda, se aplica un ajuste supervisado en modo *thinking*: el modelo aprende a generar una secuencia de razonamiento antes de emitir la jugada, y el prompt debe terminar con el token especial `<T>` (token think) para que el modelo arranque el rollout. Esta separacion preentrenamiento/post-entrenamiento es precisamente el objeto de estudio del paper: el repositorio existe para medir como cambia la contribucion del razonamiento segun el tamano del modelo y el numero de tokens vistos.
+
+La innovacion tecnica destacable no es arquitectonica sino experimental: la malla de configuraciones (7 tamanos x varios presupuestos de tokens) permite estimar curvas de escalado del razonamiento en un dominio con recompensa verificable. Ademas, los modelos incorporan un tokenizer propio (`tokenizer.py`) adaptado a la notacion de ajedrez, lo que obliga a cargar con codigo remoto y a descargar la subcarpeta completa en local, ya que el cargador de codigo remoto ignora el argumento `subfolder`. El repositorio incluye un script `generate.py` con un prompt por defecto correspondiente a una posicion `test_B0`.
 
 ## Capacidades
 
-- Generación de secuencias de movimientos de ajedrez con razonamiento explícito (modo thinking).
-- Soporte de conversaciones multi-turno en partidas de ajedrez (evaluado con el benchmark test_B0).
-- Capacidad de análisis posicional y táctico limitado al dominio del ajedrez.
-- No dispone de tool calling, ni capacidades de visión, audio o generación de código general.
-- No es un modelo multilingüe; su vocabulario y entrenamiento están orientados a notación de ajedrez y razonamiento secuencial.
+- Generacion de jugadas de ajedrez a partir de una secuencia de movimientos en notacion algebraica.
+- Razonamiento multi-turno en modo *thinking*: emite una cadena de razonamiento intermedia antes de la jugada, activada por el token `<T>`.
+- Planificacion de lineas y calculo de continuaciones dentro de una partida (rollouts).
+- Evaluacion objetiva de la calidad mediante pass@k sobre posiciones de test.
+- Especializacion de dominio: no esta pensado para lenguaje natural general, codigo ni matematicas fuera del ajedrez.
+- No se documenta soporte de tool calling, function calling, agentes genericos, vision, audio ni capacidades multilingues.
 
 ## Casos de uso
 
-- Análisis de partidas de ajedrez: el modelo puede generar variantes y explicaciones razonadas de movimientos, útil para entrenadores y aficionados que quieran entender las decisiones tácticas y estratégicas en una posición dada.
-- Entrenamiento de jugadores: sirve como sparring de bajo coste que sugiere líneas de juego y razona sobre ellas, permitiendo practicar aperturas, medio juego y finales sin necesidad de un motor tradicional.
-- Investigación en IA para juegos: al ser una familia de modelos con diferentes tamaños y volúmenes de preentrenamiento, es un banco de pruebas ideal para estudiar la relación entre escala de cómputo y rendimiento en tareas de razonamiento secuencial.
-- Generación de aperturas y repertorios: puede usarse para explorar variantes de apertura y generar líneas novedosas, combinando su razonamiento con herramientas de validación como Stockfish.
-- Evaluación de posiciones: el modelo puede clasificar posiciones como favorables o desfavorables y justificar su evaluación, sirviendo como heurística rápida en pipelines de análisis automático.
-- Benchmarking de razonamiento en dominios restringidos: investigadores pueden utilizar este conjunto de modelos como referencia para comparar metodologías de SFT, asignación de cómputo y generación de cadenas de pensamiento en entornos con reglas claras.
+- Investigacion sobre escalado del razonamiento: comparar, para un mismo tamano, el pass@1 del modelo base frente al modelo con SFT-thinking permite aislar la contribucion del post-entrenamiento y ajustar curvas de escalado con datos propios.
+- Analisis de eficiencia de computo: con la malla de 49 configuraciones se puede responder a preguntas del tipo "con 50M de parametros, cuantos tokens de preentrenamiento hacen falta para superar el 60 % de pass@1" (la respuesta empirica esta en la tabla: unos 17B).
+- Motor de sugerencia de jugadas en entornos docentes o de analisis: los modelos de 200M-680M ofrecen pass@16 cercanos al 100 %, utiles para generar candidatos que luego se filtran con un motor clasico.
+- Generacion de datos sinteticos de ajedrez: los rollouts del modo thinking pueden servir para aumentar corpus de entrenamiento o para estudiar la calidad del razonamiento generado.
+- Benchmark de infraestructura de inferencia: al ser modelos de 20M-680M, son ideales para validar pipelines de despliegue, tokenizers personalizados y evaluacion pass@k a bajo coste.
+- Reproducibilidad academica: el repositorio incluye el script de generacion y las instrucciones de carga, lo que facilita replicar los experimentos del paper en un solo nodo con GPU de consumo.
 
 ## Benchmarks y rendimiento
 
-Los autores publican resultados en el benchmark multi-turno de ajedrez test_B0, con métricas pass@1 y pass@16 para cada variante. A continuación se muestran los resultados más representativos por tamaño de modelo (los valores corresponden a la variante con mayor pass@1 dentro de cada familia):
+Resultados publicados por el autor en la model card: pass@k sobre el benchmark multi-turno de ajedrez test_B0, modelo SFT-thinking. Se reproduce una seleccion representativa de la tabla completa.
 
-| Modelo | Tamaño | Tokens de preentrenamiento | pass@1 | pass@16 |
+| Modelo | Parametros | Tokens de preentrenamiento | pass@1 | pass@16 |
 |---|---|---|---|---|
-| model_20m_21B | 20M | 21B | 37,8% | 93,2% |
-| model_50m_17B | 50M | 17B | 62,5% | 98,9% |
-| model_100m_8.0B | 100M | 8,0B | 64,6% | 100,0% |
-| model_200m_53B | 200M | 53B | 77,2% | 99,6% |
-| model_680m_32B | 680M | 32B | 85,3% | 100,0% |
+| model_20m_0.53B | 20M | 0,53B | 11,9 % | 71,6 % |
+| model_20m_16B | 20M | 16B | 36,8 % | 93,2 % |
+| model_20m_40B | 20M | 40B | 36,9 % | 95,5 % |
+| model_50m_17B | 50M | 17B | 62,5 % | 98,9 % |
+| model_100m_8.0B | 100M | 8,0B | 64,6 % | 100,0 % |
+| model_200m_53B | 200M | 53B | 77,2 % | 99,6 % |
+| model_680m_32B | 680M | 32B | 85,3 % | 100,0 % |
+| model_680m_48B | 680M | 48B | 81,1 % | 100,0 % |
 
-No se han publicado resultados en benchmarks estándar de lenguaje (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado en la informacion disponible resultados de benchmarks estandar de lenguaje (MMLU, HumanEval, GSM8K) ni comparaciones con otros modelos en la model card.
 
 ## Requisitos de hardware
 
-- Los modelos más grandes (680M parámetros) requieren aproximadamente 2,7 GB en fp32 y 1,4 GB en fp16, por lo que caben en cualquier GPU consumer con al menos 4 GB de VRAM.
-- Los modelos de 200M y menores pueden ejecutarse incluso en CPU con razonable velocidad, aunque para inferencia interactiva se recomienda una GPU modesta (GTX 1660, RTX 3050 o superior).
-- El repositorio completo pesa 44,8 GB, pero cada modelo individual se puede descargar por separado mediante `snapshot_download`.
-- El despliegue se realiza con la librería `transformers` usando `trust_remote_code=True` debido al tokenizador personalizado. No se menciona compatibilidad con vLLM, llama.cpp u Ollama.
-- Para el entrenamiento o fine-tuning adicional se requiere al menos 1 GPU; la generación de cadenas de pensamiento con política aleatoria o Stockfish puede hacerse solo con CPU.
+- VRAM estimada para inferencia: los modelos de 20M-50M caben en menos de 1 GB en fp32; los de 200M en torno a 1 GB; los de 680M en torno a 3 GB en fp32 y menos de 1 GB en cuantizacion de 8 bits. Son estimaciones a partir del numero de parametros, no datos publicados.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente para todas las variantes; no se requiere A100 ni H100.
+- Cabe en GPU consumer: si, todas las variantes, incluidas las de 680M.
+- Opciones de despliegue: transformers con `trust_remote_code=True` es la via documentada; el tokenizer propio y la carga desde ruta local limitan el uso directo de vLLM, TGI o llama.cpp, que no estan documentados por el autor.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre otros modelos de ajedrez basados en LLM con los que comparar directamente. Los modelos más conocidos en el dominio (Leela Chess Zero, Stockfish) no son LLMs y no utilizan razonamiento en lenguaje natural, por lo que una comparativa cuantitativa no es significativa. Dentro de la propia familia, se observa que el rendimiento mejora con el tamaño y con los tokens de preentrenamiento, pero con rendimientos decrecientes a partir de ciertos umbrales (por ejemplo, en la familia de 680M, pasar de 24B a 32B tokens mejora solo 1,3 puntos en pass@1).
+No se dispone de comparaciones publicadas con otros modelos de ajedrez en la informacion proporcionada. Como referencia de categoria, se puede contrastar con motores clasicos de ajedrez (Stockfish, Leela Chess Zero), que no son modelos de lenguaje y no admiten comparacion directa en parametros ni en pass@k sobre este benchmark.
+
+| Modelo | Parametros | Contexto | pass@1 (test_B0) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Chess-SFT-Models (680M) | 680M | no disponible | 85,3 % | MIT | Hugging Face |
+| Chess-SFT-Models (50M) | 50M | no disponible | 62,5 % | MIT | Hugging Face |
+| Motores clasicos de ajedrez | no aplica | no aplica | no comparable | GPL u otras | Amplia |
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en ajedrez; no es útil para tareas generales de lenguaje.
-- El tokenizador personalizado requiere `trust_remote_code=True`, lo que implica ejecutar código remoto y supone un riesgo de seguridad si no se audita previamente.
-- El rendimiento está medido únicamente en el benchmark test_B0; no hay garantía de generalización a otras posiciones o estilos de juego.
-- Los modelos pueden presentar alucinaciones en sus razonamientos, especialmente en posiciones complejas o poco comunes, produciendo justificaciones plausibles pero incorrectas.
-- No se especifica la longitud máxima de contexto, por lo que partidas muy largas podrían exceder la ventana del modelo.
-- Aunque la licencia es MIT, el uso comercial no está restringido, pero se recomienda validar el comportamiento en producción antes de integrarlo en herramientas de pago.
-- No se proporcionan datos sobre sesgos o limitaciones idiomáticas; el modelo solo entiende notación de ajedrez y posiblemente inglés básico.
+- Dominio estrictamente cerrado: los modelos solo generan ajedrez; no son utiles para texto general, codigo ni tareas multilingues.
+- Requieren el token `<T>` al final del prompt; sin el, la generacion no funciona como se espera, segun advierte el autor.
+- Carga no estandar: el tokenizer propio exige `trust_remote_code=True`, y el cargador de codigo remoto ignora `subfolder`, por lo que hay que descargar la subcarpeta en local antes de cargar.
+- Riesgo de alucinacion: al ser modelos generativos, pueden producir jugadas ilegales o lineas incoherentes; la validacion con un motor o un comprobador de legalidad es imprescindible en produccion.
+- No se documentan sesgos, limitaciones de contexto ni comportamiento fuera del dominio.
+- La licencia MIT permite uso comercial, pero el repositorio no ofrece garantias ni soporte; conviene revisar el paper para entender el alcance de los resultados.
+- El rendimiento no es monotonico con los tokens de preentrenamiento: por ejemplo, `model_680m_48B` (81,1 % pass@1) rinde peor que `model_680m_32B` (85,3 %), lo que desaconseja elegir la variante mas grande sin evaluar.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/pavelslab-nyu/Chess-SFT-Models
-- Repositorio GitHub (pre2post-chess): https://github.com/pavelslab-nyu/pre2post-chess
-- Colección Pre2Post-Chess en Hugging Face: https://huggingface.co/collections/pavelslab-nyu/pre2post-chess
+- Repositorio en Hugging Face: https://huggingface.co/pavelslab-nyu/Chess-SFT-Models
+- Paper: https://arxiv.org/pdf/2607.16097
+- Referencia arXiv: arXiv:2607.16097

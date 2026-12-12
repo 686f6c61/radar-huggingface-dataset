@@ -35,16 +35,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "LMFResearchSociety/CheckpointArchive · Hugging Face",
-      "url": "https://huggingface.co/LMFResearchSociety/CheckpointArchive",
-      "snippet": "LMFResearchSociety / CheckpointArchive Like 117 Follow Literally Me FRFR Research Society 264 Text-to-Image Safetensors stable-diffusion checkpoint License:creativeml-openrail-m Model card FilesFiles and versions xet Community 12 Copy to bucket new"
-    },
-    {
-      "title": "Models – Hugging Face",
-      "url": "https://huggingface.co/models?other=checkpoint",
-      "snippet": "Explore machine learning models."
-    }
-  ]
+  "sources": []
 }

@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Vedelo v1 es un modelo publicado por el usuario mkashirin en Hugging Face bajo licencia MIT. El repositorio ocupa 0,2 GB y el unico formato de pesos declarado en las etiquetas es ONNX, lo que sugiere un artefacto orientado a inferencia en tiempo de ejecucion (ONNX Runtime, navegador o entornos embebidos) mas que a entrenamiento o ajuste fino. La model card publicada no contiene descripcion funcional, arquitectura, datos de entrenamiento ni metricas.
+Vedelo v1 es un modelo publicado en Hugging Face por el usuario mkashirin bajo licencia MIT. El repositorio tiene un tamano de 0,7 GB y el unico formato de pesos declarado en las etiquetas es ONNX, lo que apunta a un modelo de dimensiones reducidas orientado a inferencia en entornos ligeros o integrado en runtimes de ONNX Runtime. No se especifica la tarea concreta (pipeline no disponible) ni los idiomas soportados.
 
-No se dispone de informacion sobre el pipeline declarado, los idiomas soportados ni el numero de parametros. El modelo no registra descargas ni interacciones en el momento de la consulta, y el repositorio se creo y actualizo en un intervalo de unos siete minutos, lo que apunta a una publicacion inicial o experimental sin documentacion asociada.
+La model card publicada es practicamente vacia: unicamente declara la licencia MIT, sin descripcion, sin arquitectura, sin datos de entrenamiento ni resultados de evaluacion. El repositorio no registra descargas ni likes en el momento de la consulta, y las fechas de creacion y actualizacion son del 9 y 10 de noviembre de 2026, lo que sugiere una publicacion muy reciente y sin validacion por parte de la comunidad.
 
-Por tanto, esta ficha recoge exclusivamente los metadatos verificables del repositorio (licencia MIT, formato ONNX, tamano de 0,2 GB) y marca de forma explicita como "no disponible" cualquier dato tecnico que no aparezca en la informacion proporcionada. Cualquier evaluacion de capacidades o rendimiento requeriria inspeccionar los ficheros del repositorio y ejecutar pruebas propias.
+Por tanto, esta ficha solo puede documentar con certeza los metadatos disponibles (licencia, formato, tamano del repositorio y autor). Cualquier dato sobre arquitectura, parametros, contexto o rendimiento debe considerarse no disponible y no debe inferirse a partir del tamano del repositorio, ya que este puede incluir pesos en varias precisiones, ficheros auxiliares o duplicados.
 
 ## Especificaciones tecnicas
 
@@ -16,39 +16,36 @@ Por tanto, esta ficha recoge exclusivamente los metadatos verificables del repos
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (los pesos se distribuyen en ONNX) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
 | Formato de pesos | ONNX |
-| Tamano del repositorio | 0,2 GB |
-| Pipeline declarado | no disponible |
-| Autor | mkashirin |
-| Fecha de creacion | 2026-11-09 |
-| Ultima actualizacion | 2026-11-09 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM o hibrida), el numero de parametros, la longitud de contexto ni la composicion del dataset de entrenamiento. La model card se limita a declarar la licencia MIT, sin seccion de descripcion, uso previsto ni detalles de preentrenamiento o ajuste (RLHF, DPO u otras tecnicas de alineamiento).
+No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer, un modelo MoE, una arquitectura hibrida o un modelo de vision, ni tampoco el numero de parametros, la longitud de contexto o la tarea para la que fue disenado.
 
-El unico indicio tecnico es la presencia de pesos en formato ONNX y un tamano de repositorio de 0,2 GB. Ese volumen es coherente con un modelo de pequena escala o con una version cuantizada y exportada para inferencia, pero no permite inferir el numero de parametros ni la precision numerica de los tensores. No consta ninguna innovacion tecnica documentada (atencion lineal, decodificacion especulativa, destilacion u otras).
+Tampoco hay datos sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO, SFT) o innovaciones tecnicas como decodificacion especulativa o atencion lineal. La unica senal tecnica es la presencia de pesos en formato ONNX, lo que indica que el autor ha priorizado la portabilidad entre runtimes (ONNX Runtime, posibles conversiones a otros formatos) frente a la distribucion en safetensors.
 
 ## Capacidades
 
-- No se han documentado capacidades de generacion de texto, razonamiento, codigo, matematicas o vision en la informacion disponible.
-- No consta soporte de tool calling ni function calling.
+- No se documentan capacidades especificas en la informacion disponible.
+- No consta soporte de tool calling ni de function calling.
 - No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues ni sobre los idiomas cubiertos.
-- No consta la existencia de modos especiales (thinking mode, vision, audio u otros).
-- El unico dato operativo es la exportacion a ONNX, que habilita su ejecucion con ONNX Runtime en CPU, GPU o entornos embebidos, siempre que se conozcan las entradas y salidas del grafo.
+- No consta capacidad multilingue declarada.
+- No consta modo de razonamiento extendido (etiquetas think), vision, audio ni ninguna otra modalidad.
+- La unica capacidad verificable es la de ejecucion mediante un runtime compatible con ONNX.
 
 ## Casos de uso
 
-- Evaluacion de artefactos ONNX en pipelines de CI: el formato permite cargar el modelo con ONNX Runtime y verificar latencia y estabilidad del grafo antes de integrarlo en un servicio, aunque las capacidades reales deben validarse con pruebas propias.
-- Prototipado en entornos sin GPU: un repositorio de 0,2 GB en ONNX puede desplegarse en maquinas modestas o en el navegador mediante onnxruntime-web, util para demos internas de bajo coste.
-- Pruebas de integracion en servicios de inferencia: si el grafo expone entradas y salidas compatibles con tareas estandar (clasificacion, embeddings o generacion), puede conectarse a servidores compatibles con ONNX para medir throughput.
-- Experimentacion academica con modelos de autoria individual: sirve como caso de estudio de publicaciones sin model card completa, para analizar que metadatos minimos deberia incluir un artefacto antes de su distribucion.
-- Verificacion de licencia en productos comerciales: la licencia MIT permite uso comercial, modificacion y redistribucion con aviso de copyright, lo que simplifica la revision legal frente a licencias con clausulas de uso aceptable.
-- Base para comparativas de tamano y formato: su volumen de 0,2 GB permite contrastarlo con otros artefactos ONNX del mismo orden para decidir que modelo cabe en un presupuesto de memoria concreto.
+- Evaluacion exploratoria en local: al distribuirse en ONNX y ocupar 0,7 GB, el modelo puede cargarse en ONNX Runtime para comprobar su comportamiento real antes de considerarlo en cualquier flujo de trabajo.
+- Integracion en aplicaciones de escritorio o moviles: ONNX Runtime tiene soporte en Windows, macOS, Linux, Android e iOS, lo que facilita incrustar el modelo en clientes nativos sin dependencias de Python.
+- Prototipado de pipelines de inferencia: util para validar infraestructura de serving basada en ONNX antes de migrar a modelos con documentacion completa.
+- Despliegue en entornos con recursos limitados: el tamano del repositorio sugiere un modelo pequeno que podria ejecutarse en CPU, aunque el rendimiento real no esta documentado.
+- Pruebas de compatibilidad de herramientas: sirve para verificar conversiones entre ONNX y otros formatos (por ejemplo, a GGUF) en cadenas de herramientas propias.
+- Uso educativo o de investigacion sobre publicacion de modelos: como ejemplo de repositorio minimo con licencia permisiva para estudiar practicas de empaquetado.
+
+En todos los casos, la idoneidad es provisional: sin model card ni evaluaciones, no es recomendable usar el modelo en produccion sin una validacion propia exhaustiva.
 
 ## Benchmarks y rendimiento
 
@@ -56,32 +53,28 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Con 0,2 GB de repositorio, el peso en memoria de los pesos es inferior a ese tamano, pero se desconoce el consumo real de activaciones y el pico durante la inferencia.
-- GPU recomendadas: no disponibles. Al ser un artefacto ONNX, puede ejecutarse en CPU y en GPU compatibles con ONNX Runtime (CUDA, TensorRT o DirectML), sin que exista una recomendacion oficial.
-- GPU de consumo: es plausible que quepa en cualquier GPU consumer actual dado el tamano del repositorio, pero no hay confirmacion oficial ni requisitos publicados.
-- Opciones de despliegue: ONNX Runtime (CPU, CUDA, TensorRT, DirectML, Web), y servidores de inferencia compatibles con ONNX. No consta soporte verificado para vLLM, llama.cpp, Ollama ni TGI, que requieren formatos o arquitecturas distintas.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio (0,7 GB) es el unico dato objetivo, pero no permite derivar con fiabilidad el numero de parametros ni la VRAM necesaria.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; el formato ONNX permite ejecucion en CPU y en GPU mediante proveedores de ejecucion de ONNX Runtime, pero no hay datos de rendimiento.
+- Opciones de despliegue: ONNX Runtime (CPU, CUDA, DirectML, CoreML y otros execution providers). No consta soporte nativo en vLLM, llama.cpp, Ollama ni TGI, y requeriria conversion previa para usarlos.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye arquitectura, parametros ni tarea, por lo que no es posible identificar modelos comparables de forma rigurosa.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Datos publicados |
-|---|---|---|---|---|---|
-| mkashirin/vedelo-v1 | no disponible | no disponible | MIT | ONNX | Minimos (solo licencia y formato) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. La informacion proporcionada no permite identificar modelos comparables, ya que se desconoce la tarea, el tamano y la arquitectura de Vedelo v1.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card funcional: no hay descripcion de uso previsto, datos de entrenamiento ni evaluacion, lo que impide valorar sesgos, calidad o adecuacion a una tarea concreta.
-- Riesgo de alucinacion y de comportamiento impredecible: sin documentacion ni benchmarks no puede descartarse que el modelo genere contenido incorrecto o inestable en produccion.
-- Idiomas y contexto desconocidos: no se puede garantizar cobertura linguistica ni ventanas de contexto suficientes para tareas multi-turno.
-- Trazabilidad limitada: el repositorio se creo y actualizo en el mismo dia, sin historial de versiones ni issues, lo que dificulta el soporte y la auditoria.
-- Licencia MIT: permite uso comercial y redistribucion con aviso de copyright y sin garantia; conviene conservar el aviso de licencia en cualquier derivado.
-- Advertencia de seguridad: al no poder verificar el origen de los pesos, se recomienda ejecutar el modelo en un entorno aislado y revisar el grafo ONNX antes de cargarlo en sistemas con acceso a datos sensibles.
-- Sin senales de adopcion: cero descargas y cero likes en el momento de la consulta, por lo que no existe comunidad ni casos de exito documentados.
+- Ausencia total de documentacion: la model card no describe el modelo, su entrenamiento ni su uso previsto, lo que impide evaluar su calidad o adecuacion.
+- Riesgo elevado de alucinacion y comportamiento impredecible: sin evaluaciones publicadas no hay garantias sobre la fidelidad de las salidas.
+- Sesgos desconocidos: al no documentarse el dataset de entrenamiento, no es posible anticipar sesgos de genero, idioma, cultura o dominio.
+- Idiomas no declarados: no se puede asumir soporte de castellano ni de ningun otro idioma.
+- Licencia MIT: permisiva para uso comercial, pero el autor no ofrece garantias ni asume responsabilidad sobre el comportamiento del modelo; conviene conservar el aviso de copyright.
+- Repositorio sin traccion: cero descargas y cero likes en el momento de la consulta, sin validacion de la comunidad.
+- Fechas de publicacion muy recientes (noviembre de 2026) y sin actualizaciones posteriores documentadas.
+- No apto para produccion sin una evaluacion propia previa que cubra calidad, sesgos, seguridad y latencia.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/mkashirin/vedelo-v1
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/mkashirin/vedelo-v1
+- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados al modelo.

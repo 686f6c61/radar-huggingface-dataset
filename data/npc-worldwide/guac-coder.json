@@ -33,16 +33,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - NPC-Worldwide/npcpy: The python library for research and ...",
-      "url": "https://github.com/NPC-Worldwide/npcpy",
-      "snippet": "npcpy is a library that provides key primitives for research and development with multimodal language models, agentic AI, and knowledge graphs. Its flexible framework makes it easy to engineer powerful AI applications with support for local (llama.cpp, LM Studio, ollama, omlx) and cloud providers. Build multi-agent teams and simplify context engineering through the NPC Context-Agent-Tool data ..."
-    },
-    {
-      "title": "NPC WORLDWIDE - GitHub",
-      "url": "https://github.com/NPC-Worldwide",
-      "snippet": "NPC Worldwide is devoted to fostering success and awe for all. We believe it is critical to empower individuals to make the most of their existing computational resources through simple software tools that prioritize privacy."
-    }
-  ]
+  "sources": []
 }

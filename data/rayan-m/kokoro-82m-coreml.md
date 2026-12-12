@@ -2,85 +2,86 @@
 
 ## Resumen
 
-Kokoro-82M-coreml es una conversión a Core ML del modelo de síntesis de voz hexgrad/Kokoro-82M, publicada por el usuario rayan-m. El modelo original es un TTS ligero de 82 millones de parámetros que genera audio a 24 kHz a partir de fonemas, y esta versión empaqueta los pesos en formato Core ML (float16) junto con los recursos auxiliares necesarios para ejecutarlo en dispositivos Apple: vocabulario de fonemas, tablas de estilo de voz y diccionarios de pronunciación del inglés americano.
+Kokoro-82M-coreml es una conversión a Core ML del modelo de síntesis de voz hexgrad/Kokoro-82M, publicada por el usuario rayan-m. Se trata de un modelo text-to-speech de 82 millones de parámetros que transforma texto en audio a 24 kHz, empaquetado en dos módulos Core ML independientes (predictor y decoder) junto con los datos auxiliares necesarios para ejecutarlo en aplicaciones de Apple. El objetivo es permitir la inferencia en dispositivo (CPU) sin depender del stack de PyTorch.
 
-La relevancia de esta conversión es práctica: permite ejecutar Kokoro de forma nativa en el ecosistema Apple (CPU, y presumiblemente Neural Engine/GPU según el runtime de Core ML) sin depender de PyTorch, lo que facilita su integración en aplicaciones iOS y macOS. El repositorio es pequeño (0,2 GB) e incluye los scripts de conversión y metadatos de procedencia con hashes SHA-256, lo que aporta trazabilidad.
+La relevancia de esta ficha es acotada: no es un modelo nuevo ni un fine-tune de capacidades, sino un artefacto de despliegue derivado del modelo base. Su interés reside en que facilita integrar TTS ligero en apps iOS y macOS mediante Core ML, con pesos en float16 y cómputo en float32. El repositorio ocupa 0,3 GB y la licencia es Apache-2.0, heredada del modelo original.
 
-Se trata de un artefacto de despliegue, no de un modelo nuevo: no aporta entrenamiento adicional ni cambios de arquitectura respecto al Kokoro original, y su alcance lingüístico se limita a las cinco voces inglesas incluidas (tres americanas y dos británicas).
+El modelo cubre únicamente síntesis de voz en inglés con cinco voces predefinidas (af_heart, af_bella, am_michael, bf_emma, bm_george). No incorpora capacidades de generación de texto, razonamiento ni visión, y no hay información publicada sobre benchmarks estándar de TTS como MOS o WER en esta conversión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TTS neuronal (Kokoro-82M): predictor de duraciones + decodificador de audio; empaquetado en dos `.mlpackage` (predictor y decoder) |
-| Parametros totales | 82M (heredados del modelo base hexgrad/Kokoro-82M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica; entrada de fonemas con N hasta 256 tokens sin padding en el predictor; decodificador con variantes para 128, 256 y 512 frames |
-| Tipos de cuantizacion | pesos float16, cómputo float32; pensado para CPU |
-| Idiomas soportados | inglés (voces americanas af_heart, af_bella, am_michael y británicas bf_emma, bm_george); otros idiomas no disponibles |
+| Arquitectura | Red neuronal de síntesis de voz (estilo Kokoro), dividida en predictor y decoder; conversión Core ML |
+| Parametros totales | 82 millones (modelo base Kokoro-82M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Secuencia de entrada de hasta 256 tokens fonéticos (input_ids [1,N], N hasta 256, sin padding) |
+| Tipos de cuantizacion | Pesos float16, cómputo float32; no se documentan otras cuantizaciones |
+| Idiomas soportados | Inglés (voces americanas y británicas); no se documentan otros idiomas |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Core ML (`.mlpackage.zip`), tablas de estilo `voice_*.bin` en float32, vocabulario `kokoro_vocab.json` |
+| Formato de pesos | mlpackage (Core ML), comprimido en ZIP; tablas de estilo en .bin float32; vocabulario en JSON |
 
 ## Arquitectura y entrenamiento
 
-Esta publicación no entrena ningún modelo: es una conversión de los pesos PyTorch de hexgrad/Kokoro-82M (commit f3ff357) a Core ML. La arquitectura subyacente de Kokoro es un sistema TTS en dos etapas: un predictor que recibe `input_ids` de fonemas y un vector de estilo `ref_s_style` de 128 dimensiones, y produce duraciones, `d_for_align` y `t_en`; y un decodificador que, a partir de la secuencia alineada y un `ref_s` de 256 dimensiones, genera audio a 24 kHz en frames de 600 muestras.
+La conversión replica la arquitectura del Kokoro-82M original (commit f3ff357), un modelo TTS ligero que opera sobre secuencias de fonemas. La implementación Core ML se divide en dos componentes: un predictor que recibe input_ids [1,N] int32 y un vector de estilo ref_s_style [1,128], y produce duración, d_for_align y t_en; y un decoder con tres funciones (decoder_128, decoder_256, decoder_512) que reciben las representaciones alineadas y ref_s [1,256] y generan audio de frames x 600 muestras a 24 kHz.
 
-La conversión mantiene los pesos en float16 con cómputo float32 y está orientada a CPU. El autor documenta una validación frente a la salida PyTorch original: las duraciones redondeadas coinciden en todos los tokens y la convergencia espectral del decodificador se sitúa en torno a 0,02-0,03 (float16 frente a float32 en Core ML), medida sobre cinco frases en inglés. No se dispone de información sobre los datos de entrenamiento originales de Kokoro (número de tokens, composición del corpus, uso de RLHF/DPO) en la información proporcionada.
+No se aportan datos sobre el entrenamiento original en esta información; el modelo base fue entrenado por hexgrad y esta conversión no reentrena pesos. La innovación técnica del artefacto es la conversión a Core ML con pesos float16 y cómputo float32 orientada a CPU. El autor verificó la fidelidad frente a la salida de PyTorch: las duraciones redondeadas coinciden en cada token y la convergencia espectral del decoder se sitúa en torno a 0,02-0,03 (float16 frente a float32 en Core ML), medida sobre cinco frases en inglés. Se incluyen diccionarios de misaki 0.9.4 (us_gold.json, us_silver.json) y un vocabulario fonema-token.
 
 ## Capacidades
 
-- Síntesis de texto a voz en inglés a 24 kHz a partir de fonemas, con control de estilo mediante vectores de 128/256 dimensiones.
-- Cinco voces preentrenadas incluidas: af_heart, af_bella, am_michael (inglés americano) y bf_emma, bm_george (inglés británico).
-- Fonemización asistida mediante los diccionarios de misaki 0.9.4 (`us_gold.json`, `us_silver.json`) para inglés americano.
-- Ejecución nativa en el ecosistema Apple mediante Core ML, sin dependencia de PyTorch en tiempo de inferencia.
-- Entradas de longitud variable: el predictor acepta secuencias de fonemas de hasta 256 tokens sin padding.
-- No soporta tool calling, function calling, agentes, visión, audio de entrada ni razonamiento multi-paso; es exclusivamente un modelo TTS.
-- Capacidades multilingües: no disponibles más allá del inglés.
+- Síntesis de voz (text-to-speech) a partir de fonemas, con salida de audio a 24 kHz.
+- Cinco voces en inglés: af_heart, af_bella (femeninas americanas), am_michael (masculina americana), bf_emma (femenina británica) y bm_george (masculina británica).
+- Control de estilo mediante tablas de estilo de 510 x 256 en float32 por voz.
+- Procesamiento de secuencias de hasta 256 tokens fonéticos sin padding.
+- Ejecución en CPU mediante Core ML, pensada para apps de Apple.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio de entrada ni generación de texto.
+- No se documentan capacidades multilingües más allá del inglés.
 
 ## Casos de uso
 
-- Lectura por voz en aplicaciones iOS y macOS: integración de los `.mlpackage` en una app nativa para narrar texto de artículos, correos o libros, aprovechando la ejecución local en CPU sin conexión a red.
-- Accesibilidad: conversión de texto a voz para usuarios con discapacidad visual dentro de apps Apple, con cinco voces seleccionables y audio a 24 kHz.
-- Asistentes de voz embebidos: generación de respuestas habladas en asistentes locales que ya realizan ASR y NLU en el dispositivo, manteniendo los datos del usuario sin salir del terminal.
-- Audiolibros y pódcast generados: síntesis por lotes de capítulos largos troceados en segmentos de hasta 256 fonemas, concatenando la salida del decodificador.
-- Señalización y avisos en apps de navegación o conducción: anuncios cortos de baja latencia generados en el dispositivo, sin coste por petición a un servicio en la nube.
-- Prototipado de interfaces conversacionales: evaluación rápida de la calidad y naturalidad de Kokoro en macOS antes de decidir un despliegue en servidor con el modelo PyTorch original.
-- Preprocesado de datos de audio para entrenamiento: generación de pares texto-audio sintéticos en inglés para aumentar datasets de ASR o de modelos de voz.
+- Lectura por voz en apps iOS y macOS: el modelo se integra como mlpackage y genera audio localmente en CPU, sin enviar texto a servidores, lo que resulta adecuado para apps de accesibilidad o lectura de artículos.
+- Asistentes de voz sin conexión: al ejecutarse en dispositivo, permite respuestas habladas en entornos sin red, con latencia dependiente del hardware Apple.
+- Audiolibros y podcasts generados: las cinco voces permiten alternar narradores y producir audio a 24 kHz para contenido en inglés.
+- Prototipado de interfaces conversacionales: el predictor y el decoder separados facilitan experimentar con duraciones y estilos sin reentrenar.
+- Sistemas de aviso y notificaciones habladas: la ventana de 256 tokens fonéticos cubre frases cortas típicas de alertas y confirmaciones.
+- Evaluación de pipelines TTS en Apple Silicon: sirve como referencia para comparar la fidelidad de la conversión Core ML frente a PyTorch en tareas de investigación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor únicamente reporta métricas de fidelidad de la conversión: igualdad de duraciones redondeadas en todos los tokens y convergencia espectral del decodificador de aproximadamente 0,02-0,03 (float16 frente a float32 en Core ML) sobre cinco frases en inglés.
+No se han publicado resultados de benchmarks en la información disponible. El autor únicamente reporta métricas de fidelidad de la conversión: igualdad de duraciones redondeadas por token y convergencia espectral del decoder de aproximadamente 0,02-0,03 (float16 frente a float32 en Core ML) sobre cinco frases en inglés.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica en el sentido de GPU dedicada; el modelo está pensado para CPU con Core ML. El repositorio ocupa 0,2 GB, por lo que el peso en memoria de los pesos es del orden de decenas de MB en float16.
-- GPU recomendadas: no disponibles; el artefacto está orientado a ejecución en CPU dentro del ecosistema Apple (Mac, iPhone, iPad).
-- Cabe en hardware de consumo: sí, por tamaño (82M de parámetros) y por formato (Core ML para dispositivos Apple).
-- Opciones de despliegue: runtime de Core ML en iOS/macOS; para el modelo original, PyTorch y las herramientas habituales de la comunidad Kokoro. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a un modelo TTS.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: no aplica; el modelo está pensado para CPU. El repositorio ocupa 0,3 GB, por lo que el peso en memoria es reducido.
+- GPU recomendadas: no se documentan; la conversión está orientada a CPU. Podría ejecutarse en Apple Silicon, pero no hay datos de rendimiento en GPU o Neural Engine.
+- Cabe en cualquier Mac o dispositivo Apple con Core ML; no se especifican requisitos mínimos de memoria.
+- Opciones de despliegue: Core ML (mlpackage), integración nativa en apps iOS y macOS; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI, que no aplican a TTS.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Idiomas | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| rayan-m/kokoro-82M-coreml | 82M | hasta 256 fonemas en el predictor; decodificador 128/256/512 frames | inglés (5 voces) | Apache-2.0 | Core ML |
-| hexgrad/Kokoro-82M | 82M | no disponible en la información | inglés y otros según pesos | Apache-2.0 | PyTorch |
-| Otros TTS ligeros (p. ej. Piper, VITS) | no disponible | no disponible | varios | variable | ONNX / otros |
+| rayan-m/kokoro-82M-coreml | 82 M | 256 tokens fonéticos | Inglés | Apache-2.0 | Core ML |
+| hexgrad/Kokoro-82M | 82 M | No disponible en esta información | Inglés | Apache-2.0 | PyTorch/safetensors |
+| Otros TTS ligeros | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación con alternativas de la misma categoría (TTS ligero ejecutable en dispositivo) no está disponible con datos verificables en la información proporcionada; la referencia directa es el modelo base hexgrad/Kokoro-82M, del que esta conversión hereda arquitectura, pesos y licencia.
+No se dispone de datos de benchmarks comparativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: las cinco voces incluidas son americanas y británicas; no hay soporte para castellano ni otros idiomas en este paquete.
-- Es una conversión, no un modelo entrenado: cualquier sesgo o limitación del Kokoro original se hereda sin cambios.
-- Riesgo de errores de pronunciación en nombres propios, siglas y palabras fuera de los diccionarios de misaki 0.9.4; la fonemización es responsabilidad del usuario de la app.
-- La validación reportada por el autor es cualitativa y acotada (cinco frases); no hay evaluación objetiva de naturalidad (MOS) ni de inteligibilidad (WER) en la información disponible.
-- Dependencia del runtime Core ML y de plataformas Apple; no es portable a Linux o Windows sin reconvertir.
-- Entrada limitada a 256 tokens de fonemas en el predictor, lo que obliga a trocear textos largos.
-- Licencia Apache-2.0: permite uso comercial, pero exige conservar `LICENSE` y `NOTICE` con la atribución y la descripción de cambios, según indica el autor.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción ni de mantenimiento continuado.
+- Solo soporta inglés; no hay evidencia de otras lenguas en esta conversión.
+- Limitado a síntesis de voz: no genera texto, no razona y no admite entradas multimodales.
+- La ventana de 256 tokens fonéticos restringe la longitud de las frases por invocación.
+- La fidelidad es aproximada: la convergencia espectral de 0,02-0,03 implica diferencias menores frente a la salida float32 de PyTorch.
+- Riesgo de artefactos prosódicos o de pronunciación en textos con nombres propios o dominios especializados, al depender de diccionarios de misaki 0.9.4.
+- No se documentan sesgos específicos; al ser un modelo de voz, puede reflejar sesgos de los datos originales de Kokoro.
+- Licencia Apache-2.0 permite uso comercial, pero deben conservarse LICENSE y NOTICE con la atribución y los cambios realizados.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin validación comunitaria amplia.
+- No hay información sobre latencia ni throughput en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/rayan-m/kokoro-82M-coreml
+- Hugging Face: https://huggingface.co/rayan-m/kokoro-82M-coreml
 - Modelo base: https://huggingface.co/hexgrad/Kokoro-82M
+- Repositorio Kokoro (referencia del proyecto original): https://github.com/hexgrad/kokoro

@@ -2,88 +2,89 @@
 
 ## Resumen
 
-`niels-c/vith14_supervised_linhead` es un checkpoint de visión por computador publicado en Hugging Face por el usuario niels-c. Se trata de un modelo ViT-H/14 (Vision Transformer grande con parches de 14x14 píxeles) al que se le ha acoplado una cabeza lineal (*linear head*) entrenada de forma supervisada. El repositorio ocupa 2,5 GB y se distribuye bajo licencia MIT, lo que sugiere pesos en precisión completa o media (fp32/fp16) compatibles con el tamaño esperado de un ViT-H.
+El modelo `niels-c/vith14_supervised_linhead` es un clasificador de imagenes basado en un Vision Transformer ViT-H/14 entrenado de forma supervisada sobre ImageNet-1k con el procedimiento DeiT III. El backbone procede de `timm/deit3_huge_patch14_224.fb_in1k`, desarrollado originalmente por Meta AI (Touvron et al., 2022), y se mantiene congelado; sobre el se ha entrenado una nueva cabeza lineal para las 1000 clases de ImageNet-1k mediante un linear probe. El empaquetado y la cabeza son obra de Niels Thiemann.
 
-El modelo no incluye una model card descriptiva más allá del campo de licencia, ni etiquetas de pipeline, idiomas o tarea. Por el nombre y el contexto de los resultados de búsqueda (perfil del autor, modelos hermanos como `vith14_untrained_linhead` y referencias a Brain-Score), se infiere que forma parte de una familia de experimentos de representación visual y evaluación de redes neuronales artificiales frente a la corteza visual, aunque esta interpretación no está confirmada por documentación oficial del repositorio.
+Su proposito principal no es la clasificacion de imagenes en produccion, sino servir como control supervisado del modelo I-JEPA ViT-H/14 dentro del proyecto neuro-jepas y de la plataforma Brain-Score. En ese contexto se evalua su similitud con datos neuronales y conductuales del sistema visual de primates (benchmarks V1, V2, V4, IT). Es relevante porque DeiT III es el unico ViT-H/14 entrenado de forma supervisada exclusivamente sobre ImageNet-1k, el mismo conjunto de datos que usa I-JEPA, lo que permite una comparacion controlada entre arquitecturas auto-supervisadas y supervisadas.
 
-Su relevancia es acotada: no es un modelo generativo ni un asistente conversacional, sino un extractor de características visuales con clasificación lineal, útil como *baseline* en experimentos de visión y neurociencia computacional. Cualquier uso en producción requeriría validación adicional, ya que no se documentan datos de entrenamiento, métricas ni procedimiento de ajuste.
+El modelo cuenta con 632 millones de parametros y un checkpoint de aproximadamente 2,5 GB (5,1 GB de repositorio). Trabaja con imagenes RGB de 224 x 224 pixeles, patch de 14, 32 bloques transformer y una dimension de embedding de 1280.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT-H/14) con cabeza lineal; variante exacta no disponible |
-| Parametros totales | no disponible (tamaño de repo 2,5 GB; consistente con ViT-H en fp16/fp32, no confirmado) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión; resolución de entrada no documentada) |
-| Tipos de cuantizacion | no disponible (no se publican variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible (modelo visual; sin capacidades lingüísticas documentadas) |
-| Licencia | MIT |
-| Formato de pesos | no disponible (repo de 2,5 GB; probablemente safetensors o binarios PyTorch, sin confirmar) |
+| Arquitectura | Vision Transformer (ViT-H/14) con class token y LayerScale, estilo DeiT III |
+| Parametros totales | 632 M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; entrada 224 x 224 px, 256 patch tokens) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de vision, sin capacidades linguisticas) |
+| Licencia | MIT (los pesos del backbone estan sujetos tambien a la licencia de su repositorio de origen) |
+| Formato de pesos | safetensors (`vith14_supervised_linhead.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a un Vision Transformer de la familia ViT-H/14, es decir, un transformer aplicado a parches de imagen de 14x14 píxeles, con una cabeza lineal añadida para una tarea supervisada. El sufijo `supervised_linhead` indica que la cabeza se entrenó con supervisión, en contraste con el modelo hermano `vith14_untrained_linhead`, que emplea una cabeza lineal sin entrenar. No se especifica si el *backbone* ViT fue preentrenado de forma supervisada (por ejemplo, con ImageNet) o auto-supervisada, ni si se congeló durante el ajuste de la cabeza.
+El backbone es un Vision Transformer ViT-H/14 con patch de 14 x 14, imagen de entrada de 224 x 224, 32 bloques transformer, 16 cabezas de atencion y dimension de embedding de 1280. A diferencia del ViT-H/14 de I-JEPA, incorpora un class token y LayerScale, con `init_values=1e-6`. El backbone se entreno de forma supervisada sobre ImageNet-1k con el procedimiento DeiT III de Meta AI y se mantiene congelado en este empaquetado.
 
-No hay información pública sobre el número de tokens, la composición del dataset, el régimen de entrenamiento (épocas, optimizador, aumentos de datos) ni sobre técnicas de alineación como RLHF o DPO, que no aplican a un modelo de visión de este tipo. Tampoco se documentan innovaciones técnicas como atención lineal o decodificación especulativa. La ausencia de model card impide verificar cualquier detalle del pipeline de entrenamiento.
+La cabeza original, que lee el class token, se descarto y se sustituyo por una cabeza lineal entrenada sobre el promedio de los 256 patch tokens finales (1280 dimensiones), sin incluir el class token. Esta cabeza se entreno con la misma receta que las cabezas de las otras submissions ViT-H/14 del proyecto neuro-jepas. Ademas, para Brain-Score se exponen los patch tokens de cada bloque transformer como una rejilla de 1280 x 16 x 16, de modo que las activaciones se puedan tratar como un mapa de caracteristicas convolucional. No se dispone de informacion sobre el numero de tokens de entrenamiento de la cabeza, la composicion exacta del dataset mas alla de ImageNet-1k, ni sobre el uso de RLHF o DPO (no aplicables en un clasificador de vision).
 
 ## Capacidades
 
-- Extracción de características visuales mediante un backbone ViT-H/14.
-- Clasificación lineal sobre las representaciones del backbone (tarea concreta no especificada).
-- Potencial uso como *feature extractor* para *fine-tuning* posterior en tareas de visión.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingües (no es un modelo de lenguaje).
-- No se documentan modos especiales (thinking, visión generativa, audio).
+- Clasificacion de imagenes en las 1000 clases de ImageNet-1k.
+- Extraccion de activaciones de capas como referencia supervisada para comparacion con datos neuronales y conductuales.
+- Exposicion de los patch tokens de cada bloque como rejilla 1280 x 16 x 16 para su uso como mapa de caracteristicas.
+- Evaluacion en benchmarks neuronales (V1, V2, V4, IT) y conductuales de Brain-Score.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues.
+- No dispone de modo thinking, vision generativa, audio ni generacion de texto.
 
 ## Casos de uso
 
-- Baseline en experimentos de representación visual: usar el checkpoint como referencia supervisada frente a variantes auto-supervisadas o con cabeza no entrenada (`vith14_untrained_linhead`) para aislar el efecto del entrenamiento de la cabeza lineal.
-- Evaluación en neurociencia computacional: integrar el modelo en Brain-Score u otros *benchmarks* de comparación entre redes artificiales y respuestas neuronales, dado el contexto del autor y los modelos hermanos indexados en Brain-Score.
-- Extracción de embeddings para búsqueda visual: emplear las representaciones del ViT-H/14 como vector de características en sistemas de recuperación de imágenes, previa validación de la calidad de los embeddings.
-- Clasificación de imágenes en dominios acotados: reutilizar la cabeza lineal o reentrenarla sobre un conjunto específico (por ejemplo, control de calidad industrial) cuando el dominio coincida con el de entrenamiento, que no está documentado.
-- Investigación sobre ajuste de cabezas lineales: comparar estrategias de *probing* lineal congelando el backbone frente a *fine-tuning* completo.
-- Docencia y reproducción de experimentos: servir como ejemplo reproducible de ViT-H/14 con licencia permisiva (MIT) para prácticas de visión por computador.
+- Control supervisado en neurociencia computacional: se usa como referencia supervisada frente al modelo I-JEPA ViT-H/14 para aislar el efecto del paradigma de entrenamiento (supervisado frente a auto-supervisado) al comparar ambos con datos del sistema visual de primates.
+- Evaluacion en Brain-Score: se integra como plugin `vith14_supervised_linhead` para obtener puntuaciones en benchmarks neuronales y conductuales, aprovechando que expone las activaciones por bloque.
+- Extraccion de caracteristicas visuales: el promedio de los 256 patch tokens finales (1280 dimensiones) sirve como representacion de imagen para tareas de analisis o como baseline en estudios de representaciones.
+- Clasificacion de imagenes dentro de la distribucion ImageNet-1k: util para experimentos controlados de clasificacion donde se requiera un backbone ViT-H/14 supervisado y congelado.
+- Analisis de mapas de activacion: la rejilla 1280 x 16 x 16 por bloque permite estudiar la respuesta espacial de la red ante estimulos visuales concretos.
+- Baseline en estudios de robustez o calibracion: al ser una cabeza lineal sobre un backbone congelado, sirve como punto de partida para comparar con cabezas o ajustes posteriores.
+- Comparacion con el baseline no entrenado: junto con `vith14_untrained_linhead`, permite medir cuanto de la similitud con el cerebro se debe al entrenamiento y cuanto a la arquitectura.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de exactitud en ImageNet-1k ni puntuaciones de Brain-Score, y senala que la exactitud difiere de la publicada para DeiT III porque la cabeza original se sustituyo por el linear probe.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; un ViT-H/14 en fp32 requiere del orden de 2,5 GB solo para pesos, más activaciones y memoria del framework. En fp16 se reduce aproximadamente a la mitad, aunque estas cifras son estimaciones basadas en el tamaño del repositorio y no en documentación oficial.
-- GPU recomendadas: no disponibles. Por tamaño, cabría esperar ejecución en GPUs de gama alta (A100, H100) y, con cuantización o precisión reducida, en RTX 4090 o superiores, pero no hay confirmación del autor.
-- ¿Cabe en GPU de consumo? Probablemente sí en modelos con 16 GB o más de VRAM en fp16, sujeto a verificación empírica; no documentado.
-- Opciones de despliegue: no documentadas. Al ser un modelo de visión, los stacks habituales serían PyTorch, TorchScript o exportación a ONNX; no se publican variantes para vLLM, llama.cpp, Ollama o TGI, que están orientados a modelos de lenguaje.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 2,5 GB solo para los pesos en precision completa; con activaciones y batch pequeno se recomienda al menos 4-6 GB de VRAM en GPU.
+- GPU recomendadas: cualquier GPU con 6 GB o mas de VRAM; una RTX 3060, RTX 4060 o superior es suficiente para inferencia. Para lotes grandes o extraccion masiva de activaciones, A100 o H100 reducen el tiempo de proceso.
+- Cabe en GPU de consumo: si, en la mayoria de GPU consumer modernas con 6 GB o mas.
+- Opciones de despliegue: PyTorch con `timm>=1.0`, `torchvision` y `safetensors`; el codigo de la model card carga el checkpoint directamente con `hf_hub_download` y `load_file`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: no disponibles. La model card advierte que la inferencia en CPU, como se usa en Brain-Score, es lenta y requiere varios GB de memoria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Entrada | Entrenamiento | Licencia | Uso principal |
 |---|---|---|---|---|---|
-| `niels-c/vith14_supervised_linhead` | no disponible (ViT-H/14) | no aplica | no disponible | MIT | Hugging Face |
-| `niels-c/vith14_untrained_linhead` | no disponible (ViT-H/14) | no aplica | no disponible | MIT | Hugging Face |
-| `ijepa_vith14_linhead` (Assran et al., 2023) | no disponible (ViT-H/14) | no aplica | indexado en Brain-Score | no disponible | Brain-Score |
-| ViT-H/14 original (Google) | ~632 M (referencia externa, no confirmada para este repo) | no aplica | no disponible en esta ficha | no disponible | Repositorios de investigación |
-
-La comparación se limita a la familia de modelos hermanos del mismo autor y a la variante I-JEPA indexada en Brain-Score. No se dispone de métricas comparativas publicadas para este checkpoint concreto.
+| vith14_supervised_linhead | 632 M | 224 x 224 | Supervisado ImageNet-1k (DeiT III) + linear probe | MIT | Control supervisado para Brain-Score |
+| I-JEPA ViT-H/14 (neuro-jepas) | no disponible | no disponible | Auto-supervisado (I-JEPA) sobre ImageNet-1k | no disponible | Comparacion en Brain-Score |
+| vith14_untrained_linhead | no disponible | no disponible | Sin entrenar (arquitectura I-JEPA) | no disponible | Baseline no entrenado de Brain-Score |
+| timm/deit3_huge_patch14_224.fb_in1k | 632 M | 224 x 224 | Supervisado ImageNet-1k (DeiT III) | no disponible | Clasificacion de imagenes |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no se documentan datos de entrenamiento, hiperparámetros, métricas ni resolución de entrada, lo que impide evaluar su idoneidad para producción.
-- Sesgos desconocidos: al no conocerse el dataset de entrenamiento, no es posible caracterizar sesgos demográficos, de dominio o de clase.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de clasificaciones erróneas sin calibración documentada.
-- Limitaciones de idioma y contexto: no es un modelo de lenguaje; no procesa texto ni mantiene contexto conversacional.
-- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte; la responsabilidad recae en el usuario.
-- Caveat de producción: sin benchmarks ni validación externa, no se recomienda desplegarlo en sistemas críticos sin una evaluación propia sobre el dominio objetivo.
-- El nombre del repositorio sugiere una cabeza lineal supervisada, pero no se especifica la tarea ni las clases; cualquier uso requiere inspeccionar los pesos y la configuración.
+- Hereda los sesgos de ImageNet-1k: seleccion de clases, sesgo geografico y demografico de las fotos y ruido en las etiquetas.
+- La arquitectura no es identica al ViT-H/14 de I-JEPA con el que se compara: incorpora class token y LayerScale, aunque el class token queda fuera de la cabeza y de las capas de Brain-Score.
+- La exactitud difiere de la publicada para DeiT III porque la cabeza original se descarto y se sustituyo por el linear probe sobre el promedio de patch tokens.
+- Espera imagenes RGB de 224 x 224. El probe se evaluo con resize a 256 y recorte central a 224, mientras que Brain-Score redimensiona la imagen completa a 224 x 224, lo que altera la relacion de aspecto.
+- No apto para clasificacion en produccion ni en sistemas de seguridad critica: la cabeza es un linear probe sobre un backbone congelado y no se ajusto para robustez ni calibracion.
+- No apto para imagenes alejadas de la distribucion ImageNet-1k (medicas, satelitales, sinteticas) ni para etiquetas fuera de las 1000 clases.
+- No debe usarse para tomar decisiones sobre personas: las clases de ImageNet-1k no estan disenadas para describirlas.
+- Inferencia lenta en CPU con varios GB de memoria necesarios.
+- La licencia MIT aplica al empaquetado, pero los pesos del backbone estan sujetos tambien a la licencia de su repositorio de origen.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/niels-c/vith14_supervised_linhead
-- Modelo hermano (cabeza no entrenada): https://huggingface.co/niels-c/vith14_untrained_linhead
-- Perfil del autor: https://huggingface.co/niels-c
-- Brain-Score, entrada relacionada: https://www.brain-score.org/model/vision/2877
-- Brain-Score, variante I-JEPA: https://www.brain-score.org/model/vision/2873
-- Repositorio de ViTs tipo "humanlike": https://github.com/eminorhan/humanlike-vits
+- Modelo en Hugging Face: https://huggingface.co/niels-c/vith14_supervised_linhead
+- Backbone de origen: https://huggingface.co/timm/deit3_huge_patch14_224.fb_in1k
+- Repositorio del plugin Brain-Score: https://github.com/niels-c/neuro-jepas-submissions
+- Codigo de entrenamiento: https://github.com/niels-c/neuro-jepas
+- Paper: https://arxiv.org/abs/2204.07118
+- Brain-Score: https://www.brain-score.org/vision/
+- Baseline no entrenado: https://huggingface.co/niels-c/vith14_untrained_linhead

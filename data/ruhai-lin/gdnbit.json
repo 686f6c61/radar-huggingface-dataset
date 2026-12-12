@@ -43,16 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ruhai-lin/GDNBit · Hugging Face",
-      "url": "https://huggingface.co/ruhai-lin/GDNBit",
-      "snippet": "Machine learning model. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "ruhai-lin/GDNBit at main - Hugging Face",
-      "url": "https://huggingface.co/ruhai-lin/GDNBit/tree/main",
-      "snippet": "Like 0 gated-deltanet ternary bitnet looped-language-model compute-in-memory License:mit Model card FilesFiles and versions xet Community Copy to bucket main GDNBit 2.69 kB Ctrl+K Ctrl+K 1 contributor History:2 commits ruhai-lin Directory layout for GDN-Bit checkpoints 354d3f9 verifiedabout 10 hours ago evalDirectory layout for GDN-Bit ..."
-    }
-  ]
+  "sources": []
 }

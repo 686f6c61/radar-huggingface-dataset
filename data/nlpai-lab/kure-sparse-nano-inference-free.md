@@ -2,106 +2,98 @@
 
 ## Resumen
 
-KURE-Sparse-nano-inference-free es un modelo de recuperación dispersa aprendida (learned sparse retrieval, LSR) de tipo SPLADE desarrollado por el laboratorio nlpai-lab, especializado en recuperación bilingüe coreano-inglés. Su particularidad es que las consultas no requieren ninguna pasada forward por la red neuronal: se tokenizan y cada término se busca en una tabla de pesos aprendida, mientras que solo los documentos se codifican con el encoder neuronal (una única vez, en el momento de la indexación). Esto lo convierte en un modelo especialmente adecuado para servir búsqueda en CPU a gran escala.
+KURE-Sparse-nano-inference-free es un modelo de recuperación dispersa aprendida (learned sparse retrieval, LSR) para coreano e inglés, desarrollado por el laboratorio nlpai-lab. Se trata de la variante "inference-free" de KURE-Sparse-nano: los documentos se codifican mediante un encoder disperso compacto de 0,1B de parámetros, mientras que las consultas no requieren ninguna pasada por red neuronal, sino únicamente una tokenización y una búsqueda en una tabla de pesos aprendida.
 
-El modelo es la variante "inference-free" de KURE-Sparse-nano, del que hereda el backbone del encoder de documentos. Con 0,1B parámetros, produce vectores dispersos en un vocabulario fijo de 36.282 términos, lo que permite indexación en índices invertidos y hace inspeccionables los términos coincidentes. Alcanza un promedio de 0,7360 nDCG@10 en las nueve tareas de MTEB(kor, v2) Retrieval, el mejor resultado entre los modelos dispersos inference-free evaluados por sus autores, con un tercio de los FLOPs de recuperación de KURE-Sparse-nano.
+El modelo resuelve el coste de latencia en la fase de consulta de los sistemas de recuperación: en lugar de ejecutar un transformer sobre cada query, cada término de la consulta se busca en una tabla de pesos de 36.282 dimensiones. Esto permite servir búsquedas sin GPU, con unos 3 ms por consulta en un solo hilo de CPU y 0,3 ms por consulta en lotes. Los vectores resultantes viven en un vocabulario fijo, lo que permite indexarlos en un índice invertido y auditar qué términos han contribuido a la coincidencia.
 
-Su relevancia actual radica en la combinación de calidad de recuperación, coste de serving casi nulo en consultas (unos 3 ms por consulta en un solo hilo de CPU, 0,3 ms en lote) y soporte de documentos largos de hasta 8.192 tokens, lo que lo posiciona como una alternativa práctica a los retrievers densos en pipelines de RAG y motores de búsqueda sobre coreano e inglés.
+La relevancia actual del modelo reside en su equilibrio entre calidad y coste: obtiene 0,7360 de nDCG@10 de media en las nueve tareas de MTEB(kor, v2) Retrieval, el mejor resultado entre los modelos dispersos inference-free evaluados por el autor, con un tercio de los FLOPs de recuperación de KURE-Sparse-nano (7,9 FLOPs por par consulta-documento frente a 23,0).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder con cabecera SPLADE (log(1 + ReLU(logits)), max-pooling sobre tokens) |
+| Arquitectura | SPLADE-style sparse encoder (transformer con pooling `log(1 + ReLU(logits))` y max-pooling sobre tokens) + tabla de pesos de consulta aprendida |
 | Parametros totales | 0,1B (encoder de documentos) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 8.192 tokens |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8.192 tokens (documentos) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | coreano (ko), inglés (en) |
+| Idiomas soportados | coreano (ko), ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Vocabulario disperso | 36.282 términos fijos |
-| Dimensiones activas | ~20 por consulta, ~958 por documento (media) |
-| Coste por par consulta-documento | 7,9 FLOPs (KURE-Sparse-nano: 23,0) |
+| Dimension del vocabulario disperso | 36.282 terminos |
+| Dimensiones activas | ~20 por consulta, ~958 por documento |
 | Modelo base | nlpai-lab/KURE-v2-unsupervised |
-| Librería | sentence-transformers (SparseEncoder, requiere `trust_remote_code=True`) |
-| Pipeline | feature-extraction |
-| Tamaño del repositorio | 0,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de recuperación dispersa aprendida de estilo SPLADE. Los documentos se prefijan con `[D] ` y se codifican mediante un encoder transformer de 0,1B parámetros que proyecta cada token a logits sobre el vocabulario de 36.282 términos, aplica `log(1 + ReLU(logits))` y agrega mediante max-pooling sobre la secuencia. Las consultas, en cambio, no pasan por la red: se tokenizan y cada término presente se busca en una tabla de pesos aprendida (un término repetido cuenta una sola vez y los tokens especiales se ignoran). La tabla se inicializa con el IDF BM25 de cada término sobre los documentos de entrenamiento y se entrena conjuntamente con el encoder de documentos. Las continuaciones WordPiece y sus formas iniciales de palabra comparten dimensión (por ejemplo, `계약` y `##계약`), de modo que un término de consulta coincide con el término del documento independientemente de cómo se haya segmentado. La puntuación final es el producto escalar entre el vector disperso de la consulta y el del documento.
+El modelo sigue un esquema de recuperación dispersa aprendida de estilo SPLADE. El encoder de documentos aplica el prefijo `[D] ` a cada documento y lo procesa con un transformer que produce logits por token; estos se transforman con `log(1 + ReLU(logits))` y se agregan mediante max-pooling sobre la secuencia, dando como resultado un vector disperso sobre un vocabulario fijo de 36.282 términos. Las consultas, en cambio, se tokenizan y cada término presente recibe su peso aprendido directamente de una tabla (los términos repetidos cuentan una sola vez y los tokens especiales se ignoran). La tabla de consulta se inicializa con el IDF BM25 de cada término sobre los documentos de entrenamiento y se entrena de forma conjunta con el encoder de documentos.
 
-El encoder de documentos parte del mismo backbone que KURE-Sparse-nano. Se preajustó de forma contrastiva y después se destiló desde Qwen3-Reranker-8B sobre datos de recuperación en coreano e inglés, manteniendo el entrenamiento de la tabla de consultas durante todo el proceso. La innovación principal es precisamente la eliminación del forward de consulta: al sustituir la codificación neuronal de la query por una búsqueda en tabla, el coste de serving en consultas se reduce a una llamada al tokenizador más un lookup, sin necesidad de GPU en tiempo de búsqueda.
+Un detalle de diseño relevante es que las continuaciones WordPiece y sus formas iniciales de palabra comparten una misma dimensión en ambos lados (por ejemplo, `계약` y `##계약`), de modo que un término de consulta coincide con un término de documento independientemente de cómo se haya segmentado. La puntuación final es el producto escalar entre el vector de consulta y el de documento. El encoder de documentos parte del mismo backbone que KURE-Sparse-nano, se preajusta de forma contrastiva y después se destila desde Qwen3-Reranker-8B sobre datos de recuperación en coreano e inglés, manteniendo el entrenamiento de la tabla de consulta durante todo el proceso.
 
 ## Capacidades
 
-- Generación de representaciones dispersas para recuperación de información (no es un modelo generativo).
-- Codificación de documentos con encoder neuronal SPLADE y ventana de hasta 8.192 tokens.
-- Codificación de consultas sin red neuronal: tokenización más lookup en tabla de pesos aprendida.
-- Recuperación bilingüe coreano-inglés.
-- Representaciones compatibles con índices invertidos y con inspección de términos coincidentes.
-- Puntuación por producto escalar entre vectores dispersos de 36.282 dimensiones.
-- Extracción de features (pipeline `feature-extraction`) mediante `SparseEncoder` de sentence-transformers.
-- Capacidad de ejecución en CPU para la fase de consulta (sin GPU en serving).
-- No soporta tool calling, function calling, agentes, razonamiento multi-step, visión, audio ni modo thinking.
+- Recuperación de información dispersa (sparse retrieval) sobre documentos en coreano e inglés, con puntuaciones interpretables por término.
+- Codificación de consultas sin red neuronal: tokenización más búsqueda en tabla, apta para CPU.
+- Indexación en índice invertido gracias a la representación sobre vocabulario fijo.
+- Manejo de documentos largos de hasta 8.192 tokens.
+- Coincidencia robusta ante la segmentación WordPiece mediante dimensiones compartidas entre formas iniciales y continuaciones.
+- Extracción de características (`feature-extraction`) mediante Sentence Transformers con `trust_remote_code=True`.
+- No soporta generación de texto, tool calling, agentes ni razonamiento multi-step: es un modelo exclusivamente de representación para búsqueda.
 
 ## Casos de uso
 
-- Búsqueda documental en coreano a gran escala: el modelo indexa documentos una sola vez con el encoder neuronal y sirve consultas en CPU con ~3 ms de latencia por consulta en un solo hilo, lo que permite atender picos de tráfico sin flota de GPU.
-- Recuperación en pipelines RAG bilingües coreano-inglés: se usa como retriever de primera etapa sobre corpus mixtos, aprovechando que los vectores dispersos encajan en índices invertidos y que los términos coincidentes son auditables.
-- Atención al cliente con base de conocimiento: las consultas de usuarios se resuelven por lookup en tabla y los documentos de FAQ o manuales se codifican con el encoder, con contexto de hasta 8.192 tokens para artículos largos.
-- Búsqueda legal o administrativa en coreano: el benchmark LawIRKo (0,5970 nDCG@10) indica un rendimiento razonable en dominios especializados, útil para localizar cláusulas o normativa en corpus extensos.
-- Búsqueda en documentación técnica y código en inglés: con soporte de inglés y ventana larga, permite indexar READMEs, manuales y referencias de API y recuperar fragmentos relevantes.
-- Sistemas de recuperación con requisitos de explicabilidad: al ser disperso y compartir dimensiones entre términos de consulta y documento, se puede mostrar al usuario qué términos han contribuido a la coincidencia.
-- Despliegue en entornos con recursos limitados: al no requerir GPU en serving de consultas, encaja en arquitecturas edge o contenedores sin acelerador para la fase de búsqueda.
-- Reordenación o filtrado previo barato: con 7,9 FLOPs por par consulta-documento, puede usarse como primera etapa antes de un reranker neuronal más costoso.
+- Búsqueda documental a gran escala en coreano: el modelo permite indexar corpus con un encoder de 0,1B y servir consultas sin GPU, lo que abarata el escalado horizontal del servicio de búsqueda.
+- Recuperación en pipelines RAG (generación aumentada por recuperación): la consulta se resuelve en milisegundos en CPU y el documento recuperado se pasa a un LLM generador, reduciendo la latencia total del sistema.
+- Atención al cliente con base de conocimiento: las consultas de usuarios se buscan contra artículos y FAQ indexados, con la ventaja de que los términos coincidentes son auditables para depurar resultados.
+- Búsqueda legal o administrativa en coreano: con documentos largos de hasta 8.192 tokens, encaja en corpus de contratos, normativa o expedientes donde las coincidencias léxicas importan.
+- Búsqueda híbrida junto a recuperación densa: al ser disperso y sobre índice invertido, se puede combinar con un retriever denso para mejorar el recall en dominios técnicos con terminología específica.
+- Despliegue en entornos con recursos limitados: al no necesitar GPU en inferencia de consultas, es adecuado para edge, contenedores pequeños o servicios con presupuesto de cómputo restringido.
+- Filtrado y deduplicación de candidatos en motores de búsqueda: la representación dispersa permite puntuar pares consulta-documento con 7,9 FLOPs por par, útil en etapas de re-ranking barato.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre las nueve tareas de MTEB(kor, v2) Retrieval, métrica nDCG@10:
+Evaluación sobre las nueve tareas de MTEB(kor, v2) Retrieval, métrica nDCG@10. La información proporcionada solo incluye la fila completa del propio modelo; el resto de la tabla aparece truncado.
 
-| Modelo | Tipo | Params | Avg | AutoRAG | PubHealthQA | Ko-StrategyQA | LawIRKo | SQuADKorV1 | Belebele (ko-ko) | MrTidy | MLDR | MIRACL |
+| Modelo | Tipo | Parametros | Avg | AutoRAG | PubHealthQA | Ko-StrategyQA | LawIRKo | SQuADKorV1 | Belebele (ko-ko) | MrTidy | MLDR | MIRACL |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| nlpai-lab/KURE-Sparse-nano-inference-free | Sparse (inference-free) | 0,1B | 0,7360 | 0,9423 | 0,7772 | 0,7568 | 0,5970 | no disponible en el extracto | no disponible en el extracto | no disponible en el extracto | no disponible en el extracto | no disponible en el extracto |
+| KURE-Sparse-nano-inference-free | Sparse (inference-free) | 0,1B | 0,7360 | 0,9423 | 0,7772 | 0,7568 | 0,5970 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Los datos de las columnas SQuADKorV1, Belebele (ko-ko), MrTidy, MLDR y MIRACL no están completos en la información proporcionada. No se han publicado en la información disponible resultados de benchmarks de otros modelos comparables (MMLU, HumanEval, GSM8K no aplican a este tipo de modelo).
+Datos adicionales aportados por el autor: 7,9 FLOPs por par consulta-documento (frente a 23,0 de KURE-Sparse-nano), ~20 dimensiones activas por consulta y ~958 por documento. No se han publicado en la información disponible los resultados del resto de modelos comparados ni los de las tareas restantes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el encoder de documentos de 0,1B parámetros ocupa aproximadamente 0,2 GB en fp16 y en torno a 0,4 GB en fp32; la codificación de consultas no requiere VRAM alguna.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre sirve para la fase de indexación de documentos; para serving de consultas no se necesita GPU.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) e incluso en CPU para indexación de pequeños corpus.
-- Opciones de despliegue: sentence-transformers con `SparseEncoder` y `trust_remote_code=True`; los vectores dispersos resultantes se pueden almacenar en motores de búsqueda con soporte de índices invertidos (por ejemplo, motores tipo Lucene o sistemas de recuperación dispersa). No se documentan integraciones específicas con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: ~3 ms por consulta individual en un solo hilo de CPU y ~0,3 ms por consulta en lote; la codificación de documentos es la única fase que usa la red neuronal y se ejecuta una sola vez por documento en la indexación.
+- VRAM para inferencia de documentos: el encoder es de 0,1B parámetros; en precisión completa ocupa del orden de 0,4 GB de pesos, por lo que cabe holgadamente en cualquier GPU consumer.
+- VRAM para consultas: ninguna; la codificación de consultas es tokenización más búsqueda en tabla y se ejecuta en CPU.
+- GPU recomendadas: no se especifican; para indexación basta una GPU modesta (RTX 3060 o superior) o incluso CPU.
+- Cabe en GPU consumer: sí, con amplio margen, dado el tamaño del encoder.
+- Opciones de despliegue: Sentence Transformers con `trust_remote_code=True` (requerido por los módulos de pooling propios); el índice invertido resultante puede servirse con motores de búsqueda léxica estándar. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia: ~3 ms por consulta en un solo hilo de CPU y ~0,3 ms por consulta en lotes, según el autor. Throughput de indexación no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Params | Contexto | Avg nDCG@10 (MTEB kor v2) | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Avg nDCG@10 (MTEB kor v2) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
 | KURE-Sparse-nano-inference-free | Sparse inference-free | 0,1B | 8.192 | 0,7360 | Apache 2.0 | Hugging Face |
-| KURE-Sparse-nano | Sparse (con forward en consulta) | 0,1B | no disponible | no disponible en el extracto | Apache 2.0 (según modelo base) | Hugging Face |
-| Qwen3-Reranker-8B | Reranker denso (profesor de destilación) | 8B | no disponible | no aplica (reranker) | no disponible | Hugging Face |
+| KURE-Sparse-nano | Sparse (con encoder de consulta) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Qwen3-Reranker-8B | Reranker denso (profesor de destilación) | 8B | no disponible | no disponible | no disponible | Hugging Face |
 
-La información proporcionada solo incluye datos completos de KURE-Sparse-nano-inference-free y referencias a KURE-Sparse-nano y Qwen3-Reranker-8B; no se dispone de cifras comparativas de otros modelos dispersos inference-free de la competencia.
+La comparación cuantitativa con alternativas dispersas inference-free no está disponible en la información proporcionada; el autor afirma que este modelo es el mejor de su categoría entre los evaluados, pero no se incluyen los resultados de los competidores.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en recuperación: no genera texto, no razona y no responde preguntas; solo produce representaciones para búsqueda.
-- Cobertura lingüística limitada a coreano e inglés; el rendimiento en otros idiomas no está evaluado y probablemente sea deficiente.
-- El vocabulario disperso está fijado en 36.282 términos, por lo que términos fuera de ese vocabulario no pueden representarse.
-- La calidad en dominios especializados es desigual: LawIRKo obtiene 0,5970 nDCG@10, por debajo del promedio general, lo que sugiere menor rendimiento en textos legales.
-- Riesgo de falsos positivos por coincidencia léxica: al ser un modelo disperso, términos polisémicos pueden generar coincidencias no deseadas; la inspección de términos ayuda a diagnosticarlo.
-- La tabla de pesos de consulta se inicializa con IDF BM25 y se entrena con los datos del autor; su calibración puede no transferirse bien a dominios o distribuciones léxicas muy distintas.
-- Requiere `trust_remote_code=True` para cargar los módulos personalizados (`pooling.py`), lo que implica ejecutar código del repositorio del autor.
-- Licencia Apache 2.0, que permite uso comercial, pero conviene revisar las condiciones de los datos de entrenamiento y del modelo base KURE-v2-unsupervised.
-- No se documentan sesgos específicos ni tasas de alucinación (no aplica al no ser generativo), pero el rendimiento en subgrupos lingüísticos o dialectales del coreano no está evaluado.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica adopción muy temprana y poca validación externa.
+- Cobertura lingüística limitada a coreano e inglés; el rendimiento en otros idiomas no está evaluado.
+- Al ser un modelo de recuperación y no generativo, no puede emplearse para tareas de generación, razonamiento o agentes.
+- La representación dispersa depende del vocabulario fijo de 36.282 términos; términos fuera de vocabulario o variantes morfológicas no cubiertas pueden degradar la recuperación.
+- La tabla de pesos de consulta se inicializa con IDF BM25 y se entrena sobre los datos del autor; puede presentar sesgos hacia el dominio y la distribución de esos datos.
+- No se han publicado análisis de sesgos, robustez ante consultas adversariales ni evaluación fuera de MTEB(kor, v2).
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las licencias de los datos de entrenamiento y del modelo profesor (Qwen3-Reranker-8B) antes de un despliegue en producción.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio del autor; conviene auditar `pooling.py` antes de usarlo en entornos sensibles.
+- El repositorio tiene 0 descargas en el momento de la consulta, por lo que la validación comunitaria es aún escasa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nlpai-lab/KURE-Sparse-nano-inference-free
-- Variante con forward en consulta (KURE-Sparse-nano): https://huggingface.co/nlpai-lab/KURE-Sparse-nano
-- Modelo base (KURE-v2-unsupervised): https://huggingface.co/nlpai-lab/KURE-v2-unsupervised
-- Repositorio GitHub del proyecto KURE: https://github.com/nlpai-lab/KURE
-- Profesor de destilación (Qwen3-Reranker-8B): https://huggingface.co/Qwen/Qwen3-Reranker-8B
+- Variante con encoder de consulta: https://huggingface.co/nlpai-lab/KURE-Sparse-nano
+- Modelo base: https://huggingface.co/nlpai-lab/KURE-v2-unsupervised
+- Repositorio del proyecto: https://github.com/nlpai-lab/KURE
+- Modelo profesor de destilación: https://huggingface.co/Qwen/Qwen3-Reranker-8B

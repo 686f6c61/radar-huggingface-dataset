@@ -2,54 +2,58 @@
 
 ## Resumen
 
-Dual-Eye ODIR-5K Classifier v2 es un modelo de clasificación de imágenes médicas desarrollado por Sanchita Sunil (usuario sally77 en Hugging Face) para la detección multi-etiqueta de enfermedades oculares a partir de fotografías de fondo de ojo. El modelo procesa conjuntamente las imágenes del ojo izquierdo y del ojo derecho de un mismo paciente, combinando sus representaciones mediante concatenación de características (estrategia de fusión "concat"). Está construido sobre una red ConvNeXt-Small preentrenada y ajustada sobre el conjunto de datos ODIR-5K (Ocular Disease Intelligent Recognition).
+Dual-Eye ODIR-5K Classifier v2 es un modelo de visión por computador para clasificación multi-etiqueta de enfermedades oculares a partir de fotografías de fondo de ojo. Lo desarrolla Sanchita Sunil (usuario `sally77` en Hugging Face) como modelo de investigación, y clasifica cada paciente en ocho categorías diagnósticas (normal, diabetes, glaucoma, catarata, hipertensión, miopía patológica, AMD y otras) a partir de un par de imágenes, una del ojo izquierdo y otra del derecho.
 
-El modelo resuelve un problema de clasificación multi-etiqueta sobre ocho categorías diagnósticas: normal (N), diabetes (D), glaucoma (G), catarata (C), degeneración macular asociada a la edad (A), hipertensión (H), miopía patológica (M) y otras enfermedades (O). Es relevante como referencia de investigación para pipelines de cribado oftalmológico automatizado, aunque el propio autor lo etiqueta explícitamente como modelo de investigación y no como dispositivo médico.
+El modelo se construye sobre una arquitectura ConvNeXt-Small preentrenada y utiliza una estrategia de fusión por concatenación de las representaciones de ambos ojos, lo que le permite explotar la información bilateral del paciente en lugar de clasificar cada ojo de forma independiente. Trabaja a una resolución de entrada de 384×384 píxeles y se distribuye tanto en formato PyTorch (`state_dict`) como en ONNX para inferencia en navegador.
 
-Se trata de un modelo pequeño (ConvNeXt-Small, aproximadamente 50 millones de parámetros, con entrada de 384×384 píxeles) publicado bajo licencia MIT, lo que facilita su uso académico y su reproducción. No obstante, no se han publicado datos sobre el número de tokens de entrenamiento ni sobre el proceso de ajuste fino más allá de lo indicado en la model card.
+Es relevante porque aborda una tarea clínica concreta (detección de patología ocular múltiple) con un modelo compacto (~0,3 GB de repo) y un pipeline de preprocesado bien definido, además de incluir mapas Grad-CAM por clase y por ojo en la propia salida ONNX. El autor advierte explícitamente de que no es un dispositivo médico ni debe usarse para diagnóstico.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ConvNeXt-Small (CNN) con fusión por concatenación de dos ramas (ojo izquierdo y derecho) |
-| Parametros totales | no disponible (ConvNeXt-Small estándar ronda los 50 M, pero no se confirma en la información) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imagen 384×384 píxeles) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de imagen, sin capacidades lingüísticas) |
+| Arquitectura | ConvNeXt-Small con fusión por concatenación de dos ramas (ojo izquierdo y derecho) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada 2×3×384×384) |
+| Tipos de cuantización | no disponible (pesos ONNX almacenados en float16 y convertidos a float32 en ejecución) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch `state_dict` (`model.pth`) con `config.json` asociado |
+| Formato de pesos | PyTorch `state_dict` (`model.pth`) y ONNX (`model.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de dos ramas: cada ojo se procesa por separado con un backbone ConvNeXt-Small y las representaciones resultantes se concatenan antes de la cabeza de clasificación multi-etiqueta. La entrada consiste en dos fotografías de fondo de ojo en color del mismo paciente, recortadas al círculo del fondo, redimensionadas a 384×384, con el ojo derecho espejado y sometidas a un ciclo de compresión JPEG con calidad 95 (replicando el preprocesamiento de entrenamiento) antes de la normalización ImageNet. El modelo incluye además una comprobación de que la entrada sea efectivamente un fondo de ojo.
+El modelo es un `DualEyeNet` con variante `concat` y backbone `convnext_small` a `img_size=384`. Cada ojo pasa por el backbone ConvNeXt-Small; las representaciones resultantes de ambos ojos se concatenan y se alimentan de una cabeza de clasificación que produce ocho logits (clases `[N, D, G, C, A, H, M, O]`), con umbrales por clase ajustados sobre el split de validación.
 
-El entrenamiento se realizó sobre ODIR-5K con una partición a nivel de paciente 70/15/15. Las etiquetas son por paciente, no por ojo, y los umbrales por clase se ajustaron sobre el conjunto de validación. No se detalla en la información disponible el número de épocas, la composición exacta del dataset ni si se emplearon técnicas de aumento de datos adicionales más allá de las descritas. Tampoco se indica si hubo calibración de probabilidades (de hecho, el autor advierte que las probabilidades no están calibradas).
+El entrenamiento se realiza sobre el dataset ODIR-5K con un split a nivel de paciente 70/15/15. El preprocesado es parte del contrato del modelo: recorte al círculo del fondo de ojo, redimensionado a 384×384, espejado del ojo derecho, round-trip JPEG con calidad 95 (como en entrenamiento) y normalización ImageNet. El test (519 pacientes) se evaluó una sola vez. No se detalla en la información disponible el número de tokens, la composición exacta del dataset ni si hubo RLHF/DPO (no aplica a un modelo de clasificación).
+
+Como innovación destacable, la exportación ONNX incluye no solo las probabilidades (8) sino también los mapas Grad-CAM (8×2×12×12) para cada clase y cada ojo, lo que facilita la interpretabilidad en la demo en navegador. La exportación ONNX se validó sobre 60 pares de validación, con una diferencia máxima de probabilidad de 0,003 frente a PyTorch.
 
 ## Capacidades
 
-- Clasificación multi-etiqueta de ocho enfermedades oculares a partir de pares de imágenes de fondo de ojo (ojo izquierdo y derecho).
-- Procesamiento conjunto de ambos ojos para aprovechar información bilateral del paciente.
-- Detección de entradas no válidas (comprobación de fondo de ojo frente a imágenes que no lo son).
-- Salida de probabilidades por clase con umbrales preajustados para cada una de las ocho etiquetas.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües.
-- No dispone de modo de razonamiento (thinking), visión general, audio ni otras capacidades fuera de la clasificación de imágenes de fondo de ojo.
+- Clasificación multi-etiqueta de ocho categorías diagnósticas oculares a partir de un par de imágenes de fondo de ojo.
+- Fusión bilateral: usa conjuntamente el ojo izquierdo y el derecho del mismo paciente.
+- Salida de probabilidades por clase (8 valores) con umbrales por clase preajustados.
+- Generación de mapas Grad-CAM por clase y por ojo (salida `cams` en ONNX) para interpretabilidad.
+- Comprobación de entrada fondo/no-fondo incluida en el script de inferencia del repositorio GitHub.
+- Inferencia en navegador mediante ONNX Runtime (demo en Hugging Face Spaces).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Cribado preliminar de enfermedades oculares en entornos de investigación: el modelo puede procesar pares de retinografías y emitir probabilidades por clase para ocho patologías, sirviendo como herramienta de triaje en estudios epidemiológicos o académicos.
-- Reproducción de experimentos de clasificación multi-etiqueta: al ser un modelo pequeño con pesos abiertos y licencia MIT, es adecuado para replicar resultados y comparar estrategias de fusión bilateral (concat frente a otras alternativas).
-- Docencia y formación en oftalmología computacional: permite ilustrar cómo se combinan las imágenes de ambos ojos y cómo se ajustan umbrales por clase en problemas multi-etiqueta desbalanceados.
-- Desarrollo de prototipos de sistemas de apoyo a la decisión: puede integrarse como componente de un pipeline de investigación que combine la salida del modelo con revisión humana, nunca como diagnóstico autónomo.
-- Evaluación de sesgos y generalización: dado que los datos provienen de hospitales chinos y no se han validado externamente, el modelo es útil para estudiar la degradación del rendimiento en cohortes distintas.
-- Benchmark de referencia para modelos de visión médica: sus métricas publicadas (F1-micro 0,697, mAP 0,674, macro-AUC 0,889) permiten comparar arquitecturas alternativas sobre ODIR-5K en condiciones controladas.
+- Triaje asistido en cribado oftalmológico: dado un par de retinografías, el modelo produce probabilidades por patología que un profesional puede usar como señal de priorización, siempre con supervisión humana y sin valor diagnóstico.
+- Investigación en detección de miopía patológica: es la clase con mejor rendimiento (F1 0,94), por lo que resulta adecuada para estudios comparativos de cribado de esta patología.
+- Detección de catarata en campañas de cribado: con F1 0,83, puede integrarse en pipelines de pre-selección de imágenes para revisión especializada.
+- Análisis retrospectivo de cohortes: procesar lotes de retinografías pareadas de estudios existentes para generar etiquetas preliminares y mapas de atención por clase.
+- Desarrollo de herramientas de interpretabilidad: los Grad-CAM incluidos en la salida ONNX permiten construir interfaces que muestren qué regiones del fondo de ojo activan cada clase.
+- Despliegue en entornos con recursos limitados: el modelo es compacto (repo de 0,3 GB) y exportable a ONNX, lo que permite inferencia en CPU o en navegador sin GPU dedicada.
+- Prototipado de sistemas de segunda opinión: combinado con revisión clínica, sirve para evaluar la viabilidad de asistentes de lectura de retinografías en entornos de investigación.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre la partición de test de ODIR-5K (519 pacientes, evaluada una sola vez):
+Evaluación a nivel de paciente sobre el split de test de ODIR-5K (519 pacientes), evaluado una sola vez:
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
 | F1-micro | 0,697 |
 | F1-macro | 0,662 |
@@ -57,33 +61,34 @@ Resultados publicados por el autor sobre la partición de test de ODIR-5K (519 p
 | macro-AUC | 0,889 |
 | ODIR score | 0,825 |
 
-Rendimiento por clase destacado por el autor: mejor F1 en miopía patológica (0,94) y catarata (0,83); peor F1 en retinopatía hipertensiva (0,19) y degeneración macular asociada a la edad (0,56). No se han publicado comparaciones con otros modelos en la información disponible.
+Rendimiento por clase destacado por el autor: mejor en miopía patológica (F1 0,94) y catarata (F1 0,83); peor en retinopatía hipertensiva (F1 0,19) y AMD (F1 0,56). No se han publicado comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; para un ConvNeXt-Small a 384×384 en FP32 se estima en torno a 1-2 GB, y en FP16 aproximadamente la mitad, aunque esta cifra no está confirmada en la información proporcionada.
-- GPU recomendadas: no disponible; por el tamaño del modelo, una GPU consumer moderna (por ejemplo, RTX 3060 o superior) debería ser suficiente para inferencia, pero no se confirma.
-- Cabe en GPU consumer: previsiblemente sí, dado el tamaño del backbone, aunque no se aporta una lista concreta.
-- Opciones de despliegue: PyTorch nativo con el `inference.py` del repositorio de GitHub; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de visión de este tipo).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del repo (0,3 GB) y un backbone ConvNeXt-Small, la inferencia en float32 cabe holgadamente en GPUs de consumo (estimación orientativa, no confirmada por el autor).
+- GPU recomendadas: no especificadas por el autor; cualquier GPU con suficiente memoria para ConvNeXt-Small a 384×384 es suficiente.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060/4060 o superiores; también en CPU.
+- Opciones de despliegue: PyTorch (`model.pth`), ONNX Runtime (`model.onnx`), demo en navegador vía Hugging Face Spaces.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos sobre modelos comparables de la misma categoría (clasificación multi-etiqueta de fondo de ojo sobre ODIR-5K) con parámetros, contexto, rendimiento y licencia verificables. Por tanto, la comparativa se considera no disponible.
+No disponible. La información proporcionada no incluye comparaciones con otros modelos de clasificación de fondo de ojo ni con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: el autor indica explícitamente que no es un dispositivo médico y no debe usarse para diagnóstico.
-- Probabilidades no calibradas: las salidas no deben interpretarse como probabilidades clínicamente significativas sin un proceso de calibración adicional.
-- Etiquetas a nivel de paciente, no de ojo: el modelo no proporciona diagnósticos por ojo individual.
-- Datos de entrenamiento procedentes de hospitales chinos y sin validación externa: el rendimiento puede degradarse en poblaciones con características demográficas o de imagen distintas.
-- Rendimiento muy desigual por clase: F1 de 0,19 en retinopatía hipertensiva y 0,56 en DMAE, lo que limita su utilidad para esas patologías.
-- Sesgos potenciales derivados de la distribución del dataset ODIR-5K, no analizados en la información disponible.
-- Riesgo de alucinación no aplica en el sentido lingüístico, pero sí existe riesgo de falsos positivos y falsos negativos en la clasificación.
-- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías ni responsabilidad sobre el uso clínico.
-- No se incluyen las imágenes de ODIR-5K en el repositorio, por lo que la reproducibilidad depende de obtener el dataset por otros medios.
+- Modelo de investigación, no es un dispositivo médico y no debe usarse para diagnóstico.
+- Las probabilidades no están calibradas.
+- Las etiquetas son por paciente, no por ojo.
+- Los datos provienen de hospitales chinos y no se han validado externamente; el rendimiento puede no generalizar a otras poblaciones.
+- Rendimiento bajo en retinopatía hipertensiva (F1 0,19) y moderado en AMD (F1 0,56).
+- El preprocesado es parte del contrato del modelo (recorte al círculo, espejado del ojo derecho, round-trip JPEG q95, normalización ImageNet); usarlo de otra forma degrada los resultados.
+- Las imágenes de ODIR-5K no se incluyen en el repositorio.
+- Licencia MIT permite uso comercial, pero la advertencia de "no dispositivo médico" limita su uso en producción clínica sin validación adicional.
+- Riesgo de alucinación no aplica en el sentido de LLM, pero sí existe riesgo de falsos positivos/negativos en la clasificación.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sally77/odir5k-dual-eye-convnext
-- Repositorio GitHub del autor (PAML - Ocular Disease Detection): https://github.com/sanchita-suni/PAML---Ocular-Disease-Detection
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/sally77/odir5k-dual-eye-demo
+- Repositorio GitHub con detalles y limitaciones: https://github.com/sanchita-suni/PAML---Ocular-Disease-Detection

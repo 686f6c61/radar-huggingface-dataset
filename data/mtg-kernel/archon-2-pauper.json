@@ -39,11 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AI Pauper Deck Builder for Magic: The Gathering | Tutor",
-      "url": "https://tutorman.dev/deck-builder/pauper",
-      "snippet": "Budget-friendly by design: a 60-card Pauper deck made entirely of commons, with a sideboard. Free AI Pauper deck builder."
-    }
-  ]
+  "sources": []
 }

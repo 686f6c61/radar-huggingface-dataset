@@ -2,92 +2,84 @@
 
 ## Resumen
 
-`mrbmaryam/logsumm-apache-w5-hybrid-stratified-qwen3-8b-sft` es un ajuste fino (SFT) del modelo base `unsloth/Qwen3-8B-bnb-4bit`, que a su vez deriva de Qwen3-8B de Alibaba. Lo desarrolla el usuario `mrbmaryam` y esta publicado en Hugging Face bajo licencia Apache 2.0. El nombre del repositorio sugiere que el ajuste se ha realizado sobre tareas de resumen de logs o documentos ("logsumm"), con una estrategia de muestreo "hybrid-stratified" y en una ventana de trabajo "w5", aunque la model card no detalla estos terminos.
+`mrbmaryam/logsumm-apache-w5-hybrid-stratified-qwen3-8b-sft` es un ajuste fino (SFT) del modelo Qwen3-8B, desarrollado por el usuario mrbmaryam y publicado bajo licencia Apache 2.0. El nombre del repositorio sugiere que el entrenamiento se ha orientado a tareas de resumen de logs ("logsumm") mediante una estrategia de muestreo híbrida y estratificada ("w5-hybrid-stratified"), aunque la model card no documenta explícitamente la composición del dataset ni los hiperparámetros empleados.
 
-El modelo hereda la arquitectura transformer densa de Qwen3-8B, con aproximadamente 8.000 millones de parametros y una ventana de contexto nativa de 32.768 tokens (extensible a 131.072 mediante YaRN en la familia Qwen3). El ajuste se ha realizado con Unsloth y TRL, partiendo de una version cuantizada en 4 bits (bitsandbytes) del modelo base, lo que acelera el entrenamiento pero no altera los pesos finales publicados en safetensors.
+El modelo parte de la versión cuantizada en 4 bits de Qwen3-8B publicada por Unsloth (`unsloth/Qwen3-8B-bnb-4bit`) y se ha entrenado con la librería Unsloth, que acelera el ajuste fino aproximadamente 2x. Se distribuye en formato safetensors y es compatible con transformers y text-generation-inference.
 
-Es relevante ahora porque ejemplifica el flujo tipico de fine-tuning eficiente sobre modelos open source de tamano medio: un unico autor, hardware consumer, licencia permisiva y artefactos en safetensors listos para `transformers`. Sin embargo, la documentacion publicada es minima: no hay detalle del dataset, hiperparametros, benchmarks ni limitaciones declaradas.
+Se trata de un modelo de nicho, con cero descargas y cero likes en el momento de la consulta, sin benchmarks publicados ni documentación técnica detallada. Es relevante únicamente como ejemplo de ajuste fino ligero sobre Qwen3-8B para una tarea concreta de resumen, no como un modelo de propósito general listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen3) |
-| Parametros totales | aproximadamente 8.000 millones (heredados de Qwen3-8B) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la model card; el base Qwen3-8B soporta 32.768 tokens nativos |
-| Tipos de cuantizacion | no disponible; el base se entreno desde una version bnb-4bit, pero los pesos publicados son safetensors sin cuantizar |
-| Idiomas soportados | en (segun la model card) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-8B; detalles no disponibles en la model card) |
+| Parametros totales | 8 000 millones (heredados de Qwen3-8B; no verificado en la model card) |
+| Parametros activos | no disponible (no es un modelo MoE según la información disponible) |
+| Longitud de contexto | no disponible en la model card (Qwen3-8B base soporta hasta 32 768 tokens nativos, ampliable; no confirmado para este ajuste) |
+| Tipos de cuantizacion | El modelo base de partida está en 4 bits (bnb-4bit); el repositorio publica safetensors sin especificar cuantizaciones adicionales |
+| Idiomas soportados | en |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Qwen3-8B: un transformer decoder-only denso con atencion de tipo grouped-query (GQA), RoPE y normalizacion RMSNorm, sin mezcla de expertos. El modelo base Qwen3-8B incorpora un modo de razonamiento explicito ("thinking") que puede activarse o desactivarse, pero la model card de este ajuste no confirma si ese comportamiento se conserva tras el SFT.
+La arquitectura subyacente es la de Qwen3-8B, un transformer decoder-only de la familia Qwen3. El modelo se ha ajustado mediante supervisión (SFT) con TRL y Unsloth, partiendo de la versión cuantizada en 4 bits de Unsloth. La model card no especifica el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF o DPO adicionales.
 
-El entrenamiento se realizo con Unsloth (que acelera el fine-tuning entre 2x y 5x) y TRL, partiendo de `unsloth/Qwen3-8B-bnb-4bit`. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplico RLHF o DPO. El sufijo "hybrid-stratified" sugiere un muestreo estratificado hibrido del corpus, y "w5" podria referirse a una ventana o particion concreta, pero no hay documentacion que lo confirme. No se declaran innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.).
+El nombre del repositorio indica una estrategia de muestreo "híbrida y estratificada" sobre un conjunto de datos de resumen (probablemente de logs), con una ventana o configuración "w5". No se documentan innovaciones técnicas adicionales más allá del uso de Unsloth para acelerar el entrenamiento. No hay información sobre decodificación especulativa, atención lineal ni otras modificaciones arquitectónicas.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles, heredada de Qwen3-8B.
-- Razonamiento multi-paso y modo "thinking" potencialmente disponible (no confirmado tras el SFT).
-- Generacion de codigo y matematicas basicas, como el modelo base.
-- Soporte de tool calling / function calling segun las capacidades del base Qwen3 (no verificado en este ajuste).
-- Capacidad multilingue limitada: la model card declara unicamente `en`.
-- Especializacion probable en resumen de logs o documentos ("logsumm"), inferida del nombre del repositorio, pero no documentada.
-- No se declaran capacidades de vision ni audio.
+- Generación de texto en inglés, heredada de Qwen3-8B.
+- Resumen de documentos, presumiblemente orientado a logs de sistema según el nombre del repositorio (no confirmado en la model card).
+- Razonamiento y conocimiento general: capacidades heredadas del modelo base, aunque potencialmente degradadas por el ajuste fino específico.
+- Soporte de tool calling / function calling: no documentado para este ajuste; el modelo base Qwen3 lo soporta, pero no se confirma que se haya preservado.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingües: limitadas al inglés según la etiqueta `language: en`.
+- Modo thinking (etiquetas think): no documentado para este ajuste.
 
 ## Casos de uso
 
-- Resumen de registros de servidor: el modelo parece ajustado para condensar logs extensos en resumenes legibles; su ventana de contexto (32.768 tokens en el base) permite procesar bloques grandes de trazas en una sola pasada.
-- Resumen de documentacion tecnica interna: util para generar abstracts de manuales, runbooks o changelogs en pipelines de documentacion automatizada.
-- Preprocesado de alertas en monitorizacion: convertir rafagas de eventos en descripciones concisas para sistemas de triaje, aprovechando la licencia Apache 2.0 para uso interno.
-- Generacion de informes operativos: sintetizar incidentes y postmortems a partir de texto bruto, con integracion via `transformers` y TGI.
-- Prototipado de agentes de resumen: base para pipelines que encadenan extraccion, resumen y validacion, con tool calling del modelo Qwen3 subyacente.
-- Fine-tuning adicional sobre dominios propios: al estar en safetensors y con licencia permisiva, sirve como punto de partida para ajustes especificos de cada organizacion.
-- Evaluacion comparativa de estrategias de SFT: util como referencia para estudiar el efecto de muestreo estratificado frente a otros esquemas.
+- Resumen de logs de sistema: el modelo se ha ajustado específicamente (según el nombre) para condensar registros extensos en resúmenes manejables, lo que encaja en pipelines de observabilidad y monitorización.
+- Generación de informes de incidentes: a partir de trazas de error, el modelo podría producir un resumen legible para equipos de operaciones, aunque sin benchmarks que lo validen.
+- Preprocesado en pipelines de análisis: integrado como paso de condensación antes de enviar datos a un modelo mayor o a un sistema de alertas.
+- Experimentación académica: útil como ejemplo reproducible de ajuste fino con Unsloth sobre Qwen3-8B para estudiar estrategias de muestreo estratificado.
+- Prototipado de asistentes de soporte técnico en inglés: para resumir conversaciones o tickets, siempre con validación humana.
+- Filtrado y triaje de alertas: resumir lotes de mensajes de log para priorizar los relevantes antes de la revisión manual.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni evaluaciones de resumen (ROUGE, BERTScore), ni comparaciones con el modelo base.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 16 GB de pesos mas overhead de activaciones y KV cache (del orden de 18-20 GB en contexto largo).
-- VRAM estimada en cuantizacion 8 bits: alrededor de 8-9 GB.
-- VRAM estimada en cuantizacion 4 bits (GGUF/AWQ/GPTQ): alrededor de 5-6 GB, aunque no se publican artefactos cuantizados en el repositorio.
-- GPU recomendadas: A100 40/80 GB o H100 para produccion con contexto maximo; RTX 4090 (24 GB) o RTX 3090 (24 GB) para FP16 en contextos moderados.
-- Cabe en GPU consumer: si, en RTX 4090/3090 en FP16 con contexto recortado, y en GPUs de 8-12 GB solo con cuantizacion.
-- Opciones de despliegue: `transformers`, Text Generation Inference (TGI, etiquetado en el repo), vLLM, llama.cpp/Ollama previa conversion a GGUF.
+- VRAM estimada para inferencia: aproximadamente 16 GB en fp16 para 8 000 millones de parámetros; en cuantización 4 bits, en torno a 5-6 GB.
+- GPU recomendadas: A100, H100 o L40S para despliegue en fp16; RTX 4090 (24 GB) para fp16 o cuantizado.
+- Cabe en GPU de consumo: sí, en cuantización 4 u 8 bits en tarjetas con 8-12 GB o más (RTX 3060 12 GB, RTX 4070, RTX 4090).
+- Opciones de despliegue: transformers, text-generation-inference (según los tags), vLLM y llama.cpp/Ollama si se generan pesos GGUF (no incluidos en el repositorio).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Este ajuste (Qwen3-8B SFT) | ~8B | 32.768 (base) | Apache 2.0 | Hugging Face, safetensors |
-| Qwen3-8B (base original) | ~8B | 32.768 nativo, 131.072 con YaRN | Apache 2.0 | Hugging Face, safetensors/GGUF |
-| Llama 3.1 8B Instruct | ~8B | 131.072 | Llama Community License | Hugging Face, safetensors/GGUF |
-| Mistral 7B Instruct | ~7B | 32.768 | Apache 2.0 | Hugging Face, safetensors/GGUF |
-
-Frente al Qwen3-8B original, este ajuste anade una especializacion probable en resumen pero carece de documentacion y evaluacion publica, por lo que no es comparable en rendimiento verificado. Frente a Llama 3.1 8B, la licencia Apache 2.0 es mas permisiva para uso comercial, aunque el contexto nativo es menor sin extension YaRN.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| mrbmaryam/logsumm-...-qwen3-8b-sft | 8 000 M | no disponible | Apache 2.0 | Hugging Face (0 descargas) | Ajuste específico para resumen de logs |
+| Qwen3-8B (base) | 8 000 M | 32 768 tokens nativos | Apache 2.0 | Hugging Face, ampliamente usado | Modelo generalista con benchmarks publicados |
+| Meta-Llama-3.1-8B-Instruct | 8 000 M | 128 000 tokens | Llama 3.1 Community License | Hugging Face | Generalista, restricciones de licencia para uso comercial a gran escala |
+| Mistral-7B-Instruct-v0.3 | 7 000 M | 32 768 tokens | Apache 2.0 | Hugging Face | Generalista, más ligero |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks y evaluaciones: no hay evidencia publicada de que el ajuste mejore al base en la tarea objetivo.
-- Model card practicamente vacia: sin dataset, hiperparametros, version de TRL/Unsloth ni criterios de seleccion de checkpoints.
-- Idioma declarado solo `en`; el rendimiento en castellano no esta verificado y puede degradarse respecto al base.
-- Riesgo de alucinacion inherente a los modelos generativos de 8B, especialmente en resumen de logs donde cifras, identificadores y timestamps pueden distorsionarse.
-- Sesgos desconocidos: no se documenta la composicion del corpus de ajuste, por lo que no se pueden evaluar sesgos de dominio.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-8B tiene sus propios terminos que conviene revisar.
-- El sufijo "w5" y "hybrid-stratified" no estan explicados; podrian referirse a particiones del dataset que limiten la generalizacion.
-- Repositorio con 0 descargas y 0 likes: no hay comunidad que valide su comportamiento en produccion.
-- Entrenado desde una version bnb-4bit: el SFT sobre pesos cuantizados puede introducir diferencias sutiles frente a un ajuste sobre pesos completos.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de su rendimiento frente al modelo base ni frente a alternativas.
+- Riesgo de degradación respecto al modelo base: el ajuste fino específico puede reducir capacidades generales de razonamiento o generación.
+- Riesgo de alucinación: inherente a los modelos de 8 000 millones de parámetros, especialmente en resúmenes de datos técnicos donde la fidelidad es crítica.
+- Idioma: solo se declara inglés; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- Documentación mínima: la model card no detalla dataset, hiperparámetros ni evaluación, lo que dificulta la reproducibilidad.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte.
+- Sin tracción comunitaria: cero descargas y cero likes, lo que implica ausencia de validación externa.
+- No apto para producción sin evaluación propia: debe validarse en el dominio concreto antes de cualquier despliegue.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mrbmaryam/logsumm-apache-w5-hybrid-stratified-qwen3-8b-sft
-- Modelo base en Hugging Face: https://huggingface.co/unsloth/Qwen3-8B-bnb-4bit
-- Qwen3-8B original: https://huggingface.co/Qwen/Qwen3-8B
-- Unsloth (repositorio): https://github.com/unslothai/unsloth
-- TRL: https://github.com/huggingface/trl
+- Modelo base en Unsloth: https://huggingface.co/unsloth/Qwen3-8B-bnb-4bit
+- Repositorio de Unsloth: https://github.com/unslothai/unsloth

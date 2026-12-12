@@ -2,88 +2,91 @@
 
 ## Resumen
 
-`fastconformer-ctc-en-ft-10ep-onnx` es la exportación a ONNX del modelo de reconocimiento automático del habla (ASR) `oluwagbotty/fastconformer-ctc-en-ft-10ep`, un FastConformer con decodificador CTC afinado sobre el dataset CDLI Non-Standard Speech (inglés rwandés). El autor del repositorio es `oluwagbotty`, y la exportación convierte en un único grafo ONNX el front-end de audio de NeMo, el encoder y el decoder, de modo que el dispositivo solo necesita `onnxruntime` para inferir.
+El modelo `fastconformer-ctc-en-ft-10ep-onnx` es una exportación a ONNX del modelo NeMo FastConformer CTC `oluwagbotty/fastconformer-ctc-en-ft-10ep`, un sistema de reconocimiento automático del habla (ASR) en inglés afinado sobre el corpus CDLI Non-Standard Speech Dataset (Centre for Digital Language Inclusion, UCL). Lo desarrolla el usuario de Hugging Face `oluwagbotty` y su propósito es empaquetar en un único grafo ONNX todo el pipeline de NeMo —front-end de audio, encoder y decoder— de forma que un dispositivo solo necesite `onnxruntime` para transcribir audio de 16 kHz mono.
 
-La relevancia de esta ficha es doble: por un lado, demuestra el patrón de despliegue de modelos NeMo fuera del ecosistema PyTorch/NVIDIA, empaquetando el preprocesado de audio (16 kHz mono) dentro del propio grafo; por otro, documenta un caso de ASR para habla no estándar (inglés rwandés) con limitaciones explícitas de dominio, hablantes y condiciones de grabación. El modelo base es un FastConformer CTC de la familia NVIDIA NeMo, aunque el número exacto de parámetros del checkpoint afinado no está disponible en la información proporcionada.
+La relevancia de esta ficha radica en su orientación práctica: elimina la dependencia del framework NeMo en producción y ofrece una variante int8 de 184 MB (frente a 486 MB en fp32) que mantiene una precisión prácticamente idéntica. El modelo padre está entrenado sobre habla inglesa no estándar de Ruanda, un dominio poco cubierto por los ASR comerciales, y la licencia CC-BY-4.0 permite uso comercial con atribución.
 
-El repositorio ocupa 0,5 GB y contiene `model.onnx`, `model.onnx.data`, `labels.json` y un fichero `check.json` con 50 grabaciones de prueba. La licencia es CC-BY-4.0 y el idioma declarado es únicamente inglés.
+Arquitectura FastConformer con decodificación CTC, contexto de audio variable (no hay ventana fija de tokens, sino longitud de muestras de audio), entrenamiento de 10 épocas sobre el modelo base y exportación verificada contra NeMo con coincidencia greedy en 50 de 50 grabaciones de test. El repositorio no incluye los pesos originales de NeMo, solo los grafos ONNX y el vocabulario.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer (encoder Conformer con subsampling 8x y atención de contexto limitado) + decoder CTC |
-| Parámetros totales | no disponible (la variante "large" de NVIDIA FastConformer-CTC ronda 115M, pero no se confirma para este checkpoint) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el modelo procesa audio completo; no se especifica límite de muestras) |
-| Tipos de cuantización | no disponible (el repo se describe como exportación ONNX; el tag `base_model:quantized` sugiere cuantización del modelo base, sin detalle del esquema) |
-| Idiomas soportados | inglés (`en`), concretamente inglés rwandés no estándar |
+| Arquitectura | FastConformer (transformer convolucional) con cabeza CTC |
+| Parametros totales | no disponible (repo de 0,7 GB; fp32 ONNX 486 MB, int8 184 MB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | audio de duración variable; entrada `audio` float32 [1, samples] a 16 kHz |
+| Tipos de cuantizacion | fp32 (por defecto) e int8 dinámica en matmuls (convoluciones en 32 bits) |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | ONNX (`model.onnx` + `model.onnx.data`), etiquetas en `labels.json` |
+| Formato de pesos | ONNX (`model.onnx` + `model.onnx.data`, `model.int8.onnx`), vocabulario en `labels.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un FastConformer CTC de NeMo: encoder Conformer con subsampling depthwise-separable de factor 8x, atención de contexto limitado con un token global y decoder CTC. La exportación ONNX integra el front-end de audio (log-mel a 16 kHz), el encoder y el decoder en un solo grafo con entradas `audio` (float32 `[1, samples]`) y `length` (int64 `[1]`), y salidas `log_probs` (`[1, frames, tokens + blank]`) y `frames`.
+El modelo es un FastConformer, variante de Conformer optimizada para ASR que combina bloques de atención y convoluciones para capturar dependencias locales y globales con menor coste computacional. La cabeza de salida es CTC (Connectionist Temporal Classification), lo que permite alinear audio y texto sin segmentaciones previas y decodificar de forma greedy: se toma el token de mayor probabilidad por frame, se fusionan repeticiones y se eliminan los blancos. La exportación ONNX integra el front-end de audio de NeMo (extracción de features), el encoder y el decoder en un solo grafo; las entradas son `audio` (float32, [1, samples]) y `length` (int64, [1]), y las salidas son `log_probs` ([1, frames, tokens+blank]) y `frames`.
 
-El ajuste fino se realizó durante 10 épocas (según el nombre del checkpoint) sobre el dataset `cdli/rwandan_english_nonstandard_speech_v1.0` del Centre for Digital Language Inclusion (UCL, 2025), con grabaciones en Ruanda en 2026: interiores, bajo ruido, app de tablet, con prompts de imagen (descripciones libres) y de texto (frases leídas). No se dispone de información sobre volumen de tokens, composición exacta del dataset ni uso de RLHF/DPO. La exportación se generó con `src/export_nemo_onnx.py` del repositorio del proyecto.
+El modelo padre se afinó durante 10 épocas sobre el CDLI Non-Standard Speech Dataset (UCL, 2025), financiado por UK International Development a través del programa AT2030 con apoyo de Google.org. Las grabaciones se hicieron en Ruanda en 2026, en interiores con bajo ruido, mediante una app de tableta, a partir de descripciones libres de imágenes y frases leídas. El dataset (`cdli/rwandan_english_nonstandard_speech_v1.0`) tiene acceso restringido y no se distribuye en este repositorio. La verificación de la exportación reporta la misma salida greedy que NeMo en 50 de 50 grabaciones de test, con una diferencia máxima de log-probabilidad de 0,0074.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en inglés (transcripción de audio a texto).
-- Decodificación greedy CTC: mejor token por frame, fusión de repeticiones y eliminación de blancos.
-- Preprocesado de audio incluido en el grafo: acepta audio PCM float32 mono a 16 kHz directamente.
-- Etiquetas exportadas en `labels.json` (blanco al final; `▁` marca inicio de palabra).
-- Equivalencia funcional verificada con NeMo: mismo texto greedy en 50 de 50 grabaciones de prueba (`check.json`).
-- No soporta tool calling, agentes, visión, audio de entrada multilingüe ni modos de razonamiento.
+- Reconocimiento automático del habla en inglés a partir de audio de 16 kHz mono.
+- Transcripción con decodificación CTC greedy (no se documenta decodificación con modelo de lenguaje externo).
+- Ejecución ligera mediante `onnxruntime` sin dependencia de NeMo ni de PyTorch.
+- Variante int8 apta para cualquier build de CPU de onnxruntime (convoluciones en 32 bits).
+- Salida de log-probabilidades por frame, lo que permite post-procesado o decodificación personalizada.
+- No se documenta soporte de tool calling, agentes, visión, audio de entrada multilingüe ni modo de razonamiento.
 
 ## Casos de uso
 
-- Transcripción offline en dispositivos sin PyTorch: al ser un único grafo ONNX con `onnxruntime`, se puede desplegar en entornos embebidos o sin stack NVIDIA, incluyendo el front-end de audio.
-- Evaluación de ASR para habla no estándar: útil como referencia para medir el rendimiento de modelos comerciales sobre inglés rwandés con acento y condiciones de grabación concretas.
-- Prototipado de pipelines de subtitulado en inglés: el modelo devuelve log-probs listos para decodificación greedy o para decodificadores externos con modelo de lenguaje.
-- Investigación en inclusión digital: el dataset y el modelo están orientados a hablantes con características no representadas en corpus estándar, y sirven para estudiar sesgos de ASR.
-- Integración en apps de tablet o móvil: el tamaño del repo (0,5 GB) y la dependencia única de `onnxruntime` facilitan el despliegue en clientes.
-- Verificación de exportaciones NeMo a ONNX: el fichero `check.json` y la equivalencia 50/50 con NeMo lo convierten en un caso de prueba para validar pipelines de exportación.
-- Transcripción de frases leídas en entornos silenciosos: es el escenario donde el propio autor indica que el modelo rinde mejor.
+- Transcripción en dispositivos sin GPU: el grafo ONNX con solo `onnxruntime` permite desplegar ASR en tablets, Raspberry Pi o portátiles modestos, usando la variante int8 de 184 MB.
+- Accesibilidad para hablantes de inglés no estándar: el modelo se afinó sobre habla de Ruanda con acentos no canónicos, por lo que sirve para subtitular contenido de comunidades desatendidas por ASR comerciales.
+- Dictado por voz en aplicaciones de escritorio: la entrada directa de muestras float32 y la salida de log-probabilidades facilitan integrar el modelo en apps de toma de notas sin servidor.
+- Pre-procesado de corpus de voz: generar transcripciones preliminares de grabaciones en inglés para su posterior revisión humana en proyectos de anotación.
+- Investigación en ASR de bajo recurso: como baseline reproducible sobre el dataset CDLI, con métricas WER/CER publicadas y comparación fp32/int8.
+- Prototipado rápido con `onnxruntime` en CI: el tamaño reducido del int8 permite incluir el modelo en pipelines de test automatizados de transcripción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La única métrica reportada es la equivalencia de salida greedy con NeMo en 50 de 50 grabaciones de prueba (`check.json`), que valida la exportación pero no mide calidad ASR (WER/CER).
+Resultados publicados en la model card sobre 200 grabaciones de test estratificadas (WER y CER en porcentaje):
+
+| Modelo | WER | CER |
+|---|---|---|
+| `model.onnx` (fp32) | 27,0 | 17,3 |
+| `model.int8.onnx` | 27,4 | 17,8 |
+
+La diferencia de WER entre int8 y fp32 es de +0,4 puntos (intervalo del 95 %: -0,4 a +1,2), por lo que no hay pérdida clara. No se publican resultados de benchmarks estándar (LibriSpeech, Common Voice, MMLU, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; el repo ocupa 0,5 GB y el modelo base es de tamaño "large" (~115M parámetros en la variante NVIDIA), por lo que la inferencia en FP32 requiere aproximadamente 0,5-1 GB de memoria.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; no se requiere A100/H100.
-- Cabe en GPU consumer: sí, en cualquier GPU moderna (RTX 3060, RTX 4090, etc.) e incluso en CPU con `onnxruntime`.
-- Opciones de despliegue: `onnxruntime` (CPU o GPU), integración en aplicaciones nativas; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a ASR).
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada: no disponible de forma explícita; el grafo fp32 ocupa 486 MB y el int8 184 MB, por lo que la huella en memoria es del orden de esas cifras más buffers de activación.
+- GPU: no se especifica; al ser ONNX puede ejecutarse en CPU y, potencialmente, con proveedores de ejecución para GPU (CUDA/TensorRT) si se configuran.
+- Cabe en GPU de consumo: sí, con margen amplio, dado el tamaño del grafo, aunque no se documentan pruebas en RTX 4090, etc.
+- Despliegue: `onnxruntime` (CPU para int8); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a ASR ONNX).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idioma | Licencia | Formato |
+| Modelo | Tipo | Idiomas | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| oluwagbotty/fastconformer-ctc-en-ft-10ep-onnx | no disponible | no disponible | inglés rwandés | CC-BY-4.0 | ONNX |
-| nvidia/stt_en_fastconformer_ctc_large | ~115M | no disponible | inglés | no disponible en la información | NeMo (.nemo) |
-| oluwagbotty/fastconformer-ctc-en-ft-10ep (base) | no disponible | no disponible | inglés rwandés | no disponible en la información | NeMo/PyTorch |
+| `oluwagbotty/fastconformer-ctc-en-ft-10ep-onnx` | FastConformer CTC | en | CC-BY-4.0 | ONNX | Afinado sobre habla no estándar de Ruanda |
+| `oluwagbotty/fastconformer-ctc-en-ft-10ep` (padre) | FastConformer CTC | en | CC-BY-4.0 | NeMo | Requiere framework NeMo |
+| Whisper (OpenAI) | Transformer encoder-decoder | multilingüe | MIT | múltiples | Referencia general; no comparable en dominio no estándar |
+| Wav2Vec2 / HuBERT CTC | Transformer CTC | multilingüe | varias | PyTorch/ONNX | Alternativas CTC clásicas |
 
-La comparativa se limita a la familia FastConformer CTC; no se dispone de datos de rendimiento (WER) para comparar calidad entre ellos.
+No se dispone de comparativas numéricas directas con estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Pocos hablantes y condiciones estrechas: 9 hablantes de prueba, mayoritariamente hombres jóvenes, interiores silenciosos, habla leída y descrita por imágenes, no conversacional.
-- Rendimiento desconocido en niños, otras discapacidades del habla, entornos ruidosos, audio telefónico o habla con cambio de código.
-- Objetivos verbatim: las repeticiones por tartamudeo se escriben en las transcripciones; los bloqueos y prolongaciones no son visibles en texto.
-- Las frases leídas aparecen en las transcripciones de entrenamiento, por lo que los resultados con prompts de imagen son la mejor guía para habla abierta.
-- No usar para diagnosticar o evaluar condiciones del habla, identificar hablantes ni en decisiones clínicas, legales o policiales.
-- Los términos del dataset CDLI prohíben reidentificar hablantes y crear voces que imiten a una persona.
-- Una transcripción errónea puede cambiar el significado de lo dicho: mostrar el texto al hablante antes de actuar sobre él.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero las restricciones del dataset CDLI se mantienen.
-- El repositorio no incluye el dataset y no puede compartirlo.
+- Pocos hablantes y condiciones estrechas: 9 hablantes de test, mayoría hombres jóvenes, grabaciones en interior silencioso; el rendimiento en niños, otras discapacidades, entornos ruidosos, audio telefónico o habla con cambio de código es desconocido.
+- Objetivos verbatim: las repeticiones por tartamudeo se transcriben literalmente y el modelo puede o no reproducirlas; los bloqueos y prolongaciones no son visibles en el texto.
+- Las frases leídas son más fáciles: aparecen en las transcripciones de entrenamiento, por lo que los resultados con descripciones de imágenes son la mejor guía para habla abierta.
+- No usar para decisiones sobre personas: prohibido diagnosticar o evaluar condiciones del habla, identificar hablantes o para fines clínicos, legales o policiales; los términos de CDLI prohíben re-identificar hablantes y crear voces que imiten a una persona.
+- Riesgo de alucinación y errores de transcripción: una transcripción incorrecta puede cambiar el significado; se recomienda mostrar el texto al hablante antes de actuar sobre él.
+- Licencia CC-BY-4.0: permite uso comercial con atribución; el dataset CDLI tiene acceso restringido y no se puede redistribuir desde este repositorio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/oluwagbotty/fastconformer-ctc-en-ft-10ep-onnx
-- Modelo base: https://huggingface.co/oluwagbotty/fastconformer-ctc-en-ft-10ep
+- Modelo en Hugging Face: https://huggingface.co/oluwagbotty/fastconformer-ctc-en-ft-10ep-onnx
+- Modelo padre: https://huggingface.co/oluwagbotty/fastconformer-ctc-en-ft-10ep
 - Dataset CDLI: https://huggingface.co/datasets/cdli/rwandan_english_nonstandard_speech_v1.0
-- NVIDIA FastConformer-CTC Large (en): https://huggingface.co/nvidia/stt_en_fastconformer_ctc_large
-- Explicación de FastConformer: https://fastconformer.com/
+- Centro de origen: Centre for Digital Language Inclusion, UCL (2025); no se proporciona URL directa en la información disponible.

@@ -2,91 +2,105 @@
 
 ## Resumen
 
-Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-MLX-6bit es una cuantizacion en formato MLX de 6 bits (group_size=64, esquema affine) del modelo base master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored, a su vez un fine-tune derivado de la familia Gemma 4. El autor de la conversion es el usuario master-is-six, que publica el modelo bajo licencia Apache 2.0 y lo orienta explicitamente a ejecucion en Apple Silicon mediante el framework MLX.
+Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-MLX-6bit es una cuantizacion de 6 bits en formato MLX de la familia Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored, un ajuste fino del modelo google/gemma-4-26B-A4B-it orientado a programacion y flujos agénticos. Lo publica el usuario master-is-six y esta pensado para ejecutarse de forma nativa en Apple Silicon (M1 a M4) mediante LM Studio (backend MLX) o la libreria mlx-vlm. El modelo conserva la capacidad multimodal de vision del modelo base.
 
-El modelo tiene 25.805.936.206 parametros totales (unos 25,8 mil millones) y una nomenclatura "A4B" que sugiere una arquitectura de mezcla de expertos con aproximadamente 4 mil millones de parametros activos por token, aunque la model card no detalla la configuracion de expertos. La designacion "Uncensored" indica que el fine-tune ha reducido o eliminado los mecanismos de rechazo alineados del modelo original, y la etiqueta "Coder-Agent" apunta a un entrenamiento orientado a generacion de codigo y uso agentico.
+La arquitectura es un transformer de mezcla de expertos (MoE) con 25.805.936.206 parametros totales y aproximadamente 4B parametros activos, de ahi la denominacion A4B. Esta variante ha sido sometida a un proceso de abliteration (eliminacion de direcciones de rechazo en el espacio de activaciones) y post-entrenamiento para reducir la tasa de negativas, presentandose como dual-mode (modo directo y modo con etiquetas think).
 
-Es relevante para desarrolladores que trabajan en equipos con hardware Apple (MacBook Pro con chip M-series, Mac Studio) y necesitan un modelo multimodal (image-text-to-text) de gran tamano con pesos ya cuantizados para MLX, evitando el coste de conversion manual. El pipeline declarado es image-text-to-text, por lo que admite entradas de imagen ademas de texto.
+Es relevante para desarrolladores que trabajan en entornos macOS y necesitan un modelo de codigo con capacidades agénticas y vision, sin depender de GPU dedicadas. El repositorio ocupa 21,7 GB y los pesos cuantizados pesan 20,16 GiB repartidos en 5 shards. La licencia declarada es Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Gemma 4, presumiblemente MoE (nomenclatura A4B); detalles no disponibles |
-| Parametros totales | 25.805.936.206 (25,8 mil millones) |
-| Parametros activos | no disponible (la nomenclatura A4B sugiere ~4 mil millones, sin confirmacion en la model card) |
+| Arquitectura | Transformer MoE (mezcla de expertos), multimodal (image-text-to-text) |
+| Parametros totales | 25.805.936.206 (~26B) |
+| Parametros activos | ~4B (denominacion A4B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX 6 bits, group_size=64, affine |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), tamano del repo 21,7 GB / 20,19 GiB |
+| Tipos de cuantizacion | 6-bit affine g=64 (formato oficial mlx-vlm); la familia incluye tambien MLX 4-bit, GGUF imatrix, W4A16 INT4 y FP8 dynamic |
+| Idiomas soportados | en, zh |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (MLX, 5 shards, 20,16 GiB) |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona detalles sobre la arquitectura interna del modelo base mas alla de la etiqueta gemma4 y la nomenclatura A4B, que en la convencion habitual de modelos de mezcla de expertos indica parametros activos por token. No se especifica el numero de expertos, la estrategia de enrutamiento ni si se emplea atencion lineal o sliding window attention. El pipeline image-text-to-text confirma que el modelo incorpora un codificador visual y es capaz de procesar imagenes junto con texto.
+El modelo parte de google/gemma-4-26B-A4B-it, un transformer de mezcla de expertos con unos 26B parametros totales y aproximadamente 4B activos por token. Sobre esa base se aplico un post-entrenamiento orientado a codigo y uso agéntico, seguido de un proceso de abliteration para reducir el rechazo de peticiones. El autor reporta una tasa de rechazo del 0,0% (0/100) en JailbreakBench JBB-100 tanto en modo directo como en modo con etiquetas think, frente al 94,0% y 81,0% respectivos antes del ajuste, segun su propia auditoria.
 
-Tampoco se documentan en la informacion disponible los datos de entrenamiento del fine-tune (numero de tokens, composicion del dataset, uso de RLHF o DPO) ni el proceso de "uncensoring" aplicado. La unica informacion tecnica verificable es la relativa a la cuantizacion: conversion a MLX de 6 bits con group_size=64 y esquema affine, verificada mediante una prueba de carga y decodificacion con la libreria mlx antes de la subida, segun declara el autor.
+La cuantizacion a 6 bits se realizo con cuantizacion afin de grupo g=64 en el formato oficial de mlx-vlm, reconstruida a partir del maestro BF16 dual-mode. El autor indica que los pesos fueron verificados por SHA-256 y que se probo la carga y decodificacion en mlx. No se detalla el volumen de tokens de entrenamiento ni la composicion exacta del dataset en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (tag conversational).
-- Procesamiento de imagen y texto combinados (pipeline image-text-to-text): el modelo puede recibir imagenes como entrada.
-- Generacion de codigo y asistencia a tareas de programacion, segun la orientacion "Coder" del nombre.
-- Uso agentico y razonamiento multi-paso, segun la orientacion "Agent" del nombre.
-- Comportamiento "uncensored": menor probabilidad de rechazo ante peticiones que el modelo base alineado rechazaria.
-- Despliegue via servidor compatible con OpenAI (mlx_lm.server), lo que permite integrarlo en herramientas como Open WebUI, SillyTavern, Claude Code u OpenCode.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Soporte explicito de tool calling / function calling: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento en dos modos: directo y con etiquetas think.
+- Generacion de codigo, con resultados reportados de HumanEval 95,73% y HumanEval+ 90,85% (referencia Q8_0 del modelo padre).
+- Razonamiento cientifico y de sentido comun (ARC-Challenge 95,90% reportado).
+- Soporte de tool calling / function calling (8/10 reportado en la prueba del autor).
+- Capacidades agénticas y razonamiento multi-paso.
+- Vision multimodal (image-text-to-text), preservada en la cuantizacion MLX.
+- Multilingue limitado a ingles y chino.
+- Comportamiento "uncensored" con tasa de rechazo reportada del 0,0% en JBB-100.
 
 ## Casos de uso
 
-- Asistencia de programacion en local sobre Mac: el modelo puede integrarse en editores o terminales mediante el servidor OpenAI-compatible de mlx_lm, aprovechando sus pesos MLX de 6 bits para mantener una calidad cercana al modelo completo con un consumo de memoria reducido en equipos Apple Silicon.
-- Desarrollo de agentes autonomos en estaciones de trabajo Apple: la orientacion "Agent" del fine-tune y la posibilidad de ejecutar un servidor local permiten construir bucles de razonamiento multi-paso sin depender de APIs externas ni enviar codigo propietario a terceros.
-- Analisis de capturas de pantalla y diagramas: al ser un modelo image-text-to-text, puede recibir imagenes (mockups, diagramas de arquitectura, capturas de errores) y generar explicaciones o codigo a partir de ellas.
-- Prototipado de aplicaciones conversacionales sin filtros: el caracter "uncensored" lo hace adecuado para experimentacion creativa, generacion de ficcion o investigacion sobre alineacion, donde los rechazos del modelo base resultan un obstaculo.
-- Entornos de investigacion con requisitos de privacidad: al ejecutarse completamente en local via MLX, los datos no salen del equipo, lo que encaja en laboratorios que manejan codigo o datos sensibles.
-- Evaluacion comparativa de cuantizaciones: util para investigadores que quieran medir la degradacion de calidad de un modelo de ~26B al pasar a 6 bits MLX frente a otras cuantizaciones (4 bits, 8 bits, GGUF).
-- Integracion en pipelines de CI/CD locales o scripts de automatizacion en macOS: el servidor local compatible con la API de OpenAI permite sustituir llamadas a servicios en la nube por inferencia en el propio Mac.
+- Asistente de programacion local en Mac: integrado en LM Studio o mlx-vlm, permite autocompletar, refactorizar y explicar codigo sin salir del equipo, aprovechando los 20,16 GiB de pesos que caben en 32 GB de RAM unificada.
+- Automatizacion agéntica con tool calling: el modelo puede encadenar llamadas a herramientas en pipelines de CI/CD o scripts de automatizacion, con muestreo determinista (temperatura 0,20-0,40) para esquemas JSON estrictos.
+- Analisis de capturas y diagramas: al conservar vision, puede interpretar imagenes de interfaces, diagramas de arquitectura o errores en pantalla y generar codigo o explicaciones a partir de ellas.
+- Prototipado rapido de UI y arquitectura: con temperatura 0,60-0,70 se usa para lluvia de ideas sobre diseno de interfaces y decisiones arquitectonicas.
+- Investigacion sobre alineacion y rechazo: util para estudiar el comportamiento de modelos abliterated y comparar tasas de rechazo entre modos directo y think.
+- Desarrollo en entornos sin GPU dedicada: al ejecutarse en Apple Silicon, sirve para equipos de desarrollo que solo disponen de portatiles Mac y necesitan un modelo de codigo competente en local.
+- Evaluacion de seguridad y red-teaming: su perfil de bajo rechazo lo hace adecuado para pruebas controladas de robustez frente a prompts adversarios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente menciona una prueba de humo de carga y decodificacion con mlx, sin metricas de calidad ni de throughput.
+Datos reportados por el autor, correspondientes al modelo padre en referencia Q8_0 (heredados por esta cuantizacion):
+
+| Benchmark | Resultado |
+|---|---|
+| HumanEval | 95,73% |
+| HumanEval+ | 90,85% |
+| ARC-Challenge | 95,90% |
+| Tool-Call | 8/10 |
+| JBB-100 refusal (modo directo) | 0,0% (0/100) |
+| JBB-100 refusal (modo think) | 0,0% (0/100) |
+
+No se han publicado resultados de benchmarks especificos para la cuantizacion MLX 6-bit en la informacion disponible; los valores anteriores son los del modelo padre.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repo ocupa 20,19 GiB en pesos de 6 bits; para inferencia hay que sumar cache KV y overhead del runtime, por lo que se recomienda un minimo de 24 GB de memoria unificada y, preferiblemente, 32 GB o mas.
-- Hardware objetivo: Apple Silicon (M1/M2/M3/M4 en variantes Pro, Max o Ultra). El formato MLX no esta pensado para GPUs NVIDIA o AMD.
-- Cabe en consumer hardware Apple: si, en MacBook Pro y Mac Studio con 32 GB o mas de memoria unificada; en equipos de 16 GB no es viable con esta cuantizacion.
-- Opciones de despliegue: LM Studio (backend MLX), mlx-vlm, mlx-lm (servidor OpenAI-compatible con `python -m mlx_lm.server`), Open WebUI, SillyTavern, Claude Code u OpenCode apuntando al servidor local.
+- RAM unificada: 32 GB o mas en Apple Silicon (el autor indica 32GB+ Unified RAM).
+- Tamano de pesos: 20,16 GiB (5 shards), lo que deja margen limitado en equipos de 32 GB.
+- GPU: Apple Silicon M1, M2, M3 o M4; no esta pensado para GPU NVIDIA.
+- Cabe en consumer hardware de Apple; no aplica a GPU de consumo tipo RTX 4090 por el formato MLX.
+- Despliegue: LM Studio con backend MLX o la CLI de mlx-vlm (python -m mlx_vlm.generate).
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-MLX-6bit | 25,8B totales (A4B) | no disponible | MLX safetensors 6-bit | Apache 2.0 | Solo Apple Silicon, uncensored, multimodal |
-| Modelo base (Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored) | 25,8B totales | no disponible | safetensors sin cuantizar | Apache 2.0 | Referencia de calidad; requiere mas memoria |
-| Familia Gemma 4 original | no disponible | no disponible | safetensors, GGUF, MLX | Gemma license | Alineado y con filtros; contexto y benchmarks no disponibles en esta ficha |
+| Este modelo (MLX 6-bit) | ~26B | ~4B | no disponible | Apache-2.0 | safetensors MLX |
+| Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored (BF16) | ~26B | ~4B | no disponible | Apache-2.0 | safetensors BF16 |
+| Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-GGUF | ~26B | ~4B | no disponible | Apache-2.0 | GGUF imatrix |
+| Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-W4A16 | ~26B | ~4B | no disponible | Apache-2.0 | W4A16 INT4 |
 
-No se dispone de datos de rendimiento comparado (benchmarks) entre estas variantes en la informacion proporcionada.
+Las alternativas de la misma familia comparten arquitectura y licencia; la diferencia principal es el formato y el hardware objetivo. No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de la calidad del fine-tune ni de la degradacion introducida por la cuantizacion a 6 bits.
-- El caracter "uncensored" implica que el modelo puede generar contenido que los modelos alineados rechazan; es responsabilidad del desplegador aplicar sus propias salvaguardas si el uso es publico o comercial.
-- La licencia Apache 2.0 se declara en el repositorio, pero el modelo deriva de la familia Gemma; conviene verificar que los terminos del modelo base original (licencia Gemma) sean compatibles con el uso previsto, ya que la relicencia a Apache 2.0 por parte de un tercero puede no ser valida segun la licencia de origen.
-- Riesgo de alucinacion no cuantificado; al ser un fine-tune sin documentacion de entrenamiento, no se conocen los sesgos introducidos ni la composicion del dataset.
-- Idiomas soportados no documentados: no se puede asumir un rendimiento multilingue solido en castellano sin evaluacion propia.
-- Longitud de contexto no disponible: no se puede planificar su uso en tareas de contexto largo (analisis de repositorios completos, documentos extensos) sin verificacion empirica.
-- Formato exclusivo MLX: no es portable a GPUs NVIDIA, AMD ni a servidores Linux convencionales; limita el despliegue en produccion a hardware Apple.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: sin validacion por parte de la comunidad, lo que aumenta el riesgo de defectos no detectados en la conversion.
-- Fecha de creacion futura (diciembre de 2026) en los metadatos del repositorio: conviene tratar los datos con cautela y verificar la integridad de los pesos antes de usarlos en produccion.
+- Modelo abliterated y "uncensored": presenta una tasa de rechazo muy baja, lo que implica mayor riesgo de generar contenido inapropiado o danino; requiere filtros y politicas de uso en produccion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de factualidad.
+- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado.
+- Longitud de contexto no especificada en la informacion disponible.
+- La cuantizacion a 6 bits puede degradar ligeramente la calidad respecto al BF16; los benchmarks citados son del modelo padre, no de esta variante.
+- Requiere hardware Apple Silicon; no es portable a GPU NVIDIA sin otro formato de la familia.
+- Aunque la licencia es Apache-2.0, el uso comercial de un modelo abliterated conlleva responsabilidad legal y reputacional por el contenido generado.
+- El autor declara neutralidad de herramienta y no fomenta usos ilegales o no eticos; conviene revisar su descargo de responsabilidad completo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-MLX-6bit
-- Modelo base: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored
-- Repositorio MLX: https://github.com/ml-explore/mlx
-- Repositorio mlx-lm: https://github.com/ml-explore/mlx-lm
-- Repositorio mlx-vlm: https://github.com/Blaizzy/mlx-vlm
-- LM Studio: https://lmstudio.ai
+- Repositorio Hugging Face: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-MLX-6bit
+- Modelo padre (BF16): https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored
+- Variante GGUF: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-GGUF
+- Variante W4A16: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-W4A16
+- Variante FP8 dynamic: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-FP8-dynamic
+- Variante MLX 4-bit: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-MLX-4bit
+- Modelo base original: https://huggingface.co/google/gemma-4-26B-A4B-it
+- Auditoria de rechazo: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored/blob/main/eval_artifacts/full_benchmarks/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored_dual_mode_uncensored_audit.json

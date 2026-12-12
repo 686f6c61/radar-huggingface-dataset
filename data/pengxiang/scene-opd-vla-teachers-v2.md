@@ -2,95 +2,108 @@
 
 ## Resumen
 
-`scene-opd-vla-teachers-v2` es una colección de seis políticas de conducción autónoma ("teachers") publicadas por el investigador Pengxiang Li (The Hong Kong Polytechnic University) como parte de un pipeline de destilación on-policy (OPD) para un modelo VLA (vision-language-action) unificado. Cada subdirectorio contiene un fine-tune completo del mismo modelo base, Qwen3.5-0.8B (un VLM de 0,8 mil millones de parámetros), especializado en una única clase de escenas del benchmark NAVSIM: giros a la derecha, giros a la izquierda, ceder el paso/frenar, alta velocidad y conducción urbana en Pittsburgh y Singapur.
+scene-opd-vla-teachers-v2 es un conjunto de seis políticas de conducción autónoma especializadas por tipo de escena, publicadas por el usuario pengxiang como material docente para destilación on-policy (OPD). Cada subdirectorio contiene un checkpoint completo de `transformers` obtenido mediante ajuste fino de parámetros completos con Dr.GRPO sobre una política RL general basada en el VLM Qwen3.5-0.8B. El modelo recibe 12 fotogramas de cámara más el estado del ego y emite 8 tokens discretos de movimiento pertenecientes a un codebook de 2048 entradas (`kdisk2048`).
 
-El modelo recibe 12 fotogramas de cámara más el estado del ego (velocidad, aceleración, etc.) y emite 8 tokens discretos de movimiento pertenecientes a un codebook de 2048 entradas (`kdisk2048`). El entrenamiento se realizó con Dr.GRPO (una variante de GRPO para aprendizaje por refuerzo) durante 2000 pasos, seleccionando el checkpoint con mejor PDMS en su propio subconjunto de navtest. La relevancia de esta publicación no reside en un modelo individual, sino en servir de material docente para destilar seis expertos (más la política general como fallback enrutado por clase de escena) en un único estudiante, que alcanza 89,67 PDMS en navtest frente a los 88,43 de la política general de partida.
+La relevancia de esta publicación es metodológica: no se distribuye un modelo listo para producción, sino seis "profesores" expertos en escenas (giro a la derecha, cede/frena, giro a la izquierda, alta velocidad y dos entornos urbanos, Pittsburgh y Singapur) que sirven para destilar su comportamiento en un único estudiante VLA. Según la model card, la destilación de los seis expertos más la política general como profesor de respaldo alcanza 89,67 PDMS en navtest, y el mejor checkpoint publicado (`best/`) llega a 90,22 PDMS.
 
-El repositorio ocupa 20,5 GB e incluye seis checkpoints completos en formato `transformers` (safetensors, processor y tokenizer con los 2048 tokens `<act_*>`). Es un artefacto de investigación orientado a reproducir el pipeline de destilación, no un modelo listo para producción. No se han publicado descargas ni valoraciones en el momento de redactar esta ficha.
+El interés práctico reside en el pipeline completo de NAVSIM: demuestra que especializar políticas por clase de escena y luego consolidarlas mediante RL con regularización KL inversa condicionada por ventaja mejora a la política general de partida (88,43 PDMS). El repositorio ocupa 24 GB y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer VLM (Qwen3.5-0.8B) adaptado a VLA con salida discreta de 8 tokens de movimiento |
+| Arquitectura | Transformer multimodal (VLM) basado en Qwen3.5-0.8B, con cabeza de 8 tokens discretos de movimiento |
 | Parametros totales | 0,8 mil millones (modelo base Qwen3.5-0.8B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo solo distribuye safetensors en precisión completa) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors sin cuantizar) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (checkpoints `transformers` con processor y tokenizer) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (checkpoint completo de `transformers` con processor y tokenizer) |
+| Entrada | 12 fotogramas de camara + estado del ego |
+| Salida | 8 tokens discretos de movimiento (codebook `kdisk2048`, 2048 tokens `<act_*>` ) |
+| Metodo de entrenamiento | Dr.GRPO (RL) con destilacion on-policy |
+| Numero de checkpoints | 7 (`right_turn`, `yield_brake`, `left_turn`, `high_speed`, `city_pitt`, `city_sg`, `best`) |
+| Tamano del repositorio | 24,0 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es el VLM Qwen3.5-0.8B, adaptado a una tarea de visión-lenguaje-acción: la entrada combina 12 fotogramas de cámara con el estado del ego y la salida es una secuencia de 8 tokens discretos de movimiento muestreados de un codebook de 2048 entradas (`kdisk2048`). Cada uno de los seis checkpoints es un fine-tune de parámetros completos de la misma política general de RL, entrenado exclusivamente sobre una clase de escenas del split `navtrain` de NAVSIM.
+El modelo parte de Qwen3.5-0.8B, un VLM de 0,8 mil millones de parámetros, y le añade una interfaz de acción discreta: la salida se compone de 8 tokens de movimiento extraídos de un codebook de 2048 entradas denominado `kdisk2048`. La entrada combina 12 fotogramas de cámara con el estado del ego, lo que configura una política de conducción extremo a extremo con representación de acción tokenizada en lugar de regresión continua.
 
-El entrenamiento emplea Dr.GRPO con learning rate 1e-6, 16 prompts por grupo de 8 por paso, sin normalización de desviación estándar y 2000 pasos. Para cada clase de escena se conserva el checkpoint con mejor PDMS en su propio subconjunto de navtest (paso 1000 o 2000 según la clase). El pipeline completo de destilación on-policy se describe en el paper VLA-OPD (arXiv 2603.26666), que propone transferir comportamientos de múltiples teachers a un estudiante generalista con alta eficiencia de muestras.
+El entrenamiento de los seis profesores es idéntico en hiperparámetros: ajuste fino de parámetros completos con Dr.GRPO (una variante de optimización de política con preferencias de grupo) partiendo de una política RL general, con learning rate 1e-6, 16 prompts por grupo de tamaño 8 por paso, sin normalización de desviación típica y 2000 pasos. Cada profesor se entrena exclusivamente con una clase de escenas del split navtrain de NAVSIM, y se conserva el paso con mejor PDMS en su propia porción de navtest. El checkpoint `best/` añade 2000 pasos de Dr.GRPO con un término de KL inversa condicionada por ventaja (peso 0,3) hacia los seis expertos, partiendo del estudiante destilado.
 
 ## Capacidades
 
-- Conducción autónoma end-to-end en el simulador NAVSIM: predicción de trayectorias como 8 tokens discretos de movimiento.
-- Procesamiento multimodal de 12 fotogramas de cámara más estado del ego como entrada.
-- Especialización por clase de escena: cada checkpoint está optimizado para giros a la derecha, giros a la izquierda, ceder el paso/frenar, alta velocidad o conducción urbana (Pittsburgh, Singapur).
-- Salida discreta compatible con el codebook `kdisk2048` del código de entrenamiento de scene-opd-vla.
-- Uso como teacher en destilación on-policy hacia un estudiante VLA unificado.
-- No se ha documentado soporte de tool calling, agentes multi-paso, thinking mode, audio ni capacidades multilingües generales.
+- Predicción de trayectorias de conducción en formato de 8 tokens discretos de movimiento.
+- Percepción multimodal a partir de 12 fotogramas de cámara y estado del ego.
+- Especialización por clase de escena: giros a derecha e izquierda, cede/frenado, alta velocidad y conducción urbana en Pittsburgh y Singapur.
+- Política de respaldo general (la política RL de partida) para escenas fuera de las seis clases especializadas.
+- Destilación on-policy: los seis checkpoints actúan como profesores para consolidar un único estudiante VLA.
+- Evaluación integrada en NAVSIM v1.1 con decodificación greedy.
+- No se documentan capacidades de tool calling, agentes multi-paso, diálogo multilingüe ni modos de razonamiento explícito.
 
 ## Casos de uso
 
-- Destilación on-policy de un estudiante VLA unificado: los seis checkpoints actúan como profesores especializados por clase de escena, enrutados junto con la política general como fallback, para producir un único estudiante que alcanza 89,67 PDMS en navtest.
-- Investigación en aprendizaje por refuerzo para conducción: cada checkpoint permite analizar cómo Dr.GRPO especializa una política general en una clase concreta de escenas (por ejemplo, alta velocidad, con 92,71 PDMS en su propio subconjunto frente a 91,41 de la política general).
-- Reproducción de experimentos NAVSIM: los checkpoints son completos y autónomos, lo que permite evaluar PDMS en navtest (12.146 escenas) con decodificación greedy sin reentrenar.
-- Estudio de rutado por clase de escena: sirven para comparar estrategias de selección de profesor (por clase, por confianza o por fallback) en pipelines de destilación.
-- Punto de partida para RL en escenas difíciles: el estudiante destilado a partir de estos teachers alcanza 90,13 PDMS tras RL específico en escenas difíciles, por lo que los teachers son la base de esa cadena.
-- Benchmarking de VLA de pequeño tamaño: con 0,8 mil millones de parámetros, permiten medir el techo de rendimiento de un VLM pequeño en conducción autónoma frente a políticas dedicadas.
+- Investigación en destilación on-policy para conducción autónoma: usar los seis profesores y la política general como conjunto docente para entrenar un estudiante único, replicando el pipeline que alcanza 89,67 PDMS en navtest.
+- Especialización por clase de escena: sustituir o combinar el profesor correspondiente (`right_turn`, `yield_brake`, etc.) cuando el dominio objetivo esté sesgado hacia un tipo de maniobra concreto.
+- Enrutado por escena en evaluación: emplear los profesores como referencia de techo por clase para diagnosticar en qué escenarios falla un estudiante o una política candidata.
+- Aprendizaje por refuerzo con regularización KL: reutilizar `best/` como inicialización para RL en escenas difíciles, dado que la model card reporta 90,13 PDMS tras ese paso y 90,22 con la KL inversa condicionada por ventaja.
+- Reproducción de resultados NAVSIM: los checkpoints permiten verificar los PDMS reportados sobre las 12.146 escenas de navtest con decodificación greedy.
+- Estudio de tokenización de acciones: el codebook `kdisk2048` y los 2048 tokens `<act_*>` sirven para analizar el efecto de la discretización de trayectorias frente a la regresión continua.
+- Base para experimentos de destilación multi-profesor: la separación en seis expertos facilita ablaciones sobre qué clases aportan más al estudiante final.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en NAVSIM v1.1 PDMS, navtest (12.146 escenas), decodificación greedy:
+Resultados reportados en la model card sobre NAVSIM v1.1 PDMS, navtest (12.146 escenas), decodificación greedy:
 
-| Checkpoint | Clase de escena | Paso conservado | PDMS navtest, subconjunto propio (política general) | PDMS navtest, conjunto completo |
+| Checkpoint | Clase de escena | Paso conservado | PDMS en su porción (política general) | PDMS conjunto completo |
 |---|---|---|---|---|
 | `right_turn/` | Giros a la derecha | 1000 | 86,28 (83,89) | 88,34 |
-| `yield_brake/` | Ceder el paso / frenar | 2000 | 85,99 (83,48) | 88,44 |
+| `yield_brake/` | Cede / frena | 2000 | 85,99 (83,48) | 88,44 |
 | `left_turn/` | Giros a la izquierda | 1000 | 88,10 (86,39) | 88,72 |
 | `high_speed/` | Alta velocidad | 1000 | 92,71 (91,41) | 88,44 |
 | `city_pitt/` | Pittsburgh | 2000 | 88,57 (86,16) | 88,82 |
 | `city_sg/` | Singapur | 2000 | 85,15 (84,11) | 88,57 |
+| Política general (partida) | — | — | — | 88,43 |
+| Estudiante destilado (6 expertos + respaldo) | — | — | — | 89,67 |
+| Estudiante + RL en escenas difíciles | — | — | — | 90,13 |
+| `best/` (RL + Dr.GRPO + KL inversa 0,3) | — | — | — | 90,22 |
 
-Referencia: la política general de partida obtiene 88,43 PDMS en el conjunto completo. El estudiante destilado a partir de los seis teachers más el fallback alcanza 89,67, y tras RL en escenas difíciles llega a 90,13.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa, un modelo de 0,8 mil millones de parámetros en FP16 requiere del orden de 1,6 GB solo para pesos, más el coste de procesar 12 fotogramas de cámara; el autor no publica cifras.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada por el autor; por tamaño de parámetros (0,8 B) es plausible en GPUs de consumo con suficiente VRAM, pero no hay datos publicados.
-- Opciones de despliegue: los checkpoints son `transformers` estándar (safetensors, processor y tokenizer), por lo que se cargan con la librería `transformers`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 0,8 mil millones de parámetros en safetensors sin cuantizar, el peso de cada checkpoint ronda 1,6 GB en fp16, pero el repositorio completo de 24 GB incluye los siete checkpoints.
+- GPU recomendadas: no disponible. Por tamaño del modelo base, cualquier GPU con al menos 4-8 GB de VRAM podría alojar un checkpoint individual en fp16, pero no se documentan requisitos oficiales.
+- Cabe en GPU de consumo: previsiblemente sí para un checkpoint individual, dado el tamaño de 0,8 mil millones de parámetros; no confirmado por el autor.
+- Opciones de despliegue: checkpoints en formato `transformers` (safetensors + processor + tokenizer). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y la salida de tokens de acción requeriría el código de entrenamiento de scene-opd-vla.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento NAVSIM | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `scene-opd-vla-teachers-v2` (este) | 0,8 B | no disponible | 85,15–92,71 PDMS por subconjunto; 88,34–88,82 en conjunto completo | apache-2.0 | Hugging Face |
-| Política general de partida (mismo base) | 0,8 B | no disponible | 88,43 PDMS en conjunto completo | no disponible | Referenciada en la model card |
-| Estudiante destilado (resultado del pipeline) | no disponible | no disponible | 89,67 PDMS; 90,13 tras RL en escenas difíciles | no disponible | No publicada como checkpoint en este repo |
+| scene-opd-vla-teachers-v2 (`best/`) | 0,8 mil millones | no disponible | 90,22 PDMS en navtest | Apache 2.0 | Hugging Face (24 GB) |
+| Política general de partida (Qwen3.5-0.8B + RL) | 0,8 mil millones | no disponible | 88,43 PDMS en navtest | Apache 2.0 (base) | Referenciada en la model card |
+| Estudiante destilado (6 expertos + respaldo) | 0,8 mil millones | no disponible | 89,67 PDMS en navtest | Apache 2.0 | Derivado del pipeline descrito |
 
-No se dispone de datos publicados de otros VLA de conducción autónoma comparables en la información proporcionada.
+No se dispone de datos sobre otros modelos comparables de conducción autónoma en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Son políticas especializadas por clase de escena: su rendimiento en el conjunto completo (88,34–88,82 PDMS) es similar o ligeramente inferior al de la política general (88,43), por lo que no deben usarse individualmente como política general.
-- El rendimiento está medido exclusivamente en el simulador NAVSIM v1.1 (navtest, 12.146 escenas); no hay validación en vehículo real ni en otros entornos.
-- La salida es discreta (8 tokens de un codebook de 2048 entradas) y depende del código de entrenamiento de scene-opd-vla; no es un modelo de propósito general.
-- No se documentan sesgos, idiomas soportados ni comportamiento fuera de la distribución de NAVSIM.
-- No se han publicado resultados de benchmarks fuera de NAVSIM, ni datos de latencia o requisitos de hardware.
-- Licencia apache-2.0 permite uso comercial del artefacto, pero el modelo base Qwen3.5-0.8B puede tener condiciones adicionales que deben verificarse; el autor no detalla restricciones específicas.
-- El repositorio tiene 0 descargas y 0 valoraciones, por lo que no existe validación independiente de los resultados reportados.
+- El modelo es una política de conducción específica de NAVSIM; no es un asistente conversacional ni un modelo de propósito general, pese a estar construido sobre un VLM.
+- La entrada y la salida dependen del código de entrenamiento de scene-opd-vla y del codebook `kdisk2048`; sin ese código, los checkpoints no son directamente utilizables.
+- Cada profesor está entrenado solo con una clase de escenas, por lo que su comportamiento fuera de esa clase no está validado y requiere la política general como respaldo.
+- Los PDMS reportados proceden exclusivamente de la model card del autor; no hay verificación independiente en la información disponible.
+- El repositorio tiene 0 descargas y 0 likes, lo que indica ausencia de validación por parte de la comunidad.
+- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas; al tratarse de un modelo de acción sobre imágenes, el riesgo relevante es de generalización a dominios distintos de NAVSIM.
+- La licencia Apache 2.0 permite uso comercial, pero el uso en vehículos reales exigiría validación adicional fuera del alcance de esta publicación.
+- No se especifican requisitos de hardware, latencia ni throughput, lo que dificulta evaluar su viabilidad en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/pengxiang/scene-opd-vla-teachers-v2
-- Perfil de Google Scholar del autor: https://scholar.google.com/citations?user=rUp_4RgAAAAJ&hl=en
-- Paper VLA-OPD (alphaXiv): https://www.alphaxiv.org/abs/2603.26666.md
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- NAVSIM (entorno de evaluación citado): no disponible en la información proporcionada
+- Paper o blog del método Dr.GRPO: no disponible en la información proporcionada
+- Repositorio del código de entrenamiento scene-opd-vla: no disponible en la información proporcionada

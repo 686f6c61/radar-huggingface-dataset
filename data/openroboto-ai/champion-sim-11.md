@@ -2,11 +2,11 @@
 
 ## Resumen
 
-OpenRoboto champion snapshot de la temporada 11 (seq 11) es un repositorio de Hugging Face que contiene una copia exacta del checkpoint completo del modelo ganador de esa temporada en la competición OpenRoboto. No se trata de un modelo entrenado por el autor del repositorio (openroboto-ai), sino de un snapshot congelado: cada commit del repositorio corresponde a un campeón distinto, y los ficheros del campeón anterior se eliminan en cada actualización. El checkpoint de esta temporada proviene del repositorio `Fisher-Wang/pi05-axis-v0.2-all30-74p67`, fijado en el commit `521a0741c01ee7908b5794bb2ae6933d3dc04745`, con una puntuación registrada de 0,0280 y el hotkey `5Fnw1wubgHKKY6T2FFhsytcC3tiPc7GY3A3r7ss4t6B9R728`.
+OpenRoboto champion-sim-11 es un snapshot de repositorio publicado por la organizacion openroboto-ai en Hugging Face. No se trata de un modelo entrenado por esta organizacion, sino de una copia exacta del checkpoint ganador de la temporada 11 de un sistema de competicion denominado OpenRoboto. Cada commit del repositorio corresponde a un campeon de la temporada, y los ficheros se sustituyen en cada actualizacion.
 
-El propósito del repositorio es servir como punto de partida canónico y aceptado para submissions derivadas dentro de OpenRoboto, de modo que cualquier participante pueda partir del campeón vigente con garantías de originalidad. El repositorio pesa 12,5 GB, lo que sugiere un checkpoint de tamaño medio-grande, pero la model card no documenta arquitectura, número de parámetros, longitud de contexto ni datos de entrenamiento. La información pública disponible se limita a metadatos de competición y a instrucciones de descarga.
+El checkpoint de esta temporada procede del repositorio `pfenzi/king`, en el commit `8aaa1b59fb1d63513bef97ddbae987e60af961f8`, y obtuvo una puntuacion de 0,9320 en la evaluacion de la competicion. El snapshot se conserva hasta el cierre de la temporada siguiente, momento en el que se elimina.
 
-La relevancia de este snapshot es operativa más que técnica: permite reproducir exactamente el estado del campeón de la temporada 11 durante la temporada siguiente, ya que el repositorio se conserva hasta el cierre de la temporada 12 y después se elimina. Cualquier evaluación técnica del modelo subyacente debe hacerse contra el repositorio fuente `Fisher-Wang/pi05-axis-v0.2-all30-74p67`, no contra este snapshot.
+La relevancia de este repositorio es fundamentalmente como punto de partida canonico para envios derivados dentro de OpenRoboto: la documentacion del proyecto lo reconoce como parent aceptado para modelos derivados. La model card no proporciona informacion sobre arquitectura, numero de parametros, longitud de contexto ni datos de entrenamiento; el unico dato estructural disponible es el tamano del repositorio, 62,2 GB, que sugiere un checkpoint de gran volumen, probablemente en precision completa o media.
 
 ## Especificaciones tecnicas
 
@@ -19,39 +19,44 @@ La relevancia de este snapshot es operativa más que técnica: permite reproduci
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repositorio de 12,5 GB; la model card no detalla safetensors, GGUF ni otros formatos) |
+| Formato de pesos | no disponible (repo de 62,2 GB; formatos concretos no especificados) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo subyacente en la model card del snapshot. El repositorio no incluye descripción de capas, tipo de transformer, mecanismos de atención ni componentes MoE o híbridos. Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO o ajuste por preferencias.
+No se dispone de informacion sobre la arquitectura del modelo en la model card proporcionada. El repositorio es un snapshot de un checkpoint ajeno (`pfenzi/king`), por lo que la arquitectura y el proceso de entrenamiento corresponden al modelo original, no documentado aqui. La model card indica que todos los ficheros coinciden byte a byte con el repositorio de origen (LFS sha256 y git blob id), salvo el propio README.
 
-El único dato técnico verificable es la procedencia: el checkpoint es una copia byte a byte (LFS sha256 / git blob id) del repositorio `Fisher-Wang/pi05-axis-v0.2-all30-74p67` en el commit `521a0741c01ee7908b5794bb2ae6933d3dc04745`. La model card indica que todos los ficheros coinciden con la fuente salvo el propio README. Cualquier innovación técnica (decodificación especulativa, atención lineal, etc.) debería consultarse en el repositorio de origen, que no forma parte de la información proporcionada.
+El unico dato relacionado con el entrenamiento o evaluacion es la puntuacion de competicion de 0,9320 obtenida por este checkpoint en la temporada 11 de OpenRoboto. No se detalla la metrica empleada, la composicion del dataset de evaluacion ni si hubo fases de RLHF, DPO o ajuste fino supervisado.
 
 ## Capacidades
 
-- No se documentan capacidades específicas en la model card del snapshot.
-- El nombre del repositorio fuente (`pi05-axis-v0.2-all30-74p67`) sugiere un modelo de la familia pi05, pero no se confirma en la información disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (thinking mode, visión, audio): no disponible.
+- No se documentan capacidades especificas en la model card.
+- No hay informacion sobre generacion de texto, razonamiento, codigo, matematicas o vision.
+- No se indica soporte de tool calling ni function calling.
+- No se indica soporte de agentes ni razonamiento multi-paso.
+- No se detallan capacidades multilingues.
+- No se mencionan modos especiales (thinking mode, vision, audio).
+- La unica funcion documentada es servir como checkpoint de partida canonico para envios derivados en OpenRoboto.
 
 ## Casos de uso
 
-- Reproducción de resultados de competición: descargar el snapshot fijando el commit (`hf download openroboto-ai/champion-sim-11 --revision <commit-sha>`) para replicar exactamente el checkpoint con el que se obtuvo la puntuación 0,0280 en la temporada 11.
-- Punto de partida para submissions derivadas: usar el campeón como parent canónico aceptado en OpenRoboto, evitando problemas de originalidad al participar en la temporada 12.
-- Auditoría de trazabilidad: verificar que los ficheros del snapshot coinciden byte a byte con el repositorio fuente mediante los identificadores LFS sha256 y git blob id.
-- Baseline interno de evaluación: comparar modelos propios contra el campeón de la temporada 11 usando la misma métrica de competición (score 0,0280) como referencia.
-- Archivado temporal de un checkpoint: conservar una copia del campeón durante la temporada siguiente, ya que el repositorio se elimina al cierre de la temporada 12.
-- Integración en pipelines de CI que necesiten un modelo de referencia fijado por commit, no por rama `main`, para garantizar builds reproducibles.
+- Punto de partida para envios derivados en OpenRoboto: el snapshot esta reconocido como parent canonico en la documentacion de originalidad del proyecto, por lo que un participante puede descargarlo fijando un commit concreto y construir sobre el.
+- Reproduccion de resultados de la temporada 11: al ser una copia byte a byte del checkpoint puntuado, permite verificar la evaluacion de 0,9320 sin depender de que el repositorio de origen siga disponible.
+- Archivado historico de campeones: util para conservar el estado exacto de un modelo ganador una vez que la temporada cierra y el snapshot se elimina.
+- Auditoria de procedencia: los identificadores LFS sha256 y git blob id permiten comprobar que los pesos no han sido alterados respecto al origen `pfenzi/king`.
+- Base para comparativas entre temporadas: al existir un repositorio de snapshot por temporada, se pueden contrastar checkpoints de distintas temporadas mientras coexistgan.
+- Integracion en pipelines de evaluacion internos: descargando una revision fija mediante `hf download ... --revision <commit-sha>` se obtiene un artefacto inmutable apto para tests de regresion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento es la puntuación de competición de OpenRoboto: 0,0280 para la temporada 11. No se especifica la métrica, el conjunto de evaluación ni la comparación con otros participantes.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de evaluacion es la puntuacion de competicion de 0,9320 registrada en la model card, sin detalle de la metrica ni del conjunto de evaluacion.
+
+| Metrica | Valor | Contexto |
+|---|---|---|
+| Score de competicion (temporada 11) | 0,9320 | Metrica no especificada |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio es de 12,5 GB, lo que da una cota inferior orientativa del espacio en disco necesario para los pesos, pero no permite derivar VRAM sin conocer la arquitectura y el formato.
+- VRAM estimada para inferencia: no disponible; el tamano del repositorio (62,2 GB) da una cota inferior orientativa del espacio en disco necesario, pero no permite inferir la VRAM sin conocer la arquitectura y el numero de parametros.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
 - Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
@@ -59,21 +64,20 @@ No se han publicado resultados de benchmarks en la información disponible. El �
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no identifica modelos comparables de la misma categoría, tamaño o tarea, ni ofrece datos de arquitectura o benchmarks que permitan establecer una comparación rigurosa.
+No disponible. La model card no identifica modelos comparables ni proporciona datos de arquitectura o rendimiento que permitan establecer una comparacion fundamentada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos del modelo subyacente.
-- No hay información sobre tasas de alucinación ni sobre evaluación de fidelidad.
-- Se desconoce la longitud de contexto soportada y los idiomas cubiertos.
-- La licencia no está disponible, por lo que no puede confirmarse el uso comercial del checkpoint.
-- El repositorio se elimina al cierre de la temporada siguiente (temporada 12); no es un archivo permanente.
-- La rama `main` cambia cada vez que cambia el campeón; debe fijarse siempre un commit concreto (`--revision <commit-sha>`) para garantizar reproducibilidad.
-- El snapshot no incluye documentación técnica del modelo; para evaluar arquitectura, entrenamiento o capacidades hay que acudir al repositorio fuente `Fisher-Wang/pi05-axis-v0.2-all30-74p67`.
-- El snapshot es una copia byte a byte del fuente salvo el README, por lo que cualquier limitación del modelo original se hereda íntegramente.
+- La model card no declara licencia, lo que impide determinar si el uso comercial esta permitido; debe consultarse el repositorio de origen `pfenzi/king` antes de cualquier uso en produccion.
+- No se documentan sesgos conocidos, pero tampoco se aporta informacion sobre el dataset de entrenamiento que permita evaluarlos.
+- Riesgo de alucinacion: no evaluable sin informacion sobre el modelo original.
+- Limitaciones de contexto e idioma: no disponibles.
+- El repositorio se elimina al cierre de la temporada siguiente; no debe tratarse como un archivo permanente.
+- Debe fijarse siempre un commit concreto (`--revision <commit-sha>`); la rama `main` cambia con cada nuevo campeon y los ficheros anteriores se eliminan.
+- El contenido del repositorio corresponde a un modelo de terceros; la organizacion openroboto-ai solo lo replica, por lo que las garantias tecnicas y legales recaen sobre el origen.
+- El tag `champion-snapshot` y la puntuacion de 0,9320 no implican calidad general del modelo fuera del marco de evaluacion de OpenRoboto.
 
 ## Enlaces
 
-- Repositorio del snapshot: https://huggingface.co/openroboto-ai/champion-sim-11
-- Repositorio fuente del checkpoint: https://huggingface.co/Fisher-Wang/pi05-axis-v0.2-all30-74p67/tree/521a0741c01ee7908b5794bb2ae6933d3dc04745
-- Documentación de OpenRoboto (referenciada en la model card, sección *Model Originality & Derivative Submissions*): no disponible como URL en la información proporcionada.
+- Repositorio Hugging Face: https://huggingface.co/openroboto-ai/champion-sim-11
+- Repositorio de origen: https://huggingface.co/pfenzi/king/tree/8aaa1b59fb1d63513bef97ddbae987e60af961f8

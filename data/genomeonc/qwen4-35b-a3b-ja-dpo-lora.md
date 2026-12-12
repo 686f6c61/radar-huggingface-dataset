@@ -2,119 +2,120 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-ja-DPO-LoRA es un adaptador LoRA entrenado con DPO sobre el modelo base Qwen/Qwen4-35B-A3B, desarrollado por GenomeOnc. Su objetivo es corregir un sesgo lingüístico específico del modelo base: cuando responde en japonés, Qwen4-35B-A3B mezcla caracteres simplificados chinos, fragmentos de hangul coreano y vocabulario chino escrito con grafía japonesa (por ejemplo, 化療 en lugar de 化学療法). Según las mediciones del autor, aproximadamente el 30% de las respuestas médicas en japonés presentaban este tipo de contaminación.
+Qwen4-35B-A3B-ja-DPO-LoRA es un adaptador LoRA entrenado con DPO (Direct Preference Optimization) sobre el modelo base Qwen/Qwen4-35B-A3B, desarrollado por GenomeOnc. Su objetivo es corregir un defecto concreto del modelo base: cuando responde en japones, mezcla caracteres chinos simplificados, fragmentos de hangul y vocabulario chino escrito con grafia japonesa (por ejemplo, 化療 en lugar de 化学療法, o 抗吐 en lugar de 制吐). Segun las mediciones del autor, aproximadamente el 30% de las respuestas libres en el dominio medico presentaban este tipo de contaminacion.
 
-El adaptador no modifica el contenido médico de las respuestas, sino únicamente la selección léxica. Para ello se construyeron pares DPO donde el ejemplo rechazado es la respuesta original del modelo y el elegido es la misma respuesta con las palabras contaminadas sustituidas por su equivalente correcto en japonés, manteniendo idénticos estructura, longitud y contenido. El adaptador tiene unos 76 MB y entrena 19,17 millones de parámetros sobre las proyecciones de atención lineal, atención propia y los expertos compartidos del MoE.
+El adaptador no modifica el contenido medico ni el estilo de las respuestas: la senal de entrenamiento se limita a la eleccion de palabras. Para cada respuesta del modelo base se construyo un par DPO donde el ejemplo rechazado es la respuesta original y el elegido es la misma respuesta con solo las palabras contaminadas sustituidas por su equivalente correcto en japones. El adaptador ocupa aproximadamente 76 MB y se distribuye bajo licencia Apache 2.0.
 
-La relevancia del modelo es doble: por un lado, aborda un problema práctico de calidad lingüística en un modelo grande con arquitectura MoE (35B totales, 3B activos según el nombre); por otro, el autor publica una segunda versión fusionada en NVFP4 con enmascaramiento de tokens, lo que permite desplegar un modelo japonés especializado en GPUs Blackwell. No obstante, el alcance es limitado: el entrenamiento se centró en dominios médicos y la corrección fuera de ese ámbito es parcial.
+El autor publica ademas una version ya fusionada y cuantizada en NVFP4 (GenomeOnc/Qwen4-35B-A3B-ja-DPO-NVFP4-nozh) que incorpora una mascara sobre el `lm_head` para impedir la generacion de caracteres exclusivos del chino simplificado y del hangul. Esta ficha se centra en el adaptador LoRA, que es el artefacto del repositorio referenciado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer MoE Qwen4-35B-A3B |
-| Parametros totales | No disponible para el adaptador; el modelo base se denomina 35B-A3B (35B totales, 3B activos, según nomenclatura) |
-| Parametros activos | No disponible (el modelo base es MoE, pero no se detalla la configuración exacta) |
-| Longitud de contexto | No disponible (máximo de entrenamiento del adaptador: 4.096 tokens) |
-| Tipos de cuantizacion | El adaptador se distribuye en safetensors; existe versión fusionada en NVFP4 |
-| Idiomas soportados | Japonés (ja); el adaptador busca eliminar contaminación de chino y coreano |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer MoE Qwen4-35B-A3B con atencion lineal |
+| Parametros totales | 35B en el modelo base (no disponible el desglose exacto); adaptador LoRA con 19,17 M de parametros entrenables |
+| Parametros activos | No disponible (modelo base MoE, dato no confirmado en la informacion) |
+| Longitud de contexto | No disponible (el entrenamiento uso maximo 4.096 tokens) |
+| Tipos de cuantizacion | El adaptador se entrena sobre BF16; el autor publica una fusion en NVFP4 |
+| Idiomas soportados | Japones (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador LoRA, ~76 MB); versión NVFP4 fusionada (~44 GB) |
+| Formato de pesos | safetensors (adaptador PEFT); la version fusionada se distribuye en NVFP4 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE). El LoRA tiene rango 16, alpha 32 y dropout 0,05, y se dirige a las proyecciones de atención lineal (`in_proj_qkv`, `in_proj_z`, `out_proj`), a las proyecciones de autoatención (`q_proj`, `k_proj`, `v_proj`, `o_proj`) y a las proyecciones `gate_proj`, `up_proj` y `down_proj` de los expertos compartidos del MoE. No se tocan los expertos individuales ni la capa de salida (`lm_head`). El entrenamiento se realizó sobre la revisión `849378c8db0d4537b7c6731738147378729d8920` del modelo base en BF16.
+El adaptador se aplica sobre Qwen4-35B-A3B, un modelo MoE con atencion lineal. El LoRA tiene rango 16, alpha 32 y dropout 0.05, y se inserta en las proyecciones de la atencion lineal (`in_proj_qkv`, `in_proj_z`, `out_proj`), en las proyecciones de autoatencion (`q_proj`, `k_proj`, `v_proj`, `o_proj`) y en los expertos compartidos del MoE (`gate_proj`, `up_proj`, `down_proj`). Los expertos individuales y la capa de salida (`lm_head`) no se modifican.
 
-El entrenamiento combina una pérdida DPO sigmoide (beta 0,1) con una pérdida SFT sobre los ejemplos elegidos (peso 1,0). Se usaron 1.915 preguntas médicas en japonés (medicina interna, oncología, farmacología, hematología y genómica) y se generaron respuestas con el modo de razonamiento desactivado (temperaturas 0 y 0,7) y activado. La tabla de sustitución de términos contaminados contiene 2.732 palabras, validada mediante dos revisores de IA independientes y revisión médica puntual. El conjunto final consta de 1.584 pares (1.504 de entrenamiento y 80 de validación, de los cuales 262 con razonamiento activado). Se entrenó durante una época con tasa de aprendizaje 5e-5, batch efectivo de 16 y longitud máxima de 4.096 tokens en el supercomputador TSUBAME 4.0. Un prototipo previo de dos épocas con peso SFT de 0,2 eliminaba la contaminación pero provocaba bucles de repetición en 3 de 90 respuestas; la configuración final reduce a una época y refuerza el SFT.
+El entrenamiento combina perdida sigmoid DPO (beta 0.1) con SFT sobre los ejemplos elegidos (peso 1.0), durante una epoca, con tasa de aprendizaje 5e-5, batch efectivo de 16 y longitud maxima de 4.096 tokens, sobre TSUBAME 4.0. Los pares se construyeron a partir de 1.915 preguntas medicas en japones (medicina interna, oncologia, farmacologia, hematologia y genomica), con respuestas generadas en modo de razonamiento desactivado (temperaturas 0 y 0.7) y activado. La tabla de sustituciones contiene 2.732 palabras, validada mediante dos revisores IA independientes y revision medica puntual. El conjunto final de pares fue de 1.584 (1.504 de entrenamiento y 80 de validacion, de los cuales 262 en modo de razonamiento activado). Una primera iteracion con dos epocas y peso SFT de 0.2 provoco bucles de repeticion en 3 de 90 respuestas, por lo que se redujo a una epoca y se aumento el peso de SFT.
 
-La versión NVFP4 fusionada añade un enmascaramiento de la capa de salida: se ponen a cero las filas correspondientes a 33.187 tokens que contienen caracteres no usados en japonés (ausentes en CP932 o exclusivos del chino simplificado), conservando caracteres médicos japoneses como 瘙, 痒 o 痤. El resultado es un modelo que no puede emitir chino ni coreano en absoluto.
+La version nozh anade una innovacion adicional: pone a cero las filas de 33.187 tokens del `lm_head` que contienen caracteres ausentes en CP932 o exclusivos del chino simplificado, conservando caracteres medicos japoneses como 瘙, 痒 o 痤. La fusion del adaptador sobre NVFP4 se realiza sumando el diferencial B·A·alpha/r directamente a las partes BF16 (no expertos) del modelo cuantizado, sin recalcular la cuantizacion de los expertos.
 
 ## Capacidades
 
-- Generación de texto en japonés con reducción drástica de contaminación por caracteres chinos simplificados y hangul.
-- Respuestas médicas en japonés con sustitución léxica corregida (por ejemplo, 化療 por 化学療法).
-- Razonamiento multi-paso mediante modo de pensamiento (thinking mode) del modelo base, con soporte de etiquetas think.
-- Generación de código a partir de instrucciones en japonés (evaluado con JHumanEval).
-- Capacidades matemáticas y de conocimiento general heredadas del modelo base (GSM8K, MMLU, JMMLU).
-- Soporte de tool calling y function calling (evaluado con 32 casos, incluidos 12 propios y 20 en formato BFCL).
-- Capacidades multilingües del modelo base, aunque el adaptador está orientado al japonés; la versión nozh elimina por completo la salida en chino y coreano.
-- Despliegue compatible con SGLang, incluyendo decodificación especulativa NEXTN y parsers de razonamiento y tool calling para Qwen4.
+- Generacion de texto en japones con reduccion drastica de caracteres chinos simplificados y hangul (0/90 en modo sin razonamiento y 0/30 en modo con razonamiento en el conjunto de evaluacion medico).
+- Razonamiento en dos modos: con etiquetas think activadas o desactivadas.
+- Conocimiento medico en japones, incluyendo terminologia de oncologia, farmacologia, hematologia y genomica.
+- Generacion de codigo a partir de instrucciones en japones (JHumanEval).
+- Aritmetica y razonamiento matematico (GSM8K).
+- Tool calling y function calling con parsers compatibles con Qwen4.
+- Capacidades multilingues heredadas del modelo base (el adaptador solo actua sobre la salida en japones).
+- En la version nozh, restriccion total de salida en chino y coreano.
 
 ## Casos de uso
 
-- Asistencia médica en japonés: el adaptador corrige la terminología en respuestas de medicina interna, oncología o farmacología, lo que reduce el riesgo de que un profesional reciba términos híbridos chino-japoneses en informes o resúmenes. Es adecuado porque el entrenamiento DPO se realizó específicamente sobre 1.915 preguntas médicas japonesas.
-- Documentación clínica y resúmenes de historiales: con la versión nozh, la salida está restringida a caracteres japoneses, lo que evita que aparezcan términos chinos en textos que luego se revisan o archivan. El contexto de 4.096 tokens de entrenamiento limita la longitud de los documentos procesados de una vez.
-- Chatbot de atención al paciente en japonés: el modelo puede mantener conversaciones multi-turno con terminología correcta y sin mezcla de caracteres, siempre con supervisión humana dado que no es un dispositivo médico.
-- Generación de código con instrucciones en japonés: hereda la capacidad de JHumanEval del modelo base (84,1% en la versión nozh) y el soporte de tool calling, lo que permite integrarlo en asistentes de desarrollo para equipos japoneses.
-- Evaluación y control de calidad lingüística: el adaptador sirve como referencia para detectar y corregir contaminación léxica en pipelines de generación en japonés, especialmente en dominios donde los correctores ortográficos automáticos no detectan palabras chinas escritas con grafía japonesa.
-- Investigación sobre sesgos lingüísticos en modelos multilingües: el par de repositorios (adaptador y versión fusionada con enmascaramiento) permite comparar el efecto de DPO frente al enmascaramiento de tokens en la mitigación de mezcla de idiomas.
-- Despliegue en infraestructura Blackwell: la versión NVFP4 (~44 GB) está pensada para GPUs NVIDIA Blackwell como B200, RTX PRO 6000 Blackwell o DGX Spark, con SGLang y decodificación especulativa NEXTN.
+- Documentacion clinica en japones: el adaptador elimina la contaminacion de caracteres chinos y hangul en informes y resumenes medicos, lo que reduce el riesgo de errores de lectura en entornos donde el texto se procesa automaticamente o se revisa por personal no especializado en chino.
+- Asistentes de consulta medica en japones: el modelo mantiene el rendimiento en el examen nacional de medicina japones (86,2% sin razonamiento, 93,2% con razonamiento) mientras produce texto limpio, adecuado para interfaces de usuario orientadas a profesionales sanitarios.
+- Traduccion y localizacion de contenido medico: al eliminar vocabulario chino con grafia japonesa, el texto generado requiere menos revision editorial en flujos de publicacion o traduccion de material clinico.
+- Generacion de codigo con instrucciones en japones: el modelo conserva el rendimiento en JHumanEval (84,1%) y soporta tool calling, por lo que puede integrarse en asistentes de programacion para equipos japoneses.
+- Procesamiento de lenguaje natural en administracion y legal japoneses: aunque la contaminacion de vocabulario chino persiste en un 15-20% de las respuestas fuera del dominio medico, la eliminacion total de caracteres no japoneses (version nozh) permite usar el modelo en pipelines de documentos oficiales donde la presencia de caracteres extranjeros es inaceptable.
+- Evaluacion y reproduccion de investigacion: el repositorio incluye scripts (`scripts/`) para reproducir el entrenamiento y la fusion, lo que permite adaptar la tecnica a otros dominios o idiomas.
+- Despliegue en produccion con SGLang: la version NVFP4 fusionada se sirve con SGLang mediante una API compatible con OpenAI, con parsers de razonamiento y tool calling para Qwen4, lo que facilita la integracion en infraestructuras existentes.
 
 ## Benchmarks y rendimiento
 
-Resultados del examen nacional de medicina japonés (119.ª convocatoria, 297 preguntas, 2025, temperatura 0):
+Resultados del examen nacional de medicina japones (297 preguntas, tasa de acierto, temperatura 0):
 
-| Modelo | Razonamiento OFF | Razonamiento ON | Sin respuesta por límite de 32K |
+| Modelo | Sin razonamiento | Con razonamiento | Sin respuesta por limite de 32K |
 |---|---|---|---|
 | Modelo base (NVFP4) | 84,6% | 94,8% | 1 |
 | DPO (solo adaptador) | 86,4% | 91,6% | 8 |
-| DPO + restricción de salida (nozh) | 86,2% | 93,2% | 5 |
+| DPO + restriccion de salida (nozh) | 86,2% | 93,2% | 5 |
 
-Capacidades generales (razonamiento OFF, temperatura 0):
+Capacidades generales (sin razonamiento, temperatura 0):
 
 | Modelo | JMMLU | MMLU | GSM8K | JHumanEval | Tool calling (herramienta / coincidencia exacta) |
 |---|---|---|---|---|---|
 | Modelo base (NVFP4) | 83,0% | 90,0% | 95,2% | 85,4% | 90,6% / 84,4% |
-| DPO + restricción de salida (nozh) | 84,3% | 90,6% | 96,0% | 84,1% | 90,6% / 84,4% |
+| DPO + restriccion de salida (nozh) | 84,3% | 90,6% | 96,0% | 84,1% | 90,6% / 84,4% |
 
-Reducción de contaminación en textos médicos (30 preguntas no usadas en entrenamiento, 90 respuestas con razonamiento OFF y 30 con ON):
+Reduccion de contaminacion en texto medico libre (30 preguntas no usadas en entrenamiento):
 
-| Modelo | Simplificado/hangul OFF | Simplificado/hangul ON | Léxico chino con grafía japonesa OFF | Léxico chino con grafía japonesa ON | Bucles de repetición OFF |
-|---|---|---|---|---|---|
-| Modelo base (NVFP4) | 29/90 (32%) | 8/30 (27%) | 22/90 | 18/30 | 0 |
-| Solo restricción de salida | 0/90 | 0/30 | 23/90 | 11/30 | 0 |
-| DPO (solo adaptador) | 0/90 | 0/30 | 6/90 | 3/30 | 1 |
-| DPO + restricción de salida (nozh) | 0/90 | 0/30 | 8/90 | 0/30 | 0 |
+| Modelo | Caracteres chinos/hangul (sin raz.) | Caracteres chinos/hangul (con raz.) | Vocabulario chino con grafia japonesa (sin raz.) | Vocabulario chino con grafia japonesa (con raz.) |
+|---|---|---|---|---|
+| Modelo base | 29/90 (32%) | 8/30 (27%) | 22/90 | 18/30 |
+| Solo restriccion de salida | 0/90 | 0/30 | 23/90 | 11/30 |
+| DPO (solo adaptador) | 0/90 | 0/30 | 6/90 | 3/90 |
+| DPO + restriccion de salida | 0/90 | 0/30 | 8/90 | 0/30 |
 
-Textos no médicos (40 preguntas, evaluación ciega por IA):
+Reduccion de contaminacion en texto no medico (40 preguntas, evaluacion ciega):
 
-| Modelo | Caracteres OFF | Caracteres ON | Léxico chino OFF | Léxico chino ON | Cualquiera OFF | Cualquiera ON |
+| Modelo | Caracteres (sin raz.) | Caracteres (con raz.) | Vocabulario chino (sin raz.) | Vocabulario chino (con raz.) | Cualquier contaminacion (sin raz.) | Cualquier contaminacion (con raz.) |
 |---|---|---|---|---|---|---|
-| Modelo base (NVFP4) | 19/40 | 23/40 | 6/40 | 19/40 | 23/40 (58%) | 32/40 (80%) |
-| DPO + restricción de salida (nozh) | 0/40 | 0/40 | 6/40 | 8/40 | 6/40 (15%) | 8/40 (20%) |
+| Modelo base | 19/40 | 23/40 | 6/40 | 19/40 | 23/40 (58%) | 32/40 (80%) |
+| DPO + restriccion de salida | 0/40 | 0/40 | 6/40 | 8/40 | 6/40 (15%) | 8/40 (20%) |
 
 ## Requisitos de hardware
 
-- El adaptador LoRA por sí solo ocupa unos 76 MB y requiere el modelo base Qwen4-35B-A3B en BF16 para fusionarse o cargarse con PEFT; el requisito de VRAM depende del modelo base (no detallado en la información disponible).
-- La versión fusionada NVFP4 pesa aproximadamente 44 GB y requiere una GPU NVIDIA Blackwell con soporte NVFP4: DGX Spark / GB10, B200, RTX PRO 6000 Blackwell u equivalentes.
-- No se especifica si cabe en GPUs de consumo; la información solo menciona GPUs Blackwell profesionales y de centro de datos.
-- Despliegue recomendado con SGLang, usando `--trust-remote-code`, `--reasoning-parser qwen4`, `--tool-call-parser qwen4` y `--speculative-algorithm NEXTN`.
-- No se publican datos de latencia ni throughput en la información disponible.
+- El adaptador LoRA ocupa aproximadamente 76 MB y se aplica sobre el modelo base Qwen4-35B-A3B en BF16; los requisitos de VRAM dependen del modelo base y de su cuantizacion, no del adaptador.
+- La version fusionada NVFP4 requiere una GPU NVIDIA de generacion Blackwell (DGX Spark / GB10, B200, RTX PRO 6000 Blackwell o equivalentes) y ocupa aproximadamente 44 GB de pesos.
+- El entrenamiento se realizo en TSUBAME 4.0; no se especifican los requisitos minimos para reentrenar el adaptador.
+- Despliegue recomendado: SGLang con soporte para Qwen4, con `--trust-remote-code`, `--reasoning-parser qwen4`, `--tool-call-parser qwen4` y `--speculative-algorithm NEXTN`.
+- No se proporcionan datos de latencia ni throughput en la informacion disponible.
+- No se indica compatibilidad con llama.cpp, Ollama, vLLM o TGI en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-ja-DPO-LoRA (este) | Adaptador sobre 35B-A3B (3B activos) | No disponible | Corrección de mezcla lingüística en japonés médico | Apache 2.0 | Hugging Face (adaptador y versión NVFP4) |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales, 3B activos | No disponible | Modelo generalista multilingüe | No disponible en la información | Hugging Face |
-| GenomeOnc/Qwen4-35B-A3B-ja-DPO-NVFP4-nozh | 35B-A3B cuantizado NVFP4 | No disponible | Igual que este, con salida restringida a japonés | Apache 2.0 | Hugging Face |
+No se dispone de datos de rendimiento de otros adaptadores DPO para correccion de mezcla de idiomas en la informacion proporcionada. La comparacion mas directa es entre el modelo base y las variantes derivadas:
 
-No se dispone de datos sobre otros adaptadores o modelos comparables de la misma categoría en la información proporcionada.
+| Modelo | Parametros | Contexto | Examen medico (sin raz.) | Examen medico (con raz.) | Contaminacion en texto no medico | Licencia |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B (base) | 35B (MoE) | No disponible | 84,6% | 94,8% | 58-80% | Apache 2.0 |
+| Qwen4-35B-A3B-ja-DPO-LoRA (adaptador) | 35B + 19,17 M | No disponible | 86,4% | 91,6% | No evaluado de forma independiente | Apache 2.0 |
+| Qwen4-35B-A3B-ja-DPO-NVFP4-nozh (fusionado) | 35B (MoE) | No disponible | 86,2% | 93,2% | 15-20% | Apache 2.0 |
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo médico: los errores factuales del modelo base persisten (por ejemplo, confundir durvalumab con degarelix). Toda salida médica debe ser revisada por un especialista.
-- El modo de razonamiento puede alargarse más que en el modelo base; en el examen nacional, las respuestas que alcanzaron el límite de 32K pasaron de 1 a 5.
-- La versión nozh no puede generar chino ni coreano en absoluto, lo que la inutiliza para aplicaciones multilingües.
-- En textos no médicos largos, el léxico chino con grafía japonesa persiste en un 15-20% de las respuestas (frente al 58-80% del modelo base), porque el entrenamiento se limitó al dominio médico.
-- Los conjuntos de evaluación son pequeños (30 preguntas médicas, 40 no médicas, 297 del examen nacional) y la validación léxica se hizo con IA, no con un panel humano.
-- El adaptador se entrenó con una longitud máxima de 4.096 tokens; no se documenta el comportamiento con contextos más largos.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B debe verificarse por separado.
-- Los datos de entrenamiento DPO no se publican por proceder de fuentes internas; no se usaron datos de pacientes.
+- No es un dispositivo medico: los errores factuales del modelo base persisten (el autor cita confusiones de nombres de farmacos, como escribir "degalisib" en lugar de durvalumab). Todo contenido medico debe ser revisado por especialistas.
+- En modo de razonamiento activado, el modelo puede alargar excesivamente la cadena de pensamiento: en el examen nacional, los casos sin respuesta por alcanzar el limite de 32K pasaron de 1 a 5.
+- La version nozh no puede generar chino ni coreano en absoluto.
+- En textos largos no medicos, el vocabulario chino con grafia japonesa persiste en un 15-20% de las respuestas, porque el entrenamiento se limito al dominio medico.
+- Los conjuntos de evaluacion son pequenos (30 preguntas medicas, 40 no medicas, 297 del examen nacional) y la validacion del vocabulario la realizaron modelos de IA, no un panel humano.
+- La tabla de vocabulario contaminado se construyo a partir de respuestas del modelo base a las mismas preguntas de entrenamiento, lo que puede favorecer al DPO en las metricas medicas.
+- El adaptador se entrena sobre una revision concreta del modelo base (849378c8db0d4537b7c6731738147378729d8920); aplicar el adaptador sobre otras revisiones puede degradar los resultados.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en dominios distintos del japones medico.
 
 ## Enlaces
 
 - Adaptador LoRA: https://huggingface.co/GenomeOnc/Qwen4-35B-A3B-ja-DPO-LoRA
-- Versión NVFP4 con salida restringida a japonés: https://huggingface.co/GenomeOnc/Qwen4-35B-A3B-ja-DPO-NVFP4-nozh
+- Version fusionada NVFP4 con restriccion de salida: https://huggingface.co/GenomeOnc/Qwen4-35B-A3B-ja-DPO-NVFP4-nozh
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Modelo base cuantizado NVFP4: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
+- Version NVFP4 del modelo base: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4

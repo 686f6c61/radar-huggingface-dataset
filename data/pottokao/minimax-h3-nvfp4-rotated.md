@@ -2,101 +2,100 @@
 
 ## Resumen
 
-MiniMax-H3-NVFP4-rotated es una cuantizacion en punto flotante de 4 bits (NVFP4) del modelo MiniMax-H3, un DiT (Diffusion Transformer) multimodal de generacion de video y audio desarrollado por MiniMaxAI. Esta version, creada por el usuario independiente pottokao, aplica una rotacion de Hadamard estilo QuaRot para reducir outliers y empaqueta los pesos en formato NVFP4, lo que permite ejecutar el modelo completo (8 pasos turbo, sin destilacion) en GPUs Blackwell de consumo con 16-24 GB de VRAM.
+MiniMax-H3-NVFP4-rotated es una cuantización NVFP4 con rotación Hadamard del modelo base MiniMax-H3 de MiniMaxAI, un DiT (Diffusion Transformer) de generación de vídeo con audio sincronizado. Lo publica el usuario pottokao como un único archivo safetensors de aproximadamente 12,5 GB que cabe íntegramente en una GPU Blackwell de 16 GB sin descarga a CPU, ejecutándose sobre el kernel nunchaku W4A4. El objetivo es hacer viable la inferencia de un modelo de vídeo de gran tamaño en hardware de consumo, manteniendo una nitidez cercana a bf16.
 
-El modelo se distribuye en tres niveles de calidad (T1, T2 y T3) que conservan progresivamente mas bloques sensibles en bf16, ofreciendo un equilibrio entre tamano, velocidad y estabilidad temporal. Su relevancia actual radica en que hace viable la generacion local de video con audio de alta calidad en hardware domestico, algo que hasta ahora requeria GPUs de centro de datos o servicios en la nube. El repositorio incluye un nodo especifico para ComfyUI (`H3RotNVFP4Patch`) que evita las trampas de los cargadores genericos de NVFP4 y aprovecha los kernels nativos W4A4 de la libreria nunchaku.
+La innovación principal es la rotación: se aplica una transformada de Hadamard por bloques de 256 antes de la GEMM NVFP4 W4A4, al estilo QuaRot, para repartir los valores atípicos y evitar que la rejilla de 4 bits quede dominada por unos pocos valores grandes. Según el autor, esto mejora la nitidez medible (aproximadamente un 70 % en un proxy de varianza laplaciana) a costa de un 15 % de tiempo por paso.
+
+Esta es la línea de calidad y estabilidad (8 pasos completos), pensada para escenas difíciles como neón nocturno, lluvia o agua, donde la línea FastH3 de 4 pasos presenta parpadeo temporal. El modelo se distribuye bajo la licencia comunitaria MiniMax-H3 y requiere un nodo personalizado de ComfyUI para cargarse.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (Diffusion Transformer) multimodal de video y audio, 8 pasos turbo (no destilado) |
+| Arquitectura | DiT (Diffusion Transformer) para vídeo y audio sincronizado, con cuantización NVFP4 rotada (QuaRot-style, Hadamard por bloques de 256) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de generacion de video, no de texto) |
-| Tipos de cuantizacion | NVFP4 (fp4 empaquetado 2 bytes/byte + escala fp8 group-16) con rotacion Hadamard block-256; T1 all-NVFP4, T2/T3 con bloques en bf16 |
-| Idiomas soportados | no disponibles |
-| Licencia | MiniMax-H3 Community License (uso comercial con atribucion y restricciones) |
-| Formato de pesos | safetensors (`transformer_blocks.safetensors`, `rotation.safetensors`, `rotation_config.json`) |
-
-El repositorio ocupa 40.4 GB en total, pero se descarga por niveles: T1 (10.8 GB), T2 (~11.5 GB) y T3 (~18 GB).
+| Longitud de contexto | no disponible (generación de vídeo; límite práctico por resolución: 310 fotogramas a 480p, 124 a 768p) |
+| Tipos de cuantizacion | NVFP4 (W4A4) con rotación; bloques NVFP4 completos, AdaLN con base de curva y "islas" en bf16 |
+| Idiomas soportados | no disponible |
+| Licencia | MiniMax-H3 Community License (uso comercial con atribución; usuarios de EE. UU., Reino Unido, UE y Corea del Sur deben solicitar autorización a MiniMax; más de 20 M USD/año requiere autorización separada) |
+| Formato de pesos | safetensors (archivo único `h3_base_T1.safetensors`, ~12,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base MiniMax-H3 es un DiT multimodal que genera video y audio sincronizados a partir de prompts de texto, con capacidad de entender combinaciones de texto, imagen, video y audio. La cuantizacion de pottokao aplica una rotacion de Hadamard block-256 estilo QuaRot a cada capa lineal del DiT (qkv, out_proj, fc1, fc2) para reducir el impacto de outliers, seguida de una cuantizacion NVFP4 con escala fp8 group-16. Las "islas" en forma de U (embebidos de patch y tiempo, AdaLN) se mantienen en bf16 para preservar la precision en componentes criticos.
+El modelo base MiniMax-H3 es un Diffusion Transformer que genera vídeo con pista de audio sincronizada a 32 kHz estéreo, entrenado por MiniMaxAI. Esta publicación no reentrena el modelo: aplica una cuantización de pesos y activaciones a 4 bits (NVFP4, formato de coma flotante de 4 bits con escala por bloque) sobre los bloques lineales del DiT. El autor indica que se envuelven 200 capas lineales en la variante rotada, sin ninguna protegida en bf16, y que el AdaLN se mantiene con base de curva y algunas partes en bf16.
 
-El LoRA turbo de 8 pasos se pliega en tiempo de empaquetado, evitando la dequantizacion en tiempo de ejecucion. No se han publicado datos sobre el entrenamiento del modelo original (numero de tokens, composicion del dataset, uso de RLHF o DPO) en la informacion disponible.
+La técnica de rotación consiste en una transformada de Hadamard por bloques de 256 aplicada en tiempo de ejecución antes de la GEMM W4A4, siguiendo el enfoque QuaRot: al repartir los valores atípicos, la rejilla de cuantización de 4 bits no queda dominada por unos pocos valores grandes. El autor reporta una comparación con pesos y ajustes idénticos, activando y desactivando solo la rotación, en la que la rotación mantiene bordes nítidos donde la NVFP4 sin rotar produce velo, con una mejora de aproximadamente el 70 % en un proxy de nitidez por varianza laplaciana, a cambio de un 15 % de coste por paso y una semilla distinta por muestra. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de video con audio sincronizado a partir de prompts de texto (pipeline text-to-video).
-- Comprension multimodal de entradas combinadas de texto, imagen, video y audio.
-- Generacion completa en 8 pasos sin destilacion, conservando detalle fino y diversidad entre semillas.
-- Tres niveles de calidad (T1/T2/T3) que permiten ajustar el equilibrio entre tamano, velocidad y estabilidad temporal.
-- Integracion nativa con ComfyUI mediante el nodo `H3RotNVFP4Patch`, que ejecuta kernels W4A4 de nunchaku.
-- No se mencionan capacidades de tool calling, agentes o razonamiento multi-paso (no aplica a un modelo de generacion de video).
+- Generación de vídeo a partir de texto (pipeline text-to-video) con resolución de 480p (832x480) y 768p.
+- Generación de audio sincronizado con el vídeo, a 32 kHz estéreo.
+- Generación de clips de hasta 310 fotogramas a 480p (aproximadamente 12,9 s) y 124 fotogramas a 768p (aproximadamente 5,17 s) en modo dinámico sobre una GPU de 16 GB.
+- Muestreo en 8 pasos de denoising, con estabilidad temporal en escenas complejas (neón nocturno, lluvia, salpicaduras de agua).
+- Integración con ComfyUI mediante el nodo personalizado H3RotNVFP4Loader.
+- Ejecución con el codificador de texto en CPU (CLIPLoader con device=cpu) para liberar VRAM.
+- Soporte de tool calling, agentes, razonamiento multi-paso, matemáticas, visión o modo thinking: no disponible (no es un modelo de lenguaje; es un modelo de difusión de vídeo).
 
 ## Casos de uso
 
-- Previsualizacion cinematografica: crear storyboards animados o moodboards en movimiento con audio para presentar ideas a clientes o directores, usando el nivel T3 (18 GB) para maximizar la estabilidad temporal y el detalle.
-- Prototipado rapido de contenido para redes sociales: generar clips de 5-10 segundos con audio para campañas de marketing, aprovechando el nivel T1 (10.8 GB) en una RTX 5070 Ti con 16 GB, con tiempos de generacion de unos 33 segundos por clip (8 pasos a 4.1 s/step).
-- Produccion de material educativo: generar videos explicativos cortos con narracion y animaciones simples para cursos online, sin depender de APIs de pago ni subir datos a la nube.
-- Investigacion en generacion multimodal: comparar salidas entre los niveles T1, T2 y T3 para estudiar el efecto de la cuantizacion en la diversidad y el parpadeo temporal, o validar nuevas tecnicas de compresion de modelos de difusion.
-- Generacion local de video con fines artisticos: artistas digitales que necesitan iterar rapidamente sobre ideas visuales con audio, usando una GPU de consumo Blackwell en un estudio sin acceso a infraestructura de centro de datos.
-- Pruebas de concepto en entornos con requisitos de privacidad: empresas que no pueden enviar prompts o material audiovisual a servicios externos, y que necesitan una solucion local que cumpla con la licencia comunitaria de MiniMax.
+- Generación de clips publicitarios de producto: el modelo produce vídeo con audio sincronizado en un solo paso de inferencia, adecuado para prototipos rápidos de anuncios de 5 a 13 segundos en 480p o 768p sobre una única GPU de 16 GB.
+- Previsualización de storyboards para cine y animación: permite iterar sobre planos con iluminación compleja (neón, lluvia, reflejos) en unos 66 segundos por clip de 124 fotogramas a 480p en una RTX 5070 Ti, sin necesidad de un clúster.
+- Creación de contenido para redes sociales: clips cortos con audio integrado generados localmente, sin depender de servicios en la nube, con la ventaja de privacidad y control sobre los datos de entrada.
+- Prototipado de escenas de videojuegos o entornos virtuales: el modelo puede generar referencias visuales animadas de entornos (azoteas sci-fi, mar, calle lluviosa) para artistas técnicos que necesitan material de referencia rápido.
+- Investigación en cuantización de modelos generativos: el repositorio sirve como caso de estudio reproducible de NVFP4 con rotación Hadamard sobre un DiT de vídeo, con métricas de nitidez y coste por paso documentadas por el autor.
+- Demostraciones y pruebas de concepto en hardware de consumo: al caber en 16 GB sin offload, permite a desarrolladores con una RTX 5070 Ti o similar evaluar un modelo de vídeo de gran tamaño antes de invertir en infraestructura mayor.
+- Generación de material de archivo (b-roll) para edición: clips de mar, lluvia o paisajes urbanos con audio ambiente, útiles como material de relleno en producciones de bajo presupuesto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) porque se trata de un modelo de generacion de video, no de texto. El autor proporciona mediciones especificas de calidad y rendimiento:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor sí reporta mediciones de rendimiento en inferencia sobre una RTX 5070 Ti de 16 GB:
 
-| Metrica | T1 | T2 | T3 |
-|---|---|---|---|
-| Tamano del checkpoint | 10.8 GB | ~11.5 GB | ~18 GB |
-| Flicker (×bf16, medido) | 1.69 | — | 1.39 |
-| Sharpness (clipiqa+) | ≈ 0.43 (igual o superior a bf16) | — | — |
-
-| Medida de velocidad (1× RTX 5070 Ti, sm_120, 1344×768, 8 pasos) | Valor |
+| Metrica | Valor medido |
 |---|---|
-| Tiempo por paso (NVFP4 nativo via `H3RotNVFP4Patch`) | ≈ 4.1 s/step |
-| Aceleracion frente a bf16 en capas lineales del bloque | ≈ 5× |
-| Tiempo total estimado por clip (8 pasos) | ≈ 33 s |
-
-El autor advierte que no dispone de una metrica objetiva para medir la riqueza de detalle o la diversidad entre semillas, y recomienda la evaluacion visual directa.
+| Residencia en VRAM | 13,6 GB de pico, ~0,9 GB de offload a CPU |
+| RAM del sistema para cargar | ~31 GB |
+| Tiempo por paso | 5,7 s |
+| Clip completo 480p (832x480), 124 fotogramas | ~66 s en caliente |
+| Longitud máxima a 480p (modo dinámico) | ~12,9 s (310 fotogramas) |
+| Longitud máxima a 768p (modo dinámico) | ~5,17 s (124 fotogramas) |
+| Pasos de denoising | 8 |
+| Coste de la rotación | ~15 % adicional por paso |
+| Mejora de nitidez por rotación | ~+70 % en proxy de varianza laplaciana |
 
 ## Requisitos de hardware
 
-- GPU Blackwell obligatoria (RTX 50-series o GB10) para ejecutar los kernels NVFP4 nativos de nunchaku.
-- VRAM minima: 16 GB para el nivel T1; 16-24 GB para T2; 24 GB para T3.
-- GPU probada: RTX 5070 Ti (sm_120) a resolucion 1344×768 con 8 pasos, obteniendo 4.1 s/step.
-- Despliegue: ComfyUI (version reciente) + nunchaku (wheel cu130) + nodo `H3RotNVFP4Patch` incluido en el repositorio. No se soportan vLLM, Ollama ni TGI.
-- Es imprescindible usar el nodo `H3RotNVFP4Patch`; los cargadores genericos de NVFP4 degradan el rendimiento hasta ser mas lentos que fp16 al dequantizar a bf16 en tiempo de ejecucion.
+- VRAM estimada para inferencia: aproximadamente 13,6 GB de pico en el escenario medido (480p, 124 fotogramas, 8 pasos), con un offload a CPU de unos 0,9 GB.
+- GPU recomendadas: RTX 5070 Ti de 16 GB (medida por el autor), otras GPU Blackwell de la serie RTX 50 y GB10; se requiere arquitectura Blackwell para el kernel NVFP4.
+- Cabe en GPU de consumo: sí, en tarjetas Blackwell de 16 GB o más; no se ha verificado en arquitecturas anteriores (Ampere, Ada) porque el kernel nunchaku W4A4 NVFP4 está orientado a Blackwell.
+- RAM del sistema: aproximadamente 31 GB para cargar el archivo único.
+- Opciones de despliegue: ComfyUI con el nodo personalizado H3RotNVFP4Loader y el kernel nunchaku (verificado con torch 2.12.1+cu130 y una wheel de nunchaku para cu13/torch2.12 en Linux); el codificador de texto se ejecuta en CPU.
+- Latencia y throughput: 5,7 s por paso; un clip de 124 fotogramas a 480p tarda unos 66 s en caliente en una RTX 5070 Ti.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Pasos | VRAM recomendada | Velocidad | Calidad |
+| Modelo | Parametros | Contexto / resolución | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniMax-H3 original (bf16) | > 40 GB | 8 | 48+ GB (A100/H100) | lento | referencia completa |
-| pottokao/MiniMax-H3-NVFP4-rotated (este) | 10.8-18 GB | 8 | 16-24 GB (RTX 50) | 4.1 s/step (5070 Ti) | detalle fino, mas diversidad |
-| pottokao/MiniMax-H3-FastH3-NVFP4-rotated | no disponible | 4 | 16-24 GB (RTX 50) | ~5× menos pasos | menos detalle fino y diversidad |
-| rockerBOO/minimax-h3-nvfp4 | no disponible | no disponible | no disponible | no disponible | cuantizacion NVFP4 sin rotacion ni nodo especifico |
+| MiniMax-H3-NVFP4-rotated (esta ficha) | no disponible | 480p y 768p; hasta 310 fotogramas a 480p | 8 pasos, 5,7 s/paso, 13,6 GB de VRAM en RTX 5070 Ti | MiniMax-H3 Community | Hugging Face, requiere nodo ComfyUI |
+| MiniMax-H3-FastH3-NVFP4-rotated | no disponible | misma base | 4 pasos, aproximadamente 5 veces más rápido, con parpadeo en escenas de neón y agua | MiniMax-H3 Community | Hugging Face, mismo ecosistema |
+| MiniMax-H3 (base, bf16) | no disponible | no disponible | referencia de calidad; no cabe en 16 GB | MiniMax-H3 Community | Hugging Face (MiniMaxAI) |
 
-La comparativa se basa en la informacion proporcionada por el autor y en la existencia del repositorio alternativo de rockerBOO. No se dispone de datos de rendimiento publicados para este ultimo.
+No se dispone de datos de benchmarks comparativos entre estas variantes más allá de las mediciones de tiempo y nitidez reportadas por el autor.
 
 ## Limitaciones y advertencias
 
-- Requiere exclusivamente GPU Blackwell (RTX 50-series o GB10); no funciona en arquitecturas anteriores (Ampere, Ada, etc.).
-- El uso del nodo `H3RotNVFP4Patch` es obligatorio para obtener rendimiento NVFP4 real; un cargador generico puede ser mas lento que fp16.
-- El nivel T1 presenta un parpadeo temporal (flicker) 1.69 veces superior al de bf16, lo que puede ser visible en escenas con movimiento rapido o texturas finas.
-- No hay benchmarks formales de calidad; el autor admite que no puede medir objetivamente la riqueza de detalle o la diversidad.
-- Licencia MiniMax-H3 Community License: uso comercial permitido con atribucion, pero usuarios en Estados Unidos, Reino Unido, Union Europea y Corea del Sur deben solicitar autorizacion a MiniMax; empresas con ingresos anuales superiores a 20 millones de dolares necesitan aprobacion explicita; prohibido destilar otros modelos utilizando salidas de MiniMax-H3.
-- Se han reportado problemas de "GPU is lost" (TDR) en Windows con MiniMax-H3 en generacion repetida, segun un issue en el repositorio de ComfyUI.
-- La generacion de video puede producir artefactos o alucinaciones visuales no medidos, especialmente con prompts complejos o fuera de distribucion.
+- El modelo es una cuantización de 4 bits: aunque el autor reporta nitidez cercana a bf16, pueden aparecer artefactos en escenas de detalle fino no cubiertas por sus pruebas.
+- La rotación introduce una semilla distinta por muestra; los resultados no son idénticos a los de la versión sin rotar con la misma semilla.
+- El límite de longitud de clip depende de la resolución: a 768p el máximo es de aproximadamente 5,17 s en una GPU de 16 GB, lo que puede ser insuficiente para producciones que requieran planos más largos.
+- Requiere hardware Blackwell y el kernel nunchaku; no funciona en GPU anteriores sin verificación, y la instalación depende de versiones concretas de torch y CUDA (torch 2.12.1+cu130 en Linux).
+- La licencia comunitaria impone condiciones: uso comercial con atribución, solicitud de autorización a MiniMax para usuarios de EE. UU., Reino Unido, UE y Corea del Sur, y autorización separada para ingresos superiores a 20 M USD/año; conviene verificar el cumplimiento antes de usarlo en producción.
+- No se dispone de información sobre sesgos, idiomas soportados ni evaluación de seguridad del modelo base en la documentación proporcionada.
+- El repositorio tiene 0 descargas y 2 likes en el momento de la consulta, por lo que la validación comunitaria es muy limitada.
+- El modelo no es un modelo de lenguaje: no admite tool calling, agentes ni razonamiento multi-paso; su uso es exclusivamente de generación de vídeo y audio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/pottokao/MiniMax-H3-NVFP4-rotated
-- Repositorio oficial de MiniMax-H3: https://github.com/MiniMax-AI/MiniMax-H3
-- Version alternativa de rockerBOO: https://huggingface.co/rockerBOO/minimax-h3-nvfp4
-- Issue sobre fallos de GPU en Windows: https://github.com/Comfy-Org/ComfyUI/issues/15488
-- Guia sobre MiniMax-H3 y cuantizaciones: https://www.stablediffusiontutorials.com/2026/08/minimax-h3.html
-- Perfil del autor: https://huggingface.co/pottokao
+- Hugging Face del modelo: https://huggingface.co/pottokao/MiniMax-H3-NVFP4-rotated
+- Variante rápida de 4 pasos: https://huggingface.co/pottokao/MiniMax-H3-FastH3-NVFP4-rotated
+- Nodo cargador de ComfyUI: https://huggingface.co/pottokao/H3-RotNVFP4-ComfyUI-Loader
+- Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3

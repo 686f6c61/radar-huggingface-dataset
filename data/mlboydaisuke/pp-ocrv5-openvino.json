@@ -42,16 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - openvino-book/PP-OCRv5_OpenVINO: PP-OCRv5_OpenVINO is a demo ...",
-      "url": "https://github.com/openvino-book/PP-OCRv5_OpenVINO",
-      "snippet": "🔥PP-OCRv5_OpenVINO is a demo project that demonstrates how to perform inference using the PP-OCRv5 model with OpenVINO. The PP-OCRv5 model is a High-Accuracy Text Recognition Model for All Scenarios: 🌐 Single-model support for five text types - Seamlessly process Simplified Chinese, Traditional Chinese, Simplified Chinese Pinyin, English and Japanse within a single model. ️ Improved ..."
-    },
-    {
-      "title": "PP-OCRv5_OpenVINO/README.md at main · openvino-book/PP-OCRv5 ... - GitHub",
-      "url": "https://github.com/openvino-book/PP-OCRv5_OpenVINO/blob/main/README.md",
-      "snippet": "🔥PP-OCRv5_OpenVINO is a demo project that demonstrates how to perform inference using the PP-OCRv5 model with OpenVINO. The PP-OCRv5 model is a High-Accuracy Text Recognition Model for All Scenarios: 🌐 Single-model support for five text types - Seamlessly process Simplified Chinese, Traditional Chinese, Simplified Chinese Pinyin, English and Japanse within a single model. ️ Improved ..."
-    }
-  ]
+  "sources": []
 }

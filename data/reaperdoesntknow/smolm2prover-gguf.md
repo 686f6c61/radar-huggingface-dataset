@@ -2,54 +2,58 @@
 
 ## Resumen
 
-SMOLM2Prover-GGUF es la versión cuantizada en formato GGUF del modelo SMOLM2Prover, un ajuste fino (SFT) del modelo base prithivMLmods/SmolLM2-CoT-360M. Lo desarrolla el usuario reaperdoesntknow dentro del portafolio de Convergent Intelligence LLC: Research Division, y está orientado a la generación de demostraciones matemáticas y razonamiento paso a paso (chain of thought) en inglés. El modelo resuelve el problema de disponer de un razonador matemático ligero, ejecutable en CPU y hardware de consumo, sin necesidad de GPU dedicada.
+SMOLM2Prover-GGUF es la version cuantizada en formato GGUF del modelo SMOLM2Prover, un ajuste fino (SFT) de SmolLM2-CoT-360M orientado a la generacion de demostraciones matematicas y razonamiento paso a paso (chain of thought). Lo desarrolla el usuario reaperdoesntknow bajo el paraguas de Convergent Intelligence LLC: Research Division, y se distribuye con licencia Apache 2.0. El modelo resuelve el problema de disponer de un generador de pruebas y razonamiento matematico extremadamente ligero que puede ejecutarse en CPU o en GPUs de gama baja.
 
-Con 361,8 millones de parámetros y una arquitectura LlamaForCausalLM (transformer decoder-only con GQA), el modelo ofrece una ventana de contexto de 8192 tokens y se distribuye en dos cuantizaciones: F16 (692 MB) y Q4_K_M (258 MB). Su relevancia actual radica en que permite desplegar razonamiento matemático estructurado en entornos con recursos muy limitados, como portátiles, contenedores ligeros o dispositivos edge, a través de llama.cpp, Ollama o LM Studio.
+Tecnicamente es un transformer decoder-only con arquitectura LlamaForCausalLM, 361.821.120 parametros totales, 32 capas, dimension de embedding de 960 y atencion con GQA (15 cabezas de consulta y 5 de clave/valor). Su ventana de contexto es de 8192 tokens y esta entrenado exclusivamente en ingles. El repositorio incluye dos ficheros: una version F16 de 692 MB y una cuantizacion Q4_K_M de 258 MB (5.94 bits por peso).
 
-El ajuste se realizó sobre el dataset AI-MO/NuminaMath-1.5, un corpus de problemas matemáticos con soluciones, y se enmarca en el marco teórico propietario "Discrepancy Calculus" del autor, que el propio autor describe como un enfoque de teoría de la medida para analizar la brecha entre el comportamiento esperado y el observado durante el entrenamiento. La licencia es Apache 2.0, lo que facilita su uso comercial.
+Su relevancia actual radica en el tamano: con menos de 400 millones de parametros y una cuantizacion de 258 MB, es desplegable en practicamente cualquier hardware, incluyendo moviles y sistemas embebidos, manteniendo un modo de razonamiento explicito. Es un caso de estudio de la metodologia "Structure Over Scale" del autor, que prioriza la estructura del dato de entrenamiento sobre el escalado de parametros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LlamaForCausalLM (transformer decoder-only, GQA) |
+| Arquitectura | LlamaForCausalLM (transformer decoder-only) |
 | Parametros totales | 361.821.120 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 8192 tokens |
-| Tipos de cuantizacion | F16 y Q4_K_M (5,94 bits por peso) |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo original) |
-
-Datos arquitectónicos adicionales: dimensión de embedding 960, 32 capas, 15 cabezas de atención en consulta (Q) y 5 en clave-valor (KV) con grouped-query attention.
+| Tipos de cuantizacion | F16 y Q4_K_M (Q4_K con fallback Q5_0, Q6_K/Q8_0 en capas criticas) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (repo); safetensors en el modelo original |
+| Dimension de embedding | 960 |
+| Capas | 32 |
+| Cabezas de atencion | 15 (Q) / 5 (KV), GQA |
+| Tamano del repo | 1.0 GB |
+| Tamano F16 | 692 MB |
+| Tamano Q4_K_M | 258 MB |
+| Bits por peso (Q4_K_M) | 5.94 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de tipo Llama, con 32 capas, dimensión oculta de 960 y atención con grouped-query attention (15 cabezas Q frente a 5 KV), lo que reduce el coste de memoria del KV cache durante la inferencia. El contexto máximo es de 8192 tokens.
+El modelo es un transformer decoder-only clasico con arquitectura Llama, 32 capas, dimension oculta de 960 y atencion con grouped-query attention (15 cabezas de consulta frente a 5 de clave/valor), lo que reduce el coste de memoria del KV cache. Deriva de SmolLM2-CoT-360M mediante ajuste fino supervisado (SFT) con la libreria TRL, segun indican las etiquetas del repositorio (sft, trl, generated_from_trainer, finetune).
 
-El entrenamiento consistió en un ajuste fino supervisado (SFT) con TRL sobre el modelo base prithivMLmods/SmolLM2-CoT-360M, que a su vez es una variante de SmolLM2 orientada a chain of thought. El dataset utilizado es AI-MO/NuminaMath-1.5, centrado en problemas matemáticos con soluciones paso a paso. La model card menciona el marco "Discrepancy Calculus" (operador de discrepancia, conjuntos de salto, ghost imprinting) como contexto metodológico del autor, pero no aporta detalles verificables sobre hiperparámetros, número de tokens de entrenamiento, composición exacta del dataset ni si hubo RLHF o DPO. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+El dataset de entrenamiento declarado es AI-MO/NuminaMath-1.5, un corpus de problemas matematicos con soluciones paso a paso. No se especifican en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron fases de RLHF o DPO. La model card menciona el marco teorico "Discrepancy Calculus" del autor (operador de discrepancia, jump sets, ghost imprinting) como contexto metodologico del portfolio, pero no aporta hiperparametros concretos del entrenamiento de este modelo.
 
 ## Capacidades
 
-- Generación de texto en inglés con razonamiento paso a paso (chain of thought) orientado a matemáticas.
-- Resolución de problemas de cálculo, lógica y demostración matemática, según los tags de la model card (proof, math, calculus, logic).
-- Formato conversacional (tag conversational), apto para diálogos multi-turno.
-- Ejecución en CPU y hardware de consumo gracias a las cuantizaciones GGUF.
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso más allá del CoT.
-- No se documenta capacidad de visión, audio ni modo thinking explícito con etiquetas think.
-- Multilingüe: no; solo inglés según el campo language.
+- Generacion de texto en ingles con enfasis en razonamiento matematico paso a paso (chain of thought).
+- Resolucion de problemas de matematicas, calculo y logica, orientada a la produccion de demostraciones y pruebas.
+- Razonamiento multi-paso explicito, con trazas de pensamiento intermedias.
+- Generacion de texto conversacional (etiqueta conversational en el repo).
+- No se documenta soporte de tool calling ni function calling en la informacion disponible.
+- No se documenta soporte de agentes ni de vision o audio.
+- Capacidad multilingue limitada al ingles.
+- Compatible con endpoints (etiqueta endpoints_compatible).
 
 ## Casos de uso
 
-- Tutor de matemáticas en local: el modelo puede generar explicaciones paso a paso de problemas de cálculo y lógica en inglés, ejecutándose en un portátil sin GPU gracias a la cuantización Q4_K_M de 258 MB.
-- Asistente de estudio offline: integrado en Ollama o LM Studio, permite a estudiantes practicar demostraciones sin conexión ni coste de API, con contexto suficiente (8192 tokens) para problemas extensos.
-- Prototipado rápido de pipelines de razonamiento: al ser un modelo de 360M, sirve para validar flujos de CoT y formateo de soluciones antes de escalar a modelos mayores.
-- Generación de borradores de demostraciones en entornos educativos: útil para producir esqueletos de prueba que un humano revisa y completa, dado su tamaño reducido y su entrenamiento en NuminaMath.
-- Despliegue en dispositivos edge o contenedores ligeros: con 258 MB en Q4_K_M, cabe en imágenes Docker pequeñas y en hardware con poca RAM, ideal para demos o entornos con restricciones.
-- Investigación sobre ajuste fino matemático: como punto de partida reproducible (SFT con TRL sobre SmolLM2-CoT), permite experimentar con datasets y técnicas de destilación en un modelo pequeño.
-- Filtrado o clasificación de problemas matemáticos: puede usarse para generar soluciones candidatas que luego se validan con un verificador simbólico, aprovechando su bajo coste de inferencia.
+- Tutoria matematica automatica: el modelo puede generar explicaciones paso a paso de problemas de calculo y logica, adecuado por su entrenamiento en NuminaMath y su modo CoT.
+- Generacion de borradores de demostraciones en entornos educativos: util para producir esqueletos de prueba que un estudiante o docente revisa y completa.
+- Asistente offline en dispositivos de bajos recursos: con 258 MB en Q4_K_M cabe en moviles, Raspberry Pi o portatiles sin GPU, lo que permite razonamiento matematico sin conexion.
+- Prototipado rapido de pipelines de razonamiento: su tamano permite iterar y evaluar prompts CoT en CPU antes de escalar a modelos mayores.
+- Filtrado y clasificacion de problemas matematicos: puede usarse para generar soluciones candidatas en un corpus y descartar las incoherentes en un pipeline de curacion de datos.
+- Educacion embebida y demos interactivas: integrable en aplicaciones de escritorio via llama.cpp u Ollama para ejercicios de logica y calculo en tiempo real.
+- Investigacion sobre destilacion y estructura de datos: sirve como referencia reproducible de la metodologia Structure Over Scale del autor para estudiar el efecto del SFT en modelos pequenos.
 
 ## Benchmarks y rendimiento
 
@@ -57,42 +61,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: F16 requiere aproximadamente 0,7 GB; Q4_K_M requiere aproximadamente 0,26 GB de pesos, más overhead del runtime y del KV cache (contexto de 8192 tokens con 32 capas y 5 cabezas KV).
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM para F16; el modelo es viable en CPU. No requiere A100 ni H100.
-- Cabe en GPU de consumo: sí, en cualquier GPU moderna (RTX 3060, RTX 4090, GTX 1650, etc.) e incluso en CPU.
-- Opciones de despliegue: llama.cpp (llama-cli), Ollama (mediante Modelfile), LM Studio; también es compatible con runtimes que acepten GGUF.
-- Latencia y throughput: no disponibles en la información proporcionada; al ser un modelo de 360M en Q4_K_M, se espera inferencia interactiva en CPU, pero no se aportan cifras.
+- VRAM estimada para inferencia: aproximadamente 0.7 GB en F16 y 0.3 GB en Q4_K_M (mas el KV cache, que con 8192 tokens y GQA es reducido).
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; funciona en RTX 4090, A100 o H100 sin aprovechar su capacidad, por lo que no son necesarias.
+- Cabe en GPU de consumo: si, en cualquier GPU consumer moderna e incluso en GPUs integradas.
+- Ejecucion en CPU: viable y recomendada; el modelo esta pensado para CPU segun la model card.
+- Opciones de despliegue: llama.cpp (llama-cli), Ollama (via Modelfile), LM Studio y cualquier runtime compatible con GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| SMOLM2Prover-GGUF | 361,8M | 8192 | Apache 2.0 | GGUF | Ajuste SFT en NuminaMath-1.5, solo inglés |
-| SmolLM2-CoT-360M (base) | 361,8M | no disponible | Apache 2.0 | safetensors | Modelo base del que deriva, orientado a CoT |
-| Qwen2.5-Math-1.5B | 1,5B | 32K (aprox., según familia) | Apache 2.0 | safetensors/GGUF | Mayor tamaño y contexto; requiere más recursos |
-| DeepSeek-Math-7B | 7B | 4K (aprox.) | licencia propia | safetensors | Mucho mayor, no apto para CPU ligera |
+| SMOLM2Prover-GGUF | 361.8 M | 8192 | GGUF | Apache 2.0 | Especializado en pruebas matematicas y CoT |
+| SmolLM2-CoT-360M (base) | ~360 M | no disponible | safetensors | no disponible | Modelo base del que deriva; CoT general |
+| SmolLM2-360M (original) | ~360 M | no disponible | safetensors/GGUF | Apache 2.0 | Modelo generalista de Hugging Face TB |
+| Qwen2.5-0.5B-Instruct | ~500 M | 32768 | safetensors/GGUF | Apache 2.0 | Alternativa generalista multilingue |
 
-La comparativa se limita a datos públicos de familia; no se dispone de benchmarks comparativos del SMOLM2Prover en la información proporcionada.
+La comparativa se limita a modelos de tamano similar; no hay datos de rendimiento publicados para SMOLM2Prover-GGUF que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no se ha entrenado ni evaluado en castellano.
-- Riesgo de alucinación en demostraciones matemáticas: al ser un modelo de 360M, puede producir pasos incorrectos o conclusiones no válidas que parezcan plausibles.
-- No hay benchmarks publicados que permitan validar su calidad frente a alternativas; el rendimiento real es incierto.
-- El marco "Discrepancy Calculus" y las referencias del autor no están verificadas de forma independiente; trátese como material promocional.
-- La model card no documenta sesgos específicos, pero al derivar de SmolLM2 puede heredar sesgos del corpus original.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base y del dataset NuminaMath-1.5 para cumplimiento completo.
-- Contexto limitado a 8192 tokens; problemas muy extensos pueden truncarse.
-- No soporta tool calling ni agentes; para flujos complejos se necesita orquestación externa.
-- El repositorio tiene 0 likes y pocas descargas relativas; no hay evidencia de validación por la comunidad.
+- Entrenado solo en ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Riesgo elevado de alucinacion en matematicas: con 361 M de parametros, las demostraciones pueden contener pasos incorrectos o conclusiones invalidas pese a parecer plausibles.
+- No se han publicado benchmarks, por lo que no hay evidencia cuantitativa de su calidad frente a alternativas.
+- La model card incluye un marco teorico propio (Discrepancy Calculus) sin validacion externa documentada; conviene tratar las afirmaciones metodologicas con cautela.
+- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines automatizados complejos.
+- Licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base y del dataset NuminaMath-1.5 antes de un despliegue en produccion.
+- Ventana de contexto de 8192 tokens: insuficiente para documentos largos o razonamientos muy extensos.
+- El repositorio tiene 0 likes y un autor individual; no hay garantia de mantenimiento ni soporte.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/SMOLM2Prover-GGUF
-- Modelo original (safetensors): https://huggingface.co/reaperdoesntknow/SMOLM2Prover
+- Repositorio GGUF: https://huggingface.co/reaperdoesntknow/SMOLM2Prover-GGUF
+- Modelo original: https://huggingface.co/reaperdoesntknow/SMOLM2Prover
 - Modelo base: https://huggingface.co/prithivMLmods/SmolLM2-CoT-360M
 - Dataset: https://huggingface.co/datasets/AI-MO/NuminaMath-1.5
+- Discrepancy Calculus: https://huggingface.co/reaperdoesntknow/Discrepancy_Calculus (DOI: 10.57967/hf/8194)
+- Structure Over Scale: https://huggingface.co/reaperdoesntknow/Structure-Over-Scale (DOI: 10.57967/hf/8165)
+- Three Teachers to Dual Cognition: https://huggingface.co/reaperdoesntknow/DualMind_Methodolgy (DOI: 10.57967/hf/8184)
 - Perfil del autor: https://huggingface.co/reaperdoesntknow
-- Discrepancy Calculus (DOI: 10.57967/hf/8194): https://huggingface.co/reaperdoesntknow/Discrepancy_Calculus
-- Structure Over Scale (DOI: 10.57967/hf/8165): https://huggingface.co/reaperdoesntknow/Structure-Over-Scale
-- Three Teachers to Dual Cognition (DOI: 10.57967/hf/8184): https://huggingface.co/reaperdoesntknow/DualMind_Methodolgy

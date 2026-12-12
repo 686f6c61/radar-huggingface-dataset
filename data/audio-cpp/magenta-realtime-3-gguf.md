@@ -2,101 +2,115 @@
 
 ## Resumen
 
-Magenta RealTime 3 GGUF es una conversión al formato GGUF del modelo google/magenta-realtime-3, un sistema de generación musical en tiempo real desarrollado por Google dentro del proyecto Magenta. El modelo original es de tipo audio-to-audio y permite generar acompañamientos musicales condicionados por una pista de audio de entrada y una descripción textual, así como generar música desde cero a partir de texto. La conversión la mantiene el usuario audio-cpp y está empaquetada para la librería nativa audio.cpp, sin dependencias de Python, JAX, ONNX, TensorFlow Lite ni MLX en inferencia.
+Magenta RealTime 3 GGUF es una conversión al formato GGUF del modelo google/magenta-realtime-3, un sistema de generación musical en tiempo real desarrollado por Google dentro del proyecto Magenta. La conversión la mantiene el autor audio-cpp y está empaquetada para la librería audio.cpp, una implementación nativa en C++ que permite ejecutar inferencia sin depender de Python, JAX, ONNX, TensorFlow Lite ni MLX. El modelo resuelve dos tareas: generación de música a partir de una descripción textual y generación de acompañamiento a partir de una grabación de audio de entrada (audio-to-audio).
 
-El paquete incluye en un único fichero GGUF el transformer de acompañamiento, el códec SpectroStream (encoder y decoder), el modelo MusicCoCa, el tokenizador, la configuración y el contrato del modelo. Con 2.582.965.736 parámetros totales y un repositorio de 9,3 GB, está pensado para inferencia nativa en C++ con backend CUDA, CPU o Vulkan, y admite modo streaming con emisión de tramas de audio de 40 ms.
+El paquete GGUF integra en un único fichero el transformer de acompañamiento, el códec SpectroStream (encoder y decoder), el modelo MusicCoCa, el tokenizador, la configuración y el contrato del modelo. Con 2.582.965.736 parámetros, se sitúa en el rango de los 2.600 millones, un tamaño que cabe en GPU de consumo con cuantización Q8_0. La relevancia actual radica en que ofrece inferencia nativa en C++ con aceleración CUDA, latencias de primer frame de audio (TTFA) de 18-22 ms y un consumo de VRAM de 4-6 GiB, muy por debajo de los 16,9 GiB del stack oficial en Python/JAX.
 
-Su relevancia radica en que traslada un modelo musical de Google a un runtime C++ de bajo nivel con aceleración GPU, reduciendo el uso de VRAM (de unos 16,9 GB en la implementación oficial Python/JAX a unos 5,9 GB) y mejorando el tiempo real (RTF de 0,264 frente a 0,507 en acompañamiento). La licencia de los pesos es CC BY 4.0 con atribución a Google.
+La licencia es CC BY 4.0 para los pesos y Apache 2.0 para el código upstream, lo que permite uso comercial con atribución a Google y a los autores originales de Magenta RealTime 3. El modelo está pensado para música generativa interactiva, acompañamiento en directo y prototipado de herramientas creativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de acompañamiento + códec SpectroStream + MusicCoCa (no se detalla la topología interna en la información disponible) |
+| Arquitectura | Transformer de acompañamiento con códec SpectroStream y MusicCoCa (arquitectura exacta del transformer no detallada en la informacion disponible) |
 | Parametros totales | 2.582.965.736 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, F32 (original); conversión en sesión a f32, f16, bf16, q8_0, q4_k |
-| Idiomas soportados | no disponible (modelo de audio, no de texto) |
-| Licencia | CC BY 4.0 (pesos, con atribución a Google); código upstream Apache 2.0 |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | F16, Q8_0, F32 (original); conversion en sesion a native, f32, f16, bf16, q8_0 y q4_k |
+| Idiomas soportados | no disponible (modelo de audio/musica; los prompts de texto estan en ingles en los ejemplos) |
+| Licencia | CC BY 4.0 (pesos), Apache 2.0 (codigo upstream) |
+| Formato de pesos | GGUF (paquetes: f16, q8_0 y orig F32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo original combina un transformer de acompañamiento con un códec de audio neuronal (SpectroStream) que actúa como encoder y decoder, y con MusicCoCa, un componente de condicionamiento musical. La conversión GGUF empaqueta todos estos componentes junto con el tokenizador y la configuración en un solo fichero, de modo que la inferencia nativa no requiere frameworks de Python. El audio de entrada se procesa en mono o estéreo y la salida es estéreo a 48 kHz; las entradas que no están a 48 kHz se remuestrean en tiempo de ejecución mediante SOXR.
+El modelo original de Google combina un transformer autorregresivo de acompañamiento con el códec neural SpectroStream para la representación y síntesis de audio, y con MusicCoCa para el condicionamiento musical. La conversión GGUF empaqueta los tres componentes junto con el tokenizador y la configuración en un solo fichero, de modo que la inferencia nativa en audio.cpp no requiere Python ni frameworks de aprendizaje profundo. El transformer almacena sus pesos en F16 (normas y sesgos en F32) en el paquete f16, o en Q8_0 donde el formato lo soporta en el paquete q8_0, mientras que el códec se mantiene siempre en F32.
 
-No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card de la conversión se centra en aspectos de empaquetado, cuantización y validación numérica frente a la implementación oficial, no en el proceso de entrenamiento. Como innovaciones destacables del paquete, el modo streaming consume audio de forma incremental y emite tramas de 40 ms, la primera trama del encoder se descarta por ser de cebado y la última trama incompleta del códec no se rellena. La validación reporta una similitud coseno de la forma de onda del decoder superior a 0,9999998 frente a Python al reproducir los mismos códigos de salida.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada. La innovación técnica destacable está en el lado de la implementación: el modo streaming consume audio de entrada de forma incremental y emite frames de audio de 40 ms, con soporte para chunks de audio en vivo sin retener la grabación. La entrada admite mono o estéreo y la salida es estéreo a 48 kHz; las entradas que no están a 48 kHz se remuestrean en tiempo de ejecución mediante SOXR. El primer frame del encoder es de cebado y se descarta, y un frame final incompleto del códec no se rellena.
 
 ## Capacidades
 
-- Generación de música a partir de texto (text-only music generation), con duración configurable mediante el parámetro duration_sec.
-- Acompañamiento musical audio-to-audio: recibe una grabación y genera una pista de acompañamiento condicionada por texto (por ejemplo, target_role=bass).
-- Condicionamiento por rol instrumental mediante opciones de petición (target_role).
-- Generación con entrada enmascarada (masked-input generation) cuando se omite el audio de entrada.
-- Modo streaming con consumo incremental de audio y emisión de tramas de 40 ms.
-- Procesamiento de audio mono y estéreo, con salida estéreo a 48 kHz y remuestreo interno para entradas a otras frecuencias.
-- Inferencia nativa en C++ sin Python, ONNX, TensorFlow Lite, JAX ni MLX.
-- Backends CUDA, CPU y Vulkan (las comprobaciones de CPU y Vulkan se indican como superadas para completitud de audio de entrada).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni procesamiento de texto conversacional; el modelo es específicamente musical.
+- Generación de música a partir de texto: produce audio musical condicionado por una descripción textual (por ejemplo, "warm acoustic guitar").
+- Generación de acompañamiento audio-to-audio: toma una grabación de entrada y genera una pista de acompañamiento (por ejemplo, bajo) alineada con ella.
+- Generación con entrada enmascarada: permite generar sin audio de entrada especificando una duración mediante el parámetro duration_sec.
+- Streaming en tiempo real: modo streaming que consume audio de forma incremental y emite frames de 40 ms.
+- Condicionamiento por rol instrumental: el parámetro target_role permite seleccionar el rol del acompañamiento (por ejemplo, bass).
+- Control de semilla: la generación es determinista respecto a la semilla, el guidance y el muestreo configurados.
+- Inferencia nativa sin dependencias de Python, JAX, ONNX, TensorFlow Lite ni MLX.
+- Soporte de backend CUDA, CPU y Vulkan (las comprobaciones de finalización con entrada de audio pasan en CPU y Vulkan).
+- No se documentan capacidades de tool calling, agentes, visión ni audio-entendimiento en la información disponible.
 
 ## Casos de uso
 
-- Producción musical asistida: un compositor aporta una pista de guitarra o voz y el modelo genera un acompañamiento de bajo o armonía condicionado por una descripción textual como "warm acoustic guitar", integrándose en un DAW mediante la API de sesión C++.
-- Herramientas de creación musical en tiempo real: con el modo streaming y tramas de 40 ms, el modelo puede alimentar aplicaciones de interpretación en vivo donde el acompañamiento se genera mientras el músico toca, sin retener la grabación completa.
-- Aplicaciones de karaoke o jam sessions: el sistema recibe la interpretación del usuario y añade una base instrumental generada, con latencia de primera respuesta de audio (TTFA) de 19,2 ms en CUDA según la validación.
-- Prototipado rápido de ideas musicales: generación text-only de fragmentos de 4 a 10 segundos para explorar arreglos antes de una producción completa.
-- Despliegue en entornos con VRAM limitada: al reducir el pico de memoria a unos 5,9 GB frente a 16,9 GB de la implementación oficial, permite ejecutar generación musical en GPUs de consumo de gama alta.
-- Integración en pipelines nativos sin Python: estudios o herramientas C++ que necesiten generación musical embebida pueden enlazar audio.cpp y cargar el GGUF directamente, evitando dependencias de JAX o TensorFlow.
-- Investigación en generación musical: la conversión facilita experimentar con cuantizaciones (q8_0, q4_k) y comparar fidelidad frente al modelo original con métricas de similitud coseno.
+- Acompañamiento musical en directo: el modo streaming consume chunks de audio del instrumento del músico y emite frames de 40 ms de acompañamiento, lo que permite tocar en tiempo real con una latencia de primer frame de unos 20 ms en CUDA.
+- Producción musical asistida: dado un archivo WAV de una grabación, el modelo genera una pista de acompañamiento (por ejemplo, bajo) con target_role, útil para maquetas y preproducción.
+- Generación de música por prompt: con duration_sec y sin audio de entrada, se generan piezas cortas a partir de descripciones textuales, adecuado para bandas sonoras de prototipos, vídeos o juegos.
+- Herramientas creativas de escritorio: al ser una librería C++ sin dependencias de Python, se puede integrar en aplicaciones nativas (DAW, editores de vídeo) mediante la API de sesión de audio.cpp.
+- Investigación en modelos generativos de audio: la conversión permite comparar implementaciones nativas frente al stack oficial en JAX con prompts, semillas y guidance idénticos, con métricas de RTF y VRAM reproducibles.
+- Despliegue en hardware de consumo: con Q8_0 el modelo ocupa unos 4 GiB de VRAM en inferencia, lo que permite ejecutarlo en GPUs de gama alta de consumo como la RTX 5090 usada en la validación.
+- Servicios de generación musical bajo demanda: el bajo coste de VRAM y el RTF inferior a 1 (0,192 en Q8 para texto) permiten atender peticiones de audio de 20 segundos en menos de 4 segundos de cómputo en caliente.
 
 ## Benchmarks y rendimiento
 
-Datos de validación publicados en la model card (medidos el 2026-12-09 en una RTX 5090 con ocho hilos y build Debug; los tiempos en caliente excluyen carga y compilación JIT):
+Validación del 2026-12-09 en RTX 5090, CUDA 12.9, build Debug con cuDNN y ocho hilos. Los tiempos en caliente excluyen carga y JIT. Python usa JAX upstream con cómputo BF16; la implementación nativa usa pesos F16 o Q8 del transformer. Ambos usan el códec F32.
 
-| Generación musical text-only (4 segundos) | RTF en caliente | Aceleración |
-|---|---:|---:|
-| Python / JAX CUDA oficial | 0,391 | — |
-| audio.cpp CUDA F16 | 0,257 | 1,52x |
+Generación de música solo texto, salida de 20 segundos:
 
-| Acompañamiento guiado por audio (entrada de 8 segundos) | RTF en caliente | TTFA de cómputo | VRAM pico del proceso |
-|---|---:|---:|---:|
-| Python / JAX CUDA oficial | 0,507 | 63,3 ms | 16.946 MiB |
-| audio.cpp CUDA F16 | 0,264 | 19,2 ms | 5.926 MiB |
+| Implementacion | Tiempo en caliente | RTF | TTFA de computo | VRAM pico |
+|---|---:|---:|---:|---:|
+| Python oficial / JAX CUDA | 8,08 s | 0,404 | 66,1 ms | 16.944 MiB |
+| audio.cpp CUDA F16 | 4,95 s | 0,248 | 21,0 ms | 6.034 MiB |
+| audio.cpp CUDA Q8 | 3,83 s | 0,192 | 18,2 ms | 4.006 MiB |
 
-El acompañamiento resulta 1,92x más rápido. El TTFA excluye la captura de audio en vivo y el búfer de reproducción. Las comprobaciones de CUDA se superaron para peticiones repetidas, reset, streaming y entrada en vivo; la salida offline y en vivo coincide exactamente dentro de la misma configuración nativa y la memoria se mantiene estable entre peticiones. Al reproducir los mismos códigos de salida, la similitud coseno de la forma de onda del decoder supera 0,9999998 frente a Python; los tokens del encoder y las generaciones en modo libre no son idénticos, con una similitud coseno del latente del encoder de 0,9992. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Acompañamiento guiado por audio, entrada de 20 segundos y salida de 19,96 segundos:
+
+| Implementacion | Tiempo en caliente | RTF | TTFA de computo | VRAM pico |
+|---|---:|---:|---:|---:|
+| Python oficial / JAX CUDA | 10,48 s | 0,525 | 76,4 ms | 16.946 MiB |
+| audio.cpp CUDA F16 | 5,34 s | 0,268 | 22,5 ms | 6.044 MiB |
+| audio.cpp CUDA Q8 | 4,20 s | 0,210 | 20,3 ms | 4.016 MiB |
+
+F16 es 1,63 veces más rápido en generación de texto y 1,96 veces en acompañamiento; Q8 alcanza 2,11 y 2,50 veces respectivamente. El TTFA mide el primer frame de audio emitido, excluyendo captura de micrófono y buffering de reproducción. La similitud coseno de la forma de onda del decoder forzado supera 0,9999998 frente a Python; el latente del encoder da 0,9992; las generaciones libres no son idénticas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 5,9 GB de pico en CUDA con pesos F16 según la validación; el repositorio completo ocupa 9,3 GB, por lo que la variante Q8_0 o Q4_K reduce el almacenamiento y puede reducir la memoria en función de la conversión en sesión.
-- GPU recomendadas: RTX 5090 (medida en la validación); por el rango de VRAM, cabría esperar GPUs de consumo de gama alta con 8 GB o más, aunque no se documentan pruebas en otros modelos concretos.
-- Cabe en GPU de consumo: sí, según el pico de 5,9 GB reportado, siempre que se disponga de al menos esa cantidad de VRAM libre.
-- Opciones de despliegue: runtime nativo audio.cpp (CLI audiocpp_cli y API de sesión C++), con backends CUDA, CPU y Vulkan. No se mencionan vLLM, llama.cpp, Ollama ni TGI, ya que el modelo es de audio y no de texto.
-- Latencia y throughput: RTF de 0,257 en text-only y 0,264 en acompañamiento (CUDA F16, RTX 5090), con TTFA de cómputo de 19,2 ms y tramas de streaming de 40 ms. Los tiempos son de un build Debug, por lo que un build de release podría mejorar las cifras.
+- VRAM estimada: unos 6,0 GiB en F16 y unos 4,0 GiB en Q8_0 para el transformer con códec F32, según la validación en RTX 5090.
+- GPU recomendadas: RTX 5090 (validada); por consumo de VRAM, GPUs con 8 GiB o más deberían ser suficientes en Q8_0, aunque no se documentan pruebas en otras GPU.
+- Cabe en GPU de consumo: sí, con Q8_0 en tarjetas de 8 GiB o más; F16 requiere algo más de margen.
+- Opciones de despliegue: CLI audiocpp_cli con backend CUDA, CPU o Vulkan; API de sesión en C++; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: RTF de 0,192 (Q8, texto) y 0,210 (Q8, acompañamiento); TTFA de 18,2-22,5 ms en CUDA; frames de 40 ms en modo streaming.
+- Almacenamiento: el repositorio ocupa 9,3 GB e incluye los paquetes f16, q8_0 y orig F32.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | RTF acompañamiento | VRAM pico | Licencia | Runtime |
-|---|---|---:|---:|---:|---|---|
-| Magenta RealTime 3 GGUF (audio.cpp) | 2.582.965.736 | no disponible | 0,264 | 5.926 MiB | CC BY 4.0 | audio.cpp nativo (CUDA/CPU/Vulkan) |
-| Magenta RealTime 3 oficial (Python/JAX) | no disponible en la información | no disponible | 0,507 | 16.946 MiB | CC BY 4.0 (pesos) | Python/JAX |
-| Otros modelos de generación musical | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Formato | Licencia | Despliegue | Rendimiento |
+|---|---|---|---|---|---|---|
+| Magenta RealTime 3 GGUF (audio.cpp) | 2.582.965.736 | no disponible | GGUF | CC BY 4.0 | audio.cpp nativo (C++, CUDA/CPU/Vulkan) | RTF 0,192-0,210 en Q8; VRAM 4 GiB |
+| google/magenta-realtime-3 (oficial) | 2.582.965.736 | no disponible | JAX | CC BY 4.0 | Python/JAX | RTF 0,404-0,525; VRAM 16,9 GiB |
+| Otras alternativas de generacion musical | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación directa con otros sistemas de generación musical (por ejemplo, modelos de la familia MusicGen u otros) no está disponible en la información proporcionada. La única referencia cuantitativa es frente a la implementación oficial del propio modelo base.
+La comparación directa solo es posible con el modelo oficial del que deriva, ya que no se dispone de datos de otros modelos de generación musical en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La pull request de audio.cpp que da soporte a este modelo no se ha fusionado en la rama principal, según advierte la propia model card; el soporte puede ser inestable o cambiar.
-- Los tokens del encoder y las generaciones en modo libre no son idénticos a la implementación oficial (similitud coseno del latente de 0,9992), por lo que pueden aparecer diferencias audibles menores en comparación con Python/JAX.
-- No se documentan sesgos conocidos, tasas de alucinación ni limitaciones idiomáticas; al ser un modelo musical, el riesgo de alucinación se traduce en contenido musical no fiable o incoherente, no evaluado en la información disponible.
-- La longitud de contexto no está especificada, lo que limita la planificación de entradas largas.
-- El uso comercial está permitido bajo CC BY 4.0 siempre que se atribuya a Google y a los autores originales de Magenta RealTime 3; el código upstream es Apache 2.0 y los paquetes convertidos conservan los términos del modelo original.
-- La validación se realizó con un build Debug y en una única GPU (RTX 5090); el rendimiento en otras GPU, en CPU o en Vulkan no está cuantificado más allá de indicarse que las comprobaciones de completitud pasan.
-- La conversión de pesos en sesión (por ejemplo, a q4_k) añade tiempo de preparación; se recomienda usar paquetes pre-cuantizados para evitarlo.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica una adopción aún nula y ausencia de validación por parte de la comunidad.
+- No se documentan sesgos conocidos del modelo en la información disponible; al ser un modelo musical, los sesgos se manifestarían en estilos y convenciones musicales del dataset de entrenamiento.
+- Las generaciones libres no son idénticas entre la implementación nativa y Python (el decoder forzado sí coincide con coseno superior a 0,9999998), por lo que la reproducibilidad exacta entre stacks no está garantizada.
+- La longitud de contexto no está documentada; el modelo está orientado a ventanas cortas (ejemplos de 20 segundos y frames de 40 ms en streaming).
+- Los prompts de texto de los ejemplos están en inglés; no se especifican los idiomas soportados para el condicionamiento textual.
+- Uso comercial permitido bajo CC BY 4.0 con atribución a Google y a los autores originales de Magenta RealTime 3; el código upstream es Apache 2.0.
+- El paquete q8_0 conserva algunos tensores en coma flotante, por lo que la reducción de tamaño no es total.
+- Cambiar weight_type en la sesión puede añadir tiempo de preparación; se recomienda usar paquetes precuantizados.
+- La validación se realizó en un build Debug con cuDNN; no se documentan métricas de producción en builds Release ni en otras GPU.
+- duration_sec debe omitirse cuando se acompaña una grabación de entrada; usarlo de forma incorrecta provoca un error de configuración.
 
 ## Enlaces
 
 - Repositorio GGUF en Hugging Face: https://huggingface.co/audio-cpp/Magenta-RealTime-3-GGUF
 - Modelo oficial: https://huggingface.co/google/magenta-realtime-3
 - Model card oficial: https://github.com/magenta/magenta-realtime/blob/main/MODEL-MRT3.md
-- Runtime audio.cpp: https://github.com/0xShug0/audio.cpp
+- audio.cpp: https://github.com/0xShug0/audio.cpp
+- Demo acoustic groove F16: https://huggingface.co/audio-cpp/Magenta-RealTime-3-GGUF/resolve/main/demos/acoustic-groove-f16.wav
+- Demo jazz funk F16: https://huggingface.co/audio-cpp/Magenta-RealTime-3-GGUF/resolve/main/demos/jazz-funk-f16.wav
+- Demo cinematic ambient Q8: https://huggingface.co/audio-cpp/Magenta-RealTime-3-GGUF/resolve/main/demos/cinematic-ambient-q8_0.wav
+- Demo electronic house Q8: https://huggingface.co/audio-cpp/Magenta-RealTime-3-GGUF/resolve/main/demos/electronic-house-q8_0.wav
+- Demo acoustic groove Q8: https://huggingface.co/audio-cpp/Magenta-RealTime-3-GGUF/resolve/main/demos/acoustic-groove-q8_0.wav
+- Demo acoustic groove Python oficial: https://huggingface.co/audio-cpp/Magenta-RealTime-3-GGUF/resolve/main/demos/acoustic-groove-python.wav

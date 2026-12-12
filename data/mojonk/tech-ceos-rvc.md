@@ -2,87 +2,84 @@
 
 ## Resumen
 
-Tech CEOs RVC es una colección de modelos de conversión de voz basados en RVC v2 (Retrieval-based Voice Conversion), publicada por el usuario mojonk en Hugging Face. No se trata de un modelo de lenguaje ni de un sistema multimodal generativo, sino de dos checkpoints de conversión de voz entrenados para imitar las voces de Jensen Huang (CEO de NVIDIA) y Morris Chang (fundador de TSMC). Cada archivo comprimido contiene un modelo en formato `.pth` junto con su índice de características `.index`, que es el formato estándar del ecosistema RVC.
+Tech CEOs RVC es una colección de modelos de conversión de voz basados en Retrieval-based Voice Conversion (RVC) v2, publicada por el usuario mojonk en Hugging Face. No se trata de un modelo de lenguaje, sino de un conjunto de cinco voces entrenadas para transformar una señal de audio de entrada en la voz de distintos directivos tecnológicos: Jensen Huang, Morris Chang, Alex Karp, Peter Thiel y Dario Amodei. Cada voz se distribuye como un archivo comprimido que contiene el modelo (`.pth`) y su índice de características (`.index`).
 
-La relevancia de esta publicación es limitada y muy específica: sirve como ejemplo práctico de entrenamiento de modelos RVC v2 con 40k de frecuencia de muestreo y guía de tono (pitch guidance), una configuración que prioriza calidad de timbre sobre velocidad de inferencia. Con 250 épocas y aproximadamente 38-41 minutos de audio por voz, los modelos están en el rango habitual de los fine-tunes de RVC para voces concretas.
+La relevancia de esta ficha es limitada desde el punto de vista de la IA generativa de texto: el repositorio no documenta arquitectura de red más allá de la etiqueta RVC v2, ni parámetros, ni contexto, ni idiomas, ni benchmarks. El tamaño del repositorio (1,0 GB) corresponde al conjunto de los cinco modelos y sus índices, no a un modelo único de gran escala.
 
-No hay información sobre arquitectura interna más allá de la etiqueta RVC v2, ni sobre composición del dataset, ni sobre evaluación objetiva. El repositorio ocupa 0,5 GB y no registra descargas ni likes en el momento de la consulta. La licencia figura como "other", sin texto adicional que aclare los términos de uso.
+La información disponible procede exclusivamente de la model card del autor y de los metadatos de Hugging Face. Cualquier dato no recogido allí se marca como no disponible. La licencia figura como "other", sin texto de licencia adjunto en la información proporcionada, lo que impide determinar condiciones de uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RVC v2 (Retrieval-based Voice Conversion), con guía de tono |
+| Arquitectura | RVC v2 (Retrieval-based Voice Conversion), 40k con guiado de tono (pitch guidance); detalle interno de capas no disponible |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de conversión de voz, no de texto) |
+| Longitud de contexto | no aplica (modelo de audio, no de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (los datos de entrenamiento son habla en inglés, según los nombres de los ponentes, pero no se declara) |
-| Licencia | other |
-| Formato de pesos | `.pth` (checkpoint PyTorch) + `.index` (índice de características) dentro de archivos zip |
+| Idiomas soportados | no disponible (el audio de entrenamiento es habla en inglés, según los nombres de las voces, pero no se declara formalmente) |
+| Licencia | other (sin texto de licencia en la información disponible) |
+| Formato de pesos | `.pth` (modelo) y `.index` (índice de características), empaquetados en zip por voz |
 
 ## Arquitectura y entrenamiento
 
-RVC v2 es una arquitectura de conversión de voz a voz que combina un codificador de contenido (típicamente basado en HuBERT o similar), un extractor de tono (pitch) y un decoder generativo que sintetiza la señal objetivo. La variante "40k" indica que el modelo opera a 40 kHz de frecuencia de muestreo, lo que permite preservar armónicos de alta frecuencia y mejorar la naturalidad del timbre frente a configuraciones de 32k o 48k. La "pitch guidance" hace referencia al uso de información de F0 durante el entrenamiento e inferencia, lo que mejora la entonación en voces con rango dinámico amplio.
+Los modelos siguen la arquitectura RVC v2, una técnica de conversión de voz que combina extracción de características (típicamente HuBERT o similar, aunque no se especifica en la model card) con un decoder generativo y un índice de recuperación de características para preservar el timbre objetivo. La configuración declarada es "40k", lo que en la terminología RVC indica una frecuencia de muestreo de 40 kHz, y emplea guiado de tono (pitch guidance) para seguir la entonación de la fuente.
 
-Los datos de entrenamiento declarados son aproximadamente 38 minutos de habla para Jensen Huang y 41 minutos para Morris Chang, con 250 épocas en ambos casos. No se especifica la procedencia del audio, la composición del dataset, ni si hubo limpieza, segmentación o aumento de datos. Tampoco se documenta el uso de técnicas adicionales como DPO, RLHF o decodificación especulativa, que no aplican a este tipo de modelo. El índice `.index` asociado es el componente de recuperación (retrieval) que RVC utiliza para mejorar la similitud de timbre durante la inferencia.
+Los datos de entrenamiento son conjuntos de habla de cada persona, con volúmenes que van de unos 30 a unos 104 minutos, y un número de épocas entre 89 y 250 según la voz. La tabla de la model card resume: Jensen Huang con 250 épocas y unos 38 minutos; Morris Chang con 250 épocas y unos 41 minutos; Alex Karp con 160 épocas y unos 30 minutos; Peter Thiel con 112 épocas y unos 102 minutos; Dario Amodei con 89 épocas y unos 104 minutos. No se documentan detalles sobre preprocesado, función de pérdida, hardware de entrenamiento ni validación.
 
 ## Capacidades
 
-- Conversión de voz a voz: transforma una grabación de entrada en la voz objetivo manteniendo el contenido lingüístico y la prosodia aproximada.
-- Guía de tono (pitch guidance): permite controlar la entonación de salida y preservar el rango melódico del hablante original.
-- Frecuencia de muestreo de 40 kHz: salida de mayor fidelidad espectral que las variantes de 32k.
-- Retrieval de características: el archivo `.index` mejora la similitud de timbre en pasajes con fonemas poco representados en el entrenamiento.
-- No soporta tool calling, function calling, agentes, razonamiento multi-step ni generación de texto.
-- No dispone de modo thinking, visión, audio de entrada como lenguaje ni capacidades multimodales más allá de la propia voz.
-- Capacidades multilingües: no declaradas; el modelo aprende el timbre, no el idioma, por lo que en teoría puede aplicarse a habla en otros idiomas, pero no hay validación documentada.
+- Conversión de voz (voice conversion): transforma una grabación de habla de entrada en la voz del objetivo correspondiente.
+- Guiado de tono: mantiene la melodía y entonación de la fuente, lo que permite preservar el estilo prosódico del habla original.
+- Índice de características: cada voz incluye un `.index` que mejora la similitud tímbrica mediante recuperación de características.
+- Cinco voces independientes: Jensen Huang, Morris Chang, Alex Karp, Peter Thiel y Dario Amodei.
+- No soporta generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni capacidades multilingües; es exclusivamente un modelo de audio.
+- No dispone de modo de razonamiento (etiquetas think) ni de funcionalidades de texto.
 
 ## Casos de uso
 
-- Doblaje y localización de contenido: usar el modelo para convertir la voz de un actor o presentador en la voz objetivo sobre una pista de audio ya grabada, manteniendo la sincronización labial y la prosodia original. Adecuado por la preservación de pitch y el muestreo a 40 kHz.
-- Producción de pódcast y audiolibros: generar una versión alternativa de una narración con el timbre de una voz concreta, útil para pruebas de concepto o demos internas. La ventana de entrenamiento de 38-41 minutos es suficiente para capturar el timbre en dominios acotados.
-- Creación de contenido divulgativo y educativo: ilustrar charlas o vídeos explicativos con una voz sintética reconocible, siempre que se cuente con autorización y se respeten los derechos de imagen y voz.
-- Investigación en conversión de voz: servir como baseline reproducible para comparar técnicas de RVC v2 con pitch guidance frente a otros enfoques (So-VITS-SVC, DiffSVC) en experimentos académicos.
-- Pruebas de accesibilidad y personalización de asistentes: evaluar la viabilidad de voces sintéticas personalizadas en interfaces de voz, midiendo naturalidad y latencia antes de invertir en un modelo propio.
-- Prototipado de videojuegos y animación: generar voces provisionales para personajes en fases de preproducción, sustituyéndolas por grabaciones definitivas en la fase final.
+- Doblaje y localización de contenido: sustituir la voz de un narrador por una de las voces entrenadas manteniendo la prosodia original gracias al guiado de tono.
+- Producción de pódcast y vídeo: generar una pista de voz consistente para un personaje o presentador sintético a partir de una grabación fuente.
+- Prototipado de asistentes de voz con personalidad: emplear una de las voces como timbre de un asistente en demos y entornos de prueba.
+- Investigación en conversión de voz: comparar el efecto del número de épocas y del volumen de datos (de 30 a 104 minutos) sobre la calidad de la conversión entre las cinco voces.
+- Creación de contenido satírico o educativo: ilustrar entrevistas ficticias o explicaciones con una voz reconocible, siempre que se cumplan las obligaciones legales de consentimiento.
+- Pruebas de robustez y detección de deepfakes: usar los modelos como muestras positivas para entrenar o evaluar sistemas de detección de audio sintético.
+- Accesibilidad y personalización de TTS: adaptar la salida de un sistema de síntesis a un timbre concreto para usuarios que lo prefieran, con las cautelas éticas correspondientes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia general del ecosistema RVC v2, los modelos de este tipo suelen requerir entre 2 y 6 GB de VRAM en función del tamaño del checkpoint y del backend, pero este dato no está confirmado para esta publicación.
-- GPU recomendadas: no disponible. RVC v2 se ha ejecutado históricamente en GPUs consumer como RTX 3060, RTX 4070 o superiores; no hay validación documentada para estos checkpoints concretos.
-- ¿Cabe en GPU consumer? No confirmado; por el tamaño del repositorio (0,5 GB) es plausible, pero no hay datos de prueba.
-- Opciones de despliegue: el ecosistema RVC se apoya en herramientas como RVC-WebUI, Applio o Mangio-RVC; no se documenta compatibilidad específica con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; los modelos RVC de esta escala suelen ejecutarse en GPUs de consumo, pero no se confirma para este repositorio.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; el tamaño del repositorio (1,0 GB para cinco voces) sugiere modelos ligeros, pero no se aportan requisitos.
+- Opciones de despliegue: no se documentan en la model card; RVC se usa habitualmente con herramientas específicas de inferencia de voz, pero no se especifica ninguna en este repositorio.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Muestreo | Datos de entrenamiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Tech CEOs RVC (este) | RVC v2 con pitch guidance | 40 kHz | ~38-41 min por voz, 250 épocas | other | Hugging Face, 0 descargas |
-| RVC v2 base (comunidad) | RVC v2 | 32k/40k/48k según variante | variable | MIT en la mayoría de implementaciones | Amplia en GitHub y Hugging Face |
-| So-VITS-SVC | SVC con difusión | 44,1 kHz típicamente | variable | AGPL-3.0 en la mayoría de forks | GitHub |
-| DiffSVC | SVC basado en difusión | 22,05 kHz típicamente | variable | MIT/Apache según fork | GitHub |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Se puede señalar, a nivel conceptual, que existen otros proyectos de conversión de voz como RVC estándar o variantes de voice cloning, pero no se aportan datos de parámetros, contexto ni rendimiento que permitan una comparación rigurosa.
 
-La comparativa se limita a características generales porque no hay benchmarks publicados para este modelo concreto. Frente a las alternativas, la principal diferencia es la especialización en dos voces concretas y el uso de 40 kHz con pitch guidance, mientras que So-VITS-SVC y DiffSVC priorizan calidad generativa a costa de mayor coste computacional.
+| Modelo | Tipo | Voces | Licencia | Datos de rendimiento |
+|---|---|---|---|---|
+| Tech CEOs RVC (este) | RVC v2, 40k | 5 | other | no disponible |
+| Alternativas RVC genéricas | RVC | variable | variable | no disponible |
+| Modelos de voice cloning comerciales | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: al entrenarse con audio de dos personas concretas, el modelo reproduce sus características de habla y puede amplificar rasgos idiosincrásicos (acento, cadencia) que no generalizan a otros contextos.
-- Riesgo de alucinación: en conversión de voz, el equivalente es la generación de artefactos o fonemas inexistentes en pasajes con ruido, solapamiento de hablantes o domain shift respecto al entrenamiento.
-- Limitaciones de contexto o idioma: no se declara el idioma de entrenamiento ni la cobertura lingüística; el rendimiento fuera del dominio (otros idiomas, ruido de fondo, micrófonos distintos) no está validado.
-- Restricciones de licencia: la licencia "other" no especifica términos de uso comercial, redistribución ni modificación. Es imprescindible contactar con el autor antes de cualquier uso en producción.
-- Riesgo legal y ético: la síntesis de voces de personas reales sin consentimiento puede infringir derechos de imagen, voz y normativa de deepfakes (por ejemplo, el AI Act europeo en materia de transparencia). No se documenta autorización de los ponentes.
-- Caveat para producción: el repositorio tiene 0 descargas y 0 likes, sin issues ni validación de la comunidad; no hay garantías de calidad, soporte ni mantenimiento.
-- El tamaño del repositorio (0,5 GB) y la ausencia de pipeline declarado dificultan la integración automática en plataformas de inferencia gestionadas.
+- Licencia "other" sin texto: no se puede determinar si el uso comercial está permitido; es imprescindible contactar con el autor antes de cualquier despliegue en producción.
+- Riesgo legal y ético elevado: las voces corresponden a personas reales identificables; su uso sin consentimiento explícito puede infringir derechos de imagen, protección de datos y normativa sobre suplantación de identidad.
+- Calidad dependiente de los datos: el entrenamiento con entre 30 y 104 minutos por voz y entre 89 y 250 épocas puede producir artefactos, inestabilidad en registros extremos o pérdida de naturalidad.
+- Sesgo de dominio: los modelos se entrenaron con habla de un único hablante por voz, por lo que pueden generalizar mal a acentos, idiomas o condiciones acústicas distintas de las del corpus original.
+- Riesgo de alucinación auditiva: la conversión puede generar fonemas o prosodia inexistentes en la fuente, especialmente en pasajes ruidosos.
+- Sin documentación de benchmarks ni de evaluación objetiva: no hay métricas de similitud, naturalidad ni inteligibilidad que permitan valorar la calidad de forma cuantitativa.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso comunitario ni de validación externa.
+- No es un modelo de lenguaje: no debe evaluarse con criterios de MMLU, HumanEval o GSM8K.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mojonk/tech-ceos-rvc
-- Repositorio RVC original (RVC-Project): https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI
-- Applio (interfaz alternativa para RVC): https://github.com/IAHispano/Applio
-- So-VITS-SVC: https://github.com/svc-develop-team/so-vits-svc
-- DiffSVC: https://github.com/proxima-voxel/DiffSVC
+- Modelo en Hugging Face: https://huggingface.co/mojonk/tech-ceos-rvc
+- No se han encontrado en la información proporcionada otros enlaces a papers, blogs, repositorios o demos.

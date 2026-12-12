@@ -2,75 +2,112 @@
 
 ## Resumen
 
-El modelo nosuke113/parc2026-policy es un modelo de Vision-Language-Action (VLA) desarrollado por el usuario nosuke113 como parte de la participacion en el PARC2026 (Physical AI Robot Challenge 2026), una competicion organizada por la AI Robot Association (AIRoA) y el laboratorio Matsuo-Iwasawa de la Universidad de Tokio. Este desafio evalua la capacidad de los modelos VLA para controlar robots en tareas fisicas, y el modelo presentado es una adaptacion del modelo base pi0.5 mediante tecnicas de continuacion de entrenamiento con LoRA.
+parc2026-policy es un adaptador LoRA de bajo rango (rank 16, alpha 32) sobre el modelo de visión-lenguaje-acción pi0.5, desarrollado por Physical Intelligence. El modelo base combina un backbone PaliGemma-2B con un "Action Expert" de aproximadamente 300 millones de parámetros, y está diseñado para el control robótico de extremo a extremo a partir de instrucciones en lenguaje natural e imágenes de cámara. El autor del repositorio, nosuke113, lo ha afinado sobre una versión deduplicada del conjunto de datos LIBERO-plus, orientado a tareas de manipulación con perturbaciones visuales y de posición.
 
-El repositorio contiene un unico archivo de pesos en formato safetensors con un tamano de 925.6 GB, lo que sugiere que se trata de los pesos completos del modelo o una coleccion de checkpoints. La arquitectura subyacente es pi0.5, un modelo VLA que combina vision, lenguaje y accion para generar comandos de control robotico. El modelo ha sido afinado secuencialmente con datos del benchmark LIBERO, primero con un dataset llamado libero_plus y luego con libero, utilizando una configuracion de LoRA con r=16 y alpha=32, y un batch size de 8.
+La relevancia de esta ficha radica en que se trata de un artefacto de investigación con evaluación cerrada y trazable: 900 rollouts sobre 180 tareas totalmente retenidas, con partición a nivel de trayectoria para evitar fuga de datos. El adaptador modifica únicamente el Action Expert y las capas de proyección, manteniendo congelado el backbone PaliGemma-2B, lo que reduce el coste de entrenamiento y permite reutilizar el checkpoint base de LeRobot.
 
-La relevancia de este modelo radica en que representa una aplicacion practica de tecnicas de fine-tuning eficiente (LoRA) sobre un modelo VLA de ultima generacion para un desafio de robotica real. Aunque el repositorio no incluye una tarjeta de modelo detallada, el codigo de submission esta disponible publicamente en GitHub, lo que permite reproducir el proceso de entrenamiento y evaluacion.
+El repositorio ocupa 1094 GB, un tamaño desproporcionado para un adaptador LoRA que sugiere la inclusión de checkpoints intermedios, curvas de pérdida, vídeos de evaluación y posiblemente los pesos completos del modelo base. No se dispone de información sobre idiomas soportados ni sobre el número de parámetros efectivos del adaptador.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | pi0.5 (Vision-Language-Action, basada en transformer) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Vision-Language-Action (VLA) con backbone PaliGemma-2B y Action Expert de ~300M; flow-matching para generación de acciones |
+| Parámetros totales | ~2.3B (PaliGemma-2B + Action Expert 300M); el adaptador LoRA añade un subconjunto no especificado |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible (entrenamiento e inferencia en bfloat16 mixto) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Licencia | gemma (Gemma Terms of Use) |
+| Formato de pesos | safetensors (librería lerobot) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en pi0.5, un modelo VLA que integra un codificador de vision, un modelo de lenguaje y una cabeza de accion para generar comandos de control directamente desde observaciones visuales y instrucciones en lenguaje natural. La arquitectura subyacente es un transformer, aunque los detalles exactos de capas, dimensiones y mecanismos de atencion no estan disponibles en la informacion proporcionada.
+El modelo sigue la arquitectura pi0.5: un backbone de visión-lenguaje PaliGemma-2B que procesa imágenes de cámara e instrucciones textuales, acoplado a un Action Expert de aproximadamente 300 millones de parámetros que genera trayectorias de acción mediante flow-matching. El adaptador LoRA (rank 16, alpha 32) se aplica exclusivamente al Action Expert y a las capas de proyección, dejando intacto el backbone. La inferencia emplea control de horizonte recursivo (RTC) con un tamaño de chunk de acción de 5.
 
-El entrenamiento se realizo mediante continuo de aprendizaje con LoRA (Low-Rank Adaptation). El proceso de fine-tuning se llevo a cabo de forma secuencial: primero se entreno sobre el dataset libero_plus con un total de 60,000 pasos, y posteriormente sobre el dataset libero. La configuracion de LoRA utilizada fue r=16 y alpha=32, con un batch size de 8. Este enfoque permite adaptar el modelo base a las tareas especificas del desafio PARC2026 sin necesidad de modificar todos los parametros del modelo original, lo que reduce el coste computacional y el riesgo de catastrofico olvido.
+El entrenamiento se realizó sobre nosuke113/libero-plus-deduplicated, una versión deduplicada de lerobot/libero_plus con 8.395 episodios y 1.681 trayectorias. La partición train/val se hizo a nivel de trayectoria mediante hash SHA-1 sobre la secuencia completa de acciones, agrupando episodios con trayectorias físicas idénticas y asignándolos íntegramente a train o val (1.376 trayectorias / 6.873 episodios en train; 154 trayectorias / 767 episodios en val; solapamiento cero). Se entrenaron 35.000 pasos con AdamW (lr=1e-4, batch_size=8, scheduler coseno), partiendo del checkpoint lerobot/pi05_libero_base en el commit a217bfd. No se especifica el número de tokens de entrenamiento ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de comandos de control para robots: el modelo recibe imagenes y instrucciones en lenguaje natural y produce acciones de control (por ejemplo, posiciones de articulaciones o comandos de velocidad).
-- Razonamiento viso-linguistico: capaz de combinar informacion visual y textual para decidir la accion adecuada en un entorno robotico.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y multi-step reasoning: no disponible, aunque el modelo puede generar secuencias de acciones para tareas de manipulacion.
-- Capacidades multilingues: no disponible, probablemente entrenado principalmente en ingles.
-- Capacidades especiales: el modelo esta disenado para el control de robots en entornos simulados o reales, con soporte para tareas de manipulacion de objetos.
+- Control robótico de extremo a extremo a partir de instrucciones en lenguaje natural e imágenes de cámara.
+- Generación de acciones de 6 grados de libertad mediante flow-matching con chunk de acción de 5 y control de horizonte recursivo.
+- Robustez parcial frente a perturbaciones de punto de vista (órbita de cámara, zoom, inclinación de mirada).
+- Robustez parcial frente a corrupciones de imagen (ruido gaussiano, desenfoque de movimiento, niebla, distorsión de cristal).
+- Robustez parcial frente a desplazamientos de posición inicial de objetos de varios centímetros.
+- Compatibilidad directa con la librería lerobot mediante `make_policy`.
+- No se documentan capacidades de tool calling, agentes multi-paso, razonamiento textual ni multimodalidad más allá de visión y acción.
 
 ## Casos de uso
 
-- Manipulacion robotica en entornos de investigacion: el modelo puede controlar un brazo robotico para realizar tareas como apilar bloques, abrir puertas o mover objetos. Se usaria integrando el modelo en un bucle de control, donde recibe imagenes de camara y una instruccion en texto, y produce las acciones del robot.
-- Automatizacion de tareas en almacenes: el modelo puede gestionar tareas de recogida y colocacion de objetos en entornos logisticos, reduciendo la necesidad de programacion explicita.
-- Robotica asistencial: en entornos de cuidados, el modelo puede ayudar a personas con movilidad reducida a realizar tareas como recoger objetos del suelo o abrir cajones.
-- Educacion en robotica: como herramienta de demostracion para ensenar conceptos de VLA y aprendizaje por refuerzo en cursos universitarios.
-- Desarrollo de agentes de interaccion fisica: el modelo puede servir como base para investigar interacciones humano-robot en entornos colaborativos.
-- Competencias de robotica: el modelo esta disenado especificamente para el desafio PARC2026, donde se evalua su capacidad para completar tareas en entornos simulados y reales.
+- Investigación en manipulación robótica con perturbaciones controladas: el modelo sirve como referencia para medir la degradación de éxito bajo ejes de vista, ruido y posición, gracias a los 900 rollouts publicados con intervalos de confianza de Wilson al 95%.
+- Evaluación de técnicas de aumento de datos: la partición a nivel de trayectoria permite comprobar si un pipeline de data augmentation mejora la generalización a demostraciones físicas no vistas, en lugar de memorizar texturas o iluminación.
+- Benchmarking de adaptadores LoRA en VLA: al modificar solo el Action Expert y las proyecciones, es un punto de partida para comparar ranks, alphas y estrategias de congelación sobre el mismo backbone PaliGemma-2B.
+- Prototipado de políticas de manipulación en simulación LIBERO-plus: integrable con lerobot para reproducir las 180 tareas retenidas y comparar contra el checkpoint base pi05_libero_base.
+- Estudio de estabilidad de control: la métrica de jerk de acción (0,0221 de media por paso en 6-DoF) permite analizar la suavidad de las trayectorias generadas y su relación con la tasa de colisión (32% global).
+- Docencia y divulgación en robótica basada en aprendizaje: el repositorio incluye vídeos comparativos de las condiciones base, vista, ruido y posición, útiles para ilustrar el impacto de la distribución de entrenamiento.
+- Análisis de fallos en entornos con objetos desplazados: con una tasa de éxito del 26% en la categoría "Moved" y un 52,67% de colisión, es un caso de estudio para diagnosticar por qué el modelo falla al generalizar a posiciones no vistas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El modelo participa en el desafio PARC2026, pero no se proporcionan metricas oficiales como MMLU, HumanEval o GSM8K. El rendimiento en el desafio se evalua mediante la tasa de exito en tareas de manipulacion, pero no se ha publicado el resultado del modelo en la informacion disponible.
+Evaluación sobre 180 tareas totalmente retenidas, n=5 semillas, 900 rollouts, control en bucle cerrado con máximo 600 pasos por episodio, precisión mixta bfloat16 en NVIDIA L4, RTC con chunk de acción 5, checkpoint a 35.000 pasos.
+
+| Métrica | Valor | Nota |
+|---|---|---|
+| Episodios totales | 900 | 180 tareas x 5 semillas |
+| Tasa de éxito global | 46,00% (414/900) | IC 95% Wilson: [42,7%, 49,3%] |
+| Tasa de colisión | 32,00% (288/900) | Desplazamiento de 1 mm / colisión de eslabón |
+| Pasos medios | 362,9 | Máximo 600 pasos |
+| Jerk de acción | 0,0221 | Delta 6-DoF medio paso a paso |
+
+| Categoría | N | Tasa de éxito | Tasa de colisión | Pasos medios |
+|---|---|---|---|---|
+| Base | 150 | 78,67% (118/150) | 15,33% | 247,9 |
+| View | 300 | 55,00% (165/300) | 32,67% | 286,6 |
+| Noise | 300 | 30,67% (92/300) | 29,33% | 441,0 |
+| Moved | 150 | 26,00% (39/150) | 52,67% | 474,2 |
+
+No se han publicado resultados comparativos frente a otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, pero dada la base pi0.5 y el tamano del repositorio (925.6 GB), se requiere un sistema con multiples GPUs de alta gama.
-- GPU recomendadas: no disponible, pero es probable que se requieran GPUs como NVIDIA A100 (80 GB) o H100 (80 GB) en configuracion multi-GPU para cargar el modelo completo.
-- Si cabe en consumer GPU: no, el peso del modelo supera con creces la capacidad de una GPU de consumo (por ejemplo, RTX 4090 con 24 GB).
-- Opciones de despliegue: no disponible, pero al ser un modelo VLA, podria desplegarse con frameworks como vLLM o TGI si se adapta a un formato de servicio, o con herramientas de robotica como ROS.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; el backbone PaliGemma-2B en bfloat16 requiere del orden de 4-5 GB solo para pesos, más overhead de activaciones y del Action Expert.
+- GPU empleada en la evaluación: NVIDIA L4 con precisión mixta bfloat16.
+- GPU recomendadas: no disponible en la documentación; por tamaño del backbone, cabría en GPUs de consumo con 12-16 GB de VRAM, aunque no se confirma.
+- Opciones de despliegue: librería lerobot mediante `make_policy(repo_id=...)`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; solo se reportan pasos medios por episodio (362,9) y máximo de 600 pasos.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para comparar este modelo con alternativas de la misma categoria. No obstante, en el contexto de VLA, existen modelos como RT-1, RT-2, Octo y OpenVLA, pero no se conocen sus parametros exactos ni su rendimiento en PARC2026. Por tanto, no se puede realizar una comparativa cuantitativa fiable.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| parc2026-policy (este) | ~2,3B (LoRA sobre pi0.5) | no disponible | 46,00% éxito global en LIBERO-plus (900 rollouts) | gemma | Hugging Face, lerobot |
+| lerobot/pi05_libero_base | ~2,3B | no disponible | no disponible en esta ficha | no disponible | Hugging Face, lerobot |
+| pi0.5 (Physical Intelligence) | ~2,3B | no disponible | no disponible en esta ficha | no disponible | Referencia en physicalintelligence.company |
+
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que la comparación numérica de rendimiento no está disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se dispone de informacion, pero el modelo hereda los sesgos del modelo base pi0.5 y de los datos de entrenamiento de LIBERO, que pueden no generalizar a entornos muy diferentes.
-- Riesgo de alucinacion: el modelo puede generar acciones incorrectas o inconsistentes si las entradas visuales o textuales son ambiguas o fuera de distribucion.
-- Limitaciones de contexto o idioma: el modelo esta optimizado para tareas en ingles, y su capacidad para otros idiomas no esta documentada.
-- Restricciones de licencia: la licencia no esta disponible, por lo que se desconoce si el uso comercial esta permitido. Se recomienda contactar con el autor.
-- Caveat para produccion: el modelo se ha entrenado para un desafio especifico y no se ha validado en entornos de produccion generales. El peso de 925.6 GB hace inviable su despliegue en sistemas de un solo nodo sin infraestructura especializada.
+- Tasa de éxito global moderada (46,00%) con intervalo de confianza amplio [42,7%, 49,3%]; no es adecuado para producción sin validación adicional.
+- Degradación severa bajo perturbaciones: 30,67% en ruido y 26,00% en objetos desplazados, frente a 78,67% en condiciones base.
+- Tasa de colisión elevada en la categoría "Moved" (52,67%), lo que implica riesgo físico en entornos reales.
+- Entrenado exclusivamente sobre LIBERO-plus en simulación; no hay evidencia de transferencia a robots físicos.
+- Partición de validación a nivel de trayectoria, pero el conjunto de evaluación es sintético y puede no reflejar la distribución del mundo real.
+- Licencia Gemma: sujeta a los Gemma Terms of Use, con posibles restricciones de uso comercial y obligaciones de atribución; conviene revisar los términos antes de cualquier despliegue.
+- Tamaño del repositorio de 1094 GB, lo que dificulta su descarga y almacenamiento; no se especifica qué componentes adicionales contiene.
+- No se documentan sesgos conocidos, idiomas soportados ni comportamiento multilingüe.
+- No se documentan mecanismos de mitigación de alucinación en el espacio de acciones; el riesgo se manifiesta como fallos de manipulación y colisiones.
+- El adaptador modifica solo el Action Expert y las proyecciones, por lo que las limitaciones del backbone PaliGemma-2B subyacente se heredan sin cambios.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nosuke113/parc2026-policy
-- Repositorio GitHub: https://github.com/takashinnosuke/parc2026-submission-code
-- Articulo de Qiita sobre el fine-tuning: https://qiita.com/koki-1231/items/f636f6148b7419d2311c
+- Repositorio en Hugging Face: https://huggingface.co/nosuke113/parc2026-policy
+- Repositorio del adaptador referenciado en la model card: https://huggingface.co/nosuke113/pi0.5-libero-plus-lora
+- Modelo base: https://huggingface.co/lerobot/pi05_libero_base
+- Commit del modelo base: https://huggingface.co/lerobot/pi05_libero_base/commit/a217bfd3b14673cf2ce597e69997ab21866438dd
+- Dataset de entrenamiento deduplicado: https://huggingface.co/datasets/nosuke113/libero-plus-deduplicated
+- Dataset original LIBERO-plus: https://huggingface.co/datasets/lerobot/libero_plus
+- Dataset de evaluación: https://huggingface.co/datasets/nosuke113/libero-plus-evaluation
+- Página de investigación de pi0.5: https://www.physicalintelligence.company/research/pi05
+- Librería lerobot: https://github.com/huggingface/lerobot
+- Vídeo de robustez: https://huggingface.co/nosuke113/pi0.5-libero-plus-lora/resolve/main/videos/grid_0.mp4

@@ -2,87 +2,100 @@
 
 ## Resumen
 
-`rupeshs/laya-ov-int8` es un repositorio de pesos publicado en Hugging Face por el usuario rupeshs el 23 de septiembre de 2026. Por el identificador se deduce que se trata de una version cuantizada a INT8 (sufijo `int8`) de un modelo denominado Laya, y el segmento `ov` apunta a OpenVINO como runtime de destino, aunque ninguna de estas dos inferencias esta confirmada en la informacion disponible.
+Laya-ov-int8 es una exportación a OpenVINO IR con compresión de pesos int8 del checkpoint inglés `convaiinnovations/laya`, un modelo basado en ModernBERT-large. Lo publica el desarrollador independiente rupeshs como derivado no oficial, pensado para inferencia rápida en CPU. A diferencia de un LLM generativo, Laya no produce texto: responde preguntas tipadas sobre un estado estructurado en una sola pasada forward, eligiendo entre opciones (`choice`), puntuando en una escala (`score`) o contestando sí/no (`noul`), siempre con una confianza calibrada.
 
-La model card del repositorio contiene unicamente la declaracion de licencia (`apache-2.0`), sin descripcion, sin arquitectura declarada, sin tabla de resultados y sin instrucciones de uso. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion por parte de la comunidad ni evidencia publica de que los pesos hayan sido probados en produccion.
+El modelo resuelve un problema concreto de ingeniería: clasificar y extraer decisiones sobre entradas estructuradas (por ejemplo, un ticket de soporte con remitente, asunto y cuerpo) sin coste de generación autorregresiva. Al tratarse de un encoder ModernBERT-large cuantizado a int8, el artefacto ocupa 405 MB y responde una pregunta en unos 40 ms en una CPU Intel de 12.ª generación, lo que lo hace viable en servidores sin GPU.
 
-Su relevancia potencial, por tanto, es la de una conversion de cuantizacion orientada a ejecutar un modelo Laya en hardware sin GPU dedicada o con aceleracion integrada, un escenario habitual en despliegues locales y en el borde. Cualquier evaluacion tecnica del modelo queda bloqueada hasta que el autor publique las especificaciones del modelo base (parametros, contexto, idiomas y datos de entrenamiento), que no estan disponibles.
+Es relevante ahora porque ofrece una alternativa determinista y de baja latencia a los pipelines de clasificación con LLM, con una tasa de coincidencia del 98,9 % respecto al checkpoint original en torch sobre 90 preguntas predefinidas. La licencia Apache 2.0 facilita su integración comercial, aunque el soporte lingüístico se limita al inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se ha confirmado que sea un modelo MoE) |
+| Arquitectura | ModernBERT-large (encoder transformer), exportado a OpenVINO IR |
+| Parametros totales | no disponible (ModernBERT-large, tamaño coherente con 405 MB en int8) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 (inferido del identificador del repositorio; no confirmado en la model card) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (el sufijo `ov` sugiere OpenVINO IR, sin confirmar) |
+| Tipos de cuantizacion | int8 con compresión de pesos NNCF (OpenVINO); existe también una variante fp16 de 805 MB |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | OpenVINO IR (`openvino_model.xml` / `openvino_model.bin`), tokenizer ModernBERT en `tokenizer/`, configuración en `rl_agent_config.json` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card ni en los resultados de busqueda consultados. Se desconoce si el modelo base emplea un transformer denso, una arquitectura de mezcla de expertos (MoE), un modelo de espacio de estados (SSM) o un diseno hibrido, asi como el numero de parametros, la longitud de contexto nativa o el vocabulario.
+El modelo subyacente es un encoder ModernBERT-large adaptado por Convai Innovations para responder preguntas tipadas sobre un estado. La innovación clave es que todas las preguntas de una consulta se resuelven en una única pasada forward, sin decodificación autoregresiva: el modelo puntúa opciones, escalas o respuestas booleanas y devuelve una confianza calibrada mediante temperaturas de calibración ajustadas que se guardan en `rl_agent_config.json`. La exportación a OpenVINO aplica compresión de pesos int8 con NNCF, reduciendo el artefacto a 405 MB (la mitad que la variante fp16).
 
-Tampoco hay datos sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, uso de ajuste supervisado, RLHF o DPO, ni sobre la metodologia de cuantizacion aplicada (calibracion, granularidad por canal o por tensor, tratamiento de las capas de atencion). La unica innovacion tecnica atribuible al repositorio es la propia conversion a INT8, presumiblemente para inferencia en CPU mediante OpenVINO, pero el autor no documenta el pipeline de conversion ni las perdidas de calidad asociadas.
+No se dispone de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; esa información corresponde al proyecto upstream `NandhaKishorM/laya` y no está incluida en la documentación proporcionada. La cuantización introduce un desplazamiento medio de probabilidad de 0,0087 y un máximo de 0,145, por lo que conviene dejar margen al aplicar umbrales de confianza.
 
 ## Capacidades
 
-- Generacion de texto: no disponible; no hay ninguna capacidad declarada en la model card.
-- Razonamiento, matematicas y generacion de codigo: no disponible.
-- Soporte de vision, audio u otras modalidades: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el campo de idiomas no esta informado.
-- Modo de razonamiento explicito (thinking mode): no disponible.
-
-No es posible confirmar ninguna capacidad concreta a partir de la informacion proporcionada.
+- Clasificación zero-shot con opciones cerradas (`choice`): elige una categoría entre varias definidas por el usuario con criterios textuales.
+- Puntuación en escala (`score`): asigna un valor ordinal a partir de criterios descriptivos.
+- Respuesta booleana (`noul`): determina sí/no sobre una condición.
+- Confianza calibrada por respuesta, útil para umbrales y enrutamiento.
+- Respuesta multi-pregunta en una sola pasada forward: varias preguntas sobre el mismo estado se resuelven simultáneamente.
+- Sin generación de texto: no produce explicaciones ni razonamiento en lenguaje natural.
+- Sin soporte documentado de tool calling, function calling ni agentes multi-paso más allá del patrón de preguntas tipadas.
+- Capacidad multilingüe limitada al inglés; el rendimiento cae con otros idiomas.
 
 ## Casos de uso
 
-Advertencia previa: al no existir especificaciones publicadas del modelo base, los escenarios siguientes son aplicaciones tipicas de un modelo de lenguaje cuantizado a INT8 y solo serian validos si el modelo Laya original confirma capacidad de generacion de texto. No deben tomarse como casos de uso verificados para este repositorio.
-
-- Inferencia en CPU sin GPU: un modelo en INT8 ocupa aproximadamente un byte por parametro, lo que permite desplegarlo en servidores sin acelerador dedicado o en maquinas virtuales con recursos limitados, siempre que el runtime OpenVINO este disponible.
-- Despliegue en el borde o en dispositivos integrados: la cuantizacion a 8 bits reduce los requisitos de memoria y el consumo energetico, un requisito habitual en gateways industriales y equipos embebidos con CPU x86.
-- Procesamiento por lotes de bajo coste: tareas de clasificacion, extraccion o resumen ejecutadas en background sobre grandes volumenes de documentos, donde la latencia no es critica y prima el coste por token.
-- Aplicaciones de escritorio con procesamiento local: asistentes o herramientas ofimaticas que ejecutan el modelo en la propia maquina del usuario para evitar enviar datos a servicios externos.
-- Entornos con requisitos de residencia de datos: organizaciones que por normativa no pueden enviar informacion a APIs de terceros y necesitan un modelo ejecutable on-premise.
-- Prototipado y evaluacion de pipelines de cuantizacion: el repositorio puede servir como artefacto de prueba para comparar la calidad de la version INT8 frente al modelo original, si este ultimo esta disponible.
-- Servicio de completado de texto de baja concurrencia: uso en herramientas internas con pocos usuarios simultaneos, donde el throughput agregado no es un cuello de botella.
+- Triaje de tickets de soporte: con un estado compuesto por remitente, asunto y cuerpo, el modelo clasifica el departamento (`choice`), la urgencia (`score`) y el riesgo de cancelación (`noul`) en una sola pasada, con latencias de decenas de milisegundos en CPU.
+- Enrutamiento de modelos LLM: como clasificador previo que decide qué modelo o pipeline atenderá una petición, aprovechando la calibración de confianza para derivar casos ambiguos a un modelo mayor.
+- Moderación de contenido: preguntas booleanas y de escala sobre textos de usuario para detectar toxicidad, spam o phishing antes de publicar.
+- Análisis de sentimiento y satisfacción: puntuación ordinal de reseñas o correos con criterios definidos por el equipo, sin necesidad de entrenar un clasificador específico.
+- Guardarraíles de LLM: evaluación de prompts y respuestas con preguntas tipadas (por ejemplo, si una salida contiene datos personales o instrucciones peligrosas) en el camino crítico de baja latencia.
+- Procesamiento por lotes en servidores sin GPU: al ocupar 405 MB y ejecutarse en CPU, permite clasificar grandes volúmenes de documentos en infraestructura convencional.
+- Agentes ligeros en tiempo real: el ejemplo Flappy Bird demuestra el uso del modelo como política de decisión por frame en CPU, aplicable a sistemas reactivos con presupuesto de latencia estricto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K, MT-Bench ni ninguna otra metrica, y los resultados de la busqueda web consultada no contienen informacion tecnica sobre el modelo.
+Resultados de cuantización publicados por el autor, evaluados sobre 90 preguntas predefinidas (`choice`, `score`, `noul`) contra el checkpoint original en torch, en una CPU Intel de 12.ª generación:
+
+| Pesos | Tamano | Coincidencia con la respuesta top | 1 pregunta | 5 preguntas |
+|---|---|---|---|---|
+| torch fp32 | no disponible | referencia | 136 ms | 815 ms |
+| OpenVINO fp16 | 805 MB | 100,0 % | 90 ms | 554 ms |
+| OpenVINO int8 (este modelo) | 405 MB | 98,9 % | 40 ms | 272 ms |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. No es posible calcularla sin conocer el numero de parametros. Como referencia general de cuantizacion, un modelo en INT8 requiere aproximadamente 1 byte por parametro para los pesos, mas la memoria de la cache KV, que depende de la longitud de contexto, el numero de capas y el numero de cabezas de atencion.
-- GPU recomendadas: no disponible. El sufijo `ov` sugiere un destino de ejecucion en CPU mediante OpenVINO, pero no esta confirmado.
-- Compatibilidad con GPU de consumo: no evaluable sin conocer el tamano del modelo.
-- Opciones de despliegue: OpenVINO es el runtime mas probable segun el nombre del repositorio. vLLM, llama.cpp, Ollama, TGI u otros servidores dependerian del formato de pesos final, que no se especifica.
-- Latencia y throughput estimados: no disponible. No se han publicado mediciones de tokens por segundo, tiempo hasta el primer token ni consumo de memoria.
+- Inferencia en CPU: es el objetivo principal del artefacto; no requiere GPU.
+- VRAM estimada: no aplica en el caso CPU; en GPU, el peso int8 de 405 MB más activaciones y tokenizer queda muy por debajo de 2 GB.
+- GPU recomendadas: no disponibles; el autor no documenta despliegue en GPU, aunque OpenVINO puede ejecutar en iGPU y GPU Intel.
+- Cabe en cualquier GPU de consumo, incluida una RTX 4090 o modelos inferiores, por el reducido tamaño del artefacto.
+- Despliegue: librería `laya` del repositorio `rupeshs/laya-openvino` (instalable con `pip install git+https://github.com/rupeshs/laya-openvino.git`), con `OVAgent` sobre OpenVINO Runtime; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: 40 ms por pregunta y 272 ms para cinco preguntas en CPU Intel de 12.ª generación; throughput no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables, ya que se desconocen el tamano, la arquitectura y la tarea del modelo base. Tampoco se dispone de resultados de rendimiento que permitan establecer una comparacion con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| laya-ov-int8 (este) | no disponible (ModernBERT-large, 405 MB int8) | no disponible | Clasificación tipada zero-shot en una pasada, int8 CPU | Apache 2.0 | Hugging Face, OpenVINO |
+| convaiinnovations/laya (original) | ModernBERT-large | no disponible | Clasificación tipada zero-shot, torch fp32 | Apache 2.0 | Hugging Face |
+| OpenVINO fp16 de Laya | ModernBERT-large (805 MB fp16) | no disponible | Igual, mayor precisión y tamaño | Apache 2.0 | Derivado del mismo autor |
+
+No se dispone de datos de benchmarks comparativos frente a clasificadores zero-shot alternativos (por ejemplo, modelos NLI de tipo DeBERTa) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Documentacion inexistente: la model card no describe el modelo, su uso previsto ni sus limitaciones. Cualquier integracion en produccion parte de cero.
-- Procedencia no verificada: no se especifica de que modelo base procede esta conversion ni con que metodologia se genero. No es posible auditar la cadena de custodia de los pesos.
-- Riesgo de degradacion por cuantizacion: la conversion a INT8 suele introducir perdida de calidad en tareas sensibles a la precision numerica, como razonamiento aritmetico o generacion de codigo. No hay mediciones publicadas de esa perdida en este repositorio.
-- Riesgo de alucinacion: no evaluado. No existen datos de evaluacion de veracidad ni de tasas de error.
-- Cobertura idiomatica desconocida: el campo de idiomas no esta informado, por lo que no se puede garantizar un rendimiento aceptable en castellano.
-- Longitud de contexto desconocida: no se puede planificar el diseno de prompts ni de sistemas RAG sin ese dato.
-- Ausencia de validacion comunitaria: 0 descargas y 0 likes implican que no hay retroalimentacion de otros usuarios sobre fallos, comportamientos anomalos o compatibilidad de runtimes.
-- Licencia: apache-2.0 permite uso comercial, modificacion y redistribucion, siempre que se conserve el aviso de licencia y se indiquen los cambios. Esta licencia se aplica al repositorio tal como esta declarada; no se aclara si el modelo base tiene condiciones adicionales.
-- Fecha de publicacion: el repositorio esta fechado en 2026-09-23 y no registra actualizaciones posteriores.
+- Solo inglés: la precisión cae bruscamente en otros idiomas, especialmente en escrituras no latinas, mientras la confianza reportada sigue siendo alta; no debe usarse con entradas en otros idiomas.
+- La cuantización int8 cambia aproximadamente 1 de cada 90 resultados top respecto al checkpoint en torch; conviene validar umbrales en el dominio propio.
+- El desplazamiento de probabilidad medio es 0,0087 y el máximo 0,145, por lo que los umbrales de confianza deben dejar margen.
+- No genera texto ni justifica sus respuestas; no sirve para tareas de razonamiento abierto o explicación.
+- Es un derivado no oficial y no está afiliado ni respaldado por Convai Innovations.
+- La licencia Apache 2.0 permite uso comercial, pero debe conservarse la atribución al trabajo original.
+- El uso de `snapshot_download` con `local_dir` es necesario porque `OVAgent` parchea `tokenizer_config.json` en el directorio; usar la caché del Hub puede provocar efectos secundarios.
+- No se documentan sesgos específicos ni tasas de alucinación; al ser un clasificador cerrado, el riesgo principal es la confianza mal calibrada en dominios fuera de distribución.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/rupeshs/laya-ov-int8
-- Perfil del autor en Hugging Face: https://huggingface.co/rupeshs
-- Paper, blog o repositorio del modelo base: no disponible
-- Demo o space asociado: no disponible
-- Resultados de la busqueda web: no se han encontrado enlaces relevantes al modelo. Las busquedas devolvieron exclusivamente recetas de cocina sin relacion con el repositorio.
+- Modelo en Hugging Face: https://huggingface.co/rupeshs/laya-ov-int8
+- Modelo base: https://huggingface.co/convaiinnovations/laya
+- Código de servicio: https://github.com/rupeshs/laya-openvino
+- Repositorio upstream: https://github.com/NandhaKishorM/laya
+- Demo Gradio: https://github.com/rupeshs/laya-openvino/tree/main/examples
+- Demo Flappy Bird: https://github.com/rupeshs/flappy-laya-openvino-cpu
+- Vídeo de la demo: https://www.youtube.com/watch?v=YfT6GL9sqwk

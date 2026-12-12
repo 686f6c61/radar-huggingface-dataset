@@ -5,7 +5,7 @@
   "author": "yuqing-wu",
   "url": "https://huggingface.co/yuqing-wu/sodl-rl-sft-medium-3-4",
   "created_at": "2026-12-11T14:18:42.000Z",
-  "updated_at": "2026-12-11T14:23:23.000Z",
+  "updated_at": "2026-12-11T14:25:42.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "transformers",
+    "safetensors",
     "generated_from_trainer",
     "trl",
     "grpo",
@@ -29,7 +30,9 @@
   "storage_human": "60.6 GB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "safetensors"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

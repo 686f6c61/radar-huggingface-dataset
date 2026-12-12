@@ -2,102 +2,102 @@
 
 ## Resumen
 
-TexTeller 3.0 ONNX 8-bit es una conversión cuantizada del modelo TexTeller 3.0 de OleehyO, un sistema de reconocimiento óptico de caracteres (OCR) especializado en fórmulas matemáticas. El modelo original recibe una imagen de una fórmula —impresa o manuscrita— y genera su representación en LaTeX. Esta versión, publicada por nfa04, transforma los pesos originales en float32 (1,25 GB) a dos grafos ONNX cuantizados a 8 bits (317 MB en total: un encoder de 88 MB y un decoder de 229 MB), reduciendo el tamaño en aproximadamente un 75 % para facilitar el despliegue en dispositivos con recursos limitados.
+TexTeller 3.0 en formato ONNX de 8 bits es una conversion del modelo original de OleehyO y colaboradores, publicada por el usuario nfa04. El modelo resuelve una tarea muy concreta: leer una imagen de una formula matematica, impresa o manuscrita, y transcribirla a LaTeX. Se compone de dos redes ONNX separadas, un encoder visual de 88 MB y un decoder de texto de 229 MB con cache de claves y valores, que en conjunto ocupan 317 MB frente a los 1,25 GB de los pesos originales en float32.
 
-La arquitectura subyacente es un modelo de imagen-a-texto compuesto por un encoder visual y un decoder autorregresivo con caché de clave/valor. La cuantización se realizó con la cuantización dinámica de onnxruntime (`QuantType.QInt8`) y una estrategia particular para el decoder: los grafos con y sin caché se cuantizaron por separado y se fusionaron en un único grafo que comparte los pesos, evitando que las ramas `If` del decoder publicado quedaran sin cuantizar.
+La relevancia de esta version esta en el despliegue: al reducir el peso a 8 bits y empaquetarlo en ONNX, el modelo cabe en dispositivos con recursos limitados, como una tablet o una aplicacion Flutter mediante el plugin `flutter_onnxruntime`. No se ha reentrenado ni ajustado nada; el autor documenta explicitamente que la conversion consiste solo en cuantizacion dinamica de pesos con onnxruntime (`QuantType.QInt8`) y en la fusion de los dos grafos del decoder (con y sin cache) para compartir pesos.
 
-La relevancia de esta conversión radica en que permite ejecutar OCR de fórmulas matemáticas en entornos de bajos recursos, como aplicaciones móviles o tablets. El autor reporta una latencia de aproximadamente 0,56 s por fórmula en una aplicación Flutter con cuatro hilos, y una precisión de coincidencia exacta del 74,1 % sobre 1.500 muestras manuscritas del conjunto MathWriting, con un coste de unos 4 puntos porcentuales de exactitud respecto a los pesos originales en float32.
+La arquitectura subyacente es un modelo imagen-a-texto de tipo encoder-decoder transformer, con un vocabulario de 15.000 tokens y una entrada de imagen de 448 x 448 pixeles en escala de grises. La licencia es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder visual + decoder autorregresivo con caché de clave/valor (transformer imagen-a-texto) |
+| Arquitectura | Encoder-decoder transformer (vision encoder + text decoder con cache KV) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (vocabulario de 15.000 tokens; sin datos de longitud máxima) |
-| Tipos de cuantizacion | 8 bits (QInt8, cuantización dinámica de onnxruntime) |
-| Idiomas soportados | no disponible (la salida es LaTeX, independiente del idioma natural) |
+| Longitud de contexto | no disponible (decoder autoregresivo con cache de claves y valores) |
+| Tipos de cuantizacion | 8 bits, cuantizacion dinamica de pesos con onnxruntime (`QuantType.QInt8`) |
+| Idiomas soportados | no disponible (la salida es LaTeX, no lenguaje natural) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (encoder.onnx, decoder.onnx) |
+| Formato de pesos | ONNX (`encoder.onnx` de 88 MB, `decoder.onnx` de 229 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversión del TexTeller 3.0 original, que combina un encoder visual y un decoder de texto autorregresivo. El encoder procesa una imagen en escala de grises de 448 x 448 píxeles (la imagen se escala manteniendo proporciones y se coloca en la esquina superior izquierda de un lienzo cuadrado relleno de ceros), normalizada con media 0,9545467 y desviación 0,15394445. El decoder genera tokens de forma autorregresiva con un token de inicio 0, un token de fin 2 y un vocabulario de 15.000 entradas, usando una caché de clave/valor: el primer paso se ejecuta con `use_cache_branch = false` y tensores nulos como pasado, mientras que los pasos posteriores usan `true` con las claves y valores del paso anterior. Las 24 claves/valores de atención a la imagen provienen del primer paso y permanecen fijas; las 24 de los tokens crecen con cada paso.
+El modelo es una conversion directa de TexTeller 3.0. El encoder procesa una imagen en escala de grises redimensionada para que el lado mayor mida 448 px, manteniendo proporciones, normalizada con media 0,9545467 y desviacion 0,15394445, y colocada en la esquina superior izquierda de un lienzo cuadrado de 448 x 448 con ceros en el resto. El decoder genera LaTeX token a token, con token de inicio 0, token de fin 2 y un vocabulario de 15.000 entradas tomado del `tokenizer.json` del repositorio original.
 
-El entrenamiento original de TexTeller 3.0 no se detalla en la información disponible más allá de que aprendió de fórmulas impresas (y, según el autor, de manuscritos). Esta conversión no reentrena ni ajusta el modelo: `make_models.py` se limita a cuantizar ambos grafos a 8 bits. La innovación técnica principal de esta versión es la fusión de los grafos del decoder con y sin caché en uno solo que comparte pesos, lo que evita que las ramas `If` del decoder publicado quedaran a 909 MB sin cuantizar. El encoder resultante es determinista byte a byte entre compilaciones; el decoder puede variar en checksum entre compilaciones, aunque dos compilaciones comparadas leyeron 40 de 40 muestras manuscritas de forma idéntica.
+La innovacion tecnica de esta publicacion no esta en el entrenamiento, sino en el empaquetado. Los dos grafos del decoder original (el de primer paso sin cache y el de pasos posteriores con cache) se cuantizaron por separado y se fusionaron en un unico grafo que comparte pesos, evitando que el cuantizador de onnxruntime dejara las ramas `If` del decoder fusionado original sin cuantizar, lo que habria mantenido el archivo en 909 MB. No hubo reentrenamiento ni ajuste fino. La primera pasada del decoder se ejecuta con `use_cache_branch = false` y tensores de pasado a cero; las siguientes con `true`, un token y las claves y valores del paso anterior. Las 24 claves y valores de atencion a la imagen se calculan en el primer paso y se reutilizan; las 24 de los tokens van creciendo.
 
 ## Capacidades
 
-- Reconocimiento de fórmulas matemáticas impresas y manuscritas a partir de imágenes.
-- Generación de LaTeX como formato de salida (cada fórmula se entrega entre `\[` y `\]`, que deben eliminarse).
-- Procesamiento de imágenes en escala de grises con escalado proporcional a 448 píxeles en el lado mayor.
-- Inferencia con caché de clave/valor para decodificación token a token eficiente.
-- Ejecución en CPU mediante onnxruntime y en aplicaciones Flutter mediante el plugin `flutter_onnxruntime`.
-- No dispone de tool calling, function calling ni capacidades de agente.
-- No dispone de modo de razonamiento (thinking), visión general, audio ni otras modalidades.
-- Capacidades multilingües: no disponibles (la salida es LaTeX).
+- Reconocimiento optico de formulas matematicas impresas y manuscritas.
+- Transcripcion a LaTeX, siempre delimitada entre `\[` y `\]` (hay que eliminar los delimitadores).
+- Entrada de imagen en escala de grises a 448 x 448 px con relleno de ceros.
+- Inferencia autoregresiva con cache de claves y valores para acelerar la generacion.
+- Ejecucion en CPU mediante onnxruntime, sin necesidad de GPU.
+- Integracion en aplicaciones Flutter a traves del plugin `flutter_onnxruntime`.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo especializado de imagen a texto.
+- No dispone de modo de pensamiento ni de etiquetas think.
+- No procesa audio ni lenguaje natural como salida.
 
 ## Casos de uso
 
-- Digitalización de apuntes manuscritos de matemáticas: el modelo convierte fórmulas dibujadas a mano en LaTeX, lo que permite pasarlas a documentos editables o a un editor de fórmulas. Es adecuado porque está entrenado específicamente para trazos manuscritos y funciona con líneas finas de unos 1 px a 448 px de altura.
-- Conversión de artículos y libros impresos a LaTeX: a partir de recortes de fórmulas impresas, el modelo genera el código LaTeX correspondiente, lo que agiliza la reescritura de material científico en formatos editables.
-- Integración en aplicaciones móviles o tablets: con solo 317 MB en total y una latencia de unos 0,56 s por fórmula en Flutter con cuatro hilos, cabe en dispositivos con recursos limitados, algo que los pesos originales de 1,25 GB no permiten con la misma facilidad.
-- Herramientas de accesibilidad para estudiantes: un estudiante puede fotografiar una fórmula escrita a mano y obtener su representación LaTeX para leerla con un lector de pantalla o reutilizarla en un editor.
-- Asistencia a la docencia y corrección de ejercicios: el modelo puede transcribir las respuestas manuscritas de los alumnos a LaTeX para su comparación automática con soluciones de referencia.
-- Pipeline de investigación en OCR matemático: sirve como componente de referencia o línea base cuantizada para comparar el impacto de la cuantización a 8 bits frente a los pesos en float32 en tareas de reconocimiento de fórmulas.
-- Procesamiento por lotes en CPU: con unos 0,6 s por fórmula en cuatro hilos de CPU de escritorio, es viable procesar conjuntos moderados de imágenes sin GPU.
+- Digitalizacion de apuntes manuscritos de matematicas: el modelo convierte fotos de formulas escritas a mano en LaTeX editable, con una tasa de coincidencia exacta del 74,1 % sobre 1.500 imagenes de MathWriting y del 80,8 % en etiquetas simples.
+- Edicion de documentos cientificos: a partir de capturas de formulas impresas en PDF o papers se obtiene el codigo LaTeX para insertarlo en el manuscrito, evitando la transcripcion manual.
+- Aplicaciones moviles y de tablet: al ocupar 317 MB y ejecutarse en CPU con onnxruntime, cabe en dispositivos con recursos limitados; el autor reporta 0,56 s de mediana por formula en cuatro hilos dentro de una app Flutter.
+- Herramientas de accesibilidad para estudiantes: conversion de formulas escritas a mano en material digital compatible con lectores de pantalla y editores LaTeX.
+- Correccion automatica de ejercicios: integracion en un pipeline que recibe la foto de la respuesta del alumno, extrae el LaTeX y lo compara con la solucion esperada.
+- Digitalizacion masiva de archivos: procesamiento por lotes de imagenes de formulas en servidores sin GPU, con un coste de 0,6 s por formula en cuatro hilos de CPU de escritorio.
+- Asistentes de toma de notas en clase: captura de formulas de la pizarra o del cuaderno y generacion de un borrador LaTeX para revisar despues.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos sobre las tintas de test de MathWriting (manuscritos dibujados como imágenes según el procedimiento descrito). "Exact" indica coincidencia completa de la fórmula tras ignorar espaciado, llaves alrededor de caracteres individuales, `\left`/`\right` y variantes equivalentes.
+Resultados medidos sobre las imagenes de test de MathWriting (manuscrito a partir de trazos de boligrafo dibujados como se describe). "Exacto" significa coincidencia total tras ignorar espaciado, llaves alrededor de caracteres sueltos, `\left`/`\right` y variantes equivalentes.
 
-| Conjunto | Exact | Dentro de 2 caracteres | Tasa de error de caracteres |
+| Conjunto | Exacto | A 2 caracteres | Tasa de error de caracteres |
 |---|---|---|---|
-| 1.500 tintas, estos archivos de 8 bits | 74,1 % | 84,7 % | 0,070 |
-| Las 785 con etiquetas simples, 8 bits | 80,8 % | 93,9 % | 0,041 |
-| Primeras 300 tintas, originales float32 | 76,7 % | 85,3 % | 0,071 |
-| Las mismas 300 tintas, estos archivos de 8 bits | 72,3 % | 84,0 % | 0,078 |
+| 1.500 imagenes, estos archivos de 8 bits | 74,1 % | 84,7 % | 0,070 |
+| Las 785 con etiquetas simples | 80,8 % | 93,9 % | 0,041 |
+| Primeras 300 imagenes, originales float32 | 76,7 % | 85,3 % | 0,071 |
+| Las mismas 300, estos archivos de 8 bits | 72,3 % | 84,0 % | 0,078 |
 
-La cuantización a 8 bits cuesta unos 4 puntos de coincidencia exacta. El grosor del trazo influye más: sobre 100 tintas de validación leídas con la versión PyTorch, un trazo del 2 % de la altura de una letra acertó el 76 % de forma exacta, uno del 10 % acertó el 39 % y uno del 16 % acertó el 25 %.
+La cuantizacion a 8 bits cuesta aproximadamente 4 puntos de coincidencia exacta. El grosor del trazo influye mas: sobre 100 imagenes del conjunto de validacion leidas con la version PyTorch, un trazo del 2 % de la altura de una letra obtuvo un 76 % de aciertos exactos, uno del 10 % obtuvo un 39 % y uno del 16 % obtuvo un 25 %. El autor recomienda trazos de aproximadamente 1 px de ancho a 448 px.
 
-Rendimiento: aproximadamente 1,35 s por fórmula en un hilo de CPU de escritorio con onnxruntime, 0,6 s en cuatro hilos, y 0,56 s de mediana por fórmula en Flutter con cuatro hilos una vez abiertas las sesiones.
+Rendimiento de inferencia: unos 1,35 s por formula en un hilo de CPU de escritorio y 0,6 s en cuatro hilos con onnxruntime; 0,56 s de mediana por formula en cuatro hilos dentro de una app Flutter, una vez abiertas las sesiones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el modelo está pensado para ejecución en CPU mediante onnxruntime y no se reportan requisitos de GPU.
-- GPU recomendadas: no disponibles; no se documenta ejecución en GPU.
-- Cabe en GPU consumer: no hay datos; el tamaño de 317 MB sugiere que cabría en cualquier GPU consumer, pero no se ha verificado.
-- Opciones de despliegue: onnxruntime (CPU), plugin `flutter_onnxruntime` para aplicaciones Flutter; requiere `optimum==2.1.0` y `optimum-onnx==0.1.0` instalados con `--no-deps` para el script de lectura.
-- Latencia y throughput: 1,35 s por fórmula en un hilo de CPU de escritorio, 0,6 s en cuatro hilos, 0,56 s de mediana en Flutter con cuatro hilos. No se reportan mediciones en teléfono ni tablet.
+- VRAM estimada: no aplica en el modo documentado; la inferencia se ejecuta en CPU con onnxruntime.
+- GPU recomendadas: no disponibles; no se documenta ejecucion en GPU.
+- Cabe en GPU de consumo: no se han publicado mediciones; el modelo completo ocupa 317 MB en disco, por lo que el requisito de memoria es reducido.
+- Despliegue: onnxruntime (requiere `optimum==2.1.0` y `optimum-onnx==0.1.0` instalados con `--no-deps`), plugin `flutter_onnxruntime` para aplicaciones Flutter.
+- Latencia: 1,35 s por formula en un hilo de CPU, 0,6 s en cuatro hilos; 0,56 s de mediana en Flutter con cuatro hilos.
+- Throughput: no disponible.
+- No se ha medido en telefono ni en tablet, segun el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Formato |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| TexTeller 3.0 ONNX 8-bit (este) | no disponible | no disponible | 74,1 % exact en MathWriting (1.500 tintas); 317 MB | Apache 2.0 | ONNX 8 bits |
-| TexTeller 3.0 original (float32) | no disponible | no disponible | 76,7 % exact en las primeras 300 tintas; 1,25 GB | Apache 2.0 | Pesos originales (float32) |
-| Otros modelos de OCR de fórmulas | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La única comparación documentada es con el TexTeller 3.0 original en float32, que obtiene 76,7 % de coincidencia exacta frente al 72,3 % de esta versión de 8 bits sobre las mismas 300 tintas, a cambio de una reducción de tamaño de 1,25 GB a 317 MB.
+| nfa04/texteller-onnx-8bit | no disponible | no disponible | ONNX 8 bits (317 MB) | Apache 2.0 | Conversion cuantizada de TexTeller 3.0; inferencia en CPU |
+| OleehyO/TexTeller (3.0) | no disponible | no disponible | float32 (1,25 GB) | Apache 2.0 | Modelo original; misma tarea, mayor peso y precision ligeramente superior (76,7 % exacto frente a 72,3 % en la muestra de 300) |
+| Otros modelos de OCR de formulas | no disponible | no disponible | no disponible | no disponible | No se dispone de datos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- La cuantización a 8 bits reduce la precisión: unos 4 puntos de coincidencia exacta menos que los pesos originales en float32.
-- El grosor del trazo afecta mucho al reconocimiento: trazos gruesos (10 % o 16 % de la altura de una letra) reducen la exactitud al 39 % y 25 % respectivamente, frente al 76 % con trazos finos del 2 %.
-- MathWriting es principalmente matemáticas de nivel investigador, no trabajo escolar; el rendimiento en fórmulas escolares no está medido.
-- El README de TexTeller indica que los pesos publicados de la versión 3.0 incluyen los conjuntos de test de los benchmarks manuscritos que utilizó y no especifica cuáles. Una comprobación encontró un 3,8 % de solapamiento entre las etiquetas manuscritas publicadas y las de test de MathWriting, y esas muestras no se leyeron mejor que el resto, pero no puede descartarse por completo la memorización.
-- No se han realizado mediciones en teléfono ni tablet.
-- Es una conversión no oficial: no fue creada ni respaldada por OleehyO ni por los contribuidores de TexTeller.
-- Los datos de entrenamiento de TexTeller provienen de varias fuentes cuyos términos no se repiten en esta ficha; para distribución amplia o uso comercial conviene revisarlos.
-- La salida siempre viene entre `\[` y `\]`, que deben eliminarse para obtener el LaTeX limpio.
-- No hay datos sobre sesgos, riesgo de alucinación en sentido lingüístico ni limitaciones de idioma, ya que la salida es LaTeX y no texto en lenguaje natural.
+- La cuantizacion a 8 bits reduce la precision: unos 4 puntos de coincidencia exacta en la muestra comparada.
+- El grosor del trazo afecta mucho al reconocimiento de manuscrito; trazos gruesos degradan gravemente el resultado (25 % exacto con trazo del 16 % de la altura de una letra).
+- El modelo base TexTeller 3.0 incluye, segun su propio README, los conjuntos de test de los benchmarks de manuscrito que utilizo, sin especificar cuales; una comprobacion encontro un 3,8 % de solapamiento con las etiquetas de test de MathWriting, aunque el modelo no rindio mejor en esas muestras, por lo que no hay indicios de memorizacion, pero no puede descartarse.
+- MathWriting contiene matematicas de nivel investigador, no deberes escolares; el rendimiento en formulas escolares no esta medido.
+- La salida siempre viene envuelta entre `\[` y `\]`; hay que eliminarlos antes de usar el LaTeX.
+- No se ha medido el rendimiento en telefono ni en tablet.
+- Los datos de entrenamiento de TexTeller provienen de varias fuentes cuyos terminos no se reproducen; si se distribuyen estos archivos de forma amplia o comercial, deben revisarse por separado.
+- Riesgo de alucinacion: no documentado de forma especifica, pero al ser un modelo generativo de LaTeX puede producir formulas sintacticamente validas pero incorrectas.
+- Sesgos conocidos: no disponibles.
+- Esta conversion no esta hecha ni respaldada por los autores originales de TexTeller.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nfa04/texteller-onnx-8bit
-- Repositorio GitHub de la conversión: https://github.com/nfa04/texteller-onnx-8bit/tree/main
-- Releases de la conversión: https://github.com/nfa04/texteller-onnx-8bit/releases
-- Modelo original TexTeller 3.0: https://huggingface.co/OleehyO/TexTeller
-- Repositorio original TexTeller: https://github.com/OleehyO/TexTeller
-- Conjunto MathWriting: https://github.com/google-research/google-research/tree/master/mathwriting
+- Modelo base en Hugging Face: https://huggingface.co/OleehyO/TexTeller
+- Repositorio original de TexTeller: https://github.com/OleehyO/TexTeller
+- Conjunto de datos MathWriting: https://github.com/google-research/google-research/tree/master/mathwriting

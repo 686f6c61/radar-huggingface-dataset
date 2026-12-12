@@ -2,91 +2,100 @@
 
 ## Resumen
 
-Chess-Pretrain-Models es una colección de modelos de lenguaje preentrados específicamente para ajedrez, desarrollada por Pavel's Lab de la Universidad de Nueva York (NYU). Forma parte de un estudio sobre asignación de cómputo (compute allocation) que investiga cómo distribuir recursos entre el tamaño del modelo y la cantidad de tokens de entrenamiento para optimizar el rendimiento en una tarea concreta. El repositorio contiene decenas de modelos base (sin fine-tuning) de distintos tamaños —desde 5 millones hasta 680 millones de parámetros— entrenados con volúmenes de datos que van desde 80 millones hasta 53 mil millones de tokens de partidas de ajedrez en notación algebraica.
+Chess-Pretrain-Models es una familia de modelos de lenguaje de tipo base (pretrained, sin ajuste fino supervisado) especializados en ajedrez, publicada por el grupo de investigacion pavelslab-nyu. No se trata de un unico modelo, sino de una coleccion de 60 y tantas variantes organizadas en subcarpetas con el patron `model_{tamano}_{tokens_pretraining}`, donde el tamano se expresa en millones de parametros (de 5m a 680m) y los tokens de preentrenamiento en miles de millones (de 0,13B a 53B). El objetivo declarado es servir de base para un estudio de asignacion optima de computo (compute-allocation study) en el dominio del ajedrez, es decir, determinar como repartir un presupuesto fijo de FLOPs entre parametros y tokens de entrenamiento.
 
-Los modelos están basados en la arquitectura Qwen3, según las etiquetas del repositorio, y se distribuyen en formato safetensors con licencia MIT, lo que permite uso comercial sin restricciones. Cada subcarpeta del repositorio contiene un modelo independiente con su propia tarjeta de evaluación (pass@1 y pass@16) sobre un benchmark de ajedrez multi-turno. Los modelos base sirven como punto de partida para fine-tuning posterior; los autores publican los modelos SFT-thinking (entrenados con razonamiento) en un repositorio hermano. La relevancia de este trabajo radica en que proporciona datos empíricos sobre scaling laws en dominios especializados y ofrece modelos pequeños y eficientes para tareas de ajedrez que pueden ejecutarse en hardware modesto.
+El modelo esta etiquetado con `qwen3`, lo que sugiere que la arquitectura subyacente deriva de la familia Qwen3, aunque la model card no detalla la arquitectura interna. Los modelos se distribuyen en formato safetensors y requieren `transformers` con `trust_remote_code=True` debido a un tokenizador personalizado (`tokenizer.py`). El repositorio completo ocupa 44,2 GB, coherente con la suma de decenas de variantes de pequeno tamano.
 
-## Especificaciones técnicas
+La relevancia actual es fundamentalmente metodologica y de investigacion: ofrece una curva empirica de rendimiento frente a tokens de preentrenamiento para distintos tamanos, con metricas pass@1 y pass@16 sobre un benchmark de ajedrez multi-turno (familia test_B0). No esta pensado como modelo de produccion generalista, sino como material reproducible para estudiar leyes de escalado en un dominio acotado y verificable.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only basado en Qwen3 (detalles no disponibles) |
-| Parametros totales | Varía por submodelo: desde 5 millones hasta 680 millones (y posiblemente más, la tabla se corta en 680m) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (solo safetensors originales) |
-| Idiomas soportados | No aplica (el modelo opera sobre secuencias de movimientos de ajedrez, no lenguaje natural) |
+| Arquitectura | Transformer decoder-only derivada de Qwen3 (segun tag `qwen3`); detalles internos no disponibles |
+| Parametros totales | Familia de variantes: 5m, 10m, 20m, 32m, 50m, 100m, 200m, 410m y 680m |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (solo se distribuyen pesos safetensors) |
+| Idiomas soportados | no disponible; el dominio es notacion algebraica de ajedrez |
 | Licencia | MIT |
-| Formato de pesos | Safetensors |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-Los modelos siguen la arquitectura Qwen3, un transformer decoder-only estándar con atención causal. No se han publicado detalles específicos sobre el número de capas, dimensiones de atención o configuración exacta de cada variante, aunque por los tamaños (5m a 680m) se infieren configuraciones compactas típicas de modelos pequeños. El tokenizador es personalizado (se requiere `trust_remote_code=True`) y está diseñado para codificar movimientos de ajedrez en notación algebraica estándar (por ejemplo, "1. d4 Nf6 2. c4 g6").
+La model card no describe en detalle la arquitectura interna. El tag `qwen3` y la libreria `transformers` apuntan a un transformer decoder-only con tokenizador propio adaptado a la notacion de ajedrez (PGN/notacion algebraica), lo que obliga a usar `trust_remote_code=True`. Cada variante se entrena desde cero con un presupuesto de tokens que oscila entre 0,13B y 53B, y el nombre de la subcarpeta codifica ambos ejes (parametros y tokens) con dos cifras significativas.
 
-El entrenamiento se realizó sobre un corpus de partidas de ajedrez tokenizadas, cuyo volumen total asciende a 54 mil millones de tokens según el dataset `pretrain_v1_54B` publicado en Inferix. El estudio de asignación de cómputo explora sistemáticamente combinaciones de tamaño de modelo (5m, 10m, 20m, 32m, 50m, 100m, 200m, 410m, 680m) y cantidad de tokens de preentrenamiento (desde 0.08B hasta 53B), lo que permite trazar curvas de rendimiento en función de ambos ejes. No se aplicaron técnicas de alineación como RLHF o DPO; son modelos base puros entrenados con pérdida de entropía cruzada sobre el siguiente token. Los modelos SFT-thinking (fine-tuning con razonamiento) se publican por separado en `Chess-SFT-Models`.
+El entrenamiento es exclusivamente de preentrenamiento sobre secuencias de partidas de ajedrez; no hay indicios de RLHF, DPO ni ajuste supervisado en este repositorio. Los modelos con ajuste SFT y modo "thinking" se publican por separado en `Chess-SFT-Models`. La innovacion principal no es arquitectonica sino experimental: la matriz completa de tamanos y presupuestos de tokens permite trazar curvas de escalado en un dominio con metrica objetiva (pass@k sobre continuaciones de partidas), algo poco habitual fuera del texto general.
 
 ## Capacidades
 
-- Generación de movimientos de ajedrez: el modelo continúa secuencias de movimientos en notación algebraica, produciendo el siguiente movimiento de forma autoregresiva.
-- Comprensión de posiciones: al ser entrenado con secuencias completas de partidas, el modelo codifica representaciones internas de posiciones y tácticas.
-- Soporte multi-turno: el benchmark de evaluación (test_B0) mide la capacidad de mantener coherencia a lo largo de varias jugadas.
-- Sin capacidades de lenguaje natural: no procesa texto libre, solo secuencias de movimientos.
-- Sin tool calling ni funciones de agente: es un modelo puramente generativo para ajedrez.
-- Sin visión ni audio: entrada y salida exclusivamente textual (notación de ajedrez).
+- Continuacion de partidas de ajedrez a partir de una secuencia de jugadas en notacion algebraica (por ejemplo, `1. d4 Nf6 2. c4 g6`).
+- Generacion de movimientos legales y plausibles en contextos multi-turno, evaluada con pass@1 y pass@16 sobre la familia test_B0.
+- Modelado de secuencias de notacion PGN mediante tokenizador especializado.
+- No dispone de modo thinking ni de etiquetas think (eso corresponde a los modelos SFT).
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni multilingueismo general.
+- Capacidad de razonamiento limitada al dominio del ajedrez; no es un modelo de proposito general.
 
 ## Casos de uso
 
-- Análisis de aperturas: el modelo puede generar variantes de apertura para estudiar líneas teóricas. Por ejemplo, dado "1. e4 e5 2. Nf3", sugiere respuestas plausibles según la distribución aprendida de partidas de alto nivel.
-- Generación de partidas sintéticas: permite crear grandes volúmenes de partidas artificiales para entrenar otros sistemas (por ejemplo, motores de evaluación o redes neuronales de valoración).
-- Estudio de scaling laws: los múltiples puntos de tamaño/tokens permiten a investigadores analizar cómo varía el rendimiento con la asignación de cómputo, útil para diseñar experimentos de preentrenamiento en dominios especializados.
-- Fine-tuning para tareas específicas: los modelos base sirven como inicialización para entrenar modelos con razonamiento (SFT-thinking) o para tareas como predicción de resultado, detección de tácticas o clasificación de aperturas.
-- Evaluación de arquitecturas: al ser pequeños y rápidos de ejecutar, son ideales para probar variaciones de arquitectura o técnicas de entrenamiento (por ejemplo, diferentes tasas de aprendizaje o schedules) antes de escalar a modelos grandes.
-- Aplicaciones educativas: integración en herramientas de enseñanza de ajedrez que sugieren movimientos o explican variantes, ejecutables en hardware de bajo coste.
+- Estudio de leyes de escalado: comparar pass@1 frente a tokens de preentrenamiento para cada tamano (por ejemplo, 20m pasa de 5,8% con 0,53B a 13,7% con 53B) y ajustar curvas de asignacion optima de computo.
+- Punto de partida para ajuste fino: usar una variante como `model_680m_6.4B` como inicializacion para SFT o RL sobre ajedrez, aprovechando que ya modela notacion y estructura de partidas.
+- Generacion de movimientos en entornos de bajo recursos: las variantes de 5m a 50m caben en CPU o GPUs muy modestas, utiles para demos educativas de ajedrez por IA.
+- Investigacion en tokenizadores de dominio: el `tokenizer.py` personalizado sirve para estudiar como la tokenizacion especifica de notacion ajedrez afecta al rendimiento frente a tokenizadores genericos.
+- Benchmarking reproducible: el conjunto de variantes permite replicar experimentos de scaling en un dominio verificable, con metricas pass@k bien definidas.
+- Analisis de saturacion de datos: las curvas muestran rendimientos decrecientes (por ejemplo, 100m pasa de 17,4% a 17,8% entre 20B y 40B), utiles para estudiar cuellos de botella de capacidad frente a datos.
+- Base para destilacion: emplear las variantes grandes (410m, 680m) como profesores para destilar en las pequenas y medir la ganancia en la curva.
 
 ## Benchmarks y rendimiento
 
-Los autores publican resultados de pass@1 y pass@16 sobre el benchmark multi-turno de ajedrez (test_B0) para cada modelo. La siguiente tabla recoge una selección representativa de la colección completa:
+Resultados de pass@k sobre el benchmark de ajedrez multi-turno (familia test_B0), modelos base de preentrenamiento. Se reproduce una seleccion representativa de la tabla de la model card:
 
-| Modelo | Tamaño | Tokens de preentrenamiento | Pass@1 | Pass@16 |
+| Modelo | Parametros | Tokens preentrenamiento | pass@1 | pass@16 |
 |---|---|---|---|---|
-| model_5m_2.1B | 5m | 2.1B | 11.8% | 52.8% |
-| model_20m_53B | 20m | 53B | 40.4% | 86.9% |
-| model_50m_41B | 50m | 41B | 55.3% | 93.8% |
-| model_100m_40B | 100m | 40B | 61.8% | 94.8% |
-| model_200m_40B | 200m | 40B | 67.5% | 95.7% |
-| model_410m_26B | 410m | 26B | 66.7% | 94.9% |
-| model_680m_12B | 680m | 12B | 60.2%* | 94.0%* |
+| model_5m_2.1B | 5m | 2,1B | 6,4% | 29,3% |
+| model_20m_16B | 20m | 16B | 12,3% | 38,2% |
+| model_50m_41B | 50m | 41B | 16,1% | 41,5% |
+| model_100m_40B | 100m | 40B | 17,8% | 41,7% |
+| model_200m_40B | 200m | 40B | 19,9% | 42,9% |
+| model_410m_26B | 410m | 26B | 20,5% | 43,5% |
+| model_680m_6.4B | 680m | 6,4B | 17,4% | 41,2% |
 
-*Los valores para model_680m_12B se extraen de la tabla truncada en la información proporcionada; el dato de pass@1 es 60.2% y pass@16 94.0% según la fila visible.
-
-La tabla completa con todos los modelos está disponible en la model card de Hugging Face. No se han publicado comparaciones con otros modelos de ajedrez basados en transformers en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible para tareas fuera del ajedrez (MMLU, HumanEval, GSM8K u otras). Las celdas marcadas con guion en la model card (por ejemplo, `model_50m_9.2B` y `model_200m_1.1B`) no tienen metrica reportada.
 
 ## Requisitos de hardware
 
-- Los modelos individuales son muy pequeños (5m a 680m parámetros), por lo que caben en cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) e incluso en CPU con cuantización.
-- VRAM estimada: un modelo de 680m en FP32 requiere aproximadamente 2.7 GB; en FP16 o int8, menos de 1.5 GB. Los modelos más pequeños (5m-50m) necesitan menos de 200 MB.
-- El repositorio completo ocupa 43.7 GB porque contiene decenas de modelos; se recomienda descargar solo el submodelo necesario mediante `snapshot_download` con `allow_patterns`.
-- Despliegue: compatible con Hugging Face Transformers (con `trust_remote_code=True`). No se mencionan integraciones con vLLM, llama.cpp u Ollama, pero al ser modelos estándar de transformers podrían adaptarse.
-- Latencia: en GPU consumer, un modelo de 100m genera un movimiento en milisegundos; en CPU, en decenas de milisegundos. No hay datos oficiales de throughput.
+- VRAM estimada para inferencia en fp16: aproximadamente 2 MB por cada millon de parametros, es decir, unos 10 MB para 5m, 1,4 GB para 680m. En fp32, el doble.
+- Las variantes de 5m a 100m caben holgadamente en cualquier GPU consumer (RTX 3060, 4060, 4090) e incluso en CPU.
+- La variante mayor, 680m, requiere menos de 2 GB en fp16, por lo que cabe en GPUs integradas y en cualquier GPU dedicada moderna.
+- Despliegue recomendado: `transformers` con `trust_remote_code=True`; es necesario descargar la subcarpeta con `snapshot_download` y cargar desde ruta local, porque el loader de codigo remoto ignora `subfolder=`.
+- vLLM, llama.cpp, Ollama y TGI no estan documentados para estos modelos; la compatibilidad no esta garantizada por el tokenizador personalizado.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano, la inferencia en GPU es de milisegundos por token en las variantes pequenas.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en el dominio del ajedrez con arquitectura transformer y evaluación pública. Existen alternativas tradicionales como Stockfish o Leela Chess Zero, pero no son modelos de lenguaje y no pueden compararse directamente en métricas de generación de secuencias. Por tanto, la comparativa se limita a los propios modelos de la colección, que varían en tamaño y tokens de entrenamiento. No disponible.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Chess-Pretrain-Models (680m) | 680m | no disponible | pass@1 17,4% (6,4B tokens) | MIT | Hugging Face |
+| Chess-SFT-Models (pavelslab-nyu) | misma familia | no disponible | ajustado con SFT y modo thinking | MIT | Hugging Face |
+| Maia Chess (maia-1100 a 1900) | ~20m-60m | tablero | prediccion de jugadas humanas por nivel | no disponible | GitHub / Lichess |
+| Leela Chess Zero | redes grandes | tablero | fuerza de juego de nivel GM | GPL / open | lczero.org |
+
+La comparacion directa es limitada: Maia y Leela se evaluan por fuerza de juego (Elo) y no por pass@k sobre continuaciones, mientras que esta familia es un experimento de scaling, no un motor de ajedrez. No hay datos de benchmarks cruzados con esos sistemas en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Modelos base sin fine-tuning: no han sido alineados con instrucciones ni entrenados para razonamiento explícito; su salida es puramente estadística.
-- Riesgo de movimientos ilegales: al ser generativos, pueden producir secuencias que violan las reglas del ajedrez (especialmente en modelos pequeños o con pocos tokens de entrenamiento).
-- Sin comprensión de lenguaje natural: no entienden preguntas ni comandos en texto libre; solo aceptan secuencias de movimientos en notación algebraica.
-- Sesgos de datos: el corpus de entrenamiento no está documentado en cuanto a distribución de niveles de juego, aperturas o periodos históricos; puede reflejar sesgos de las partidas fuente.
-- Dependencia de código remoto: el tokenizador personalizado requiere `trust_remote_code=True`, lo que implica ejecutar código no auditado de Hugging Face.
-- Limitación de contexto: no se ha publicado la longitud máxima de contexto; es probable que esté limitada a partidas completas o fragmentos largos, pero no se confirma.
-- Restricciones de licencia: la licencia MIT permite uso comercial sin restricciones, pero el usuario debe verificar que los datos de entrenamiento (dataset `pretrain_v1_54B`) no tengan limitaciones adicionales.
+- Son modelos base sin ajuste de instrucciones: no siguen ordenes ni responden a prompts conversacionales; solo continuan secuencias de notacion.
+- Los pass@1 absolutos son bajos (maximo 20,5% en la tabla), por lo que no son adecuados como motor de ajedrez autonomo.
+- Riesgo de alucinacion alto: pueden generar jugadas ilegales o secuencias incoherentes, especialmente las variantes pequenas.
+- Longitud de contexto no documentada; el rendimiento en partidas largas puede degradarse.
+- El tokenizador personalizado exige `trust_remote_code=True`, lo que implica ejecutar codigo del autor y anade riesgo de seguridad en produccion.
+- La carga por subcarpeta requiere descarga local; el flujo estandar de `from_pretrained` con `subfolder` no funciona.
+- Licencia MIT permite uso comercial, pero al ser modelos de investigacion sin garantias, no se recomienda su despliegue en produccion sin validacion.
+- Sesgos: el corpus de entrenamiento no esta descrito, por lo que se desconoce su cobertura de aperturas, estilos de juego y niveles de habilidad.
+- Idiomas: no se documenta soporte multilingue; el dominio es notacion de ajedrez, principalmente en ingles.
 
 ## Enlaces
 
-- [Repositorio Hugging Face](https://huggingface.co/pavelslab-nyu/Chess-Pretrain-Models)
-- [Repositorio GitHub pre2post-chess](https://github.com/pavelslab-nyu/pre2post-chess)
-- [Dataset de preentrenamiento en Inferix](https://inferix.co/datasets/pavelslab-nyu/pretrain_v1_54B)
-- [Modelos SFT-thinking (repositorio hermano)](https://huggingface.co/pavelslab-nyu/Chess-SFT-Models)
-- [Paper en arxiv (referencia)](https://arxiv.org/abs/2607.16097)
+- Modelo en Hugging Face: https://huggingface.co/pavelslab-nyu/Chess-Pretrain-Models
+- Modelos SFT relacionados: https://huggingface.co/pavelslab-nyu/Chess-SFT-Models
+- Paper referenciado (arXiv:2607.16097): https://arxiv.org/abs/2607.16097

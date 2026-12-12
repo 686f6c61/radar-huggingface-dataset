@@ -39,7 +39,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 4,
   "trending_score": 0,
   "parameters": 14770033664,
   "parameters_human": "14.77B",
@@ -56,8 +56,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "traphic/arma-filo-v3-GGUF",
+  "renamed_at": "2026-12-12T14:13:57.381Z",
   "benchmarks": [],
   "sources": []
 }

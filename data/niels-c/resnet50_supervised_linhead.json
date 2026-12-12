@@ -36,31 +36,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "niels-c (Niels) - Models - Hugging Face",
-      "url": "https://huggingface.co/niels-c/models",
-      "snippet": "User profile of Niels on Hugging Face"
-    },
-    {
-      "title": "niels-c (Niels) - Hugging Face",
-      "url": "https://huggingface.co/niels-c",
-      "snippet": "User profile of Niels on Hugging Face"
-    },
-    {
-      "title": "ResNet50 - Qualcomm AI Hub",
-      "url": "https://aihub.qualcomm.com/models/resnet50",
-      "snippet": "ResNet50 Imagenet classifier and general purpose backbone. ResNet50 is a machine learning model that can classify images from the Imagenet dataset. It can also be used as a backbone in building more complex models for specific use cases."
-    },
-    {
-      "title": "What Is Instruction Tuning? How Supervised Fine-Tuning Makes Models ...",
-      "url": "https://www.unite.ai/what-is-instruction-tuning-how-supervised-fine-tuning-makes-models-useful/",
-      "snippet": "AI Fundamentals What Is Instruction Tuning? How Supervised Fine-Tuning Makes Models Useful Instruction tuning uses examples of instructions and desired responses to make a pretrained model more useful, controllable, and consistent in interactive tasks. This guide explains the mechanism, trade-offs, evaluation, and controls that matter in practice."
-    },
-    {
-      "title": "ResNet50 - Qualcomm AI Hub",
-      "url": "https://aihub.qualcomm.com/compute/models/resnet50",
-      "snippet": "ResNet50 is a machine learning model that can classify images from the Imagenet dataset. It can also be used as a backbone in building more complex models for specific use cases."
-    }
-  ]
+  "sources": []
 }

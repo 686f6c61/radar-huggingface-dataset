@@ -2,64 +2,63 @@
 
 ## Resumen
 
-LvW-Embed es un modelo de embeddings multimodales derivado de google/embeddinggemma-2, desarrollado por el usuario Lucasgitguy-co. Su innovación principal consiste en sustituir el codificador visual original por uno reentrenado específicamente para leer el texto contenido en imágenes, de modo que una búsqueda por palabras clave sobre una página escaneada, una captura de pantalla, una diapositiva o un cartel devuelva la imagen correcta con mayor frecuencia. Los pesos de texto y audio permanecen intactos respecto al modelo base, por lo que un índice de texto construido con EmbeddingGemma 2 sigue siendo válido y los vectores de imagen caen en el mismo espacio de 768 dimensiones.
+LvW-Embed es un modelo de embedding multimodal derivado de EmbeddingGemma 2 de Google, desarrollado por el usuario Lucasgitguy-co. Su particularidad es que incorpora un codificador visual reentrenado capaz de leer el texto contenido en imagenes, de modo que una busqueda por palabras presentes en una pagina escaneada, una captura de pantalla, una diapositiva o un cartel encuentra esa imagen con mas frecuencia. Los embeddings de texto y audio son exactamente los de EmbeddingGemma 2, ya que esos pesos no se modificaron, por lo que un indice de texto existente de EmbeddingGemma 2 sigue siendo valido y los vectores de imagen caen en el mismo espacio de 768 dimensiones.
 
-El modelo se distribuye en varios formatos (safetensors, ONNX, OpenVINO y GGUF) y esta ficha cubre la variante GGUF para llama.cpp. El repositorio GGUF contiene 271.002.648 parámetros en pesos de texto y un proyector visual separado (mmproj), con un tamaño total de repositorio de 2,6 GB. La licencia es Apache 2.0.
+El modelo base cuenta con 271.002.648 parametros. Esta ficha cubre la variante GGUF, pensada para llama.cpp, con el modelo de texto y el proyector visual (mmproj) en ficheros separados. La relevancia actual reside en el auge de la recuperacion documental visual (ViDoRe, OCR sobre documentos escaneados) y en la posibilidad de reutilizar infraestructura de texto ya desplegada sin reindexar.
 
-Es relevante ahora porque aborda un problema concreto de recuperación visual de documentos (visual document retrieval) y OCR semántico, un nicho donde la mayoría de los embeddings multimodales genéricos rinden peor en páginas densas. No obstante, el autor declara explícitamente que la puerta de calidad fijada antes del entrenamiento no se superó en varios criterios, lo que conviene tener en cuenta antes de adoptarlo en producción.
+El autor declara explicitamente que la puerta de liberacion fijada antes del entrenamiento no se supero: la mejora media en OCR quedo justo por debajo del objetivo de +5 puntos y ViDoRe documento QA empeoro con el presupuesto de 560 tokens visuales. Es, por tanto, un modelo con mejoras claras en busqueda de texto en paginas completas y parrafos, pero con regresiones medibles en algunas tareas de QA documental.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con codificador de texto (EmbeddingGemma 2) y codificador visual reentrenado; proyector multimodal separado |
-| Parametros totales | 271.002.648 (pesos de texto, safetensors) |
+| Arquitectura | Transformer de embedding multimodal (texto de EmbeddingGemma 2 + codificador visual reentrenado) |
+| Parametros totales | 271.002.648 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8192 tokens (configuración recomendada en llama-server) |
+| Longitud de contexto | 8192 tokens (configuracion de llama-server en la model card) |
 | Tipos de cuantizacion | BF16, Q8_0, Q4_K_M (texto); BF16 y Q8_0 (mmproj) |
-| Idiomas soportados | Multilingüe (sin listado cerrado de idiomas) |
+| Idiomas soportados | multilingue (los conjuntos OCR de evaluacion cubren 17 idiomas, incluidos chino, japones y coreano) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (también safetensors, ONNX y OpenVINO en otros repositorios) |
+| Formato de pesos | GGUF (tambien safetensors, ONNX y OpenVINO en repos separados) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de EmbeddingGemma 2 y conserva sin modificar sus pesos de texto y audio (el autor verifica que son idénticos bit a bit al modelo base). El cambio se concentra en el codificador visual, reentrenado mediante destilación de dos profesores: Granite Embedding 748M vision r2 (IBM), orientado a documentos y texto renderizado con modo multi-vector, y Mistral Multimodal Embed 1B, orientado a fotografías con texto incrustado. El resultado es un codificador visual que produce un único vector de 768 dimensiones por imagen, alineado con el espacio de embeddings de texto del modelo base.
+El modelo parte de EmbeddingGemma 2, cuyos pesos de texto y audio se conservan sin tocar (el autor verifica que son identicos bit a bit al base). Sobre esa base se reentrena unicamente el codificador visual, que aprende de dos profesores: Granite Embedding 748M vision r2 de IBM (multivector, fuerte en documentos) para texto renderizado y paginas, y Mistral Multimodal Embed 1B para fotografias con texto incrustado. La salida visual se proyecta al mismo espacio de 768 dimensiones que el texto, lo que permite mezclar vectores de imagen y de texto en un unico indice.
 
-Los datos de entrenamiento citados incluyen wikimedia/wikipedia, google/docci y lmms-lab-encoder/TextCaps. El presupuesto visual se controla mediante tokens suaves por imagen (280 o 560), configurables en llama.cpp con las banderas `--image-min-tokens` y `--image-max-tokens`; sin ellas, el modelo deriva del comportamiento probado (coseno 0,90 en una página de prueba). La integración con llama.cpp separa el modelo de texto y el proyector visual en ficheros distintos que deben cargarse conjuntamente.
+Los datos de entrenamiento declarados incluyen wikimedia/wikipedia, google/docci y lmms-lab-encoder/TextCaps. Los conjuntos de evaluacion OCR se generaron con renders de 400 imagenes retenidas en 17 idiomas, usando fuentes DejaVu y Liberation y articulos de Wikipedia no vistos en entrenamiento. El presupuesto de tokens visuales por imagen es configurable: 560 para paginas y escaneos, 280 para fotografias. No se detalla en la informacion disponible el numero total de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de embeddings de texto, imagen y audio en un espacio compartido de 768 dimensiones.
-- Recuperación visual de documentos: búsqueda de texto dentro de imágenes (páginas escaneadas, capturas, diapositivas, carteles).
-- OCR semántico: localización de imágenes que contienen una consulta textual dada.
-- Similitud semántica de frases (sentence-similarity) y extracción de características.
-- Recuperación multimodal texto-imagen e imagen-texto (TextCaps, COCO, DOCCI).
-- Extracción de características de imagen (image-feature-extraction).
-- Soporte multilingüe, con conjuntos de evaluación OCR en 17 idiomas.
-- Compatibilidad con endpoints (tag endpoints_compatible) e integración con llama.cpp.
-- No es un modelo generativo: no produce texto libre ni soporta tool calling ni razonamiento multi-paso.
+- Generacion de embeddings de texto con los pesos intactos de EmbeddingGemma 2.
+- Embeddings de imagen en el mismo espacio de 768 dimensiones que el texto.
+- Lectura de texto dentro de imagenes (OCR implicito) para recuperacion visual de documentos.
+- Busqueda texto a imagen y imagen a texto (sentence-similarity, image-feature-extraction).
+- Recuperacion de documentos visuales (visual-document-retrieval) y QA documental (ViDoRe).
+- Soporte multilingue en las tareas de OCR evaluadas (17 idiomas).
+- Compatibilidad con llama.cpp mediante ficheros GGUF separados de texto y proyector visual.
+- No se menciona soporte de tool calling, agentes ni modo de razonamiento; es un modelo de embedding, no generativo.
 
 ## Casos de uso
 
-- Búsqueda de texto en archivos escaneados: indexar páginas de PDF renderizadas como imágenes y recuperar la página que contiene un término o frase, aprovechando la mejora en R@1 de páginas completas (69,75 frente a 62,75 del base a 560 tokens).
-- Recuperación de documentos visuales (ViDoRe): localizar la página o figura relevante en corpus de informes y artículos científicos, con mejoras destacadas en ArxivQA (66,69 frente a 63,93 nDCG@5 a 560).
-- Gestión documental empresarial: buscar en capturas de pantalla, presentaciones y facturas escaneadas sin OCR previo, usando el modelo como extractor de embeddings en un pipeline de búsqueda vectorial.
-- Moderación y catalogación de imágenes con texto: detectar y agrupar imágenes que contienen ciertas leyendas o marcas de agua mediante similitud de embeddings.
-- Accesibilidad: generar índices de imágenes con texto para sistemas de búsqueda por voz o lectura asistida, apoyándose en el soporte multilingüe.
-- Deduplicación y clustering de documentos visuales: agrupar páginas o diapositivas similares a partir de sus vectores de 768 dimensiones.
-- Búsqueda multimodal en catálogos: recuperar fotografías de producto que contienen texto (etiquetas, precios) usando consultas textuales, con el presupuesto de 280 tokens recomendado para fotos.
+- Busqueda en archivos escaneados: indexar paginas de PDF escaneados con el presupuesto de 560 tokens visuales y permitir consultas por palabras del texto visible; la model card reporta R@1 de 69,75 en paginas completas frente a 62,75 del base.
+- Recuperacion de parrafos en capturas y diapositivas: usar 280 tokens visuales para fragmentos de texto en imagenes; el modelo mejora el R@1 de parrafos de 83,75 a 93 respecto al base.
+- Reutilizacion de indices de texto existentes: al conservar los pesos de texto de EmbeddingGemma 2, un indice ya construido sigue siendo valido y solo hay que anadir los vectores de imagen al mismo espacio de 768 dimensiones.
+- Busqueda en documentacion tecnica con formulas y tablas: el modelo mejora en ArxivQA (nDCG@5 de 56,82 a 64,73) y TabFQuAD (85,49 a 89,02), util para repositorios de papers y manuales.
+- Moderacion y catalogacion de imagenes con texto: detectar carteles, etiquetas o rotulos en fotografias usando el presupuesto de 280 tokens, adecuado para fotos con texto incrustado.
+- Despliegue en entornos con recursos limitados: la cuantizacion Q4_K_M ocupa 173 MB y mantiene una similitud coseno de 0,98 frente al modelo en safetensors, lo que permite ejecutarlo en CPU o en GPU de gama baja.
+- Sistemas de atencion al cliente con base de conocimiento visual: combinar busqueda de texto y de capturas de pantalla en un unico indice para localizar respuestas en manuales o tickets con imagenes.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor en un Apple M4, con el modelo safetensors. 280 y 560 son los presupuestos de tokens visuales por imagen. Los conjuntos OCR son 400 renders retenidos en 17 idiomas.
+Resultados medidos por el autor en un Apple M4 con el modelo en safetensors. 280 y 560 son los presupuestos de tokens visuales por imagen.
 
 | Test | EmbeddingGemma 2 @280 | LvW-Embed @280 | EmbeddingGemma 2 @560 | LvW-Embed @560 |
 |---|---:|---:|---:|---:|
-| Líneas sueltas, query → image R@1 | 99,75 | 99,75 | 99,5 | 99,5 |
-| Párrafos, query → image R@1 | 83,75 | 93 | 85 | 92,75 |
-| Páginas completas, query → image R@1 | 54 | 55,25 | 62,75 | 69,75 |
-| Páginas completas, query → image R@5 | 82,25 | 87,75 | 87,5 | 93,5 |
-| Páginas completas, image → su texto R@1 | 91 | 95,25 | 95,75 | 95,75 |
+| Lineas sueltas, query → image R@1 | 99,75 | 99,75 | 99,5 | 99,5 |
+| Parrafos, query → image R@1 | 83,75 | 93 | 85 | 92,75 |
+| Paginas completas, query → image R@1 | 54 | 55,25 | 62,75 | 69,75 |
+| Paginas completas, query → image R@5 | 82,25 | 87,75 | 87,5 | 93,5 |
+| Paginas completas, image → su texto R@1 | 91 | 95,25 | 95,75 | 95,75 |
 | ViDoRe DocVQA nDCG@5 | 35,31 | 34,55 | 36,34 | 31,75 |
 | ViDoRe InfoVQA nDCG@5 | 75,43 | 71,52 | 79,46 | 72,66 |
 | ViDoRe ArxivQA nDCG@5 | 56,82 | 64,73 | 63,93 | 66,69 |
@@ -70,54 +69,51 @@ Resultados medidos por el autor en un Apple M4, con el modelo safetensors. 280 y
 | COCO 1k, image → text R@1 | 87,8 | 89,6 | no ejecutado | no ejecutado |
 | DOCCI 1k, text → image R@1 | 99,2 | 99 | no ejecutado | no ejecutado |
 | DOCCI 1k, image → text R@1 | 98,6 | 98,8 | no ejecutado | no ejecutado |
-| OCR media, query → image R@1 | 79,17 | 82,67 | 82,42 | 87,33 |
-| ViDoRe media nDCG@5 | 63,26 | 64,95 | 67 | 64,54 |
+| OCR medio, query → image R@1 | 79,17 | 82,67 | 82,42 | 87,33 |
+| ViDoRe medio nDCG@5 | 63,26 | 64,95 | 67 | 64,54 |
 
-Puerta de calidad fijada antes del entrenamiento: falló en OCR R@1 a 280 (82,67 frente a 84,17 requerido) y a 560 (87,33 frente a 87,42), y en ViDoRe a 560 (64,54 frente a 67). Pasó en ViDoRe a 280, COCO 1k, TextCaps val y en la identidad bit a bit de los pesos de texto y audio.
+Puerta de liberacion fijada antes del entrenamiento: fallo en OCR a 280 (82,67 frente a 84,17 requerido), fallo en OCR a 560 (87,33 frente a 87,42), paso en ViDoRe a 280 (64,95 frente a 63,26), fallo en ViDoRe a 560 (64,54 frente a 67), paso en COCO 1k (81,19 frente a 80,78), paso en TextCaps val (96 frente a 95,2) y paso en identidad bit a bit de pesos de texto y audio.
+
+Paridad GGUF frente a safetensors al mismo presupuesto (similitud coseno): BF16 + mmproj BF16 da 1,0 en pagina renderizada, 0,989 en una linea sobre imagen ancha y 1,0 en texto; Q8_0 + mmproj Q8_0 da 0,9997, 0,989 y 0,99995; Q4_K_M + mmproj Q8_0 da 0,98, 0,97 y 0,995.
 
 ## Requisitos de hardware
 
-- VRAM estimada: muy reducida. Texto en Q4_K_M ocupa 173 MB y en BF16 532 MB; el proyector visual ocupa 529 MB (Q8_0) o 937 MB (BF16). La combinación Q4_K_M + mmproj Q8_0 ronda 700 MB.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no requiere A100 ni H100. Cabe en tarjetas con 2-4 GB de VRAM.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 2 GB de VRAM, e incluso en CPU (las mediciones del autor se hicieron en Apple M4).
-- Opciones de despliegue: llama.cpp (llama-server con `--embedding`), y por los otros repositorios del autor también sentence-transformers, ONNX y OpenVINO. Compatible con endpoints.
-- Configuración recomendada: `llama-server -m LvW-Embed-Q8_0.gguf --mmproj mmproj-LvW-Embed-Q8_0.gguf --embedding --image-min-tokens 560 --image-max-tokens 560 -c 8192 -ub 8192 -b 8192`.
-- Latencia y throughput: no disponibles de forma numérica; las pruebas se ejecutaron en un Apple M4 sin cifras de latencia publicadas.
+- VRAM estimada: el fichero de texto Q4_K_M ocupa 173 MB y el mmproj Q8_0 529 MB; en BF16 el conjunto suma aproximadamente 1,47 GB. La memoria real de inferencia depende del contexto y del numero de imagenes procesadas.
+- GPU recomendadas: el autor ejecuto las pruebas en un Apple M4 y los profesores en una NVIDIA L40S; no se especifican requisitos minimos de GPU en la informacion disponible.
+- Cabe en GPU de consumo: si, dado el tamano de los ficheros (menos de 2 GB en total en BF16), es apto para tarjetas de gama media y para CPU.
+- Opciones de despliegue: llama.cpp mediante llama-server con `--embedding` y `--mmproj`; el autor publica tambien variantes ONNX y OpenVINO en repos separados, y el modelo safetensors es compatible con sentence-transformers.
+- Parametros de ejecucion recomendados: `--image-min-tokens 560 --image-max-tokens 560 -c 8192 -ub 8192 -b 8192` para paginas y escaneos, y 280 para fotografias.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LvW-Embed (este) | 271 M (texto) + proyector visual | 8192 | Embedding multimodal con OCR reforzado | Apache 2.0 | GGUF, safetensors, ONNX, OpenVINO |
-| google/embeddinggemma-2 | no disponible en la información | no disponible | Embedding multimodal base | no disponible | Hugging Face |
-| ibm-granite/granite-embedding-748m-vision-r2 | 748 M | no disponible | Embedding visual multi-vector para documentos | no disponible | Hugging Face |
-| mistralai/Mistral-Multimodal-Embed-1B | 1 B | no disponible | Embedding multimodal para fotos con texto | no disponible | Hugging Face |
+| LvW-Embed | 271 M | 8192 tokens | Embedding multimodal con OCR implicito | Apache 2.0 | GGUF, safetensors, ONNX, OpenVINO |
+| EmbeddingGemma 2 (base) | 271 M | no disponible | Embedding de texto y audio sin lectura de texto en imagen | no disponible | Hugging Face |
+| Granite Embedding 748M vision r2 | 748 M | no disponible | Embedding visual multivector, fuerte en documentos | no disponible | Hugging Face |
+| Mistral Multimodal Embed 1B | 1 B | no disponible | Embedding multimodal para fotos con texto | no disponible | Hugging Face |
 
-En las pruebas del autor en L40S, EmbeddingGemma 2 @280 obtuvo 99,75 / 83,5 / 53,75 en línea/párrafo/página q→i R@1, 63,33 de ViDoRe medio, 95,5 en TextCaps t→i, 75,56 en COCO t→i y 99,3 en DOCCI t→i; Mistral Multimodal Embed 1B obtuvo 98,25 / 80,25 / 53 y 59,6 de ViDoRe medio. Los datos de Granite en esa tabla no están completos en la información disponible.
+En la comparativa de profesores publicada por el autor, EmbeddingGemma 2 @280 obtiene 99,75 / 83,5 / 53,75 en lineas, parrafos y paginas (R@1), 63,33 en ViDoRe medio, 95,5 en TextCaps t→i, 75,56 en COCO t→i y 99,3 en DOCCI t→i. Los datos completos de Granite y Mistral no se incluyen en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- La puerta de calidad fijada antes del entrenamiento no se superó: la mejora media de OCR quedó por debajo del objetivo de +5 y ViDoRe cayó a 560 tokens. El autor lo declara explícitamente.
-- ViDoRe DocVQA e InfoVQA empeoran respecto al base (31,75 frente a 36,34 en DocVQA a 560; 72,66 frente a 79,46 en InfoVQA a 560).
-- COCO text → image R@1 baja de 75,76 a 72,78 a 280 tokens.
-- Es un modelo de embeddings, no generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
-- Requiere fijar manualmente `--image-min-tokens` y `--image-max-tokens`; sin ello los embeddings derivan del comportamiento probado.
-- La cuantización Q4_K_M reduce la paridad con el modelo safetensors (coseno 0,98 en página renderizada, 0,97 en foto con texto).
-- El codificador visual se entrenó con dos profesores concretos; su comportamiento fuera de los dominios cubiertos (documentos renderizados y fotos con texto) no está documentado.
-- No hay información sobre sesgos demográficos, culturales o lingüísticos específicos más allá de la cobertura multilingüe de las pruebas OCR.
-- Riesgo de alucinación no aplica en sentido generativo, pero la recuperación puede devolver imágenes incorrectas en dominios alejados del entrenamiento.
-- Uso comercial permitido por Apache 2.0, sin restricciones adicionales declaradas.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay validación independiente de los resultados.
+- La puerta de liberacion fallo: la mejora media en OCR no alcanza el objetivo de +5 puntos y ViDoRe documento QA empeora a 560 tokens (31,75 frente a 36,34 del base en DocVQA; 72,66 frente a 79,46 en InfoVQA).
+- Regresion en COCO text → image R@1 (72,78 frente a 75,76 del base) y ligera bajada en DOCCI text → image (99 frente a 99,2).
+- El modelo no es generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- El rendimiento depende criticamente del presupuesto de tokens visuales; sin fijar `--image-min-tokens` y `--image-max-tokens`, llama.cpp elige su propio valor y la similitud cae (0,90 frente al modelo a 280 en la prueba del autor).
+- La paridad GGUF no es exacta: Q4_K_M + mmproj Q8_0 baja a 0,97 de coseno en imagenes con una linea de texto.
+- Riesgo de alucinacion en la recuperacion: al ser un modelo de similitud, puede devolver imagenes con texto parcialmente coincidente aunque no contengan la consulta exacta.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base es de Google y el autor no detalla restricciones adicionales derivadas de los profesores Granite y Mistral.
+- No se han publicado datos de sesgo; el entrenamiento con Wikipedia y conjuntos de imagenes puede heredar sesgos de esas fuentes.
+- El soporte multilingue se limita a los 17 idiomas de los conjuntos OCR evaluados; no se especifica cobertura mas amplia.
 
 ## Enlaces
 
 - Modelo GGUF: https://huggingface.co/Lucasgitguy-co/LvW-Embed-GGUF
-- Modelo base: https://huggingface.co/google/embeddinggemma-2
-- Variante safetensors: https://huggingface.co/Lucasgitguy-co/LvW-Embed
+- Modelo safetensors: https://huggingface.co/Lucasgitguy-co/LvW-Embed
 - Variante ONNX: https://huggingface.co/Lucasgitguy-co/LvW-Embed-ONNX
 - Variante OpenVINO: https://huggingface.co/Lucasgitguy-co/LvW-Embed-OpenVINO
-- Profesor visual (documentos): https://huggingface.co/ibm-granite/granite-embedding-748m-vision-r2
-- Profesor visual (fotos): https://huggingface.co/mistralai/Mistral-Multimodal-Embed-1B
-- Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
-- Dataset DOCCI: https://huggingface.co/datasets/google/docci
-- Dataset TextCaps: https://huggingface.co/datasets/lmms-lab-encoder/TextCaps
+- Modelo base: https://huggingface.co/google/embeddinggemma-2
+- Profesor Granite: https://huggingface.co/ibm-granite/granite-embedding-748m-vision-r2
+- Profesor Mistral: https://huggingface.co/mistralai/Mistral-Multimodal-Embed-1B

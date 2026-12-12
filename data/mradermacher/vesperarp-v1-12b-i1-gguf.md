@@ -2,51 +2,50 @@
 
 ## Resumen
 
-VesperaRP-V1-12B-i1-GGUF es la versión cuantizada con GGUF del modelo VesperaRP-V1-12B, desarrollado por Exo AI y cuantizado por mradermacher. Se trata de un modelo de lenguaje de aproximadamente 11.900 millones de parámetros orientado específicamente a roleplay, narrativa y escritura creativa, con un enfoque bilingüe inglés-indonesio y capacidades multilingües. El modelo base se construye sobre la arquitectura Gemma 4 (etiquetada como gemma4_unified en la model card) y ha sido sometido a un proceso de abliteration, eliminando las capas de rechazo para producir un modelo sin censura (uncensored).
+VesperaRP-V1-12B-i1-GGUF es una cuantización en formato GGUF del modelo VesperaRP-V1-12B, desarrollado por Exo AI y cuantizado por mradermacher. Se trata de un modelo de lenguaje de aproximadamente 11.900 millones de parámetros orientado a roleplay, narrativa y escritura creativa, con un enfoque explícito en conversación multi-turno y generación de ficción. La versión cuantizada emplea el método i1 (imatrix) de mradermacher, que produce cuantizaciones de mejor calidad que las estáticas para el mismo tamaño.
 
-La relevancia de esta ficha reside en que el repositorio original (ExoAI0/VesperaRP-V1-12B) no está publicado todavía en el momento de redactar esta ficha, mientras que las cuantizaciones de mradermacher sí están disponibles en formato GGUF, lo que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y derivados. El modelo incorpora un modo dual de razonamiento (dual-mode-thinking) que permite alternar entre generación directa y generación con etiquetas think, y ha sido afinado sobre un conjunto de datasets de roleplay, narrativa y razonamiento multilingüe.
+El modelo se presenta como "abliterated" y "uncensored", lo que implica que se han eliminado o reducido los mecanismos de rechazo del modelo base, además de incorporar un modo dual de razonamiento (etiquetas think) y capacidades bilingües centradas en inglés e indonesio. Está construido sobre una base etiquetada como gemma4, lo que sugiere una arquitectura derivada de la familia Gemma, aunque la model card no detalla la arquitectura interna ni la longitud de contexto.
 
-La licencia es Apache 2.0, lo que facilita su uso comercial, aunque el contenido sin censura y el dominio de aplicación (roleplay, narrativa NSFW en algunos datasets) requieren una evaluación cuidadosa antes de desplegarlo en producción. El tamaño del repositorio (103,4 GB) refleja la presencia de múltiples cuantizaciones GGUF de distintos niveles de compresión.
+La relevancia de esta ficha radica en que ofrece un abanico de cuantizaciones desde 3,1 GB hasta 9,9 GB, lo que permite desplegar un modelo de 12B en hardware de consumo. Su licencia Apache 2.0 facilita el uso comercial, aunque el contenido sin censura y orientado a roleplay exige precauciones en producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only basada en Gemma 4 (gemma4_unified), según etiquetas de la model card |
-| Parámetros totales | 11.907.350.576 (≈11,9 mil millones) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-IQ4_NL, i1-Q4_K_S, i1-Q4_K_M, i1-Q6_K (imatrix) |
-| Idiomas soportados | inglés (en), indonesio (id), multilingüe |
+| Arquitectura | Derivada de gemma4 (según tags); detalles internos no disponibles |
+| Parametros totales | 11.907.350.576 (~11,9B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K |
+| Idiomas soportados | Inglés (en), indonesio (id), multilingüe |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones i1); el modelo base en safetensors/bf16 |
+| Formato de pesos | GGUF (cuantizado); safetensors bf16 en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo base VesperaRP-V1-12B se etiqueta como gemma4_unified, lo que sugiere una arquitectura derivada de Gemma 4 con 11,9 mil millones de parámetros. La model card no detalla la composición exacta del dataset de preentrenamiento ni el número de tokens utilizados. El ajuste fino se realizó sobre una mezcla de datasets orientados a roleplay y narrativa: Gryphe/Sonnet3.5-Charcard-Roleplay, anthracite-org/Stheno-Data-Filtered, anthracite-org/kalo-opus-instruct-22k-no-refusal, Dxniz/Novelist-CoT, taozi555/novel-rp, grimulkan/LimaRP-augmented, agentlans/multi-character-dialogue, Disya/R1-RP-filtered-sharegpt, N8Programs/unslop-good, xyraori/indonesia-roleplay-nsfw, CohereLabs/tiny-aya-l2-thinker-multilingual-reasoning y mlabonne/FineTome-100k.
+La model card no proporciona detalles sobre la arquitectura interna del modelo base más allá de la etiqueta gemma4 y gemma4_unified, que apuntan a una familia transformer derivada de Gemma. Tampoco se especifica el número de tokens de entrenamiento ni la composición exacta del dataset. Sí se listan los conjuntos de datos utilizados en el ajuste fino, que incluyen corpus de roleplay (Gryphe/Sonnet3.5-Charcard-Roleplay, grimulkan/LimaRP-augmented), datos de instrucción sin rechazo (anthracite-org/kalo-opus-instruct-22k-no-refusal), narrativa y cadena de pensamiento (Dxniz/Novelist-CoT, taozi555/novel-rp), diálogo multi-personaje (agentlans/multi-character-dialogue), datos de razonamiento multilingüe (CohereLabs/tiny-aya-l2-thinker-multilingual-reasoning), roleplay en indonesio (xyraori/indonesia-roleplay-nsfw) y un corpus general de instrucción (mlabonne/FineTome-100k).
 
-El modelo ha sido sometido a abliteration, una técnica que elimina la dirección de rechazo en el espacio de activaciones para producir un modelo sin censura. Incorpora un modo dual de razonamiento (dual-mode-thinking) que permite alternar entre respuestas directas y respuestas con etiquetas think, útil para tareas de razonamiento multi-paso. La model card menciona que es un modelo de visión, con archivos mmproj en el repositorio estático, aunque no se detallan las capacidades visuales concretas. Las cuantizaciones i1 utilizan imatrix generado por mradermacher, lo que mejora la calidad respecto a cuantizaciones estáticas equivalentes.
+El modelo incorpora una técnica de "abliteration" para eliminar los rechazos, y un modo dual de pensamiento (dual-mode-thinking) que probablemente permite alternar entre respuestas directas y razonamiento explícito mediante etiquetas think. La cuantización i1 de mradermacher utiliza una matriz de importancia (imatrix) para ponderar la cuantización, lo que mejora la calidad frente a cuantizaciones estáticas del mismo tamaño. No se dispone de información sobre el proceso de alineación (RLHF/DPO) ni sobre innovaciones como decodificación especulativa.
 
 ## Capacidades
 
-- Generación de texto creativo: narrativa, roleplay multi-turno, storytelling y escritura creativa en inglés e indonesio.
-- Modo dual de razonamiento: alternancia entre generación directa y generación con etiquetas think para tareas que requieren razonamiento explícito.
-- Conversación multi-turno: mantenimiento de personajes y contexto en diálogos largos.
-- Capacidades multilingües: inglés, indonesio y otros idiomas no especificados.
-- Modelo sin censura (abliterated/uncensored): sin capas de rechazo en el espacio de activaciones.
-- Posible soporte de visión: la model card indica que es un modelo de visión y que los archivos mmproj están en el repositorio estático, aunque no se detallan las capacidades visuales concretas.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: parcialmente cubierto por el modo dual de razonamiento, sin detalles adicionales.
+- Generación de texto creativo: narrativa, diálogo y descripciones para roleplay y ficción.
+- Roleplay multi-turno: mantiene personajes y contexto conversacional.
+- Escritura creativa: relatos, guiones y desarrollo de tramas.
+- Modo dual de pensamiento: alternancia entre respuestas directas y razonamiento explícito (etiquetas think).
+- Capacidades multilingües: inglés e indonesio como idiomas principales, con soporte multilingüe adicional.
+- Conversación sin censura: el modelo ha sido abliterated, por lo que no aplica rechazos por defecto.
+- No se documenta soporte de tool calling, function calling, agentes ni visión en la información disponible.
 
 ## Casos de uso
 
-- Roleplay conversacional multi-turno: el modelo está afinado específicamente sobre datasets de roleplay (Sonnet3.5-Charcard-Roleplay, LimaRP-augmented, multi-character-dialogue) y mantiene personajes coherentes en diálogos largos, lo que lo hace adecuado para aplicaciones de entretenimiento y ficción interactiva.
-- Escritura creativa asistida: generación de narrativa, diálogos y descripciones en inglés e indonesio, aprovechando el ajuste sobre Novelist-CoT y novel-rp para producir texto con estructura narrativa.
-- Generación de contenido sin restricciones para ficción adulta: el proceso de abliteration elimina las capas de rechazo, lo que permite generar contenido NSFW o temas sensibles que otros modelos rechazarían, siempre que se cumplan los requisitos legales y éticos.
-- Localización y adaptación al indonesio: el ajuste sobre xyraori/indonesia-roleplay-nsfw y CohereLabs/tiny-aya-l2-thinker-multilingual-reasoning proporciona capacidades específicas en indonesio, útil para mercados de habla indonesia.
-- Prototipado rápido en hardware de consumo: las cuantizaciones i1-Q4_K_M (7,5 GB) e i1-Q4_K_S (7,1 GB) permiten ejecutar el modelo en GPUs de consumo con 8-12 GB de VRAM mediante llama.cpp u Ollama, lo que facilita experimentación sin infraestructura dedicada.
-- Investigación sobre alineación y abliteration: al ser un modelo abliterated, sirve como caso de estudio para investigar el efecto de la eliminación de la dirección de rechazo en el comportamiento del modelo, comparándolo con el modelo base sin abliterar.
-- Generación de diálogos multi-personaje: el ajuste sobre agentlans/multi-character-dialogue permite generar conversaciones con varios personajes, útil para guiones, videojuegos narrativos o simulaciones.
+- Roleplay conversacional: el modelo puede mantener interacciones multi-turno con personajes consistentes, gracias a su ajuste sobre datasets de roleplay y diálogo multi-personaje.
+- Generación de ficción serializada: adecuado para escribir capítulos de novelas o relatos con continuidad, apoyado por los datasets de narrativa y cadena de pensamiento.
+- Asistente de escritura creativa: ayuda a desarrollar tramas, diálogos y descripciones en un entorno sin restricciones de contenido, útil para autores que exploran temas sensibles.
+- Simulación de personajes para videojuegos o narrativa interactiva: su capacidad de mantener contexto y estilo lo hace apto para motores de diálogo en juegos de rol.
+- Generación de contenido en indonesio: uno de los pocos modelos de 12B con ajuste específico en roleplay indonesio, útil para comunidades locales.
+- Prototipado de chatbots de entretenimiento: despliegue en local con cuantizaciones Q4_K_M (7,5 GB) para pruebas de concepto en hardware de consumo.
+- Investigación sobre modelos sin censura: útil para estudiar el comportamiento de modelos abliterated y sus implicaciones éticas.
 
 ## Benchmarks y rendimiento
 
@@ -54,47 +53,36 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia según cuantización:
-  - i1-IQ1_M (3,3 GB): insuficiente para calidad aceptable, solo para pruebas.
-  - i1-IQ2_XXS / IQ2_XS / IQ2_M (3,7-4,5 GB): calidad baja, cabe en GPUs de 6 GB.
-  - i1-Q3_K_M (6,2 GB) / i1-IQ3_M (5,8 GB): calidad media, cabe en GPUs de 8 GB.
-  - i1-Q4_K_S (7,1 GB) / i1-Q4_K_M (7,5 GB): recomendadas para uso general, caben en GPUs de 8-10 GB.
-  - i1-Q6_K (9,9 GB): calidad alta, requiere GPUs de 12 GB o más.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090, A100, H100. Para las cuantizaciones Q4 basta una RTX 3060 12 GB o RTX 4060 Ti 16 GB; para Q6 se recomienda 12 GB o más.
-- Cabe en GPU de consumo: sí, en todas las cuantizaciones desde IQ1_M hasta Q6_K, siempre que la VRAM sea suficiente.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y cualquier runtime compatible con GGUF. Para el modelo base en safetensors, vLLM o TGI si se dispone de la arquitectura soportada.
-- Latencia y throughput estimados: no disponible en la información proporcionada.
+- VRAM estimada para inferencia: desde ~3,1 GB (IQ1_S) hasta ~9,9 GB (Q6_K); la cuantización recomendada Q4_K_M ocupa 7,5 GB.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090 para cuantizaciones altas; A100 o H100 para el modelo base en bf16 (~24 GB).
+- Cabe en GPU de consumo: sí, en tarjetas con 8-12 GB de VRAM usando cuantizaciones Q4 o inferiores; Q5_K_M (8,6 GB) requiere 10-12 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui; también es compatible con endpoints (tag endpoints_compatible).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Enfoque |
-|---|---|---|---|---|---|
-| VesperaRP-V1-12B-i1-GGUF | 11,9 B | no disponible | Apache 2.0 | GGUF (i1) | Roleplay, narrativa, sin censura, bilingüe EN/ID |
-| mradermacher/VesperaRP-V1-12B-GGUF (estático) | 11,9 B | no disponible | Apache 2.0 | GGUF (estático) | Misma base, cuantizaciones estáticas |
-| ExoAI0/VesperaRP-V1-12B (base) | 11,9 B | no disponible | Apache 2.0 | safetensors/bf16 | Modelo original sin cuantizar |
-| Modelos de roleplay de 12B comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| VesperaRP-V1-12B-i1-GGUF | ~11,9B | No disponible | Apache 2.0 | Roleplay, sin censura, bilingüe |
+| mradermacher/Qwen3-30B-A3B-abliterated-GGUF | 30B (MoE, 3B activos) | No disponible | No disponible | Sin censura, propósito general |
+| Modelos de roleplay de 12B (p. ej., variantes de Gemma) | ~12B | Variable | Variable | Roleplay y narrativa |
 
-No se dispone de información sobre modelos comparables de otros autores en la información proporcionada. La comparativa se limita a las variantes del mismo modelo.
+No se dispone de datos de rendimiento comparativo para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura (abliterated/uncensored): puede generar contenido NSFW, violento u ofensivo sin filtros. Requiere moderación externa si se despliega en aplicaciones públicas.
-- Riesgo de alucinación: como todo modelo de lenguaje, puede inventar hechos, personajes o detalles narrativos. No es adecuado para tareas de recuperación de información factual sin verificación.
-- Sesgos conocidos: no se documentan sesgos específicos en la model card, pero el ajuste sobre datasets de roleplay y NSFW puede amplificar sesgos de género, culturales o de contenido.
-- Limitaciones de contexto e idioma: la longitud de contexto no está documentada; el soporte multilingüe se centra en inglés e indonesio, con capacidades limitadas en otros idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el contenido generado sin censura puede infringir políticas de plataformas o legislación local. La responsabilidad recae en el desplegador.
-- Caveat de producción: el modelo base no está publicado en el momento de redactar esta ficha; solo están disponibles las cuantizaciones de mradermacher. La calidad de las cuantizaciones i1 depende del imatrix generado, y las cuantizaciones por debajo de Q4 pueden degradar notablemente la coherencia narrativa.
-- Modelo de visión: la model card indica que es un modelo de visión, pero no se detallan las capacidades ni los archivos mmproj concretos; verificar en el repositorio estático antes de asumir soporte visual.
-- Fecha de creación del repositorio: 2026-12-09, lo que sugiere que el modelo es muy reciente o que la fecha es futura; verificar la disponibilidad real.
+- Modelo abliterated y uncensored: puede generar contenido explícito, ofensivo o inapropiado; no es apto para entornos sin moderación.
+- Riesgo de alucinación: como todo modelo generativo, puede inventar hechos, especialmente en contextos de ficción.
+- Sesgos: los datasets de roleplay y narrativa pueden introducir sesgos de género, culturales y de representación.
+- Limitaciones de idioma: el ajuste se centra en inglés e indonesio; el rendimiento en castellano no está garantizado.
+- Longitud de contexto no documentada: no se puede asegurar el manejo de conversaciones muy largas.
+- Licencia Apache 2.0 permite uso comercial, pero el contenido generado puede infringir políticas de plataformas o normativas.
+- La cuantización i1 puede degradar la calidad en niveles muy bajos (IQ1, IQ2); se recomienda Q4_K_M o superior para producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face (cuantizaciones i1): https://huggingface.co/mradermacher/VesperaRP-V1-12B-i1-GGUF
-- Repositorio de cuantizaciones estáticas: https://huggingface.co/mradermacher/VesperaRP-V1-12B-GGUF
+- Hugging Face: https://huggingface.co/mradermacher/VesperaRP-V1-12B-i1-GGUF
 - Modelo base: https://huggingface.co/ExoAI0/VesperaRP-V1-12B
-- Página de descargas de mradermacher: https://hf.tst.eu/model#VesperaRP-V1-12B-i1-GGUF
-- FAQ y solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Gráfico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- nethype GmbH: https://www.nethype.de/
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/VesperaRP-V1-12B-GGUF
+- Página de descargas: https://hf.tst.eu/model#VesperaRP-V1-12B-i1-GGUF
+- Repositorio de mradermacher: https://github.com/mradermacher

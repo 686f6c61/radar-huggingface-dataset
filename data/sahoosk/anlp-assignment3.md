@@ -2,65 +2,65 @@
 
 ## Resumen
 
-`sahoosk/anlp-assignment3` no es un modelo fundacional al uso, sino un repositorio de artefactos de investigacion correspondiente a la asignacion 3 de la asignatura Advanced NLP (ANLP, edicion Monsoon 2026). Contiene los pesos entrenados (`best.pt`), historiales de entrenamiento, metricas, logs y el informe en PDF/LaTeX de dos tareas independientes: descifrado de mensajes cifrados (Parte A) y deteccion de noticias falsas sobre el dataset UPFD GossipCop (Parte B). El autor es `sahoosk` (Shashikanta Sahoo, IIIT Hyderabad, segun el enlace al repositorio institucional).
+`sahoosk/anlp-assignment3` es un repositorio de artefactos de investigacion academica publicado en Hugging Face, no un modelo generativo de proposito general. Contiene los pesos y resultados de dos experimentos independientes realizados en el marco de una asignatura de procesamiento de lenguaje natural (ANLP): un descifrador de mensajes cifrados (Parte A) y un clasificador de noticias falsas sobre el dataset UPFD GossipCop (Parte B).
 
-En la Parte A se comparan cuatro arquitecturas de secuencia para descifrado: un transformer clasico, Mamba (SSM selectivo), DeltaNet (atención lineal con regla delta) y un modelo hibrido. Los tamanos son muy reducidos (entre 6,8 y 8,2 millones de parametros) y los resultados en el test set de 1.318 mensajes son bajos en exactitud (en torno al 9% de caracteres y 3% de palabras), aunque con F1 entre 0,35 y 0,39, lo que sugiere que el modelo aprende estructura parcial del cifrado pero no lo resuelve por completo.
+En la Parte A se comparan cuatro arquitecturas de secuencias a pequena escala (transformer, mamba, deltanet e hibrida) entrenadas para descifrar mensajes, con tamanos de entre 6,8 y 8,2 millones de parametros. En la Parte B se evaluan ocho configuraciones de clasificacion de grafos combinando embeddings BERT, spaCy y caracteristicas de perfil con capas GCN, GraphSAGE, GAT y BiGCN sobre el grafo de propagacion de noticias. Los resultados se reportan como media y desviacion tipica sobre cinco semillas.
 
-En la Parte B se evalua deteccion de noticias falsas combinando BERT (u otras features como spaCy o perfil de usuario) con redes neuronales sobre grafo (GCN, GraphSAGE, GAT, BiGCN) sobre UPFD GossipCop. Los mejores resultados los alcanza `gat_bert` con 0,9658 de accuracy y macro F1, seguido de `graphsage_content` (0,9486) y `gcn_bert` (0,9479), promediando 5 semillas. Es material de referencia academica, no un modelo listo para produccion.
+La relevancia es limitada fuera del contexto docente: no hay model card con descripcion funcional, no se declara licencia, no hay pipeline de inferencia estandar y el repositorio no esta pensado como modelo desplegable. Su interes es el de un banco de pruebas comparativo de arquitecturas (SSM frente a atencion, GNN frente a MLP) con metricas reproducibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Multiples: transformer, Mamba (SSM), DeltaNet, hibrido (Parte A); GCN/GraphSAGE/GAT/BiGCN + BERT (Parte B) |
-| Parametros totales | Parte A: 6.858.752 (mamba) a 8.195.480 (deltanet); Parte B: no disponible |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer, Mamba, DeltaNet e hibrida (Parte A); GCN, GraphSAGE, GAT y BiGCN con embeddings BERT/spaCy (Parte B) |
+| Parametros totales | 6.858.752 (mamba), 7.527.116 (hibrida), 8.165.888 (transformer), 8.195.480 (deltanet) en Parte A; no disponible para Parte B |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el dataset UPFD GossipCop es en ingles) |
+| Tipos de cuantizacion | no disponible (pesos en `best.pt` de PyTorch, sin versiones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch `.pt` (checkpoints `best.pt`) |
+| Formato de pesos | PyTorch (`best.pt`) |
 
 ## Arquitectura y entrenamiento
 
-La Parte A entrena cuatro modelos de secuencia sobre una tarea de descifrado de mensajes: un transformer encoder-decoder/decoder clasico (8.165.888 parametros), Mamba con estado selectivo (6.858.752), DeltaNet con atencion lineal basada en regla delta (8.195.480) y un modelo hibrido que combina ambos enfoques (7.527.116). El objetivo es comparar la eficiencia y calidad de arquitecturas subcuadraticas frente a atencion cuadratica en una tarea de transformacion simbolica. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del corpus ni si se aplico RLHF/DPO; el unico dato concreto es el tamano del test set (1.318 mensajes).
+La Parte A entrena cuatro decodificadores de secuencia desde cero sobre un corpus de mensajes cifrados, con 1.318 mensajes en el conjunto de test. Se comparan tres familias: atencion clasica (transformer), modelos de espacio de estados (mamba) y mecanismos de attention lineal con regla de actualizacion delta (deltanet), ademas de una variante hibrida que combina componentes. Los tamanos son deliberadamente pequenos (6,8-8,2 M de parametros) para permitir el entrenamiento en recursos limitados y aislar diferencias arquitectonicas. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo ajuste por RLHF o DPO.
 
-La Parte B aborda deteccion de noticias falsas sobre UPFD GossipCop (propagacion de noticias en Twitter con etiquetas de veracidad). Se combinan representaciones de texto (BERT, spaCy, perfil de usuario o contenido) con capas de agregacion sobre grafo: GCN, GraphSAGE, GAT y BiGCN. Cada configuracion se entrena con 5 semillas y se reporta media y desviacion tipica de accuracy y macro F1. No se especifican hiperparametros, numero de epocas ni estrategia de aumentacion de datos en la informacion proporcionada.
+La Parte B aborda deteccion de noticias falsas como clasificacion de grafos sobre UPFD GossipCop. Cada configuracion combina un extractor de caracteristicas de nodo (embeddings BERT, spaCy o perfil de usuario) con un agregador de vecindad (GCN, GraphSAGE, GAT, BiGCN) o un MLP sobre la raiz. Cada ejecucion se repite con cinco semillas y se selecciona el checkpoint con mejor macro F1 de validacion. No se especifican hiperparametros, tasas de aprendizaje ni presupuesto de entrenamiento en la informacion disponible.
 
 ## Capacidades
 
-- Descifrado de mensajes cifrados a nivel de caracter y palabra (Parte A), con salida de texto descifrado para conjuntos de validacion y test.
-- Modelado de secuencias largas mediante SSM (Mamba) y atencion lineal (DeltaNet), sin ventana de contexto cuadratica.
-- Clasificacion binaria de veracidad de noticias (fake vs. real) sobre grafos de propagacion (Parte B).
-- Agregacion de informacion de vecindad en grafos con GCN, GraphSAGE, GAT y BiGCN.
-- Integracion de features textuales densas (BERT), linguisticas (spaCy) y de perfil de usuario.
-- No soporta tool calling, function calling ni razonamiento multi-paso: son modelos de tarea especifica.
-- Capacidades multilingues: no disponibles; el unico dataset documentado es en ingles.
-- No incluye modo thinking, vision ni audio.
+- Descifrado de mensajes cifrados a nivel de caracter y palabra (Parte A), con salida de texto descifrado para los conjuntos de validacion y test.
+- Clasificacion binaria de noticias como falsas o veridicas sobre grafos de propagacion (Parte B).
+- Extraccion de caracteristicas de nodo mediante BERT, spaCy y atributos de perfil de usuario.
+- Agregacion de informacion de vecindad con GCN, GraphSAGE, GAT y BiGCN.
+- Reproducibilidad multi-semilla con historiales de entrenamiento, metricas por ejecucion y resumenes agregados.
+- No dispone de tool calling, function calling, modo de razonamiento, vision, audio ni capacidades de agente.
+- No se documentan capacidades multilingues.
 
 ## Casos de uso
 
-- **Investigacion comparativa de arquitecturas subcuadraticas**: el repositorio permite reproducir la comparacion transformer vs. Mamba vs. DeltaNet vs. hibrido en una tarea controlada de descifrado, util para estudiar el trade-off entre parametros y calidad en tareas de transformacion simbolica.
-- **Analisis forense de cifrados simples**: los checkpoints de la Parte A pueden servir como punto de partida para estudiar hasta que punto un modelo pequeno (6-8 M de parametros) puede recuperar texto plano de cifrados de sustitucion o transposicion, con las limitaciones de exactitud documentadas.
-- **Deteccion de desinformacion en redes sociales**: el pipeline GAT+BERT (0,9658 de accuracy) es reutilizable sobre otros datasets de propagacion de noticias con estructura similar a UPFD, como Politifact o Twitter15/16, previo reentrenamiento.
-- **Docencia y evaluacion de practicas de NLP avanzado**: el repositorio incluye informe, logs, scripts (`scripts/part1/test_assn.sh`) y checkpoints, lo que lo hace util como material de referencia para asignaturas de NLP.
-- **Baseline para experimentos de GNN sobre grafos de propagacion**: las ocho configuraciones de la Parte B (root_mlp, gcn, graphsage, gat, bigcn con distintas features) sirven como lineas base con media y desviacion tipica ya calculadas sobre 5 semillas.
-- **Estudio de robustez de features textuales en GNN**: la comparativa entre `graphsage_bert` (0,9274), `graphsage_spacy` (0,9237), `graphsage_content` (0,9486) y `graphsage_profile` (0,9035) permite analizar que representacion textual aporta mas senal al clasificador.
+- Comparacion academica de arquitecturas de secuencia: usar los cuatro checkpoints de la Parte A como referencia para medir el coste y la calidad de mamba, deltanet, transformer e hibrida en una tarea de transformacion secuencia a secuencia de vocabulario pequeno.
+- Estudio de attention lineal: analizar las diferencias de F1 y distancia de Levenshtein entre deltanet y transformer para evaluar si la regla delta compensa la perdida de atencion completa en regimenes de pocos parametros.
+- Reproduccion de resultados docentes: ejecutar `bash scripts/part1/test_assn.sh --model mamba` para regenerar las metricas publicadas y verificar el pipeline de evaluacion.
+- Deteccion de desinformacion sobre grafos sociales: emplear la configuracion GAT + BERT (mejor macro F1, 0,9658) como linea base para experimentos de clasificacion de noticias en UPFD GossipCop.
+- Analisis de ablacion de caracteristicas de nodo: comparar GraphSAGE con BERT (0,9274), spaCy (0,9237), contenido (0,9486) y perfil (0,9035) para cuantificar la contribucion de cada fuente de representacion.
+- Docencia y formacion: utilizar el repositorio como material practico para ilustrar el flujo completo de entrenamiento, seleccion de checkpoint por validacion y reporte de media y desviacion tipica sobre semillas.
+- Prototipado de clasificadores de grafos a pequena escala: reutilizar los scripts de la Parte B como plantilla para tareas de clasificacion de nodos con grafos de propagacion.
 
 ## Benchmarks y rendimiento
 
-Parte A (test set, 1.318 mensajes):
+Parte A (conjunto de test, 1.318 mensajes):
 
-| Modelo | Char acc | Word acc | F1 | Levenshtein medio | Parametros |
+| Modelo | Precision por caracter | Precision por palabra | F1 | Levenshtein medio | Parametros |
 |---|---:|---:|---:|---:|---:|
 | transformer | 0,0904 | 0,0313 | 0,3589 | 663,5 | 8.165.888 |
 | mamba | 0,0923 | 0,0291 | 0,3914 | 644,1 | 6.858.752 |
 | deltanet | 0,0915 | 0,0318 | 0,3528 | 665,3 | 8.195.480 |
-| hybrid | 0,0913 | 0,0376 | 0,3764 | 650,0 | 7.527.116 |
+| hibrida | 0,0913 | 0,0376 | 0,3764 | 650,0 | 7.527.116 |
 
 Parte B (UPFD GossipCop, test, media ± desviacion tipica sobre 5 semillas):
 
-| Configuracion | Accuracy | Macro F1 |
+| Configuracion | Precision | Macro F1 |
 |---|---:|---:|
 | root_mlp_bert | 0,7383 ± 0,0030 | 0,7369 ± 0,0042 |
 | gcn_bert | 0,9479 ± 0,0027 | 0,9479 ± 0,0027 |
@@ -75,40 +75,41 @@ No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) e
 
 ## Requisitos de hardware
 
-- VRAM estimada para la Parte A: inferior a 1 GB en fp32 para los cuatro modelos (6,8-8,2 M de parametros); cabe en cualquier GPU consumer, incluso en CPU.
-- VRAM estimada para la Parte B: no disponible; depende del encoder BERT base (aprox. 110 M de parametros) y del tamano del grafo de propagacion por muestra.
-- GPU recomendadas: cualquier GPU con al menos 4 GB (GTX 1650, RTX 3050) es suficiente para la Parte A; para la Parte B se recomienda RTX 3090/4090 o A100 por el coste de BERT y las operaciones sobre grafo.
-- Cabe en GPU consumer: si, en ambos casos con cuantizaciones o tamanos de batch moderados.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el repositorio proporciona scripts de inferencia propios (`scripts/part1/test_assn.sh --model mamba`).
+- VRAM estimada para la Parte A: inferior a 1 GB por modelo en FP32, dado el tamano de 6,8-8,2 M de parametros; inference trivial en cualquier GPU consumer.
+- VRAM estimada para la Parte B: depende del encoder BERT subyacente (no especificado en la informacion disponible); con BERT-base en FP16 se situaria en torno a 1-2 GB para inferencia.
+- GPU recomendadas: cualquier GPU con al menos 4 GB (GTX 1650, RTX 3050, RTX 4090) es suficiente para la Parte A; para la Parte B conviene una GPU con 8 GB o mas (RTX 3060, RTX 4090, A10) si se reentrena.
+- Cabe en GPU consumer: si, en todas las configuraciones descritas.
+- Opciones de despliegue: los pesos son `best.pt` de PyTorch y se cargan con el codigo del repositorio; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sahoosk/anlp-assignment3 (mamba, Parte A) | 6,86 M | no disponible | F1 0,3914 en descifrado | no disponible | Hugging Face (0 descargas) |
-| sahoosk/anlp-assignment3 (gat_bert, Parte B) | no disponible | no disponible | Accuracy 0,9658 en UPFD GossipCop | no disponible | Hugging Face |
-| Mamba original (state-spaces/mamba) | 130 M - 2,8 B | hasta 2M tokens | resultados en LM y audio | Apache 2.0 | Hugging Face, GitHub |
-| BERT base (google-bert/bert-base-uncased) | 110 M | 512 tokens | GLUE estandar | Apache 2.0 | Hugging Face |
+| sahoosk/anlp-assignment3 (mamba) | 6.858.752 | no disponible | Descifrado | no disponible | Hugging Face, 0 descargas |
+| sahoosk/anlp-assignment3 (gat_bert) | no disponible | no disponible | Deteccion de noticias falsas | no disponible | Hugging Face, 0 descargas |
+| Modelos de descifrado de cifrados clasicos (por ejemplo, seq2seq con LSTM) | variable | variable | Descifrado | variable | no disponible |
+| GNN de referencia para UPFD (GCN, GAT, BiGCN sobre BERT) | variable | no disponible | Deteccion de noticias falsas | habitualmente MIT o Apache-2.0 | repositorios publicos de investigacion |
 
-La comparacion con Mamba y BERT originales es solo referencial: los modelos de este repositorio son versiones a escala de juguete (6-8 M de parametros en la Parte A) y no publican evaluacion en benchmarks estandar, por lo que no son directamente comparables en rendimiento absoluto.
+No se dispone de datos de rendimiento de alternativas comparables en la informacion proporcionada, por lo que la comparacion cuantitativa no esta disponible.
 
 ## Limitaciones y advertencias
 
-- **No es un modelo de proposito general**: son checkpoints de tarea especifica (descifrado y clasificacion de noticias), no un LLM conversacional. No debe usarse como sustituto de un modelo fundacional.
-- **Exactitud baja en Parte A**: 9% de caracteres y 3% de palabras correctas, con Levenshtein medio de 644-665 caracteres. Los modelos no descifran correctamente; solo aproximan estructura.
-- **Licencia no especificada**: no hay licencia declarada, lo que impide legalmente su uso comercial sin autorizacion explicita del autor.
-- **Idioma**: el unico dataset documentado (UPFD GossipCop) es en ingles; no hay evidencia de soporte multilingue.
-- **Riesgo de alucinacion**: no aplica en el sentido de LLM generativo, pero los outputs de descifrado pueden ser plausibles y falsos; no deben usarse como evidencia forense sin validacion.
-- **Sesgos del dataset**: UPFD GossipCop esta sesgado hacia un dominio (noticias de cotilleo en ingles) y a una distribucion concreta de propagacion en Twitter; el rendimiento no se transfiere necesariamente a otros dominios o plataformas.
-- **Caveat de produccion**: el repositorio tiene 0 descargas y 0 likes, creado y actualizado en noviembre de 2026; es un artefacto academico sin mantenimiento ni garantias de reproducibilidad a largo plazo.
-- **Sin datos de contexto**: no se especifica la longitud de contexto de los modelos de la Parte A, lo que impide planificar su uso en entradas largas.
+- No es un modelo de lenguaje generativo: no admite prompts arbitrarios ni conversacion; solo ejecuta las tareas para las que fue entrenado.
+- Las precisiones por caracter de la Parte A son muy bajas (en torno al 9 %), lo que indica que el descifrado no es funcionalmente util en produccion.
+- El repositorio no declara licencia; el uso comercial queda sin autorizacion explicita y requiere contactar con el autor.
+- No hay model card funcional ni documentacion de sesgos, datos de entrenamiento o limitaciones conocidas.
+- El rendimiento en la Parte B esta medido unicamente sobre UPFD GossipCop; la generalizacion a otros dominios o idiomas no esta evaluada.
+- Los resultados de la Parte B se seleccionan por mejor F1 de validacion sobre cinco semillas, lo que puede introducir un sesgo optimista respecto a una unica ejecucion.
+- El repositorio tiene 0 descargas y 0 likes, sin senales de validacion por parte de la comunidad.
+- No se especifican los idiomas de los datos de entrenamiento ni la composicion del corpus de mensajes cifrados.
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero las salidas de descifrado pueden ser incorrectas sin senal de confianza calibrada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sahoosk/anlp-assignment3
-- Codigo (repositorio institucional IIIT): https://code.iiit.ac.in/advanced-nlp/m26-assignment3-shashikanta.sahoo
-- Mamba (paper original): https://arxiv.org/abs/2312.00752
-- DeltaNet (paper original): https://arxiv.org/abs/2102.04306
-- UPFD (dataset y paper): https://github.com/safe-graph/GNN-FakeNews
-- BERT (paper original): https://arxiv.org/abs/1810.04805
+- Repositorio en Hugging Face: https://huggingface.co/sahoosk/anlp-assignment3
+- Dataset UPFD (referencia de la Parte B): no disponible en la informacion proporcionada
+- Paper de UPFD: no disponible en la informacion proporcionada
+- Paper de Mamba: no disponible en la informacion proporcionada
+- Paper de DeltaNet: no disponible en la informacion proporcionada
+- Informe del proyecto (PDF y fuente LaTeX): incluido en la carpeta `report/` del repositorio

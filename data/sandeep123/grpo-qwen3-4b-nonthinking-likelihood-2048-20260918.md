@@ -2,91 +2,88 @@
 
 ## Resumen
 
-Este repositorio contiene un adaptador LoRA entrenado mediante GRPO (Group Relative Policy Optimization) sobre el modelo base Qwen/Qwen3-4B-Instruct-2507, publicado por el usuario sandeep123 bajo el identificador grpo-qwen3-4b-nonthinking-likelihood-2048-20260918. No es un modelo completo, sino un conjunto de adaptadores PEFT (un directorio inmutable `checkpoint-NNNNNN/` por cada actualización del optimizador) pensados para cargarse encima del modelo base fijado. El objetivo concreto es el razonamiento matemático: el entrenamiento usa una recompensa basada en la corrección binaria de la respuesta final combinada con un término de "verosimilitud de rango" (likelihood-rank) que modula la ventaja según lo improbable que resulte la respuesta correcta dentro del grupo de rollouts.
+El modelo `sandeep123/grpo-qwen3-4b-nonthinking-likelihood-2048-20260918` es un adaptador LoRA entrenado mediante GRPO (Group Relative Policy Optimization) sobre el modelo base Qwen/Qwen3-4B-Instruct-2507. Lo desarrolla el usuario sandeep123 y forma parte de una línea de experimentos centrados en el ajuste por refuerzo para tareas de matematicas, con una variante concreta de la funcion de recompensa que incorpora una penalizacion por verosimilitud de la respuesta correcta (coeficiente 0,25). El adaptador esta disenado explicitamente para operar en modo no thinking, es decir, con `enable_thinking=False` en la plantilla de chat.
 
-La innovación principal es la función de recompensa, definida como `r_prime_i = r_correct_i * (1 - coefficient * rank_i / G)`, con coefficient=0,25, donde el rango se calcula de forma ascendente sobre la verosimilitud media (detached) de los tokens realmente generados en cada prompt. Se trata de una adaptación controlada del código del repositorio del autor (AndreHe02/rewarding-unlikely-release, commit ca1cff05), con presupuesto de rollouts fijo y sin re-muestreo dinámico de grupos. Todo el entrenamiento renderiza explícitamente `enable_thinking=False`, de ahí la etiqueta "nonthinking".
+El interes del modelo es metodologico: no se presenta como un modelo de produccion, sino como un artefacto de investigacion que documenta con gran detalle la receta de entrenamiento (objetivo, normalizacion, schedule de learning rate, coeficiente KL, tamanos de grupo de rollouts y procedencia del codigo). Se publican todos los checkpoints intermedios, incluido el adaptador inicial sin entrenar (update cero), lo que permite reproducir y auditar la evolucion del entrenamiento.
 
-El modelo es relevante como experimento reproducible de RL sobre modelos pequeños (4B) en el dominio matemático, con provenance exhaustiva: metadata por checkpoint, manifiestos SHA256, semilla fija (42) y contrato científico registrado. Conviene subrayar que el autor no reclama ninguna superioridad ni publica evaluación: el repositorio documenta el proceso, no un resultado validado. El tamaño del repo (4,2 GB) se explica porque conserva todos los checkpoints publicados, incluido el update cero (adaptador inicial sin entrenar).
+El modelo base Qwen3-4B-Instruct-2507 aporta la arquitectura y el conocimiento general; el adaptador anade un ajuste especifico para resolver problemas matematicos con respuestas directas, sin cadenas de razonamiento extendidas. El repositorio ocupa 22 GB e incluye multiples carpetas `checkpoint-NNNNNN` con pesos PEFT en safetensors, configuracion, tokenizer, metadatos y manifiestos SHA256.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (base Qwen3-4B-Instruct-2507) con adaptador LoRA (PEFT) |
-| Parametros totales | Adaptador: no disponible. Modelo base: ~4.000 millones de parametros |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 8.192 tokens (limite declarado durante el entrenamiento); el modelo base admite ventanas mayores segun su documentacion publica |
-| Tipos de cuantizacion | no disponible para el adaptador (pesos LoRA en safetensors); la cuantizacion del modelo base depende del runtime |
-| Idiomas soportados | no disponible (el modelo base Qwen3 es multilingue, pero no se declara en esta ficha) |
+| Arquitectura | Transformer decoder-only (base Qwen3-4B-Instruct-2507) con adaptador LoRA |
+| Parametros totales | 4B en el modelo base; el adaptador LoRA anade un numero reducido de parametros (no disponible el conteo exacto) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens (limite de prompt + respuesta durante el entrenamiento); el contexto nativo del base no se especifica en la informacion disponible |
+| Tipos de cuantizacion | no disponible (el adaptador se publica en safetensors; la cuantizacion depende del base y del runtime) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador LoRA/PEFT), configuracion de adaptador, tokenizer y chat template incluidos por checkpoint |
+| Formato de pesos | safetensors (adaptadores PEFT/LoRA), mas tokenizer y chat template por checkpoint |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base Qwen3-4B-Instruct-2507 (transformer decoder-only denso de aproximadamente 4.000 millones de parametros) mas un adaptador LoRA de rango 16, alpha 32, dropout 0 y sin bias, aplicado sobre los modulos de proyeccion q/k/v/o y gate/up/down. El adaptador se publica como PEFT y requiere el modelo base fijado al commit `cdbee75f17c01a7cc42f958dc650907174af0554`; no es una continuacion de un adaptador previo, sino un experimento nuevo inicializado desde el modelo base fijado. Cada checkpoint es inmutable, tiene su propio commit en el Hub y va acompanado de metadata, tokenizer y chat template.
+El adaptador se aplica sobre Qwen3-4B-Instruct-2507, un transformer decoder-only de 4.000 millones de parametros. La LoRA usa rango 16, alpha 32, dropout 0, sin bias, y se aplica a los modulos de proyeccion q/k/v/o y gate/up/down. El entrenamiento parte de un adaptador nuevo inicializado desde cero, no de una continuacion de ejecuciones anteriores. Se planificaron 4 epocas sobre un split de 2.048 preguntas matematicas, con batch global de 64 prompts y 8 rollouts por prompt (512 respuestas por update), lo que da 32 updates por epoca y 128 updates planificados. La semilla es 42 y el contexto prompt+respuesta se limita a 8.192 tokens.
 
-El entrenamiento sigue GRPO con una recompensa de rango de verosimilitud sobre la correccion binaria de la respuesta. Los hiperparametros declarados son: learning rate pico 2e-5 con 10 actualizaciones de warmup lineal (update 1 usa 2e-6 y update 10 alcanza 2e-5), despues constante; coeficiente KL 0,01 con el estimador k3 original `expm1(log_p_ref - log_p_policy) - (log_p_ref - log_p_policy)`, agregado sobre el mismo denominador global de tokens generados que la perdida de politica (sin correccion de importance ratio). El entrenamiento planificado es de 4 epocas sobre un split de 2.048 preguntas, con batch global de prompt de 64 preguntas y 8 rollouts por pregunta (512 respuestas por actualizacion), lo que da 32 actualizaciones por epoca y 128 planificadas; el contexto prompt+respuesta se limita a 8.192 tokens y la semilla es 42. La normalizacion de grupo usa `sample_std_plus_1e-6`, no se usa format reward ni credito de diversidad STRIDE, y los grupos con ventaja original cero conservan sus rollouts con gradiente de politica cero manteniendo el KL. El autor advierte que el numero real de checkpoints completados lo determina `checkpoint_index.json` y que la existencia del repositorio no establece la eficacia de estos ajustes.
+La receta GRPO incorpora una recompensa binaria por respuesta correcta modulada por el rango de verosimilitud: `r'_i = r_correct_i * (1 - coefficient * rank_i / G)`, con coeficiente 0,25 y verosimilitud calculada como media detachada del log-prob de comportamiento sobre los tokens realmente generados. El rango se obtiene con `argsort` ascendente sobre las G respuestas del mismo prompt. La estandarizacion de grupo usa desviacion tipica muestral mas 1e-6, y la normalizacion PPO y KL se hace sobre el total global de tokens generados. El learning rate pico es 2e-5 con 10 updates de warmup lineal (de 2e-6 a 2e-5) seguido de tasa constante. Se aplica un coeficiente KL de 0,01 con el estimador k3 original de GRPO, sin correccion de importance ratio, penalizando la deriva respecto a la politica base congelada. La credito de diversidad STRIDE esta inactivo y no se usa recompensa de formato. El codigo de referencia procede del repositorio `AndreHe02/rewarding-unlikely-release` en el commit `ca1cff05ebdf2cfe9737fd416897da838a93e11a`.
 
 ## Capacidades
 
-- Generacion de texto en modo instruccion ("nonthinking") sobre el modelo base Qwen3-4B-Instruct-2507.
-- Razonamiento matematico: el entrenamiento se dirige especificamente a resolver problemas matematicos con respuesta final verificable.
-- Ajuste por RL orientado a la correccion de la respuesta, no a la verificacion de pasos intermedios (el autor avisa de que una respuesta final correcta no valida cada paso de la prueba).
-- Carga selectiva de checkpoints: cualquier `checkpoint-NNNNNN/` publicado puede cargarse de forma independiente con PEFT.
-- Reanudacion de entrenamiento: los adaptadores admiten `is_trainable=True` con un optimizador nuevo; la continuacion exacta del run original requiere cumplir condiciones adicionales de provenance.
-- Tool calling / function calling: no declarado en la informacion disponible (depende del modelo base, no se documenta aqui).
-- Soporte de agentes y razonamiento multi-paso: no declarado.
-- Capacidades multilingues: no declaradas.
-- Capacidades especiales (thinking mode, vision, audio): no. El modo thinking se desactiva explicitamente (`enable_thinking=False`) en todo el entrenamiento.
+- Generacion de texto y resolucion de problemas matematicos con respuesta directa, sin cadena de razonamiento extendida (modo no thinking forzado).
+- Razonamiento de un solo paso orientado a resultados finales correctos; el autor advierte que una respuesta final correcta no verifica cada paso intermedio.
+- Soporte de chat multi-turno mediante la plantilla de chat del base Qwen3, invocada con `enable_thinking=False`.
+- Capacidades generales heredadas del base Qwen3-4B-Instruct-2507 (no documentadas de forma especifica en esta ficha).
+- No se documenta soporte de tool calling, function calling ni comportamiento agentico especifico en la informacion disponible.
+- No se documentan capacidades de vision ni audio.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion en RL para matematicas: servir como replica reproducible de un experimento GRPO con recompensa de rango de verosimilitud, comparando checkpoints concretos gracias a la metadata por update y a la semilla fija.
-- Estudio de estabilidad del entrenamiento: analizar el efecto del warmup lineal de 10 updates, el coeficiente KL 0,01 y el presupuesto fijo de rollouts sobre la deriva de politica.
-- Evaluacion de tecnicas de shaping de recompensa: utilizar el coeficiente 0,25 como variable de control frente a variantes sin ese termino, dentro de la misma familia de experimentos STRIDE.
-- Punto de partida para fine-tuning matematico adicional: cargar un checkpoint con `is_trainable=True` sobre Qwen3-4B-Instruct-2507 para continuar el ajuste con un optimizador nuevo.
-- Generacion de respuestas matematicas en entornos de bajos recursos: el adaptador se combina con un modelo de 4B que puede ejecutarse en GPU de consumo con cuantizacion.
-- Analisis de provenance y reproducibilidad: auditar manifiestos SHA256, hashes de dataset y metadata por checkpoint como caso de estudio de trazabilidad en modelos abiertos.
-- Docencia y divulgacion de RLHF/GRPO: el repositorio expone el objetivo matematico exacto y el codigo fuente, lo que facilita explicar la formulacion de ventajas en GRPO.
+- Investigacion en RL para matematicas: el adaptador sirve como punto de comparacion reproducible frente a otras variantes de recompensa (por ejemplo, ejecuciones STRIDE) sobre el mismo split de 2.048 preguntas y la misma receta base.
+- Auditoria de recetas de entrenamiento: la publicacion de todos los checkpoints, incluido el update cero, permite estudiar la evolucion del adaptador paso a paso y verificar la implementacion del objetivo GRPO con penalizacion por verosimilitud.
+- Evaluacion de estabilidad del entrenamiento: los metadatos por checkpoint (learning rate, KL, tamano de grupo, epoca, semilla y hash del dataset) facilitan analisis de sensibilidad y reproducibilidad.
+- Generacion de respuestas matematicas directas: en escenarios donde se prefiere una respuesta final sin trazas de razonamiento largas, el modo no thinking reduce tokens de salida y latencia.
+- Fine-tuning posterior: al ser un adaptador PEFT portable, puede reinicializarse un optimizador y continuar el entrenamiento sobre nuevos datos con `is_trainable=True`.
+- Despliegue experimental en pipelines de evaluacion: combinado con el base Qwen3-4B, permite comparar el efecto del ajuste GRPO frente al modelo sin adaptar en tareas de matemeticas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no realiza ninguna afirmacion de evaluacion ni de superioridad. La busqueda web realizada no devolvio ningun resultado relacionado con el modelo (los unicos resultados obtenidos tratan sobre logistica de lujo y no guardan relacion con esta ficha).
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no se realiza ninguna afirmacion de evaluacion ni de superioridad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (estimacion, no dato del autor): ~8-9 GB en bf16 (modelo base 4B mas adaptador) y ~2,5-3,5 GB con cuantizacion de 4 bits del modelo base.
-- GPU recomendadas: cualquier GPU con al menos 12 GB para bf16 (RTX 3060 12 GB, RTX 4070 Ti, RTX 4090) o GPUs de datacenter (A100, H100) para lotes grandes o entrenamiento.
-- Cabe en GPU de consumo: si, con cuantizacion de 4 bits practicamente en cualquier GPU de 8 GB o mas; en bf16 requiere al menos ~12 GB.
-- Opciones de despliegue: transformers + peft (ruta documentada por el autor), vLLM con soporte de adaptadores LoRA, TGI, Ollama o llama.cpp (fusionando el adaptador en el modelo base y convirtiendo a GGUF).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el modelo base de 4B en bfloat16 requiere aproximadamente 8-9 GB solo para pesos, mas overhead de activaciones y cache KV; en cuantizacion de 4 bits puede situarse en torno a 3-4 GB (estimacion orientativa, no confirmada en la informacion).
+- GPU recomendadas: A100, H100 o L40S para bfloat16 sin cuantizar; RTX 4090 (24 GB) y RTX 3090 (24 GB) son suficientes para el base en bfloat16 con contexto moderado.
+- Cabe en GPU de consumo: si, en tarjetas con 12-24 GB segun cuantizacion y longitud de contexto.
+- Opciones de despliegue: transformers + peft (carga del adaptador sobre el base), vLLM y TGI para servir el base fusionado con el adaptador, llama.cpp/Ollama si se convierte a GGUF (no se proporcionan artefactos GGUF en el repositorio).
+- Latencia y throughput: no disponibles.
+- Almacenamiento: el repositorio completo ocupa 22 GB por incluir todos los checkpoints; para inferencia basta con descargar una carpeta `checkpoint-NNNNNN` concreta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| grpo-qwen3-4b-nonthinking-likelihood-2048-20260918 (este) | Adaptador LoRA sobre base 4B | 8.192 tokens (entrenamiento) | GRPO con recompensa de rango de verosimilitud, matematicas, modo nonthinking | no disponible | Adaptador PEFT en Hugging Face |
-| Qwen/Qwen3-4B-Instruct-2507 (base) | ~4.000 millones | Segun documentacion del modelo base | Modelo instruccion generalista | Segun licencia del modelo base (no verificada en esta ficha) | Pesos completos en Hugging Face |
-| Otros fine-tunes GRPO/RL sobre modelos de 1,5B a 7B para matematicas | Variable | no disponible | RL sobre respuestas verificables | Variable | No se dispone de datos comparativos en la informacion proporcionada |
+| grpo-qwen3-4b-nonthinking-likelihood-2048 (este) | 4B + LoRA | 8.192 tokens (entrenamiento) | Adaptador PEFT/GRPO | no disponible | Hugging Face |
+| Qwen/Qwen3-4B-Instruct-2507 (base) | 4B | no disponible en esta ficha | Modelo completo | no disponible en esta ficha | Hugging Face |
+| Otras variantes STRIDE del mismo autor | 4B + LoRA | 8.192 tokens (entrenamiento) | Adaptador PEFT/GRPO | no disponible | Hugging Face (mencionadas en la model card) |
 
-No se dispone de datos de rendimiento comparativo entre este adaptador y alternativas, por lo que la comparativa se limita a parametros estructurales y enfoque.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; el adaptador hereda los sesgos del modelo base Qwen3-4B-Instruct-2507.
-- Riesgo de alucinacion: no evaluado. El propio autor advierte de que una respuesta final correcta no verifica los pasos intermedios, por lo que la cadena de razonamiento puede contener errores aunque el resultado sea valido.
-- Ausencia de evaluacion: no hay benchmarks, ni afirmacion de superioridad, ni verificacion independiente del resultado del entrenamiento.
-- Estado del entrenamiento: los 128 updates son un plan; solo `checkpoint_index.json` refleja lo realmente completado. Hay que comprobar que existe el checkpoint deseado antes de usarlo.
-- Modo de pensamiento desactivado: el entrenamiento usa `enable_thinking=False`; usar la plantilla por defecto (que activa thinking en algunos modelos Qwen3) produce una discrepancia con las condiciones de entrenamiento. El autor recomienda pasar explicitamente el flag tambien en inferencia.
-- Licencia no disponible: no se puede confirmar si se permite uso comercial; la licencia del modelo base debe verificarse por separado.
-- Idioma: no se declaran idiomas soportados por el adaptador.
-- Denominador y normalizacion especificos: el KL y el PPO se normalizan sobre tokens generados a nivel global; reproducir el entrenamiento fuera de ese esquema no da resultados equivalentes.
-- Dependencia estricta del commit del modelo base: cargar el adaptador sobre una revision distinta de Qwen3-4B-Instruct-2507 puede degradar el comportamiento.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, sin senales de uso en produccion.
+- Modelo de investigacion: el autor no reclama evaluacion ni superioridad; su eficacia no esta establecida por la existencia del repositorio.
+- Verificacion parcial: una respuesta final correcta no garantiza que los pasos intermedios del razonamiento sean correctos.
+- Modo no thinking obligatorio: el entrenamiento se realizo con `enable_thinking=False`; usarlo con la plantilla por defecto (que activa thinking en algunos modelos Qwen3) puede degradar el comportamiento esperado.
+- KL sin correccion: el estimador k3 empleado no corrige el importance ratio y no garantiza un gradiente exacto de la KL inversa.
+- Licencia no disponible: no se puede confirmar el uso comercial; debe verificarse la licencia del modelo base Qwen3-4B-Instruct-2507 y la del adaptador antes de produccion.
+- Idiomas no especificados: no hay garantias documentadas sobre calidad en castellano u otros idiomas distintos del usado en el entrenamiento.
+- Riesgo de alucinacion: inherente a los modelos generativos; no se documentan mitigaciones especificas.
+- Sesgos: no documentados en la informacion disponible.
+- Contexto limitado a 8.192 tokens durante el entrenamiento; no se especifica el contexto nativo del base ni el comportamiento mas alla de ese limite.
+- Tamano del repositorio (22 GB) por la retencion de todos los checkpoints; conviene fijar el commit SHA de la carpeta concreta para descargas reproducibles.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/sandeep123/grpo-qwen3-4b-nonthinking-likelihood-2048-20260918
-- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507 (revision fijada `cdbee75f17c01a7cc42f958dc650907174af0554`)
-- Repositorio del autor del codigo de recompensa: https://github.com/AndreHe02/rewarding-unlikely-release (commit `ca1cff05ebdf2cfe9737fd416897da838a93e11a`)
-- Resultados de busqueda web: sin resultados relevantes para este modelo (los enlaces devueltos tratan sobre logistica de lujo y no se incluyen).
+- Hugging Face: https://huggingface.co/sandeep123/grpo-qwen3-4b-nonthinking-likelihood-2048-20260918
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507 (revision `cdbee75f17c01a7cc42f958dc650907174af0554`)
+- Repositorio de codigo del autor de la receta: https://github.com/AndreHe02/rewarding-unlikely-release (commit `ca1cff05ebdf2cfe9737fd416897da838a93e11a`)

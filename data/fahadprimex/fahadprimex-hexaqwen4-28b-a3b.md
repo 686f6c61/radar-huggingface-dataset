@@ -2,106 +2,107 @@
 
 ## Resumen
 
-FahadPrimeX-HexaQwen4-28B-A3B es un modelo derivado de Qwen/Qwen4-35B-A3B obtenido mediante poda fisica de expertos en una arquitectura Mixture-of-Experts. El autor, FahadPrimeX, elimina el 20% de los expertos por capa (de 256 a 200 en las 40 capas, 2240 expertos completos suprimidos) y aplica un reajuste en forma cerrada (ridge refit) de matrices de 512x512 sobre cuatro dominios de codigo protegido, con el objetivo de recuperar capacidad tras la poda sin reentrenamiento completo. El resultado es un checkpoint de 48.913.618.800 parametros totales (a pesar del sufijo "28B" del nombre, el recuento real en safetensors es de ~48,9 mil millones).
+FahadPrimeX-HexaQwen4-28B-A3B es un modelo derivado de Qwen/Qwen4-35B-A3B, publicado por el usuario FahadPrimeX, que aplica una compresion fisica del MoE original seguida de un proceso de recuperacion de capacidades mediante destilacion KL y ajuste fino con refuerzo sobre tareas de codigo. El modelo parte de 55.965B parametros totales y queda en 48.914B tras eliminar 2.240 expertos completos (de 256 a 200 expertos por capa) en las 40 capas MoE, conservando intactos el bloque GatedDeltaNet, la atencion dispersa de Qwen con contexto nativo de 1.048.576 tokens, la tabla PLE de n-gramas y el modulo MTP.
 
-El modelo conserva intactas la ventana de contexto nativa de 1.048.576 tokens (1M), el mecanismo GatedDeltaNet congelado, la atencion dispersa propia de Qwen (Qwen Sparse Attention), la tabla N-Gram PLE y el modulo MTP del modelo base. La propuesta es relevante para desarrolladores que necesitan un MoE de gran contexto con licencia Apache 2.0 y capacidad de codigo reforzada, aunque el checkpoint es muy reciente (diciembre de 2026) y sin traccion publica (0 descargas, 0 likes).
+La propuesta es relevante porque demuestra que un pruning fisico agresivo del -20% de expertos por capa puede compensarse con un refit ridge en forma cerrada (48,1 s para las 40 capas) y una fase posterior de RL verificado en ejecucion y destilacion KL desde el profesor original. El autor reporta mejoras sobre el modelo base en MMLU-100 (74,0% frente a 71,0%) y en MBPP-100 Pass@1 (76,0% frente a 74,0%), con una perdida de perplejidad en WikiText-2 (11,443 frente a 10,325).
 
-El modelo declara soporte multilingue en ingles, arabe, frances, espanol y chino, y se distribuye en safetensors, con cuantizaciones GGUF Q4_K_M y Q8_0 publicadas en un repositorio separado. Toda la informacion de rendimiento procede de la model card del autor y no ha sido verificada de forma independiente.
+El modelo se distribuye bajo licencia Apache 2.0, con pesos en safetensors y cuantizaciones GGUF verificadas en llama.cpp (Q4_K_M y Q8_0 dividido). Soporta cinco idiomas declarados (ingles, arabe, frances, espanol y chino) y esta orientado a generacion de codigo, razonamiento y tareas agente con contexto largo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (qwen4_moe) con GatedDeltaNet congelado, Qwen Sparse Attention, tabla N-Gram PLE y MTP |
-| Parametros totales | 48.913.618.800 (~48,9 B) |
-| Parametros activos | no disponible (el nombre indica A3B, ~3 B activos, no confirmado en la informacion) |
-| Longitud de contexto | 1.048.576 tokens (1M); `max_new_tokens` por defecto en `generation_config.json`: 262144 |
-| Tipos de cuantizacion | safetensors original; GGUF Q4_K_M y Q8_0 en repositorio aparte |
+| Arquitectura | Transformer MoE con GatedDeltaNet, Qwen Sparse Attention y modulo MTP; 40 capas MoE |
+| Parametros totales | 48.913.618.800 (48,914B) segun safetensors; el autor indica 48,914B tras eliminar 7,051B respecto al base |
+| Parametros activos | A3B (aproximadamente 3B activos, segun la nomenclatura del modelo) |
+| Longitud de contexto | 1.048.576 tokens (1M) nativos |
+| Tipos de cuantizacion | GGUF Q4_K_M (29,09 GiB) y Q8_0 dividido (32,44 + 15,59 GiB); safetensors en BF16 presumiblemente por el tamano del repo (97,8 GB) |
 | Idiomas soportados | en, ar, fr, es, zh |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (repo de 97,8 GB); GGUF disponible |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B, un MoE con 256 expertos por capa en 40 capas. La intervencion del autor es una deduplicacion fisica de expertos que reduce la cifra a 200 por capa (2240 expertos eliminados en total, -20%). Sobre esa estructura podada se aplica un ridge refit en forma cerrada de matrices 512x512 restringido a cuatro dominios de codigo protegido, que segun la model card reduce el error L2 en un 65,0% en 48,1 s. Se conservan congelados los componentes GatedDeltaNet, la atencion dispersa de Qwen, la tabla N-Gram PLE y el modulo MTP.
+El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos que incorpora GatedDeltaNet (capa de estado recurrente con compuerta), Qwen Sparse Attention con ventana nativa de 1M tokens, una tabla PLE de n-gramas y un modulo MTP (multi-token prediction). HexaQwen4 reduce el numero de expertos por capa de 256 a 200 mediante una deduplicacion fisica protegida por dominio (4 dominios de codigo), eliminando 2.240 expertos en total. Sobre esa estructura podada se resuelve un refit ridge en forma cerrada de matrices 512x512 para las 40 capas en 48,1 s, lo que reduce el error de reconstruccion L2 por capa un 65,0% (de 3,31% a 1,16%). GatedDeltaNet, la atencion dispersa, la tabla PLE y el MTP permanecen congelados al 100%.
 
-El autor distingue tres variantes de publicacion: "Q4-1 Pristine" (solo ridge), "Q4-2 Coding-RL" (con expertos compartidos y RL de codigo) y la version enviada "Q4_2_5_ROUTER_KL". No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni el procedimiento exacto de RLHF/DPO o RL; solo se indica que la variante Q4-2 incorpora reinforcement learning orientado a codigo. La innovacion principal es, por tanto, la poda fisica con refit analitico como alternativa a un reentrenamiento completo, manteniendo intacta la ventana de 1M tokens.
+La segunda fase (Q4-2) entrena unicamente un LoRA sobre mlp.shared_expert (9,83M parametros) con RL verificado en ejecucion sobre tareas Python: 1.496 programas ejecutados y 40 auto-rescates en casos dificiles. La fase Q4-2.5 ajusta el router (40x mlp.gate con lr=1e-6) y aplica destilacion KL offline Top-64 desde el profesor original sobre el shared expert, reduciendo la divergencia KL de 0,6331 a 0,1924 (-69,6%). No se detalla el volumen total de tokens de entrenamiento ni la composicion exacta del dataset mas alla de las tareas de codigo ejecutadas.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, con MMLU-100 de 74,0% en 0-shot logprob segun la model card.
-- Generacion de codigo en Python: HumanEval-164 con Pass@1 de 87,2% y Pass@6 de 97,56% (metrica "HexaCode"); MBPP-100 con Pass@1 de 76,0% y Pass@6 de 87,0%.
-- Razonamiento matematico: GSM8K-100 con 91,0% de exact match.
-- Contexto largo extremo: ventana nativa de 1M tokens, con prueba de "6K needle" superada en el stress gate de 10 suites.
-- Capacidades multilingues en ingles, arabe, frances, espanol y chino, con prueba de produccion EN-FR-ES-ZH incluida en el stress gate.
-- Generacion de artefactos de codigo complejos: juegos Three.js y un RPG 2D en Python de 700 lineas, segun los logs publicados en `q4_benchmarks/`.
-- Soporte declarado de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo "hexathink" (etiquetas think) mencionado en los tags; su comportamiento exacto no se detalla.
+- Generacion de codigo en Python con verificacion de ejecucion: el autor reporta 89,02% Pass@1 en HumanEval-164 en la etapa Q4-2 y 87,20% en la version final Q4-2.5.
+- Razonamiento y conocimiento general: MMLU-100 en 0-shot logprob con 74,0%, superior al base segun el autor.
+- Matematicas: GSM8K-100 con 91,0% exact match.
+- Contexto largo: supera la prueba needle de 6K tokens en llama.cpp y declara ventana nativa de 1M tokens.
+- Tool calling y function calling: no se detalla explicitamente en la informacion disponible, aunque el formato chat de Qwen4 y el modulo MTP sugieren soporte de plantillas conversacionales.
+- Capacidades de agente y razonamiento multi-paso: el entrenamiento RL con ejecucion real de programas apunta a este uso, aunque no se cuantifica en benchmarks especificos de agentes.
+- Multilingue: pruebas de ejecucion en EN, FR, ES y ZH (4/4) y generacion de SQL, JSON, Node.js y depuracion Python (3/3).
+- Generacion de proyectos completos: produce un RPG 2D en pygame de 700 lineas ejecutable sin errores en una sola pasada de 16K tokens.
+- Modo thinking configurable: la model card menciona el parametro reasoning_effort="off" en transformers y "effort": "off" en llama-server para respuestas rapidas sin razonamiento extendido.
 
 ## Casos de uso
 
-- Generacion de codigo Python en produccion: el modelo alcanza 87,2% de Pass@1 en HumanEval-164, por lo que puede integrarse en pipelines de CI/CD para autocompletar funciones y generar tests unitarios con revision humana posterior.
-- Analisis de repositorios completos: con 1M tokens de contexto puede ingerir codebases enteros, documentacion y logs en una sola pasada para tareas de refactorizacion o auditoria de dependencias.
-- Asistentes de depuracion: el stress gate incluye Py-Debug y Node.js; el modelo puede recibir trazas de error largas y proponer parches, aprovechando el contexto extendido para conservar el historial de ejecucion.
-- Generacion de esquemas y consultas de datos: las pruebas de JSON y SQL del stress gate indican uso viable para generar esquemas, validar payloads y traducir consultas en entornos ETL.
-- Atencion al cliente multilingue: soporte en ingles, arabe, frances, espanol y chino permite gestionar conversaciones multi-turno con contexto largo sin truncar el historial.
-- Generacion de contenido interactivo: la produccion de juegos Three.js y un RPG 2D en Python de 700 lineas sugiere utilidad en prototipado rapido de demos web y videojuegos.
-- Despliegue en hardware modesto mediante cuantizacion: las versiones GGUF Q4_K_M y Q8_0 permiten servir el modelo con llama.cpp u Ollama en entornos sin GPUs de datacenter.
+- Generacion de codigo en produccion: el modelo puede integrarse en pipelines de CI/CD para autocompletar funciones y tests, ya que su Pass@1 en HumanEval-164 (87,20%) y su entrenamiento con ejecucion real reducen errores sintacticos y logicos en Python.
+- Reparacion y depuracion automatica de codigo: el entrenamiento RL con 40 auto-rescates sobre programas fallidos lo hace adecuado para tareas de fix-up y refactorizacion con validacion por ejecucion.
+- Asistente de programacion con contexto de repositorio: su ventana de 1M tokens permite cargar varios ficheros y documentacion en una sola sesion, util para revisiones de codigo y explicacion de arquitecturas.
+- Generacion de prototipos jugables o scripts completos: el caso verificado de un RPG en pygame de 700 lineas en una sola pasada lo posiciona para scaffolding de proyectos pequenos y demos.
+- Analisis y generacion de datos estructurados: las pruebas de SQL, JSON y Node.js indican uso en pipelines ETL, generacion de consultas y validacion de esquemas.
+- Atencion multilingue: con soporte declarado de en, ar, fr, es y zh, puede emplearse en soporte tecnico y documentacion para equipos distribuidos, aunque el autor advierte de posibles artefactos de code-switching en arabe.
+- Despliegue en hardware de gama alta unica: al caber en una GPU de 96 GB y ofrecer GGUF Q4_K_M de 29,09 GiB, es viable para inferencia local en estaciones de trabajo sin cluster.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card del autor (sin verificacion independiente):
-
-| Benchmark | Metrica | Qwen4-35B-A3B original | Q4-1 Pristine | Q4-2 Coding-RL | Enviado (Q4_2_5_ROUTER_KL) |
+| Benchmark | Metrica | Qwen4-35B-A3B original | Q4-1 (solo ridge) | Q4-2 (coding-RL) | Q4-2.5 final |
 |---|---|---:|---:|---:|---:|
-| HumanEval-164 | Pass@1 Python | no disponible | 81,71% | 89,02% | 87,2% |
-| HumanEval-164 | HexaCode Pass@6 | no disponible | no disponible | 97,56% | 97,56% |
-| MBPP-100 (test) | Pass@1 Python | no disponible | 74,0% | 71,0% | 76,0% |
-| MBPP-100 (test) | HexaCode Pass@6 | no disponible | no disponible | 87,0% | 87,0% |
+| HumanEval-164 | Pass@1 ejecucion real | no disponible | 81,71% | 89,02% | 87,20% |
+| HumanEval-164 | HexaCode Pass@6 | no disponible | no disponible | 97,56% | no disponible |
+| MBPP-100 (test) | Pass@1 ejecucion real | no disponible | 74,0% | 71,0% | 76,0% |
+| MBPP-100 (test) | HexaCode Pass@6 | no disponible | no disponible | 87,0% | no disponible |
 | MMLU-100 | 0-shot logprob | 71,0% | 72,0% | 73,0% | 74,0% |
-| GSM8K-100 | Exact match | 92,0% | 89,0% | 91,0% | 91,0% |
-| WikiText-2 | Perplejidad (menor es mejor) | 10,325 | 11,631 | 11,564 | 11,443 |
-| Stress gate (10 suites) | Suites superadas | no disponible | no disponible | no disponible | 8/10 |
+| GSM8K-100 | exact match | 92,0% | 89,0% | 91,0% | 91,0% |
+| WikiText-2 | perplejidad | 10,325 | 11,631 | 11,564 | 11,443 |
+| Needle 6K (llama.cpp) | passkey exacta | no disponible | no disponible | no disponible | PASS |
+| Multilingue / SQL / JSON / Node.js / Py-Debug | ejecucion real | no disponible | no disponible | no disponible | PASS |
+| RPG 2D pygame 16K | fichero unico ejecutable | no disponible | no disponible | no disponible | PASS (700 lineas, 0 errores) |
 
-El stress gate cubre 6K needle, Py-Debug, JSON, SQL, AR, EN-FR-ES-ZH, Node.js, Three.js (2/3) y Python 2D RPG de 700 lineas. La perplejidad en WikiText-2 empeora respecto al modelo original (11,443 frente a 10,325), lo que sugiere cierta perdida de calidad general tras la poda.
+Los datos proceden de la model card del autor; no se han verificado de forma independiente. Los benchmarks marcados como no disponibles no aparecen en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 48,9 B parametros en FP16 se requeririan aproximadamente 98 GB de VRAM, cifra coherente con el tamano del repo (97,8 GB).
-- Cuantizacion Q8_0: en torno a 50 GB, apta para una A100 80 GB o H100 80 GB.
-- Cuantizacion Q4_K_M: en torno a 28-30 GB, puede caber en una RTX 4090 de 24 GB solo con offload parcial a CPU; en una A6000 de 48 GB o dos RTX 4090 en paralelo seria viable.
-- GPU recomendadas: A100 80 GB, H100 80 GB para FP16/BF16; A6000 48 GB para Q8_0; consumer de 24 GB solo con Q4_K_M y offload.
-- Opciones de despliegue: llama.cpp y Ollama mediante los GGUF publicados; vLLM y TGI para safetensors si el soporte de qwen4_moe esta implementado (no confirmado).
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: el autor indica que el pruning y el refit se realizaron en una unica GPU de 96 GB; el repo pesa 97,8 GB en safetensors, por lo que la inferencia en precision completa requiere al menos esa capacidad.
+- Cuantizacion GGUF Q4_K_M: 29,09 GiB, viable en GPUs consumer de 32 GB (RTX 5090) o 24 GB con offload parcial a CPU.
+- Cuantizacion GGUF Q8_0: dividida en dos ficheros de 32,44 y 15,59 GiB, requiere aproximadamente 48 GiB en total.
+- GPU recomendadas: A100 80 GB, H100 80 GB, RTX 6000 Ada 48 GB o estaciones con 96 GB para BF16.
+- Cabe en consumer GPU: si, en formato Q4_K_M en tarjetas de 24-32 GB con posible offload; no en BF16.
+- Opciones de despliegue: llama.cpp y llama-server verificados por el autor; transformers con apply_chat_template; vLLM y TGI no se mencionan en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | HumanEval Pass@1 | MMLU | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| FahadPrimeX-HexaQwen4-28B-A3B | 48,9 B | 1M | 87,2% | 74,0% | Apache 2.0 | HF (0 descargas) |
-| Qwen4-35B-A3B (base) | no disponible | 1M | no disponible | 71,0% | Apache 2.0 | HF |
-| Q4-1 Pristine (variante del autor) | no disponible | 1M | 81,71% | 72,0% | Apache 2.0 | no publicada como repo independiente |
-| Q4-2 Coding-RL (variante del autor) | no disponible | 1M | 89,02% | 73,0% | Apache 2.0 | no publicada como repo independiente |
+| Modelo | Parametros totales | Activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| FahadPrimeX-HexaQwen4-28B-A3B | 48,914B | A3B | 1.048.576 | apache-2.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B (base) | 55,965B | A3B | 1.048.576 | no disponible en la informacion | Hugging Face |
+| Q4-1 Pristine (intermedio) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de terceros para comparar con modelos de otros desarrolladores en la informacion proporcionada.
+La informacion proporcionada solo permite comparar con el modelo base y con la etapa intermedia Q4-1 del propio autor. No se dispone de datos de otros modelos MoE comparables.
 
 ## Limitaciones y advertencias
 
-- La perplejidad en WikiText-2 empeora un 10,8% respecto al modelo base (11,443 frente a 10,325), lo que indica perdida de calidad en lenguaje general tras la poda.
-- El checkpoint tiene 0 descargas y 0 likes, y fue creado en diciembre de 2026: no existe validacion independiente de los benchmarks declarados.
-- El nombre comercial "28B" no coincide con el recuento real de parametros en safetensors (48,9 B), lo que puede inducir a error en el dimensionamiento de infraestructura.
-- Los resultados de HumanEval y MBPP se basan en muestras reducidas (164 y 100 problemas) y en metricas propias ("HexaCode") no estandarizadas.
-- Riesgo de alucinacion no cuantificado; el autor no publica evaluaciones de fidelidad ni de sesgo.
-- El soporte real de tool calling y de comportamiento agentico no esta documentado.
-- Las capacidades multilingues se declaran para cinco idiomas, pero solo se aporta una prueba cualitativa EN-FR-ES-ZH dentro del stress gate.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base Qwen4-35B-A3B antes de uso comercial.
-- El despliegue en vLLM/TGI depende de que dichos motores soporten la arquitectura qwen4_moe podada; no esta confirmado.
+- Perdida de perplejidad: WikiText-2 empeora de 10,325 en el base a 11,443 en el modelo final, lo que indica cierta degradacion en modelado de lenguaje general tras el pruning.
+- Artefactos multilingues: el autor reconoce que, tras eliminar 2.240 expertos, pueden aparecer tokens de code-switching en prompts en arabe o con etiquetas HTML, en comparacion con tareas puras en Python o ingles.
+- Benchmarks no independientes: todos los resultados provienen de la model card del autor y no se han verificado de forma externa; los tamanos de evaluacion son reducidos (100-164 ejemplos).
+- Riesgo de alucinacion: no se documenta una evaluacion especifica de factualidad ni de tasas de alucinacion.
+- Sesgos: no se detalla ningun analisis de sesgos en la informacion disponible.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B tiene su propia licencia que no se especifica en la informacion; conviene verificar la compatibilidad antes de un despliegue comercial.
+- Contexto: aunque declara 1M tokens nativos, la unica prueba publicada es una needle de 6K tokens, por lo que el rendimiento real en contextos muy largos no esta cuantificado.
+- Tool calling y agentes: no se aportan benchmarks especificos de function calling ni de tareas multi-paso con herramientas.
+- Reproducibilidad: el proceso de pruning y refit se describe a alto nivel; no se detalla el dataset completo de RL ni los hiperparametros de todas las fases.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/FahadPrimeX/FahadPrimeX-HexaQwen4-28B-A3B
-- GGUF (Q4_K_M y Q8_0): https://huggingface.co/FahadPrimeX/FahadPrimeX-HexaQwen4-28B-A3B-GGUF
+- GGUF del modelo: https://huggingface.co/FahadPrimeX/FahadPrimeX-HexaQwen4-28B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Logs y artefactos de benchmarks: carpeta `q4_benchmarks/` dentro del repositorio del modelo
-- Paper, blog o demo adicionales: no disponible en la informacion proporcionada
+- Logs de benchmarks y verificaciones (carpeta q4_benchmarks dentro del repo): https://huggingface.co/FahadPrimeX/FahadPrimeX-HexaQwen4-28B-A3B/tree/main/q4_benchmarks
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada.

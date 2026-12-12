@@ -2,119 +2,118 @@
 
 ## Resumen
 
-Super-Vision es un modelo de visión-lenguaje publicado por rohanarun en Hugging Face, obtenido mediante la fusión de un adaptador LoRA sobre el checkpoint `google/gemma-4-E4B-it`. Se presenta como un modelo unificado capaz de resolver trece tareas de visión distintas (segmentación de vocabulario abierto, segmentación referencial, pointing y conteo, keypoints de pose, grounding de interfaces gráficas, profundidad y 3D, OCR y diagramas, seguimiento en vídeo, física contrafactual, ausencia significativa, mirada e intención, riesgo causal y SQL sobre píxeles) en lugar de requerir un modelo especializado por tarea.
+Super-Vision es un modelo multimodal de imagen a texto desarrollado por rohanarun (equipo WhiteCircle) y publicado en Hugging Face. Se trata de un ajuste fino del modelo base google/gemma-4-E4B-it, orientado a unificar trece tareas de visión artificial en un único modelo conversacional: segmentación de vocabulario abierto, segmentación referida, pointing y conteo, keypoints de pose, grounding de interfaces gráficas (GUI), profundidad y 3D, OCR y diagramas, seguimiento en vídeo, física contrafactual, ausencia significativa, mirada e intención, riesgo causal y consultas SQL sobre píxeles.
 
-El modelo se entrenó con el framework Halo (SFT de VLM más LoRA, learning rate 8e-05, una época) sobre un dataset privado del autor, y se desarrolló en el contexto de la competición WhiteCircle Halo. Los pesos publicados son los pesos completos fusionados (LoRA integrado mediante `merge_and_unload`), con 7.941.100.832 parámetros y un repositorio de 25,9 GB en formato safetensors.
+El modelo se entrenó con la herramienta Halo (whitecircle/halo:hopper-1.3.0) mediante SFT y LoRA sobre Gemma 4 E4B, con los pesos LoRA fusionados en un checkpoint único de aproximadamente 7.940 millones de parámetros (7,94 B) en formato safetensors. El repositorio ocupa 25,9 GB y la licencia es Gemma, heredada del modelo base.
 
-Su relevancia reside en la propuesta de consolidar tareas visuales heterogéneas en un único modelo conversacional con una ventana de contexto heredada de la familia Gemma 4, aunque con un número de descargas muy bajo (3) y sin datos de benchmarks estandarizados publicados, por lo que su validación externa es aún limitada.
+Su relevancia radica en agrupar en un solo modelo tareas que habitualmente requieren pipelines especializados separados (segmentación, pose, OCR, grounding de GUI, razonamiento físico), con una mejora agregada reportada de +0,267 en la recompensa macro respecto al modelo base. Está pensado para entornos de investigación y prototipado de agentes visuales, no como un producto listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (visión-lenguaje), base Gemma 4 E4B; adaptación mediante LoRA fusionado |
-| Parametros totales | 7.941.100.832 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal (imagen-texto a texto), basado en google/gemma-4-E4B-it |
+| Parametros totales | 7.941.100.832 (7,94 B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, presumiblemente bfloat16) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; admite cuantizacion estandar de transformers, no documentada por el autor) |
 | Idiomas soportados | no disponible |
-| Licencia | gemma (Gemma Terms of Use) |
+| Licencia | gemma |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-E4B-it`, un checkpoint instructivo multimodal de la familia Gemma 4, y se inicializa desde un checkpoint intermedio del propio autor (`sv13-gemma4-e4b-sft-34525ad2`, correspondiente a una ronda 2 de SFT curricular dirigido, con fusión SMPO de etapa 2 cuando aplica). Sobre esa base se aplicó un ajuste supervisado (SFT) de visión-lenguaje con LoRA usando el framework Halo, con learning rate 8e-05 y una única época sobre el dataset privado `rohanarun/Super-Vision-13-dataset`. Posteriormente, el adaptador se fusionó en los pesos completos mediante `merge_and_unload`, de modo que el repositorio contiene un único checkpoint standalone sin necesidad de cargar el adaptador por separado.
+El modelo parte de google/gemma-4-E4B-it, un transformer multimodal de imagen a texto, y aplica un ajuste fino supervisado (SFT) con LoRA sobre un checkpoint intermedio del propio autor (sv13-gemma4-e4b-sft-34525ad2, correspondiente a un curriculum SFT de ronda 2 y, cuando aplica, a un E4B con SMPO fusionado). El entrenamiento se realizó con Halo VLM SFT, con tasa de aprendizaje 8e-05 y una sola época, sobre el dataset privado rohanarun/Super-Vision-13-dataset. La infraestructura empleada fue Modal con GPUs H200, junto con Hugging Face y Halo.
 
-La innovación principal no es arquitectónica sino de cobertura de tareas: el entrenamiento busca que un mismo modelo conversacional emita salidas estructuradas correctas (máscaras de segmentación, puntos, keypoints, cajas, consultas SQL, etc.) para trece tareas visuales distintas, midiendo además la tasa de formato válido. Según la model card, la tasa de formato válido pasa del 36 % en la base al 95 % en el modelo ajustado (media macro), lo que sugiere que buena parte de la mejora proviene de aprender a producir la estructura de salida esperada más que de una mejora uniforme en precisión semántica.
+Los pesos LoRA se fusionaron mediante merge_and_unload, dando lugar a un checkpoint independiente con pesos completos. La innovación principal no es arquitectónica sino de unificación de tareas: un mismo modelo conversacional cubre trece tareas de visión heterogéneas, lo que simplifica el despliegue frente a la alternativa de mantener múltiples modelos especializados. No se documentan detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal sobre imágenes y vídeo.
-- Segmentación de vocabulario abierto y segmentación referencial (referring segmentation).
-- Pointing y conteo de objetos.
+- Generación de texto conversacional multimodal a partir de imágenes.
+- Segmentación de vocabulario abierto (open-vocab segmentation).
+- Segmentación referida (referring segmentation) a partir de descripciones en lenguaje natural.
+- Pointing y conteo de objetos en imágenes.
 - Estimación de keypoints de pose.
-- Grounding de interfaces gráficas (GUI grounding), útil para agentes que operan sobre pantallas.
+- Grounding de interfaces gráficas (GUI), útil para agentes que operan sobre pantallas.
 - Estimación de profundidad y razonamiento 3D.
-- OCR, comprensión de documentos y diagramas.
+- OCR, procesamiento de documentos y comprensión de diagramas.
 - Seguimiento de objetos en vídeo (video tracking).
 - Razonamiento sobre física contrafactual.
 - Detección de ausencia significativa (objetos que deberían estar y no están).
 - Inferencia de mirada e intención (gaze/intent).
-- Evaluación de riesgo causal en escenas.
-- Generación de consultas SQL sobre píxeles (SQL-over-pixels).
-- Conversación multi-turno en formato image-text-to-text compatible con `transformers`.
-- No se documenta soporte explícito de tool calling ni de modo thinking en la información disponible.
+- Razonamiento de riesgo causal (causal hazard).
+- Consultas SQL sobre píxeles (sql_over_pixels).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agente multi-paso: no disponible explícitamente; el grounding de GUI sugiere uso en agentes, pero no se documenta.
 
 ## Casos de uso
 
-- Anotación automática de datasets de visión: el modelo puede generar máscaras de segmentación de vocabulario abierto y segmentación referencial para preetiquetar imágenes, reduciendo el coste de anotación manual antes de una revisión humana.
-- Automatización de interfaces y RPA: gracias al GUI grounding, puede localizar elementos de una pantalla a partir de una instrucción en lenguaje natural, integrándose en agentes que rellenan formularios o navegan aplicaciones.
-- Digitalización de documentos: la tarea de OCR y diagramas alcanza un reward de 1.000 en la evaluación del autor, lo que lo hace adecuado para extraer texto y estructura de facturas, informes o esquemas.
-- Análisis de vídeo para vigilancia o deporte: el seguimiento de objetos y los keypoints de pose permiten construir pipelines de análisis de movimiento, aunque el rendimiento en tracking es el punto más débil según la tabla publicada.
-- Analítica visual sin pipeline SQL: la tarea SQL-over-pixels permite plantear consultas directamente sobre imágenes, útil en cuadros de mando o inspección visual de tableros.
-- Seguridad y evaluación de riesgos en escenas: la detección de riesgo causal y de ausencia significativa puede emplearse en inspección industrial o entornos donde la falta de un elemento (EPI, señal, componente) es crítica.
-- Investigación en razonamiento visual: la combinación de física contrafactual y mirada/intención lo hace útil como banco de pruebas para estudiar razonamiento de sentido común sobre imágenes.
+- Análisis de documentos y OCR: el modelo alcanza una recompensa de 1.000 en doc_ocr_diagram, por lo que puede extraer texto y estructura de documentos escaneados y diagramas en un flujo conversacional único.
+- Automatización de interfaces gráficas: con un grounding de GUI de 0,998, puede localizar elementos de pantalla a partir de instrucciones en lenguaje natural, integrándose en agentes que rellenan formularios o navegan aplicaciones.
+- Análisis de vídeo con seguimiento de objetos: aunque su rendimiento en video_tracking es moderado (0,339), permite seguimiento básico de entidades en secuencias para tareas de monitorización o anotación asistida.
+- Análisis de seguridad y riesgo: la tarea causal_hazard (0,831) permite identificar situaciones de peligro en imágenes, útil en revisión de entornos industriales o domésticos.
+- Inspección con detección de ausencias: la tarea meaningful_absence (0,910) sirve para verificar inventario o presencia de componentes en líneas de montaje, señalando lo que falta.
+- Segmentación interactiva en herramientas de anotación: con referring_seg (0,624) y open_vocab_seg (0,460), puede preanotar máscaras a partir de descripciones textuales, acelerando el etiquetado de datasets.
+- Análisis de pose para ergonomía o deporte: pose_keypoints (0,631) permite extraer esqueletos articulares para evaluar posturas en vídeo o imágenes.
+- Consultas estructuradas sobre imágenes tabulares: sql_over_pixels (0,583) permite plantear preguntas tipo SQL sobre contenido visual, útil en análisis de gráficos e informes.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles son las recompensas por tarea publicadas por el autor (base frente a ajustado), no benchmarks estándar como MMLU o HumanEval:
+Los datos disponibles son recompensas internas del entrenamiento (base frente a ajustado), no benchmarks públicos estandarizados como MMLU o HumanEval. Se presentan tal cual los reporta el autor:
 
-| Tarea | Reward base | Reward ajustado | Delta | Formato base % | Formato ajustado % |
+| Tarea | Recompensa base | Recompensa ajustada | Delta | Formato base (%) | Formato ajustado (%) |
 |---|---|---|---|---|---|
-| open_vocab_seg | 0.042 | 0.460 | +0.418 | 17 | 100 |
-| referring_seg | 0.228 | 0.624 | +0.397 | 17 | 100 |
-| pointing_count | 0.414 | 0.673 | +0.259 | 17 | 100 |
-| pose_keypoints | 0.245 | 0.631 | +0.386 | 0 | 100 |
-| gui_grounding | 0.928 | 0.998 | +0.070 | 100 | 100 |
-| depth_3d | 0.259 | 0.412 | +0.152 | 0 | 100 |
-| doc_ocr_diagram | 0.153 | 1.000 | +0.847 | 0 | 100 |
-| video_tracking | 0.354 | 0.339 | -0.016 | 0 | 50 |
-| counterfactual_physics | 0.429 | 0.978 | +0.549 | 17 | 100 |
-| meaningful_absence | 0.659 | 0.910 | +0.250 | 100 | 100 |
-| sql_over_pixels | 0.623 | 0.583 | -0.040 | 67 | 100 |
-| gaze_intent | 0.331 | 0.254 | -0.077 | 50 | 100 |
-| causal_hazard | 0.552 | 0.831 | +0.278 | 83 | 83 |
-| MACRO | 0.401 | 0.669 | +0.267 | 36 | 95 |
+| open_vocab_seg | 0,042 | 0,460 | +0,418 | 17 | 100 |
+| referring_seg | 0,228 | 0,624 | +0,397 | 17 | 100 |
+| pointing_count | 0,414 | 0,673 | +0,259 | 17 | 100 |
+| pose_keypoints | 0,245 | 0,631 | +0,386 | 0 | 100 |
+| gui_grounding | 0,928 | 0,998 | +0,070 | 100 | 100 |
+| depth_3d | 0,259 | 0,412 | +0,152 | 0 | 100 |
+| doc_ocr_diagram | 0,153 | 1,000 | +0,847 | 0 | 100 |
+| video_tracking | 0,354 | 0,339 | -0,016 | 0 | 50 |
+| counterfactual_physics | 0,429 | 0,978 | +0,549 | 17 | 100 |
+| meaningful_absence | 0,659 | 0,910 | +0,250 | 100 | 100 |
+| sql_over_pixels | 0,623 | 0,583 | -0,040 | 67 | 100 |
+| gaze_intent | 0,331 | 0,254 | -0,077 | 50 | 100 |
+| causal_hazard | 0,552 | 0,831 | +0,278 | 83 | 83 |
+| MACRO | 0,401 | 0,669 | +0,267 | 36 | 95 |
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks públicos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 16 GB solo para pesos (7,94 mil millones de parámetros), más overhead de activaciones y del codificador visual; en la práctica, entre 18 y 24 GB para contextos moderados.
-- GPU recomendadas: H200 (usada por el autor en Modal durante el entrenamiento), H100, A100 40/80 GB para despliegue cómodo y contextos largos.
-- GPU de consumo: cabe en RTX 4090 (24 GB) en bfloat16 con margen ajustado; en RTX 3090 (24 GB) de forma similar; en GPUs de 16 GB requeriría cuantización, no documentada oficialmente.
-- Opciones de despliegue: `transformers` con `AutoModelForImageTextToText` y `AutoProcessor` (ruta oficial indicada en la model card); vLLM, TGI o llama.cpp no están confirmados para esta variante multimodal concreta.
+- VRAM estimada para inferencia: con 7,94 B parámetros en bfloat16, se requieren aproximadamente 16 GB de VRAM solo para los pesos, más memoria para el procesador de imagen y el contexto; en la práctica, unos 18-24 GB.
+- En cuantización de 8 bits, alrededor de 8-10 GB; en 4 bits, alrededor de 5-7 GB, aunque el autor no documenta cuantizaciones probadas.
+- GPU recomendadas: H200 (usada en entrenamiento), A100 40/80 GB, H100; para inferencia ajustada, RTX 4090 (24 GB) es suficiente en bfloat16.
+- Cabe en GPU de consumo: sí, en RTX 4090 en bfloat16 y en GPUs de 12-16 GB con cuantización.
+- Opciones de despliegue: transformers con AutoModelForImageTextToText y AutoProcessor (documentado por el autor); vLLM, TGI, llama.cpp u Ollama no están documentados para este modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| rohanarun/Super-Vision | 7,94 B | no disponible | 13 tareas visuales unificadas sobre Gemma 4 E4B | gemma | Hugging Face, 3 descargas |
-| google/gemma-4-E4B-it | no disponible | no disponible | VLM instructivo generalista | gemma | Hugging Face, ampliamente usado |
-| Qwen2.5-VL (variantes 7B) | ~7 B | 128k (según variante) | VLM generalista con grounding y OCR | Apache 2.0 / otras según variante | Hugging Face, muy extendido |
-| InternVL2.5 (variantes 8B) | ~8 B | hasta 96k según variante | VLM generalista con soporte de vídeo | MIT / otras según variante | Hugging Face |
+| Super-Vision | 7,94 B | no disponible | 13 tareas de visión unificadas | Gemma | Hugging Face |
+| google/gemma-4-E4B-it (base) | no disponible en la información | no disponible | Multimodal generalista | Gemma | Hugging Face |
+| Alternativas especializadas (SAM, YOLO-pose, PaddleOCR) | variable | no aplica | Una tarea por modelo | variable | Amplia |
 
-La comparación directa es difícil porque Super-Vision es un ajuste de nicho sobre Gemma 4 E4B y no publica métricas en benchmarks comunes; los modelos alternativos cuentan con evaluaciones estandarizadas y comunidades mucho mayores.
+La comparación con el modelo base es la más directa: Super-Vision mejora la recompensa macro de 0,401 a 0,669, pero empeora en video_tracking, sql_over_pixels y gaze_intent. Frente a pipelines de modelos especializados, la ventaja es la unificación; la desventaja, que en tareas concretas un modelo dedicado suele superar a un modelo generalista ajustado.
 
 ## Limitaciones y advertencias
 
-- El modelo ha mejorado en formato de salida más que en precisión semántica en varias tareas; los rewards absolutos siguen siendo moderados (macro 0,669).
-- `video_tracking` empeora respecto a la base (0,339 frente a 0,354) y su tasa de formato válido cae al 50 %.
-- `gaze_intent` y `sql_over_pixels` también retroceden ligeramente en reward frente a la base.
-- Riesgo de alucinación inherente a los modelos de lenguaje y a la generación de estructuras (máscaras, keypoints, SQL) que pueden ser plausibles pero incorrectas.
-- No se documentan idiomas soportados ni evaluación multilingüe.
-- No se especifica la longitud de contexto efectiva.
-- La licencia Gemma impone restricciones de uso comercial y obligaciones de atribución; conviene revisar los términos antes de desplegar en producción.
-- El dataset de entrenamiento es privado, lo que impide auditar la composición y los posibles sesgos.
-- El modelo tiene muy poca tracción (3 descargas, 0 likes) y no ha sido validado de forma independiente.
-- No se documentan cuantizaciones oficiales ni soporte confirmado en motores de inferencia de alto rendimiento.
+- Modelo de investigación: el autor lo presenta como participación en una competición, sin garantías de robustez en producción.
+- Rendimiento irregular: tres de las trece tareas empeoran respecto al base (video_tracking -0,016, sql_over_pixels -0,040, gaze_intent -0,077), y el formato de salida en video_tracking solo es correcto el 50 % de las veces.
+- Dataset de entrenamiento privado: no es posible auditar la composición ni los sesgos introducidos.
+- Idiomas soportados no documentados; el comportamiento multilingüe no está verificado.
+- Longitud de contexto no documentada.
+- Riesgo de alucinación inherente a los modelos generativos multimodales, especialmente en tareas de conteo y OCR sobre imágenes de baja calidad.
+- Licencia Gemma: impone restricciones de uso comercial y obligaciones de atribución; conviene revisar los términos antes de cualquier despliegue comercial.
+- Solo 36 descargas y 5 likes en el momento de la consulta: ecosistema de validación muy limitado.
+- No se documentan cuantizaciones oficiales ni integración con servidores de inferencia de alto rendimiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rohanarun/Super-Vision
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
+- Halo (herramienta de entrenamiento): https://github.com/whitecircle/halo
 - Dataset de entrenamiento (privado): https://huggingface.co/datasets/rohanarun/Super-Vision-13-dataset
-- Framework Halo: https://huggingface.co/whitecircle/halo
-- Competición WhiteCircle Halo: no disponible
-- Paper o blog técnico: no disponible

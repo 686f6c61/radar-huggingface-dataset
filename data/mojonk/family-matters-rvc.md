@@ -2,85 +2,85 @@
 
 ## Resumen
 
-`mojonk/family-matters-rvc` es un repositorio de modelos de conversión de voz (voice conversion) basados en RVC v2 (Retrieval-based Voice Conversion), entrenados a partir de audio extraído de episodios de la serie de televisión *Family Matters*. El autor, `mojonk`, publica dos voces distintas: Steve Urkel y Stefan Urquelle, cada una empaquetada como un archivo `.pth` junto con su índice de características `.index`. No se trata de un modelo de lenguaje ni de un modelo generativo de texto: es un artefacto de inferencia para clonación y transformación de voz.
+Family Matters voice models es una coleccion de dos modelos de conversion de voz (voice conversion) basados en RVC v2 con frecuencia de muestreo de 40 kHz, publicados por el usuario mojonk en Hugging Face. Cada modelo reproduce la voz de un personaje de la serie de television Family Matters: Steve Urkel y su alter ego Stefan Urquelle. No se trata de un modelo de lenguaje ni de un sistema multimodal, sino de pesos entrenados para transformar una voz de entrada en la voz clonada del personaje, manteniendo el contenido linguistico y el estilo interpretativo del audio original.
 
-El modelo resuelve un caso de uso muy específico: convertir una pista de voz de entrada (hablada o cantada) al timbre de los personajes citados, manteniendo prosodia y contenido lingüístico. Es relevante únicamente en el contexto de aficionados a RVC, doblaje creativo, memes y experimentación con voice conversion; no tiene aplicaciones de propósito general ni compite con modelos fundacionales de audio o texto.
+El repositorio tiene un tamano de 0,7 GB e incluye, por cada voz, un checkpoint en formato `.pth` y un fichero de indice de caracteristicas `.index`, que son los dos artefactos que RVC WebUI y otras herramientas compatibles con RVC v2 necesitan para realizar la inferencia. El entrenamiento se realizo en GPUs alquiladas en RunPod durante octubre de 2026, segun indica el autor en la model card.
 
-El tamaño del repositorio es de 0,7 GB, lo que es coherente con dos checkpoints RVC v2 de 40 kHz más sus índices. La información pública disponible es muy limitada: no hay pipeline declarado, no se especifican idiomas y la licencia figura como `other` sin texto adicional.
+La relevancia de esta publicacion es acotada: se trata de un modelo de nicho orientado a aficionados al doblaje, la parodia y la generacion musical, no a aplicaciones de produccion empresarial. No hay pipeline declarado, no consta licencia comercial clara (la licencia figura como "other") y el repositorio no registra descargas ni interacciones en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RVC v2 (Retrieval-based Voice Conversion), 40k |
+| Arquitectura | RVC v2 (Retrieval-based Voice Conversion), 40 kHz |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de contexto textual) |
+| Longitud de contexto | no aplica (modelo de audio, no de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la conversión depende del audio de entrada, no del idioma del modelo) |
+| Idiomas soportados | no disponible (la conversion preserva el idioma del audio de entrada) |
 | Licencia | other |
-| Formato de pesos | `.pth` (checkpoint RVC) + `.index` (índice de características) |
+| Formato de pesos | `.pth` (checkpoint) + `.index` (indice de caracteristicas) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de dos modelos RVC v2 a 40 kHz, una arquitectura de conversión de voz basada en HuBERT/ContentVec para la extracción de representaciones de contenido y un decoder tipo VITS/So-VITS para la síntesis del timbre objetivo, con recuperación por índice (retrieval) de características del hablante. El autor indica que el entrenamiento se realizó en GPUs alquiladas en RunPod durante octubre de 2026.
+RVC v2 es una arquitectura de conversion de voz basada en retrieval. El sistema extrae caracteristicas del audio de entrada mediante un encoder de contenido (tipicamente HuBERT), las combina con un indice de caracteristicas previamente calculado a partir del dataset de entrenamiento y las decodifica con un generador neuronal que sintetiza la voz objetivo. El fichero `.index` actua como memoria de recuperacion para mejorar la fidelidad del timbre, mientras que el `.pth` contiene los pesos del generador y del discriminador entrenados.
 
-Los datos de entrenamiento son extremadamente reducidos. Steve Urkel se entrenó con 416 líneas (19,9 minutos de audio) durante 250 épocas en una RTX 3090, con checkpoint final `e250`. Stefan Urquelle se entrenó con 166 líneas (6,9 minutos) durante 275 épocas en una RTX 4090, con checkpoint `e275`. No se documenta composición del dataset más allá de "episodios de Family Matters", ni se mencionan técnicas de RLHF, DPO ni aumentación de datos.
+Segun la model card, el modelo de Steve Urkel se entreno con 416 lineas de audio (19,9 minutos) durante 250 epocas en una RTX 3090, con checkpoint final en la epoca 250. El modelo de Stefan Urquelle se entreno con 166 lineas (6,9 minutos) durante 275 epocas en una RTX 4090, con checkpoint en la epoca 275. El dataset de Stefan es notablemente mas pequeno, lo que el propio autor senala como limitacion. Ambos modelos se han probado en canto, concretamente en una interpretacion dividida del tema "Pyramids" de Frank Ocean, con Urkel hasta el minuto 4:25 y Stefan a continuacion, partiendo de pitch 0. No se especifica la composicion del dataset, si hubo limpieza de audio, ni detalles sobre la funcion de perdida o el preprocesado.
 
 ## Capacidades
 
-- Conversión de voz (voice conversion) de una pista de entrada al timbre de Steve Urkel o Stefan Urquelle.
-- Conversión aplicada a voz cantada: el autor reporta su uso en una interpretación de "Pyramids" (Frank Ocean), con Urkel hasta el minuto 4:25 y Stefan a partir de ahí.
-- Ajuste de tono mediante el parámetro de pitch (el autor indica que el pitch 0 es el punto de partida).
-- Carga en RVC WebUI o cualquier herramienta compatible con RVC v2, requiriendo tanto el `.pth` como el `.index`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-step ni capacidades multimodales.
-- No es un modelo multilingüe en sentido estricto: procesa audio independientemente del idioma, pero no se documenta calidad por idioma.
+- Conversion de voz de un audio de entrada a la voz clonada de Steve Urkel o Stefan Urquelle.
+- Preservacion del contenido linguistico y de la prosodia del audio original.
+- Uso en canto: los modelos se han probado con material musical, no solo con habla.
+- Ajuste de pitch mediante el parametro de tono (pitch), con 0 como punto de partida documentado.
+- Compatibilidad con RVC WebUI y otras herramientas que acepten checkpoints RVC v2 de 40 kHz.
+- No soporta generacion de texto, razonamiento, codigo, vision ni tool calling.
+- No dispone de modo de pensamiento ni capacidades de agente.
 
 ## Casos de uso
 
-- Doblaje creativo y parodia: convertir una locución propia al timbre de Steve Urkel para vídeos de humor o fandubs, usando el `.pth` e `.index` en RVC WebUI.
-- Producción musical amateur: aplicar la voz de Urkel o Stefan a una pista cantada aficionada, como demuestra el propio autor con "Pyramids", ajustando el pitch para adaptar el registro.
-- Memes y contenido para redes: generar clips de audio con las voces de los personajes a partir de texto leído por el usuario y convertido posteriormente.
-- Experimentación académica con RVC: servir como caso de estudio de sobreajuste o de calidad con datasets muy pequeños (6,9 y 19,9 minutos) frente a corpus grandes.
-- Pruebas de pipelines de conversión de voz: validar la integración de RVC v2 en herramientas propias usando dos voces con tamaños de dataset distintos.
-- Comparación de checkpoints y épocas: analizar el efecto de 250 frente a 275 épocas y de distintos tamaños de dataset en la calidad final del timbre.
+- Doblaje amateur y parodia: un creador de contenido puede convertir su propia voz en la de Steve Urkel para sketches humoristicos, usando RVC WebUI con el checkpoint e250 y el indice correspondiente.
+- Produccion musical de fan: el modelo permite sustituir la voz de una pista por la del personaje, como demuestra la prueba documentada con "Pyramids" de Frank Ocean, manteniendo la melodia original.
+- Modding de videojuegos: integracion de la voz clonada en mods o doblajes no oficiales de titulos con soporte para audio personalizado.
+- Audiolibros y narracion: generacion de narraciones con el timbre del personaje para proyectos creativos o contenido de fans.
+- Contenido para redes sociales: clips cortos con la voz del personaje para TikTok, YouTube o plataformas similares, siempre que se respeten los derechos de imagen y voz.
+- Investigacion en sintesis de voz: uso como caso de estudio de RVC v2 con datasets pequenos (6,9 y 19,9 minutos) para comparar calidad frente a corpus mayores.
+- Pruebas de conversion en canto: evaluacion de la robustez del modelo en rangos de pitch amplios y en pasajes sostenidos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta la prueba cualitativa de canto con "Pyramids" y los parametros de entrenamiento (epocas, GPU, tamano del dataset), sin metricas objetivas como MOS, similitud de hablante o error de pitch.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; los checkpoints RVC v2 de 40 kHz suelen inferirse en GPUs consumer, pero el autor no publica cifras.
-- GPU usadas en entrenamiento: RTX 3090 (Urkel) y RTX 4090 (Stefan), según la model card.
-- GPU recomendadas para inferencia: no disponible.
-- Compatibilidad con GPU consumer: no confirmada explícitamente; el entrenamiento se hizo en GPUs de gama alta, pero la inferencia RVC suele ser viable en GPUs de gama media.
-- Opciones de despliegue: RVC WebUI u otras herramientas compatibles con RVC v2; requiere cargar simultáneamente `.pth` e `.index`.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial; en la practica, RVC v2 en inferencia suele requerir entre 4 y 8 GB de VRAM, aunque este dato no lo confirma el autor.
+- GPU recomendadas: el autor uso RTX 3090 y RTX 4090 para el entrenamiento; para inferencia son suficientes GPUs consumer de gama media.
+- Cabe en GPU consumer: si, previsiblemente en tarjetas con 6 GB o mas de VRAM, aunque no hay confirmacion oficial.
+- Opciones de despliegue: RVC WebUI y cualquier herramienta compatible con checkpoints RVC v2 de 40 kHz.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano de repo | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Frecuencia | Dataset | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| mojonk/family-matters-rvc | RVC v2, 40k, 2 voces | 0,7 GB | no aplica | other | Hugging Face |
-| RVC v2 base (RVC-Project) | RVC v2 | no disponible | no aplica | MIT (según proyecto original) | GitHub / Hugging Face |
-| so-vits-svc | So-VITS-SVC | no disponible | no aplica | AGPL-3.0 (según proyecto) | GitHub |
+| mojonk/family-matters-rvc (Urkel) | RVC v2 | 40 kHz | 19,9 min, 250 epocas | other | Hugging Face |
+| mojonk/family-matters-rvc (Stefan) | RVC v2 | 40 kHz | 6,9 min, 275 epocas | other | Hugging Face |
+| Otros modelos RVC v2 de personajes | RVC v2 | 40 kHz | variable | variable | Hugging Face / foros |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se dispone de datos de rendimiento comparativo con otras alternativas de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Datasets de entrenamiento muy pequeños (19,9 y 6,9 minutos), lo que aumenta el riesgo de sobreajuste y de artefactos en voces fuera de distribución.
-- El checkpoint de Stefan se entrenó con menos datos que el de Urkel, por lo que su calidad y robustez pueden ser inferiores.
-- No hay información sobre sesgos, pero al derivarse de una sitcom estadounidense de los años 90 puede reproducir particularidades de acento y registro de la época.
-- Riesgo de alucinación en sentido figurado: la conversión puede generar artefactos o distorsiones cuando el audio de entrada difiere del dominio de entrenamiento.
-- Licencia `other` sin texto: no se aclaran los términos de uso comercial ni la redistribución; además, las voces derivan de una obra televisiva con derechos, lo que añade riesgo legal para uso comercial.
-- No se especifican idiomas soportados ni calidad por idioma.
-- El repositorio registra 0 descargas y 0 likes, sin validación externa de la comunidad.
-- Uso responsable: la clonación de voces de personajes puede vulnerar derechos de imagen y de autor; conviene limitarla a contextos creativos y no comerciales.
+- El dataset de Stefan Urquelle es muy pequeno (6,9 minutos), lo que puede reducir la fidelidad y la cobertura de estilos frente al de Urkel.
+- No hay metricas objetivas de calidad ni evaluacion formal de similitud de hablante.
+- La licencia "other" no especifica condiciones de uso comercial; es necesario contactar con el autor antes de cualquier explotacion comercial.
+- Riesgo legal y etico: la clonacion de voces de personajes de television puede vulnerar derechos de imagen, voz y propiedad intelectual de los titulares de la serie.
+- No se documentan sesgos, pero al derivarse de un personaje de ficcion concreto, el modelo hereda las caracteristicas acusticas del actor original y no generaliza a otros timbres.
+- No hay informacion sobre el idioma de entrenamiento; la conversion preserva el idioma del audio de entrada, pero la calidad en idiomas distintos al del dataset es desconocida.
+- El repositorio no registra descargas ni validacion por parte de la comunidad, por lo que la fiabilidad en produccion no esta contrastada.
+- No se especifican requisitos de hardware ni latencia, lo que dificulta planificar despliegues.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mojonk/family-matters-rvc
-- RVC WebUI (proyecto base): no disponible en la información proporcionada
-- Paper o blog del autor: no disponible en la información proporcionada
+- Modelo en Hugging Face: https://huggingface.co/mojonk/family-matters-rvc
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

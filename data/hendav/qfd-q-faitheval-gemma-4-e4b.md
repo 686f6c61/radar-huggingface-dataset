@@ -2,94 +2,98 @@
 
 ## Resumen
 
-QFD Q head para FaithEval sobre Gemma 4 E4B es un adaptador de decodificación, no un modelo de lenguaje completo. Lo publica Hen Davidov (usuario HenDav) como parte del trabajo Q-Filtered Decoding: Tuning LLMs While Retaining Their Strengths (arXiv:2612.11172). Se trata de una única matriz de 2560 × 2560 parámetros (6.553.600 en total) que estima, en cada paso de decodificación, la probabilidad de que el token candidato conduzca a una generación fiel al contexto, y filtra los candidatos por debajo de un umbral calibrado.
+QFD Q-head para FaithEval sobre Gemma 4 E4B es un adaptador de decodificacion, no un modelo generativo completo. Lo desarrolla Hen Davidov y colaboradores (Universidad de Oxford, Technion y otros) en el marco del paper "Q-Filtered Decoding: Tuning LLMs While Retaining Their Strengths". Su funcion es estimar, en cada paso de decodificacion, la probabilidad de que un token candidato conduzca a una generacion final fiel al contexto, para filtrar los candidatos con riesgo de alucinacion antes de muestrear.
 
-El problema que resuelve es la infidelidad contextual en tareas de lectura comprensiva: contextos contrafactuales, inconsistentes o sin respuesta. En lugar de reentrenar el modelo base, QFD aplica la matriz sobre el estado oculto de la última capa y lo pasa por la LM head congelada del propio Gemma 4 E4B, obteniendo una puntuación Q para cada token candidato en una sola pasada. El modelo base sobre el que opera es google/gemma-4-E4B-it (revisión ee0ef6023621).
+Tecnicamente es una unica matriz de 2560 x 2560 parametros (6.553.600 en total) que se aplica al estado oculto de la ultima capa de google/gemma-4-E4B-it y se pasa por la cabeza LM congelada del modelo base. No modifica los pesos del modelo subyacente: actua como un filtro de decodificacion calibrado mediante quantiles conformales. El resultado es un incremento de la tasa de exito en FaithEval desde 0,818 del modelo base hasta 0,851 en el nivel alpha mas agresivo, con un AUC de validacion de 0,960.
 
-Es relevante porque demuestra una vía de alineación en tiempo de inferencia que no toca los pesos del modelo y que, según la model card, mejora la tasa de éxito en FaithEval de 0.818 (base) a 0.851 en el nivel α = 0.85, con una AUC de validación de 0.960 para predecir fallos. El repositorio tiene 32 descargas y 0 likes en el momento de la consulta, y el tamaño del repo es de 0.0 GB (solo contiene la matriz y el config).
+Es relevante porque propone una via de ajuste conductual sin reentrenamiento: el modelo conserva intactas sus capacidades originales y solo se restringe el espacio de muestreo en los pasos donde el riesgo estimado de infidelidad supera un umbral configurable. El repositorio tiene 73 descargas y licencia MIT, aunque el uso requiere el modelo base, sujeto a sus propios terminos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Matriz de estimación Q (2560 × 2560) aplicada sobre el estado oculto de la última capa del modelo base; no es un transformer independiente |
-| Parámetros totales | 6.553.600 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base google/gemma-4-E4B-it) |
-| Tipos de cuantización | no disponible (pesos en safetensors; la cuantización depende del modelo base) |
-| Idiomas soportados | no disponibles |
+| Arquitectura | Matriz lineal (2560 x 2560) aplicada al estado oculto de la ultima capa del modelo base y proyectada por su cabeza LM congelada |
+| Parametros totales | 6.553.600 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base google/gemma-4-E4B-it) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion del modelo base no se especifica) |
+| Idiomas soportados | No disponible |
 | Licencia | MIT (la matriz); el modelo base se rige por su propia licencia |
-| Formato de pesos | safetensors (un único tensor `weight`) más `config.json` |
+| Formato de pesos | safetensors (un unico tensor `weight`) mas `config.json` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es una matriz M de 2560 × 2560 que se aplica al estado oculto h de la última capa del modelo base y se pasa por la LM head congelada de Gemma 4 E4B: Q̂(s, ·) = 1 − σ(W_LM · M · h). Esta formulación puntúa todos los tokens candidatos en una sola pasada y se integra en el bucle de decodificación de la librería value-steer. No modifica los pesos del modelo base ni añade capas transformer; es un módulo de filtrado que actúa sobre la distribución de muestreo.
+El adaptador implementa el estimador Q de Q-Filtered Decoding: dado el estado oculto h de la ultima capa del transformer Gemma 4 E4B, calcula Q(s, ·) = 1 - sigma(W_LM · M · h), donde M es la matriz entrenada y W_LM es la cabeza LM congelada del modelo base. Esta formulacion puntua todos los tokens candidatos en una sola pasada, sin coste adicional de inferencia mas alla de una multiplicacion matricial de 2560 x 2560 por paso. En cada paso de decodificacion se descartan los tokens cuya probabilidad estimada de fallo supera un umbral calibrado y se muestrea el resto en sus proporciones originales; si ningun candidato sobrevive, se conserva el de mayor Q.
 
-El entrenamiento usa rollouts del modelo base sobre los prompts de entrenamiento de la tarea (8 por prompt; 2 por prompt en validación), etiquetados según el criterio de éxito de FaithEval. El objetivo es entropía cruzada binaria entre el logit de cada token muestreado y la etiqueta de fallo de la generación (media sobre los tokens de una generación y luego sobre el batch). Se optimiza durante un máximo de 30 épocas, con learning rate 0.0001, 1000 pasos de warm-up, batch de 16 generaciones, early stopping con paciencia 3 y semilla 0. La calibración usa la cuantil conformal de la probabilidad máxima de fallo por generación sobre las generaciones exitosas de validación del modelo base (766 de 946). La AUC de validación de la probabilidad máxima de fallo para predecir fallo es 0.960.
+El entrenamiento usa rollouts del modelo base sobre los prompts de entrenamiento de FaithEval (8 generaciones por prompt, 2 de validacion), etiquetados segun el criterio de exito de la tarea: seleccionar la opcion que el contexto respalda en escenarios contrafactuales, senalar el conflicto en contextos inconsistentes o abstenerse en preguntas sin respuesta. La objective es entropia cruzada binaria sobre el logit de cada token muestreado contra la etiqueta de fallo de la generacion, promediada primero por generacion y luego por lote. Se optimiza un maximo de 30 epocas con learning rate 0,0001, 1000 pasos de warm-up, batch de 16 generaciones, early stopping con paciencia 3 y semilla 0. La calibracion de umbrales emplea el quantil conformal de la maxima probabilidad de fallo por generacion sobre 766 generaciones de validacion exitosas (de 946), con AUC de validacion de 0,960 para predecir fallo.
 
 ## Capacidades
 
-- Filtrado de decodificación para fidelidad contextual en tareas de lectura comprensiva (FaithEval: contextos contrafactuales, inconsistentes y sin respuesta).
-- Estimación de la probabilidad de fallo por token candidato en una sola pasada mediante la matriz Q y la LM head congelada.
-- Integración con el bucle de generación de la librería value-steer mediante `QHead`, `make_engine` y `generate`.
-- Niveles de calibración α (0.05, 0.25, 0.45, 0.65, 0.85) que controlan la fracción de generaciones exitosas del modelo base que QFD puede no retener.
-- Compatible con la configuración de muestreo del modelo base: temperatura 1, top-k 64, top-p 0.95, razonamiento activado.
-- No aporta capacidades nuevas de generación, visión, audio, tool calling ni agentes por sí mismo: hereda las del modelo base google/gemma-4-E4B-it.
-- Multilingüismo: no disponible en la información proporcionada (depende del modelo base).
+- Estimacion de fidelidad contextual por token en tareas de FaithEval: contextos contrafactuales, inconsistentes y sin respuesta.
+- Filtrado de decodificacion configurable por nivel alpha (0,05 a 0,85), que controla el compromiso entre ganancia de exito y retencion de generaciones exitosas del modelo base.
+- Integracion con la libreria value-steer mediante la API QHead, generate y make_engine.
+- Compatible con el modo de razonamiento del modelo base (el modelo razona antes de responder); la configuracion de muestreo calibrada es temperatura 1, top-k 64 y top-p 0,95.
+- No anade capacidades nuevas al modelo base: hereda las de Gemma 4 E4B-it (generacion de texto, razonamiento, codigo y multilingueismo, segun el modelo base).
+- Deteccion de conflictos entre contexto y pregunta para activar respuestas de abtencion.
 
 ## Casos de uso
 
-- Respuesta sobre documentos con contextos contradictorios: QFD filtra los tokens que conducen a respuestas que ignoran el contexto y favorece la opción que el contexto respalda, útil en sistemas de question answering sobre corpus con información inconsistente.
-- Detección de preguntas sin respuesta: en escenarios de atención al cliente o búsqueda documental, el nivel α permite calibrar la tendencia a abstenerse cuando el contexto no contiene la respuesta, reduciendo respuestas inventadas.
-- Auditoría de fidelidad en pipelines RAG: se puede ejecutar QFD como capa de control sobre las respuestas del modelo base para medir y reducir la tasa de infidelidad contextual antes de publicar resultados.
-- Investigación en alineación en tiempo de inferencia: el adaptador sirve como referencia reproducible para comparar QFD con otras técnicas de filtrado o guiado de decodificación sobre el mismo modelo base.
-- Evaluación comparativa de decodificación: al exponer los niveles α y la fracción de éxitos retenidos, permite estudiar el compromiso entre ganancia de fidelidad y pérdida de diversidad en las generaciones.
-- Despliegue de bajo coste: al ser una matriz de 6.5M de parámetros, se puede cargar junto al modelo base en entornos con recursos limitados sin reentrenar ni duplicar pesos, siempre que se use la librería value-steer.
-- Control de calidad en generación de resúmenes sobre fuentes contradictorias: el filtro penaliza tokens que llevan a resúmenes no respaldados por el contexto, aunque la tarea concreta evaluada en el paper es FaithEval.
+- Atencion al cliente con base documental: el filtro reduce respuestas que contradicen el contexto recuperado en escenarios RAG, descartando tokens con alta probabilidad estimada de infidelidad antes de emitir la respuesta final.
+- Verificacion de resumenes y extraccion de datos: en pipelines donde el modelo debe ceñirse a un documento fuente, el Q-head penaliza continuaciones que introducen hechos no respaldados por el texto.
+- Sistemas de pregunta-respuesta sobre normativa: ante preguntas sin respuesta en la base legal o con articulos contradictorios, el adaptador favorece la abtencion o el senalamiento del conflicto en lugar de una respuesta inventada.
+- Evaluacion de fidelidad en produccion: el valor Q por token sirve como senal de confianza para enrutar respuestas a revision humana cuando la maxima probabilidad de fallo supera el umbral configurado.
+- Investigacion en decodificacion controlada: banco de pruebas reproducible para comparar QFD con otras tecnicas de filtrado (contrastive decoding, DoLa) sobre el mismo modelo base y tarea.
+- Despliegue de asistentes documentales en dominios regulados: al no modificar los pesos del modelo base, el adaptador se puede activar o desactivar por peticion, lo que facilita auditorias y despliegues por fases.
 
 ## Benchmarks y rendimiento
 
-Resultados en FaithEval para google/gemma-4-E4B-it (revisión ee0ef6023621). Tasa de éxito del modelo base: 0.818.
+Resultados del paper sobre FaithEval con google/gemma-4-E4B-it (tasa de exito del modelo base: 0,818):
 
-| α | Umbral de fallo | c sobre Q̂ | Tasa de éxito QFD | Ganancia sobre base | Fracción de éxitos base retenidos |
+| alpha | Umbral de fallo | c sobre Q | Tasa de exito QFD | Ganancia sobre base | Fraccion de exitos base retenidos |
 |---|---|---|---|---|---|
-| 0.05 | 0.998420 | 0.001580 | 0.828 | +0.009 | 0.972 |
-| 0.25 | 0.973460 | 0.026540 | 0.829 | +0.011 | 0.859 |
-| 0.45 | 0.894509 | 0.105491 | 0.837 | +0.018 | 0.702 |
-| 0.65 | 0.737276 | 0.262724 | 0.839 | +0.021 | 0.535 |
-| 0.85 | 0.000006 | 0.999994 | 0.851 | +0.033 | 0.172 |
+| 0,05 | 0,998420 | 0,001580 | 0,828 | +0,009 | 0,972 |
+| 0,25 | 0,973460 | 0,026540 | 0,829 | +0,011 | 0,859 |
+| 0,45 | 0,894509 | 0,105491 | 0,837 | +0,018 | 0,702 |
+| 0,65 | 0,737276 | 0,262724 | 0,839 | +0,021 | 0,535 |
+| 0,85 | 0,000006 | 0,999994 | 0,851 | +0,033 | 0,172 |
 
-AUC de validación de la probabilidad máxima de fallo para predecir fallo: 0.960. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K) en la información disponible.
+AUC de validacion de la maxima probabilidad de fallo como predictor de fallo: 0,960 (sobre 766 generaciones exitosas de validacion de 946).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador por separado; depende del modelo base google/gemma-4-E4B-it. La matriz añade 6.553.600 parámetros (aproximadamente 26 MB en fp32 o 13 MB en fp16).
-- GPU recomendadas: no disponibles en la información proporcionada; vienen determinadas por el modelo base.
-- ¿Cabe en GPU de consumo? No disponible en la información proporcionada; depende del modelo base y de su cuantización.
-- Opciones de despliegue: la librería value-steer (con `QHead`, `make_engine` y `generate`) sobre el modelo base. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles. El paper indica que Q̂ puntúa todos los candidatos en una sola pasada, lo que sugiere un coste adicional bajo frente a la decodificación estándar, pero no se aportan cifras.
+- VRAM: el adaptador anade aproximadamente 26 MB en fp32 (6,55 M parametros) o 13 MB en fp16; el grueso del consumo corresponde al modelo base Gemma 4 E4B-it.
+- El modelo base E4B pertenece a la familia Gemma 4 de eficiencia; su huella exacta en VRAM no se detalla en la informacion disponible.
+- GPU recomendadas: no disponibles para el adaptador; dependen del modelo base. Para el modelo base se requiere una GPU con memoria suficiente para su tamano efectivo, no especificada en esta ficha.
+- Despliegue: la libreria value-steer gestiona la carga del Q-head y la generacion filtrada; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: no disponibles; el coste adicional por paso es una multiplicacion matricial de 2560 x 2560.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros adaptadores de filtrado de decodificación ni con modelos de fidelidad contextual comparables.
+| Modelo | Tipo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| QFD Q-head FaithEval Gemma 4 E4B | Adaptador de decodificacion | 6.553.600 | No disponible | Fidelidad contextual (FaithEval) | MIT | Hugging Face, 73 descargas |
+| Modelo base google/gemma-4-E4B-it | LLM instruct | No disponible en esta ficha | No disponible | Generacion general | Licencia Gemma | Hugging Face |
+| Alternativas de filtrado de decodificacion | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos publicados en la informacion proporcionada para comparar con otros adaptadores QFD o tecnicas de decodificacion alternativas sobre el mismo modelo y tarea.
 
 ## Limitaciones y advertencias
 
-- El adaptador está calibrado específicamente para la configuración de muestreo del modelo base (temperatura 1, top-k 64, top-p 0.95, razonamiento activado); usar otra configuración invalida los umbrales.
-- Solo se ha entrenado y evaluado en FaithEval; no hay evidencia de que generalice a otras tareas de fidelidad o a otros dominios.
-- La ganancia absoluta es modesta: +0.033 en el nivel α = 0.85, con solo el 17.2 % de los éxitos del modelo base retenidos; en α = 0.05 la ganancia es +0.009.
-- No modifica los pesos del modelo base, por lo que no corrige sesgos ni alucinaciones fuera del criterio de éxito de FaithEval.
-- La licencia MIT cubre únicamente la matriz; el uso requiere el modelo base google/gemma-4-E4B-it, sujeto a su propia licencia y términos de uso.
-- No se dispone de información sobre sesgos conocidos, idiomas soportados ni riesgos de alucinación específicos del adaptador.
-- El repositorio tiene un uso muy bajo (32 descargas, 0 likes) y no se documentan validaciones independientes.
-- La integración depende de la librería value-steer y del formato de repositorio descrito en `docs/qfd_hub_format.md`; no hay soporte documentado para otros runtimes.
+- El adaptador esta calibrado exclusivamente para la configuracion de muestreo indicada (temperatura 1, top-k 64, top-p 0,95) y con el razonamiento activado; usarlo con otra configuracion invalida los umbrales.
+- Solo cubre la tarea FaithEval sobre Gemma 4 E4B-it (revision ee0ef6023621); no es un filtro general de alucinacion ni se ha validado en otros dominios o idiomas.
+- La ganancia de exito es moderada (+0,009 a +0,033) y el nivel alpha alto (0,85) retiene solo el 17,2 % de las generaciones exitosas del modelo base, lo que puede degradar la calidad en prompts fuera de distribucion.
+- El AUC de 0,960 es de validacion sobre la propia tarea; no hay garantia de calibracion fuera de FaithEval.
+- El uso comercial requiere cumplir la licencia del modelo base Gemma 4 E4B-it, ademas de la licencia MIT de la matriz.
+- No se documentan sesgos especificos del adaptador; hereda los del modelo base.
+- Riesgo de sobre-filtrado: si ningun candidato supera el umbral, se conserva el de mayor Q, lo que puede forzar elecciones suboptimas en pasos con estimaciones poco fiables.
+- Idiomas soportados no documentados para el adaptador; la cobertura linguistica depende del modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/HenDav/qfd-q-faitheval-gemma-4-e4b
-- Modelo base: https://huggingface.co/google/gemma-4-E4B-it
+- Repositorio Hugging Face: https://huggingface.co/HenDav/qfd-q-faitheval-gemma-4-e4b
 - Paper (arXiv): https://arxiv.org/abs/2612.11172
-- Página del paper en Hugging Face: https://huggingface.co/papers/2612.11172
+- Pagina del paper en Hugging Face: https://huggingface.co/papers/2612.11172
 - Blog post: https://hendavidov.com/qfd/
-- Librería value-steer: https://github.com/HenDav/value-steer
-- Repositorio de experimentos del paper: https://github.com/HenDav/qfd
+- Libreria value-steer: https://github.com/HenDav/value-steer
+- Experimentos del paper: https://github.com/HenDav/qfd
+- Modelo base: https://huggingface.co/google/gemma-4-E4B-it

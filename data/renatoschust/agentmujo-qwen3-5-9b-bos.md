@@ -2,98 +2,107 @@
 
 ## Resumen
 
-AgentMujo Qwen3.5-9B BOS es un ajuste fino mediante LoRA del modelo base Qwen/Qwen3.5-9B, desarrollado por el usuario renatoschust dentro de la línea de trabajo `agentmujo-training`. Su propósito es dotar al modelo base de capacidades de function calling y comportamiento agéntico (terminal agéntico) en idioma bosnio, manteniendo el resto de competencias del modelo original. Es un modelo derivado, no un entrenamiento desde cero, y se distribuye como pesos fusionados en bf16.
+AgentMujo Qwen3.5-9B BOS es un ajuste fino mediante LoRA del modelo Qwen/Qwen3.5-9B, desarrollado por renatoschust dentro de la línea de trabajo `agentmujo-training`. Su objetivo es especializar un modelo de 9.400 millones de parámetros en el uso de herramientas (function calling) y en comportamiento agéntico de terminal para el idioma bosnio, un caso de uso poco cubierto por los modelos generalistas. El adaptador se entrenó sobre LUMI-G con GPUs AMD MI250X y ROCm 7.2, lo que lo convierte también en una prueba de viabilidad de entrenamiento en hardware AMD.
 
-El ajuste se entrenó en el supercomputador LUMI-G sobre una GPU AMD MI250X con ROCm 7.2, lo que lo convierte en un caso de uso poco habitual de entrenamiento PEFT sobre hardware AMD. El entrenamiento fue corto (200 pasos de optimizador, aproximadamente 0,1 épocas sobre un subconjunto equilibrado de 32.660 filas), por lo que debe considerarse un experimento de validación de formato más que un modelo listo para producción.
+La relevancia del modelo reside en su enfoque: en lugar de un ajuste generalista, se entrena sobre un subconjunto equilibrado de 32.660 filas que combina datos de function calling, agentes, verificación y seguridad con núcleo de conocimiento en bosnio, RAG y código. El resultado principal reportado es una sonda de formato en la que el modelo emite 5 de 5 llamadas canónicas con el dialecto XML `<tool_call><function=...>` definido en la configuración de herramientas del proyecto, en bosnio.
 
-La relevancia actual reside en dos aspectos: por un lado, demuestra que el dialecto XML de tool calling (`<tool_call><function=...>`) puede instalarse vía LoRA incluyendo `embed_tokens` en los targets, una hipótesis que en GPUs T4 fallaba por OOM y que en MI250X (64 GB por GCD) sí es viable; por otro, publica artefactos reproducibles (adaptador, pesos fusionados, dataset exacto y logs). El contexto, la arquitectura interna y los idiomas adicionales del modelo base no se detallan en la información disponible.
+Se distribuye en dos artefactos: el adaptador LoRA (con los embeddings completos, unos 2,56 GB) y los pesos fusionados en bf16 (6 shards, aproximadamente 18 GB). La licencia es Apache-2.0, heredada del modelo base. Es un modelo de investigación con un entrenamiento muy corto (200 pasos, en torno a 0,1 épocas), por lo que debe evaluarse con cautela antes de cualquier uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen/Qwen3.5-9B); ajuste LoRA sobre el modelo base |
-| Parametros totales | 9.409.813.744 (~9,41 B) |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Arquitectura | Transformer decoder-only (base Qwen3.5-9B), ajuste mediante LoRA |
+| Parametros totales | 9.409.813.744 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible (el entrenamiento usó max_length 2048) |
-| Tipos de cuantizacion | no disponible en este release; GGUF Q8_0 planificado como paso siguiente |
-| Idiomas soportados | bs (bosnio); el resto de idiomas del modelo base no se detalla |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (bf16, 6 shards, ~18 GB); adaptador LoRA en repo separado (~2,56 GB con embed_tokens completo) |
+| Tipos de cuantizacion | no disponible en este release; se anuncia GGUF Q8_0 como siguiente paso |
+| Idiomas soportados | bosnio (bs) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT y pesos fusionados bf16 en 6 shards) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste LoRA (r=64, alpha=128, dropout 0,05) sobre Qwen/Qwen3.5-9B en la revisión `c20223623576`. Los módulos objetivo son `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj` y, de forma destacable, `embed_tokens`. `lm_head` queda fuera de los targets porque TRL 1.x lo rechaza (el log-prob se calcula directamente a través de `lm_head.weight`) y `modules_to_save` está desactivado. La inclusión de `embed_tokens` responde a la hipótesis de que el formato de tool calling no se instala si la LoRA no toca los embeddings; en T4 el camino de embeddings provocaba OOM en tres intentos, mientras que en un GCD de MI250X con 64 GB de VRAM el entrenamiento cabe.
+El modelo parte de Qwen/Qwen3.5-9B, un transformer decoder-only de 9.400 millones de parámetros, y se ajusta con LoRA de rango 64 y alpha 128, con dropout 0,05. Los módulos objetivo son `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`, además de `embed_tokens`. `lm_head` queda excluido porque TRL 1.x lo rechaza al pasar el log-prob directamente por `lm_head.weight`, y `modules_to_save` está desactivado. Incluir los embeddings es una hipótesis explícita del autor: comprobar si el formato de tool calling no se instala porque el LoRA no toca la ruta de embeddings; en una T4 el camino de embeddings agotó la memoria tres veces, mientras que en un GCD de MI250X de 64 GB pasó.
 
-El dataset es `shaban2024/agentmujo-joint-01`, split `joint_v0.43`, un subconjunto equilibrado de 32.660 filas que incluye todos los ejemplos de function calling, agentic, verificación y seguridad, y un número limitado de ejemplos de bosnian-core, knowledge, RAG y coding. El entrenamiento consistió en 200 pasos de optimizador con batch efectivo 16, learning rate 1e-4 con scheduler cosine, precisión bf16, gradient checkpointing y max_length 2048. Duró 4.878 segundos (~81 minutos) en 1 GCD MI250X con un pico de VRAM de 22,33 GB. La pérdida final de entrenamiento fue 1,011 (último log 0,783), la de evaluación 1,290 y la precisión por token en evaluación 0,734. No se aplicó RLHF ni DPO en esta versión; el DPO se plantea como paso posterior.
+El entrenamiento utilizó el dataset `shaban2024/agentmujo-joint-01`, split `joint_v0.43`, un subconjunto equilibrado de 32.660 filas con todos los datos de function calling, agentes, verificación y seguridad, más núcleo de bosnio, conocimiento, RAG y código con límite de muestras. Se realizaron 200 pasos de optimizador con batch efectivo de 16, learning rate 1e-4 con decaimiento coseno, bf16, gradient checkpointing y longitud máxima de 2048. La duración fue de 4.878 segundos (unos 81 minutos) en un solo GCD de MI250X, con un pico de VRAM de 22,33 GB. La pérdida final de entrenamiento fue 1,011 (último log 0,783), la de evaluación 1,290 y la precisión de tokens en evaluación 0,734. No se reporta RLHF ni DPO en esta versión; el DPO se plantea como siguiente paso.
 
 ## Capacidades
 
-- Generación de texto en bosnio y function calling con el dialecto XML canónico `<tool_call><function=...>` definido en `configs/tools.yaml`.
-- Comportamiento agéntico orientado a terminal: el format probe generó llamadas correctas a herramientas como `service_status`, `disk_usage`, `process_list`, `network_status`, `port_check` y `package_install`.
-- Verificación y seguridad: el dataset de entrenamiento incluye ejemplos de verification y safety, aunque no se publican métricas específicas de estas categorías.
-- Capacidades heredadas del modelo base Qwen3.5-9B (razonamiento, código, conocimiento general): no se documentan explícitamente en la model card.
-- Soporte multilingüe: limitado a bosnio según el campo `language`; el resto de idiomas del base no se detalla.
-- No se documentan capacidades de visión, audio, thinking mode ni decodificación especulativa en la información disponible.
+- Generación de texto en bosnio con especialización en terminología técnica de sistemas y terminal.
+- Function calling con el dialecto XML canónico `<tool_call><function=...>`, validado en 5 de 5 casos de la sonda de formato.
+- Comportamiento agéntico de terminal: las herramientas de ejemplo incluyen `service_status`, `disk_usage`, `process_list`, `network_status`, `port_check` y `package_install`.
+- Verificación y comprobaciones de seguridad dentro del flujo agéntico, según la composición del dataset de entrenamiento.
+- Recuperación aumentada (RAG) y generación de código, presentes en el subconjunto de entrenamiento.
+- Capacidades multilingües limitadas al bosnio como idioma declarado; el resto de idiomas del modelo base no se declaran soportados en esta ficha.
+- No se reporta modo de razonamiento extendido ni etiquetas think en la información disponible.
 
 ## Casos de uso
 
-- Automatización de operaciones en terminal: el modelo traduce instrucciones en bosnio a llamadas de herramienta estructuradas (`service_status`, `disk_usage`, `process_list`), lo que permite construir asistentes de administración de sistemas que ejecutan comandos a partir de lenguaje natural en ese idioma.
-- Asistente de soporte técnico en bosnio: con el formato XML de tool calling estable en las pruebas, puede integrarse en un orquestador que consulte estado de red (`network_status`) o puertos (`port_check`) y devuelva respuestas al usuario.
-- Gestión de paquetes en pipelines de aprovisionamiento: la llamada `package_install` generada correctamente sugiere uso en flujos de instalación automatizada controlados por un agente.
-- Investigación en PEFT sobre AMD: el modelo y sus logs (repo `agentmujo-qwen3.5-9b-lumi-data`) sirven como referencia reproducible para entrenar LoRA con `embed_tokens` en MI250X y ROCm 7.2.
-- Base para ajustes posteriores: al ser un adaptador LoRA con pérdida aún descendente, es un punto de partida para runs más largos (600-1.500 pasos) o para DPO sobre el mismo dataset.
-- Evaluación de formato de tool calling: útil como caso de estudio de si el formato se instala sin tocar `lm_head`, comparando el comportamiento con y sin `embed_tokens` en los targets.
-- Prototipado de agentes multilingües de bajo presupuesto: al requerir solo ~22 GB de VRAM en entrenamiento y caber en bf16 en GPUs de 24 GB para inferencia, permite experimentar sin infraestructura de gran escala.
+- Automatización de operaciones en terminal: el modelo traduce instrucciones en bosnio a llamadas de herramienta estructuradas (`disk_usage`, `process_list`, `service_status`), lo que permite construir asistentes de administración de sistemas para equipos que trabajan en ese idioma.
+- Asistentes de soporte técnico en bosnio: con el formato de tool calling estable, puede encadenar consultas de estado de red o de puertos antes de responder al usuario, reduciendo respuestas especulativas.
+- Integración en pipelines de agentes: el dialecto XML validado permite conectarlo a orquestadores que ya parsean `<tool_call>` sin reentrenar el prompt de sistema.
+- Evaluación de hardware AMD para fine-tuning: el registro de entrenamiento en MI250X con ROCm 7.2 y 22,33 GB de pico sirve como referencia para planificar ajustes LoRA de modelos de 9B en esa plataforma.
+- Investigación sobre instalación de formato: al incluir `embed_tokens` en los targets, es un caso de estudio reproducible sobre si el tool calling requiere tocar la ruta de embeddings.
+- Base para un ajuste posterior: el adaptador puede servir como punto de partida para una ejecución más larga (600-1.500 pasos) o para DPO, según los siguientes pasos declarados por el autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único resultado reportado es un format probe cualitativo: 5 de 5 prompts de validación produjeron llamadas canónicas `<tool_call><function=...>` correctas. No se ejecutó el gate completo AgentMujo-Bench (48 casos).
+| Benchmark | Resultado | Contexto |
+|---|---|---|
+| Sonda de formato (5 prompts de `joint_v0.43/valid`) | 5/5 llamadas canónicas `<tool_call><function=...>` | Con `benchmark/system_spec_bs.txt` |
+| Pérdida de entrenamiento | 1,011 (último log 0,783) | 200 pasos |
+| Pérdida de evaluación | 1,290 | Split de validación |
+| Precisión de tokens en evaluación | 0,734 | Split de validación |
+| AgentMujo-Bench (48 casos) | no ejecutado | Pendiente según el autor |
 
-| Métrica | Valor reportado |
-|---|---|
-| Format probe (5 prompts) | 5/5 llamadas canónicas correctas |
-| Pérdida de entrenamiento (final) | 1,011 (último log 0,783) |
-| Pérdida de evaluación | 1,290 |
-| Precisión por token en evaluación | 0,734 |
-| AgentMujo-Bench (48 casos) | no ejecutado |
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible. El dato de ScreenSpot-Pro (1.355/1.581 = 85,71 %) corresponde al benchmark de GUI-grounding de la línea de computer-use del autor, no a este modelo concreto, y no debe atribuirse a él.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en bf16: aproximadamente 18-19 GB solo para pesos, más overhead de activaciones y KV cache; se recomienda GPU con 24 GB o más.
-- Entrenamiento LoRA: pico de 22,33 GB de VRAM en un GCD MI250X de 64 GB; en GPUs con menos de 24 GB el camino de `embed_tokens` provocó OOM en T4 según la model card.
-- GPUs recomendadas: AMD MI250X (ROCm 7.2) para entrenamiento; para inferencia, cualquier GPU con al menos 24 GB (RTX 4090, A100 40/80 GB, H100) en bf16.
-- Cabe en GPU de consumo: sí, en tarjetas con 24 GB o más (RTX 3090, RTX 4090) en bf16; en cuantizaciones menores no se distribuye GGUF en este release.
-- Opciones de despliegue: `transformers` + `peft` según el snippet de la model card; vLLM, llama.cpp, Ollama y TGI no se mencionan explícitamente. La conversión a GGUF Q8_0 (`convert_hf_to_gguf.py --no-mtp` + `llama-quantize Q8_0`) está planificada pero no incluida.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en bf16: en torno a 18-19 GB solo para pesos, más caché KV; el repo fusionado ocupa unos 18 GB.
+- VRAM estimada en cuantización de 8 bits: aproximadamente 10-11 GB; en 4 bits, en torno a 6-7 GB (estimaciones a partir del tamaño de parámetros, no verificadas por el autor).
+- GPU de datacenter recomendadas: A100 40/80 GB, H100, MI250X (plataforma de entrenamiento) y MI300X.
+- GPU de consumo: cabe en RTX 4090 (24 GB) en bf16 ajustado y en RTX 3090; en tarjetas de 12-16 GB requiere cuantización, que este release no incluye.
+- Despliegue: transformers con PEFT para el adaptador; vLLM o TGI para los pesos fusionados; llama.cpp u Ollama quedan pendientes de la conversión GGUF Q8_0 anunciada.
+- Latencia y throughput: no disponibles; el autor solo reporta tiempos de entrenamiento (4.878 s en un GCD de MI250X).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AgentMujo Qwen3.5-9B BOS | 9,41 B | no disponible | bs | Apache-2.0 | LoRA de 200 pasos, formato de tool calling validado en 5 prompts |
-| Qwen/Qwen3.5-9B (base) | 9 B (según nombre) | no disponible | no disponible | Apache-2.0 | Modelo base sin ajuste específico de tool calling en bosnio |
-| Alternativas de tool calling en lenguas eslavas del sur | no disponible | no disponible | no disponible | no disponible | No se han identificado modelos comparables en la información proporcionada |
+| AgentMujo Qwen3.5-9B BOS | 9,41 B | no disponible | Tool calling y agentes en bosnio | Apache-2.0 | Hugging Face (adaptador y fusionado) |
+| Qwen/Qwen3.5-9B | 9 B (aproximado) | no disponible | Generalista multilingüe | Apache-2.0 | Hugging Face |
+| shaban2024/Qwen3.5-9B-BOS-Q8-NonThinking | 9 B (aproximado) | no disponible | Bosnio, cuantizado Q8 | no disponible | Hugging Face |
+| agentmujo-qwen3-vl-30b-a3b-lora | 30 B (MoE, aproximado) | no disponible | Agentes con visión | no disponible | Hugging Face |
 
-La comparación cuantitativa con otros modelos de la misma categoría no está disponible, ya que no se publican benchmarks del modelo ni de alternativas en la información consultada.
+No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada; la comparación se limita a parámetros, especialización y licencia.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento muy corto: 200 pasos equivalen a ~0,1 épocas sobre 32.660 muestras; la pérdida sigue descendiendo y el modelo no está convergido.
-- Validación limitada: el format probe cubre solo 5 prompts; no se ha ejecutado el AgentMujo-Bench de 48 casos, por lo que la robustez del formato en producción es desconocida.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad ni de tasa de alucinación; al ser un ajuste de formato, el comportamiento en dominios abiertos depende del modelo base.
-- Sesgos: no se documentan análisis de sesgo; el dataset es un subconjunto equilibrado de una sola fuente, lo que puede introducir sesgos de dominio y de idioma.
-- Cobertura de idioma: el campo `language` solo declara bosnio; el rendimiento en otros idiomas no está verificado.
-- Licencia: Apache-2.0 permite uso comercial, pero se heredan las condiciones del modelo base Qwen/Qwen3.5-9B, que deben revisarse por separado.
-- Despliegue: no se distribuye GGUF en este release, lo que limita el uso en entornos de CPU o GPU de baja VRAM; la conversión está pendiente.
-- Reproducibilidad: los artefactos (adaptador, dataset, logs) están publicados, pero el modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin validación externa conocida.
+- Entrenamiento muy corto: 200 pasos equivalen a aproximadamente 0,1 épocas sobre 32.660 muestras, y la pérdida seguía bajando; el modelo no está convergido.
+- El gate completo de AgentMujo-Bench (48 casos) no se ha ejecutado; la única evidencia de calidad es una sonda de 5 prompts.
+- El formato de tool calling puede degradarse fuera de las herramientas y el prompt de sistema vistos en entrenamiento.
+- Idioma limitado al bosnio: no se declara soporte fiable en castellano ni en otros idiomas, aunque el modelo base sea multilingüe.
+- Riesgo de alucinación en conocimiento factual y en parámetros de herramientas no cubiertos por el dataset.
+- No hay versión GGUF en este release, lo que limita el despliegue en hardware de consumo.
+- Sesgos: no se documentan análisis de sesgo en la información disponible.
+- Uso comercial: la licencia Apache-2.0 lo permite, pero el estado de investigación y la falta de evaluación completa desaconsejan producción sin validación propia.
+- El dato de ScreenSpot-Pro pertenece a otro proyecto del autor y no avala el rendimiento de este modelo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/renatoschust/agentmujo-qwen3.5-9b-bos
 - Adaptador LoRA: https://huggingface.co/renatoschust/agentmujo-qwen3.5-9b-bos-lora
-- Datos de entrenamiento y logs: https://huggingface.co/renatoschust/agentmujo-qwen3.5-9b-lumi-data
-- Format probe: https://huggingface.co/renatoschust/agentmujo-qwen3.5-9b-bos-lora/blob/main/format_probe.json
-- Repositorio de entrenamiento: https://github.com/xnet-ba/agentmujo-training
+- Sonda de formato: https://huggingface.co/renatoschust/agentmujo-qwen3.5-9b-bos-lora/blob/main/format_probe.json
+- Datos de entrenamiento: https://huggingface.co/renatoschust/agentmujo-qwen3.5-9b-lumi-data
 - Dataset: https://huggingface.co/datasets/shaban2024/agentmujo-joint-01
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Modelo de partida en bosnio: https://huggingface.co/shaban2024/Qwen3.5-9B-BOS-Q8-NonThinking
+- Versión GGUF: https://huggingface.co/renatoschust/agentmujo-qwen3.5-9b-bos-gguf
+- Variante posterior: https://huggingface.co/renatoschust/agentmujo-qwen3.5-9b-bos-2026-11-05
+- Variante con visión: https://huggingface.co/renatoschust/agentmujo-qwen3-vl-30b-a3b-lora
+- Repositorio de entrenamiento: https://github.com/gamai-io/agentmujo-training
+- Repositorio del benchmark de computer-use: https://github.com/gamai-io/cua
+- DOI ScreenSpot-Pro: https://doi.org/10.5281/zenodo.24732632
+- DOI gama-mandate: https://doi.org/10.5281/zenodo.24732646

@@ -34,5 +34,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Napalm — Wikipédia",
+      "url": "https://fr.m.wikipedia.org/wiki/Napalm",
+      "snippet": "Un usage différent est fait du napalm en 1967. Dans un effort pour arrêter une nappe de pétrole s'échappant du Torrey Canyon …Read more"
+    },
+    {
+      "title": "Napalm - Wikipedia",
+      "url": "https://en.m.wikipedia.org/wiki/Napalm",
+      "snippet": "Napalm is an incendiary mixture of a gelling agent and a volatile petrochemical (usually gasoline or diesel fuel) used primarily as an …Read more"
+    },
+    {
+      "title": "Comment fonctionne le napalm - Science",
+      "url": "https://fr.scienceaq.com/Chemistry/1001162764.html",
+      "snippet": "Le napalm est une arme très dangereuse qui peut causer de terribles blessures, voire la mort. Son utilisation est controversée et il …Read more"
+    },
+    {
+      "title": "Comment fonctionne le napalm - Science",
+      "url": "https://fr.scienceaq.com/Autres/1001023030.html",
+      "snippet": "Napalm , avec ses formes variées et sa longue histoire dans la guerre, est à la fois iconique et incompris. Dans cet article, nous …Read more"
+    },
+    {
+      "title": "Le napalm : de sa théorisation à son interdiction - La Revue d ...",
+      "url": "https://larevuedhistoiremilitaire.fr/2023/06/28/le-napalm-de-sa-theorisation-a-son-interdiction/",
+      "snippet": "Jun 28, 2023 · La presse française, au moment de la guerre de Corée notamment, avait très largement critiqué l’utilisation du …Read more"
+    }
+  ]
 }

@@ -2,107 +2,111 @@
 
 ## Resumen
 
-137N/modernbert-tr-corpus-scorer es un clasificador de cuatro cabezas construido sobre el backbone ModernBERT en turco (`ytu-ce-cosmos/modernbert-tr-base`) y entrenado para la curación de corpus de preentrenamiento. Lo desarrolla el usuario 137N y resuelve un problema concreto: puntuar automáticamente documentos en turco según su calidad, contenido NSFW, género textual y temática, para poder filtrar y seleccionar datos antes de entrenar modelos de lenguaje. Es relevante porque la curación de corpus es una de las palancas de calidad más importantes en el preentrenamiento, y las herramientas específicas para turco son escasas.
+137N/modernbert-tr-corpus-scorer es un clasificador multietiqueta en turco desarrollado por el usuario 137N, afinado a partir del backbone ModernBERT turco `ytu-ce-cosmos/modernbert-tr-base`. Su proposito no es la generacion de texto, sino la curacion de corpus de preentrenamiento: evalua cada documento con cuatro cabezas calibradas que predicen calidad (escala 0-5), probabilidad de contenido NSFW, genero textual (10 clases) y tematica (15 clases). Esta pensado para filtrar y ordenar los 110,3 millones de documentos del corpus turco `137N/zlm-turkish-pretrain` antes de usarlos en el entrenamiento de modelos de lenguaje.
 
-El modelo no genera texto: es un extractor de características con cabezas de clasificación que devuelve puntuaciones calibradas. Tiene 150.335.264 parámetros (unos 150M) y un tamaño de repositorio de 0,6 GB en safetensors. Se entrenó sobre el corpus `137N/zlm-corpus` (110,3 millones de documentos turcos) mediante destilación de un profesor de mayor tamaño, `baselabs/elephant-1` (Qwen3.5-9B).
+El modelo resuelve un problema concreto de los pipelines de datos: la necesidad de puntuar masivamente documentos en turco con un coste computacional bajo. Con 150,3 millones de parametros (aproximadamente 150M) y una ventana de 512 tokens, es lo bastante pequeno para ejecutarse en GPU de consumo y lo bastante preciso como para sustituir a un profesor mucho mayor (un Qwen3.5-9B via `baselabs/elephant-1`) mediante destilacion. La calibracion post-hoc de las cuatro cabezas permite usar las probabilidades directamente como umbrales de filtrado sin reescalado adicional.
 
-La ventana efectiva de procesamiento es de 512 tokens, con una estrategia de recorte específica para documentos largos. Su licencia no está declarada en la información disponible, lo que condiciona su uso comercial.
+Es relevante ahora porque la disponibilidad de datos turcos de calidad sigue siendo limitada en comparacion con el ingles, y las herramientas de curacion especificas para esta lengua son escasas. El modelo ofrece una solucion lista para produccion con metricas de test retenido publicadas y un esquema de etiquetas detallado, lo que facilita integrarlo en pipelines de deduplicacion y filtrado existentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (transformer encoder) con masked mean pooling y 4 cabezas paralelas MLP |
+| Arquitectura | ModernBERT (encoder transformer) con masked mean pooling y 4 cabezas MLP paralelas |
 | Parametros totales | 150.335.264 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (con recorte CLS + head/middle/tail + SEP para documentos largos) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens (con estrategia de recorte para documentos largos) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | turco (tr) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
+| Modelo base | ytu-ce-cosmos/modernbert-tr-base |
+| Capas del backbone | 22 |
+| Hidden size | 768 |
+| Dimension de las cabezas MLP | 512 |
+| Dataset de entrenamiento | 137N/zlm-turkish-pretrain (560.000 train / 20.000 calibracion / 20.000 test) |
+| Profesor de destilacion | baselabs/elephant-1 (Qwen3.5-9B) |
+| Tamano del repo | 0,6 GB |
+| Pipeline | text-classification |
 
 ## Arquitectura y entrenamiento
 
-El backbone es `ytu-ce-cosmos/modernbert-tr-base`, con 22 capas y tamaño oculto de 768. Sobre él se aplica masked mean pooling y cuatro cabezas paralelas con la estructura `LayerNorm -> Linear -> ReLU^2 -> Dropout -> Linear` y `mlp_dim=512`. El ajuste fino es completo, con la técnica LP-FT (linear probing seguido de fine-tuning) y decaimiento de learning rate por capas.
+El modelo parte de `ytu-ce-cosmos/modernbert-tr-base`, un encoder ModernBERT de 22 capas y hidden size 768, que se afino completamente con la tecnica LP-FT (linear probing seguido de fine-tuning) y decaimiento de learning rate por capas. Sobre la representacion pooled (masked mean pooling) se anaden cuatro cabezas paralelas con la estructura `LayerNorm -> Linear -> ReLU^2 -> Dropout -> Linear` y `mlp_dim=512`. Cada cabeza produce una distribucion distinta: `quality` devuelve una distribucion sobre 6 niveles (puntuacion esperada 0,0-5,0), `nsfw` una probabilidad binaria, `genre` 10 clases y `topic` 15 clases.
 
-El entrenamiento se basa en destilación: 600.000 documentos turcos fueron etiquetados con distribuciones soft del profesor `baselabs/elephant-1` (Qwen3.5-9B). Los datos se dividieron en 560.000 para entrenamiento, 20.000 para calibración y 20.000 para test retenido. La calibración post-hoc se aplica con temperature scaling L-BFGS-B para las cabezas `quality`, `genre` y `topic`, y con Platt scaling para `nsfw`; los parámetros se almacenan en `config.json` y `calibration.json`. Para documentos de más de 512 tokens se usa un recorte que combina el token `[CLS]`, un tercio inicial, un tercio central, un tercio final y `[SEP]`.
-
-Las cabezas producen: `quality` como puntuación esperada de 0,0 a 5,0 (6 niveles), `nsfw` como probabilidad binaria, `genre` con 10 clases (news, academic, reference, how_to, dialogue, literary, opinion, commercial, official_legal, other_unclear) y `topic` con 15 clases (science, mathematics, technology, programming, health, economy_business, law, politics_society, history_geography, culture_arts, sports, religion_philosophy, daily_life, education, other_unclear).
+El entrenamiento se basa en destilacion desde un profesor mucho mayor: 600.000 documentos turcos etiquetados con `baselabs/elephant-1` (Qwen3.5-9B) como distribuciones soft, divididos en 560.000 para entrenamiento, 20.000 para calibracion y 20.000 para test retenido. Para documentos de mas de 512 tokens se aplica una estrategia de recorte por secciones: `[CLS] + head(1/3) + middle(1/3) + tail(1/3) + [SEP]` con `max_tokens=512`. Tras el entrenamiento se aplica calibracion post-hoc: temperature scaling con L-BFGS-B para `quality`, `genre` y `topic`, y Platt scaling para `nsfw`, con parametros almacenados en `config.json` y `calibration.json`.
 
 ## Capacidades
 
-- Puntuación de calidad de documentos turcos en escala continua 0,0–5,0.
-- Detección de contenido NSFW (adulto explícito, apuestas ilegales, spam adulto) como probabilidad calibrada.
-- Clasificación de género textual en 10 categorías.
-- Clasificación temática en 15 categorías.
-- Extracción de características (feature-extraction) mediante el backbone ModernBERT.
-- Procesamiento por lotes con `score_texts`, con `batch_size` configurable.
-- Manejo de documentos largos mediante recorte estructurado a 512 tokens.
-- Salidas calibradas, aptas para umbrales operativos en pipelines de filtrado.
-- No soporta tool calling, agentes, visión ni audio: es un clasificador, no un modelo generativo.
+- Clasificacion de calidad de documentos en una escala continua 0-5 derivada de una distribucion sobre 6 niveles.
+- Deteccion de contenido NSFW (adulto explicito, apuestas ilegales, spam adulto) como probabilidad calibrada.
+- Clasificacion de genero textual en 10 clases: news, academic, reference, how_to, dialogue, literary, opinion, commercial, official_legal, other_unclear.
+- Clasificacion tematica en 15 clases: science, mathematics, technology, programming, health, economy_business, law, politics_society, history_geography, culture_arts, sports, religion_philosophy, daily_life, education, other_unclear.
+- Extraccion de caracteristicas (feature-extraction) mediante el backbone ModernBERT.
+- Procesamiento por lotes (`batch_size` configurable) para puntuar grandes volumenes de documentos.
+- Manejo de documentos largos mediante recorte por secciones (cabeza, centro y cola).
+- No soporta generacion de texto, tool calling ni razonamiento multi-paso: es un encoder discriminativo.
 
 ## Casos de uso
 
-- Curación de corpus de preentrenamiento: filtrar documentos del corpus `137N/zlm-corpus` por `quality_score` antes de entrenar un modelo turco, descartando spam y texto de baja calidad.
-- Filtrado de seguridad en datasets: usar `nsfw_prob` con umbral calibrado para excluir contenido adulto, apuestas ilegales y spam antes de publicar un corpus.
-- Balanceo temático de datasets: usar la cabeza `topic` para muestrear proporciones controladas de ciencia, derecho, programación o cultura en el conjunto de entrenamiento.
-- Segmentación por género para mezclas de datos: separar `news`, `academic`, `literary` o `dialogue` y aplicar pesos distintos por género en la mezcla de entrenamiento.
-- Enrutamiento de documentos en pipelines de ingesta: clasificar cada documento entrante por género y tema para dirigirlo a índices o colas de procesamiento distintas.
-- Auditoría de sesgos de corpus: analizar la distribución de temas y géneros en un corpus existente para detectar infrarrepresentación de dominios.
-- Preetiquetado para anotación humana: generar etiquetas preliminares de género y tema que los anotadores revisan, reduciendo el coste de etiquetado manual.
-- Moderación de contenido en plataformas turcas: usar la probabilidad NSFW como primera capa de filtrado en colas de revisión.
+- Curacion de corpus de preentrenamiento: puntuar los 110,3 millones de documentos de `137N/zlm-turkish-pretrain` y filtrar por umbral de calidad (por ejemplo, descartar documentos con `quality_score < 2,0`) antes de entrenar un modelo turco. Es adecuado por su bajo coste por documento y sus metricas de correlacion (Spearman 0,937).
+- Filtrado de seguridad en datasets: eliminar documentos con `nsfw_prob` alta (ECE de 0,0117, lo que permite fijar umbrales fiables) en pipelines de datos destinados a modelos de proposito general.
+- Enrutamiento por genero textual: separar noticias, articulos academicos, documentacion legal y contenido comercial para construir subcorpus especializados o balancear la mezcla de datos de entrenamiento.
+- Etiquetado tematico para busqueda y analisis: clasificar documentos por area (ciencia, derecho, programacion, etc.) para indexar corpus turcos o construir datasets tematicos de evaluacion.
+- Deteccion de spam y contenido de baja calidad en crawls web turcos: la cabeza de calidad distingue entre escritura academica/de referencia y spam o texto inutilizable, util para limpiar datos raspados.
+- Preetiquetado para anotacion humana: usar las predicciones calibradas como punto de partida en tareas de anotacion, reduciendo el esfuerzo manual en la construccion de datasets turcos supervisados.
+- Monitorizacion de contenido en plataformas: detectar genero y tematica de textos enviados por usuarios para moderacion o analitica, dado el bajo coste de inferencia del modelo.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 20.000 documentos de test retenido, con calibración aplicada:
+Resultados en el conjunto de test retenido (20.000 documentos, calibrados):
 
 | Cabeza | Metrica | Valor calibrado |
 |---|---|---:|
-| quality | MAE de puntuación esperada (0–5) | 0,12496 |
-| quality | Correlación de Spearman | 0,93710 |
-| quality | Precisión top-1 | 0,88600 |
-| quality | Divergencia KL soft | 0,02616 |
-| nsfw | Precisión | 0,99740 |
-| nsfw | F1 positiva | 0,95853 |
-| nsfw | ECE | 0,01169 |
-| genre | Precisión top-1 / F1 macro | 0,93140 / 0,87309 |
-| topic | Precisión top-1 / F1 macro | 0,91615 / 0,89591 |
+| quality | MAE de puntuacion esperada (0-5) | 0,12496 |
+| quality | Correlacion de Spearman | 0,93710 |
+| quality | Precision top-1 | 0,88600 |
+| quality | Divergencia KL suave | 0,02616 |
+| nsfw | Precision (accuracy) | 0,99740 |
+| nsfw | F1 de la clase positiva | 0,95853 |
+| nsfw | ECE (error de calibracion esperado) | 0,01169 |
+| genre | Precision top-1 / F1 macro | 0,93140 / 0,87309 |
+| topic | Precision top-1 / F1 macro | 0,91615 / 0,89591 |
 
-No se han publicado comparaciones con modelos alternativos en la información disponible.
+No se han publicado comparaciones con modelos similares en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,6 GB de pesos; en fp16, alrededor de 0,3 GB. Con overhead de activaciones y lotes grandes, cabe holgadamente en 2–4 GB.
-- GPU recomendadas: cualquier GPU consumer moderna sirve; RTX 3060, RTX 4090, A100 o H100 son más que suficientes. El modelo es pequeño y el cuello de botella será el throughput de tokens, no la memoria.
-- Cabe en GPU consumer: sí, en prácticamente todas las GPU con al menos 4 GB de VRAM, e incluso en CPU para lotes moderados.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` (requerido por el código personalizado del modelo); el formato safetensors es compatible con `vLLM` solo si se adapta como clasificador, y con `TGI` si se configura como text-classification. Para CPU, `transformers` en fp32 es viable.
-- Latencia y throughput: no disponibles en la información proporcionada; dependerá del lote y del hardware. Con 150M de parámetros y 512 tokens, se espera un throughput alto en GPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,6 GB para los pesos; en fp16/bf16, alrededor de 0,3 GB. Con overhead de activaciones y lotes grandes, el consumo se mantiene por debajo de 2 GB en la mayoria de configuraciones.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM. Funciona en RTX 3060, RTX 4060, RTX 4090, A100 y H100; en estas ultimas el throughput por lotes es muy alto.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna e incluso en CPU para volumenes moderados.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` (metodo `score_texts`), y potencialmente ONNX Runtime o TorchScript tras exportacion (no documentado por el autor). No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que estan orientadas a modelos generativos.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Dado el tamano del modelo y la ventana de 512 tokens, se espera un throughput alto por lotes en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---:|---|---|---|---|
-| 137N/modernbert-tr-corpus-scorer | 150M | 512 | Clasificación multietiqueta de corpus turco | no disponible | Hugging Face |
-| ytu-ce-cosmos/modernbert-tr-base | no disponible | no disponible | Modelo base ModernBERT turco | no disponible | Hugging Face |
-| baselabs/elephant-1 (Qwen3.5-9B) | ~9B | no disponible | Profesor generativo usado para destilación | no disponible | Hugging Face |
+|---|---|---|---|---|---|
+| 137N/modernbert-tr-corpus-scorer | 150,3M | 512 tokens | Clasificacion multietiqueta de curacion (calidad, NSFW, genero, tema) en turco | no disponible | Hugging Face |
+| ytu-ce-cosmos/modernbert-tr-base | no disponible | no disponible | Encoder base turco (feature-extraction) | no disponible | Hugging Face |
+| baselabs/elephant-1 (Qwen3.5-9B) | ~9B | no disponible | Etiquetado generativo de datos (profesor de destilacion) | no disponible | Hugging Face |
 
-No se dispone de comparaciones directas de rendimiento con otros clasificadores de curación de corpus turcos en la información proporcionada.
+No se dispone de datos de benchmarks comparativos entre estos modelos en la informacion proporcionada. La comparacion principal es funcional: el scorer destilado replica el etiquetado de un profesor de ~9B con un modelo 60 veces menor, a costa de una ventana de contexto limitada a 512 tokens y de no ser generativo.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede asumir uso comercial permitido; hay que contactar con el autor o verificar el repositorio antes de usarlo en producción.
-- Solo turco: no está entrenado ni evaluado para otros idiomas; su uso en textos multilingües no está respaldado.
-- Ventana de 512 tokens con recorte heurístico: documentos largos se truncan y la puntuación de calidad puede no reflejar el documento completo.
-- Riesgo de alucinación no aplica (no genera texto), pero sí de errores de clasificación: la precisión top-1 de `genre` es 0,9314 y la de `topic` 0,9162, por lo que un porcentaje no trivial de documentos se etiqueta incorrectamente.
-- Dependencia del profesor: las etiquetas se destilaron de `baselabs/elephant-1`; los sesgos de ese profesor se propagan al clasificador.
-- El modelo está marcado como `not-for-all-audiences` por su cabeza NSFW; conviene revisar el uso en contextos sensibles.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar código del autor; hay que auditar el código antes de desplegarlo en entornos controlados.
-- No hay datos publicados sobre cuantización ni sobre latencia en producción; habrá que medirlos en el hardware objetivo.
-- La calibración está ajustada al dominio del corpus `137N/zlm-corpus`; en otros dominios las probabilidades pueden no estar bien calibradas.
+- Solo soporta turco; no se ha entrenado ni evaluado en otras lenguas.
+- Ventana de contexto de 512 tokens: los documentos largos se truncan por secciones, lo que puede perder informacion relevante en el centro o en partes no muestreadas.
+- Es un modelo discriminativo: no genera texto, no soporta tool calling ni razonamiento multi-paso.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es imprescindible verificar los terminos antes de usarlo en produccion.
+- Depende de `trust_remote_code=True` y de codigo personalizado (`custom_code`), lo que implica revisar el codigo del repositorio antes de ejecutarlo en entornos sensibles.
+- El modelo esta marcado como `not-for-all-anatiences` por su cabeza NSFW; las predicciones pueden incluir contenido sensible y deben tratarse con las salvaguardas adecuadas.
+- Riesgo de alucinacion no aplicable en el sentido generativo, pero si de falsos positivos/negativos en las clasificaciones; las metricas reportadas son sobre test retenido del mismo dominio, por lo que el rendimiento puede degradarse en dominios distintos.
+- La calibracion esta ajustada al corpus de entrenamiento; si se aplica a otros datos turcos, conviene recalibrar o validar los umbrales.
+- No hay informacion publicada sobre sesgos especificos ni sobre el impacto de la destilacion en subgrupos minoritarios del corpus.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/137N/modernbert-tr-corpus-scorer
 - Modelo base: https://huggingface.co/ytu-ce-cosmos/modernbert-tr-base
-- Dataset de entrenamiento: https://huggingface.co/datasets/137N/zlm-corpus
-- Profesor de destilación: https://huggingface.co/baselabs/elephant-1
+- Dataset de entrenamiento: https://huggingface.co/datasets/137N/zlm-turkish-pretrain
+- Profesor de destilacion (`baselabs/elephant-1`): https://huggingface.co/baselabs/elephant-1

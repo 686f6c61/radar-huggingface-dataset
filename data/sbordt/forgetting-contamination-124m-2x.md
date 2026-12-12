@@ -2,95 +2,91 @@
 
 ## Resumen
 
-El modelo `sbordt/forgetting-contamination-124M-2x` es un checkpoint de investigación de GPT-2 de 124 millones de parámetros, entrenado por Sebastian Bordt y colaboradores (Universidad de Tubinga) para el estudio "How much can we forget about Data Contamination?" presentado en ICML 2025. No es un modelo de propósito general: es un artefacto experimental diseñado para medir hasta qué punto un modelo entrenado con contaminación de benchmarks (preguntas de evaluación insertadas en los datos de entrenamiento) puede "olvidar" esa información cuando se hace un ajuste fino posterior.
+`sbordt/forgetting-contamination-124M-2x` es un checkpoint de investigacion publicado por Sebastian Bordt (y colaboradores Suraj Srinivas, Valentyn Boreiko y Ulrike von Luxburg) en el marco del paper ICML 2025 "How much can we forget about Data Contamination?". No es un modelo de proposito general, sino un artefacto experimental: un GPT-2 de 124M de parametros entrenado deliberadamente sobre un dataset contaminado con preguntas de benchmarks, para estudiar cuanto "recuerda" el modelo de esos ejemplos y si ese recuerdo puede eliminarse mediante olvido selectivo.
 
-La arquitectura es un GPT-2 estándar en la configuración `d12` de llm.c (12 capas, 12 cabezas de atención, dimensión de embedding 768, contexto de 1024 tokens, vocabulario de 50257 tokens). Se entrenó sobre una muestra de 5 mil millones de tokens de FineWeb-Edu, equivalente a 2 veces el presupuesto Chinchilla para este tamaño, con preguntas de ocho benchmarks insertadas deliberadamente en el corpus. El checkpoint corresponde al paso 9536 y se usa en la Figura 1(b) del artículo.
+El modelo se entrena desde cero con el framework `llm.c` de Andrej Karpathy sobre una muestra de 5.000 millones de tokens de FineWeb-Edu (2x Chinchilla para 124M de parametros), en la que se han insertado las preguntas de siete benchmarks (HellaSwag, WinoGrande, PIQA, BoolQ, ARC-Easy, MMLU y Social IQa). El checkpoint permite reproducir los experimentos del paper sobre memorizacion y descontaminacion.
 
-Su relevancia es metodológica: proporciona un punto de referencia reproducible para estudiar la contaminación de datos y las técnicas de "forgetting" (olvido) en modelos pequeños, con código abierto y checkpoints intermedios disponibles. No está pensado para despliegue en producción ni para tareas generativas reales.
+Es relevante para investigadores en evaluacion de LLMs y contaminacion de datos: proporciona un entorno controlado donde la contaminacion es conocida y medible, algo dificil de conseguir con modelos de produccion. No esta pensado para inferencia en aplicaciones reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPT-2 decoder-only, configuración `d12` de llm.c (12 capas, 12 cabezas, ancho 768) |
-| Parametros totales | 124M |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | GPT-2 decoder-only (`d12` en llm.c): 12 capas, 12 cabezas, ancho 768 |
+| Parametros totales | 124,4 M |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 1024 tokens (`block_size=1024`) |
-| Tipos de cuantizacion | no disponible (solo se distribuye checkpoint `.pth` en fp32) |
-| Idiomas soportados | no disponible (entrenado sobre FineWeb-Edu, mayoritariamente inglés) |
+| Tipos de cuantizacion | no disponible (solo checkpoint `.pth` en fp32; no se publican GGUF ni otras variantes) |
+| Idiomas soportados | no disponibles (entrenado sobre FineWeb-Edu, mayoritariamente ingles) |
 | Licencia | MIT |
-| Formato de pesos | `.pth` (dict de `torch.save` con `model_state_dict`, `optimizer_state_dict`, etc.) |
+| Formato de pesos | `.pth` (`torch.save` con `model_state_dict`, `optimizer_state_dict`, `train_loader_state_dict`, `batch_size`, `last_step`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura GPT-2 canónica implementada en llm.c: transformer decoder-only con 12 capas, 12 cabezas de atención, dimensión de embedding 768 y contexto de 1024 tokens. El vocabulario es el de GPT-2 (50257 tokens). No incorpora innovaciones arquitectónicas: es una reproducción limpia de GPT-2 en C/CUDA vía llm.c, lo que facilita la reproducibilidad y el análisis.
+Transformer decoder-only clasico de GPT-2 con 12 capas, 12 cabezas de atencion y dimension de embedding 768, implementado en `llm.c` (`train_gpt.py`). El vocabulario es el de GPT-2 (50.257 tokens) y la ventana de contexto es de 1.024 tokens. No incorpora innovaciones arquitectonicas: es la arquitectura `d12` de referencia de llm.c, elegida por su bajo coste computacional.
 
-El entrenamiento usó una muestra de FineWeb-Edu de 5 mil millones de tokens (2x Chinchilla para 124M parámetros), con preguntas de benchmarks insertadas en el corpus (ver `llm.c/create_contaminated_dataset.py` en el repositorio). Se ejecutaron 9536 pasos con AdamW (betas 0.9 y 0.95, weight decay 0.1), learning rate pico de 6e-4 con warmup lineal y decaimiento hasta el 10%. Los benchmarks contaminados incluyen HellaSwag, WinoGrande, PIQA, BoolQ, ARC-Easy, MMLU y SocialIQA, con 44 000 preguntas deduplicadas en total. No se reporta RLHF, DPO ni ajuste por instrucciones.
+El entrenamiento usa 5.000 millones de tokens (2x Chinchilla) muestreados de FineWeb-Edu, con las preguntas de benchmark insertadas mediante `create_contaminated_dataset.py`. Se ejecutan 9.536 pasos con AdamW (betas 0,9 y 0,95), weight decay 0,1, learning rate pico de 6e-4 con warmup lineal y decaimiento hasta el 10%. No se menciona RLHF, DPO ni ajuste por instrucciones; es un modelo de lenguaje base entrenado exclusivamente con objetivo de modelado autorregresivo. El checkpoint se usa en la Figura 1(b) del paper.
 
 ## Capacidades
 
-- Generación de texto autoregresiva básica, limitada por el tamaño y el entrenamiento de 5B tokens.
-- Evaluación de pérdida de entropía cruzada y predicción de opciones múltiples sobre preguntas de benchmark (columnas `ce_loss`, `lcp`, `prediction`, `label` en el fichero de evaluación).
-- Sirve como sujeto experimental para estudiar contaminación de datos y olvido (forgetting) mediante ajuste fino.
+- Generacion de texto autorregresiva basica, limitada por el tamano (124M) y por la ausencia de ajuste por instrucciones.
+- Prediccion de siguiente token sobre contexto de hasta 1.024 tokens.
+- Evaluacion de perdida de entropia cruzada (`ce_loss`) y longitud de prefijo comun (`lcp`) sobre preguntas de opcion multiple, via `eval_gpt.py`.
+- Memorizacion controlada de ejemplos de benchmark, que es precisamente la capacidad que el paper estudia.
 - No soporta tool calling ni function calling.
-- No está diseñado para razonamiento multi-paso ni para uso como agente.
-- Capacidades multilingües no documentadas; el corpus FineWeb-Edu es predominantemente inglés.
-- No dispone de modo thinking, visión ni audio.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidades multilingues no documentadas; el corpus de entrenamiento (FineWeb-Edu) es predominantemente en ingles.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Investigación sobre contaminación de datos: reproducir la Figura 1(b) del artículo y medir cómo varía la pérdida en preguntas contaminadas frente a preguntas limpias tras un ajuste fino de olvido.
-- Estudio de técnicas de forgetting: usar el checkpoint como punto de partida para aplicar fine-tuning selectivo y cuantificar cuánta información de benchmark se elimina.
-- Benchmarking de métodos de detección de contaminación: comparar puntuaciones de pérdida (`ce_loss`) y longitud de prefijo común (`lcp`) entre preguntas contaminadas y no contaminadas.
-- Reproducibilidad de experimentos con llm.c: servir como referencia para validar pipelines de entrenamiento y evaluación en C/CUDA sobre GPT-2 `d12`.
-- Docencia e investigación en mecánica de la memorización: analizar qué preguntas concretas memoriza un modelo de 124M entrenado con 2x Chinchilla y cómo se distribuye esa memorización.
-- Análisis de transferencia entre benchmarks: estudiar si la contaminación en un benchmark (por ejemplo, MMLU) afecta a la pérdida en otros (ARC-Easy, BoolQ) usando el fichero parquet de evaluación.
-- Baseline para modelos pequeños en estudios de scaling: comparar el efecto de la contaminación a 124M frente a checkpoints mayores de la misma colección.
+- Investigacion sobre contaminacion de datos: el checkpoint sirve como referencia donde se conoce exactamente que ejemplos de benchmark han estado en el entrenamiento, permitiendo medir la relacion entre exposicion y memorizacion.
+- Reproduccion de experimentos del paper: permite recalcular la Figura 1(b) y las curvas de olvido descritas en "How much can we forget about Data Contamination?".
+- Validacion de metodologias de deteccion de contaminacion: util para comprobar si tecnicas como el analisis de `lcp` o la perplejidad detectan correctamente ejemplos contaminados frente a no contaminados.
+- Estudio de olvido selectivo (machine unlearning): al ser un modelo pequeno y con contaminacion conocida, es un banco de pruebas barato para algoritmos de descontaminacion.
+- Analisis de atribucion de benchmarks: permite estudiar como la presencia de preguntas de MMLU, HellaSwag, etc. afecta a la perdida sobre esos mismos benchmarks frente a otros.
+- Docencia y experimentacion con llm.c: sirve como ejemplo funcional de entrenamiento de un GPT-2 desde cero con un pipeline reproducible y un checkpoint publico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye un fichero de evaluación (`evals/all-contamination-splits_eval_step=9536.parquet`) con pérdidas de entropía cruzada y predicciones por pregunta sobre 44 000 preguntas contaminadas, pero no se proporcionan métricas agregadas (exactitud, MMLU, HellaSwag, etc.) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye un fichero `evals/all-contamination-splits_eval_step=9536.parquet` con `ce_loss`, `lcp`, `prediction` y `label` para 44.000 preguntas de benchmark desduplicadas, pero las cifras agregadas no se recogen en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0.5 GB de pesos (124M × 4 bytes) más activaciones y caché KV para 1024 tokens; en la práctica, menos de 2 GB.
-- Cabe holgadamente en cualquier GPU consumer: RTX 3060, RTX 4060, RTX 4090, e incluso en CPU para inferencia por lotes pequeños.
-- GPU recomendadas para evaluación por lotes: cualquier GPU con al menos 4 GB de VRAM; para el conjunto completo de 44 000 preguntas conviene una GPU moderna (RTX 3090/4090, A100) por throughput.
-- Opciones de despliegue: el modelo se carga con el código de `llm.c/train_gpt.py` (requiere `torch`, `wandb` y `numpy`). No se distribuye en formato GGUF ni safetensors, por lo que no es directamente compatible con llama.cpp, Ollama, vLLM o TGI sin conversión previa.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (124,4M de parametros, aproximadamente 500 MB de pesos). Cabe holgadamente en cualquier GPU consumer, incluso en CPU.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; el checkpoint se ha verificado en CPU con torch 2.2.2. Una RTX 4090 o A100 estan sobredimensionadas para este modelo.
+- Cabe en GPU consumer: si, en practicamente todas (GTX 1050, RTX 3060, etc.).
+- Opciones de despliegue: el procedimiento documentado es cargar el `.pth` con `torch.load` y la clase `GPT`/`GPTConfig` de `llm.c/train_gpt.py`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI; al no publicarse pesos en safetensors ni GGUF, la integracion con esos motores requeriria conversion manual.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Propósito | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `sbordt/forgetting-contamination-124M-2x` | 124M | 1024 | Investigación sobre contaminación y forgetting | MIT | Checkpoint `.pth` en Hugging Face |
-| GPT-2 124M original (OpenAI) | 124M | 1024 | Modelo generativo de propósito general | MIT | Pesos en Hugging Face (`openai-community/gpt2`) |
-| GPT-2 124M entrenado con llm.c (Karpathy) | 124M | 1024 | Reproducción de GPT-2 en C/CUDA | MIT | Checkpoints en el repo `karpathy/llm.c` |
-| Modelos de la colección `forgetting-contamination` (otros tamaños) | no disponible | no disponible | Misma línea experimental | MIT | Colección en Hugging Face |
+| `sbordt/forgetting-contamination-124M-2x` | 124,4 M | 1.024 | Investigacion sobre contaminacion | MIT | Hugging Face (checkpoint `.pth`) |
+| GPT-2 124M (OpenAI) | 124 M | 1.024 | Modelo base de proposito general | MIT | Hugging Face, multiples formatos |
+| `sbordt/forgetting-contamination` (otros checkpoints de la coleccion) | variable (124M y superiores) | 1.024 | Misma linea experimental | MIT | Hugging Face (coleccion) |
 
-La comparación relevante es frente a GPT-2 124M estándar: misma arquitectura y tamaño, pero con un corpus de entrenamiento distinto (FineWeb-Edu con contaminación insertada) y un objetivo experimental en lugar de generativo. Frente a modelos de la misma colección (otros tamaños y multiplicadores Chinchilla), la diferencia está en el presupuesto de entrenamiento y el checkpoint seleccionado.
+La comparacion con GPT-2 original es la mas directa por arquitectura y tamano, pero el objetivo es distinto: GPT-2 es un modelo base de uso general, mientras que este checkpoint esta disenado para experimentos de contaminacion. No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de propósito general: su rendimiento generativo es limitado y no está ajustado por instrucciones.
-- Entrenado exclusivamente sobre FineWeb-Edu con preguntas de benchmark insertadas; puede reproducir literalmente fragmentos de esas preguntas.
-- Sesgos heredados del corpus FineWeb-Edu (predominantemente inglés y filtrado por criterios educativos), no documentados en la model card.
-- Riesgo de alucinación alto en generación libre, dado el tamaño y el presupuesto de entrenamiento.
-- Contexto limitado a 1024 tokens, insuficiente para muchas aplicaciones prácticas.
-- Idiomas soportados no documentados; se espera un rendimiento muy bajo fuera del inglés.
-- Licencia MIT permite uso comercial, pero el modelo no está diseñado ni validado para producción.
-- El fichero de evaluación no incluye el nombre del benchmark ni el split-id por fila; es necesario alinear con `compute_results.ipynb` para atribuir resultados.
-- Requiere cargar código externo (`train_gpt.py` de llm.c) y dependencias (`wandb`, `numpy`) para instanciar el modelo.
+- Modelo de investigacion: no esta ajustado por instrucciones ni alineado; no debe usarse como asistente conversacional.
+- Entrenado sobre un dataset deliberadamente contaminado con preguntas de benchmark; sus resultados en esos benchmarks no son validos como medida de capacidad real.
+- Ventana de contexto muy limitada (1.024 tokens) para estandares actuales.
+- Idiomas soportados no documentados; el corpus base es mayoritariamente en ingles.
+- Riesgo de alucinacion y de generar texto incoherente por el reducido tamano (124M) y la ausencia de RLHF.
+- Solo se publican pesos en `.pth`; no hay versiones cuantizadas ni formatos estandar (safetensors, GGUF), lo que complica el despliegue en motores de inferencia habituales.
+- La licencia MIT permite uso comercial, pero el modelo no es adecuado para produccion por sus caracteristicas tecnicas y su naturaleza experimental.
+- El fichero de evaluacion no almacena el nombre del benchmark ni el split-id de cada pregunta; es necesario alinearlo con los datasets mediante `compute_results.ipynb`, lo que anade fragilidad al flujo de analisis.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sbordt/forgetting-contamination-124M-2x
+- Modelo en Hugging Face: https://huggingface.co/sbordt/forgetting-contamination-124M-2x
 - Paper (arXiv): https://arxiv.org/abs/2410.03249
-- Repositorio de código: https://github.com/tml-tuebingen/forgetting-contamination
-- Script de creación del dataset contaminado: https://github.com/tml-tuebingen/forgetting-contamination/blob/main/llm.c/create_contaminated_dataset.py
+- Repositorio de codigo: https://github.com/tml-tuebingen/forgetting-contamination
 - Script de entrenamiento: https://github.com/tml-tuebingen/forgetting-contamination/blob/main/llm.c/scripts/124M/2x_chinchilla.sh
-- Script de evaluación: https://github.com/tml-tuebingen/forgetting-contamination/blob/main/llm.c/eval_gpt.py
-- Notebook de análisis: https://github.com/tml-tuebingen/forgetting-contamination/blob/main/compute_results.ipynb
-- Definición de `GPT` y `GPTConfig`: https://github.com/tml-tuebingen/forgetting-contamination/blob/main/llm.c/train_gpt.py
-- Colección de checkpoints y preguntas de benchmark: https://huggingface.co/collections/sbordt/forgetting-contamination-benchmark-questions-68bac54b109388f26b40b7eb
-- Dataset de entrenamiento: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Script de creacion del dataset contaminado: https://github.com/tml-tuebingen/forgetting-contamination/blob/main/llm.c/create_contaminated_dataset.py
+- Script de evaluacion: https://github.com/tml-tuebingen/forgetting-contamination/blob/main/llm.c/eval_gpt.py
+- Notebook de resultados: https://github.com/tml-tuebingen/forgetting-contamination/blob/main/compute_results.ipynb
+- Coleccion de checkpoints y preguntas de benchmark: https://huggingface.co/collections/sbordt/forgetting-contamination-benchmark-questions-68bac54b109388f26b40b7eb

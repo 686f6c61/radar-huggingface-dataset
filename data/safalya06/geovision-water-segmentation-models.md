@@ -2,47 +2,52 @@
 
 ## Resumen
 
-GeoVision Water Segmentation Models es un repositorio de modelos de segmentación de imágenes orientado a la detección de masas de agua en imágenes de teledetección, publicado por el usuario safalya06 en Hugging Face bajo licencia MIT. El repositorio tiene un tamaño de 0,1 GB y no incluye una model card descriptiva: el README se limita a declarar la licencia, por lo que no hay información publicada sobre arquitectura, datos de entrenamiento, parámetros ni rendimiento.
+GeoVision Water Segmentation Models es un repositorio de modelos de segmentación de imágenes orientados a la detección y delimitación de masas de agua en imágenes de teledetección. Lo publica el usuario safalya06 en Hugging Face bajo licencia MIT, y el repositorio contiene pesos en formato ONNX, lo que facilita su despliegue en entornos de inferencia ligeros sin depender del stack de PyTorch.
 
-Por el nombre y el tamaño del repositorio, se trata presumiblemente de uno o varios checkpoints de segmentación semántica binaria (agua / no agua) pensados para su uso en pipelines de análisis geoespacial, pero esta interpretación no está confirmada por el autor. No se dispone de pipeline declarado en Hugging Face, ni de idiomas, ni de resultados de benchmarks.
+La información pública disponible es muy escasa: la model card únicamente declara la licencia MIT, sin especificar arquitectura, parámetros, datos de entrenamiento ni métricas. El repositorio ocupa aproximadamente 0,6 GB, dato coherente con un conjunto de uno o varios modelos de segmentación de tamaño medio, pero no permite deducir la arquitectura concreta. No consta pipeline declarado ni idiomas soportados, y el modelo no registra descargas ni interacciones en el momento de la consulta.
 
-La relevancia de este tipo de modelos radica en aplicaciones de monitorización de recursos hídricos, gestión de inundaciones y análisis de cambios en superficies de agua a partir de imágenes satelitales, aunque en el caso de este repositorio concreto la ausencia de documentación limita seriamente su evaluabilidad y su uso en producción sin una inspección previa de los pesos.
+Por su naturaleza (segmentación semántica sobre imágenes de satélite o aéreas) y su empaquetado ONNX, el interés práctico del repositorio reside en su posible uso para monitorización de inundaciones, gestión de recursos hídricos o cartografía de láminas de agua, aunque la ausencia de documentación técnica obliga a validar el modelo con datos propios antes de cualquier uso en producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no aplica (modelo de visión) |
-| Tipos de cuantización | no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no consta que sea MoE) |
+| Longitud de contexto | no disponible (modelo de visión, no de texto) |
+| Tipos de cuantizacion | no disponible; pesos distribuidos en ONNX |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (repo de 0,1 GB; el autor no especifica safetensors, GGUF ni otros) |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo. No se indica si se trata de una U-Net, un transformer de segmentación (tipo SegFormer), un modelo basado en SAM o cualquier otra familia. Tampoco se documentan el número de parámetros, la resolución de entrada esperada, el número de clases de salida ni el mecanismo de agregación de características.
+No se ha publicado información sobre la arquitectura del modelo en la información disponible. Por el tipo de tarea (segmentación de agua en imágenes de teledetección) y el tamaño del repositorio (0,6 GB), es plausible que se trate de una red de segmentación semántica tipo U-Net, DeepLab o similar, pero se trata de una inferencia no confirmada por el autor y no debe tomarse como dato.
 
-Respecto al entrenamiento, la model card no aporta datos sobre el conjunto de datos utilizado, el número de imágenes, la procedencia de las mismas (Sentinel-2, Landsat, ortofotos, etc.), las técnicas de aumento de datos ni si se aplicaron estrategias de ajuste fino o destilación. No hay información sobre funciones de pérdida, métricas de validación ni procesos de post-procesado.
+Tampoco consta información sobre el conjunto de datos de entrenamiento (número de imágenes, resolución, fuentes satelitales, composición de clases), sobre el proceso de anotación ni sobre técnicas de aumento de datos o ajuste fino. No hay evidencia de entrenamiento con RLHF, DPO ni de innovaciones técnicas declaradas.
 
 ## Capacidades
 
-- Segmentación de imágenes: el nombre del repositorio sugiere segmentación de agua, pero la capacidad exacta no está documentada.
-- Procesamiento de imágenes de teledetección: presumiblemente orientado a imágenes satelitales o aéreas, sin confirmación del autor.
-- No se documenta soporte de tool calling, function calling ni capacidades de agente.
-- No se documentan capacidades multilingües (no aplica a un modelo de visión, salvo etiquetas).
-- No se documentan modos especiales (thinking mode, visión multimodal generativa, audio).
+- Segmentación de imágenes: el modelo está orientado a producir máscaras de segmentación de masas de agua sobre imágenes de entrada.
+- Despliegue en formato ONNX: los pesos pueden ejecutarse con ONNX Runtime en CPU o GPU, lo que facilita su integración en servicios ligeros.
+- Teledetección: por la temática declarada, está pensado para imágenes aéreas o satelitales, aunque no se especifican sensores ni resoluciones soportadas.
+- Generación de texto: no disponible.
+- Razonamiento, código y matemáticas: no disponible.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no aplica ni consta.
+- Capacidades especiales (modo thinking, visión general, audio): no consta ninguna más allá de la segmentación de agua.
 
 ## Casos de uso
 
-- Monitorización de embalses y lagos: el modelo podría aplicarse a la delimitación automática de láminas de agua en imágenes satelitales periódicas, siempre que se valide previamente la calidad de los pesos y la resolución de entrada esperada.
-- Detección de inundaciones: segmentación de áreas inundadas en imágenes de emergencia para generar mapas de extensión del agua, condicionado a una evaluación previa del checkpoint con datos locales.
-- Análisis de cambios en la línea de costa: comparación de máscaras de agua entre fechas para cuantificar retrocesos o avances costeros, tras verificar la robustez del modelo en escenas litorales.
-- Gestión de recursos hídricos agrícolas: identificación de canales, balsas y superficies irrigadas en ortofotos de alta resolución, previa inspección de los pesos disponibles.
-- Investigación en teledetección: uso como baseline o punto de partida para experimentos de segmentación semántica, dado que la licencia MIT permite modificaciones y redistribución.
-- Integración en pipelines de preprocesado geoespacial: incorporación del checkpoint en flujos de trabajo con GDAL o Rasterio para generar máscaras binarias, siempre que se documente internamente la interfaz de entrada y salida del modelo.
+- Monitorización de inundaciones: el modelo puede aplicarse a imágenes satelitales periódicas para generar máscaras de agua y detectar la evolución de una crecida; requiere validar previamente la precisión sobre el sensor y la zona geográfica concretos.
+- Cartografía de láminas de agua: integrado en un pipeline de teledetección, permitiría generar capas vectoriales de ríos, lagos y embalses a partir de imágenes ópticas.
+- Gestión de recursos hídricos: seguimiento de la superficie de embalses y lagos a lo largo del tiempo para estimar variaciones estacionales de volumen superficial.
+- Agricultura de precisión: detección de zonas encharcadas o canales de riego en imágenes aéreas de parcelas, con la salvedad de que la resolución y el sensor deben coincidir con los del entrenamiento original.
+- Evaluación de riesgo costero: segmentación de agua en imágenes de litoral para estudios de erosión o vigilancia de humedales.
+- Preprocesado en pipelines ONNX: al distribuirse en ONNX, puede insertarse en servicios de inferencia con ONNX Runtime o convertirse a TensorRT para despliegues de baja latencia en GPU.
+- Investigación en teledetección: como punto de partida para comparativas o ajuste fino sobre datasets propios de segmentación de agua.
 
 ## Benchmarks y rendimiento
 
@@ -50,34 +55,26 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende de la arquitectura, que no se especifica. El tamaño del repositorio (0,1 GB) sugiere un modelo pequeño, potencialmente ejecutable en GPU de consumo, pero no es un dato concluyente.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; probable si el checkpoint es de pocos millones de parámetros, pero requiere inspección de los pesos.
-- Opciones de despliegue: no documentadas por el autor. Al no especificarse el formato de pesos, no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama, TGI ni ONNX Runtime.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; depende de la arquitectura y resolución de entrada, que no constan. El tamaño del repositorio (0,6 GB) sugiere que los pesos caben holgadamente en GPUs de consumo, pero no permite estimar la memoria de activaciones.
+- GPU recomendadas: no disponible. Para un modelo de segmentación de este tamaño, una RTX 3060 o superior sería suficiente en la mayoría de escenarios, pero es una estimación no confirmada.
+- Compatibilidad con GPU de consumo: probable por el tamaño del repo, sin confirmación del autor.
+- Opciones de despliegue: ONNX Runtime (CPU/GPU), TensorRT, OpenVINO; también podría cargarse en frameworks que acepten ONNX.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| GeoVision Water Segmentation Models | Segmentación de agua (presunto) | no disponible | no aplica | MIT | Hugging Face |
-| Segment Anything (SAM) | Segmentación general | ~632 M (ViT-H) | no aplica | Apache 2.0 | Hugging Face / Meta |
-| SegFormer (variantes B0-B5) | Segmentación semántica | 3,7 M - 84,7 M | no aplica | Apache 2.0 / NVIDIA | Hugging Face |
-| Modelos de segmentación de agua en Sentinel-2 (varios autores) | Segmentación binaria | variable | no aplica | variable | Hugging Face |
-
-La comparación es limitada porque no se dispone de parámetros, arquitectura ni métricas del modelo evaluado. SAM y SegFormer son alternativas documentadas y con pesos y métricas públicas, lo que los hace preferibles para producción frente a un repositorio sin model card.
+No disponible. No se conocen modelos comparables identificados en la información proporcionada, y la falta de datos de arquitectura y rendimiento impide establecer una comparación rigurosa con alternativas de segmentación de agua.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card descriptiva: no hay información sobre arquitectura, entrenamiento, métricas ni uso previsto, lo que impide evaluar su idoneidad.
-- Riesgo elevado de comportamiento impredecible: sin datos de validación, no se puede estimar la precisión ni el riesgo de falsos positivos o negativos en la segmentación.
-- Sesgos desconocidos: al no documentarse el conjunto de entrenamiento, se desconoce la cobertura geográfica, estacional y de sensores, lo que puede provocar un rendimiento desigual en regiones o condiciones no representadas.
-- Licencia MIT: permite uso comercial y modificaciones, pero no exime de validar el modelo con datos propios antes de desplegarlo.
-- Sin pipeline declarado en Hugging Face: la integración con `transformers` o `timm` no está garantizada.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni de validación externa.
-- Fecha de creación futura en los metadatos (2026-11-04): conviene verificar la integridad y procedencia del repositorio antes de confiar en él.
+- Ausencia total de documentación técnica: no se especifican arquitectura, datos de entrenamiento, resolución de entrada ni métricas, lo que impide evaluar su idoneidad sin pruebas propias.
+- Riesgo de generalización limitado: al desconocerse la distribución de entrenamiento, el modelo puede degradarse en sensores, regiones o condiciones atmosféricas distintas de las originales.
+- Sin métricas publicadas: no hay evidencia de precisión (IoU, F1) que respalde su uso en producción.
+- Cero descargas y cero interacciones: no hay comunidad que haya validado el modelo, lo que aumenta la incertidumbre sobre su calidad.
+- Licencia MIT: permite uso comercial y modificación, pero sin garantías del autor; conviene conservar el aviso de copyright.
+- Posibles sesgos geográficos y estacionales: al no documentarse el dataset, no es posible descartar sesgos hacia determinadas regiones, épocas del año o tipos de masa de agua.
+- Formato ONNX sin información de versión de opset ni preprocesado esperado: es necesario inspeccionar el grafo para conocer la forma de entrada y la normalización requerida.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/safalya06/geovision-water-segmentation-models
-- No se han encontrado papers, blogs, repositorios de código ni demos asociados en la información disponible.
+- Repositorio en Hugging Face: https://huggingface.co/safalya06/geovision-water-segmentation-models

@@ -2,89 +2,114 @@
 
 ## Resumen
 
-PXDesign-d es un modelo de difusión all-atom para la generación de novo y condicionada por diana de esqueletos proteicos (protein backbone generation), desarrollado originalmente por ByteDance Research. La versión distribuida en este repositorio, `oteam/pxdesign`, es una implementación no oficial empaquetada por el equipo OFoldX para su uso dentro de la librería `ofoldx`, que expone el modelo como un pipeline de diseño de binders. Resuelve el problema de generar candidatos de proteínas que se unan a una diana concreta, integrando en un mismo flujo la generación de coordenadas, la asignación de secuencia y la evaluación estructural.
+PXDesign es un modelo de difusión atomística para la generación de novo de esqueletos proteicos (backbones) condicionada por diana, desarrollado originalmente por el Protenix Team de ByteDance (Milong Ren et al.) y publicado en bioRxiv en 2025. El repositorio `oteam/pxdesign` es una implementación no oficial distribuida por el equipo OFoldX dentro de su librería `ofoldx`, empaquetada como pesos `safetensors` listos para usar con el pipeline de diseño de binders.
 
-El modelo combina un denoiser de tokens y un codificador/decodificador de átomos, con un tamaño de single de 384, pair de 128, 16 bloques de denoiser y 4 bloques de encoder y decoder, sumando 139,028 millones de parámetros. Se entrenó con un objetivo EDM de denoising de coordenadas sobre estructuras del PDB hasta el 1 de mayo de 2021, junto con estructuras predichas de AlphaFold DB y MGnify, en dos etapas: primero monómeros y después complejos condicionados por diana.
+El modelo resuelve el problema del diseño computacional de proteínas de unión (binders) contra una diana terapéutica: genera esqueletos tridimensionales, asigna secuencias con ProteinMPNN y evalúa los complejos con AlphaFold 2 (flujo Preview) o con Protenix base/mini (flujo Extended). Frente a métodos anteriores de diseño de proteínas, PXDesign se presenta como un pipeline modular y rápido que integra generación, plegamiento y ranking en un único flujo reproducible.
 
-El repositorio (2,9 GB, safetensors, librería `ofoldx`, licencia AGPL-3.0) ofrece tres variantes operativas: el backbone independiente, el flujo Preview (100 esqueletos por defecto con ProteinMPNN y dos evaluaciones AlphaFold 2) y el flujo Extended (500 esqueletos, enrutado Protenix sobre la diana completa, cribado en dos pasos y reruns de 20 transiciones de difusión). Es relevante ahora porque traslada a un pipeline reproducible y de código abierto una parte del flujo de PXDesign y de PXDesignBench, con cero descargas y cero likes en el momento de la ficha, lo que indica que su adopción es aún incipiente.
+La arquitectura es un denoiser de difusión sobre coordenadas atómicas completo (all-atom) con 139,024 millones de parámetros en su variante PXDesign-d, tamaños de embedding single/pair de 384/128 y 16 bloques de denoising. Es relevante ahora porque el diseño de binders proteicos es una de las aplicaciones de mayor impacto en biología computacional (fármacos, diagnóstico, biotecnología) y porque este paquete permite ejecutar el flujo completo desde Python con la librería `ofoldx`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión all-atom con denoiser de tokens y encoder/decoder de átomos; objetivo EDM de denoising de coordenadas |
-| Parametros totales | 139,028 M (PXDesign-d) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (single size 384, pair size 128 como dimensiones internas) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo biológico, no lingüístico) |
+| Arquitectura | Modelo de difusión atomístico (all-atom) condicionado por diana para generación de backbones proteicos; denoiser de coordenadas con objetivo EDM |
+| Parametros totales | 139,024 M (139.024 millones) para PXDesign-d |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje; opera sobre estructuras y spans de residuos) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No aplica (modelo biológico, no lingüístico) |
 | Licencia | AGPL-3.0 |
 | Formato de pesos | safetensors |
 
+Otras especificaciones de arquitectura recogidas en la model card:
+
+| Parametro | Valor |
+|---|---|
+| Single Size | 384 |
+| Pair Size | 128 |
+| Token Denoiser Blocks | 16 |
+| Atom Encoder Blocks | 4 |
+| Atom Decoder Blocks | 4 |
+| Tipo de modelo | Target-conditioned all-atom protein backbone diffusion model |
+| Libreria | ofoldx |
+| Tamano del repo | 2.9 GB |
+
 ## Arquitectura y entrenamiento
 
-PXDesign-d es un modelo de difusión all-atom para generar esqueletos proteicos condicionados por una diana. La especificación publicada indica single size 384, pair size 128, 16 bloques de token denoiser, 4 bloques de atom encoder y 4 bloques de atom decoder, con 139,028 M de parámetros. El entrenamiento usa un objetivo EDM (EDM coordinate-denoising objective) sobre coordenadas, lo que sitúa al modelo en la familia de los modelos de difusión geométrica para estructuras biomoleculares, no en la de los transformers de lenguaje.
+PXDesign-d es un modelo de difusión sobre coordenadas atómicas completas que aprende la generación de esqueletos proteicos mediante un objetivo de denoising de coordenadas EDM (EDM coordinate-denoising objective). La red combina un codificador de átomos (4 bloques), un denoiser de tokens (16 bloques) y un decodificador de átomos (4 bloques), con representaciones de par y single de 384 y 128 dimensiones respectivamente. El modelo es condicionado por la estructura de la diana, de modo que genera backbones de binder compatibles con la interfaz especificada mediante `from_binder`, que define el número de residuos del binder y los spans de componentes de la diana.
 
-Los datos de entrenamiento son estructuras del PDB con fecha de corte 1 de mayo de 2021, más estructuras predichas de AlphaFold DB y MGnify. El procedimiento es en dos etapas: una primera fase centrada en estructuras monoméricas y una segunda fase en complejos condicionados por diana. La implementación de OFoldX expone el denoiser diferenciable de un paso para entrenamiento y fine-tuning, pero no reproduce el pipeline de entrenamiento completo de PXDesign-d. El flujo completo de diseño asigna secuencia con ProteinMPNN, evalúa el complejo y el binder no unido con AlphaFold 2 y filtra y ordena los candidatos; la evaluación Extended añade Protenix base o Protenix mini condicionado por estructura, siguiendo la composición publicada de PXDesignBench.
+El entrenamiento se realizó sobre estructuras del PDB hasta el 1 de mayo de 2021, junto con estructuras predichas de AlphaFold DB y MGnify. El procedimiento es en dos etapas: primero se enfatizan estructuras monoméricas y después complejos condicionados por diana. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF/DPO (no aplicables a este tipo de modelo). El flujo completo de diseño no se limita al modelo de difusión: asigna secuencias con ProteinMPNN, evalúa el complejo y el binder no unido con AlphaFold 2, y en modo Extended añade evaluación y cribado con Protenix base o Protenix mini condicionado por estructura, siguiendo la composición de PXDesignBench.
 
 ## Capacidades
 
-- Generación de esqueletos proteicos de novo, sin condicionamiento por diana.
-- Generación de esqueletos condicionada por diana (target-conditioned binder design), con colocación explícita del binder y de los tramos de la diana mediante `from_binder`.
-- Generación de coordenadas all-atom, incluyendo átomos pesados de la diana y selenio (Se/SE), preservando MSE en lugar de sustituirlo por MET.
-- Asignación de secuencia sobre los esqueletos generados mediante ProteinMPNN dentro del pipeline Preview y Extended.
-- Evaluación estructural del complejo y del binder no unido con AlphaFold 2.
-- Evaluación extendida con Protenix base o Protenix mini condicionado por estructura, con enrutado sobre la diana completa.
-- Cribado en dos pasos y reruns de 20 transiciones de difusión para los candidatos que superan el cribado básico.
-- Llamada independiente al componente backbone mediante `PxDesignBackbonePipeline`, que devuelve estructuras en orden de generación sin asignación de secuencia ni evaluación.
-- Exposición del denoiser diferenciable de un paso para entrenamiento y fine-tuning.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni multilingüismo.
+- Generación de novo de esqueletos proteicos (backbones) con condicionamiento por diana.
+- Diseño de binders proteicos con control del número de residuos y de los spans de la diana mediante `from_binder`.
+- Asignación automática de secuencia a cada backbone generado mediante ProteinMPNN.
+- Evaluación del complejo y del binder no unido con AlphaFold 2 en el flujo Preview.
+- Evaluación ampliada con Protenix base o Protenix mini condicionado por estructura en el flujo Extended, con cribado y ranking de candidatos.
+- Generación de backbones sin asignación de secuencia ni evaluación mediante `PxDesignBackbonePipeline`.
+- Soporte de evidencia MSA de diana completa en el flujo Extended (lectura de ficheros `.a3m`).
+- Control de reproducibilidad mediante semilla (`seed`) en el pipeline.
+- Producción por defecto de 100 backbones en Preview y 500 backbones en Extended.
+- No soporta tool calling, agentes, razonamiento multi-paso genérico ni capacidades multilingües: es un modelo específico de biología estructural.
 
 ## Casos de uso
 
-- Diseño de binders contra una diana terapéutica concreta: se carga la estructura de la diana en formato CIF, se define la colocación del binder con `from_binder` y se ejecuta el pipeline en modo Preview para obtener 100 esqueletos con secuencia asignada y evaluación AlphaFold 2, lo que permite priorizar candidatos experimentales en una primera ronda.
-- Cribado amplio de candidatos en modo Extended: con 500 esqueletos por defecto, enrutado Protenix sobre la diana completa y reruns de 20 transiciones para los candidatos que pasan el cribado, se obtiene un conjunto más fiable para decidir qué pocos candidatos llevar a ensayo.
-- Generación de novo de esqueletos proteicos: usando `PxDesignBackbonePipeline` de forma independiente se generan estructuras en orden de generación sin evaluación, útiles para explorar el espacio de plegamientos antes de comprometer recursos de asignación de secuencia.
-- Integración en flujos de diseño de proteínas con MSA: en modo Extended se puede aportar un MSA en formato A3M por entidad de la diana, lo que incorpora evidencia evolutiva al enrutado Protenix y mejora la evaluación de complejos.
-- Fine-tuning del denoiser: al exponerse el denoiser diferenciable de un paso, un equipo puede adaptar el modelo a una familia de dianas concreta con datos propios, sin reimplementar el pipeline completo de PXDesign-d.
-- Reproducción de evaluaciones tipo PXDesignBench: la composición de evaluación sigue la publicada en PXDesignBench, lo que permite comparar candidatos generados con métricas de complejo y de binder no unido de forma consistente.
-- Docencia e investigación en generación geométrica de proteínas: el repositorio permite estudiar un flujo completo de difusión all-atom con asignación de secuencia y evaluación estructural en un único paquete instalable por pip.
+- Diseño de binders terapéuticos contra una diana de interés: el pipeline genera 100 backbones en Preview, asigna secuencias con ProteinMPNN y evalúa con AlphaFold 2, permitiendo obtener candidatos rankeados en una sola llamada desde Python.
+- Cribado rápido de interfaces proteína-proteína: con `from_binder` se especifican los residuos de la diana que forman la interfaz y el modelo genera binders compatibles, útil para explorar hipótesis de bloqueo o modulación de una interacción.
+- Diseño de agentes de unión para diagnóstico: la generación condicionada por diana permite proponer binders contra epítopos concretos de proteínas marcadoras, con evaluación estructural previa a la validación experimental.
+- Priorización de candidatos en pipelines de laboratorio: el flujo Extended añade evaluación con Protenix y cribado sobre 500 backbones, reduciendo el número de constructos que se llevan a expresión y ensayo.
+- Generación de librerías de backbones para aprendizaje y benchmarking: `PxDesignBackbonePipeline` permite producir esqueletos sin evaluación, útiles para entrenar o comparar modelos de plegamiento y diseño.
+- Reproducción de experimentos de PXDesignBench: el flujo Extended sigue la composición del benchmark oficial, lo que permite replicar evaluaciones y comparar variantes del modelo.
+- Exploración de interfaces con evidencia MSA: el modo Extended acepta MSA de la diana en formato `.a3m`, lo que mejora la señal de plegamiento en dianas con homólogos conocidos.
+- Integración en flujos de diseño computacional existentes: al distribuirse como paquete `ofoldx` instalable por pip, el modelo se puede orquestar desde scripts y notebooks junto con herramientas de análisis estructural.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al paper de PXDesign y a PXDesignBench para las evaluaciones, pero no incluye cifras concretas de métricas como éxito de diseño, ipTM, pLDDT o tasas de acierto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 2,9 GB en safetensors y el modelo tiene 139,028 M de parámetros, pero no se documenta el pico de memoria durante la generación de coordenadas ni durante la evaluación con AlphaFold 2 o Protenix.
-- GPU recomendadas: no disponible.
-- Si cabe en consumer GPU: no disponible.
-- Opciones de despliegue: la vía documentada es la librería `ofoldx` (`pip install ofoldx`) con `ofoldx.pipeline("design", model="oteam/pxdesign")`; no se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponible. El flujo Preview genera 100 esqueletos por defecto y el Extended 500, con reruns de 20 transiciones de difusión para los candidatos que pasan el cribado, pero no se publican tiempos por candidato.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El repositorio pesa 2.9 GB, lo que da una cota inferior del espacio en disco necesario para los pesos.
+- GPU recomendadas: no disponible. El modelo requiere ejecutar además ProteinMPNN, AlphaFold 2 y, en modo Extended, Protenix, por lo que el consumo agregado del pipeline es superior al del solo denoiser.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; depende de los requisitos de AlphaFold 2 y Protenix del pipeline.
+- Opciones de despliegue: librería `ofoldx` (instalable con `pip install ofoldx`), con pipelines `design` y `PxDesignBackbonePipeline`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles. La model card describe el flujo como "fast" en el título del paper, pero no aporta cifras de tiempo por diseño.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de otros modelos de generación de esqueletos proteicos comparables (por ejemplo, RFdiffusion u otros modelos de difusión para protein design), ni sus parámetros, contexto, rendimiento o licencia, por lo que no es posible construir una comparativa fiable sin inventar datos.
+| Modelo | Tipo | Parametros | Contexto / alcance | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PXDesign (este repo, OFoldX) | Difusión all-atom condicionada por diana | 139,024 M | Diseño de binders con evaluación AF2 y Protenix | AGPL-3.0 | Hugging Face (`oteam/pxdesign`) |
+| PXDesign oficial (bytedance/PXDesign) | Difusión all-atom condicionada por diana | No disponible en la informacion | Flujo oficial con PXDesignBench | No disponible en la informacion | GitHub (`bytedance/PXDesign`) |
+| ProteinMPNN | Red neuronal de asignación de secuencia | No disponible en la informacion | Asignación de secuencia sobre backbone fijo | No disponible en la informacion | Integrado como componente del pipeline |
+| AlphaFold 2 | Predicción de estructura | No disponible en la informacion | Plegamiento y evaluación de complejos | No disponible en la informacion | Integrado como componente del pipeline |
+
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Implementación no oficial: la model card ha sido escrita por el equipo OFoldX, no por ByteDance Research, y el modelo distribuido aquí no es el oficial de `bytedance/PXDesign`.
-- Dependencia de la librería `ofoldx`: el archivo de modelo requiere esta librería y su pipeline; no es un checkpoint utilizable de forma autónoma con otras herramientas.
-- El pipeline de OFoldX no reproduce el entrenamiento completo de PXDesign-d; solo expone el denoiser diferenciable de un paso para entrenamiento y fine-tuning.
-- La convención de entrada difiere de la del upstream: se preservan MSE y Se/SE en lugar de sustituir MSE por MET, lo que puede alterar la distribución de features del checkpoint; las máscaras de observación controlan la geometría utilizable sin cambiar la pertenencia química.
-- Riesgo de alucinación estructural: al ser un modelo generativo de coordenadas, los esqueletos generados pueden ser geométricamente plausibles pero no validarse experimentalmente; la evaluación con AlphaFold 2 y Protenix es una aproximación computacional, no una confirmación de laboratorio.
-- Sesgos de datos: el entrenamiento se limita a PDB hasta el 1 de mayo de 2021, AlphaFold DB y MGnify, lo que puede infrarepresentar familias proteicas poco presentes en esas fuentes o posteriores a la fecha de corte.
-- Licencia AGPL-3.0: impone obligaciones de copyleft fuerte para uso en red y distribución; conviene revisar su compatibilidad antes de integrar el modelo en productos comerciales.
-- Idiomas: no aplica, es un modelo biológico sin capacidades lingüísticas.
-- Adopción mínima: cero descargas y cero likes en el momento de la ficha, sin resultados de benchmarks publicados, lo que limita la evidencia disponible sobre su rendimiento real.
+- Implementación no oficial: la model card indica explícitamente que el equipo de PXDesign no escribió esta model card y que se trata de una implementación no oficial del equipo OFoldX; los resultados pueden diferir de los del repositorio oficial.
+- Licencia AGPL-3.0: impone obligaciones de copyleft fuerte, incluida la distribución del código fuente de obras derivadas que se ofrezcan en red; conviene revisar su compatibilidad antes de un uso comercial o en productos propietarios.
+- Dependencia de componentes externos: el flujo completo requiere ProteinMPNN, AlphaFold 2 y, en modo Extended, Protenix; cada uno puede tener su propia licencia y requisitos de hardware.
+- Riesgo de falsos positivos estructurales: la evaluación se basa en predictores (AF2, Protenix) y no en validación experimental; los candidatos rankeados requieren verificación en laboratorio.
+- Sesgos de datos: el entrenamiento usa PDB hasta mayo de 2021, AlphaFold DB y MGnify, por lo que hereda los sesgos de cobertura estructural y de familias proteicas de esas bases de datos.
+- Sin datos de benchmarks ni de latencia en la informacion disponible, lo que dificulta estimar el éxito esperado del diseño y el coste computacional real.
+- Modelo especializado: no es un modelo de lenguaje ni un asistente general; no admite tool calling, agentes ni conversación.
+- Idiomas: no aplica; la model card no declara idiomas soportados.
+- Repositorio con muy poca tracción (14 descargas, 0 likes en el momento de la consulta): menor probabilidad de soporte comunitario y de corrección de errores.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/oteam/pxdesign
-- Repositorio original de PXDesign (ByteDance): https://github.com/bytedance/PXDesign
-- PXDesignBench: https://github.com/bytedance/PXDesignBench
+- Paper: https://doi.org/10.1101/2025.08.15.670450
+- Repositorio oficial de PXDesign: https://github.com/bytedance/PXDesign
+- Benchmark oficial PXDesignBench: https://github.com/bytedance/PXDesignBench
 - Código del modelo en OFoldX: https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/pxdesign
 - Guía de pipelines de OFoldX: https://github.com/OTeam-AI4S/OFoldX/blob/main/ofoldx/pipelines/README.md
+- Repositorio OFoldX: https://github.com/OTeam-AI4S/OFoldX
+- Incidencias de OFoldX: https://github.com/OTeam-AI4S/OFoldX/issues
+- Licencia AGPL-3.0 de OFoldX: https://github.com/OTeam-AI4S/OFoldX/blob/main/license
 - Sitio de la librería ofoldx: https://ofoldx.valtech.ai/
 - PDB: https://www.rcsb.org/
 - AlphaFold DB: https://alphafold.ebi.ac.uk/

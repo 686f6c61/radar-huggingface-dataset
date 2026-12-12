@@ -2,93 +2,110 @@
 
 ## Resumen
 
-AIR-small-1 es un ajuste fino (fine-tuning) del modelo HuggingFaceTB/SmolLM2-135M-Instruct, desarrollado por el usuario wissehva, especializado en la tarea de resumen de articulos de noticias en ingles. Forma parte de un proyecto academico sobre enrutamiento adaptativo de inferencia (*adaptive inference routing*), donde un router decide entre un modelo ligero (este) y uno pesado segun la dificultad de la tarea. Con 134.515.008 parametros y una ventana de contexto heredada de SmolLM2, el modelo esta pensado para ejecutarse en entornos con recursos muy limitados.
+AIR-small-1 es un modelo de lenguaje de tipo decoder-only con arquitectura Llama, desarrollado por wissehva en el marco del proyecto estudiantil AIR (Responsible AI studio) de la Universidad de Ciencias Aplicadas de Ámsterdam. Se trata de un fine-tuning completo de SmolLM2-135M-Instruct (135 millones de parámetros) especializado en una única tarea: resumir artículos de noticias en inglés de entre 200 y 800 palabras en un párrafo de aproximadamente 60 palabras.
 
-El modelo resuelve un problema concreto: generar resumenes extractivos-abstraidos de articulos periodisticos con un coste computacional minimo, aceptando en el prompt una longitud objetivo en palabras. Se distribuye bajo licencia Apache 2.0 y en formatos safetensors y GGUF, lo que facilita su despliegue tanto en pipelines de Hugging Face Transformers como en llama.cpp.
+El modelo surge como candidato de "modelo ligero" para un router que envía textos fáciles a un modelo pequeño y textos difíciles a uno grande. Su propósito es medir hasta dónde puede llegar un modelo 4,4 veces más pequeño que el modelo ligero actual del router (Qwen3-0.6B). Está entrenado exclusivamente sobre el split de entrenamiento de CNN/DailyMail 3.0.0 y su licencia es Apache 2.0, igual que la del modelo base.
 
-Su relevancia actual radica en su tamano reducido (0,8 GB de repositorio) y en que sirve como pieza ligera dentro de una arquitectura de enrutamiento, un patron cada vez mas comun para reducir costes de inferencia en produccion. No obstante, sus prestaciones en ROUGE quedan por debajo del baseline extractivo Lead-3, lo que conviene tener en cuenta.
+La relevancia de esta ficha es acotada: no es un modelo de propósito general, sino un artefacto de investigación educativa con un dominio y un idioma muy restringidos. Aun así, resulta útil como referencia de hasta dónde rinde un transformer de 135M completamente ajustado frente a alternativas de mayor tamaño y frente a heurísticas triviales como Lead-3.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de SmolLM2-135M-Instruct) |
+| Arquitectura | Transformer decoder-only (arquitectura Llama) |
 | Parametros totales | 134.515.008 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada de SmolLM2-135M-Instruct; los articulos se truncan a 512 tokens en entrenamiento) |
-| Tipos de cuantizacion | GGUF (se incluye `smollm2-BF16.gguf`); otras cuantizaciones no disponibles |
-| Idiomas soportados | ingles (en) |
+| Longitud de contexto | no disponible (el entrenamiento trunca la entrada a 512 tokens) |
+| Tipos de cuantizacion | safetensors en float32; GGUF BF16 para llama.cpp (no se documentan otras) |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF |
+| Formato de pesos | safetensors, GGUF (smollm2-BF16.gguf) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de 135M de parametros, heredado de SmolLM2-135M-Instruct y ajustado mediante *full fine-tuning* (todos los pesos actualizados, sin LoRA ni adaptadores). No se han publicado detalles adicionales sobre la arquitectura interna (numero de capas, dimensiones de atencion, tipo de atencion) en la informacion disponible.
+El modelo es un transformer decoder-only con arquitectura Llama y 135 millones de parámetros, derivado del modelo base SmolLM2-135M-Instruct mediante fine-tuning completo (todos los pesos). El entrenamiento se realizó durante 1 época con AdamW, learning rate de 2e-5 con warm-up del 5% y decaimiento lineal, batch efectivo de 16, pesos en float32 con cómputo en bfloat16. La pérdida se calcula únicamente sobre el resumen generado, no sobre el prompt, de modo que el modelo aprende a resumir y no a repetir el artículo.
 
-El entrenamiento utilizo los primeros 20.000 articulos del split de entrenamiento de CNN/DailyMail 3.0.0, barajados con semilla 42, durante una sola epoca. Los articulos se truncaron a 512 tokens y la longitud de resumen solicitada en el prompt se fijo a la longitud de referencia redondeada a decenas de palabras. No se menciona el uso de RLHF, DPO ni tecnicas de alineacion adicionales; el ajuste es puramente supervisado sobre pares articulo-resumen. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+Los datos de entrenamiento son 19.981 artículos del split de entrenamiento de CNN/DailyMail 3.0.0 (los primeros 20.000 tras barajar con semilla 42, menos 19 cuyos highlights superan los 256 tokens). Los artículos se truncan a 512 tokens y el objetivo es la concatenación de los highlights en un único párrafo. El prompt solicita la longitud del objetivo redondeada a 10 palabras, de forma que el modelo aprende a seguir la longitud pedida. El entrenamiento completo llevó 13 minutos en una NVIDIA A10 (SURF Research Cloud), con pérdida de validación de 1,90 sobre 200 artículos. La versión 1.0, entrenada en un Apple M4 Pro durante 90 minutos sin filtrado, obtuvo prácticamente el mismo resultado (ROUGE-L 0.334), lo que indica reproducibilidad.
 
 ## Capacidades
 
-- Generacion de texto y resumen de articulos de noticias en ingles.
-- Resumen con longitud controlable mediante instruccion explicita en el prompt (`{words}` palabras, `{n}` frases).
-- Conversacion en el formato chat de SmolLM2-Instruct (requiere su mensaje de sistema por defecto).
-- Generacion condicionada al formato exacto de instruccion usado en entrenamiento.
-- Capacidades multilingues: solo ingles.
-- No se documenta soporte de tool calling, function calling, agentes, vision ni audio.
-- No se documenta modo de razonamiento (*thinking mode*) ni capacidades de codigo o matematicas.
+- Generación de texto en inglés orientada a resumen extractivo-abstravo de noticias.
+- Resumen de un solo párrafo de longitud controlada mediante instrucción en el prompt.
+- Conversación básica heredada del modelo base SmolLM2-135M-Instruct (no evaluada en la model card).
+- Seguimiento de instrucciones simples de longitud.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingüe: solo inglés.
+- No se documenta visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Resumen automatico de noticias en un pipeline editorial: el modelo recibe el articulo entre etiquetas `<document>` y devuelve un resumen de longitud controlada, adecuado para generar *snippets* o entradillas a bajo coste.
-- Componente ligero en un router de inferencia adaptativa: actua como primera pasada para articulos sencillos y delega en un modelo pesado cuando la calidad no alcanza un umbral, reduciendo el coste medio por peticion.
-- Generacion de resumenes en dispositivos con recursos limitados: al ocupar 0,8 GB en el repositorio y disponer de version GGUF, puede ejecutarse en CPU o en GPU de gama baja mediante llama.cpp.
-- Preprocesado de corpus periodisticos: resumir grandes volumenes de articulos para indexacion, busqueda o construccion de datasets derivados antes de un analisis posterior.
-- Prototipado rapido de funcionalidades de resumen: su licencia Apache 2.0 y su tamano permiten integrarlo en demos y pruebas de concepto sin coste de infraestructura elevado.
-- Filtrado y triaje de noticias: generar resumenes cortos para clasificar o priorizar articulos en un sistema de monitorizacion de medios, dado el bajo coste por inferencia.
+- Resumen rápido de noticias en inglés en pipelines de bajo coste: el modelo procesa artículos de 200 a 800 palabras y genera un párrafo de unas 60 palabras con una latencia mediana de 504 ms en un Apple M4 Pro, lo que lo hace adecuado para preprocesar grandes volúmenes de titulares y cuerpos de noticia antes de un paso de filtrado o indexación.
+- Componente ligero de un router de modelos: tal como plantea el proyecto AIR, se puede usar como primer nivel que resuelve textos fáciles y deriva los difíciles a un modelo mayor, reduciendo el coste medio por petición en sistemas con mucho tráfico de resúmenes.
+- Generación de sumarios para agregadores y boletines: al estar especializado en el estilo de dos medios (CNN y Daily Mail) y producir un único párrafo, encaja en la generación automática de resúmenes de boletines informativos en inglés.
+- Etiquetado y enriquecimiento de datasets: puede generar resúmenes de referencia para artículos periodísticos en inglés dentro de procesos de anotación semiautomática, siempre con revisión humana por el riesgo de alucinación.
+- Prototipado educativo y experimentación: sirve como caso de estudio reproducible de fine-tuning completo de un modelo de 135M en hardware modesto (una A10 durante 13 minutos), útil para docencia e investigación sobre eficiencia.
+- Despliegue en entornos con recursos muy limitados: al pesar 1,6 GB en el repositorio y contar con un GGUF BF16, puede ejecutarse en CPU o en GPUs de gama baja para tareas de resumen no críticas.
+- Filtrado previo en sistemas de recomendación de noticias: generar un resumen corto por artículo para mostrarlo en tarjetas o listados, aceptando que la calidad es inferior a Lead-3 en ROUGE-L.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre los primeros 500 articulos de una muestra de test de 2.000, con decodificacion greedy:
+Resultados declarados por el autor (no verificados) sobre los primeros 1.000 artículos de una muestra de 2.000 del split de test de CNN/DailyMail 3.0.0 (semilla 42):
 
-| Modelo | ROUGE-1 | ROUGE-2 | ROUGE-L | Palabras |
-|---|---|---|---|---|
-| Lead-3 (tres primeras frases) | 0,402 | 0,177 | 0,365 | 78 |
-| AIR-small-1 | 0,358 | 0,144 | 0,332 | 66 |
+| Método | ROUGE-1 | ROUGE-2 | ROUGE-L | Palabras | Repeticiones | Latencia |
+|---|---|---|---|---|---|---|
+| Lead-3 (tres primeras frases) | 0.403 | 0.177 | 0.365 | 78 | – | 11 ms |
+| Qwen3-0.6B sin fine-tuning | 0.357 | 0.105 | 0.318 | 56 | – | 918 ms |
+| AIR-small-1 | 0.362 | 0.148 | 0.337 | 63 | 17% | 504 ms |
+| AIR-small-2 (Qwen3-0.6B + LoRA) | 0.403 | 0.176 | 0.374 | 60 | 3% | 913 ms |
 
-El modelo queda por debajo del baseline extractivo Lead-3 en las tres metricas ROUGE, con resumenes algo mas cortos (66 frente a 78 palabras). No se han publicado resultados de otros benchmarks (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Desglose por subgrupo (ROUGE-L):
+
+| Subgrupo | Artículos | Lead-3 | Qwen3-0.6B sin fine-tuning | AIR-small-1 | AIR-small-2 |
+|---|---|---|---|---|---|
+| Menos de 400 palabras | 241 | 0.387 | 0.341 | 0.378 | 0.410 |
+| 400 a 800 palabras | 464 | 0.366 | 0.319 | 0.340 | 0.374 |
+| Más de 800 palabras | 295 | 0.344 | 0.296 | 0.300 | 0.345 |
+| Estilo CNN (dateline "(CNN)") | 84 | 0.241 | 0.244 | 0.231 | 0.257 |
+| Otros (mayoritariamente Daily Mail) | 916 | 0.376 | 0.324 | 0.347 | 0.385 |
+
+AIR-small-1 supera a Qwen3-0.6B sin ajustar en todas las métricas ROUGE y es 1,8 veces más rápido, pero no alcanza a Lead-3 (que tiene mayor ROUGE-L en el 41% de los artículos) ni a AIR-small-2. La pérdida de calidad se concentra en artículos largos (de 0.378 a 0.300) y en el estilo CNN.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en BF16 (135M de parametros), y del orden de 100-200 MB en cuantizaciones GGUF de 4-8 bits (estimacion, no publicada por el autor).
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe holgadamente en RTX 3060, RTX 4060, RTX 4090, e incluso en GPUs integradas o CPU.
-- Cabe en GPU consumer: si, en practicamente todas las disponibles en el mercado.
-- Opciones de despliegue: Transformers (safetensors), llama.cpp (GGUF incluido), y potencialmente Ollama o TGI si se genera el formato correspondiente (no documentado por el autor).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: en float32, unos 540 MB solo de pesos (135M × 4 bytes), más overhead de activaciones y KV cache; en BF16, unos 270 MB. Cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el autor reporta entrenamiento en una NVIDIA A10 y evaluación en un Apple M4 Pro de 24 GB.
+- Cabe en GPU consumer: sí, en cualquier RTX 20xx o superior, e incluso en iGPU y CPU.
+- Opciones de despliegue: llama.cpp mediante el GGUF BF16 incluido, Transformers con safetensors, y servidores compatibles con endpoints (el repo está marcado como endpoints_compatible).
+- Latencia y throughput: latencia mediana de 504 ms por resumen en un Apple M4 Pro (M4 Pro 24GB) según el autor; no se documenta throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | ROUGE-L (CNN/DM) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AIR-small-1 | 134,5M | no disponible | Resumen de noticias (fine-tuning de SmolLM2) | Apache 2.0 | Hugging Face (68 descargas) |
-| HuggingFaceTB/SmolLM2-135M-Instruct | 135M | no disponible | Instruccion general | Apache 2.0 | Hugging Face (modelo base) |
-| Lead-3 (baseline extractivo) | n/a | n/a | Resumen extractivo por reglas | n/a | Baseline de referencia |
+| AIR-small-1 | 135M | no disponible (entrada truncada a 512 tokens en entrenamiento) | 0.337 | Apache 2.0 | Hugging Face |
+| AIR-small-2 (Qwen3-0.6B + LoRA) | 0,6B | no disponible | 0.374 | no disponible | Hugging Face |
+| Qwen3-0.6B sin fine-tuning | 0,6B | no disponible | 0.318 | no disponible | Hugging Face |
+| Lead-3 (heurística) | 0 | – | 0.365 | – | – |
 
-Frente a su modelo base, AIR-small-1 esta especializado en resumen y pierde capacidades generales de instruccion fuera de ese dominio. Frente al baseline Lead-3, obtiene ROUGE inferiores pero genera resumenes abstractivos en lugar de extractivos. No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+La comparativa se limita a los métodos evaluados por el propio autor en la model card; no se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente con articulos de noticias; entradas muy cortas o de otro dominio pueden provocar invencion de texto o repeticion de frases.
-- Puede afirmar hechos que no aparecen en el articulo (alucinacion); la metrica ROUGE no detecta este fenomeno.
-- Solo funciona con el formato de chat de SmolLM2-Instruct (con su mensaje de sistema por defecto) y con la instruccion exacta de entrenamiento; otros formatos degradan la calidad.
-- Solo soporta ingles.
-- Los articulos se truncan a 512 tokens durante el entrenamiento, por lo que entradas mas largas pueden perder informacion relevante.
-- Rendimiento ROUGE por debajo del baseline extractivo Lead-3 en la evaluacion publicada.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias sobre la calidad en produccion.
-- Proyecto de estudiante con 68 descargas y 0 likes; no hay evidencia de validacion independiente ni mantenimiento a largo plazo.
-- No se documentan evaluaciones de sesgo; al derivar de SmolLM2, puede heredar sesgos de sus datos de entrenamiento.
+- Dominio restringido: solo se entrenó con artículos de noticias en inglés de dos medios (CNN y Daily Mail); fuera de ese dominio tiende a copiar frases y, con textos muy cortos, a inventar contenido y entrar en bucles.
+- Riesgo de alucinación: ROUGE mide solapamiento, no veracidad, por lo que no detecta hechos inventados; el autor desaconseja usos donde un dato erróneo cause daño sin revisión humana.
+- Longitud de entrada: los artículos se truncaron a 512 tokens durante el entrenamiento y el rendimiento cae claramente en artículos largos (ROUGE-L de 0.378 a 0.300 entre menos de 400 y más de 800 palabras).
+- Fluidez: el 17% de los resúmenes contienen una frase repetida, frente al 3% de AIR-small-2.
+- Estilo CNN: es el método más débil en artículos con dateline "(CNN)" (ROUGE-L 0.231), aunque el subgrupo es pequeño (84 artículos).
+- Idioma: solo inglés; no se documenta soporte de otros idiomas.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo base y los datos de entrenamiento (CNN/DailyMail) deben verificarse por separado para usos comerciales.
+- Estado del modelo: proyecto estudiantil con 0 likes y 305 descargas; los resultados de benchmarks están declarados por el autor y no verificados (verified: false).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wissehva/AIR-small-1
-- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
-- Dataset de entrenamiento: https://huggingface.co/datasets/abisee/cnn_dailymail
+- Modelo comparativo AIR-small-2: https://huggingface.co/wissehva/AIR-small-2
+- Modelo base SmolLM2-135M-Instruct: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
+- Dataset CNN/DailyMail 3.0.0: https://huggingface.co/datasets/abisee/cnn_dailymail
+- Framework de model cards de Google: https://modelcards.withgoogle.com/about
+- Requisitos de model cards del programa BoKSA: https://boksa.hbo-ict-hva.nl/profiles/ai-engineer/design-and-realise/model-cards/#model-cards

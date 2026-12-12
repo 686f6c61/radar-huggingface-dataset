@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "captaink7/adaption_india_smb_review_analysis",
+  "slug": "captaink7-adaption_india_smb_review_analysis",
+  "author": "captaink7",
+  "url": "https://huggingface.co/captaink7/adaption_india_smb_review_analysis",
+  "created_at": "2026-12-12T13:26:36.000Z",
+  "updated_at": "2026-12-12T13:26:58.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "gemma3_text",
+    "lora",
+    "adapter",
+    "adaption",
+    "autoscientist",
+    "en",
+    "base_model:google/gemma-3-4b-pt",
+    "base_model:adapter:google/gemma-3-4b-pt",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 271976452,
+  "storage_human": "272 MB",
+  "context_length": null,
+  "base_model": "google/gemma-3-4b-pt",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

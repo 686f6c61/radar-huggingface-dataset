@@ -1,91 +1,85 @@
 # sankysys/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-GGUF-Ollama
 
 ## Resumen
+Este repositorio es un reempaquetado en un unico archivo GGUF del modelo Qwen4-35B-A3B, en su cuantizacion GSQ-RCO IQ3_XXS, pensado para poder cargarse directamente en Ollama. El autor, sankysys, no recuantiza nada: toma la publicacion original de ISTA-DASLab (dividida en dos shards: pesos y tabla de embeddings n-gram) y fusiona ambos en un solo fichero, eliminando las claves de metadatos `split.*`, ya que Ollama no puede cargar GGUF partidos. El modelo base es Qwen/Qwen4-35B-A3B, una arquitectura MoE de Qwen con licencia Apache-2.0.
 
-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-GGUF-Ollama es un reempaquetado en un unico fichero GGUF de la cuantizacion IQ3_XXS del modelo Qwen4-35B-A3B, realizada originalmente por ISTA-DASLab con la tecnica GSQ-RCO. El modelo base Qwen4-35B-A3B es un transformer de tipo mezcla de expertos (MoE) desarrollado por Alibaba Qwen, con 56.376.690.560 parametros totales segun los pesos en safetensors del modelo original. El autor de este repositorio, sankysys, no ha recuantizado nada: se limita a fusionar los dos shards del release original (pesos y tabla de embeddings n-gram) en un solo fichero que Ollama puede cargar.
+La relevancia practica es doble. Por un lado, acerca un modelo MoE de gran tamano (56.376.690.560 parametros totales segun safetensors) a equipos de consumo: el autor reporta inferencia al 100 % en GPU con 14,4 GB de VRAM a 8k de contexto y 20,9 GB a 256k en una RTX 2080 Ti de 22 GB, gracias a que la tabla n-gram no se descarga en la GPU. Por otro, mantiene el soporte de etiquetas think y tool calling mediante el renderer y parser nativos `qwen4` incorporados en Ollama 0.40.21 o superior.
 
-La relevancia de este artefacto es practica: el release original de ISTA-DASLab esta partido en dos ficheros GGUF (los pesos y una tabla de embeddings n-gram en Q8_0 que llama.cpp carga como shard 2), y Ollama no admite GGUF divididos. Este repositorio resuelve esa incompatibilidad manteniendo los tensores byte a byte y eliminando unicamente las claves de metadatos `split.*`. El resultado es un fichero de 37,3 GB ejecutable directamente con `ollama run`.
-
-La ficha describe tanto el modelo base como este empaquetado concreto, e incluye las mediciones de rendimiento publicadas por el autor en una RTX 2080 Ti de 22 GB, que muestran que la tabla n-gram no se descarga a la GPU y por tanto el consumo de VRAM es muy inferior al tamano del fichero.
+El repositorio tiene 4766 descargas y un tamano de 37,3 GB. No incluye resultados de benchmarks propios: el autor remite a la model card de ISTA-DASLab para las cifras de calidad.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), modelo base Qwen4-35B-A3B |
-| Parametros totales | 56.376.690.560 |
-| Parametros activos | no disponible (el nombre A3B sugiere ~3B activos, sin confirmacion en la informacion) |
-| Longitud de contexto | hasta 262.144 tokens (configuracion `num_ctx 262144` documentada por el autor) |
-| Tipos de cuantizacion | IQ3_XXS (GSQ-RCO) para pesos; Q8_0 para la tabla n-gram (`per_layer_token_embd.weight`) |
+| Arquitectura | MoE (mezcla de expertos), segun tags del repositorio; detalles de capas no disponibles |
+| Parametros totales | 56.376.690.560 (dato de safetensors del modelo base) |
+| Parametros activos | no disponible (la nomenclatura A3B del nombre sugiere ~3B activos, sin confirmacion en la informacion proporcionada) |
+| Longitud de contexto | hasta 262.144 tokens segun el ejemplo de `num_ctx` del autor; valor maximo nativo no disponible |
+| Tipos de cuantizacion | IQ3_XXS para los pesos (GSQ-RCO) y Q8_0 para la tabla n-gram (`per_layer_token_embd.weight`) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (fichero unico, 37,3 GB) |
+| Formato de pesos | GGUF en un unico archivo (37,3 GB), compatible con Ollama |
 
 ## Arquitectura y entrenamiento
+El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE), segun la etiqueta `moe` del repositorio y la convencion de nombres de Qwen. La informacion disponible no detalla el numero de capas, el numero de expertos, la dimension oculta ni la composicion del dataset de entrenamiento, ni si hubo fases de RLHF o DPO. Tampoco se especifica el numero de tokens de entrenamiento.
 
-El modelo base es un transformer con arquitectura de mezcla de expertos (MoE) de Qwen, con 56.376.690.560 parametros totales. La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO; estos datos corresponden a la model card del modelo base Qwen/Qwen4-35B-A3B, que no se ha incluido en la informacion proporcionada.
-
-La innovacion tecnica destacable de este artefacto no esta en el entrenamiento sino en la cuantizacion y el empaquetado. La cuantizacion IQ3_XXS con GSQ-RCO la produce ISTA-DASLab e incluye una tabla de embeddings n-gram en Q8_0 que actua como shard 2 en llama.cpp. El reempaquetado de sankysys fusiona ambos shards en un unico GGUF conservando los tensores sin modificar y descartando solo los metadatos de division, mediante un script basado en gguf-py de llama.cpp (`merge_gguf.py`). El repositorio incluye un fichero `params` con los ajustes de muestreo recomendados en modo no-thinking (temperature 0.7, top_p 0.8, top_k 20) y la plantilla de chat se toma del propio GGUF.
+La innovacion tecnica documentada en este repositorio no esta en el entrenamiento, sino en la cuantizacion y el empaquetado. ISTA-DASLab aplica una cuantizacion GSQ-RCO a IQ3_XXS, con una tabla de embeddings n-gram separada en Q8_0 que llama.cpp carga como segundo shard. Sankysys fusiona ambos ficheros byte a byte con el paquete `gguf` de llama.cpp (script `merge_gguf.py`), conservando los tensores intactos y descartando unicamente las claves `split.*`. El resultado es un GGUF monolito que Ollama puede cargar, con el SHA256 `58fbfc53de4fa6ac56664a47d534becf6f16a4db1045199f62d6372f8bf410e9`.
 
 ## Capacidades
-
-- Generacion de texto conversacional (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y modo no-thinking: el autor documenta parametros de muestreo especificos para el modo no-thinking, lo que implica soporte de modos de razonamiento con etiquetas think.
-- Capacidades multilingues: no disponibles en la informacion.
-- Tool calling y function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Capacidades de vision o audio: no disponibles en la informacion.
-- Contexto largo: soporta hasta 262.144 tokens mediante configuracion de Ollama.
+- Generacion de texto conversacional multi-turno, con pipeline `text-generation`.
+- Modo thinking con niveles de razonamiento (`think` levels) mediante el renderer y parser `qwen4` de Ollama 0.40.21 o superior.
+- Tool calling y function calling a traves del mismo renderer nativo; requiere crear un modelo local con el `Modelfile` del repositorio, ya que la plantilla de chat generada por Hugging Face para pulls `hf.co/...` es simplificada.
+- Contexto largo: el autor documenta funcionamiento a 256k tokens con `PARAMETER num_ctx 262144`.
+- Muestreo recomendado por Qwen: en modo thinking, temperature 1.0, top_p 0.95 y top_k 20; en modo no thinking, temperature 0.7, top_p 0.8 y presence_penalty 1.5.
+- Capacidades multilingues, de codigo o de vision: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
-
-- Despliegue local en estaciones de trabajo con GPU de consumo: gracias al bajo consumo de VRAM medido (14,4 GB a 8k de contexto y 20,9 GB a 256k, porque la tabla n-gram no se descarga a la GPU), el modelo cabe en tarjetas como la RTX 2080 Ti de 22 GB y permite ejecutar un MoE de 56B parametros totales en hardware de gama alta de consumo.
-- Asistentes conversacionales de contexto largo: con 262.144 tokens de ventana se pueden procesar documentos extensos, historiales de conversacion prolongados o bases de codigo completas en una sola pasada, util para analisis de repositorios o resumen de documentacion tecnica.
-- Procesamiento por lotes de prompts largos: el autor mide unos 1490 tok/s de procesamiento de prompt y 58-69 tok/s de generacion con un prompt de 49k tokens, cifras adecuadas para tareas de extraccion o clasificacion sobre documentos largos en local.
-- Prototipado e investigacion sin dependencia de la nube: al ser un GGUF unico ejecutable con `ollama run`, sirve para experimentar con un modelo MoE grande en entornos aislados o con requisitos de privacidad, sin infraestructura de servidores.
-- Evaluacion de cuantizaciones de baja precision: util para estudiar el impacto de IQ3_XXS con GSQ-RCO en la calidad frente al modelo original, ya que el autor remite a la model card de ISTA-DASLab para los numeros de calidad.
-- Integracion en pipelines de Ollama: la compatibilidad con endpoints y el formato de fichero unico facilitan su uso en flujos automatizados basados en la API de Ollama para generacion de texto y tareas conversacionales.
+- Asistente conversacional local con contexto largo: con 256k tokens de ventana y 20,9 GB de VRAM en una GPU de 22 GB, permite mantener historiales extensos o documentos completos en memoria sin recurrir a la nube.
+- Agentes con tool calling en estaciones de trabajo: el renderer `qwen4` de Ollama habilita function calling, lo que permite conectar el modelo a APIs internas, bases de datos o sistemas de ficheros en flujos multi-paso.
+- Razonamiento asistido con modo thinking: util para tareas de analisis, planificacion o depuracion donde conviene exponer la cadena de razonamiento con niveles de esfuerzo configurables.
+- Procesamiento de documentos largos en local: resumen, extraccion y preguntas sobre contratos, informes o codigo fuente que superan la ventana de modelos densos pequenos.
+- Prototipado y evaluacion de modelos MoE sin infraestructura de datacenter: al caber en una RTX 2080 Ti de 22 GB, sirve para validar comportamiento antes de desplegar la version completa.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse con Ollama en hardware propio y licencia Apache-2.0, encaja en escenarios donde los datos no pueden salir de la organizacion.
+- Generacion de codigo y chat tecnico interactivo: con ~71 tok/s en contexto corto y ~1490 tok/s de procesamiento de prompt, la latencia es aceptable para autocompletado y revision en editor.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor remite a la model card de ISTA-DASLab para los numeros de calidad de la cuantizacion.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor remite a la model card de ISTA-DASLab para las cifras de calidad de la cuantizacion.
 
 Rendimiento medido por el autor en una RTX 2080 Ti de 22 GB con Ollama 0.40.21:
 
 | Metrica | Valor |
 |---|---|
-| VRAM a 8k de contexto | 14,4 GB (100% GPU) |
-| VRAM a 256k de contexto | 20,9 GB (100% GPU) |
-| Generacion (contexto corto) | ~71 tok/s |
-| Generacion (prompt de 49k tokens) | ~58-69 tok/s |
+| VRAM a 8k de contexto | 14,4 GB (100 % GPU) |
+| VRAM a 256k de contexto | 20,9 GB (100 % GPU) |
+| Generacion en contexto corto | ~71 tok/s |
+| Generacion con prompt de 49k tokens | ~58-69 tok/s |
 | Procesamiento de prompt | ~1490 tok/s |
 
 ## Requisitos de hardware
-
-- VRAM estimada: 14,4 GB a 8k de contexto y 20,9 GB a 256k de contexto, segun medicion del autor en RTX 2080 Ti 22 GB. La tabla n-gram no se descarga a la GPU, por lo que el consumo es muy inferior a los 37,3 GB del fichero.
-- GPU recomendadas: el autor valida RTX 2080 Ti de 22 GB. Por consumo de VRAM, deberian ser viables GPUs consumer con 24 GB (RTX 3090, RTX 4090) y GPUs profesionales como A100 o H100, aunque no hay mediciones publicadas para estas.
-- Cabe en GPU de consumo: si, al menos en RTX 2080 Ti 22 GB con colocacion 100% GPU a 8k y 256k de contexto.
-- Opciones de despliegue: Ollama (soporte directo mediante `ollama run hf.co/...`); llama.cpp como base del formato GGUF; vLLM y TGI no estan documentados para este artefacto en la informacion disponible.
-- Latencia y throughput: ~71 tok/s de generacion en contexto corto, ~58-69 tok/s con prompt de 49k tokens y ~1490 tok/s de procesamiento de prompt en RTX 2080 Ti.
+- VRAM estimada: 14,4 GB a 8k de contexto y 20,9 GB a 256k, segun medicion del autor; la tabla n-gram no se descarga en la GPU, por lo que el consumo es muy inferior a los 37,3 GB del fichero.
+- GPU recomendadas: el autor valida una RTX 2080 Ti de 22 GB; por capacidad de VRAM son adecuadas tambien RTX 3090, RTX 4090, A100 y H100, aunque no hay mediciones publicadas en la informacion disponible para estas.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 22 GB para contexto largo; con 8k de contexto bastan unos 15 GB.
+- Opciones de despliegue: Ollama 0.40.21 o superior es el destino documentado; al ser GGUF, llama.cpp es compatible de forma implicita. vLLM y TGI no estan documentados para este fichero.
+- Latencia y throughput: ~71 tok/s de generacion en contexto corto, ~58-69 tok/s con prompt de 49k y ~1490 tok/s de procesamiento de prompt en la RTX 2080 Ti citada.
 
 ## Comparativa con modelos similares
-
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos alternativos que permitan una comparacion rigurosa. Como referencia estructural, el modelo base Qwen/Qwen4-35B-A3B (Apache-2.0, 56.376.690.560 parametros totales) y el release original de cuantizacion ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF (misma cuantizacion IQ3_XXS en dos shards) son las unicas referencias directas, y este repositorio se diferencia de ellos unicamente por el empaquetado en un solo fichero.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| sankysys/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-GGUF-Ollama | 56,4B totales (MoE) | hasta 262k documentado | GGUF unico | Apache-2.0 | Repack para Ollama, sin benchmarks propios |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 56,4B totales (MoE) | no disponible | GGUF en dos shards | Apache-2.0 | Origen de la cuantizacion; no carga en Ollama |
+| Qwen/Qwen4-35B-A3B | 56,4B totales (MoE) | no disponible | safetensors | Apache-2.0 | Modelo base sin cuantizar; requiere mucho mas hardware |
 
 ## Limitaciones y advertencias
-
-- Este repositorio no es un modelo entrenado: es un reempaquetado de la cuantizacion de ISTA-DASLab. Cualquier limitacion de calidad de la cuantizacion IQ3_XXS debe consultarse en la model card original.
-- La cuantizacion IQ3_XXS es de baja precision (3 bits), lo que puede degradar el rendimiento frente al modelo en precision completa; no hay numeros de calidad publicados en la informacion disponible.
-- El numero de parametros activos no esta confirmado en la informacion; el nombre A3B sugiere unos 3B activos, pero no se ha verificado.
-- No hay informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni capacidades de tool calling del modelo base en la informacion proporcionada.
-- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen4-35B-A3B y del release de ISTA-DASLab.
-- El rendimiento medido corresponde a una unica GPU (RTX 2080 Ti 22 GB) y una version concreta de Ollama (0.40.21); en otro hardware o versiones los valores pueden diferir.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion de la comunidad sobre el empaquetado.
-- La tabla n-gram no se descarga a la GPU, lo que reduce la VRAM pero puede afectar al rendimiento en funcion del backend.
+- La cuantizacion IQ3_XXS es agresiva: puede degradar la calidad respecto al modelo base, especialmente en razonamiento y codigo; las cifras de calidad deben consultarse en la model card de ISTA-DASLab.
+- El repositorio no aporta evaluaciones propias ni datos de sesgo, alucinacion o rendimiento por idioma.
+- El soporte completo de thinking y tool calling exige Ollama 0.40.21 o superior y crear un modelo local con el `Modelfile`; un `ollama run` directo sobre `hf.co/...` pierde ambas funciones.
+- La tabla n-gram no se descarga en GPU; el rendimiento depende de la CPU y del ancho de banda de memoria en esa parte del calculo.
+- No hay informacion sobre idiomas soportados ni sobre calidad en castellano.
+- La licencia Apache-2.0 permite uso comercial, pero se heredan las condiciones del modelo base Qwen/Qwen4-35B-A3B y de la cuantizacion de ISTA-DASLab.
+- El contexto maximo nativo no esta confirmado; 262.144 tokens es el valor de ejemplo del autor, no una especificacion verificada del modelo base.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/sankysys/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-GGUF-Ollama
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizacion original: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Script de fusion: `merge_gguf.py` (incluido en el repositorio)
+- Cuantizacion original de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Script de fusion: https://huggingface.co/sankysys/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-GGUF-Ollama/blob/main/merge_gguf.py
+- Modelfile para Ollama: https://huggingface.co/sankysys/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-GGUF-Ollama/resolve/main/Modelfile

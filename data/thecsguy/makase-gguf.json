@@ -5,7 +5,7 @@
   "author": "thecsguy",
   "url": "https://huggingface.co/thecsguy/makase-GGUF",
   "created_at": "2026-12-09T22:36:33.000Z",
-  "updated_at": "2026-12-11T03:24:48.000Z",
+  "updated_at": "2026-12-11T20:52:32.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 904,
+  "downloads_30d": 1603,
   "trending_score": 0,
   "parameters": 530881344,
   "parameters_human": "530.9M",

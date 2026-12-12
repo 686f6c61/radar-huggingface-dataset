@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Useraaadsa/LiteOctopus",
+  "slug": "useraaadsa-liteoctopus",
+  "author": "Useraaadsa",
+  "url": "https://huggingface.co/Useraaadsa/LiteOctopus",
+  "created_at": "2026-12-12T20:26:37.000Z",
+  "updated_at": "2026-12-12T20:36:28.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "tiny-model",
+    "ultra-lightweight",
+    "experimental",
+    "legacy-hardware",
+    "2009-pc",
+    "educational",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 6414,
+  "parameters_human": "6414",
+  "storage_bytes": 630062,
+  "storage_human": "630062 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

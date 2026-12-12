@@ -2,98 +2,89 @@
 
 ## Resumen
 
-OmoAIShi es un adaptador de tipo LyCORIS (LoKr de matriz completa) para modelos de difusión texto-a-imagen, desarrollado por Mr Pops Alot. Forma parte de la serie AIDL (AI Diaper LyCORIS), cuyo objetivo es enseñar a modelos base conceptos relacionados con pañales y temática ABDL. El adaptador se entrena sobre varios modelos base de la familia Stable Diffusion XL y arquitecturas afines, e incorpora múltiples conceptos en un único fichero, algo que el autor justifica por el uso de LyCORIS frente al formato LoRA convencional.
+AIDL: OmoAIShi es un adaptador LyCORIS (en concreto, un LoKr de matriz completa según la model card, aunque en el texto de presentación se menciona LoCon) desarrollado por Mr Pops Alot para modelos de difusión texto-a-imagen. Su función es incorporar conceptos relacionados con pañales y temáticas ABDL (infantilismo y fetichismo de pañales) a modelos base de generación de imágenes, un conjunto de conceptos que, según el autor, los modelos base y otros LoRA no cubrían de forma satisfactoria.
 
-El repositorio tiene un tamaño de 6,3 GB y se distribuye bajo licencia Apache 2.0 (o la licencia del modelo base correspondiente). La model card lo etiqueta explícitamente como contenido NSFW, entrenado y probado únicamente sobre personajes dibujados, y lo marca como alpha pública cuyas generaciones no representan el modelo final. La versión documentada en la model card es la V18 ("Full-Ups Edition"), orientada al modelo base Anima.
+El adaptador se distribuye a través de Hugging Face con la librería diffusers y un tamaño de repositorio de 6,3 GB. Está entrenado para varios modelos base de la familia Stable Diffusion XL y arquitecturas afines, incluyendo OpenMOSS-Team/MOSS-Image-Base, ChenkinRF/ChenkinNoob-XL-v0.2-Rectified-Flow, Laxhar/noobai-XL-Vpred-1.0, OnomaAIResearch/Illustrious-XL-v2.0, neta-art/neta-lumina y CabalResearch/Mugen. La versión documentada en la model card (V18, "Full-Ups Edition") está orientada a Anima, con entrenamiento a 512 píxeles.
 
-Por su naturaleza, no es un modelo de lenguaje ni un sistema multimodal de propósito general: es un adaptador de estilización/concepto para pipelines de difusión. Su relevancia es acotada a un nicho muy específico y su evaluación debe hacerse en términos de fidelidad de concepto sobre los modelos base compatibles, no mediante benchmarks de razonamiento o código.
+Es relevante en su nicho por ser el primer elemento de la serie AIDL (AI Diaper LyCORIS) y por emplear un formato de adaptador pensado para albergar múltiples conceptos en un mismo fichero. Se trata de un modelo marcado explícitamente como NSFW (no apto para todo público), en estado de alfa pública, y entrenado y probado únicamente con personajes dibujados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LyCORIS LoKr (matriz completa) sobre modelos de difusión texto-a-imagen |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a difusión texto-a-imagen) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (los prompts dependen del modelo base) |
-| Licencia | Apache 2.0, o la licencia del modelo base correspondiente |
-| Formato de pesos | no disponible (repositorio de 6,3 GB, librería diffusers) |
+| Arquitectura | Adaptador LyCORIS (LoKr de matriz completa; el texto menciona también LoCon) sobre modelos de difusión texto-a-imagen |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (modelo de imagen; los prompts se describen en la model card en inglés) |
+| Licencia | Apache 2.0 (o la licencia del modelo base correspondiente) |
+| Formato de pesos | diffusers; el repositorio ocupa 6,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador emplea LyCORIS en variante LoKr de matriz completa (en versiones anteriores, LoCon). Según el autor, esta elección permite entrenar múltiples conceptos dentro de un mismo modelo, a diferencia del formato LoRA estándar. El adaptador se aplica sobre modelos de difusión texto-a-imagen de la familia SDXL y arquitecturas relacionadas.
+El modelo es un adaptador LyCORIS que se aplica sobre modelos de difusión latente de tipo Stable Diffusion XL y variantes (MOSS Image, Anima, NoobAI-XL, Illustrious-XL, Mugen, neta-lumina). La model card indica que se emplea LyCORIS LoKr de matriz completa (con referencias previas a LoCon) en lugar del formato LoRA convencional, con el objetivo de poder entrenar varios conceptos dentro de un mismo adaptador. Las versiones documentadas se entrenaron a 512 píxeles para MOSS Image y Anima, mientras que otras variantes comentadas en el código de la model card se entrenaron a 1024 píxeles.
 
-Los modelos base declarados en los metadatos incluyen OpenMOSS-Team/MOSS-Image-Base, ChenkinRF/ChenkinNoob-XL-v0.2-Rectified-Flow, Laxhar/noobai-XL-Vpred-1.0, OnomaAIResearch/Illustrious-XL-v2.0, neta-art/neta-lumina y CabalResearch/Mugen. La model card indica entrenamiento a 512 px para MOSS Image y Anima, y a 1024 px para varias de las variantes SDXL (Mugen, Chenkin RF, NoobAI RF, NoobAI VPred, Illustrious 2, Lumina Image 2), aunque buena parte de esas líneas aparecen comentadas en el documento. No se detallan el número de imágenes de entrenamiento, la composición del dataset ni si hubo etapas de refinamiento posteriores.
+No se proporcionan datos sobre el volumen del dataset de entrenamiento, la composición de las imágenes, el número de pasos ni si se aplicaron técnicas de refinamiento como RLHF o DPO (no aplicables de forma habitual en difusión, pero no confirmadas). Tampoco se detallan innovaciones técnicas adicionales más allá del uso de LyCORIS para albergar múltiples conceptos. El estado del proyecto es de alfa pública y el autor advierte que las generaciones no representan el modelo final.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen condicionada por prompt, aplicando el concepto aprendido sobre el modelo base compatible.
-- Incorporación de múltiples conceptos ABDL en un único adaptador, según declara el autor.
-- Compatibilidad con distintos modelos base SDXL y afines, con resoluciones de entrenamiento de 512 px o 1024 px según la variante.
-- Funciona como adaptador adicional: no genera imágenes por sí solo, requiere cargar el modelo base correspondiente.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni modo thinking.
-- No dispone de capacidades de visión, audio ni procesamiento de lenguaje natural.
-- Cobertura multilingüe no documentada; la calidad del prompt depende del codificador de texto del modelo base.
+- Generación de imágenes texto-a-imagen condicionada por el modelo base sobre el que se aplica el adaptador.
+- Incorporación de conceptos relacionados con pañales y temáticas ABDL que, según el autor, los modelos base no representan de forma fiable.
+- Soporte de múltiples conceptos dentro de un mismo adaptador gracias al formato LyCORIS empleado.
+- Compatibilidad con varios modelos base de la familia SDXL y afines (MOSS Image, Anima, NoobAI-XL, Illustrious-XL, Mugen, neta-lumina), según la variante.
+- Entrenado y probado exclusivamente con personajes dibujados (no fotorrealismo).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni procesamiento de audio o vídeo, por tratarse de un modelo de imagen.
 
 ## Casos de uso
 
-- Investigación sobre adaptadores LyCORIS: sirve como ejemplo práctico de LoKr de matriz completa aplicado a un modelo de difusión, útil para estudiar cómo se comporta este formato frente a LoRA convencional en la incorporación de conceptos.
-- Estudio de multi-concepto en un solo adaptador: permite analizar si un único fichero LyCORIS puede representar varios conceptos sin interferencias, tal como afirma el autor.
-- Pruebas de compatibilidad entre modelos base: al declarar soporte para MOSS Image, Anima, Mugen, Chenkin RF, NoobAI (RF y VPred), Illustrious 2 y Lumina Image 2, facilita experimentos de transferencia de adaptadores entre bases SDXL y afines.
-- Evaluación de fidelidad de concepto en nichos específicos: útil para medir la tasa de acierto del concepto objetivo frente a generaciones del modelo base sin adaptador.
-- Docencia sobre licencias y contenido sensible: el repositorio ejemplifica cómo se declaran etiquetas NSFW, restricciones de contenido y licencias heredadas en un adaptador.
-- Reproducción de pipelines diffusers: al publicarse en la librería diffusers, puede integrarse en scripts de generación por lotes para comparar resultados entre versiones del adaptador (V18 frente a anteriores).
+- Generación de ilustraciones de personajes con vestuario y accesorios específicos: el adaptador permite representar de forma consistente prendas y conceptos que el modelo base no genera de manera fiable, útil para ilustradores que trabajan con encargos de nicho.
+- Creación de arte conceptual para proyectos de ficción adulta: sirve para explorar variaciones de diseño de personajes dentro de un estilo dibujado, aplicando el adaptador sobre un modelo base SDXL.
+- Producción de contenido para comunidades especializadas: el adaptador está pensado para usuarios que ya trabajan con modelos base como Illustrious-XL o NoobAI-XL y necesitan un complemento temático concreto.
+- Experimentación con adaptadores LyCORIS multi-concepto: investigadores o desarrolladores interesados en cómo se comporta un LoKr de matriz completa frente a un LoRA convencional al albergar varios conceptos pueden usar este repositorio como caso de estudio.
+- Integración en flujos de trabajo con diffusers: al distribuirse en formato diffusers, puede cargarse mediante la librería de Hugging Face en pipelines de generación por lotes.
+- Pruebas comparativas entre modelos base: al existir variantes para MOSS Image, Anima, NoobAI-XL, Illustrious-XL y otros, permite evaluar cómo un mismo concepto se comporta en distintas arquitecturas base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma específica para el adaptador; depende del modelo base. Un modelo SDXL en precisión fp16 requiere del orden de 8-12 GB de VRAM para inferencia, y el adaptador añade una sobrecarga pequeña no cuantificada en la información disponible.
-- GPU recomendadas: no disponibles en la información proporcionada; por el tamaño del modelo base, cabría esperar GPUs con al menos 8-12 GB de VRAM, pero no se confirma.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
-- Opciones de despliegue: la librería declarada es diffusers; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a difusión texto-a-imagen en este contexto).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma específica; al ser un adaptador, los requisitos dependen del modelo base sobre el que se aplique (los modelos SDXL suelen requerir del orden de 8-12 GB de VRAM en fp16, aunque este dato no se confirma en la información proporcionada).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; depende del modelo base.
+- Opciones de despliegue: la librería indicada es diffusers; no se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI (no aplicables a modelos de difusión en la mayoría de los casos).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| OmoAIShi (este) | LyCORIS LoKr sobre SDXL y afines | no disponible | no aplica | Apache 2.0 / licencia del base | Hugging Face, GitLab, Booth |
-| LoRA convencional para SDXL | Adaptador LoRA | no disponible | no aplica | variable | Hugging Face, Civitai |
-| LyCORIS LoCon | Adaptador LyCORIS | no disponible | no aplica | variable | Hugging Face, Civitai |
-| Modelo base SDXL (p. ej. Illustrious-XL) | Difusión texto-a-imagen | no disponible | no aplica | variable según base | Hugging Face |
+| Modelo | Tipo | Modelo base | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| AIDL: OmoAIShi (este) | LyCORIS (LoKr/LoCon) | MOSS Image, Anima, NoobAI-XL, Illustrious-XL, Mugen, neta-lumina | Apache 2.0 o la del base | Hugging Face, GitLab, Booth |
+| AIDL: Mini | Adaptador de la misma serie (experimental) | no disponible | no disponible | Hugging Face |
+| Otros LoRA/LyCORIS temáticos de la comunidad | LoRA/LyCORIS | SDXL y variantes | variable | Hugging Face, Civitai |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Contenido NSFW explícito: el autor declara que el modelo está diseñado para fines NSFW y entrenado únicamente sobre personajes dibujados.
-- Estado alpha pública: las generaciones no representan el modelo final, según la propia model card.
-- Nicho muy restringido: los conceptos cubiertos son específicos y no extrapolables a usos generales de generación de imagen.
-- Dependencia del modelo base: la calidad y el comportamiento final dependen del modelo sobre el que se aplique; la compatibilidad declarada incluye varias bases distintas con resoluciones de entrenamiento diferentes (512 px y 1024 px).
-- Licencia heredada: aunque el adaptador se publica como Apache 2.0, la model card indica que se aplica la licencia del modelo base correspondiente, lo que puede imponer restricciones adicionales para uso comercial.
-- Sin datos de sesgo, alucinación ni evaluación cuantitativa: no se han publicado métricas de fidelidad, sesgo o robustez.
-- Idiomas no documentados: no se especifica cobertura multilingüe de los prompts.
-- Riesgo de reproducir sesgos del dataset de entrenamiento, no cuantificado en la información disponible.
-- El repositorio incluye múltiples enlaces a foros y plataformas de terceros; su contenido y políticas no están verificados en esta ficha.
+- Contenido NSFW: el modelo está diseñado explícitamente para fines no aptos para todo público y sus etiquetas incluyen conceptos sexuales y escatológicos; no debe desplegarse en entornos sin control de acceso.
+- Estado alfa pública: el autor advierte que las generaciones no representan el modelo final y pueden presentar inconsistencias.
+- Entrenado solo con personajes dibujados: no está pensado para fotorrealismo y su comportamiento con imágenes reales no está validado.
+- Sesgos conocidos: no se documentan sesgos específicos, pero al entrenarse sobre ilustraciones y un nicho concreto puede heredar los sesgos estilísticos y demográficos de los modelos base y del dataset.
+- Riesgo de alucinación visual: como todo modelo de difusión, puede generar anatomía incorrecta o detalles incoherentes, especialmente en conceptos poco representados.
+- Limitaciones de idioma: no se especifican idiomas soportados; los prompts de la model card están en inglés.
+- Restricciones de licencia: se declara Apache 2.0, pero se indica que prevalece la licencia del modelo base correspondiente, por lo que el uso comercial depende del modelo sobre el que se aplique el adaptador.
+- Dependencia del modelo base: el rendimiento y la calidad dependen en gran medida del modelo base elegido y de la variante del adaptador.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mrpopsalot/aidl-omoaishi
-- GitLab (gitgud.io): https://gitgud.io/mrpopsalot/aidl-omoaishi
-- Booth: https://mrpopsalot.booth.pm/items/7895981
-- AllTheFallen: https://allthefallen.moe/forum/index.php?resources/aidl-omoaishi.7465/
-- Roriwalrus: https://www.roriwalrus.com/index.php?threads/aidl-omoaishi-diaper-lora.2905/
-- Azkosel's Corner: https://azkoselscorner.com/index.php?threads/aidl-omoaishi-diaper-lora.2796/
+- Repositorio GitLab: https://gitgud.io/mrpopsalot/aidl-omoaishi
+- Página de Booth: https://mrpopsalot.booth.pm/items/7895981
+- Foro AllTheFallen: https://allthefallen.moe/forum/index.php?resources/aidl-omoaishi.7465/
+- Foro Roriwalrus: https://www.roriwalrus.com/index.php?threads/aidl-omoaishi-diaper-lora.2905/
+- Foro Azkosel's Corner: https://azkoselscorner.com/index.php?threads/aidl-omoaishi-diaper-lora.2796/
 - Guía para principiantes de SD: https://gitgud.io/pops-aidl/sd-beginners-guide
-- Adaptador relacionado (AIDL Mini): https://huggingface.co/mrpopsalot/aidl-mini
-- Modelo base MOSS Image: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
-- Modelo base ChenkinNoob-XL-v0.2-Rectified-Flow: https://huggingface.co/ChenkinRF/ChenkinNoob-XL-v0.2-Rectified-Flow
-- Modelo base NoobAI-XL-Vpred-1.0: https://huggingface.co/Laxhar/noobai-XL-Vpred-1.0
-- Modelo base Illustrious-XL-v2.0: https://huggingface.co/OnomaAIResearch/Illustrious-XL-v2.0
-- Modelo base neta-lumina: https://huggingface.co/neta-art/neta-lumina
-- Modelo base Mugen: https://huggingface.co/CabalResearch/Mugen
+- AIDL: Mini (adaptador relacionado): https://huggingface.co/mrpopsalot/aidl-mini

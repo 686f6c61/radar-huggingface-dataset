@@ -2,101 +2,93 @@
 
 ## Resumen
 
-Bm-bohrium-24B-UltraChat-QLoRA es un adaptador QLoRA experimental de tipo vision-language publicado por el usuario minhlol en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una extensión del checkpoint minhlol/Bm-bohrium-7B-continued-QLoRA hasta un backbone declarado de 24.001.085.184 parámetros, sobre el que se han añadido un encoder ViT, un proyector y adaptadores de lenguaje. El autor lo describe explícitamente como un prototipo y advierte de que no se ha realizado un preentrenamiento completo a escala de 24B.
+Bm-bohrium-24B-UltraChat-QLoRA es un adaptador PEFT (QLoRA) publicado por el usuario minhlol sobre su propio checkpoint minhlol/Bm-bohrium-7B-continued-QLoRA. Segun la model card, el autor ha extendido un backbone de aproximadamente 24.001.085.184 parametros (495 capas de lenguaje mas un ViT y un projector) y ha entrenado un adaptador para tareas de vision-lenguaje. El modelo se declara explicitamente como experimental y como prototipo, sin pretraining completo a escala de 24B.
 
-El modelo combina un backbone de lenguaje cuantizado en NF4 y mantenido congelado con adaptadores PEFT entrenados, más un entrenamiento de la torre de visión (encoder ViT y proyector). La ventana de contexto no está documentada y los idiomas declarados son inglés y vietnamita. Su relevancia es limitada: se trata de un experimento de bajo coste computacional (175 pasos de actualización, 64.220 tokens de respuesta) que ilustra el flujo QLoRA aplicado a visión, no de una alternativa lista para producción.
+El problema que aborda es la experimentacion de bajo coste con adaptacion multimodal sobre un backbone congelado en NF4. El entrenamiento de vision cubre 623 actualizaciones y 226.776 tokens de respuesta, con una mezcla de datos del 20% imagenes en vietnamita, 20% imagenes en ingles, 30% UltraChat y 30% vi-alpaca. Se entrenaron el encoder ViT, el projector y el adaptador de lenguaje, manteniendo el backbone cuantizado fijo.
 
-El repositorio ocupa 23,5 GB e incluye el backbone en NF4, los adaptadores, los pesos de visión y proyector, y el estado necesario para reanudar el entrenamiento. No hay pesos en GGUF ni integración con Ollama, y no se han publicado resultados de benchmarks.
+Su relevancia actual es limitada y de caracter exploratorio: cero descargas, dos likes, licencia no declarada y ausencia de benchmarks publicos. Resulta util como referencia tecnica para quien quiera reproducir un pipeline QLoRA multimodal con backbone NF4, pero no como modelo listo para produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con adaptador de visión (ViT + proyector) sobre backbone cuantizado NF4; adaptadores QLoRA (PEFT) |
-| Parámetros totales | 24.001.085.184 declarados por el autor (495 capas de lenguaje más ViT/proyector) |
-| Parámetros activos | No aplica (no es un modelo MoE); el backbone NF4 permanece congelado y solo se entrenan adaptadores, ViT y proyector |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | Backbone en NF4 (QLoRA, vía bitsandbytes); adaptadores, vision.safetensors y projector.safetensors en safetensors sin cuantizar; sin GGUF |
-| Idiomas soportados | Inglés (en) y vietnamita (vi) |
-| Licencia | No disponible (el autor remite al archivo LICENSE del repo y a las condiciones de cada fuente de datos) |
-| Formato de pesos | safetensors: backbone NF4 en `language/`, adaptadores PEFT en `adapter/`, `vision.safetensors`, `projector.safetensors` y estado de entrenamiento |
-| Librería | peft (con transformers y bitsandbytes para la carga) |
-| Tamaño del repositorio | 23,5 GB |
-| Pipeline declarado | No disponible |
-| Modelo base | minhlol/Bm-bohrium-7B-continued-QLoRA |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | Transformer de lenguaje con encoder ViT y projector (vision-lenguaje), adaptador QLoRA sobre backbone NF4 |
+| Parametros totales | 24.001.085.184 (backbone de 495 capas de lenguaje mas ViT/projector) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Backbone en NF4; adaptador y vision en safetensors; no hay GGUF |
+| Idiomas soportados | en, vi |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (adapter/, vision.safetensors, projector.safetensors, backbone NF4 en language/) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer de lenguaje decoder-only con un backbone declarado de 24B parámetros que, según la model card, se obtiene extendiendo un checkpoint previo de 7B. El autor indica que este backbone de 24B no ha sido preentrenado de forma completa a esa escala, lo que implica que parte de los pesos no han recibido el cómputo de entrenamiento habitual para ese tamaño. Sobre ese backbone cuantizado en NF4 y congelado se montan tres elementos entrenables: el encoder ViT de visión, el proyector que alinea los embeddings visuales con el espacio del lenguaje y adaptadores LoRA en las capas de lenguaje.
+La arquitectura combina un backbone de lenguaje de 24B congelado en cuantizacion NF4, un encoder ViT, un projector y un adaptador de lenguaje entrenable. El autor indica que el modelo deriva de un checkpoint de 7B expandido, y advierte que no ha recibido pretraining completo a la escala de 24B, por lo que la calidad del backbone a ese tamano no esta garantizada. El repo ocupa 42,2 GB e incluye el backbone NF4, el adaptador, los pesos de vision y el estado necesario para continuar el entrenamiento.
 
-El entrenamiento de visión documentado comprende 175 pasos de actualización y 64.220 tokens de respuesta. La composición del batch mezcla un 20% de pares imagen-texto en vietnamita, un 20% en inglés, un 30% de UltraChat y un 30% de vi-alpaca. Las fuentes citadas son ai-enthusiasm-community/UIT-ViIC y HuggingFaceM4/the_cauldron (subconjunto textcaps) para visión, y branles14/ultrachat-uncensored_full y bkai-foundation-models/vi-alpaca para texto; las revisiones de los datasets están fijadas en `vision_data_revisions.json`. El autor afirma haber verificado cambios efectivos de pesos y gradientes en encoder y proyector, y publica `vision_validation.json` con una evaluación held-out reducida, que no constituye un benchmark amplio.
+El entrenamiento de vision consistio en 623 actualizaciones y 226.776 tokens de respuesta. Se entrenaron el encoder ViT, el projector y el adaptador de lenguaje, mientras el backbone NF4 permanecio fijo. La mezcla de datos fue 20% imagenes en vietnamita, 20% imagenes en ingles, 30% UltraChat y 30% vi-alpaca. El autor afirma haber verificado gradientes y cambios reales de pesos en encoder y projector, y remite a vision_validation.json para una evaluacion held-out pequena antes y despues del entrenamiento, sin que constituya un benchmark amplio. No se documentan tecnicas como RLHF, DPO, decodificacion especulativa ni atencion lineal.
 
 ## Capacidades
 
-- Descripción de imágenes y respuesta a preguntas sobre imágenes en vietnamita e inglés, mediante el par ViT + proyector entrenado.
-- Conversación multi-turno de texto heredada de los adaptadores afinados sobre UltraChat y vi-alpaca.
-- Generación de texto en inglés y vietnamita, los dos idiomas declarados en los tags del repositorio.
-- Continuación del entrenamiento: el repositorio incluye el estado necesario para reanudar el ajuste de visión.
-- Soporte de tool calling / function calling: no documentado.
-- Capacidades de agente y razonamiento multi-paso: no documentadas.
-- Modo thinking, audio u otras modalidades: no disponibles.
-- Razonamiento matemático o generación de código especializada: no documentados ni evaluados.
+- Generacion de texto conversacional en ingles y vietnamita, heredada del backbone y del adaptador.
+- Descripcion y respuesta a preguntas sobre imagenes, mediante el encoder ViT y el projector entrenados.
+- Instrucciones multimodales basicas: el ejemplo de la model card pide describir una imagen en vietnamita.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues limitadas a en y vi; no se declara castellano.
+- Modo de razonamiento explicito (thinking mode): no disponible.
+- Vision: si, como prototipo experimental sin garantias de precision.
 
 ## Casos de uso
 
-- Prototipado de descriptores de imagen en vietnamita: el modelo puede recibir una imagen y devolver una descripción textual en vietnamita usando la API `model.answer(...)` del script `load_bm24_vision.py`, útil para validar pipelines de captioning antes de invertir en un modelo mayor.
-- Investigación sobre QLoRA multimodal: sirve como caso de estudio reproducible de ajuste de ViT y proyector con backbone NF4 congelado, dado que el repo conserva el estado de entrenamiento y las revisiones de datasets fijadas.
-- Experimentos de alineación imagen-texto bilingüe inglés-vietnamita: la mezcla 20/20 de datos visuales en ambos idiomas permite estudiar transferencia cruzada en un entorno controlado y de bajo coste.
-- Docencia y formación técnica: el repositorio y el script de carga permiten mostrar de forma práctica las limitaciones de extender un checkpoint pequeño a un backbone grande sin preentrenamiento completo.
-- Evaluación comparativa de robustez: útil para medir cuánto rinde un ajuste de solo 175 pasos frente a modelos vision-language con entrenamiento a gran escala, siempre con expectativas de calidad bajas.
-- Base para experimentos de continuación de entrenamiento: al incluir optimizer state y backbone NF4, se puede reanudar el ajuste con más datos o más pasos para investigar curvas de aprendizaje.
+- Investigacion de pipelines QLoRA multimodales: el repo incluye el estado de entrenamiento y los pesos de vision, lo que permite reanudar el ajuste y estudiar el efecto de entrenar ViT y projector sobre un backbone NF4 congelado.
+- Prototipado de descripcion de imagenes en vietnamita: el modelo puede recibir una imagen y una instruccion de texto y devolver una descripcion, util para validar el flujo de carga con load_bm24_vision.py antes de invertir en un modelo mayor.
+- Evaluacion de tecnicas de cuantizacion: al mantener el backbone en NF4 y entrenar solo adaptadores, sirve para medir la degradacion de calidad frente a un ajuste completo en tareas de vision-lenguaje.
+- Generacion de respuestas conversacionales bilingues en entornos de prueba: con la mezcla UltraChat y vi-alpaca, puede emplearse para comparar respuestas en ingles y vietnamita en un entorno controlado.
+- Docencia y experimentacion academica: su tamano de repo (42,2 GB) y su naturaleza experimental lo hacen adecuado para practicas de carga de adaptadores PEFT y pesos de vision en laboratorio.
+- Base para futuros ajustes: al incluir el estado para continuar el entrenamiento, puede servir como punto de partida para quien quiera anadir datos propios de vision en vietnamita o ingles.
+- No se recomienda su uso en atencion al cliente, generacion de codigo en produccion ni pipelines de CI/CD, dado que no hay benchmarks ni garantias de calidad declaradas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor menciona un archivo `vision_validation.json` con una evaluación held-out pequeña antes/después del entrenamiento, pero no se proporcionan cifras en la información disponible, y el propio autor indica que no se trata de un benchmark amplio.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo menciona vision_validation.json, una evaluacion held-out pequena antes y despues del entrenamiento, que el propio autor califica como no equivalente a un benchmark amplio.
 
 ## Requisitos de hardware
 
-- VRAM estimada en inferencia: el backbone de 24B en NF4 ocupa aproximadamente 13-14 GB de pesos; sumando adaptadores, ViT, proyector y caché KV, el consumo realista se sitúa en el entorno de 16-20 GB para contextos cortos.
-- GPU recomendadas: A100 40 GB o H100 para trabajar con margen y contextos largos; A6000 de 48 GB como alternativa de una sola tarjeta.
-- GPU de consumo: cabe en RTX 3090, RTX 4090 o RTX 5090 con 24 GB, ajustado y con contexto reducido; por debajo de 24 GB no es viable con esta configuración.
-- Despliegue en FP16/BF16 sin cuantizar: requiere del orden de 48 GB solo para los pesos, lo que implica A100 80 GB o varias GPU.
-- Opciones de despliegue: transformers + peft + bitsandbytes siguiendo `load_bm24_vision.py` y `requirements_vision.txt`. No hay GGUF, por lo que llama.cpp y Ollama no son opciones directas; vLLM o TGI requerirían fusionar adaptadores y convertir el backbone a un formato compatible, algo no documentado.
-- Almacenamiento: 23,5 GB de repositorio, más espacio adicional si se fusionan pesos.
+- VRAM estimada para inferencia: el repo ocupa 42,2 GB; con backbone en NF4 se requiere al menos una GPU con 48 GB para cargar backbone, adaptador, ViT y projector con margen, aunque la cifra exacta no esta documentada.
+- GPU recomendadas: A100 80 GB o H100 para carga holgada; A100 40 GB o L40S 48 GB como minimo practico.
+- Cabe en GPU de consumo: no de forma completa; una RTX 4090 de 24 GB no permite cargar el conjunto tal como se distribuye.
+- Opciones de despliegue: carga mediante la libreria peft y el script load_bm24_vision.py incluido en el repo, con las versiones fijadas en requirements_vision.txt. No hay soporte GGUF, Ollama, vLLM ni TGI documentado.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Modalidad | Formato de distribución |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Bm-bohrium-24B-UltraChat-QLoRA | 24,0 B declarados | No disponible | No disponible | Imagen + texto (ViT + proyector) | Adaptador PEFT + backbone NF4 |
-| Qwen2-VL-7B-Instruct | ~8,3 B | No verificado en esta ficha | Apache 2.0 | Imagen + texto | Safetensors completos, amplio ecosistema |
-| Pixtral-12B | ~12,4 B | No verificado en esta ficha | Apache 2.0 | Imagen + texto | Safetensors completos |
-| Llama-3.2-11B-Vision-Instruct | ~11 B | No verificado en esta ficha | Licencia comunitaria Llama 3.2 | Imagen + texto | Safetensors completos |
+| Bm-bohrium-24B-UltraChat-QLoRA | 24,0B (backbone NF4 + adaptador) | no disponible | no disponible | Hugging Face, 0 descargas | Experimental, sin benchmarks |
+| minhlol/Bm-bohrium-7B-continued-QLoRA | 7B (aproximado) | no disponible | no disponible | Hugging Face | Modelo base declarado del adaptador |
+| Alternativas multimodales de 7B-24B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
 
-Los datos de los modelos alternativos provienen de sus fichas públicas y no se han verificado en esta ficha; se incluyen solo como referencia de categoría. La diferencia principal es que las alternativas son modelos entrenados de extremo a extremo y publicados con pesos completos y herramientas de despliegue, mientras que este repositorio es un adaptador experimental con backbone cuantizado y sin benchmarks publicados.
+No se dispone de informacion suficiente para establecer una comparativa cuantitativa con modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Prototipo declarado por el autor: no garantiza reconocimiento correcto de imágenes ni respuestas fluidas.
-- Backbone extendido de 7B a 24B sin preentrenamiento completo a esa escala, lo que puede degradar la coherencia del texto frente a un modelo entrenado de forma nativa a ese tamaño.
-- Entrenamiento de visión muy corto (175 pasos, 64.220 tokens de respuesta), insuficiente para un ajuste robusto de la torre visual.
-- Ausencia total de benchmarks publicados; la única validación es un held-out pequeño no cuantificado en la información disponible.
-- Riesgo elevado de alucinación, especialmente en descripción de imágenes y en contenido factual.
-- Licencia no declarada, con fuentes de datos de condiciones heterogéneas: UltraChat se distribuye como CC-BY-NC-4.0, lo que puede arrastrar restricciones de uso no comercial. Es imprescindible revisar LICENSE y los términos de cada dataset antes de cualquier uso comercial.
-- El dataset de texto incluye la variante "uncensored" de UltraChat, sin que se documente un proceso de alineación o filtrado de seguridad posterior.
-- Cobertura lingüística limitada a inglés y vietnamita; sin soporte documentado de castellano.
-- Contexto máximo no documentado, lo que impide planificar cargas con ventanas largas.
-- Solo disponible como adaptador PEFT con backbone NF4: no hay GGUF, Ollama ni artefactos listos para vLLM o TGI.
-- Sesgos: no documentados por el autor; cabría esperar los heredados de UIT-ViIC, the_cauldron, UltraChat y vi-alpaca, pero no hay análisis disponible.
+- Modelo declarado explicitamente como prototipo experimental; el autor no garantiza reconocimiento de imagenes preciso ni respuestas fluidas.
+- El backbone de 24B procede de la expansion de un checkpoint de 7B y no ha recibido pretraining completo a esa escala, lo que puede degradar la coherencia del lenguaje.
+- Entrenamiento de vision muy corto: 623 actualizaciones y 226.776 tokens de respuesta, insuficientes para un ajuste robusto.
+- Ausencia total de benchmarks publicos; la unica validacion es un held-out pequeno recogido en vision_validation.json.
+- Licencia no declarada, lo que impide determinar si el uso comercial esta permitido; debe consultarse al autor antes de cualquier despliegue.
+- Idiomas limitados a ingles y vietnamita; no hay soporte declarado de castellano.
+- Longitud de contexto no documentada, lo que impide planificar conversaciones de contexto largo.
+- Riesgo de alucinacion elevado por el escaso entrenamiento y la falta de evaluacion; no apto para produccion sin validacion adicional.
+- Sin soporte GGUF, Ollama, vLLM ni TGI; el despliegue requiere el script y las dependencias exactas del repo.
+- Solo dos likes y cero descargas: no existe validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/minhlol/Bm-bohrium-24B-UltraChat-QLoRA
-- Modelo base: https://huggingface.co/minhlol/Bm-bohrium-7B-continued-QLoRA
-- Dataset de visión vietnamita UIT-ViIC: https://huggingface.co/datasets/ai-enthusiasm-community/UIT-ViIC
-- Dataset multimodal The Cauldron: https://huggingface.co/datasets/HuggingFaceM4/the_cauldron
-- Dataset de texto UltraChat (variante uncensored): https://huggingface.co/datasets/branles14/ultrachat-uncensored_full
-- Dataset de instrucciones en vietnamita vi-alpaca: https://huggingface.co/datasets/bkai-foundation-models/vi-alpaca
-- La búsqueda web realizada no devolvió resultados relevantes sobre este modelo (los resultados obtenidos trataban sobre viajes a Florencia y no guardan relación). No se han encontrado papers, blogs, repositorios ni demos adicionales.
+- Modelo en Hugging Face: https://huggingface.co/minhlol/Bm-bohrium-24B-UltraChat-QLoRA
+- Modelo base declarado: https://huggingface.co/minhlol/Bm-bohrium-7B-continued-QLoRA
+- Repositorio de PEFT: https://github.com/huggingface/peft
+- Paper de QLoRA: https://arxiv.org/abs/2305.14314
+- Documentacion de bitsandbytes (cuantizacion NF4): https://github.com/bitsandbytes-foundation/bitsandbytes
+- Paper de UltraChat: https://arxiv.org/abs/2305.14233
+- Dataset vi-alpaca: no disponible

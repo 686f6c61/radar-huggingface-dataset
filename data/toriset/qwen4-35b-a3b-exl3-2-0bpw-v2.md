@@ -2,130 +2,132 @@
 
 ## Resumen
 
-Esta ficha describe una cuantizacion EXL3 de 2.0 bits por peso (bpw) del modelo Qwen4-35B-A3B, publicada por el usuario toriset bajo el identificador `toriset/Qwen4-35B-A3B-EXL3-2.0bpw-v2`. No se trata de un modelo entrenado desde cero, sino de una version comprimida del modelo base multimodal `Qwen/Qwen4-35B-A3B` (arquitectura MoE con capacidades de imagen y texto), empaquetada en formato ExLlamaV3 para su uso con la libreria exllamav3. El objetivo declarado es que el modelo quepa comodamente en GPUs de 16 GB manteniendo una fidelidad respecto a BF16 superior a la de otras cuantizaciones de tamano similar.
+Qwen4-35B-A3B-EXL3-2.0bpw-v2 es una cuantizacion de 2.0 bits por peso (bpw) del modelo Qwen/Qwen4-35B-A3B, realizada por el usuario toriset mediante la libreria ExLlamaV3 (formato EXL3). El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con capacidades multimodales (pipeline image-text-to-text), desarrollado por Alibaba Qwen. Esta version cuantizada reduce el peso de los pesos de texto a 11,57 GB, lo que permite ejecutar el modelo en GPUs de 16 GB de VRAM con una cache K/V de 4 bits y 64k de contexto.
 
-La version v2 corrige debilidades de la v1, en particular en aritmetica (la coincidencia exacta en modo teacher-forced sube del 48,8% al 73,6%, frente al 79,1% de BF16) y en la divergencia KL respecto a BF16 (0,0948 frente a 0,1118), ademas de reducir un 25% los tokens consumidos por tarea resuelta. El autor presenta mediciones comparativas detalladas frente a otras cuantizaciones de la misma clase (~12 GB), lo que la convierte en una referencia util para quien quiera desplegar el modelo base en hardware de consumo.
+La relevancia de esta ficha radica en que se trata de una cuantizacion agresiva (2.0 bpw) que, segun la model card del autor, logra la menor divergencia KL frente al modelo BF16 de entre todas las cuantizaciones de ~12 GB probadas (0,0948 frente a 0,1118 de la v1), con una precision aritmetica teacher-forced del 73,6% (frente al 79,1% del BF16) y un margen de confianza a nivel de BF16 (+0,04 nats). Es, por tanto, una opcion orientada a maximizar la fidelidad al modelo original dentro de un presupuesto de VRAM muy ajustado.
 
-Es relevante ahora porque demuestra que las cuantizaciones de muy baja precision (2 bpw) en formato EXL3 pueden acercarse al comportamiento de BF16 en tareas de codigo, matematicas y sesiones largas de hasta 64k tokens, algo historicamente problematico en este rango de compresion.
+El repositorio incluye ademas una tabla n-gram de 10,56 GB mapeada en memoria, lo que eleva la descarga total a 22,69 GB. La licencia es Apache 2.0, lo que facilita su uso comercial. No se dispone de informacion sobre los idiomas soportados en los metadatos del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (qwen4_moe), multimodal imagen-texto |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), multimodal (image-text-to-text) |
 | Parametros totales | 6.056.425.088 (segun safetensors del repo cuantizado); el modelo base se denomina 35B-A3B |
-| Parametros activos | no disponible (el nombre A3B sugiere ~3B activos, no confirmado en la informacion) |
-| Longitud de contexto | hasta 64k tokens en las pruebas del autor (ventana soportada por el modelo base: no disponible) |
-| Tipos de cuantizacion | EXL3 a 2.0 bpw; torre de vision incluida a 6 bits; cache K/V de 4 bits |
-| Idiomas soportados | no disponible (las pruebas cubren ingles, chino, rumano, japones y otros) |
+| Parametros activos | No disponible en la informacion proporcionada (el nombre A3B sugiere ~3B activos, dato no confirmado) |
+| Longitud de contexto | Hasta 64k en las pruebas del autor (cache K/V de 4 bits); contexto nativo del modelo base no disponible |
+| Tipos de cuantizacion | EXL3 a 2.0 bpw (pesos de texto); torre de vision en 6 bits incluida |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (ExLlamaV3 / exllamav3), con tabla n-gram memory-mapped |
+| Formato de pesos | safetensors (EXL3, libreria exllamav3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de tipo Mixture of Experts (MoE) con capacidad multimodal (pipeline `image-text-to-text`), segun las etiquetas del repositorio. Esta publicacion concreta no entrena el modelo: aplica cuantizacion EXL3 a 2.0 bpw sobre los pesos del modelo base, anade una torre de vision cuantizada a 6 bits y empaqueta una tabla n-gram de 10,56 GB que se mapea en memoria. El resultado son 11,57 GB de pesos de texto (12,13 GB con vision) y 22,69 GB de descarga total.
+El modelo base Qwen4-35B-A3B es un transformer de tipo Mixture-of-Experts con capacidades multimodales (procesa imagen y texto). La cuantizacion EXL3 de 2.0 bpw aplica cuantizacion por bloques con correccion, generando pesos de 11,57 GB para el texto mas una torre de vision en 6 bits que eleva el total a 12,13 GB. El repositorio incluye ademas una tabla n-gram de 10,56 GB mapeada en memoria (memory-mapped) para decodificacion especulativa, lo que suma 22,69 GB de descarga total.
 
-El autor no documenta en la model card el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base; esos datos corresponderian a la model card oficial de Qwen. La innovacion tecnica de esta publicacion es la propia receta de cuantizacion: el autor reporta mejoras medibles frente a v1 y frente a otras cuantizaciones equivalentes en divergencia KL, coincidencia top-1 y margen de confianza, ademas de un modo de razonamiento mas contenido (un 37% menos de tokens de razonamiento que v1, acercandose al esfuerzo `low` de BF16).
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base utilizo RLHF o DPO, ya que la model card proporcionada se centra exclusivamente en el proceso de cuantizacion y su evaluacion frente al BF16. La innovacion tecnica destacable de esta version (v2) es la mejora en la fidelidad de la cuantizacion: reduccion del 15% en KL frente a la v1, correccion del punto debil aritmetico (48,8% a 73,6% de exact match teacher-forced) y una reduccion del 25% en tokens por tarea resuelta (1.889 frente a 2.515), lo que indica un modo de razonamiento mas conciso y cercano al comportamiento del BF16 en esfuerzo bajo.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, con soporte de sesiones de hasta 64k tokens segun las pruebas del autor.
-- Razonamiento con modo thinking configurable (el autor prueba con thinking en `low`); las etiquetas think se usan internamente en el modelo base.
-- Generacion de codigo en Python, C++, JavaScript/TypeScript, Go, Rust, Elixir y Ruby, con compilacion y ejecucion real en las pruebas.
-- Aritmetica y tareas de conocimiento (MMLU) evaluadas mediante sondas forzadas frente a BF16.
-- Capacidades multilingues: las pruebas cubren ingles, chino, rumano y japones, ademas de role-play restringido.
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`), con torre de vision cuantizada a 6 bits.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: parcialmente cubierto por las pruebas de "short agentic turns" y tareas de codigo, pero sin detalle de API.
+- Generacion de texto conversacional multi-turno, con soporte de sesiones reales de hasta 64k de contexto.
+- Razonamiento y resolucion de tareas de codigo en Python, C++, JS/TS, Go, Rust, Elixir y Ruby (compiladas y ejecutadas en la evaluacion del autor).
+- Matematicas y aritmetica (exact match teacher-forced del 73,6% frente al 79,1% del BF16).
+- Capacidades multimodales de imagen a texto (pipeline image-text-to-text, torre de vision en 6 bits).
+- Soporte multilingue: la evaluacion incluye tareas en chino, rumano, japones (gramatica y sentido comun) y role-play restringido, aunque los idiomas oficialmente soportados no estan disponibles.
+- Modo de razonamiento con etiquetas think y esfuerzo configurable (la evaluacion usa thinking on a esfuerzo low).
+- No se menciona soporte explicito de tool calling ni de function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Despliegue local en GPU de 16 GB: el modelo ocupa 11,35 GiB de VRAM pico con cache K/V de 4 bits a 64k, por lo que cabe en tarjetas como RTX 4080, RTX 4060 Ti de 16 GB o RTX 4090 sin necesidad de offloading.
-- Asistente de codigo en IDE o CLI: las pruebas de compilacion y ejecucion en siete lenguajes (Python, C++, JS/TS, Go, Rust, Elixir, Ruby) respaldan su uso para autocompletado y generacion de funciones con verificacion posterior.
-- Analisis de documentos largos: la ventana de 64k tokens y la tabla n-gram memory-mapped permiten procesar contratos, informes o transcripciones extensas en una sola pasada.
-- Atencion al cliente multi-turno: el modo conversacional y el contexto largo permiten mantener historiales extensos sin truncar; el autor reporta sesiones reales de hasta 64k en sus evaluaciones.
-- Tareas multimodales ligeras: al incluir torre de vision, puede describir imagenes o responder preguntas sobre capturas y diagramas, aunque la cuantizacion a 6 bits de la vision puede degradar detalles finos.
-- Prototipado de agentes con razonamiento controlado: el modo thinking en `low` y la reduccion de tokens por tarea (1.889 frente a 2.515 en v1) abaratan el coste por paso en pipelines agenticos.
-- Evaluacion comparativa de cuantizaciones: util como referencia para investigadores que quieran medir el impacto de la compresion a 2 bpw frente a BF16 en tareas de codigo y matematicas.
+- Despliegue en GPU de consumo de 16 GB: el modelo ocupa 11,35 GiB de VRAM pico con ExLlamaV3 1.7.0 y cache K/V de 4 bits a 64k, por lo que es adecuado para estaciones de trabajo con RTX 4060 Ti 16 GB, RTX 4070 Ti Super, RTX 4080 o similares, permitiendo inferencia local de un MoE multimodal sin depender de la nube.
+- Asistente de codigo en local: dado su rendimiento en tareas de Python, C++, Rust y Go compiladas y probadas, puede integrarse en editores o pipelines de CI/CD para revision y generacion de codigo donde la privacidad del codigo sea critica.
+- Analisis de documentos e imagenes: al ser image-text-to-text, permite extraer informacion de capturas, diagramas o tablas combinadas con texto, con contexto de hasta 64k tokens para documentos largos.
+- Chat multi-turno con contexto largo: sesiones reales de hasta 64k tokens evaluadas por el autor lo hacen adecuado para atencion al cliente o asistentes de soporte tecnico que requieran mantener historial extenso.
+- Razonamiento matematico asistido: con un exact match aritmetico del 73,6% frente al BF16, es util para tutoria, verificacion de calculos y generacion de explicaciones paso a paso en entornos educativos.
+- Experimentacion en investigacion de cuantizacion: el repositorio documenta meticulosamente KL, margenes de confianza y tareas resueltas frente a otras cuantizaciones, lo que lo convierte en un banco de pruebas para estudiar el impacto de la cuantizacion agresiva en modelos MoE multimodales.
+- Prototipado multilingue: las pruebas en chino, rumano y japones sugieren utilidad para aplicaciones de traduccion o asistencia en varios idiomas, aunque la cobertura oficial no esta documentada.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden exclusivamente de las mediciones del autor frente a BF16 y otras cuantizaciones de ~12 GB. No hay benchmarks estandar (MMLU, HumanEval, GSM8K) publicados en la informacion disponible.
+Los datos proceden de la model card del autor y comparan cuantizaciones de ~12 GB frente al BF16.
 
-Divergencia KL respecto a BF16 (160.566 tokens, 8 dominios):
+Divergencia KL frente a BF16 (160.566 tokens, 8 dominios):
 
 | Cuantizacion | Pesos texto | Macro KL | Top-1 | Chat (en) | Codigo | Matematicas | Sesiones (64k) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Esta (v2) | 11,57 GB | 0,0948 | 91,93% | 0,1578 | 0,0383 | 0,0504 | 0,0349 |
+| Esta cuantizacion (v2) | 11,57 GB | 0,0948 | 91,93% | 0,1578 | 0,0383 | 0,0504 | 0,0349 |
 | Unsloth UD-IQ2_XXS | 11,88 GB | 0,0987 | 91,29% | 0,1599 | 0,0450 | 0,0615 | 0,0440 |
 | Mia-AiLab EXL3 2.0bpw | 11,36 GB | 0,1097 | 91,12% | 0,1765 | 0,0446 | 0,0636 | 0,0440 |
 | v1 (toriset) | 11,58 GB | 0,1118 | 91,23% | 0,1855 | 0,0438 | 0,0623 | 0,0490 |
 | GSQ-RCO IQ2_S | 13,39 GB | 0,1143 | 90,87% | 0,1686 | 0,0658 | 0,0819 | 0,0449 |
 | turboderp EXL3 2.17bpw | 10,91 GB | 0,1185 | 90,53% | 0,1791 | 0,0607 | 0,0693 | 0,0545 |
 
-Tareas de codigo y multilingues (27 tareas, 8 semillas):
+Tareas de codigo y multilingues (27 tareas, T=1.0, top_p=0.95, top_k=20, thinking low, limite 16k):
 
-| Cuantizacion | Tareas resueltas / 27 | Tokens por tarea resuelta | Tope 16k alcanzado |
+| Cuantizacion | Tareas resueltas / 27 | Tokens por tarea resuelta | Limite 16k alcanzado |
 |---|---:|---:|---:|
-| Esta (v2) | 18,8 ± 2,6 (greedy 20/27) | 1.889 | 1/216 |
+| Esta cuantizacion (v2) | 18,8 ± 2,6 (greedy 20/27) | 1.889 | 1/216 |
 | v1 | 20,0 ± 2,0 | 2.515 | 0/108 |
 | turboderp 2.17bpw | 19,5 ± 3,3 | 2.825 | 1/108 |
 | GSQ-RCO IQ2_S | 17,8 ± 1,7 | 3.014 | 2/108 |
 | LookAtMyQuant 11.4GB | 17,0 ± 1,4 | 4.941 | 4/108 |
 | Unsloth UD-IQ2_XXS | 16,0 ± 2,0 | 3.557 | 1/108 |
 
-Sondas forzadas frente a BF16 (1.288 items):
+Sondas frente a BF16 (1.288 items de eleccion forzada, thinking off):
 
-| Cuantizacion | Concordancia | Margen delta | Exact match | Aritmetica exacta |
-|---|---:|---:|---:|---:|
-| BF16 referencia | 100% | 0,00 | 81,7% | 79,1% |
-| Esta (v2) | 91,5% | +0,04 | 85,7% | 73,6% |
-| Mia-AiLab 2.0bpw | 91,4% | −0,18 | 76,6% | 56,2% |
-| v1 | 91,0% | −0,26 | 69,7% | 48,8% |
-| turboderp 2.17bpw | 91,4% | −0,88 | 60,3% | 35,8% |
-| GSQ-RCO IQ2_S | 89,5% | −1,18 | 39,9% | 49,3% |
-| Unsloth UD-IQ2_XXS | 91,8% | −1,60 | 71,9% | 70,6% |
+| Cuantizacion | Pesos texto | Concordancia | Margen Δ vs BF16 | Exact match | Aritmetica exacta | KL de opcion |
+|---|---:|---:|---:|---:|---:|---:|
+| BF16 referencia | 72 GB | 100% | 0,00 | 81,7% | 79,1% | 0,000 |
+| Esta cuantizacion (v2) | 11,57 GB | 91,5% | +0,04 | 85,7% | 73,6% | 0,227 |
+| Mia-AiLab 2.0bpw | 11,36 GB | 91,4% | −0,18 | 76,6% | 56,2% | 0,288 |
+| v1 | 11,58 GB | 91,0% | −0,26 | 69,7% | 48,8% | 0,247 |
+| turboderp 2.17bpw | 10,91 GB | 91,4% | −0,88 | 60,3% | 35,8% | 0,257 |
+| GSQ-RCO IQ2_S | 13,39 GB | 89,5% | −1,18 | 39,9% | 49,3% | 0,319 |
+| LookAtMyQuant 11.4GB | 11,57 GB | 90,1% | −1,57 | 69,7% | 41,8% | 0,228 |
+| Unsloth UD-IQ2_XXS | 11,88 GB | 91,8% | −1,60 | 71,9% | 70,6% | 0,189 |
+| Unsloth UD-IQ2_XS | 12,95 GB | 91,5% | −1,66 | 74,2% | 77,1% | 0,187 |
+| GSQ-RCO IQ3_S (17 GB) | 16,61 GB | 92,9% | +0,06 | 73,4% | 63,7% | 0,164 |
 
 ## Requisitos de hardware
 
-- VRAM pico: 11,35 GiB con ExLlamaV3 1.7.0 y cache K/V de 4 bits a 64k tokens (dato del autor).
-- Pesos de texto: 11,57 GB; con vision a 6 bits, 12,13 GB; descarga total 22,69 GB (incluye tabla n-gram de 10,56 GB mapeada en memoria).
-- GPU recomendadas: cualquier GPU con 16 GB o mas (RTX 4060 Ti 16 GB, RTX 4080, RTX 4090, A100, H100). En GPUs de 24 GB o mas cabe con cache K/V en FP16 y mayor contexto.
+- VRAM estimada: 11,35 GiB de pico en ExLlamaV3 1.7.0 con cache K/V de 4 bits y 64k de contexto.
+- Pesos de texto: 11,57 GB; con torre de vision en 6 bits: 12,13 GB; descarga total con tabla n-gram: 22,69 GB.
+- GPU recomendadas: cualquier GPU con 16 GB de VRAM o mas (RTX 4060 Ti 16 GB, RTX 4070 Ti Super, RTX 4080, RTX 4090, A100, H100). El autor indica que esta disenado para caber comodamente en GPUs de 16 GB.
 - Cabe en GPU de consumo: si, en modelos con 16 GB o mas de VRAM.
-- Opciones de despliegue: exllamav3 (libreria nativa de este formato). No es compatible directamente con vLLM, llama.cpp, Ollama o TGI, que requieren otros formatos (GGUF, safetensors nativos).
+- Opciones de despliegue: ExLlamaV3 (libreria nativa, version 1.7.0 probada). No es compatible con llama.cpp, Ollama ni TGI al ser formato EXL3.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Esta (Qwen4-35B-A3B EXL3 2.0bpw v2) | 6,06B (repo cuantizado) | 64k en pruebas | Apache 2.0 | safetensors EXL3 | Mejor KL de la clase ~12 GB segun el autor |
-| Mia-AiLab Qwen4-35B-A3B EXL3 2.0bpw | no disponible | no disponible | Apache 2.0 (heredada) | EXL3 | KL 0,1097; peor aritmetica (56,2%) |
-| turboderp Qwen4-35B-A3B EXL3 2.17bpw | no disponible | no disponible | Apache 2.0 (heredada) | EXL3 | Menor tamano (10,91 GB), KL 0,1185 |
-| Unsloth Qwen4-35B-A3B UD-IQ2_XXS | no disponible | no disponible | Apache 2.0 (heredada) | GGUF | Compatible con llama.cpp; KL 0,0987 |
-| GSQ-RCO Qwen4-35B-A3B IQ2_S | no disponible | no disponible | Apache 2.0 (heredada) | GGUF | Mayor tamano (13,39 GB), KL 0,1143 |
+| Modelo | Parametros | Contexto | Pesos texto | KL vs BF16 | Licencia | Disponibilidad |
+|---|---|---|---:|---:|---|---|
+| Esta cuantizacion (v2) | 6.056 M (repo) | 64k probado | 11,57 GB | 0,0948 | Apache 2.0 | Hugging Face |
+| Unsloth UD-IQ2_XXS | No disponible | No disponible | 11,88 GB | 0,0987 | No disponible | Hugging Face |
+| Mia-AiLab EXL3 2.0bpw | No disponible | No disponible | 11,36 GB | 0,1097 | No disponible | Hugging Face |
+| turboderp EXL3 2.17bpw | No disponible | No disponible | 10,91 GB | 0,1185 | No disponible | Hugging Face |
+
+La comparativa se limita a otras cuantizaciones del mismo modelo base, ya que no se dispone de datos frente a modelos de distinta familia. En terminos de KL, esta v2 lidera el grupo de ~12 GB con 0,0948, seguida de Unsloth UD-IQ2_XXS (0,0987) y Mia-AiLab (0,1097). En tareas resueltas, v1 y turboderp estan en el mismo escalon (~19-20 de 27) con mayor varianza entre semillas, mientras que v2 destaca por un razonamiento mas corto (1.889 tokens por tarea frente a 2.515 de v1).
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion a 2 bpw: la divergencia respecto a BF16 es real (KL 0,0948, top-1 91,93%), por lo que no sustituye a BF16 en tareas de alta precision.
-- La aritmetica sigue por debajo de BF16 (73,6% frente a 79,1% en exact match teacher-forced), aunque mejor que v1.
-- Las tareas resueltas en la suite de 27 (18,8 ± 2,6) son inferiores a v1 (20,0 ± 2,0) en media, aunque el autor las situa en el mismo nivel estadistico por la varianza entre semillas (±2 tareas).
-- La torre de vision esta cuantizada a 6 bits, lo que puede degradar la precision en imagenes con detalles finos.
-- Solo es utilizable con exllamav3; no hay version GGUF ni compatibilidad con vLLM, TGI, llama.cpp u Ollama en este repo.
-- La tabla n-gram de 10,56 GB se mapea en memoria; en sistemas con poca RAM o almacenamiento lento puede afectar a la latencia de carga.
-- Sesgos conocidos del modelo base: no disponibles en la informacion proporcionada (habria que consultar la model card de Qwen).
-- Riesgo de alucinacion: inherente al modelo base; la cuantizacion agresiva puede incrementarlo en dominios poco representados.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar los terminos del modelo base Qwen4-35B-A3B.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta: es una publicacion reciente y poco validada por la comunidad.
+- Cuantizacion agresiva a 2.0 bpw: aunque la KL es la menor del grupo, sigue habiendo una divergencia de 0,0948 frente al BF16, con un exact match aritmetico del 73,6% (frente al 79,1% del BF16), lo que implica perdida de precision en calculos.
+- Requiere ExLlamaV3: no es compatible con llama.cpp, Ollama, TGI ni otras herramientas de inferencia habituales, lo que limita su portabilidad.
+- La tabla n-gram de 10,56 GB mapeada en memoria duplica con creces el tamano de los pesos y debe tenerse en cuenta en el almacenamiento y en el diseno del despliegue.
+- Varianza entre semillas de ±2 tareas en el conjunto de 27, por lo que las diferencias de rendimiento entre cuantizaciones del mismo escalon deben interpretarse con cautela.
+- Riesgo de alucinacion inherente al modelo base; no se documentan mitigaciones especificas en la model card.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Idiomas oficialmente soportados: no disponibles; las pruebas cubren chino, rumano y japones, pero no constituyen una garantia de cobertura.
+- Uso comercial: permitido por la licencia Apache 2.0, aunque conviene verificar las condiciones del modelo base Qwen/Qwen4-35B-A3B.
+- El autor reporta un caso de limite de 16k tokens alcanzado en 1 de 216 ejecuciones, lo que indica que en tareas muy largas el modo de razonamiento puede agotar el presupuesto.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/toriset/Qwen4-35B-A3B-EXL3-2.0bpw-v2
 - Version v1: https://huggingface.co/toriset/Qwen4-35B-A3B-EXL3-2.0bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- ExLlamaV3 (GitHub): https://github.com/turboderp-org/exllamav3
-- Cuantizacion Mia-AiLab: https://huggingface.co/Mia-AiLab/Qwen4-35B-A3B-EXL3-2.0bpw
-- Cuantizacion turboderp: https://huggingface.co/turboderp/Qwen4-35B-A3B-exl3/tree/2.17bpw_h3_ng8
-- Cuantizacion Unsloth GGUF: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Cuantizacion GSQ-RCO: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Cuantizacion LookAtMyQuant: https://huggingface.co/shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-11.4GB
+- ExLlamaV3: https://github.com/turboderp-org/exllamav3
+- Unsloth UD-IQ2_XXS: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Mia-AiLab EXL3 2.0bpw: https://huggingface.co/Mia-AiLab/Qwen4-35B-A3B-EXL3-2.0bpw
+- GSQ-RCO IQ2_S: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- turboderp EXL3 2.17bpw: https://huggingface.co/turboderp/Qwen4-35B-A3B-exl3/tree/2.17bpw_h3_ng8
+- LookAtMyQuant 11.4GB: https://huggingface.co/shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-11.4GB

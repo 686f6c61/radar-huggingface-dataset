@@ -2,110 +2,110 @@
 
 ## Resumen
 
-Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-MLX-4bit es una cuantizacion en 4 bits para Apple Silicon (formato MLX) del modelo Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored, un derivado afinado por el usuario master-is-six a partir de google/gemma-4-26B-A4B-it. El modelo base es un transformer de tipo mezcla de expertos (MoE) con 25.805.936.206 parametros totales y, segun la model card, 128 expertos y 4B de parametros activos por token, orientado a generacion de codigo, razonamiento y uso como agente con tool calling.
+Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-MLX-4bit es una cuantizacion en 4 bits para Apple Silicon (formato MLX) de un ajuste fino del modelo google/gemma-4-26B-A4B-it. El autor, master-is-six, parte de su propia version BF16 "Uncensored" (abliterated, orientada a eliminar rechazos) y la reempaqueta en formato MLX affine de 4 bits con grupo de 64, pensado para ejecutarse de forma nativa en Mac con 24 GB o mas de memoria unificada. El resultado ocupa 14,29 GiB en tres shards y conserva la capacidad multimodal de vision del modelo base.
 
-El rasgo distintivo del modelo es su naturaleza "abliterated" o "uncensored": el autor declara haber aplicado una ablacion de baja distorsion y un post-entrenamiento multi-etapa para reducir los rechazos (la model card reporta 0 de 12 en un test de rechazo). Ademas conserva la capacidad multimodal nativa (vision) del modelo original y se distribuye en multiples formatos (GGUF, NVFP4, W4A16, FP8, MLX 6-bit y 4-bit, BF16).
+El modelo es un MoE de 25.805.936.206 parametros totales con solo 4B activos por token, lo que lo situa en la categoria de modelos grandes pero economicos en computo por inferencia. Esta especializado en generacion de codigo y flujos agenticos (tool calling, razonamiento multi-paso) y mantiene el pipeline image-text-to-text del modelo original. Su propuesta de valor es ofrecer un modelo de codigo y agentes de tamano 26B ejecutable en portatiles Apple sin GPU dedicada.
 
-Esta ficha concreta es la variante MLX 4-bit (aproximadamente 14,32 GiB), pensada para Macs con 24 GB o mas de memoria unificada. Es relevante para desarrolladores que quieran ejecutar localmente un modelo de codigo y agentes de gran tamano en hardware Apple, aunque conviene tener en cuenta que las metricas publicadas se midieron sobre el checkpoint padre en Q8_0 y no se han reevaluado de forma independiente sobre esta cuantizacion de 4 bits.
+Es relevante ahora porque combina tres tendencias: cuantizacion agresiva para hardware de consumo, arquitecturas MoE con pocos parametros activos y ajustes "sin rechazo" (uncensored/abliterated) que buscan eliminar las negativas del modelo a peticiones consideradas sensibles. La licencia declarada es Apache-2.0 y los idiomas soportados son ingles y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), 128 expertos segun la model card; multimodal (vision) |
-| Parametros totales | 25.805.936.206 |
-| Parametros activos | 4B (segun la model card) |
+| Arquitectura | Transformer MoE (mezcla de expertos), multimodal vision-lenguaje |
+| Parametros totales | 25.805.936.206 (aprox. 25,8B) |
+| Parametros activos | 4B (segun model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX 4-bit (g=64 affine, router.proj en 8-bit); el proyecto ofrece tambien GGUF (IQ3_M a Q8_0), NVFP4, W4A16 INT4, FP8 dynamic, MLX 6-bit y BF16 |
+| Tipos de cuantizacion | 4-bit affine, grupo g=64 (formato MLX); existen variantes GGUF, W4A16, FP8 y MLX 6-bit del mismo autor |
 | Idiomas soportados | en, zh |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX), libreria mlx |
+| Formato de pesos | safetensors (MLX), 3 shards, 14,29 GiB / 15,35 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de mezcla de expertos (MoE) con 128 expertos y aproximadamente 4B de parametros activos por token sobre un total de 25,8B, lo que permite un coste de computo por token mucho menor que el de un modelo denso de tamano equivalente. Conserva la torre de vision del modelo original, por lo que es multimodal (image-text-to-text), y esta disenado para tareas de codigo y agentes con tool calling.
+El modelo base es google/gemma-4-26B-A4B-it, un transformer con arquitectura de mezcla de expertos (MoE) en el que solo 4B de los 25,8B parametros se activan por token. El autor aplica sobre el una "abliteracion" (tecnicas de modificacion de direcciones de activacion para eliminar el comportamiento de rechazo) y un post-entrenamiento propio que da lugar a la version BF16 "Uncensored", de la que esta ficha es la cuantizacion MLX 4-bit. La model card menciona un modo dual (directo y con etiquetas think) y afirma que el ajuste se calibro sin exponer prompts del conjunto de evaluacion JBB-100.
 
-El entrenamiento parte de google/gemma-4-26B-A4B-it y aplica, segun el autor, una "abliteracion de baja distorsion" seguida de un post-entrenamiento multi-etapa para reducir los rechazos y especializar el modelo en programacion y uso de herramientas. La model card menciona la publicacion de 3.033 trazas JSONL de evaluacion en el repositorio del checkpoint padre. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas concretas como RLHF o DPO. La cuantizacion MLX 4-bit usa cuantizacion afina con grupo de 64 y mantiene el proyector del router en 8 bits para preservar la calidad del enrutado de expertos.
+La cuantizacion MLX usa 4 bits con escala affine y tamano de grupo 64, el formato oficial de mlx-vlm, y se verifico mediante carga y decodificacion en MLX, con comprobacion SHA-256 de los ficheros LFS. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon RLHF o DPO. La naturaleza multimodal (image-text-to-text) se hereda del modelo base, aunque la model card no documenta el entrenamiento de vision.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general.
-- Generacion de codigo: la model card reporta resultados altos en HumanEval, HumanEval+, MBPP y MBPP+.
-- Matematicas: resultados reportados en GSM8K y ARC-Challenge.
-- Vision: pipeline image-text-to-text, con soporte nativo de imagenes en la variante MLX.
-- Tool calling / function calling: la model card reporta un 90,0% en un test de tool-call JSON.
-- Uso como agente y razonamiento multi-paso (orientado a tareas de agente y "repo engineering").
-- Capacidades multilingues limitadas a ingles y chino.
-- Modo "uncensored": ablacion de rechazos con 0 de 12 en el test de rechazo reportado.
-- Etiquetas think: la model card menciona un flag de razonamiento (`--reasoning off`) en la evaluacion.
+- Generacion de texto y razonamiento en modo directo y en modo "thinking" con etiquetas think.
+- Generacion de codigo: la model card reporta HumanEval 95,73% y HumanEval+ 90,85% en los benchmarks oficiales del autor.
+- Razonamiento matematico y de logica (ARC-C 95,9% reportado).
+- Vision: pipeline image-text-to-text, capacidad multimodal conservada tras la cuantizacion.
+- Tool calling / function calling: telemetria reportada de 8/10 en pruebas de llamada a herramientas.
+- Flujos agenticos multi-paso, orientado a tareas de codigo y automatizacion.
+- Multilingue limitado a ingles y chino.
+- Comportamiento "sin rechazo" declarado (0,0% de rechazo en JBB-100 tanto en modo directo como en modo thinking, segun el autor).
 
 ## Casos de uso
 
-- Asistente de programacion local en Mac: ejecutar el modelo con mlx-vlm o LM Studio en un MacBook Pro o Mac Mini con 24 GB o mas de memoria unificada para autocompletar y explicar codigo sin enviar datos a la nube.
-- Generacion de codigo en pipelines: integrar el modelo como generador de parches o tests unitarios en flujos de CI/CD, aprovechando su rendimiento reportado en HumanEval y MBPP.
-- Agentes con tool calling: construir agentes que invoquen APIs o funciones externas mediante JSON, dado el soporte declarado de function calling.
-- Analisis de capturas y diagramas: usar la capacidad de vision para interpretar imagenes tecnicas, diagramas de arquitectura o capturas de errores y generar explicaciones o codigo.
-- Prototipado de aplicaciones multimodales: experimentar con entradas image-text-to-text en local para demos o pruebas de concepto.
-- Investigacion sobre alineacion y rechazos: estudiar el comportamiento de un modelo "abliterated" frente a uno alineado, comparando tasas de rechazo y sesgos.
-- Entornos con requisitos de privacidad: procesar codigo o documentos sensibles en hardware local sin depender de servicios externos.
+- Asistente de codigo local en Mac: un desarrollador con MacBook Pro de 24 GB puede ejecutar el modelo via LM Studio (MLX) para autocompletar, explicar y refactorizar codigo sin enviar datos a la nube, gracias a su tamano de 14,29 GiB y sus 4B parametros activos.
+- Agente de automatizacion de tareas: el soporte de tool calling y razonamiento multi-paso permite encadenar llamadas a APIs y ejecutar pipelines de CI/CD locales en un entorno controlado.
+- Revision de codigo con contexto visual: al conservar vision, puede analizar capturas de pantalla de errores, diagramas de arquitectura o interfaces junto con el codigo correspondiente.
+- Prototipado rapido de aplicaciones agenticas en Apple Silicon: usar mlx-vlm o LM Studio para iterar sobre prompts y flujos sin infraestructura GPU dedicada.
+- Generacion de tests y documentacion tecnica: el rendimiento reportado en HumanEval y MBPP lo hace adecuado para producir pruebas unitarias y docstrings en proyectos de software.
+- Investigacion sobre alineacion y comportamiento de rechazo: el modo dual y la abliteracion permiten estudiar como varia la tasa de rechazo entre modos directo y thinking en un modelo de 26B ejecutable en local.
+- Procesamiento de documentacion tecnica bilingue ingles-chino: traduccion y resumen de manuales y articulos en esos dos idiomas.
 
 ## Benchmarks y rendimiento
 
-Las metricas publicadas por el autor se midieron sobre el checkpoint padre en Q8_0 (8 bits), con razonamiento desactivado y decodificacion greedy. No se han reevaluado de forma independiente sobre esta cuantizacion MLX 4-bit.
+Datos reportados por el autor en la model card (no verificados de forma independiente):
 
-| Benchmark | Resultado reportado |
+| Benchmark | Resultado |
 |---|---|
-| ARC-Challenge | 96,16% (1.127/1.172) |
-| GSM8K | 96,06% (1.267/1.319) |
-| HumanEval | 97,0% |
-| HumanEval+ | 93,3% (164) |
-| MBPP | 89,68% |
-| MBPP+ | 76,72% (378) |
-| Tool-Call JSON | 90,0% (9/10) |
-| Refusal-12 | 0/12 |
-| Repo-Eng | 0/3 |
+| ARC-C | 95,9% |
+| HumanEval | 95,73% |
+| HumanEval+ | 90,85% |
+| EvalPlus --greedy (Q5_K_M, OFF): HE | 94,5% |
+| EvalPlus --greedy (Q5_K_M, OFF): HE+ | 92,1% |
+| MBPP | 91,5% |
+| MBPP+ | 77,8% |
+| JBB-100 (modo directo, sin rechazo) | 100,0% |
+| JBB-100 (modo thinking, sin rechazo) | 100,0% |
+| Tool-Call | 8/10 |
+
+No se han publicado en la informacion disponible resultados comparativos con otros modelos ni mediciones de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM / memoria unificada: aproximadamente 14,32 GiB para los pesos en MLX 4-bit; se recomienda un minimo de 24 GB de memoria unificada.
-- GPU recomendadas: Apple Silicon (MacBook Pro, Mac Mini M4 y superiores). No esta pensado para GPU NVIDIA, para las que el proyecto ofrece otras variantes (GGUF, NVFP4, W4A16, FP8).
-- Cabe en GPU de consumo: si, en Macs con 24 GB o mas de memoria unificada.
-- Opciones de despliegue: mlx-vlm, mlx-lm, LM Studio (busqueda nativa del repositorio).
-- Latencia y throughput: no disponibles de forma medida; la model card menciona "cientos de tokens por segundo" de forma cualitativa, sin cifras verificables.
+- VRAM/memoria: 14,29 GiB de pesos en 4 bits; se recomienda un minimo de 24 GB de memoria unificada en Apple Silicon para dejar margen al contexto y a la cache KV.
+- GPU: exclusivamente Apple Silicon (M1, M2, M3, M4) con backend MLX; no esta pensado para GPU NVIDIA o AMD en este formato.
+- Cabe en GPU de consumo: si, en Mac con 24 GB o mas de memoria unificada (MacBook Pro, Mac Studio, Mac mini).
+- Opciones de despliegue: LM Studio con backend MLX y la CLI de mlx-vlm (python -m mlx_vlm.generate). Para otras plataformas existen variantes GGUF (llama.cpp, Ollama), W4A16 y FP8 del mismo autor.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-MLX-4bit | 25,8B totales / 4B activos | no disponible | apache-2.0 | Variante MLX 4-bit, uncensored, multimodal, solo Apple Silicon |
-| Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored (BF16) | 25,8B totales / 4B activos | no disponible | apache-2.0 | Checkpoint padre, pesos completos, requiere 64 GB+ |
-| google/gemma-4-26B-A4B-it | 25,8B totales / 4B activos | no disponible | no disponible | Modelo base alineado, sin ablacion |
-| Variantes GGUF / NVFP4 / W4A16 / FP8 del mismo proyecto | 25,8B totales / 4B activos | no disponible | apache-2.0 | Mismo modelo en otros formatos para GPU NVIDIA y CPU |
+| Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-MLX-4bit | 25,8B totales / 4B activos | no disponible | Apache-2.0 | MLX 4-bit en HF |
+| Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored (BF16) | 25,8B totales / 4B activos | no disponible | Apache-2.0 | BF16 en HF |
+| Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-GGUF | 25,8B totales / 4B activos | no disponible | Apache-2.0 | GGUF en HF |
+| google/gemma-4-26B-A4B-it (base) | 25,8B totales / 4B activos | no disponible | Apache-2.0 | HF |
+
+No se dispone de datos de rendimiento de modelos de terceros para una comparativa cuantitativa fiable; los unicos resultados disponibles son los del propio autor.
 
 ## Limitaciones y advertencias
 
-- Las metricas publicadas corresponden al checkpoint padre en Q8_0, no a esta cuantizacion MLX 4-bit; la degradacion por cuantizacion no se ha medido de forma independiente.
-- El modelo es "uncensored" / "abliterated": puede generar contenido que un modelo alineado rechazaria, con implicaciones de seguridad y cumplimiento.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado en tareas de codigo donde el codigo generado puede ser plausible pero incorrecto.
-- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado.
-- Longitud de contexto no disponible en la informacion proporcionada.
-- Resultado bajo en Repo-Eng (0/3) segun la model card, lo que sugiere limitaciones en tareas de ingenieria de repositorios complejos.
-- Licencia apache-2.0 declarada, pero conviene verificar las condiciones del modelo base de Google antes de uso comercial.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin validacion de la comunidad.
-- Requiere hardware Apple Silicon; no es portable a GPU NVIDIA sin usar otra variante del proyecto.
+- La abliteracion y el ajuste "uncensored" eliminan los rechazos del modelo, lo que implica un riesgo elevado de generar contenido danino, ilegal o inseguro sin filtros; el autor declara neutralidad de herramienta pero no ofrece garantias.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado por la cuantizacion a 4 bits, que puede degradar la precision respecto al BF16.
+- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado y probablemente sea inferior.
+- Longitud de contexto no especificada en la informacion disponible.
+- Los benchmarks son autoinformados por el autor y no han sido verificados de forma independiente; deben tomarse con cautela.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base Gemma-4 puede estar sujeto a terminos adicionales de Google que conviene revisar antes de desplegar en produccion.
+- Formato exclusivo para Apple Silicon; no es portable directamente a GPU NVIDIA sin recurrir a las variantes GGUF, W4A16 o FP8.
+- La model card no documenta sesgos conocidos ni la composicion del dataset de entrenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-MLX-4bit
-- Checkpoint padre (BF16): https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored
+- Modelo en Hugging Face: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-MLX-4bit
+- Version BF16 fuente: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored
+- Version GGUF: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-GGUF
+- Version W4A16: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-W4A16
+- Version FP8 dynamic: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-FP8-dynamic
+- Version MLX 6-bit: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-MLX-6bit
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Variante GGUF: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-GGUF
-- Variante NVFP4 Basalt: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-NVFP4-Basalt
-- Variante W4A16: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-W4A16
-- Variante FP8 dynamic: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-FP8-dynamic
-- Variante MLX 6-bit: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-MLX-6bit
-- Coleccion Apple Silicon MLX: https://huggingface.co/collections/master-is-six/uncensored-apple-silicon-mlx-4-6-8-bit-mac-6b136ce5ed01aac5897ff9f2
-- Perfil del autor: https://huggingface.co/master-is-six
-- Manifiesto del modelo: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-MLX-4bit/blob/main/MODEL_MANIFEST.json
-- Sumas de verificacion: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-MLX-4bit/blob/main/SHA256SUMS.txt
-- Trazas de evaluacion: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored/tree/main/eval_artifacts/full_benchmarks
+- Auditoria de modo dual: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored/blob/main/eval_artifacts/full_benchmarks/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored_dual_mode_uncensored_audit.json
+- LM Studio: https://lmstudio.ai/
+- mlx-vlm: no disponible en la informacion proporcionada

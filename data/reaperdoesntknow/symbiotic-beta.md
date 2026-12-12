@@ -2,95 +2,94 @@
 
 ## Resumen
 
-Symbiotic-Beta (publicado internamente como SymLM) es un modelo de lenguaje experimental desarrollado por reaperdoesntknow, bajo el sello de Convergent Intelligence LLC: Research Division. Se presenta como un modelo híbrido simbolico-neural que combina un backbone transformer congelado de Qwen2.5-0.5B con una serie de modulos simbolicos propios orientados al razonamiento interpretable y a la memoria de largo plazo. El objetivo declarado es fusionar la generacion neuronal a nivel de token con mecanismos de introspeccion simbolica y evolucion del pensamiento.
+Symbiotic-Beta (publicado por el autor bajo la marca SymLM / SymbioticLM) es un modelo de lenguaje experimental desarrollado por reaperdoesntknow (Convergent Intelligence LLC, Research Division) que parte del backbone Qwen2.5-0.5B y le superpone una capa de modulos simbolicos propios orientados al razonamiento matematico y a la introspeccion cognitiva. El modelo se presenta como un hibrido neuro-simbolico que combina la generacion token a token del transformer con mecanismos denominados DTE-HDM (memoria inspirada en ADN con codificacion helicoidal) y M.A.S.R.M (coordinacion multi-agente simbolica).
 
-El modelo parte de Qwen/Qwen2.5-0.5B y se ajusta sobre MetaMathQA (25.000 ejemplos) y OpenThoughts2-1M, con especial enfasis en razonamiento matematico y generacion de pruebas. Aunque el checkpoint base tiene 0,5B parametros, el repositorio en safetensors declara 3.569.725.840 parametros totales, lo que sugiere que los modulos simbolicos anadidos (proyecciones, memorias y procesadores) incrementan sustancialmente el numero de pesos respecto al backbone original.
+El ajuste se ha realizado sobre 25.000 ejemplos de MetaMathQA, lo que lo orienta a preguntas y respuestas matematicas y a inferencia estructurada, no a conversacion general. La model card lo describe explicitamente como un checkpoint en fase experimental, sin RLHF ni alineamiento de seguridad.
 
-Es relevante ahora como ejemplo de investigacion en IA neuro-simbolica de codigo abierto, pero conviene tratarlo como un artefacto experimental: el propio autor lo describe como una fase temprana, sin RLHF ni alineamiento, y con datos de entrenamiento limitados. Su licencia AFL-3.0 permite uso comercial con obligaciones de atribucion y reciprocidad, lo que lo hace apto para exploracion pero no para produccion sin validacion exhaustiva.
+Es relevante ahora por dos motivos: por un lado, ejemplifica la corriente de investigacion en IA neuro-simbolica aplicada a modelos pequenos; por otro, sirve como caso de estudio de las discrepancias habituales entre lo que declara una model card y lo que contienen realmente los pesos publicados. El repositorio ocupa 35,9 GB y los safetensors declaran 3.569.725.840 parametros, un orden de magnitud muy superior a los 0,5B del modelo base citado, lo que conviene tener en cuenta antes de descargarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2ForCausalLM) congelado + modulos simbolicos (DTE-HDM, M.A.S.R.M, QwenExoCortex, procesadores simbolicos) |
-| Parametros totales | 3.569.725.840 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada de Qwen2.5-0.5B, no confirmada en la model card) |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors; no hay GGUF oficial) |
-| Idiomas soportados | en (ingles) |
-| Licencia | afl-3.0 |
-| Formato de pesos | safetensors (transformers) |
-| Tamano del repositorio | 35,9 GB |
-| Modelo base | Qwen/Qwen2.5-0.5B |
-| Datasets de entrenamiento | meta-math/MetaMathQA, open-thoughts/OpenThoughts2-1M |
-| Version de transformers | 4.51.3 |
-| Version de PyTorch | 2.7.0+cu126 |
+| Arquitectura | Transformer decoder-only (Qwen2) con modulos simbolicos adicionales declarados por el autor (DTE-HDM, M.A.S.R.M, QwenExoCortex, ThoughtDynamicsLNN, DNAConv) |
+| Parametros totales | 3.569.725.840 (segun safetensors); el modelo base declarado es Qwen2.5-0.5B |
+| Parametros activos | no disponible (no es un MoE) |
+| Longitud de contexto | no disponible (heredada de Qwen2.5-0.5B, 32.768 tokens, aunque no confirmada para este checkpoint) |
+| Tipos de cuantizacion | no disponible (solo safetensors en el repo; no se publican GGUF) |
+| Idiomas soportados | ingles (en) |
+| Licencia | AFL-3.0 (Academic Free License 3.0) |
+| Formato de pesos | safetensors (PyTorch, transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura parte de un backbone Qwen2ForCausalLM congelado (Qwen2.5-0.5B) sobre el que se anaden varios modulos simbolicos: DTE-HDM (Dynamic Thought Evolution with Helical Encoding and DNA-Inspired Memory), que codifica contexto en capas espirales para dar continuidad al pensamiento; M.A.S.R.M (Multi-Agent Symbiotic Response Mechanisms), que coordina agentes simbolicos y neuronales mediante atencion con compuertas y capas de respuesta adaptativa; QwenExoCortex, que proyecta los estados ocultos del backbone a un espacio de fusion simbolica; y procesadores como ThoughtDynamicsLNN, procesadores Liquid/Crystalline, Graph Reasoning con DNAConv y una ThoughtMemory rotatoria. La model card menciona como fundamento teorico el Analytic Foundations Theorem (AFT), una formulacion basada en teoria de la medida que sustituye derivadas puntuales por convergencia integral sobre conjuntos evanescentes.
+La base es un transformer decoder-only de la familia Qwen2 (Qwen2ForCausalLM), sobre el que el autor declara haber acoplado una serie de modulos simbolicos: DTE-HDM para memoria de largo plazo con codificacion helicoidal, M.A.S.R.M para coordinacion de agentes simbolicos mediante atencion con compuertas, QwenExoCortex para proyectar estados ocultos a un espacio de fusion simbolica, y procesadores auxiliares (ThoughtDynamicsLNN, procesadores liquidos/cristalinos, razonamiento sobre grafos con DNAConv y una memoria rodante ThoughtMemory). La model card no detalla la implementacion concreta de estos modulos ni como se integran en el grafo de computo, y no se aportan publicaciones revisadas por pares que los respalden.
 
-El entrenamiento se realizo sobre 25.000 ejemplos de MetaMathQA (y, segun los tags, tambien sobre OpenThoughts2-1M) con los siguientes hiperparametros: learning rate 3e-5, batch total 1024 (batch 16 x acumulacion 64), optimizador AdamW con betas (0,9; 0,999) y epsilon 1e-8, scheduler coseno con 500 pasos de warmup, 3 epocas y precision mixta nativa AMP. No se reporta RLHF, DPO ni ninguna fase de alineamiento. El autor describe el checkpoint como experimental y no detalla el numero total de tokens procesados ni la composicion exacta del dataset final.
+El entrenamiento se realizo sobre 25.000 ejemplos de MetaMathQA (el tag del repo menciona tambien OpenThoughts2-1M, aunque la model card solo cita MetaMathQA), con learning rate 3e-5, batch total de 1024, optimizador AdamW, scheduler coseno, 500 pasos de warmup, 3 epocas y precision mixta con AMP nativo. No se menciona RLHF ni DPO; el autor indica explicitamente que no hay alineamiento. La model card cita como fundamento teorico el "Analytic Foundations Theorem (AFT)", una propuesta de sustitucion del calculo clasico por convergencia integral, sin referencia bibliografica verificable.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles sobre el backbone Qwen2.5-0.5B.
-- Razonamiento matematico y generacion de pruebas, con ajuste especifico sobre MetaMathQA.
-- Preguntas y respuestas de tipo simbolico y logica de ecuaciones.
-- Razonamiento estructurado por pasos, apoyado en los modulos de memoria y evolucion del pensamiento.
-- Investigacion en IA neuro-simbolica: modulacion de atencion, replay de memoria e interfaces neural-simbolicas.
-- Adaptacion a bajo recurso gracias al diseno modular de memoria y proyecciones.
-- Uso como nucleo simbolico para agentes reflexivos y pipelines de evolucion de conocimiento.
-- Soporte de tool calling / function calling: no disponible (no se documenta).
-- Capacidades multimodales (vision, audio): no disponibles.
-- Modo thinking explicito con etiquetas think: no documentado.
-- Capacidades multilingues: limitadas al ingles segun la model card.
+- Generacion de texto autorregresiva en ingles sobre el backbone Qwen2.
+- Razonamiento matematico y resolucion de ecuaciones orientada a Q&A simbolico (entrenado sobre MetaMathQA).
+- Generacion de pruebas matematicas en formato estructurado (con la advertencia de que la fluidez no garantiza validez).
+- Modulos declarados de memoria de largo plazo y replay de contexto (DTE-HDM, ThoughtMemory).
+- Razonamiento sobre grafos mediante DNAConv (declarado, sin detalles de implementacion).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes multi-paso: no confirmado; la model card menciona "agentes simbolicos" internos, no orquestacion externa de herramientas.
+- Capacidades multilingues: limitadas al ingles.
+- Modo thinking explicito, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Razonamiento matematico asistido: el ajuste sobre MetaMathQA permite resolver problemas aritmeticos y algebraicos paso a paso, util como borrador de soluciones que un humano o un verificador formal revisa despues.
-- Generacion de pruebas formales como punto de partida: el modelo produce estructuras de prueba y logica de ecuaciones que sirven de esqueleto para su validacion en asistentes de demostracion.
-- Investigacion en interfaces neuro-simbolicas: los modulos QwenExoCortex y ThoughtMemory permiten estudiar como se proyectan estados ocultos a un espacio simbolico y como afecta al replay de memoria.
-- Prototipado de agentes reflexivos: M.A.S.R.M puede emplearse como banco de pruebas para coordinacion de agentes con feedback con compuertas en entornos de laboratorio.
-- Experimentos de memoria de largo plazo: DTE-HDM ofrece una implementacion concreta de codificacion helicoidal del contexto para estudiar continuidad del pensamiento entre turnos.
-- Educacion y divulgacion: sirve para demostrar de forma tangible las diferencias entre fluidez linguistica y correccion matematica en modelos pequenos.
-- Base para fine-tuning academico: al ser un checkpoint pequeno y con licencia AFL-3.0, puede reutilizarse como punto de partida en proyectos de investigacion con requisitos de atribucion.
+- Investigacion en IA neuro-simbolica: utilizar el checkpoint como banco de pruebas para estudiar como interactua un backbone Qwen2 con modulos simbolicos anadidos, comparando activaciones y estados ocultos frente al modelo base sin modificar.
+- Generacion de Q&A matematico estructurado: el ajuste sobre MetaMathQA lo hace adecuado para producir pares pregunta-respuesta con pasos intermedios en dominios de algebra y aritmetica, siempre con verificacion posterior.
+- Prototipado de asistentes de refuerzo educativo en matematicas: puede generar explicaciones paso a paso en ingles para ejercicios de nivel secundario, con supervision humana obligatoria por el riesgo de alucinacion.
+- Reproduccion de experimentos de memoria y replay: los modulos DTE-HDM y ThoughtMemory permiten disenar experimentos sobre persistencia de contexto en secuencias largas, midiendo deriva de representaciones.
+- Estudio de licencias y trazabilidad de modelos: util como caso practico para analizar discrepancias entre parametros declarados en la model card y pesos reales en safetensors, y para evaluar riesgos de supply chain en Hugging Face.
+- Base para experimentos de destilacion o merging: al estar en formato transformers estandar, puede servir como punto de partida para pruebas de merge con Qwen2.5-0.5B y medir el efecto de los modulos adicionales.
 
 ## Benchmarks y rendimiento
 
-La model card declara un model-index con el nombre SymLM pero sin resultados asociados. No se han publicado resultados de benchmarks en la informacion disponible.
+La model card declara un model-index con el nombre "SymLM" pero sin resultados asociados. No se han publicado resultados de benchmarks en la informacion disponible.
+
+| Benchmark | Resultado |
+|---|---|
+| MMLU | no disponible |
+| HumanEval | no disponible |
+| GSM8K | no disponible |
+| MetaMathQA (exact match) | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio pesa 35,9 GB en safetensors, lo que implica que los pesos completos en fp32 no caben en GPUs de consumo. En fp16 serian aproximadamente 7,1 GB teoricos, pero el desajuste entre el tamano del repo y los 3,57B parametros sugiere pesos almacenados en mayor precision o duplicados.
-- GPU recomendadas: A100 40 GB o H100 para cargar el checkpoint completo sin cuantizar; RTX 4090 (24 GB) podria alojarlo si se convierte a fp16 y se eliminan pesos redundantes.
-- GPU de consumo: incierto. No hay versiones GGUF oficiales, por lo que llama.cpp u Ollama requeririan conversion manual y verificacion de que los modulos simbolicos son compatibles.
-- Opciones de despliegue: transformers 4.51.3 con PyTorch 2.7.0; vLLM y TGI no estan confirmados para esta arquitectura modificada; llama.cpp no soportado de forma nativa.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en FP16: en torno a 7 GB solo para pesos (3,57B parametros x 2 bytes), mas overhead de activaciones y KV cache; en la practica, 10-12 GB para contextos moderados.
+- En cuantizacion de 8 bits: aproximadamente 4 GB de pesos; en 4 bits, unos 2 GB, aunque no se publican pesos cuantizados oficiales y habria que generarlos con herramientas externas.
+- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para FP16 sin restricciones; RTX 4090 (24 GB) y RTX 3090 (24 GB) suficientes en FP16; RTX 4070 Ti (16 GB) viable con margen ajustado.
+- Cabe en GPU de consumo: si, en RTX 4090, 3090, 4080 y 4070 Ti en FP16; en GPUs de 8 GB solo con cuantizacion a 8 o 4 bits.
+- Opciones de despliegue: transformers (libreria nativa), vLLM y TGI (compatibles con arquitectura Qwen2, aunque los modulos simbolicos podrian requerir codigo remoto con trust_remote_code), llama.cpp y Ollama solo si se generan GGUF a partir de los safetensors.
+- Latencia y throughput estimados: no disponible; no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Symbiotic-Beta | 3,57B (declarados) | no disponible | Neuro-simbolico sobre Qwen2.5-0.5B | AFL-3.0 | Hugging Face |
-| Qwen2.5-0.5B (base) | 0,5B | 32.768 tokens (segun Qwen) | Transformer denso | Apache-2.0 | Hugging Face, ampliamente soportado |
-| Qwen2.5-Math-1.5B | 1,5B | 4.096 tokens | Razonamiento matematico | Apache-2.0 | Hugging Face |
-| Symbiotic-1B (mismo autor) | no disponible | no disponible | Neuro-simbolico | AFL-3.0 | Hugging Face (4 descargas) |
+| Symbiotic-Beta | 3,57B (declarados) | no disponible | AFL-3.0 | Hugging Face | Ajuste experimental sobre MetaMathQA; sin benchmarks |
+| Qwen2.5-0.5B (base) | 0,49B | 32.768 | Apache 2.0 | Hugging Face | Modelo base de referencia, ampliamente evaluado |
+| Qwen2.5-Math-1.5B | 1,5B | 4.096 | Apache 2.0 | Hugging Face | Especializado en matematicas, con benchmarks publicados |
+| DeepSeek-Math-7B | 7B | 4.096 | DeepSeek License | Hugging Face | Razonamiento matematico, requiere mas VRAM |
 
-La comparacion directa con Qwen2.5-Math es la mas relevante por tarea: aquel esta entrenado a mayor escala y con soporte de ecosistema, mientras que Symbiotic-Beta apuesta por modulos simbolicos experimentales con solo 25.000 ejemplos de ajuste. Frente a su propio backbone, Symbiotic-Beta multiplica por siete el numero de parametros declarados a costa de perder compatibilidad con herramientas estandar.
+La comparacion directa es dificil porque Symbiotic-Beta no publica resultados y su numero de parametros no coincide con el del modelo base que declara. Frente a Qwen2.5-Math-1.5B, que ofrece evaluaciones verificables y licencia permisiva, Symbiotic-Beta aporta sobre todo el componente experimental neuro-simbolico, no una mejora demostrada en tareas estandar.
 
 ## Limitaciones y advertencias
 
-- Escala de entrenamiento limitada: solo 25.000 ejemplos de MetaMathQA, lo que restringe la generalizacion mas alla de la forma simbolica.
-- Sin RLHF ni alineamiento: las salidas no estan ajustadas para seguridad ni para seguir instrucciones, y pueden alucinar con facilidad.
-- Fluidez no implica correccion: el modelo puede producir pruebas matematicamente invalidas con apariencia formal; se recomienda verificacion externa.
-- No optimizado para generacion abierta: prioriza logica y estructura sobre profundidad conversacional.
+- Entrenamiento limitado: solo 25.000 ejemplos de MetaMathQA, insuficiente para generalizacion amplia fuera del dominio matematico.
+- Sin RLHF ni alineamiento: los outputs no estan ajustados para seguridad ni para seguir instrucciones; pueden aparecer respuestas toxicas o fuera de formato.
+- Fluidez no equivale a correccion: el autor advierte que las pruebas generadas pueden ser invalidas; se recomienda verificacion formal.
+- No optimizado para generacion abierta: el modelo prioriza logica y estructura sobre profundidad conversacional.
 - Solo ingles: no hay soporte multilingue declarado.
-- Contexto no confirmado: la model card no especifica la ventana de contexto efectiva tras la modificacion.
-- Incompatibilidad potencial con tooling estandar: los modulos simbolicos anadidos pueden requerir codigo personalizado no incluido en el repositorio.
-- Licencia AFL-3.0: permite uso comercial pero exige atribucion, inclusion del aviso de licencia y reciprocidad sobre modificaciones; conviene revisar las obligaciones antes de desplegar.
-- Estado experimental: el propio autor lo etiqueta como fase temprana, sin garantias de estabilidad ni mantenimiento.
-- Datos de parametros inconsistentes: el repo declara 3,57B parametros pero el backbone es de 0,5B, lo que dificulta estimar requisitos reales de memoria.
+- Discrepancia de parametros: la model card cita Qwen2.5-0.5B como base, pero los safetensors declaran 3,57B parametros y el repo ocupa 35,9 GB; conviene auditar el contenido antes de cargarlo en produccion.
+- Riesgo de codigo remoto: los modulos simbolicos probablemente requieren trust_remote_code, lo que implica ejecutar codigo del autor; revisar antes de desplegar.
+- Licencia AFL-3.0: permite uso comercial con condiciones (atribucion, inclusion de la licencia y del codigo fuente de modificaciones); no es tan permisiva como Apache 2.0 y conviene revisar compatibilidad con el producto.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente a alternativas.
 
 ## Enlaces
 
@@ -99,4 +98,4 @@ La comparacion directa con Qwen2.5-Math es la mas relevante por tarea: aquel est
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
 - Dataset MetaMathQA: https://huggingface.co/datasets/meta-math/MetaMathQA
 - Dataset OpenThoughts2-1M: https://huggingface.co/datasets/open-thoughts/OpenThoughts2-1M
-- Modelos relacionados del autor: https://huggingface.co/reaperdoesntknow/Symbiotic-1B, https://huggingface.co/reaperdoesntknow/Symbiotic-8B, https://huggingface.co/reaperdoesntknow/Symiotic-14B
+- Modelos relacionados: https://huggingface.co/reaperdoesntknow/Symbiotic-1B, https://huggingface.co/reaperdoesntknow/Symbiotic-8B, https://huggingface.co/reaperdoesntknow/Symiotic-14B

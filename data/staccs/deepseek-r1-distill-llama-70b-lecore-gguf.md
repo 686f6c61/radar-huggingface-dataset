@@ -1,100 +1,98 @@
 # staccs/DeepSeek-R1-Distill-Llama-70B-lecore-GGUF
 
 ## Resumen
-DeepSeek-R1-Distill-Llama-70B-lecore-GGUF es una cuantización GGUF del modelo deepseek-ai/DeepSeek-R1-Distill-Llama-70B, publicada por el usuario staccs dentro de su flota "QwenCoin" y generada con su motor TensorFold. El modelo base es un destilado de razonamiento de DeepSeek (R1) sobre Llama-3.3-70B-Instruct, con 70.553.706.560 parámetros y una ventana de contexto heredada de Llama 3.3. Esta publicación no entrena ni modifica los pesos: solo aplica cuantización K-quant de llama.cpp con una asignación de bits por tensor medida (denominada lecore-mix), además de una build Q4_K_M estándar.
 
-El interés práctico está en el archivo lecore-mix de 27,19 GB, que según la model card mantiene MMLU 5-shot en 69,8% y GSM8K estricto en 83,0% sobre subconjuntos de evaluación, mientras que una cuantización afín de 3 bits simulada colapsa a 25,3% en MMLU y 0% en GSM8K. Eso lo convierte en una opción para ejecutar un modelo de razonamiento de 70B en equipos con 36 GB de memoria unificada o GPUs de 48 GB, donde un Q4_K_M de 42,52 GB no entra.
+El repositorio `staccs/DeepSeek-R1-Distill-Llama-70B-lecore-GGUF` es una distribución en formato GGUF del modelo `deepseek-ai/DeepSeek-R1-Distill-Llama-70B`, publicada por el usuario staccs bajo el paraguas de un proyecto denominado "open bake". El modelo base es un destilado de DeepSeek-R1 sobre la arquitectura Llama, con 70.553.706.560 parámetros totales (unos 70,5 mil millones), desarrollado originalmente por DeepSeek y redistribuido aquí en cuantizaciones GGUF para su uso en llama.cpp, Ollama y LM Studio.
 
-La ficha describe únicamente lo que la model card y los metadatos del repositorio permiten afirmar. No hay datos publicados de throughput, de contexto efectivo tras la cuantización ni de evaluación completa (solo subconjuntos con ruido de muestreo declarado de ±2-4 puntos).
+El interés de esta ficha reside en dos capas: por un lado, el modelo subyacente es un destilado de razonamiento de gran tamaño con licencia MIT, útil para tareas de razonamiento multi-paso y matemáticas; por otro, la model card del repositorio es inusualmente confusa y contiene afirmaciones sobre "circuitos" (SHA-256, QWork/1, Leanify/1) que el propio autor reconoce como no verificadas. El repositorio se presenta explícitamente como un "open bake" en estado pendiente, no como una versión validada del modelo.
+
+La relevancia práctica es limitada pero concreta: ofrece pesos GGUF de un modelo de 70B en dos cuantizaciones (lecore-mix de 25,33 GiB y Q4_K_M de 39,60 GiB) que caben en hardware de gama alta de consumo o en estaciones con 36 GB o 128 GB de memoria unificada. La licencia MIT del modelo base facilita el uso comercial, aunque la documentación del repositorio no aclara del todo el estado de los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.3, destilado de razonamiento DeepSeek-R1); arquitectura llama en llama.cpp |
+| Arquitectura | Transformer decoder-only, familia Llama (`LlamaForCausalLM`, `model_type: llama`) |
 | Parametros totales | 70.553.706.560 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el calculo de KV de la model card asume 8.192 tokens) |
-| Tipos de cuantizacion | lecore-mix (mezcla por tensor de Q2_K, Q3_K, Q4_K y Q8_0), Q4_K_M |
-| Idiomas soportados | en (ingles, segun metadatos y model card) |
-| Licencia | MIT (modelo base) con aplicacion adicional de Llama 3.3 Community License Agreement |
-| Formato de pesos | GGUF (safetensors solo como referencia del modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | lecore-mix (25,33 GiB de pesos), Q4_K_M (39,60 GiB de pesos) |
+| Idiomas soportados | en (ingles) segun la model card |
+| Licencia | MIT |
+| Formato de pesos | GGUF (repo de 72,8 GB); el modelo base upstream usa safetensors |
 
 ## Arquitectura y entrenamiento
-El modelo base es un transformer decoder-only de la familia Llama 3.3, fine-tuneado por DeepSeek a partir de Llama-3.3-70B-Instruct mediante destilación de las trayectorias de razonamiento de DeepSeek-R1. Esta publicación no incluye entrenamiento: la model card indica explícitamente "only quantization was done here: no retraining". Por tanto, no hay datos nuevos de tokens de entrenamiento, composición del dataset ni fases de RLHF o DPO atribuibles a este repositorio.
 
-La innovación técnica de esta build es la asignación de precisión por tensor. El archivo lecore-mix cuantiza desde los pesos bf16 originales con K-quants de llama.cpp, eligiendo para cada capa lineal el tipo GGUF que corresponde al ancho de bits medido por leCore según el daño KL (2 bits a Q2_K, 3 a Q3_K, 4 a Q4_K, 8 a Q8_0); embeddings y salida siguen el export MLX del mismo autor. La model card advierte que algunos anchos de tensor no son múltiplos de 256, por lo que llama.cpp puede recurrir a un tipo compatible para esos tensores. El repositorio incluye además un archivo `model-qwencoin-circuits.safetensors` que ninguna manifest cubre, y el modo "circuits" figura como pendiente de bake.
+El modelo base `deepseek-ai/DeepSeek-R1-Distill-Llama-70B` es un destilado de DeepSeek-R1 sobre la arquitectura Llama, con `LlamaForCausalLM` como clase de modelo y `model_type: llama`. Esto implica un transformer decoder-only estándar con atención causal, sin mezcla de expertos ni mecanismos híbridos SSM. El proceso de destilación consiste en transferir las capacidades de razonamiento del modelo R1 (originalmente entrenado con refuerzo) a un modelo Llama de 70B mediante entrenamiento supervisado sobre trazas de razonamiento generadas por el profesor; la model card del repositorio no aporta detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO adicionales.
+
+La innovación técnica que se anuncia en el repositorio (los "circuitos" SHA-256, QWork/1 y Leanify/1, junto con un supuesto manifiesto `qwencoin-circuits.json`) no está verificada: el propio autor marca la fila `forward-reads-circuit` como `fail` y reconoce que "una construcción que no produjo tensores no es un bake". La model card indica que no se ha generado ningún token desde ningún checkpoint con los loaders de TensorFold (ROCm, MLX, MPS), que están en PRs abiertos. En la práctica, debe tratarse como un GGUF estándar del modelo base, sin circuitos funcionales demostrados.
 
 ## Capacidades
-- Generación de texto conversacional en inglés, heredada de Llama-3.3-70B-Instruct.
-- Razonamiento multi-paso y cadenas de pensamiento destiladas de DeepSeek-R1; la model card no documenta el formato exacto de plantilla de chat para esta build.
-- Resolución de problemas matemáticos y de aritmética de varios pasos (evaluado en GSM8K).
-- Conocimiento general y respuesta a preguntas de opción múltiple (evaluado en MMLU).
-- Ejecución local en llama.cpp con backends HIP, Vulkan y Metal, y en Ollama y LM Studio.
-- Compatibilidad declarada con endpoints (tag `endpoints_compatible`).
-- No se documentan tool calling, function calling, capacidades de agente, visión, audio ni modo thinking explícito para esta cuantización; deben asumirse las del modelo base, no verificadas aquí.
+
+- Generación de texto y razonamiento multi-paso, heredadas del destilado de DeepSeek-R1.
+- Razonamiento matemático y resolución de problemas tipo GSM8K, con resultados reportados en la propia model card.
+- Generación de código y tareas de programación, aunque sin benchmarks específicos publicados en la información disponible.
+- Soporte de tool calling / function calling: la model card menciona un "tool slot" nativo con sintaxis `generic_openai/deepseek_plain` y `openai_tools_jinja`, pero el estado de esa integración está marcado como pendiente (`tool-slot` en la work list).
+- Capacidades de agente y razonamiento multi-paso: el modelo base soporta cadenas de razonamiento largas, aunque la model card no detalla un modo "thinking" explícito con etiquetas think.
+- Multilingüe: limitado a inglés según el campo `language: en` de la model card; no se declaran otros idiomas.
+- Capacidades especiales anunciadas (circuitos SHA-256, Leanify) no verificadas y, por tanto, no utilizables en producción.
 
 ## Casos de uso
-- Razonamiento matemático en local: el archivo lecore-mix permite ejecutar un 70B con 83,0% en GSM8K estricto sobre un equipo de 36 GB de memoria unificada (Mac) o una GPU de 48 GB, donde el Q4_K_M de 42,52 GB no cabe.
-- Asistente de análisis técnico con contexto medio: con un presupuesto de KV fp16 de 2,50 GiB para 8.192 tokens, encaja en flujos de revisión de documentos largos sin salir de la máquina del desarrollador.
-- Servicio de inferencia autoalojado en un solo nodo: al ser un GGUF estándar de llama.cpp, se puede servir con llama-server o a través de Ollama usando el comando `ollama run hf.co/staccs/DeepSeek-R1-Distill-Llama-70B-lecore-GGUF:Q4_K_M`.
-- Prototipado y evaluación de cuantizaciones: sirve como referencia práctica para comparar una mezcla por tensor frente a un Q4_K_M homogéneo en la misma tarea, con los números de MMLU y GSM8K publicados.
-- Educación e investigación en entornos con hardware limitado: permite estudiar el comportamiento de razonamiento de un destilado de R1 sin acceso a clústeres de A100/H100.
-- Integración en LM Studio para pruebas de escritorio: el autor indica que en un Mac de 36 GB el archivo que cabe es precisamente lecore-mix, lo que facilita evaluaciones rápidas sin infraestructura dedicada.
+
+- Razonamiento matemático asistido: el modelo puede resolver problemas de aritmética y álgebra paso a paso; la model card reporta un 83,0 % en GSM8K strict sobre una submuestra de 100 problemas, lo que lo hace adecuado para tutores o validadores de ejercicios.
+- Generación de código en pipelines de desarrollo: al ser un destilado de R1, mantiene capacidad de razonamiento sobre código; puede integrarse en flujos de revisión o generación de tests, aunque sin benchmarks de HumanEval publicados en la información disponible.
+- Despliegue local en estaciones de trabajo: la cuantización lecore-mix (25,33 GiB de pesos, 27,83 GiB totales) cabe en equipos con 36 GB de memoria unificada, como un Mac de 36 GB o una Strix Halo de 128 GB, lo que permite inferencia privada sin GPU dedicada.
+- Experimentación con llama.cpp y Ollama: el repositorio incluye instrucciones directas para `ollama run hf.co/staccs/DeepSeek-R1-Distill-Llama-70B-lecore-GGUF:Q4_K_M` y para `llama-cli -hf`, lo que facilita pruebas rápidas de razonamiento en local.
+- Evaluación de cuantizaciones: sirve como caso de estudio para comparar el impacto de cuantizaciones agresivas; la model card reporta una caída drástica de MMLU (69,8 % en lecore-mix frente a 25,3 % en una cuantización affine de 3 bits simulada).
+- Investigación sobre destilación de razonamiento: útil para estudiar cómo se comportan los destilados de R1 en formato GGUF y con cuantizaciones de baja precisión, aunque con la advertencia de que los "circuitos" anunciados no están validados.
+- Atención al cliente o asistentes conversacionales en inglés: el modelo soporta generación conversacional multi-turno, aunque la ausencia de plantilla de chat upstream (`Chat template: none upstream`) obliga a definir una plantilla propia.
 
 ## Benchmarks y rendimiento
-Datos publicados en la model card (lm-eval-harness 0.4.9, pesos desquantizados a bf16 en GPU; MMLU 5-shot sobre las 10 primeras preguntas de cada una de las 57 materias y GSM8K 5-shot sobre los 100 primeros problemas de test, greedy, 320 tokens nuevos, sin plantilla de chat). Son subconjuntos, con ruido declarado de ±2-4 puntos.
 
-| Modelo | MMLU (5-shot) | GSM8K estricto | GSM8K flexible |
+Los datos provienen de la model card del repositorio, ejecutados con lm-eval-harness 0.4.9 sobre los pesos enviados desquantizados a bf16 en GPU. Se trata de submuestras (primeras 10 preguntas de cada una de las 57 materias de MMLU; primeros 100 problemas de GSM8K), con un ruido de muestreo estimado de ±2–4 puntos.
+
+| Modelo | MMLU (5-shot) | GSM8K strict | GSM8K flexible |
 |---|---|---|---|
-| leCore mix (este repo) | 69,8% | 83,0% | 86,0% |
-| 3-bit affine estándar, grupo 64 (simulado) | 25,3% | 0,0% | 0,0% |
+| leCore mix (este repo) | 69,8 % | 83,0 % | 86,0 % |
+| stock 3-bit affine, group 64 (simulado) | 25,3 % | 0,0 % | 0,0 % |
 
-No se publican cifras de throughput ni de latencia para este checkpoint. Tampoco hay comparación con el modelo base sin cuantizar en la información disponible.
+No se han publicado resultados de benchmarks adicionales (HumanEval, MATH, BBH) en la información disponible. La comparación con la cuantización affine de 3 bits es interna al repositorio y no equivale a una comparación con otros modelos de la misma categoría.
 
 ## Requisitos de hardware
-- Pesos: 25,33 GiB para lecore-mix y 39,60 GiB para Q4_K_M (27,19 GB y 42,52 GB en disco respectivamente).
-- Presupuesto total con KV fp16 a 8.192 tokens: 27,83 GiB (lecore-mix) y 42,10 GiB (Q4_K_M); el estado de atención lineal no se contabiliza.
-- GPU de 24 GB: no cabe ninguna de las dos variantes según la tabla de la model card.
-- GPU de 36 GB (por ejemplo, Mac con memoria unificada de 36 GB): cabe lecore-mix, no Q4_K_M.
-- 128 GB Strix Halo: caben ambas variantes; el autor usa un pool HIP medido de 107,87 GiB.
-- GPU dedicadas recomendadas: no especificadas en la información; por tamaño, A100 80 GB o H100 encajan con holgura, y una RTX 4090 de 24 GB no es suficiente para ninguna de las dos builds.
-- Despliegue: llama.cpp (builds HIP, Vulkan y Metal), Ollama y LM Studio. TensorFold para ROCm, MLX y MPS está anunciado pero los loaders siguen en PRs abiertos y, según la model card, aún no se ha generado ningún token desde esos checkpoints.
-- Latencia y throughput: no publicados.
+
+- VRAM estimada para inferencia: lecore-mix requiere 27,83 GiB totales (25,33 GiB de pesos); Q4_K_M requiere 42,10 GiB totales (39,60 GiB de pesos).
+- GPU recomendadas: para Q4_K_M se necesita al menos 48 GB de VRAM (A100 80GB, H100, o memoria unificada de 128 GB en Strix Halo); para lecore-mix, 36 GB de memoria unificada o GPU de 40–48 GB.
+- ¿Cabe en GPU de consumo? No en tarjetas de 24 GB (RTX 4090, RTX 3090): la model card marca explícitamente "no" para 24 GB en ambas cuantizaciones. Sí cabe en equipos con 36 GB de memoria unificada (Mac de 36 GB) usando lecore-mix, y en Strix Halo de 128 GB con cualquiera de las dos.
+- Opciones de despliegue: llama.cpp (builds HIP, Vulkan y Metal), Ollama, LM Studio. TensorFold (ROCm, MLX, MPS) está anunciado pero sus loaders siguen en PRs abiertos y no se ha generado ningún token desde ningún checkpoint.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | MMLU | GSM8K | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| Este repo (lecore-mix) | 70,55B | no disponible | GGUF mixto 2-8 bits | 69,8% | 83,0% estricto | MIT + Llama 3.3 | Hugging Face, 5.874 descargas |
-| deepseek-ai/DeepSeek-R1-Distill-Llama-70B (base bf16) | 70,55B | no disponible | bf16 | no disponible en esta informacion | no disponible en esta informacion | MIT + Llama 3.3 | Hugging Face (oficial) |
-| Este repo (Q4_K_M) | 70,55B | no disponible | Q4_K_M | no disponible en esta informacion | no disponible en esta informacion | MIT + Llama 3.3 | Hugging Face |
+| Modelo | Parametros | Contexto | MMLU | GSM8K | Licencia | Formato |
+|---|---|---|---|---|---|---|
+| DeepSeek-R1-Distill-Llama-70B-lecore-GGUF (este repo) | 70,5B | no disponible | 69,8 % (submuestra) | 83,0 % strict (submuestra) | MIT | GGUF |
+| deepseek-ai/DeepSeek-R1-Distill-Llama-70B (base) | 70,5B | no disponible | no disponible | no disponible | MIT | safetensors |
+| DeepSeek-R1-Distill-Qwen-32B | 32,8B | no disponible | no disponible | no disponible | MIT | safetensors, GGUF |
+| Llama 3.3 70B Instruct | 70,6B | 128k | no disponible | no disponible | Llama 3.3 Community License | safetensors, GGUF |
 
-No se dispone de datos de benchmarks de terceros (por ejemplo, Llama-3.3-70B-Instruct sin destilar u otros destilados de R1 de 70B) en la información proporcionada, por lo que la comparativa se limita a las variantes del propio repositorio y su modelo base.
+La comparación se limita a parámetros y licencia, ya que la información proporcionada no incluye benchmarks de los modelos alternativos. El modelo base upstream y los destilados de Qwen son las alternativas naturales; Llama 3.3 70B es el competidor de mismo tamaño, pero con licencia comunitaria más restrictiva que la MIT de este repositorio.
 
 ## Limitaciones y advertencias
-- Solo se publican evaluaciones sobre subconjuntos (10 preguntas por materia en MMLU, 100 problemas en GSM8K), con ruido reconocido de ±2-4 puntos; no sustituyen a una evaluación completa.
-- El modelo está etiquetado únicamente en inglés; el rendimiento en castellano no está documentado y no debe asumirse.
-- La ventana de contexto efectiva tras la cuantización no se ha verificado; el cálculo de KV asume 8.192 tokens.
-- Algunos tensores tienen anchos no múltiplos de 256, por lo que llama.cpp puede sustituir el tipo previsto por uno compatible, alterando la mezcla declarada.
-- El archivo `model-qwencoin-circuits.safetensors` no está cubierto por ninguna manifest y el modo circuits figura como pendiente; no debe tratarse como funcionalidad operativa.
-- Los loaders de TensorFold para ROCm, MLX y MPS están en PRs abiertos y no han generado tokens; el soporte es anunciado, no verificado.
-- Licencia: además de MIT del modelo base, aplica el Llama 3.3 Community License Agreement con su Acceptable Use Policy, lo que impone condiciones adicionales al uso comercial y obliga a mantener la atribución "Built with Llama".
-- Riesgo de alucinación y sesgos: no evaluados en esta publicación; son los heredados del destilado de R1 sobre Llama 3.3 y no se han medido aquí.
-- No hay métricas de latencia ni throughput, lo que impide estimar costes de producción sin medir previamente.
-- El repositorio tiene 0 likes y 5.874 descargas, y está vinculado a un ecosistema (QwenCoin, aichat.fyi, pago por inferencia vía x402) que conviene evaluar por separado del artefacto técnico.
+
+- Los "circuitos" SHA-256, QWork/1 y Leanify/1 anunciados en la model card no están verificados: la propia gate marca `forward-reads-circuit` como `fail` y varias filas como `pending`. No deben asumirse capacidades criptográficas o de verificación en producción.
+- La model card retira explícitamente afirmaciones previas sobre "fleet bookends" y circuitos generados; el repositorio incluye un archivo `model-qwencoin-circuits.safetensors` que ningún manifiesto cubre.
+- Idiomas: solo inglés declarado; el rendimiento en castellano no está garantizado ni documentado.
+- Riesgo de alucinación: inherente a los modelos de razonamiento destilados, especialmente en tareas de matemáticas y código cuando la cuantización es agresiva; la caída de MMLU a 25,3 % en 3-bit affine simulada muestra la sensibilidad a la precisión.
+- Licencia MIT del modelo base, pero la documentación del repositorio no aclara si los pesos redistribuidos mantienen exactamente la licencia original; conviene verificar antes de uso comercial.
+- Sin plantilla de chat upstream (`Chat template: none upstream`), lo que obliga a definir una plantilla propia para uso conversacional.
+- No cabe en GPU de consumo de 24 GB; requiere 36 GB o más de memoria unificada o GPU de 48 GB.
+- Los benchmarks son submuestras con ruido de ±2–4 puntos; no deben citarse como resultados completos de MMLU o GSM8K.
+- El estado del repositorio es "open bake" pendiente; no es una versión validada ni recomendada para producción sin pruebas propias.
 
 ## Enlaces
+
 - Repositorio Hugging Face: https://huggingface.co/staccs/DeepSeek-R1-Distill-Llama-70B-lecore-GGUF
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Llama-70B
-- Export MLX del mismo autor: https://huggingface.co/staccs/DeepSeek-R1-Distill-Llama-70B-lecore-mlx
-- Build gated-HRR: https://huggingface.co/staccs/DeepSeek-R1-Distill-Llama-70B-lecore-hrr
-- TensorFold (repositorio): https://github.com/staccDOTsol/TensorFold
-- PR de TensorFold para ROCm: https://github.com/staccDOTsol/TensorFold/pull/4
-- PR de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/5
-- PR de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/6
-- QwenCoin (repositorio): https://github.com/staccDOTsol/qwencoin
-- Perfil del autor en Hugging Face: https://huggingface.co/staccs
-- Perfil del autor en GitHub: https://github.com/staccDOTsol
-- Servicio de pago por inferencia: https://aichat.fyi
-- Licencia Llama 3.3: https://www.llama.com/llama3_3/license/
+- PR de TensorFold #4: https://github.com/staccDOTsol/TensorFold/pull/4
+- PR de TensorFold #5: https://github.com/staccDOTsol/TensorFold/pull/5
+- PR de TensorFold #6: https://github.com/staccDOTsol/TensorFold/pull/6

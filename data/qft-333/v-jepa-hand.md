@@ -2,56 +2,50 @@
 
 ## Resumen
 
-V-JEPA Hand es un modelo de visión por computador publicado por el usuario qft-333 (identidad no verificada en la información disponible) que reconstruye de forma conjunta el movimiento 3D bilateral de las manos y la trayectoria de la cámara a partir de vídeo egocéntrico, en una sola pasada hacia delante. El repositorio de Hugging Face aloja los pesos de inferencia del artículo «V-JEPA Hand: Simple, Accurate and Fast 3D Hand and Camera Trajectory Recovery from Egocentric Videos» (arXiv 2610.26780).
+V-JEPA-Hand es un modelo publicado en Hugging Face por el usuario qft-333 bajo el identificador `qft-333/V-JEPA-Hand`. Por su nomenclatura, se enmarca en la familia de modelos V-JEPA (Video Joint Embedding Predictive Architecture) de Meta, una línea de modelos de representación visual autosupervisada que aprenden embeddings predictivos en el espacio latente en lugar de reconstruir píxeles. El sufijo "Hand" sugiere una especialización o ajuste orientado a la detección, segmentación o comprensión de manos en vídeo, una tarea relevante para interfaces humano-máquina, realidad aumentada y análisis de gestos.
 
-El modelo se construye sobre un encoder de vídeo V-JEPA 2.1 afinado y suma 607.143.035 parámetros, empaquetados en un único `model.safetensors` dentro de un repositorio de 2,4 GB. La salida es una malla de mano en el espacio paramétrico MANO; los assets de MANO no se distribuyen con los pesos y deben obtenerse por separado bajo la licencia de sus propietarios.
+El repositorio contiene 607.143.035 parámetros en formato safetensors (aproximadamente 607 millones) y ocupa 2,4 GB, lo que es coherente con un modelo de tamaño medio orientado a visión. El pipeline declarado es "other", lo que indica que no se ajusta a las categorías estándar de Hugging Face (como image-classification o video-classification) y probablemente requiere carga mediante código personalizado.
 
-Su interés radica en unificar dos problemas que habitualmente se abordan por separado —pose de manos y estimación de trayectoria de cámara— sin depender de SLAM geométrico ni de optimización iterativa, lo que resulta atractivo para AR/VR, robótica de imitación y anotación automática de datasets egocéntricos. No es un modelo de lenguaje: no genera texto ni acepta instrucciones en lenguaje natural.
+Es importante señalar que la model card actual no contiene documentación técnica: indica únicamente que los pesos están temporalmente no disponibles mientras se someten a un proceso de revisión interna de Microsoft, y ofrece un correo de contacto para solicitar acceso anticipado. No hay información publicada sobre arquitectura exacta, datos de entrenamiento, licencia ni idiomas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder de vídeo V-JEPA 2.1 afinado (transformer, aprendizaje auto-supervisado en espacio latente) con cabezas de predicción para pose de manos y trayectoria de cámara; el diseño exacto de las cabezas no se detalla en la información disponible |
-| Parámetros totales | 607.143.035 |
-| Parámetros activos | No aplica (modelo denso, no es MoE) |
-| Longitud de contexto | No disponible (modelo de vídeo; no se especifican número de fotogramas ni resolución de entrada) |
-| Tipos de cuantización | No disponible; solo se publican pesos en `safetensors` sin variantes cuantizadas |
-| Idiomas soportados | No aplica (modelo de visión); la model card está redactada en inglés |
-| Licencia | No disponible |
-| Formato de pesos | `safetensors` (`model.safetensors`) + `config.json` con configuración y checksum |
-| Tamaño del repositorio | 2,4 GB |
-| Pipeline declarado | `other` |
-| Entrada / salida | Vídeo egocéntrico → parámetros de mano bilateral (MANO) + trayectoria de cámara; el demo genera vídeo con superposición de mallas (azul mano izquierda, naranja mano derecha) |
-| Descargas / likes | 18 / 5 |
+| Arquitectura | no disponible (presumiblemente V-JEPA, transformer de representación visual) |
+| Parametros totales | 607.143.035 |
+| Parametros activos | no aplica (no consta como MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La model card es muy escueta: indica únicamente que `model.safetensors` contiene los pesos de inferencia, incluido el encoder V-JEPA 2.1 afinado. V-JEPA es una familia de arquitecturas de predicción conjunta en espacio latente (Joint Embedding Predictive Architecture) entrenadas de forma auto-supervisada sobre vídeo, que predicen representaciones de fotogramas futuros en lugar de píxeles. Sobre esa base, el modelo añade una etapa que resuelve simultáneamente la pose de ambas manos y la trayectoria de la cámara; el mecanismo concreto de decodificación, el número de fotogramas procesados por pasada y la resolución de entrada no se especifican en la información disponible.
+No se ha publicado información técnica en la model card sobre la arquitectura interna, el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de alineación como RLHF o DPO. Por la denominación V-JEPA, cabe esperar una arquitectura basada en transformers con un objetivo de predicción en el espacio latente (aprendizaje autosupervisado de representaciones de vídeo), pero este extremo no está confirmado por el autor en la información disponible.
 
-Tampoco se detallan el volumen ni la composición del dataset de entrenamiento, la existencia de ajuste fino supervisado con anotaciones MANO, ni el uso de RLHF/DPO (no aplicables en un modelo de este tipo). La innovación declarada por los autores es de tipo metodológico: recuperación conjunta de manos y cámara en una sola pasada, presentada como «simple, precisa y rápida» frente a enfoques por fotograma o pipelines geométricos. La afirmación de rapidez no viene acompañada de métricas de latencia o throughput en la información proporcionada.
+Tampoco se detalla si el modelo es un encoder puro para extracción de características, si incorpora cabeceras específicas para tareas de manos (detección de keypoints, segmentación, clasificación de gestos) o si se trata de un ajuste fino sobre un checkpoint V-JEPA preentrenado. Toda esta información debe considerarse no disponible hasta que el autor publique documentación o se liberen los pesos.
 
 ## Capacidades
 
-- Reconstrucción 3D de ambas manos (pose y forma) en el espacio paramétrico MANO a partir de vídeo egocéntrico.
-- Estimación de la trayectoria de la cámara en la misma pasada que la pose de manos, sin módulo de SLAM separado.
-- Procesamiento de vídeo (pipeline `video`), no de imagen suelta ni de texto.
-- Generación de mallas para visualización: el demo produce un vídeo silencioso con overlays de color por mano.
-- Interfaz Gradio disponible en el repositorio de código para pruebas interactivas.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso guiado por instrucciones ni comportamiento de agente.
-- No tiene capacidades multilingües ni de generación de texto.
-- No se documentan modos especiales (thinking, audio, visión general más allá de la tarea específica).
+- No se han documentado capacidades específicas en la model card.
+- Por el nombre y la familia presumible (V-JEPA), se orientaría a representación y comprensión de vídeo, posiblemente centrada en manos.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no aplica o no disponible (modelo de visión).
+- Modo thinking, visión, audio u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Anotación automática de datasets egocéntricos: el modelo etiqueta pose de manos y trayectoria de cámara sobre grabaciones de cámaras corporales o gafas inteligentes, reduciendo el coste de anotación manual en corpus de AR/VR e investigación de interacción.
-- Robótica de imitación (learning from demonstration): a partir de vídeos egocéntricos de operarios, extraer la cinemática de ambas manos y la trayectoria del punto de vista para construir demostraciones utilizables en políticas de manipulación.
-- Análisis de destreza manual en entornos industriales o de cocina: cuantificar tiempos, trayectorias y coordinación bimanual en tareas de montaje o preparación de alimentos grabadas en primera persona.
-- AR/VR sin guantes: seguimiento de manos en primera persona para prototipos de interfaz, siempre que la latencia medida en el entorno real resulte aceptable (no publicada).
-- Reconstrucción de trayectoria para post-producción y VFX de bajo coste: obtener el movimiento de cámara de un vídeo egocéntrico para integrar elementos virtuales sin equipamiento de motion capture.
-- Investigación en rehabilitación y análisis de movimiento: estimar la cinemática de la mano en grabaciones clínicas o domiciliarias, con las cautelas propias de un modelo sin validación clínica publicada.
-- Benchmarking interno de pipelines de pose: usar el modelo como referencia para comparar soluciones de seguimiento de manos o de odometría visual en vídeo egocéntrico.
+Dado que no hay documentación funcional publicada, los siguientes casos son hipótesis razonables basadas en la denominación del modelo y deben validarse una vez se disponga de acceso a los pesos y a la documentación técnica:
+
+- Análisis de gestos en vídeo: extracción de representaciones de manos para clasificar gestos en tiempo real en aplicaciones de realidad aumentada o realidad virtual.
+- Interfaces humano-máquina sin contacto: uso de embeddings de manos para controlar sistemas mediante movimientos, útil en entornos sanitarios o industriales.
+- Rehabilitación y seguimiento clínico: análisis de movimiento de manos en vídeo para evaluar progreso motor en pacientes.
+- Accesibilidad: reconocimiento de lenguaje de signos a partir de representaciones espacio-temporales de las manos.
+- Análisis deportivo: seguimiento de la posición y dinámica de las manos en vídeos de entrenamiento (por ejemplo, en escalada o tenis).
+- Investigación en representación visual: uso como encoder congelado para tareas downstream (detección, segmentación, clasificación) mediante probing lineal.
 
 ## Benchmarks y rendimiento
 
@@ -59,43 +53,27 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para los pesos: aproximadamente 2,4 GB en fp32 (coherente con el tamaño del repositorio) y unos 1,2 GB en fp16/bf16, calculado a partir de los 607 millones de parámetros.
-- VRAM total de inferencia: no publicada. Como estimación, la decodificación de vídeo y las activaciones por fotograma suelen dominar el consumo; con clips cortos es razonable esperar un rango de 4-8 GB, pero debe medirse en el entorno real.
-- GPU recomendadas: no especificadas por el autor. Por tamaño de pesos, cualquier GPU con 8 GB o más debería poder cargar el modelo; para procesar vídeo a resolución y número de fotogramas altos conviene una A100, H100, L40S o RTX 4090.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090, siempre que el pipeline de vídeo no incremente demasiado el uso de memoria.
-- Opciones de despliegue: script `demo.py` del repositorio oficial e interfaz Gradio. No se documentan integraciones con vLLM, TGI, llama.cpp ni Ollama (no aplicables a un modelo de visión de este tipo), ni exportaciones a ONNX o TensorRT.
-- Dependencia adicional: los ficheros de MANO deben descargarse aparte desde el sitio oficial y colocarse en la ruta indicada (`--mano-dir`).
+- VRAM estimada para inferencia en fp32: aproximadamente 2,4 GB solo para pesos, más overhead de activaciones; en fp16/bf16 se reduciría a unos 1,2 GB.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para inferencia en precisión reducida (RTX 3060, RTX 4060, A10, L4).
+- Cabe en GPU de consumo: sí, previsiblemente en modelos con 6 GB o más, aunque no se ha verificado.
+- Opciones de despliegue: al no estar los pesos disponibles y no documentarse la arquitectura, no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama o TGI. Al tratarse de un modelo de visión, lo habitual sería usar PyTorch con `transformers` o código personalizado.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas en la información disponible. Los datos de las alternativas que figuran a continuación no han podido verificarse en las fuentes proporcionadas y se marcan como no disponibles; la comparación es solo cualitativa.
-
-| Modelo | Enfoque | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| V-JEPA Hand | Manos + trayectoria de cámara en una pasada, vídeo egocéntrico | 607.143.035 | No disponible | No disponible | Pesos en Hugging Face |
-| HaMeR | Reconstrucción de mano en imagen RGB, por fotograma | No disponible | No aplica | No disponible | Público |
-| WiLoR | Reconstrucción de mano en imagen RGB, extremo a extremo | No disponible | No aplica | No disponible | Público |
-| V-JEPA 2 (encoder base) | Representaciones de vídeo auto-supervisadas, sin cabeza de pose | No disponible | No aplica | No disponible | Público |
-
-La diferencia funcional principal frente a los reconstructores de mano por fotograma es que V-JEPA Hand modela implícitamente la secuencia y devuelve también la trayectoria de cámara, lo que evita combinar dos sistemas independientes. Frente al encoder V-JEPA 2 sin ajustar, añade las cabezas específicas de la tarea y el ajuste fino correspondiente.
+No disponible. No se dispone de información suficiente sobre este modelo (arquitectura, tarea exacta, licencia) para establecer una comparación fiable con alternativas como V-JEPA de Meta u otros modelos de representación de vídeo.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: sin términos explícitos no puede asumirse uso comercial; es un bloqueo potencial para producción.
-- Dependencia de MANO: los assets no se incluyen y su licencia es independiente, con restricciones habituales para uso comercial que deben revisarse en el sitio oficial.
-- Sesgos desconocidos: no se documentan la composición del dataset de entrenamiento, la distribución demográfica ni la variedad de condiciones de captura (iluminación, tono de piel, oclusiones, guantes), por lo que el comportamiento fuera de la distribución de entrenamiento es incierto.
-- Riesgo de error en pose: la reconstrucción monocular de manos es propensa a ambigüedades de profundidad, autoclusión y manos fuera de encuadre; no se publican métricas de error que permitan acotar la precisión.
-- Trayectoria de cámara: al no apoyarse en SLAM geométrico declarado, la deriva en secuencias largas es un riesgo plausible que no se cuantifica en la información disponible.
-- Sin datos de benchmarks, latencia ni requisitos de hardware: cualquier decisión de producción exige una evaluación propia.
-- Idiomas: no aplica; no es un modelo de texto. La documentación solo está en inglés.
-- Madurez: 18 descargas y 5 likes en el momento de la consulta; validación comunitaria prácticamente nula.
-- Búsqueda web sin resultados relevantes: las consultas realizadas devolvieron páginas sobre teoría cuántica de campos y la transformada cuántica de Fourier, ajenas a este modelo, por lo que no se ha podido contrastar información adicional fuera de la model card.
+- Pesos no disponibles actualmente: la model card indica que están en revisión interna por Microsoft, por lo que no se puede descargar ni evaluar el modelo.
+- Licencia no especificada: no se puede confirmar si el uso comercial está permitido.
+- Sin documentación técnica: no hay información sobre arquitectura, datos de entrenamiento, sesgos ni métricas.
+- Riesgo de alucinación y sesgos: no evaluable sin acceso al modelo.
+- Idiomas y dominios: no disponible.
+- Para producción: no se recomienda su uso hasta que el autor publique documentación y libere los pesos con una licencia clara.
+- Posible confusión de identidad: el nombre imita la familia V-JEPA de Meta, pero el autor es un usuario independiente; conviene verificar la procedencia antes de integrarlo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/qft-333/V-JEPA-Hand
-- Artículo (arXiv 2610.26780): https://huggingface.co/papers/2610.26780
-- Página del proyecto: https://qft-333.github.io/V-JEPA-Hand-Page/
-- Código e instrucciones de instalación: https://github.com/qft-333/V-JEPA-Hand
-- Assets MANO (licencia independiente): https://mano.is.tue.mpg.de/
+- Hugging Face: https://huggingface.co/qft-333/V-JEPA-Hand
+- Contacto de acceso anticipado indicado en la model card: lirc23@mails.tsinghua.edu.cn

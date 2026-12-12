@@ -5,7 +5,7 @@
   "author": "rob-x-ai",
   "url": "https://huggingface.co/rob-x-ai/kai-decider-30b-glimmer-GGUF",
   "created_at": "2026-12-05T23:40:25.000Z",
-  "updated_at": "2026-12-06T00:03:27.000Z",
+  "updated_at": "2026-12-12T10:26:48.000Z",
   "license": "muse-spark-open",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -29,7 +29,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 147,
+  "downloads_30d": 214,
   "trending_score": 0,
   "parameters": 27854794240,
   "parameters_human": "27.85B",

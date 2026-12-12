@@ -5,7 +5,7 @@
   "author": "sinanelms",
   "url": "https://huggingface.co/sinanelms/Gemma4-E2B-Turkish-Legal-QA-v4-GGUF",
   "created_at": "2026-12-02T01:41:02.000Z",
-  "updated_at": "2026-12-03T14:38:20.000Z",
+  "updated_at": "2026-12-12T00:53:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 1531,
+  "downloads_30d": 1894,
   "trending_score": 0,
   "parameters": 4628569635,
   "parameters_human": "4.63B",
@@ -52,5 +52,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Amazon.co.uk: Home",
+      "url": "https://www.amazon.co.uk/stores/Home/page/E469B3CC-5087-49D3-B391-4DDAC59648CE",
+      "snippet": "Amazon Mobile App Customer Service Accessibility Lists and Gifting Report illegal content £ GBP - Pounds United Kingdom Amazon …Read more"
+    }
+  ]
 }

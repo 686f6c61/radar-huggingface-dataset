@@ -46,16 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "olduvai-jp (olduvai-jp) - Hugging Face",
-      "url": "https://huggingface.co/olduvai-jp",
-      "snippet": "Org profile for olduvai-jp on Hugging Face, the AI community building the future."
-    },
-    {
-      "title": "OLDUVAI inc. - GitHub",
-      "url": "https://github.com/olduvai-jp",
-      "snippet": "ComfyUI の出力ディレクトリを監視し、生成物を S3 へ自動アーカイブするプラグイン Python 2 2"
-    }
-  ]
+  "sources": []
 }

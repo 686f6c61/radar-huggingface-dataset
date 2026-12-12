@@ -2,109 +2,109 @@
 
 ## Resumen
 
-Ordicio on-device translator es una familia de modelos de traducción automática neuronal de tamano reducido, publicada por el desarrollador ordicio, pensada para ejecutarse en el dispositivo (on-device) dentro de las aplicaciones de Ordicio. Su función concreta es traducir valores de atributos y fichas de datos de articulos de coleccionismo entre 16 idiomas, con el ingles como pivote. Incluye 30 direcciones de traduccion (en↔x) y un detector de idioma independiente de 2,2 MB (0,75 MB de descarga) que decide qué modelo cargar en cada caso.
+Ordicio Translator es una familia de modelos de traducción automática neuronal disenada para ejecutarse en el dispositivo (on-device) en las aplicaciones de la plataforma Ordicio. El modelo traduce valores de atributos y fichas de datos de articulos de coleccionista entre 17 idiomas, con el ingles como pivote: existen 32 direcciones directas ingles-idioma y idioma-ingles, y el resto de combinaciones pasa por ingles. Lo desarrolla Ordicio y se publica bajo licencia MPL-2.0.
 
-Tecnicamente, cada dirección es un transformer encoder + decoder SSRU cuantizado a int8 mediante `intgemm8` con alphas del motor bergamot-translator. Los modelos derivan de los estudiantes de Firefox Translations de Mozilla y se han ajustado finamente sobre textos de coleccionismo traducidos por Gemma 4 31B, con una época adicional de entrenamiento consciente de cuantizacion. La huella es muy contenida: unos 23 MB por dirección (13 MB para sv, da y nb; 34 MB para ja, ko y zh comprimidos con gzip).
+Tecnicamente no es un unico modelo, sino un paquete de modelos Marian derivados de los estudiantes de Firefox Translations (proyecto de Mozilla), con arquitectura transformer encoder mas decodificador SSRU y cuantizacion int8 mediante `intgemm8` del motor bergamot-translator. Cada direccion ocupa unos 23 MB comprimidos (13 MB para sueco, danes, noruego bokmal y turco; 34 MB para japones, coreano y chino), lo que permite su despliegue en navegador via WebAssembly con una latencia de aproximadamente 18 ms por valor en un solo nucleo.
 
-Su relevancia actual reside en la combinacion de latencia muy baja (unos 18 ms por valor en el motor WebAssembly sobre un solo nucleo), ausencia de dependencia de servidor y una calidad que, segun la model card, supera a los modelos de Firefox en todas las direcciones evaluadas con referencias. Es un caso de destilacion de un modelo grande (Gemma 4 31B) hacia estudiantes compactos para un dominio vertical muy acotado.
+La relevancia actual radica en su enfoque de traduccion local sin conexion, con un detector de idioma propio de 2,4 MB (0,72 MB de descarga) que clasifica 18 etiquetas (17 idiomas mas `zxx` para contenido no traducible) y que supera a Lingua y fastText en valores cortos. El ajuste fino se realizo sobre textos de coleccionismo traducidos por un profesor Gemma 4 31B, con una epoca de cuantizacion consciente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder + decoder SSRU (familia Marian, estudiantes de Firefox Translations) |
+| Arquitectura | Transformer encoder + decodificador SSRU (Marian), cuantizado int8 |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (`intgemm8` con alphas, `int8shiftAlphaAll`); pesos float en `.npz` para reentrenamiento |
-| Idiomas soportados | en, de, fr, es, it, nl, pt (Brasil), pl, sv, da, nb, fi, ja, ko, zh-Hans, zh-Hant |
+| Longitud de contexto | no disponible (el detector trunca a `maxChars` = 1000 caracteres) |
+| Tipos de cuantizacion | int8 (`intgemm8` con alphas, `int8shiftAlphaAll`) |
+| Idiomas soportados | en, de, fr, es, it, nl, pt (Brasil), pl, sv, da, nb, fi, tr, ja, ko, zh-Hans, zh-Hant (17 idiomas, 32 direcciones) |
 | Licencia | MPL-2.0 |
-| Formato de pesos | `.bin.gz` (modelos int8 comprimidos con gzip), `.spm.gz` (vocabularios SentencePiece), `.npz` (pesos float Marian) |
+| Formato de pesos | `.bin` int8 comprimido con gzip para inferencia; `.npz` con pesos float Marian en `source/<version>/` para reentrenamiento |
 
 ## Arquitectura y entrenamiento
 
-Cada direccion es un modelo de traduccion neuronal de tipo encoder transformer con decoder SSRU (single-step recurrent unit), la arquitectura empleada por los estudiantes de Firefox Translations. Los pesos se distribuyen cuantizados a int8 con la variante `intgemm8` con alphas del motor bergamot-translator, configurado con `beam-size` 1 y `gemm-precision` `int8shiftAlphaAll`, y sin lista corta lexica (shortlist), que segun el autor degradaba la calidad en valores cortos. Los vocabularios son SentencePiece (`.spm`).
+Cada direccion de traduccion es un modelo Marian independiente con encoder transformer y decodificador SSRU, heredado de los modelos estudiante de Firefox Translations. La inferencia se ejecuta con el motor bergamot-translator en configuracion `beam-size: 1` y `gemm-precision: int8shiftAlphaAll`, sin lista corta lexica (shortlist) porque esta degradaba la calidad en valores cortos. Los pesos float originales se distribuyen en formato `.npz` bajo `source/<version>/<src>-<tgt>.npz`, mientras que las aplicaciones consumen los `.bin` int8 comprimidos.
 
-El entrenamiento parte de los pesos float de los estudiantes publicados por Mozilla y se ajusta en cuatro epocas con tasa de aprendizaje 2e-5 sobre 10.900 textos ingleses de coleccionismo (valores de atributos de un catalogo de clasificacion y notas de socios) traducidos por Gemma 4 31B en 4 bits a los 15 idiomas, mezclados con frases de WMT y NTREX-128. Despues se aplica una epoca adicional de entrenamiento consciente de cuantizacion a 8 bits para que el modelo int8 iguale al float. Para el coreano se excluyeron los pares del profesor que copiaban intacto un texto de tres o mas palabras, porque el modelo aprendia a dejar frases enteras en ingles. El detector de idioma es un modelo lineal sobre n-gramas de caracteres hasheados (FNV-1a de 32 bits, 131.072 buckets, n-gramas de 1 a 4, maximo 1.000 caracteres, 17 etiquetas incluida `zxx`).
+El ajuste fino se realizo sobre textos de coleccionismo traducidos por un profesor Gemma 4 31B, mas una epoca de cuantizacion consciente (excepto en la direccion en→tr). La direccion tr→en es el modelo int8 original de Mozilla de la ejecucion de entrenamiento `spring-2024_SDD81N6sRu61LOL4xZJc-Q`, sin ajuste fino adicional. El detector de idioma es un modelo lineal sobre n-gramas de caracteres hasheados con FNV-1a de 32 bits, 131.072 buckets, n-gramas de 1 a 4, 18 etiquetas, normalizacion L2 y softmax calibrado mediante temperatura. El preprocesado del detector incluye mapeos especificos (İ a i, sigma final a sigma, digitos a 0, colapso de espacios) para garantizar consistencia entre JavaScript, Python y Dart VM.
 
 ## Capacidades
 
-- Traduccion de texto entre ingles y 15 idiomas en ambas direcciones (30 direcciones en↔x); los pares entre idiomas no ingleses se enrutan a traves del ingles.
-- Deteccion de idioma integrada con 17 etiquetas (16 idiomas mas `zxx` para contenido no traducible como nombres, codigos o numeros de modelo).
-- Preservacion de valores que no deben traducirse: nombres, titulos y codigos se mantienen sin cambios con el doble de frecuencia que los modelos de Firefox en el conjunto de prueba del autor.
-- Ejecucion on-device en WebAssembly, sin llamadas a servidor, con unos 18 ms por valor sobre un solo nucleo.
-- Orientacion especifica a textos cortos y valores de atributos (no a documentos largos).
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Traduccion de texto entre 17 idiomas con ingles como pivote (32 direcciones directas).
+- Deteccion automatica de idioma con 18 etiquetas, incluida `zxx` para contenido no traducible (nombres, codigos, numeros de modelo).
+- Traduccion de valores cortos y atributos (no solo frases completas), optimizada para fichas de datos de coleccionismo.
+- Preservacion de valores que no deben traducirse (nombres, titulos, codigos), con una tasa de conservacion del doble que el modelo de Firefox.
+- Ejecucion on-device en WebAssembly sin conexion ni dependencia de servidor.
+- Soporte de chino simplificado y tradicional como idiomas distintos.
+- No dispone de tool calling, capacidades de agente, vision ni audio.
 
 ## Casos de uso
 
-- Traduccion de fichas de producto en apps de coleccionismo: el modelo traduce valores de atributos y notas de socios en el dispositivo, con unos 18 ms por valor, lo que permite mostrar la interfaz localizada sin esperas de red.
-- Catalogacion multilingue de articulos: al traducir en ambas direcciones con el ingles como pivote, un catalogo en espanol puede publicarse en japones o coreano pasando por en, manteniendo coherencia de vocabulario en todo el catalogo.
-- Filtrado previo con deteccion de idioma: el detector de 0,75 MB decide qué direccion cargar y descarta contenido no traducible (`zxx`), evitando enviar nombres o codigos al traductor.
-- Aplicaciones moviles y web sin conectividad: al ejecutarse en WebAssembly y ocupar entre 13 y 34 MB por direccion, encaja en apps que deben funcionar offline o con ancho de banda limitado.
-- Localizacion de contenido generado por usuarios: notas y descripciones cortas escritas por usuarios pueden traducirse al vuelo en la app, con la ventaja de que los modelos conservan mejor los nombres propios y codigos.
-- Busqueda y coincidencia de articulos entre mercados: la traduccion de valores de atributos permite normalizar terminos de busqueda entre idiomas (por ejemplo, de aleman a ingles) antes de indexar o comparar.
-- Preprocesamiento para pipelines de datos: los pesos float en `.npz` permiten reentrenar o adaptar los estudiantes a un dominio nuevo sin partir de cero, reutilizando la receta de ajuste fino del autor.
+- Traduccion de fichas de catalogo de coleccionismo: el modelo traduce atributos, notas de miembros y valores de lista en la propia aplicacion, sin enviar datos a un servidor, gracias al paquete de modelos por direccion y al detector que decide que modelo cargar.
+- Aplicaciones moviles y web sin conectividad: al ejecutarse en WebAssembly con ~18 ms por valor en un nucleo, permite traduccion instantanea en dispositivos de gama baja y en escenarios offline.
+- Deteccion previa de idioma en pipelines multilingues: el detector de 0,72 MB clasifica valores cortos con 0,90 de exactitud, muy por encima de Lingua (0,83) y fastText (0,74), y puede usarse como paso previo independiente.
+- Localizacion de contenido generado por usuarios en marketplaces: traduccion de titulos y descripciones cortas donde la preservacion de nombres propios y codigos es critica, con conservacion mejorada frente al modelo base de Firefox.
+- Traduccion de documentacion tecnica breve y etiquetas de producto en 17 idiomas con un coste de almacenamiento reducido (13-34 MB por direccion).
+- Integracion en extensiones de navegador o PWA: el formato int8 y el motor bergamot permiten empaquetar el traductor en el cliente sin backend.
+- Filtrado y normalizacion de datos multilingues: el detector `zxx` permite descartar contenido no traducible antes de pasarlo a un motor de traduccion mayor.
 
 ## Benchmarks y rendimiento
 
-Calidad medida con chrF++ en el motor WebAssembly de bergamot sin shortlist, frente al modelo de Firefox de la misma direccion, sobre 150 valores ingleses de un catalogo de coleccionismo con traducciones de referencia:
+Calidad medida con chrF++ en el motor bergamot WebAssembly sin shortlist, frente al modelo de Firefox de la misma direccion, sobre 150 valores en ingles de un catalogo de coleccionismo:
 
-| en → | de | fr | es | pl | fi | ja | ko | zh-Hans |
-|---|---|---|---|---|---|---|---|---|
-| Firefox | 69,1 | 67,5 | 67,8 | 60,0 | 60,7 | 32,5 | 42,5 | 25,1 |
-| Este modelo | 70,7 | 70,9 | 69,2 | 64,4 | 65,1 | 40,6 | 46,1 | 36,3 |
+| en → | de | fr | es | pl | fi | tr | ja | ko | zh-Hans |
+|---|---|---|---|---|---|---|---|---|---|
+| Firefox | 69,1 | 67,5 | 67,8 | 60,0 | 60,7 | 54,4 | 32,5 | 42,5 | 25,1 |
+| Ordicio | 70,7 | 70,9 | 69,2 | 64,4 | 65,1 | 58,6 | 40,6 | 51,0 | 36,3 |
 
-| → en (referencias como origen) | de | fr | es | pl | fi | ja | ko | zh-Hans |
+| → en (referencias como fuente) | de | fr | es | pl | fi | ja | ko | zh-Hans |
 |---|---|---|---|---|---|---|---|---|
 | Firefox | 75,0 | 74,4 | 73,6 | 69,3 | 66,0 | 58,2 | 57,9 | 55,0 |
-| Este modelo | 76,8 | 74,7 | 75,4 | 69,4 | 67,4 | 59,2 | 61,9 | 59,0 |
+| Ordicio | 76,8 | 74,7 | 75,4 | 69,4 | 67,4 | 61,1 | 61,9 | 59,0 |
 
-Para it, nl, pt, sv, da, nb y zh-Hant no hay conjunto de referencia; sobre 300 traducciones del profesor reservadas, el autor reporta ganancias de 4 a 32 chrF++ desde el ingles y de 1 a 9 hacia el ingles frente a los modelos de Firefox.
+Exactitud del detector de idioma:
 
-Detector de idioma:
-
-| Precision | Este detector | Lingua | fastText lid.176 |
+| Conjunto | Ordicio | Lingua | fastText lid.176 |
 |---|---|---|---|
-| Valores cortos (reservados, 6.877) | 0,89 | 0,83 | 0,74 |
-| Frases (WMT / NTREX reservados, 2.649) | 1,00 | 0,99 | 0,98 |
+| Valores cortos (7.311, held out) | 0,90 | 0,83 | 0,74 |
+| Frases WMT/NTREX (2.735, held out) | 1,00 | 0,99 | 0,98 |
 
-En valores cortos, el 78 % de las predicciones alcanzan probabilidad 0,9 y el 98,7 % de esas son correctas.
+No se han publicado resultados de MMLU, HumanEval ni GSM8K, ya que no es un modelo generativo de proposito general. Las direcciones it, nl, pt, sv, da, nb y zh-Hant no tienen conjunto de referencia publicado.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el motor objetivo es WebAssembly (bergamot-translator) sobre un solo nucleo, con unos 18 ms por valor; no requiere GPU.
-- VRAM estimada: no aplica en el modo previsto (CPU); no se publican requisitos de VRAM para ejecucion en GPU.
-- GPU recomendadas: no disponible; el diseno esta orientado a CPU y a entornos de navegador o moviles.
-- Cabida en GPU de consumo: irrelevante para el caso de uso previsto; el modelo esta pensado para ejecutarse sin acelerador.
-- Despliegue: bergamot-translator con configuracion `beam-size` 1 y `gemm-precision` `int8shiftAlphaAll`; los pesos float `.npz` permiten otros flujos, pero no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Almacenamiento y descarga: unos 23 MB por direccion (13 MB para sv, da y nb; 34 MB para ja, ko y zh), mas 0,75 MB del detector; el repositorio completo ocupa 4,5 GB por incluir los pesos float.
+- VRAM: no aplica en el sentido tradicional; el modelo se ejecuta en CPU. El paquete completo ronda los 5 GB en reposo, pero solo se descarga la direccion necesaria (13-34 MB comprimidos).
+- Memoria: cada modelo int8 ocupa decenas de MB en RAM tras descomprimir; el detector 2,4 MB.
+- GPU: no requiere GPU; funciona en CPU de un solo nucleo con el motor bergamot WebAssembly.
+- Dispositivos consumer: cabe en cualquier navegador moderno, movil de gama baja y sistemas embebidos.
+- Despliegue: motor bergamot-translator (WebAssembly), con soporte de `intgemm8`. No esta pensado para vLLM, llama.cpp, Ollama ni TGI, que no soportan este formato.
+- Latencia: aproximadamente 18 ms por valor en un nucleo; los modelos turcos pequenos tardan un 40 % menos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad (chrF++ en→de) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| Ordicio translator | no disponible | no disponible | 70,7 | MPL-2.0 | Hugging Face |
-| Firefox Translations (estudiante en→de) | no disponible | no disponible | 69,1 | MPL-2.0 | GitHub de Mozilla |
-| Gemma 4 31B (profesor) | 31B (aproximado por el nombre) | no disponible | no disponible | Apache 2.0 | no disponible en la informacion |
+| Ordicio Translator | no disponible | no disponible | 17 (32 direcciones) | MPL-2.0 | On-device, int8, WebAssembly |
+| Firefox Translations (Mozilla) | no disponible | no disponible | multiple | MPL-2.0 | On-device, base de Ordicio |
+| Marian NMT (Helsinki-NLP) | variable por par | no disponible | cientos de pares | varía (MIT/Apache en muchos) | Servidor, float/int8 |
+| NLLB-200 (Meta) | 600M-54B | 512 tokens | 200 | CC-BY-NC-4.0 | Servidor, multilingue masivo |
 
-La comparacion con Gemma 4 31B es asimetrica: el modelo grande actua como profesor y no se ha evaluado con la misma metrica en la informacion disponible; se incluye por ser el origen de los datos de ajuste. No se dispone de datos de otros traductores on-device comparables en la informacion proporcionada.
+La ventaja de Ordicio frente a Firefox Translations es la mejora de chrF++ en todas las direcciones evaluadas y la preservacion de valores no traducibles. Frente a NLLB-200, ofrece mucho menor tamano y ejecucion local, pero con cobertura de solo 17 idiomas y sin capacidades generativas. La licencia MPL-2.0 permite uso comercial con obligacion de compartir modificaciones del codigo.
 
 ## Limitaciones y advertencias
 
-- Dominio acotado: el ajuste fino se hizo sobre 10.900 textos de coleccionismo; el rendimiento fuera de ese dominio (textos largos, legales, tecnicos) no esta documentado.
-- Textos cortos: la evaluacion se basa en valores y frases breves; no hay evidencia sobre documentos largos ni sobre el comportamiento con contextos extensos.
-- Pivote por ingles: los pares entre idiomas no ingleses pasan por en, lo que puede acumular errores en dos saltos.
-- Cobertura desigual: it, nl, pt, sv, da, nb y zh-Hant no tienen conjunto de referencia con traducciones humanas; sus cifras provienen de traducciones del profesor.
-- Detector de idioma imperfecto en valores cortos (0,89 de precision), con ambiguedades conocidas entre danes y noruego, espanol y portugues, y caracteres chinos en japones.
-- Riesgo de alucinacion y de traducciones plausibles pero incorrectas en terminos especializados; no se documentan filtros de seguridad ni evaluaciones de sesgo.
-- Licencia MPL-2.0: permite uso comercial, pero impone obligaciones de copyleft a nivel de fichero sobre los modelos derivados y exige conservar los avisos de licencia; conviene revisar el cumplimiento antes de redistribuir.
-- Los datos de ajuste incluyen NTREX-128 (CC BY-SA 4.0) y conjuntos de WMT, con posibles obligaciones de atribucion.
-- El repositorio pesa 4,5 GB por los pesos float; las apps solo descargan los `.bin.gz` comprimidos.
+- Solo cubre 17 idiomas; el resto de combinaciones pasa por ingles, lo que puede acumular errores en pares no ingleses.
+- No es un modelo generativo: no admite instrucciones, tool calling ni razonamiento; solo traduce.
+- El detector de idioma puede confundir valores cortos ambiguos (danes/noruego, espanol/portugues, caracteres chinos en japones), aunque el turco se reconoce en el 94 % de los casos.
+- Las direcciones it, nl, pt, sv, da, nb y zh-Hant carecen de conjunto de referencia publicado, por lo que su calidad no esta validada externamente.
+- El ajuste fino se realizo sobre textos de coleccionismo; el rendimiento en dominios muy distintos (legal, medico, tecnico especializado) no esta documentado.
+- La licencia MPL-2.0 exige publicar las modificaciones de los archivos cubiertos si se distribuyen; conviene revisar implicaciones en productos derivados.
+- El formato de pesos `.bin` int8 solo es compatible con bergamot-translator; no se puede cargar directamente en frameworks genericos sin conversion desde los `.npz`.
+- El modelo tr→en no esta ajustado fino y corresponde al original de Mozilla, por lo que su calidad es la de Firefox en esa direccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ordicio/translator
+- Hugging Face: https://huggingface.co/ordicio/translator
 - Firefox Translations (Mozilla): https://github.com/mozilla/translations
-- Ficha en free2aitools: https://free2aitools.com/model/ordicio/translator
-- Licencia MPL-2.0: https://www.mozilla.org/MPL/2.0/
+- Motor bergamot-translator: no disponible en la informacion proporcionada
+- Paper o blog de Ordicio: no disponible en la informacion proporcionada
+- Demo: no disponible en la informacion proporcionada

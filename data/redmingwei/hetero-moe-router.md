@@ -2,83 +2,83 @@
 
 ## Resumen
 
-`redmingwei/hetero-moe-router` es un repositorio de Hugging Face que no contiene un modelo entrenado listo para inferencia, sino un registro de experimentos fallidos o parcialmente exitosos sobre enrutamiento en arquitecturas de mezcla de expertos (MoE) heterogéneas. Lo publica el usuario `redmingwei` y agrupa tres experimentos previos que originalmente estaban en repositorios separados (`hetero-moe-router-unfrozen` y `hetero-moe-shared-routed`), ahora consolidados en subdirectorios y con los originales archivados.
+`redmingwei/hetero-moe-router` no es un modelo de lenguaje entrenado, sino un repositorio de registro de experimentos sobre enrutamiento en arquitecturas de mezcla de expertos (MoE) con modalidades heterogéneas. Lo publica el usuario redmingwei y agrupa tres experimentos previos (enrutador con expertos congelados, expertos descongelados y esquema de experto compartido más expertos enrutados) que, según la propia model card, fracasaron total o parcialmente. El repositorio tiene 0 descargas, 1 like y un tamaño de 0,0 GB, coherente con que solo contiene pesos en formato de `state_dict` crudo y ficheros de informe, no un modelo listo para inferencia.
 
-El problema que aborda es el colapso del enrutador (router collapse) en arquitecturas MoE multimodales: los expertos se especializan por modalidad en lugar de por contenido, de modo que el router no aprende una asignación útil. La model card documenta tres variantes (expertos congelados, expertos descongelados y esquema shared+routed) y concluye que la causa raíz es que la función objetivo depende solo de la modalidad y no del contenido, por lo que el router no recibe gradiente de contenido.
+El interés técnico del artefacto es documental: registra un resultado negativo reproducible sobre por qué un enrutador MoE no aprende cuando la función objetivo solo depende de la modalidad y no del contenido, de modo que el enrutador no recibe gradiente informativo. La model card describe que el experimento de experto compartido más expertos enrutados sí logró la fusión cross-modal (coseno de 0,029 a 0,107 y proporción de correlación positiva del 73,8 % al 96,7 %), mientras que el enrutamiento siguió colapsando. El autor enlaza además a un modelo completo posterior, `HeteroMoEProjSpace-v2`, y a una iteración v62.3 con held-out de 0,9076 y balanceo de carga de 0,612.
 
-Es relevante ahora como material de referencia negativo para investigadores que trabajen en MoE multimodales y balanceo de carga: documenta qué configuraciones no funcionan y por qué, y enlaza a la versión posterior (`HeteroMoEProjSpace-v2`) donde, según el autor, el problema se corrige. No es un modelo desplegable: los pesos son `state_dict` crudos de PyTorch, no compatibles con `from_pretrained`.
+No se dispone de arquitectura de lenguaje, número de parámetros, contexto ni idiomas: no es un modelo generativo y no debe evaluarse como tal. Cualquier uso previsto es de análisis de dinámica de entrenamiento en MoE, no de despliegue en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) heterogénea con router; variante shared+routed en el subdirectorio `shared-routed/` |
+| Arquitectura | Mezcla de expertos (MoE) con enrutador sobre representaciones de proyección; variantes con expertos congelados, descongelados y experto compartido más expertos enrutados |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en `state_dict` crudo, no cuantizados) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `state_dict` de PyTorch guardado con `torch.save` (no es formato `from_pretrained`) |
+| Formato de pesos | `state_dict` crudo guardado con `torch.save`; no compatible con `from_pretrained` |
 
 ## Arquitectura y entrenamiento
 
-El repositorio documenta tres configuraciones experimentales sobre una misma base MoE. En la raíz se encuentra el experimento original (v33) con expertos congelados; en `unfrozen/` una variante con pesos de expertos descongelados e inicializados aleatoriamente (el propio `report.json` aclara que es un experimento independiente y no la configuración v33 del proyecto); y en `shared-routed/` una arquitectura con la forma `y = x + SharedExpert(fusion) + routed experts(dispatch)`.
+El repositorio documenta tres configuraciones de enrutamiento sobre un espacio de proyección heterogéneo. La variante de la raíz mantiene los expertos congelados y reduce la pérdida de tarea de 52,97 a 13,09, pero las métricas de sonda (0,390 y 0,296) indican que el enrutador no aprende. La variante `unfrozen/` descongela e inicializa aleatoriamente los expertos: la pérdida baja hasta 0,112, pero la carga por experto queda en `[0,295, 0,814, 0,890, 0,001]`, es decir, colapso hacia unos pocos expertos. La variante `shared-routed/` emplea la forma `y = x + SharedExpert(fusion) + routed experts(dispatch)`, con pérdida de 0,10, carga `[0,001, 0,999, 0,9997, 0,0001]` y fusión cross-modal exitosa, aunque el enrutamiento vuelve a colapsar.
 
-Los datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada. La model card sí reporta métricas de entrenamiento: la pérdida de tarea pasa de 52.97 a 13.09 con expertos congelados, a 0.112 con expertos descongelados y a 0.10 en la variante shared+routed. En el caso descongelado, la carga de expertos resultante es `[0.295, 0.814, 0.890, 0.001]`, lo que evidencia colapso hacia un subconjunto de expertos; en shared+routed la carga es `[0.001, 0.999, 0.9997, 0.0001]`, también con colapso del router. La parte de fusión de la variante shared+routed sí funciona: la similitud coseno entre modalidades sube de 0.029 a 0.107 y la proporción de correlación positiva de 73.8% a 96.7%. El autor atribuye el fallo del router a que la función objetivo depende de la modalidad y no del contenido.
+La conclusión que el autor extrae es que la causa raíz es una función objetivo que depende solo de la modalidad y no del contenido, de modo que el enrutador no recibe gradiente útil. Esa observación motiva dos cambios en la iteración v62: sustituir la tarea por clasificación real con entropía cruzada y etiquetas verdaderas, y ampliar la capa de fusión de 256 a 1024 dimensiones (suma de subespacios). La model card incluye una corrección explícita: las cifras de v62.0 (held-out 0,9016, balanceo 0,8774, entropía de enrutamiento 0,5016) no son válidas como evidencia de no colapso porque `proj_space.router` se creaba de forma perezosa, no se cargaba con `load_state_dict` ni entraba en el optimizador, por lo que se medía un módulo inicializado al azar; las cifras válidas son las de v62.3 (held-out 0,9076, balanceo 0,612). No se especifican volúmenes de datos, composición del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- No es un modelo de inferencia: no genera texto, no razona y no responde a prompts.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingües declaradas.
-- No dispone de modo thinking, visión ni audio utilizables.
-- Su función es documental: registrar resultados negativos y semi-exitosos de experimentos de enrutamiento MoE.
+- No es un modelo generativo: no produce texto, código, matemáticas ni visión.
+- Registro reproducible de experimentos de enrutamiento MoE con modalidades heterogéneas.
+- Documentación de un modo de fallo concreto: colapso del enrutador por objetivo dependiente solo de la modalidad.
+- Evidencia de fusión cross-modal exitosa en la variante de experto compartido (coseno 0,029 a 0,107; correlación positiva 73,8 % a 96,7 %).
+- Trazabilidad de correcciones metodológicas: identificación de módulos creados de forma perezosa que invalidan métricas previas.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No dispone de capacidades multilingües ni de modo de pensamiento.
 
 ## Casos de uso
 
-- Reproducción de experimentos de colapso de router: sirve para contrastar configuraciones de congelación y descongelación de expertos y observar las curvas de pérdida y las cargas por experto reportadas.
-- Estudio de balanceo de carga en MoE: las cargas `[0.295, 0.814, 0.890, 0.001]` y `[0.001, 0.999, 0.9997, 0.0001]` permiten analizar patrones de colapso y diseñar funciones auxiliares de balanceo.
-- Diseño de arquitecturas shared+routed: la variante `shared-routed/` documenta una implementación concreta de experto compartido más expertos enrutados que puede tomarse como referencia estructural.
-- Investigación en fusión multimodal: las métricas de similitud coseno entre modalidades (0.029 a 0.107) y de correlación positiva (73.8% a 96.7%) sirven como línea base para evaluar técnicas de fusión.
-- Referencia para revisión por pares o informes técnicos: al ser un registro de resultados negativos con licencia Apache 2.0, puede citarse y reutilizarse en publicaciones sobre MoE.
-- Punto de partida hacia la versión corregida: la model card enlaza a `HeteroMoEProjSpace-v2`, con held-out 0.9016, balanceo 0.8774 y entropía de router 0.5016, útil para comparar antes y después de la corrección.
+- Análisis de colapso de enrutadores MoE: usar los informes y las cargas por experto registradas para estudiar por qué un enrutador converge a soluciones degeneradas cuando la señal de supervisión no distingue contenido.
+- Diseño de funciones objetivo para enrutamiento: el resultado negativo sirve como referencia para justificar tareas de clasificación con etiquetas reales en lugar de objetivos ligados solo a la modalidad.
+- Auditoría de métricas de entrenamiento: la corrección sobre `proj_space.router` creado de forma perezosa es un caso práctico para revisar si los módulos entran realmente en el optimizador y en `load_state_dict`.
+- Investigación en fusión multimodal: la variante `shared-routed/` aporta un punto de partida medido para separar la fusión (que funcionó) del despacho a expertos (que falló).
+- Reproducción de experimentos: los `state_dict` crudos permiten recargar los pesos con `torch.load` en un entorno propio para replicar las curvas de pérdida.
+- Docencia y divulgación: material para explicar balanceo de carga, entropía de enrutamiento y modos de fallo típicos en MoE sin necesidad de infraestructura de gran escala.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card advierte explícitamente que las curvas de pérdida de `report.json` no deben citarse como métricas de rendimiento.
+No se han publicado resultados de benchmarks en la información disponible. Las cifras que aparecen en la model card son pérdidas de tarea, cargas por experto y métricas de sonda de los experimentos, y el propio autor advierte que las curvas de `report.json` no deben citarse como indicadores de rendimiento.
 
-| Métrica reportada (entrenamiento) | Raíz (congelado) | `unfrozen/` | `shared-routed/` |
-|---|---|---|---|
-| Pérdida de tarea (inicio → fin) | 52.97 → 13.09 | 52.97 → 0.112 | 52.97 → 0.10 |
-| Carga de expertos | no disponible | [0.295, 0.814, 0.890, 0.001] | [0.001, 0.999, 0.9997, 0.0001] |
-| Probes | 0.390 / 0.296 | 0.256 / 0.266 | no disponible |
-| Veredicto | router no aprendió | colapso | fusión correcta, router colapsado |
+| Experimento | Pérdida de tarea | Carga por experto | Sonda | Veredicto |
+|---|---|---|---|---|
+| Raíz (congelado) | 52,97 a 13,09 | no disponible | 0,390 / 0,296 | El enrutador no aprende |
+| `unfrozen/` (descongelado) | 52,97 a 0,112 | `[0,295, 0,814, 0,890, 0,001]` | 0,256 / 0,266 | Colapso |
+| `shared-routed/` (compartido más enrutado) | 52,97 a 0,10 | `[0,001, 0,999, 0,9997, 0,0001]` | no disponible | Fusión correcta, enrutamiento colapsado |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el tamaño del repositorio es de 0.0 GB y no se declaran parámetros.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable sin conocer el tamaño del modelo.
-- Opciones de despliegue: no aplica; los pesos son `state_dict` crudos de PyTorch y no cargan con `from_pretrained`, por lo que vLLM, llama.cpp, Ollama o TGI no son utilizables directamente.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible; el tamaño del repositorio es de 0,0 GB y no se publican recuentos de parámetros.
+- GPU recomendadas: no disponible; al tratarse de pesos de un experimento de enrutamiento, cualquier GPU consumer con memoria suficiente para cargar los `state_dict` debería bastar, pero no se especifica.
+- Compatibilidad con GPU consumer: no confirmada por falta de datos de tamaño.
+- Opciones de despliegue: no aplica vLLM, llama.cpp, Ollama ni TGI, ya que los pesos son `state_dict` crudos y no un modelo `from_pretrained`.
+- Latencia y throughput: no disponibles; no es un modelo de inferencia.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado modelos comparables de la misma categoría con parámetros, contexto o licencia verificables en la información suministrada.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (registros de experimentos de enrutamiento MoE). El propio autor remite a `HeteroMoEProjSpace-v2` como modelo completo derivado de esta línea de trabajo, pero no se aportan sus especificaciones.
 
 ## Limitaciones y advertencias
 
-- No es un modelo funcional: no debe usarse para inferencia, generación ni tareas de producción.
-- Los pesos son `state_dict` de `torch.save`, no un formato `from_pretrained`; requieren reconstruir la arquitectura manualmente para cargarlos.
-- Las curvas de pérdida de `report.json` no son métricas de rendimiento y no deben citarse como tales.
-- Los experimentos documentados presentan colapso de router; la variante `unfrozen/` usa pesos de expertos inicializados aleatoriamente y no corresponde a la configuración v33 del proyecto.
-- No hay información sobre sesgos, idiomas, datos de entrenamiento ni riesgos de alucinación porque el artefacto no es un modelo de lenguaje desplegable.
-- La licencia Apache 2.0 permite uso comercial del contenido, pero al no haber un modelo utilizable el punto es en gran medida irrelevante en la práctica.
-- El repositorio tiene 0 descargas y 0 likes, sin validación externa de la comunidad.
+- No es un modelo utilizable en producción: son registros de experimentos, no un modelo entrenado para tareas.
+- Los pesos son `state_dict` crudos de `torch.save`; no se cargan con `from_pretrained` y requieren reconstruir la clase del modelo.
+- Las curvas de pérdida de `report.json` no deben citarse como métricas de rendimiento.
+- Las cifras de v62.0, v62.1 y v62.2 sobre el enrutador están invalidadas por el uso de un módulo creado de forma perezosa; solo son válidas las de v62.3.
+- Los tres experimentos registrados fracasaron o quedaron a medias en el enrutamiento, con colapso de carga hacia uno o dos expertos.
+- Licencia Apache 2.0: permite uso comercial y modificación con atribución, pero al no haber modelo funcional el valor práctico es documental.
+- Sin datos de sesgos, alucinación o cobertura idiomática porque no hay modelo de lenguaje subyacente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/redmingwei/hetero-moe-router
-- Modelo completo enlazado por el autor: https://huggingface.co/redmingwei/HeteroMoEProjSpace-v2
+- Hugging Face: https://huggingface.co/redmingwei/hetero-moe-router
+- Modelo completo derivado: https://huggingface.co/redmingwei/HeteroMoEProjSpace-v2

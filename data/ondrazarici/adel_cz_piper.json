@@ -33,16 +33,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ondrazarici/piper-female-cz · Hugging Face",
-      "url": "https://huggingface.co/ondrazarici/piper-female-cz",
-      "snippet": "cs Kasandra - Local AI Voice (CZ) Kasandra is a high-quality, local Czech voice model built for Piper TTS. It is designed to bring natural-sounding Czech speech synthesis to your smart home (e.g. Home Assistant) without the need to send a single byte of data to the cloud."
-    },
-    {
-      "title": "ondrazarici (Ondřej Šimek) - Hugging Face",
-      "url": "https://huggingface.co/ondrazarici/models",
-      "snippet": "ondrazarici's models1 Sort: Recently updated ondrazarici/piper-female-cz Updated about 16 hours ago"
-    }
-  ]
+  "sources": []
 }

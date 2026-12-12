@@ -2,50 +2,50 @@
 
 ## Resumen
 
-`mistmlm/asr-models` es un repositorio de Hugging Face que no contiene un modelo único, sino un conjunto de artefactos compilados y pesos fuente para un pipeline completo de reconocimiento automático del habla (ASR) orientado a despliegue en la NPU Hexagon de Qualcomm (dispositivos de la familia Snapdragon, con compilación vía Qualcomm AI Hub). El autor, `mistmlm`, empaqueta los binarios ya compilados (formato context binary para HTP) junto con los modelos fuente en safetensors, PyTorch y ONNX.
+`mistmlm/asr-models` es un repositorio de Hugging Face que agrupa un conjunto de modelos de reconocimiento automático del habla (ASR) y componentes auxiliares, empaquetados y compilados para su despliegue en la NPU Hexagon de dispositivos Qualcomm (la model card menciona el dispositivo "s23"). No se trata de un modelo único entrenado por el autor, sino de una colección de artefactos derivados de modelos de terceros: Qwen3-ASR en variantes de 0,6B y 1,7B, un alineador forzado Qwen3-ForcedAligner 0,6B, el modelo de diarización CAM++, SenseVoice-Small y Silero VAD.
 
-El repositorio integra varios componentes: Qwen3-ASR en variantes de 0,6B y 1,7B (encoder, cabeza de lenguaje y decodificadores divididos por particiones prefill/decode), Qwen3-ForcedAligner 0,6B para alineamiento forzado, CAM++ para diarización de hablantes, SenseVoice-Small como ASR auxiliar y Silero VAD para detección de actividad de voz. El tamaño del repositorio es de 10,7 GB.
+El repositorio contiene principalmente ficheros binarios (context binaries para la NPU), junto con algunos pesos fuente en safetensors y PyTorch. El tamaño total del repo es de 13,3 GB. La model card está redactada en chino y documenta el proceso de exportación a ONNX, compilación con AI Hub y enlazado de binarios, incluyendo hashes sha256 de cada artefacto.
 
-Su relevancia es práctica: documenta el proceso de exportación a ONNX, compilación con AI Hub y enlazado en context binaries, incluyendo correcciones específicas de precisión (eliminación de la operación Clip en fp16 que la HTP compila incorrectamente, y corrección de desbordamiento en RMSNorm). No se trata de un modelo entrenado por el autor, sino de una distribución de artefactos derivados de modelos de terceros (Qwen, FunAudioLLM, Silero) adaptados a hardware NPU.
+La relevancia de este repositorio es fundamentalmente práctica: muestra un pipeline reproducible para llevar modelos ASR de código abierto a la NPU de un móvil, con correcciones específicas para problemas de cuantización (por ejemplo, el recorte de `Clip` en fp16 que corrompe la salida del encoder). No aporta innovaciones en arquitectura ni en entrenamiento, sino en el apartado de despliegue en hardware heterogéneo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (los artefactos derivan de Qwen3-ASR, Qwen3-ForcedAligner, CAM++, SenseVoice-Small y Silero VAD; la arquitectura interna de cada uno no se detalla en la información) |
-| Parametros totales | 0,6B (Qwen3-ASR 0.6B y Qwen3-ForcedAligner 0.6B); 1,7B (Qwen3-ASR 1.7B, incompleto); SenseVoice-Small, CAM++ y Silero VAD sin cifra indicada |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer encoder-decoder (Qwen3-ASR); modelos auxiliares CNN/Transformer (CAM++, SenseVoice, Silero VAD) |
+| Parametros totales | 0,6B y 1,7B para las variantes Qwen3-ASR; resto no disponible |
+| Parametros activos | no disponible (no se indica que sean MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los binarios se compilan con `--no-quant` según los comandos documentados; existen también artefactos ONNX y DLC intermedios) |
+| Tipos de cuantizacion | no disponible (los binarios se compilan sin cuantización: `--no-quant`) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (model.safetensors de Qwen3-ASR 0.6B), PyTorch (`model.pt` de SenseVoice), ONNX (`campplus_t150.onnx`), binarios context binary propietarios de Qualcomm HTP (`.bin`), JSON de vocabulario/tokens |
+| Formato de pesos | safetensors, PyTorch (`model.pt`), ONNX y context binaries para Hexagon NPU |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta el entrenamiento de ningún modelo; es una colección de artefactos de despliegue. La arquitectura subyacente corresponde a los modelos de origen: Qwen3-ASR (encoder acústico más decodificador autorregresivo particionado en prefill y decode, con cabeza `lm_head` separada), Qwen3-ForcedAligner (encoder y decoder para alineamiento temporal de transcripciones), CAM++ (embedding de hablante para diarización), SenseVoice-Small (ASR no autorregresivo) y Silero VAD (detección de voz).
+El repositorio no documenta el entrenamiento de los modelos, ya que son artefactos derivados. La arquitectura de los modelos principales es la de Qwen3-ASR: un encoder de audio y un decoder autorregresivo dividido en tres particiones (`p0`, `p1`, `p2`), cada una con variantes `prefill` y `decode`. El vocabulario tiene 151.936 entradas, con embeddings atados de dimensiones 1024 (0,6B) y 2048 (1,7B). El alineador forzado emplea un encoder y un decoder propios con tokenizador BPE (`vocab.json` y `merges.txt`).
 
-La innovación técnica documentada es el pipeline de compilación para NPU: exportación a ONNX con torch 2.11 y onnx 1.22, compilación con `qai_hub` 0.52 para el dispositivo `s23` (Snapdragon 8 Gen 2) y enlazado de grafos en context binaries. Se detallan dos correcciones críticas: la eliminación de la operación Clip del encoder, porque la HTP compila el `clamp(±6.45e4)` en fp16 como ±10 y corrompe la salida del encoder, y una corrección de desbordamiento en fp16 de RMSNorm en el decoder del aligner. No hay información sobre tokens de entrenamiento, composición del dataset ni etapas de RLHF/DPO.
+La innovación técnica documentada es de despliegue: exportación a ONNX, compilación con Qualcomm AI Hub y enlace en context binaries. Se detallan correcciones como la eliminación de la operación `Clip` en el encoder (la HTP compila `clamp(±6.45e4)` en fp16 como ±10, corrompiendo la salida) y la reparación de desbordamientos de RMSNorm en fp16 en el decoder del alineador. También se describe un esquema de "sink KV" para la variante 1,7B (`sink_kv.bin`, 28×2×8×128 fp16) y un esquema de left-padding para la 0,6B.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (transcripción) mediante Qwen3-ASR 0.6B y SenseVoice-Small.
-- Alineamiento forzado de transcripción a audio (timestamps a nivel de palabra o token) con Qwen3-ForcedAligner 0.6B.
-- Diarización de hablantes mediante embeddings de CAM++ (incluye una variante `cmpnogate`).
+- Reconocimiento de voz (ASR) mediante Qwen3-ASR en variantes de 0,6B y 1,7B.
+- Alineación forzada texto-audio con Qwen3-ForcedAligner 0,6B (timestamps a nivel de palabra o token).
+- Diarización de hablantes mediante embeddings de CAM++.
 - Detección de actividad de voz (VAD) con Silero VAD.
-- Despliegue en NPU Hexagon (HTP) de Qualcomm con binarios precompilados para el target `s23` (v73); existen también artefactos para `v79` (S25) del aligner, no descargados.
-- Variante de ASR de mayor tamaño (Qwen3-ASR 1.7B) parcialmente disponible.
-- No se documentan capacidades de tool calling, agentes, visión, audio generativo ni modo thinking.
+- Reconocimiento de voz multilingüe con SenseVoice-Small.
+- Ejecución en NPU Hexagon de Qualcomm, con particionado del decoder para prefill y decode.
+- No se documentan tool calling, capacidades de agente ni modo de razonamiento.
 
 ## Casos de uso
 
-- Transcripción en tiempo real en dispositivos móviles Snapdragon: los context binaries de Qwen3-ASR 0.6B y SenseVoice-Small están compilados para la HTP del `s23`, lo que permite ejecutar ASR en local sin depender de la nube.
-- Subtitulado con marcas de tiempo: Qwen3-ForcedAligner 0.6B alinea una transcripción existente con el audio para generar timestamps por palabra, útil en pipelines de subtitulado y edición.
-- Diarización de reuniones: CAM++ genera embeddings de hablante que permiten separar interlocutores en grabaciones multi-hablante combinándolo con el VAD de Silero para segmentar.
-- Preprocesado de audio en pipelines de voz: Silero VAD (896 KB) filtra silencios antes de invocar el ASR, reduciendo cómputo en el dispositivo.
-- Evaluación y prototipado en hardware Qualcomm: los scripts de exportación, compilación y enlace documentados permiten reproducir el pipeline y adaptarlo a otros targets de AI Hub.
-- Investigación en despliegue NPU: el repositorio sirve como referencia de las correcciones necesarias (strip de Clip, fix de RMSNorm fp16) al portar transformers a HTP.
-- Integración de ASR auxiliar ligero: SenseVoice-Small (501 MB) puede usarse como transcripción rápida en escenarios donde no se requiere el decodificador autorregresivo de Qwen3-ASR.
+- Transcripción en tiempo real en dispositivos móviles: el pipeline VAD + ASR 0,6B + alineador permite segmentar audio, transcribir y generar subtítulos con marcas temporales, todo ejecutado en la NPU del teléfono sin conexión.
+- Subtitulado automático de vídeo: el alineador forzado proporciona timestamps por token, adecuados para generar ficheros SRT o WebVTT sincronizados.
+- Diarización de reuniones: CAM++ extrae embeddings de hablante que, combinados con la transcripción, permiten etiquetar quién habla en cada turno.
+- Asistentes de voz embebidos: la variante 0,6B, con 3,1 GB de binarios aproximadamente, es adecuada para dictado y comandos de voz en el dispositivo con baja latencia.
+- Transcripción de alta precisión en servidor o dispositivo de gama alta: la variante 1,7B (6,8 GB de artefactos) ofrece mayor capacidad a costa de más memoria y cómputo.
+- Preprocesado de audio en pipelines de datos: el VAD de Silero (896 KB) permite filtrar silencios y segmentar grandes volúmenes de audio antes de pasarlos a un ASR en la nube.
+- Investigación en despliegue de ASR en hardware heterogéneo: el repositorio sirve como referencia reproducible para exportar y compilar modelos con AI Hub.
 
 ## Benchmarks y rendimiento
 
@@ -53,31 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPU Hexagon (HTP) de Qualcomm, con binarios compilados para el dispositivo `s23` (Snapdragon 8 Gen 2, target v73). Existen artefactos del aligner para `v79` (S25) no descargados.
-- VRAM estimada para inferencia: no aplica en el target principal (ejecución en NPU); no disponible para ejecución en GPU.
-- GPU recomendadas: no disponible.
-- ¿Cabe en GPU de consumo? No disponible; el repositorio está orientado a NPU móvil, no a GPU.
-- Tamaño de los artefactos: Qwen3-ASR 0.6B ocupa 8 binarios que suman aproximadamente 2,47 GB (enc 377 MB, lm_head 312 MB, y seis particiones dec de 254-319 MB); Qwen3-ForcedAligner 0.6B suma 1,55 GB (enc 640 MB, dec 906 MB); SenseVoice-Small 501 MB; CAM++ 16 MB; Silero VAD 896 KB; Qwen3-ASR 1.7B parcial 2,7 GB (solo tres particiones prefill).
-- Opciones de despliegue: Qualcomm AI Hub (compilación y enlace), runtime de Hexagon HTP; el repositorio menciona exportación ONNX y DLC como formatos intermedios. No se documenta vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- NPU Qualcomm Hexagon (el autor usa el dispositivo "s23"); no se documenta soporte para GPU o CPU convencionales.
+- Qwen3-ASR 0,6B: unos 3,1 GB de binarios (encoder 377 MB, lm_head 312 MB, seis particiones de decoder de 254-319 MB, embeddings 311 MB y vocabulario 2,2 MB).
+- Qwen3-ASR 1,7B: unos 6,8 GB de binarios, incluyendo `sink_kv.bin` de 112 KB.
+- Alineador 0,6B: encoder de 640 MB y decoder de 906 MB, más embeddings y tokenizador.
+- CAM++: 16 MB; SenseVoice-Small: 501 MB; Silero VAD: 896 KB.
+- No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI; el despliegue es específico para AI Hub y la NPU.
+- No se proporcionan datos de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones de modelos alternativos que permitan una comparación rigurosa.
+| Modelo | Parametros | Contexto | Licencia | Despliegue |
+|---|---|---|---|---|
+| mistmlm/asr-models (Qwen3-ASR) | 0,6B / 1,7B | no disponible | no disponible | NPU Hexagon |
+| Whisper (OpenAI) | 39M-1,55B | 30 s de audio | MIT | CPU/GPU, múltiples runtimes |
+| SenseVoice-Small | no disponible | no disponible | no disponible | CPU/GPU/NPU |
+
+La comparación con Whisper es la más directa por tamaño (la variante 1,7B se aproxima a Whisper large). No obstante, no se dispone de datos de rendimiento del repositorio para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El repositorio no es un modelo entrenado por el autor, sino una redistribución de artefactos derivados de modelos de terceros; la licencia de cada componente de origen no se indica y debe verificarse antes de uso comercial.
-- Qwen3-ASR 1.7B está incompleto: faltan el encoder, `lm_head` y las tres particiones decode (aproximadamente 3,8 GB), por lo que no es desplegable tal cual.
-- Los binarios están compilados específicamente para el target `s23` (v73); no son portables a otros dispositivos sin recompilar.
-- Los artefactos ONNX (16,5 GB) y DLC (3,5 GB) fueron eliminados del repositorio; solo se conservan los binarios en producción y los pesos fuente.
-- La eliminación de Clip en el encoder es obligatoria en HTP: sin ella la salida del encoder es incorrecta por el redondeo fp16 de `clamp(±6.45e4)` a ±10.
-- El decoder del aligner requiere la corrección de desbordamiento fp16 en RMSNorm; sin ella el resultado no es fiable.
-- No hay información sobre sesgos, tasas de alucinación, cobertura de idiomas ni robustez acústica.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria documentada.
-- No se especifican requisitos de versión del runtime de Qualcomm más allá de las herramientas de compilación (torch 2.11, onnx 1.22, qai_hub 0.52).
+- La licencia no está declarada, lo que impide determinar si el uso comercial es admisible; conviene verificar las licencias de los modelos originales (Qwen3-ASR, CAM++, SenseVoice, Silero VAD).
+- Los artefactos están compilados para una NPU y un dispositivo concretos; no son portables a otras plataformas sin recompilar.
+- La model card está en chino y no documenta idiomas soportados ni composición del dataset de entrenamiento.
+- El repositorio mezcla pesos fuente y binarios compilados; algunos artefactos intermedios (ONNX, DLC) se han eliminado, lo que dificulta la auditoría.
+- La variante 1,7B en versión v73 no se ha ejecutado en dispositivo según la propia model card, por lo que su funcionamiento no está verificado.
+- Riesgo de alucinación inherente a los modelos ASR en audio con ruido o habla solapada; no se documentan medidas de mitigación.
+- No hay información sobre sesgos demográficos o acústicos.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/mistmlm/asr-models
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

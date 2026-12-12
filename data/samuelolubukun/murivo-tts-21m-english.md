@@ -2,96 +2,102 @@
 
 ## Resumen
 
-Murivo-TTS 21M English es un motor de síntesis de voz (text-to-speech) ultraligero desarrollado por Samuel Olubukun. Combina una arquitectura acústica de tipo Flow-Matching Diffusion Transformer (DiT) de aproximadamente 20,9 millones de parámetros con el vocoder neuronal VoxCPM2 48 kHz Causal AudioVAE, lo que permite generar audio nativo a 48.000 Hz. El modelo está entrenado desde cero exclusivamente en inglés sobre el corpus LJSpeech.
+Murivo-TTS 21M English es un motor de síntesis de voz (text-to-speech) ultraligero desarrollado por el usuario samuelolubukun. Combina un backbone acústico de tipo Diffusion Transformer (DiT) con flow-matching de aproximadamente 20,9 millones de parámetros con el vocoder neuronal VoxCPM2 Causal AudioVAE, que permite sintetizar audio nativamente a 48.000 Hz. El modelo se distribuye como un único fichero de pesos de unos 41,9 MB en FP16 y está pensado para inferencia 100% offline sin dependencias de librerías C ni de espeak-ng en tiempo de ejecución.
 
-El modelo resuelve el problema de la síntesis de voz de alta fidelidad en entornos con recursos limitados: su checkpoint en FP16 ocupa unos 41,9 MB y requiere únicamente PyTorch, soundfile y numpy, sin dependencias de C ni de espeak-ng. Esto lo hace adecuado para despliegues 100 % offline en CPU o GPU de gama baja, algo poco habitual en sistemas TTS de calidad de estudio.
+El modelo se entrena sobre el corpus LJSpeech (24 horas de audio de un único hablante en estudio) y se inicializa a partir de los pesos preentrenados de la arquitectura Rápido DiT. El frontend de grafema-a-fonema (G2P) utiliza un diccionario fonético IPA offline basado en CMU, con expansión de acrónimos, lo que elimina dependencias externas en producción.
 
-El checkpoint publicado corresponde a la fase "Studio Foundation" (paso 12.500) de un currículo de entrenamiento de dos fases. Es relevante ahora porque demuestra que es viable obtener audio a 48 kHz con un backbone de menos de 21M de parámetros mediante flow-matching, si bien el alcance actual se limita a una única voz femenina en inglés estadounidense.
+Es relevante por su relación tamaño/capacidad: un modelo de apenas 21M de parámetros que alcanza 48 kHz nativos y velocidades de inferencia de hasta 12,2 veces tiempo real en la suite FLEURS, lo que lo hace adecuado para despliegues en CPU, dispositivos embebidos y entornos con recursos muy limitados.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Flow-Matching Diffusion Transformer (DiT) con solver ODE Euler; vocoder VoxCPM2 48 kHz Causal AudioVAE |
-| Parámetros totales | ~20,9 M (backbone acústico) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | FP16 (checkpoint publicado); no se documentan otras |
-| Idiomas soportados | Inglés (variante US Studio) |
-| Licencia | MIT |
-| Formato de pesos | PyTorch (`murivo_21m_english.pt`, ~41,9 MB en FP16); vocoder `audiovae.pth` descargado aparte desde `openbmb/VoxCPM2` |
+| Arquitectura | Flow-Matching Diffusion Transformer (DiT) con solver ODE Euler |
+| Parámetros totales | ~20,9 M |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | FP16 (fichero distribuido); no se documentan otras |
+| Idiomas soportados | inglés (en, variante US Studio) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PyTorch (.pt, ~41,9 MB en FP16) |
+| Vocoder | VoxCPM2 Causal AudioVAE |
+| Frecuencia de muestreo | 48.000 Hz |
+| Frontend G2P | Diccionario IPA CMU offline con expansión de acrónimos |
+| Checkpoint | Studio Foundation (paso 12.500) |
 
 ## Arquitectura y entrenamiento
 
-El backbone acústico es un Diffusion Transformer (DiT) entrenado con flow-matching, que resuelve la trayectoria de generación mediante un solver ODE de Euler. La arquitectura deriva de Rápido TTS, el proyecto de Anurag Kanade para portugués brasileño. La síntesis se completa con el vocoder causal VoxCPM2 AudioVAE de OpenBMB, que decodifica la representación latente a forma de onda a 48 kHz.
+La arquitectura es un Diffusion Transformer (DiT) con flow-matching, resuelto mediante un solver ODE de Euler. El modelo se inicializa desde los pesos preentrenados de Rápido DiT y se entrena en dos fases sobre LJSpeech: una primera fase de 1.000 pasos con el backbone congelado para anclar la alineación texto-duración (la pérdida de duración cae un 95,1%, de 0,4866 a 0,0239), y una segunda fase de 11.500 pasos con todos los bloques descongelados para el entrenamiento conjunto completo de flow-matching. La pérdida total final en el paso 12.500 es de 0,8931 (flow loss 0,8744, duration loss 0,0058, una reducción del 98,8% respecto al inicio).
 
-El entrenamiento se realizó desde cero sobre el dataset LJSpeech (unas 24 horas de audio de estudio de una única hablante) durante 12.500 pasos, con un currículo en dos fases: una fase de warmup de 1.000 pasos con el backbone congelado para fijar la duración de fonemas y el alineamiento texto-audio, seguida de una fase conjunta de 11.500 pasos de flow-matching. La pérdida total descendió de 1,6732 (paso 1) a 0,8931 (paso 12.500), con la pérdida de duración reducida un 98,8 %. No se documenta uso de RLHF ni DPO.
+El frontend utiliza un diccionario fonético IPA offline derivado de CMU, con expansión de acrónimos como AI, GPU o LLM, en lugar de depender de espeak-ng en tiempo de ejecución. El vocoder VoxCPM2 Causal AudioVAE genera la forma de onda a 48 kHz nativos. No se documenta el uso de RLHF, DPO ni otras técnicas de alineación por preferencias; el entrenamiento es puramente supervisado sobre el corpus de un único hablante.
 
 ## Capacidades
 
-- Síntesis de voz en inglés estadounidense a 48.000 Hz nativos, con calidad de estudio según el autor.
-- Generación de audio offline, sin llamadas a servicios externos ni dependencias de C.
-- Control de inferencia mediante parámetros de guía (`guidance`), velocidad (`speed`) y número de pasos del solver (`steps`).
-- Inferencia en CPU o GPU (`device="cuda"` o `device="cpu"`).
-- API de Python (`MurivoTTS`) y utilidad de línea de comandos (`infer.py`).
-- Salida en formato WAV mediante `soundfile`.
-- No se documenta soporte de clonación de voz, control de emociones, tool calling, agentes ni multimodalidad.
+- Síntesis de voz a 48.000 Hz nativos en inglés (variante US Studio) para un único hablante.
+- Generación de audio offline sin dependencias de librerías C ni de espeak-ng en tiempo de ejecución.
+- Control de velocidad de habla mediante el parámetro `speed` y de guiado mediante el parámetro `guidance` (por defecto 1,8).
+- Expansión de acrónimos en el frontend G2P (AI, GPU, LLM) para una pronunciación correcta.
+- API Python (`MurivoTTS`) y CLI (`infer.py`) para integración en scripts y pipelines.
+- Inferencia en CPU y GPU (`device="cuda"` o `device="cpu"`).
+- No soporta tool calling, agentes, visión, audio de entrada ni razonamiento multi-paso: es exclusivamente un motor TTS.
 
 ## Casos de uso
 
-- Audiolibros y narración automatizada: el modelo sintetiza frases largas con cadencia multi-cláusula, adecuado para convertir texto en audio de forma local sin coste por petición.
-- Sistemas de accesibilidad en dispositivos sin conexión: al requerir solo PyTorch, soundfile y numpy, puede integrarse en aplicaciones de lectura de pantalla en equipos sin GPU.
-- Generación de avisos y locuciones para aplicaciones: el control de velocidad y guía permite ajustar el ritmo de la locución a distintos contextos de interfaz.
-- Prototipado de productos de voz: el tamaño reducido del checkpoint (41,9 MB) facilita iterar y empaquetar el modelo en contenedores ligeros.
-- Investigación en TTS eficiente: sirve como referencia reproducible de flow-matching con DiT a 48 kHz sobre un corpus estándar como LJSpeech.
-- Pruebas de integración en pipelines de audio: la API de Python y el CLI permiten generar lotes de muestras para evaluación de calidad o regresión.
-- Demostraciones educativas: útil para explicar vocoders neuronales y modelos de difusión en cursos, dado su bajo coste computacional.
+- Lectura de artículos y documentos en aplicaciones de accesibilidad: el modelo sintetiza texto en inglés a 48 kHz con una velocidad de hasta 12,2 veces tiempo real, lo que permite convertir documentos largos en audio en segundos y ejecutarse íntegramente en local.
+- Asistentes de voz embebidos en dispositivos con recursos limitados: con ~21M de parámetros y un fichero de 41,9 MB en FP16, cabe en memoria de dispositivos de gama baja y funciona sin conexión.
+- Generación de audiolibros y pódcast de un único narrador: la calidad de 48 kHz nativos y la evaluación sobre FLEURS (85,0% de precisión de palabra) lo hacen adecuado para narración en inglés con un solo hablante.
+- Prototipado rápido de interfaces de voz: la API Python y la CLI permiten integrar síntesis en demos y pruebas de concepto con solo `pip install torch soundfile numpy`.
+- Sistemas de anuncios y notificaciones por voz en aplicaciones de escritorio: la inferencia offline y la baja huella de memoria permiten generar avisos en tiempo real sin depender de servicios en la nube.
+- Investigación en síntesis de voz: al ser un checkpoint de 12.500 pasos con pérdidas documentadas y licencia Apache 2.0, sirve como base para experimentos de fine-tuning o comparativas de arquitecturas DiT de pequeño tamaño.
+- Generación de audio para pruebas automatizadas de pipelines de ASR: permite producir corpus sintéticos de referencia en inglés para validar sistemas de reconocimiento de voz.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta la progresión de pérdidas de entrenamiento:
+Evaluación contra OpenAI Whisper Large v3 congelado sobre 100 frases de Google FLEURS (`en_us`) y LibriSpeech Clean:
 
-| Fase | Paso | Pérdida total | Pérdida flow | Pérdida duración |
-|---|---|---|---|---|
-| Warmup | 1 | 1,6732 | 1,4299 | 0,4866 |
-| Warmup | 1.000 | 1,0730 | 1,0305 | 0,0239 |
-| Conjunta | 5.000 | 0,9412 | 0,9234 | 0,0078 |
-| Conjunta | 10.000 | 0,9125 | 0,8792 | 0,0057 |
-| Final | 12.500 | 0,8931 | 0,8744 | 0,0058 |
+| Suite | Muestras | Precisión de carácter (100 - CER) | Precisión de palabra (100 - WER) | WER Murivo | CER Murivo | WER humano nativo | Brecha con paridad humana | RTF |
+|---|---|---|---|---|---|---|---|---|
+| Google FLEURS (`en_us`) | 100 frases | 92,4% | 85,0% | 15,0% | 7,6% | 4,5% | +10,5% | 12,2× tiempo real |
+| LibriSpeech Clean (test) | 15 retenidas | 91,3% | 84,3% | 15,7% | 8,7% | 2,6% | +13,1% | 5,6× tiempo real |
+
+El autor indica que en la suite FLEURS de 100 frases varias oraciones alcanzaron 0,0% de WER y 0,0% de CER (reconstrucción verbatim perfecta frente a Whisper Large v3). No se han publicado resultados de benchmarks adicionales (MOS, similitud de hablante, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: muy baja; el backbone en FP16 ocupa ~41,9 MB, y el vocoder añade un consumo adicional no cuantificado en la información disponible. Cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con soporte CUDA (RTX 3060, RTX 4090, A100, H100); no se requieren aceleradores de gama alta.
-- CPU: la inferencia es viable en CPU según la documentación del modelo, aunque no se especifican latencias.
-- Despliegue: PyTorch nativo con `infer.py` o la API `MurivoTTS`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a LLM, no a TTS).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: muy baja; el fichero de pesos es de ~41,9 MB en FP16, por lo que el modelo completo cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con soporte CUDA, incluidas RTX 3060, RTX 4060, RTX 4090, A100 o H100; el modelo no requiere VRAM significativa.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna e incluso en iGPU con suficiente memoria compartida.
+- CPU: la inferencia en CPU es viable (`device="cpu"`), aunque el rendimiento en tiempo real dependerá del hardware; el autor reporta RTF de hasta 12,2× en la configuración evaluada.
+- Opciones de despliegue: inferencia directa con PyTorch mediante la API `MurivoTTS` o el script `infer.py`; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI (son motores orientados a LLM, no a TTS de este tipo).
+- Dependencias: `torch`, `soundfile` y `numpy`; sin librerías C ni espeak-ng.
+- Latencia y throughput: RTF de 12,2× en Google FLEURS y 5,6× en LibriSpeech Clean según la evaluación del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Frecuencia de muestreo | Idioma | Licencia | Disponibilidad |
+| Modelo | Parámetros | Frecuencia de muestreo | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Murivo-TTS 21M English | ~20,9 M | 48 kHz | Inglés | MIT | Hugging Face |
-| Rápido TTS | No disponible en la información | No disponible | Portugués brasileño | No disponible | Hugging Face / GitHub |
-| VoxCPM2 (vocoder) | No disponible | 48 kHz | No aplica (vocoder) | No disponible | Hugging Face (openbmb) |
+| Murivo-TTS 21M English | ~20,9 M | 48 kHz | inglés | Apache 2.0 | PyTorch (.pt) |
+| VITS (modelos pequeños tipo LJSpeech) | ~20-30 M típicamente | 22,05 kHz habitualmente | multiidioma según checkpoint | varía (MIT, CC-BY, etc.) | PyTorch, ONNX |
+| Piper (voces en_US) | ~5-20 M según voz | 22,05 kHz habitualmente | multiidioma | MIT (motor) / varía por voz | ONNX |
+| Kokoro-82M | 82 M | 24 kHz | multiidioma | Apache 2.0 | PyTorch, ONNX |
 
-La información disponible no permite comparar rendimiento objetivo (MOS, RTF, WER) con alternativas de la misma categoría.
+No se dispone de datos de benchmarks comparativos directos entre Murivo-TTS y estos modelos en la información proporcionada; la comparación se limita a parámetros, frecuencia de muestreo, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente con LJSpeech: una única voz femenina en inglés estadounidense; no hay variedad de hablantes ni de acentos.
-- El propio autor describe el checkpoint como "Studio Foundation" en el paso 12.500, lo que sugiere que no es un modelo final pulido.
-- Riesgo de artefactos y alucinaciones acústicas en textos fuera de distribución (nombres propios, siglas, números, puntuación atípica), habitual en modelos entrenados con corpus limitados.
-- Sin soporte multilingüe: solo inglés; la mención a yoruba, hausa e igbo en la cita bibliográfica corresponde a trabajos futuros o relacionados, no a este checkpoint.
-- No se documentan sesgos específicos ni evaluaciones de robustez; la licencia MIT permite uso comercial, pero no hay garantías de calidad en producción.
-- El vocoder se descarga desde `openbmb/VoxCPM2` en la primera ejecución, lo que requiere conexión a Hugging Face salvo que se cachee previamente.
-- El repositorio muestra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria del modelo.
+- Entrenado exclusivamente sobre LJSpeech (un único hablante en estudio), por lo que solo reproduce esa voz y no permite clonación ni selección de hablante.
+- Solo soporta inglés (variante US Studio); no hay capacidades multilingües.
+- El checkpoint corresponde al paso 12.500 de entrenamiento ("Studio Foundation"), no a un modelo final pulido; la calidad puede ser inferior a la de sistemas TTS comerciales.
+- Brecha de paridad humana documentada: +10,5% de WER en FLEURS y +13,1% en LibriSpeech Clean frente al hablante nativo.
+- Riesgo de errores de pronunciación en palabras fuera del diccionario IPA CMU, nombres propios, siglas no contempladas o texto con caracteres no ingleses.
+- No se documentan evaluaciones de naturalidad subjetiva (MOS) ni de similitud de hablante.
+- El modelo se marca con `inference: false` en la model card; el autor proporciona un script `infer.py` propio, por lo que la integración con el pipeline `text-to-speech` de Hugging Face no está garantizada.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del corpus LJSpeech y del vocoder VoxCPM2 si se redistribuye el modelo o se usa en producción.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/samuelolubukun/murivo-tts-21m-english
 - Dataset LJSpeech: https://huggingface.co/datasets/keithito/lj_speech
-- Rápido TTS en Hugging Face: https://huggingface.co/edwixx/rapido-tts
-- Rápido TTS en GitHub: https://github.com/anurag12-webster/rapido-tts
-- VoxCPM2 (OpenBMB): https://huggingface.co/openbmb/VoxCPM2
-- Perfil del autor: https://huggingface.co/samuelolubukun
+- Muestras de audio: https://huggingface.co/samuelolubukun/murivo-tts-21m-english/resolve/main/sentence_1.wav, https://huggingface.co/samuelolubukun/murivo-tts-21m-english/resolve/main/sentence_2.wav, https://huggingface.co/samuelolubukun/murivo-tts-21m-english/resolve/main/sentence_3.wav
+- Banner del modelo: https://huggingface.co/samuelolubukun/murivo-tts-21m-english/resolve/main/murivo-banner.jpg

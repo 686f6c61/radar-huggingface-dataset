@@ -2,82 +2,92 @@
 
 ## Resumen
 
-El modelo `niels-c/resnet50_ijepacnn_linhead` es un checkpoint publicado en Hugging Face por el usuario niels-c bajo licencia MIT. Por su denominación, se trata de una red neuronal convolucional ResNet-50 combinada con un componente denominado "ijepacnn" (probablemente una variante de I-JEPA adaptada a CNN, aunque el autor no lo documenta) y una cabeza lineal (`linhead`) para una tarea de clasificación o regresión sobre representaciones extraídas. El repositorio tiene un tamaño de 0,1 GB y no cuenta con descargas ni likes en el momento de la consulta.
+ResNet-50 preentrenado de forma autosupervisada con CNN-JEPA, una adaptación de I-JEPA a redes convolucionales, y equipado con una cabeza lineal para las 1000 clases de ImageNet-1k. Lo desarrolla Niels Thiemann dentro del proyecto neuro-jepas, a partir del método publicado por Kalapos y Gyires-Tóth (2024). El modelo no busca ser un clasificador de producción, sino una herramienta para comparar arquitecturas de aprendizaje autosupervisado con datos neuronales y conductuales del sistema visual de primates.
 
-La model card publicada es prácticamente vacía: solo contiene el campo de licencia MIT, sin descripción, sin especificaciones de entrenamiento, sin datos de benchmarks y sin instrucciones de uso. No se declara pipeline, idiomas soportados ni formato de pesos más allá de lo que se puede inferir del tamaño del repositorio.
+El backbone se entrenó durante 200 épocas sobre ImageNet-1k sin etiquetas en una única GPU (semilla 0). Posteriormente se exportó el codificador objetivo EMA, se congeló y se entrenó una sonda lineal sobre su salida de 2048 dimensiones tras el pooling global promedio de la última etapa. El paquete resultante se distribuye como plugin de Brain-Score, donde se evalúa en benchmarks neuronales (V1, V2, V4, IT) y conductuales.
 
-La relevancia de esta ficha es, por tanto, limitada: se trata de un artefacto de investigación de autor individual, sin documentación asociada, y cualquier evaluaci��n rigurosa requeriría inspeccionar directamente los archivos del repositorio y el código de entrenamiento, que no se han proporcionado.
+Su relevancia es acotada pero específica: ofrece un punto de comparación reproducible entre JEPAs convolucionales y otros modelos autosupervisados dentro del ecosistema Brain-Score, con pesos en safetensors y código de carga mínimo. El repositorio ocupa 0,2 GB y la licencia es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ResNet-50 (CNN) con cabeza lineal; componente "ijepacnn" no documentado |
-| Parametros totales | no disponible (ResNet-50 estándar: ~25,6 M; el total del checkpoint no se declara) |
+| Arquitectura | ResNet-50 convolucional con backbone autosupervisado CNN-JEPA y cabeza lineal de clasificación |
+| Parametros totales | no disponible (ResNet-50 estándar, aproximadamente 25,6 M en el backbone; no confirmado en la información) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, sin contexto textual declarado) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no aplica (modelo de visión; entrada de 224 × 224 RGB) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors de precisión completa) |
+| Idiomas soportados | no aplica (modelo de visión; etiquetas en inglés de ImageNet-1k) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el tamaño del repo, 0,1 GB, sugiere pesos en formato estándar de PyTorch, pero no se confirma) |
+| Formato de pesos | safetensors (`resnet50_ijepacnn_linhead.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-La denominación del checkpoint apunta a una ResNet-50, arquitectura convolucional residual clásica de 50 capas con bloques bottleneck, ampliamente utilizada como backbone en visión por computador. El sufijo `ijepacnn` sugiere la incorporación de técnicas de aprendizaje autosupervisado inspiradas en I-JEPA (Image Joint Embedding Predictive Architecture), aunque el autor no especifica cómo se integra este componente en una CNN ni qué objetivos de entrenamiento se emplearon. El sufijo `linhead` indica que la cabeza del modelo es una capa lineal, típica de tareas de clasificación con un número fijo de clases o de evaluación lineal sobre representaciones congeladas.
+El backbone es una ResNet-50 entrenada con CNN-JEPA, que traslada el esquema de predicción en el espacio latente de I-JEPA a redes convolucionales. Una copia dispersa del codificador ve únicamente el contexto visible de una imagen enmascarada, un predictor convolucional rellena las posiciones enmascaradas de su mapa de características y las predicciones se regresan contra las características de la imagen completa obtenidas de una media móvil exponencial (EMA) del codificador. Las máscaras se generan sobre la rejilla del mapa de características final: con probabilidad 0,75 se usan máscaras multibloque (4 bloques objetivo del 15–20 % de la rejilla cada uno, relación de aspecto 0,75–1,5) y, en caso contrario, máscaras aleatorias que ocultan el 60 % de las posiciones. El predictor son 3 convoluciones separables en profundidad con kernel 3.
 
-No se dispone de información sobre el conjunto de datos de entrenamiento, el número de tokens o imágenes procesadas, la composición del dataset, la presencia de RLHF/DPO (no aplicable en visión) ni innovaciones técnicas concretas. Tampoco se documenta si el backbone está congelado y solo se entrena la cabeza lineal, o si se ha realizado un ajuste fino completo.
+El entrenamiento del backbone se realizó durante 200 épocas sobre el split de entrenamiento de ImageNet-1k (1.281.167 imágenes, 1000 clases) sin usar las etiquetas, en una sola GPU y con la configuración de ImageNet-1k del artículo de CNN-JEPA. Después se exportó y congeló el codificador objetivo EMA, y se entrenó una sonda lineal sobre su salida de 2048 dimensiones tras el pooling global promedio de la última etapa, usando ahora sí las etiquetas de ImageNet-1k. No se aplicó ajuste fino del backbone ni RLHF/DPO (no aplica a un clasificador de visión). Se trata de una única ejecución de preentrenamiento (semilla 0) que reproduce el método, no los resultados publicados.
 
 ## Capacidades
 
-- Extracción de características visuales mediante un backbone ResNet-50.
-- Clasificación o regresión sobre representaciones mediante una cabeza lineal.
-- Posible uso de representaciones autosupervisadas (si `ijepacnn` implica entrenamiento tipo JEPA), no confirmado por el autor.
-- No se declara soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
-- No se declara soporte de visión generativa, audio ni modos de "thinking".
-- Capacidades reales no verificables sin documentación adicional.
+- Clasificación de imágenes en las 1000 clases de ImageNet-1k mediante la cabeza lineal.
+- Extracción de activaciones de las capas intermedias del backbone para comparación con datos neuronales (V1, V2, V4, IT) en Brain-Score.
+- Evaluación conductual dentro de Brain-Score a través del plugin `resnet50_ijepacnn_linhead`.
+- Aprendizaje de representaciones autosupervisado: el backbone puede servir como extractor de características congelado para sondas lineales u otras tareas de visión.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto.
+- No tiene capacidades multilingües ni de audio; es exclusivamente visual.
+- No dispone de modo thinking ni de decodificación especulativa.
 
 ## Casos de uso
 
-- Clasificación de imágenes en dominios acotados: la cabeza lineal permite adaptar el modelo a un conjunto fijo de clases si se conoce el número de salidas, aunque este dato no se documenta.
-- Extracción de embeddings visuales para sistemas de búsqueda o recuperación: el backbone ResNet-50 puede emplearse para generar representaciones de imágenes y alimentar un índice vectorial.
-- Baseline en experimentos de investigación: útil como punto de partida para comparar métodos autosupervisados (tipo JEPA) frente a entrenamiento supervisado clásico.
-- Prototipado rápido en visión por computador: el tamaño reducido del repositorio (0,1 GB) facilita su descarga y prueba en entornos con recursos limitados.
-- Aprendizaje por transferencia: congelar el backbone y entrenar una nueva cabeza para tareas downstream con pocos datos.
-- Evaluación de representaciones: usar el modelo como extractor fijo para medir la calidad de las features en tareas de clasificación lineal (linear probing).
+- Investigación en neurociencia computacional: cargar el modelo con `brainscore_vision.load_model("resnet50_ijepacnn_linhead")` y obtener puntuaciones en los benchmarks neuronales y conductuales de Brain-Score para comparar JEPAs convolucionales con otras arquitecturas.
+- Comparación controlada de métodos autosupervisados: usar este checkpoint junto con el baseline no entrenado `resnet50_untrained_linhead` para aislar el efecto del preentrenamiento CNN-JEPA en las métricas de similitud cerebral.
+- Extracción de características para sondas lineales: congelar el backbone y entrenar clasificadores lineales sobre las activaciones de 2048 dimensiones en conjuntos de imágenes distintos de ImageNet-1k, evaluando la transferibilidad de las representaciones.
+- Clasificación rápida de imágenes de investigación: el script de carga de la model card permite obtener logits de ImageNet-1k en pocas líneas con torchvision, útil en cuadernos de experimentación.
+- Reproducibilidad de experimentos: al estar el código de entrenamiento en el repositorio neuro-jepas y los pesos en safetensors, se puede replicar la ejecución `resnet50_ijepacnn_in1k200` o variar la semilla.
+- Docencia y divulgación sobre JEPA: el paquete ilustra de forma autocontenida cómo se traslada la predicción en espacio latente de I-JEPA a una CNN y cómo se evalúa una sonda lineal sobre el codificador EMA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de precisión top-1 ni top-5 en ImageNet-1k, ni puntuaciones numéricas de Brain-Score, y advierte explícitamente que el modelo reproduce el método, no los resultados publicados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; un ResNet-50 estándar en FP32 requiere del orden de 100 MB de pesos, pero el checkpoint completo (0,1 GB) sugiere un footprint similar.
-- GPU recomendadas: cualquier GPU consumer moderna (GTX 1060 o superior, RTX 3060/4060, etc.) es suficiente para un modelo de este tamaño; también A100/H100 si se integra en pipelines de mayor escala.
-- Cabe en GPU consumer: sí, con alta probabilidad, dado el tamaño del repositorio.
-- Opciones de despliegue: PyTorch nativo, TorchScript, ONNX Runtime; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: muy baja; una ResNet-50 en precisión completa ocupa del orden de cientos de MB, y el repositorio completo pesa 0,2 GB.
+- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM; cabe holgadamente en tarjetas de consumo como RTX 3060, RTX 4060, RTX 4090, así como en A100 y H100.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna e incluso en CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: PyTorch con torchvision (flujo documentado en la model card), exportación a TorchScript u ONNX no documentada pero viable; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- Requisitos de software: `torch`, `torchvision`, `huggingface_hub` y `safetensors`; para Brain-Score, `brainscore_vision`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| niels-c/resnet50_ijepacnn_linhead | no disponible (~25,6 M en ResNet-50 estándar) | no aplica | MIT | Hugging Face |
-| ResNet-50 (torchvision) | ~25,6 M | no aplica | BSD-3-Clause | PyTorch Hub / torchvision |
-| ViT-B/16 (I-JEPA, Meta) | ~86 M | no aplica | MIT (según release) | Hugging Face / GitHub |
-| ConvNeXt-T | ~28 M | no aplica | MIT | Hugging Face / torchvision |
+| Modelo | Parametros | Contexto / entrada | Entrenamiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| resnet50_ijepacnn_linhead | ResNet-50 (aprox. 25,6 M, no confirmado) | Imagen 224 × 224 RGB | CNN-JEPA autosupervisado 200 épocas + sonda lineal | MIT | Hugging Face y plugin Brain-Score |
+| resnet50_untrained_linhead | ResNet-50 | Imagen 224 × 224 RGB | Backbone sin entrenar + sonda lineal | no disponible en la información | Hugging Face (referenciado en la model card) |
+| ResNet-50 supervisado (torchvision) | ResNet-50 | Imagen 224 × 224 RGB | Entrenamiento supervisado en ImageNet-1k | BSD-3-Clause (torchvision) | torchvision |
+| CNN-JEPA original (kaland313) | ResNet-50 | Imagen 224 × 224 RGB | CNN-JEPA según el artículo | no disponible en la información | GitHub |
 
-La comparativa es orientativa: no se dispone de datos de rendimiento del modelo evaluado, por lo que no es posible establecer una comparación cuantitativa con las alternativas.
+La comparación de rendimiento numérico entre estas alternativas no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Model card vacía: no hay información sobre datos de entrenamiento, sesgos, métricas ni uso previsto.
-- Riesgo de alucinación no aplicable en el sentido de modelos de lenguaje, pero sí riesgo de predicciones no calibradas por falta de documentación.
-- Sin información sobre sesgos demográficos o de dominio en el dataset de entrenamiento.
-- Licencia MIT permite uso comercial, pero la ausencia de documentación dificulta evaluar riesgos de propiedad intelectual o de datos.
-- No se declara el número de clases ni el formato de entrada esperado, lo que impide un uso directo sin inspección del repositorio.
-- Sin garantías de mantenimiento: 0 descargas y 0 likes sugieren un artefacto de investigación sin comunidad activa.
+- El modelo hereda los sesgos de ImageNet-1k: selección de clases, sesgo geográfico y demográfico de las fotos y ruido en las etiquetas.
+- Solo se entrenó la cabeza lineal sobre etiquetas; el backbone no se adaptó a la clasificación, por lo que la precisión es inferior a la de un modelo ajustado finamente.
+- El backbone corresponde a una única ejecución de preentrenamiento (semilla 0, 200 épocas, una GPU); reproduce el método, no los resultados publicados.
+- El modelo espera imágenes RGB de 224 × 224. La sonda se evaluó con redimensionado a 256 píxeles y recorte central a 224, mientras que Brain-Score redimensiona la imagen completa a 224 × 224, lo que altera la relación de aspecto.
+- Uso fuera de alcance: clasificación de producción o en entornos críticos para la seguridad, imágenes alejadas de la distribución de ImageNet-1k (médicas, satelitales, sintéticas), etiquetas fuera de las 1000 clases y cualquier decisión sobre personas.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de predicciones erróneas con alta confianza por falta de calibración de la sonda lineal.
+- Licencia MIT: permite uso comercial, pero el autor desaconseja explícitamente el uso en producción o en aplicaciones críticas para la seguridad.
+- Al comparar en Brain-Score, se recomienda hacerlo también contra el baseline no entrenado de la misma arquitectura para contextualizar las puntuaciones.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/niels-c/resnet50_ijepacnn_linhead
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/niels-c/resnet50_ijepacnn_linhead
+- Baseline no entrenado: https://huggingface.co/niels-c/resnet50_untrained_linhead
+- Paper de CNN-JEPA: https://arxiv.org/abs/2408.07514
+- Repositorio del plugin Brain-Score: https://github.com/niels-c/neuro-jepas-submissions
+- Código de entrenamiento: https://github.com/niels-c/neuro-jepas
+- Implementación original de CNN-JEPA: https://github.com/kaland313/CNN-JEPA
+- Brain-Score: https://www.brain-score.org/vision/
+- Dataset ImageNet-1k: https://huggingface.co/datasets/ILSVRC/imagenet-1k

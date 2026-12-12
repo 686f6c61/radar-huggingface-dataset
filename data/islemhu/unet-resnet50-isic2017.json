@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "islemhu/unet-resnet50-isic2017",
+  "slug": "islemhu-unet-resnet50-isic2017",
+  "author": "islemhu",
+  "url": "https://huggingface.co/islemhu/unet-resnet50-isic2017",
+  "created_at": "2026-12-12T14:28:22.000Z",
+  "updated_at": "2026-12-12T14:37:47.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-segmentation",
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "onnx",
+    "medical-imaging",
+    "dermoscopy",
+    "skin-lesion",
+    "unet",
+    "segmentation-models-pytorch",
+    "image-segmentation",
+    "arxiv:1505.04597",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 261218548,
+  "storage_human": "261 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Skin lesion segmentation",
+      "dataset": "ISIC 2017 Part 1 (random 20% held-out split)",
+      "metric": "Dice (micro)",
+      "value": 0.906
+    },
+    {
+      "task": "Skin lesion segmentation",
+      "dataset": "ISIC 2017 Part 1 (random 20% held-out split)",
+      "metric": "IoU (micro)",
+      "value": 0.828
+    }
+  ],
+  "sources": []
+}

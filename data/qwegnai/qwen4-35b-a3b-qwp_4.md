@@ -2,99 +2,111 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-QWP_4 es un empaquetado cuantizado del modelo base Qwen/Qwen4-35B-A3B, publicado por el usuario qwegnai para su motor de inferencia Qwegn (v0.48.0 o superior), orientado exclusivamente a Apple Silicon (M1 a M5+). No se trata de un modelo nuevo entrenado desde cero, sino de una conversión de pesos a un contenedor propietario QWP1 con cuantización uniforme HQ4_G64 y una tabla PLE (probabilistic lookup embedding) comprimida en formato QNGRAM v3 VQ2_G32. El objetivo es ejecutar un MoE de 35B parámetros totales en hardware de consumo de Apple sin dependencias de runtime en Python o C.
+Qwen4-35B-A3B-QWP_4 es un empaquetado nativo en formato QWP1 del modelo Qwen/Qwen4-35B-A3B, publicado por el usuario qwegnai para su motor de inferencia Qwegn (v0.48.0+, verificado en v0.52.1) sobre Apple Silicon. El modelo base es un transformer híbrido MoE de 40 capas que combina 30 capas Gated DeltaNet con output gating sigmoide y 10 capas QSA con Key-Pool comprimido, 256 expertos enrutados con 8+1 activos, Hyper-Connections de 4 ramas con hc_lowrank=256, MTP-1 nativo, un ViT Qwen4 y una ventana de contexto máxima de 1M tokens.
 
-El modelo base es un transformer híbrido MoE de 40 capas que combina 30 capas Gated DeltaNet (con gating de salida sigmoide) y 10 capas QSA de Key-Pool comprimido, con 256 expertos enrutados y 8+1 activos por token, conexiones Hyper-Connections de 4 ramas con hc_lowrank=256, MTP-1 nativo, un ViT Qwen4 para visión y una longitud de contexto máxima de 1M tokens. La ficha se centra en el artefacto cuantizado tal y como se distribuye, dado que la información disponible describe principalmente el proceso de cuantización y el rendimiento medido en Apple Silicon.
+Este pack concreto aplica cuantización uniforme HQ4_G64 a 583 planos (incluyendo 82 stacks 3D expert_hq4) y mantiene 752 tensores en BF16 (normas, embeddings, routers y visión), lo que da 1.335 tensores en 20,35 GiB dentro de model.qwp. A ello se suma una tabla PLE QNGRAM v3 VQ2_G32 de 10,90 GiB, para un total de 31,25 GiB. El objetivo es ejecutar el modelo de forma nativa en Apple Silicon (M1–M6) sin dependencias de runtime en Python o C.
 
-La relevancia actual del artefacto reside en que demuestra la viabilidad de servir un MoE multimodal de 35B parámetros con contexto de 1M en un único equipo Apple con memoria unificada de 128 GB, con throughput de prefill superior a 5.000 tok/s y decodificación en torno a 195 tok/s en serial y 304 tok/s con decodificación especulativa. El repositorio ocupa 33,6 GB y la licencia es Apache-2.0, heredada del modelo base.
+La relevancia actual del pack reside en que demuestra la viabilidad de servir un MoE de 35B con contexto de 1M en hardware de consumo de Apple, con throughput medido de 5.067,6 tok/s en prefill y 195,1 tok/s en decode serial sobre un M5 Max de 128 GB. La licencia Apache 2.0 del modelo base se mantiene en este derivado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE: 40 capas (30 Gated DeltaNet con gating sigmoide + 10 QSA con Key-Pool comprimido), 4 ramas Hyper-Connections (hc_lowrank=256), MTP-1 nativo, ViT Qwen4 |
-| Parámetros totales | 35B (según nombre del modelo base; no se detalla desglose exacto en la información disponible) |
-| Parámetros activos | 3B (según nombre A3B; 8+1 expertos activos de 256 enrutados) |
-| Longitud de contexto | 1M tokens máximo; atención dispersa QSA activa por encima de 2.048 tokens (compress=4, blockTopK=2048); selector coarse e-means-4096 por encima de 262.144 tokens |
-| Tipos de cuantización | HQ4_G64 (583 planos cuantizados, incluidos 82 stacks 3D expert_hq4) + 752 tensores BF16 (norms, embeddings, routers, visión); tabla PLE QNGRAM v3 VQ2_G32 (72 B/fila); KV cache q4 opcional |
+| Arquitectura | Transformer híbrido MoE: 30 capas Gated DeltaNet (sigmoid output gating) + 10 capas QSA (compressed Key-Pool), Hyper-Connections de 4 ramas (hc_lowrank=256), MTP-1 nativo, ViT Qwen4 |
+| Parametros totales | 35B (aproximado, segun nomenclatura; no se detalla el recuento exacto en la informacion disponible) |
+| Parametros activos | 3B (aproximado, segun nomenclatura A3B; 8+1 expertos activos de 256 enrutados) |
+| Longitud de contexto | 1.048.576 tokens (1M) maximo; QSA se activa por encima de 2.048 tokens |
+| Tipos de cuantizacion | HQ4_G64 uniforme (4 bits, grupo 64) + BF16 para normas/embeddings/routers/vision + PLE VQ2_G32; KV cache en q4 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | QWP1 (contenedor propietario de Qwegn); no compatible con safetensors ni GGUF |
+| Licencia | Apache 2.0 |
+| Formato de pesos | QWP1 (model.qwp + assets/ngram.bin); libreria qwegn |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida que alterna capas de atención lineal (Gated DeltaNet, 30 capas) con capas de atención por bloques comprimidos (QSA, 10 capas). Las Gated DeltaNet incorporan un gating de salida sigmoide, y las capas QSA usan un Key-Pool comprimido con factor compress=4 y blockTopK=2048 (512 bloques agrupados). El modelo incluye 256 expertos enrutados con 8+1 activos por token, conexiones Hyper-Connections de 4 ramas con rango bajo 256, y un cabezal MTP-1 para decodificación especulativa. La parte multimodal la aporta un ViT Qwen4 integrado en el mismo contenedor.
+El modelo base Qwen4-35B-A3B es un MoE híbrido de 40 capas que intercala 30 capas Gated DeltaNet (una variante de atención lineal con compuerta sigmoide en la salida) con 10 capas QSA (Query-Sparse Attention con Key-Pool comprimido). El enrutamiento usa 256 expertos con 8+1 activos por token, y las Hyper-Connections de 4 ramas con hc_lowrank=256 conectan las salidas entre capas. Incluye MTP-1 (multi-token prediction) nativo para decodificación especulativa y un ViT Qwen4 para entrada de imagen.
 
-El artefacto distribuido por qwegnai no incluye información sobre el entrenamiento del modelo base: no se detallan el número de tokens, la composición del dataset ni si hubo RLHF, DPO u otras etapas de alineamiento. La model card se limita a describir el proceso de cuantización y el motor de inferencia. La innovación técnica destacable del empaquetado es la tabla PLE QNGRAM v3 VQ2_G32, un lookup de 4-gramas de 160.003.584 filas × 128 dimensiones a 72 B/fila, con 128 shards y router de 16 cabezales y orden 4, que se aplica en la capa ple_layer_ids=[2]. El motor Qwegn permite omitir la residencia del ViT (--no-load-vision) o transmitir la tabla n-grama desde NVMe (--stream-ngrams) para reducir la memoria unificada necesaria.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO en el modelo base. La innovacion tecnica destacable del pack es la cuantizacion HQ4_G64 con 82 stacks 3D para los expertos y la tabla PLE QNGRAM v3 VQ2_G32 (160.003.584 filas × 128, 72 B/fila, 128 shards en ple_layer_ids=[2], router order 4, 16 heads), que sustituye parte del cómputo de embeddings por una tabla de n-gramas consultable. El motor Qwegn implementa kernels Metal 3.2 simdgroup-matrix sin spill en M1–M4 y Metal 4 NAX cooperative-tensor prefill en M5+.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con modo de razonamiento activable o desactivable (los benchmarks se miden con reasoning off).
-- Generación de código: la model card reporta 71/100 en Code-100, con 44/50 en HumanEval y 27/50 en MBPP.
-- Capacidades matemáticas: no se detallan resultados específicos de matemáticas en la información disponible.
-- Visión: pipeline image-text-to-text con ViT Qwen4; admite consultas con imagen mediante --load-vision.
-- Tool calling y function calling: la model card reporta conformidad del 100% con las APIs chat (97/97), responses (94/94) y messages (90/90) en el servidor HTTP local compatible con OpenAI, Anthropic y Ollama.
-- Razonamiento agéntico: 70/88 (79,5%) en la evaluación agentic reportada.
-- Contexto largo: hasta 1M tokens, con atención dispersa QSA y selector coarse para secuencias superiores a 262.144 tokens.
-- Decodificación especulativa nativa mediante MTP-1 (NextN), con hasta 7,38 tokens por paso en escenarios predecibles.
-- Capacidades multilingües: no disponible (los idiomas no se detallan en la información proporcionada).
-- No se mencionan capacidades de audio en la información disponible.
+- Generacion de texto conversacional multi-turno con contexto de hasta 1M tokens.
+- Razonamiento (reasoning) con modo thinking activable; el pack reporta 97,3% en pruebas de capacidad.
+- Generacion de codigo: 71/100 en Code-100 (44/50 HumanEval, 27/50 MBPP) segun mediciones del autor.
+- Vision: pipeline image-text-to-text con ViT Qwen4; soporta consultas sobre imagenes via --load-vision.
+- Tool calling y function calling: el servidor local expone APIs compatibles con OpenAI, Anthropic y Ollama (291/291 pruebas de conformidad de API superadas).
+- Razonamiento agentico multi-paso: 70/88 (79,5%) en pruebas agenticas del autor.
+- Decodificacion especulativa: MTP-1 nativo y drafter lossless DFlash-2 opcional (193,0 tok/s medios, 223,4 tok/s en matematicas).
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de código local en Mac: el modelo puede integrarse en un flujo de desarrollo sobre Apple Silicon usando el servidor HTTP compatible con OpenAI, Anthropic y Ollama que expone qwg serve, permitiendo autocompletado y generación de código sin salir del equipo y sin dependencias de Python o C.
-- Análisis de documentos largos con visión: gracias al contexto de 1M tokens y al ViT integrado, se pueden procesar informes extensos con imágenes intercaladas, activando --load-vision y aprovechando la atención dispersa QSA para mantener el coste de atención contenido.
-- Atención al cliente automatizada multi-turno: el modelo soporta conversaciones con contexto largo y caché de prefijo caliente (29 ms de TTFT en warm frente a 1.958 ms en cold), lo que reduce la latencia percibida en diálogos con historial extenso.
-- Procesamiento por lotes en local: con decodificación agregada de 321,3 tok/s (B=4) y 638,7 tok/s (B=8), es adecuado para tareas de generación masiva en un único equipo Apple, como resúmenes o clasificación de documentos.
-- Agentes autónomos con tool calling: la conformidad del 100% con APIs de chat y el 79,5% en evaluación agentic permiten construir agentes que invoquen herramientas externas y encadenen pasos de razonamiento en un entorno local.
-- Prototipado de investigación multimodal: investigadores pueden evaluar el comportamiento de un MoE híbrido con Gated DeltaNet y QSA en hardware de consumo, usando la decodificación especulativa MTP-1 para acelerar la exploración de respuestas.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse íntegramente en local sobre Apple Silicon y con licencia Apache-2.0, es apto para escenarios donde los datos no pueden salir del dispositivo.
+- Asistente de codigo en local para desarrolladores con Mac: el modelo se sirve via qwg serve con API compatible OpenAI y contexto de 64K–1M, permitiendo autocompletado, refactorizacion y explicacion de codigo sin salir del equipo.
+- Analisis de documentos largos: con 1M tokens de contexto y QSA activo por encima de 2.048 tokens, se pueden procesar libros tecnicos, expedientes o bases de codigo completas en una sola pasada.
+- Atencion al cliente automatizada: conversaciones multi-turno con cache de prefijo caliente (TTFT de 29 ms), adecuado para chat de soporte con baja latencia en M5 Max.
+- Procesamiento de imagenes y documentos escaneados: el ViT Qwen4 permite extraer informacion de capturas, diagramas o formularios en flujos de digitalizacion.
+- Agentes autonomos locales: el soporte de tool calling y el 79,5% en pruebas agenticas permiten orquestar tareas multi-paso (busqueda, edicion de ficheros, ejecucion de comandos) en un entorno controlado.
+- Prototipado e investigacion en Apple Silicon: el pack permite evaluar un MoE de 35B con contexto de 1M sin GPU dedicada, usando memoria unificada de 48–128 GB.
+- Generacion de codigo en produccion con batching: 321,3 tok/s con B=4 y 638,7 tok/s con B=8 en decode sumado, util para servicios internos de generacion.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en un Apple M5 Max con 128 GB de memoria unificada, macOS 26.2+, --kv-mode q4 y temperatura 0:
+Mediciones del autor sobre Apple M5 Max (128 GB UMA, macOS 26.2+, --kv-mode q4 --temperature 0):
 
-| Métrica | Resultado |
+| Metrica | Resultado |
 |---|---|
-| Prefill (prompt de 10,4K) | 5.067,6 tok/s mediana (rango 5.030,9–5.188,7); 5.136 @4K, 4.988 @8K, 4.934 @16K, 4.832 @32K, 4.641 @65K |
-| Decode serial / HTTP (KV q4, reasoning off) | 195,1 tok/s mediana (190,0–201,8); 189,6 @4K, 200,2 @16K, 180,6 @32K, 138,2 @65K |
-| Decode especulativo (NextN MTP-1) | 304,3 tok/s predecible (7,38 tok/paso, ratio 1,71×); 178,0 tok/s novel; 192,9–196,5 tok/s CLI d=3 |
-| Caché de prefijo caliente y batching | 29 ms TTFT warm (67,5× frente a 1.958 ms cold); 98 ms siguiente turno (20,3×); 321,3 tok/s (B=4) y 638,7 tok/s (B=8) decode sum |
-| Calidad y conformidad de API | 291/291 (100%) API; 36/36 (100%) fidelidad (prob 0,931); 97,3% capability; 70/88 (79,5%) agentic; 71/100 Code-100 (44/50 HE, 27/50 MBPP); 9/9 Live Server QA |
+| Prefill (prompt 10,4K) | 5.067,6 tok/s mediana (5.030,9–5.188,7); 5.136 @4K, 4.988 @8K, 4.934 @16K, 4.832 @32K, 4.641 @65K |
+| Decode serial/HTTP (q4 KV, reasoning off) | 195,1 tok/s mediana (190,0–201,8); 189,6 @4K, 200,2 @16K, 180,6 @32K, 138,2 @65K |
+| Decode especulativo NextN MTP-1 | 304,3 tok/s (7,38 tok/step, ratio 1,71×) |
+| Decode especulativo DFlash-2 lossless | 193,0 tok/s (223,4 en matematicas, tau=2,68) |
+| Cache de prefijo caliente | TTFT 29 ms (67,5× vs 1.958 ms en frio); 98 ms siguiente turno (20,3×) |
+| Batching decode | 321,3 tok/s (B=4), 638,7 tok/s (B=8) |
+| Conformidad API | 291/291 (100%): chat 97/97, responses 94/94, messages 90/90 |
+| Fidelidad | 36/36 (100%), prob 0,931 |
+| Capacidad | 97,3% |
+| Agentico | 70/88 (79,5%) |
+| Code-100 | 71/100 (44/50 HumanEval, 27/50 MBPP) |
+| Live Server QA | 9/9 |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible; los datos anteriores son mediciones del propio autor en hardware Apple.
+No se han publicado resultados de benchmarks estandar (MMLU, GSM8K, etc.) en la informacion disponible; los datos anteriores son mediciones internas del autor.
 
 ## Requisitos de hardware
 
-- Memoria unificada recomendada: 48+ GB para residencia completa en GPU (31,25 GiB de modelo + PLE + KV cache q4); 32+ GB usando --stream-ngrams --no-load-vision.
-- Hardware verificado: Apple M5 (Apple10 NAX, Metal 4), M1 (Apple7), M2 (Apple8), M3 y M4 (Apple9), con MTL_DEBUG_LAYER=1 en M2–M4. No se soportan GPU NVIDIA ni AMD según la información disponible.
-- Sistema operativo: macOS 26.2+ recomendado; M1–M4 funcionan con kernels simdgroup-matrix de Metal 3.2.
-- Despliegue: exclusivamente mediante el motor Qwegn v0.48.0 o superior (comandos qwg pull, qwg run, qwg serve). No hay soporte documentado para vLLM, llama.cpp, Ollama nativo ni TGI; el servidor qwg serve expone APIs compatibles con OpenAI, Anthropic y Ollama.
-- Latencia y throughput: ver tabla de benchmarks; el prefill en M5 Max supera los 5.000 tok/s y la decodificación serial ronda los 195 tok/s.
-- Almacenamiento: el repositorio ocupa 33,6 GB; el modelo.qwp son 20,35 GiB y la tabla n-grama 10,90 GiB.
+- VRAM/memoria unificada: 48+ GB recomendados para residencia completa en GPU (31,25 GiB de modelo + tabla PLE + KV cache q4); 32+ GB con --stream-ngrams --no-load-vision.
+- GPU: exclusivamente Apple Silicon M1–M6. M5+ (Apple10) habilita Metal 4 NAX cooperative-tensor prefill; M1–M4 usan kernels Metal 3.2 simdgroup-matrix sin spill.
+- Cabe en hardware de consumo Apple: si, en equipos con 48 GB o mas de memoria unificada (M5 Max 128 GB verificado; M1–M6 cubiertos en v0.52.1).
+- No soporta GPU NVIDIA ni CUDA: el motor Qwegn es nativo para Apple Silicon y no tiene dependencias de Python o C en runtime.
+- Despliegue: motor Qwegn (qwg pull, qwg run, qwg serve) con API compatible OpenAI, Anthropic y Ollama; opcionalmente con drafter DFlash-2 para decodificacion especulativa lossless.
+- Latencia y throughput: 5.067,6 tok/s prefill, 195,1 tok/s decode serial, 304,3 tok/s con MTP-1, TTFT caliente de 29 ms en M5 Max.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Plataforma |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-QWP_4 (este) | 35B totales / 3B activos | 1M | Apache-2.0 | Solo Apple Silicon vía Qwegn | Cuantización HQ4_G64 + PLE VQ2_G32; 31,25 GiB |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | 1M | Apache-2.0 | Pesos originales en Hugging Face | Formato y cuantizaciones del modelo base: no disponibles en la información proporcionada |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se han proporcionado datos de otros modelos comparables |
+| Qwen4-35B-A3B-QWP_4 (este pack) | 35B totales / 3B activos | 1M | HQ4_G64 + BF16 + VQ2_G32 | Apache 2.0 | Apple Silicon (Qwegn) |
+| Qwen4-35B-A3B-QAT-QWP_4 | 35B totales / 3B activos | 1M | 4-bit QAT (mayor fidelidad, -48,8% KL vs BF16) | Apache 2.0 | Apple Silicon (Qwegn) |
+| Qwen4-35B-A3B-QAT-QWP-Mixed | 35B totales / 3B activos | 1M | Mixta QAT (-62,1% KL, 83,0% MMLU-Pro-100) | Apache 2.0 | Apple Silicon (Qwegn) |
+| Qwen4-35B-A3B (base BF16) | 35B totales / 3B activos | 1M | BF16 | Apache 2.0 | Multiples (no detallado) |
+
+Los packs QAT del mismo autor ofrecen mayor fidelidad respecto al BF16 a cambio de un formato distinto; este pack HQ4_G64 prioriza el tamano y la velocidad de decode sin QAT. No se dispone de comparacion con modelos de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El artefacto solo funciona con el motor Qwegn v0.48.0 o superior y exclusivamente en Apple Silicon; no es portable a CUDA, ROCm ni a runtimes estándar como llama.cpp o vLLM.
-- El formato QWP1 es propietario y no compatible con safetensors ni GGUF, lo que limita la integración con herramientas del ecosistema Hugging Face.
-- La cuantización HQ4_G64 y la tabla PLE VQ2_G32 pueden introducir degradación de calidad respecto al modelo base; la model card reporta 97,3% capability y 36/36 en fidelidad, pero no se ofrecen comparaciones directas contra el modelo sin cuantizar.
-- Los benchmarks de calidad (Code-100, agentic, API conformance) han sido medidos por el propio autor del empaquetado, no por un tercero independiente.
-- El rendimiento reportado corresponde a un M5 Max con 128 GB; en equipos con menos memoria unificada será necesario usar --stream-ngrams y --no-load-vision, con impacto en latencia y capacidades multimodales.
-- No se detallan sesgos conocidos, riesgos de alucinación específicos ni limitaciones idiomáticas en la información disponible.
-- La licencia Apache-2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base Qwen/Qwen4-35B-A3B y atribuir correctamente a sus autores originales.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 2026-12-04, por lo que carece de validación comunitaria.
+- Solo funciona en Apple Silicon con el motor Qwegn v0.48.0+; no es compatible con llama.cpp, vLLM, TGI, Ollama nativo ni GPUs NVIDIA.
+- La cuantizacion HQ4_G64 sin QAT puede degradar la calidad frente al BF16 original; los packs QAT del mismo autor reportan menor divergencia KL.
+- El pack ocupa 31,25 GiB y requiere 48+ GB de memoria unificada para residencia completa; en equipos de 32 GB hay que usar --stream-ngrams y --no-load-vision, con impacto en latencia.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; aplican las limitaciones habituales de un modelo de 35B.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Idiomas soportados: no disponible; no se puede confirmar cobertura multilingue.
+- El modelo base es Qwen4-35B-A3B, con licencia Apache 2.0, que permite uso comercial; verificar los terminos del modelo base en su repositorio.
+- Las metricas de rendimiento son mediciones del autor en un M5 Max de 128 GB; el rendimiento en M1–M4 sera inferior y no se publican cifras por chip.
+- El tag apple-silicon, metal-4 y la dependencia de macOS 26.2+ limitan el despliegue a versiones recientes del sistema.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/qwegnai/Qwen4-35B-A3B-QWP_4
+- Hugging Face del pack: https://huggingface.co/qwegnai/Qwen4-35B-A3B-QWP_4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Motor Qwegn (GitHub): https://github.com/qwegnai/qwegn
-- Documentación de cuantización de Qwegn: https://github.com/qwegnai/qwegn/blob/main/docs/quantization.md
+- Repositorio del motor Qwegn: https://github.com/qwegnai/qwegn
+- Documentacion de cuantizacion Qwegn: https://github.com/qwegnai/qwegn/blob/main/docs/quantization.md
+- Pack QAT 4-bit: https://huggingface.co/qwegnai/Qwen4-35B-A3B-QAT-QWP_4
+- Pack QAT mixto: https://huggingface.co/qwegnai/Qwen4-35B-A3B-QAT-QWP-Mixed
+- Drafter DFlash-2: https://huggingface.co/qwegnai/Qwen4-35B-A3B-DFlash2-QWP_4

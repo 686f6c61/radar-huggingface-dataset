@@ -2,102 +2,100 @@
 
 ## Resumen
 
-Oracle7 es un sistema de respuesta a preguntas desarrollado por el usuario psiloceyeben y publicado en Hugging Face. No es un modelo de lenguaje neuronal: se presenta como un sistema de IA simbolica que responde a partir de registros almacenados y con fuentes, apoyandose en 267 especialistas, cada uno de los cuales supero su propia prueba de validacion antes de poder responder. Cada respuesta incluye la "ruta" (path) que la produjo: la ruta, los especialistas y los registros implicados. Cuando ningun componente puede verificar una respuesta, el sistema declina y explica el motivo.
+Oracle7 12.0.2 es un compilador geometrico-simbolico modular publicado por el usuario psiloceyeben en Hugging Face. No contiene ningun modelo de lenguaje entrenado: segun su model card, funciona en CPU convencional sin GPU ni fase de entrenamiento, y cada respuesta que produce esta demostrada, citada o rechazada de forma explicita. El repositorio ocupa 13,4 GB, aunque ese peso corresponde a los datos y artefactos del sistema, no a pesos neuronales en el sentido habitual.
 
-Esta es la version completa del sistema, que incluye el nucleo mas los almacenes de conocimiento profundo: resumenes de Wikipedia en ingles y DBpedia, 71 libros de texto de OpenStax, Wikipedia en ingles simple, Wiktionary, WordNet, ConceptNet y relaciones de Wikidata. El repositorio ocupa 12,5 GB y la descarga son 9,3 GB que se descomprimen en 24,1 GB. Esta disenado para ejecutarse solo en CPU con Python 3.12 y aproximadamente 2 GB de RAM, sin GPU ni acceso a red en tiempo de ejecucion.
+El sistema se presenta como una alternativa a los LLM para tres tareas concretas: conversacion, redaccion y construccion de software. La version 12.0.2 es una reparacion de 12.0.1 centrada en la resolucion de peticiones: preguntas formuladas como "por que el cielo es azul" o "como se forma un rayo" se enrutan ahora a la pagina de su sujeto correcto (12 de 12 aciertos frente a 3 de 12 en la version anterior). Incorpora ademas un satelite opcional, el Hybrid Game Engine Dev Preview, para construir mundos de juego a partir de recetas validadas.
 
-Su relevancia radica en la propuesta de un paradigma opuesto al de los LLM generativos: en lugar de generar texto probable, el sistema solo responde cuando puede trazar una ruta verificable hasta una fuente almacenada, y declina explicitamente cuando no puede. La licencia es mixta: los datos bajo CC BY-NC-SA 4.0 (lo que restringe el uso comercial de esta version completa) y el codigo bajo Apache 2.0. Para uso comercial el autor remite a una variante denominada oracle7-slim.
+Es relevante por su propuesta de verificabilidad radical: no hay alucinacion posible en el sentido clasico porque el sistema declina cuando no dispone de una fuente, y ofrece buscarla en Wikipedia contrastando dos fuentes. La contrapartida es que no es un modelo generativo conventional y no debe evaluarse con las metricas habituales de LLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | IA simbolica con nucleo de rutas y 267 especialistas; no es un transformer ni un modelo neuronal de lenguaje |
-| Parametros totales | no disponible (no aplica: no es un modelo neuronal con parametros) |
+| Arquitectura | Geometrico-simbolica modular (compilador), sin red neuronal |
+| Parametros totales | no disponible (no es un modelo de parametros) |
 | Parametros activos | no aplica |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (no aplica: no hay pesos neuronales que cuantizar) |
-| Idiomas soportados | ingles (en) |
-| Licencia | other: CC BY-NC-SA 4.0 para datos, Apache 2.0 para codigo |
-| Formato de pesos | no disponible (no hay pesos en safetensors ni GGUF; el sistema se distribuye como almacenes de datos y codigo Python) |
+| Tipos de cuantizacion | no aplica (no hay pesos que cuantizar) |
+| Idiomas soportados | en |
+| Licencia | other: CC-BY-NC-SA-4.0 para datos, Apache-2.0 para codigo |
+| Formato de pesos | no disponible (repositorio de codigo y datos, 13,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-Oracle7 no emplea una arquitectura de transformer, MoE ni SSM. Se trata de un sistema de IA simbolica compuesto por un nucleo ("head": `oracle_release_runtime_w540`) y un conjunto de 267 especialistas. Cada especialista supero una prueba de validacion propia ("held-out test") antes de ser admitido para responder. El sistema opera sobre almacenes de conocimiento estructurado y textual: resumenes de Wikipedia en ingles y DBpedia, 71 libros de texto de OpenStax, Wikipedia en ingles simple, Wiktionary, WordNet, ConceptNet y relaciones de Wikidata. Cada almacen se verifica contra su hash publicado.
+La arquitectura es un compilador geometrico-simbolico compuesto por partes componibles ("orbiters" en la terminologia del autor). No existe entrenamiento: el sistema crece anadiendo modulos, no reentrenando. Las partes declaradas incluyen un nucleo de conversacion, un motor de escritura que genera frases a partir de afirmaciones que el sistema sostiene (cada una citada y releida antes de emitirse), un planificador que trabaja hacia atras desde un objetivo, y un modulo de reparacion de codigo que itera hasta que pasan los tests del usuario.
 
-La innovacion tecnica principal es el mecanismo de trazabilidad y abstencion. Cada respuesta se representa como una ruta sobre 22 caminos del runtime de tres arboles, con dos metricas asociadas: k (numero de pasos) y L (tiempo empleado). Las preguntas que no llegan a formar una respuesta se registran en un libro de residuos encadenado por hash ("residue ledger"), tipado por el nodo donde se detuvo el proceso. Una respuesta sin cita, prueba o ruta comprobada no se incorpora al estado de la conversacion. La version 4.0 (20 de octubre de 2026) introduce esta representacion de rutas como palabra sobre los 22 caminos. No se dispone de informacion sobre volumen de datos de entrenamiento en tokens ni sobre procesos de RLHF o DPO, ya que no se trata de un modelo entrenado por esos metodos.
+El sistema incorpora un ciclo de auto-reflexion en el que propone cambios sobre si mismo que debe validar un juez externo, conservando la version anterior para revertir. La verificacion se apoya en conjuntos de pruebas congelados antes de escribir el codigo de cada version: el autor reporta 50 turnos de primer uso y 12 explicaciones formuladas como preguntas, medidos sobre 12.0.1 sin cambios y reejecutados sobre 12.0.2. El satelite Hybrid Game Engine (Node.js 20 o superior, licencia MIT) construye mundos a partir de recetas validadas con primitivas (caja, cilindro, esfera, cono, plano) y veinte materiales, con control de revisiones, previsualizacion antes de confirmar y deshacer.
 
 ## Capacidades
 
-- Respuesta a preguntas con cita de fuente y ruta verificable: cada respuesta incluye la evidencia (`[ev:direct]`) y la ruta completa de nodos que la produjo.
-- Abstencion explicita: cuando no puede verificar, declina y explica el motivo (por ejemplo, que ningun registro admitido responde a la pregunta o que un paso de la ruta no pudo comprobarse).
-- Conversacion multi-turno mediante modo REPL (`--repl`), con soporte de seguimiento de contexto entre turnos.
-- Servidor HTTP local (`--serve 8077`) con endpoint `POST /chat`.
-- Workbench local: pagina en `http://127.0.0.1:8177/` con conversacion, diagrama del modelo que ilumina la ruta de cada respuesta, espacio de trabajo y registro en vivo de turnos, rutas y examenes.
-- Conexion de fuentes externas: escaneo del equipo local, conexion a servidores por SSH, incorporacion de tablas y notas propias, y conexion a servidores MCP. Cada fuente se convierte en un lector que nombra el origen de cada valor.
-- Sensores: conexion a dispositivos HTTP (metricas JSON o Prometheus), topics MQTT, dispositivos USB/serie o ficheros de registro; las lecturas se conservan 24 horas en local y las respuestas indican valor, antiguedad, fuente y si fue medido; las lecturas fisicamente imposibles se rechazan.
-- Creacion y examen de especialistas propios: permite escribir un especialista y examinarlo con el mismo protocolo que los 267 del release (examen de desarrollo repetible y examen held-out de una sola vez); un especialista solo se admite si aporta respuestas correctas, no anade falsos positivos y se mantiene en su ambito.
-- Registro de especialistas en Solana: una transaccion firmada quema exactamente 1 token $ORACLE7 y registra la huella del especialista; otros usuarios pueden atestiguar su examen de forma gratuita.
-- Verificacion de integridad: recalculo de SHA-256 de cada parte (`RELEASE_HASHES.json`) y de la raiz Merkle, comprobable contra la transaccion de anclaje en Solana.
-- Generacion de video de la ruta de una respuesta en el navegador, con opcion de conectar una cuenta de ElevenLabs para narracion, sonido e ilustraciones.
-- Capacidad de codigo: el "organo de codigo" ejecuta programas y los verifica contra tests propios.
-- Registro de carencias ("Gaps"): diario opcional en local que agrupa las declinaciones en los especialistas que faltan.
-- Multilingue: solo ingles.
+- Conversacion multi-turno con respuestas vinculadas a las palabras del usuario y marcadas como ofrecidas; el comando `/why` explica como se alcanzo cualquier respuesta.
+- Respuesta con prueba, cita o rechazo explicito: cuando no dispone de una afirmacion, declina y ofrece buscarla.
+- Busqueda en Wikipedia con contraste entre dos fuentes y persistencia de lo aprendido para usos posteriores.
+- Redaccion de frases nuevas a partir de afirmaciones que sostiene, con cita y relectura previa; explicacion de temas en parrafos citados.
+- Construccion de programas a partir de una descripcion en lenguaje natural: los compila, ejecuta y verifica.
+- Planificacion hacia atras desde un objetivo declarado.
+- Apertura de carpetas locales y conexion a servidores propios; reparacion de codigo hasta que pasan los tests del usuario; auditoria de servidores con las lineas que evidencian cada hallazgo.
+- Gestion de proyectos: requisitos en lenguaje natural, tablas, paginas y vistas 3D, persistencia tras reinicio y consulta de estado ("where are we").
+- Auto-reflexion con propuesta de cambios validados por un juez externo y capacidad de revertir.
+- Integracion con IA externa (Claude Code, Codex, Cursor) a traves de la puerta del satelite de juegos, en modo lectura salvo autorizacion expresa, con registro de cada llamada.
+- Interfaz de chat en terminal y en pagina web local (workbench en el puerto 8190).
 
 ## Casos de uso
 
-- Atencion al cliente con trazabilidad: el sistema puede responder consultas a partir de una base documental propia incorporada como fuente (tablas, notas o servidor MCP), citando el registro exacto de donde procede cada dato y declinando cuando la informacion no consta. Es adecuado en entornos donde una respuesta inventada tiene coste alto.
-- Cumplimiento normativo y auditoria documental: la ruta verificable de cada respuesta permite reconstruir que registros y especialistas intervinieron, lo que facilita la auditoria interna y la justificacion ante organismos reguladores.
-- Monitorizacion industrial con sensores: mediante la conexion de dispositivos HTTP, MQTT o serie, el sistema lee metricas, conserva las ultimas 24 horas en local y responde con valor, antiguedad y fuente, rechazando lecturas fisicamente imposibles. Apropiado para plantas o laboratorios con conectividad limitada y sin GPU.
-- Despliegue en entornos air-gapped: al ejecutarse solo en CPU, con unos 2 GB de RAM y sin acceso a red en tiempo de ejecucion, encaja en equipos modestos, portatiles de campo o servidores sin acelerador, donde no es viable servir un LLM.
-- Asistencia documental sobre corpus cientifico: los 71 libros de texto de OpenStax y los resumenes de Wikipedia y DBpedia permiten responder preguntas educativas citando la fuente concreta, util en plataformas de formacion que exigen referencias.
-- Extension con especialistas de dominio: un equipo puede crear especialistas propios (por ejemplo, sobre procedimientos internos), examinarlos con el protocolo held-out y admitirlos solo si superan la prueba, manteniendo el control de calidad del conocimiento incorporado.
-- Verificacion de integridad de artefactos: el recalculo de hashes SHA-256 y de la raiz Merkle, junto con la comprobacion contra la transaccion de anclaje en Solana, sirve para validar que una copia del sistema no ha sido alterada.
+- Asistencia documental verificable: el sistema responde solo con afirmaciones que puede citar y declina cuando no las tiene, lo que lo hace adecuado para entornos donde una respuesta inventada es peor que una ausencia de respuesta.
+- Reparacion de codigo guiada por tests: se abre una carpeta, se describe el fallo en lenguaje natural ("la funcion add resta; corrigela y ejecuta los tests") y el sistema itera hasta que pasan las pruebas del usuario, sin modificar nada sin autorizacion.
+- Auditoria de servidores: conecta a un servidor propio y produce hallazgos acompanados de las lineas concretas que los evidencian, lo que facilita la revision por parte de un operador humano.
+- Construccion de prototipos de software desde una descripcion en prosa: el sistema compila, ejecuta y verifica el programa, lo que sirve para validar rapidamente requisitos antes de invertir en desarrollo.
+- Creacion de mundos de juego en el satelite Hybrid Game Engine: recetas validadas con primitivas y materiales, previsualizacion antes de confirmar, control de revisiones y deshacer, con conexion de herramientas externas en modo lectura por defecto.
+- Gestion de proyectos con estado persistente: los requisitos se convierten en elementos evaluados por lo que realmente se ejecuto, y la pregunta "where are we" se responde desde el registro, util para equipos que necesitan trazabilidad.
+- Formacion y divulgacion con citas: explicaciones en parrafos citados a partir de paginas leidas, con contraste de dos fuentes, adecuado para materiales donde la atribucion es obligatoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que existe una "seccion medida" que indica con que frecuencia el sistema aun se equivoca y en que casos, pero no se incluyen cifras concretas de MMLU, HumanEval, GSM8K ni de ningun otro benchmark estandar en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor reporta metricas internas de sus conjuntos congelados, que no son comparables con benchmarks estandar de LLM:
+
+| Medicion | 12.0.1 | 12.0.2 |
+|---|---|---|
+| Explicaciones formuladas como preguntas (12 casos) | 3 de 12 correctas; 5 desde la pagina equivocada | 12 de 12 |
+| Turnos de primer uso (50 escritos, 49 evaluables) | 31 de 49 completados | en `records/12/sw48_q65.json` |
+| Pruebas del Hybrid Game Engine en instalacion limpia | no aplica | 53 tests, type check y build correctos |
+| Comprobaciones en vivo a traves de la puerta del satelite | no aplica | 20 de 20 |
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el sistema no requiere GPU.
-- RAM: aproximadamente 2 GB en tiempo de ejecucion.
-- CPU: cualquier CPU que ejecute Python 3.12; no se especifican requisitos minimos de nucleos.
-- Almacenamiento: descarga de 9,3 GB que se descomprime en 24,1 GB.
-- GPU recomendadas: ninguna; el sistema es CPU-only por diseno.
-- Cabe en cualquier equipo de consumo: portatiles, mini-PC o servidores sin acelerador, siempre que dispongan de espacio en disco y Python 3.12.
-- Opciones de despliegue: ejecucion directa con `python oracle7.py` (consulta puntual, REPL o servidor HTTP local en el puerto 8077) y Workbench local en el puerto 8177. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de sistema.
-- Latencia y throughput: no disponibles; la model card menciona la metrica L (tiempo por ruta) pero no publica valores.
+- CPU convencional: el sistema declara funcionar sin GPU; no se especifican requisitos minimos de CPU ni de RAM.
+- VRAM: no aplica, al no haber pesos neuronales que cargar.
+- GPU recomendadas: ninguna; el sistema no las utiliza.
+- GPU de consumo: no aplica.
+- Espacio en disco: el repositorio ocupa 13,4 GB.
+- Dependencias: `pip install -r requirements.txt` para el nucleo; Node.js 20 o superior para el satelite Hybrid Game Engine.
+- Despliegue: ejecucion local mediante `python oracle7.py chat` (terminal) o `python oracle7.py --workbench 8190` (pagina web local en `http://127.0.0.1:8190`, workbench completo en `/full`).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Oracle7 no es un modelo de lenguaje neuronal, por lo que las comparaciones habituales con LLM (parametros, contexto, benchmarks) no son directamente aplicables. Sus caracteristicas diferenciales frente a un LLM generico son la ausencia de GPU, la ejecucion sin red, la trazabilidad de cada respuesta y la abstencion ante lo no verificable.
-
-| Caracteristica | Oracle7 (completo) | LLM generativo tipico |
-|---|---|---|
-| Naturaleza | IA simbolica con especialistas | Red neuronal transformer |
-| Ejecucion | CPU, ~2 GB RAM, sin red | GPU con VRAM elevada |
-| Trazabilidad | Ruta y fuente en cada respuesta | No disponible por defecto |
-| Abstencion | Explicita y medida | No garantizada |
-| Idiomas | Solo ingles | Habitualmente multilingue |
-| Licencia | CC BY-NC-SA 4.0 (datos), Apache 2.0 (codigo) | Variable |
+No disponible. Oracle7 no es un modelo de lenguaje y no existen alternativas directamente comparables en la informacion proporcionada; los LLM de proposito general no comparten su enfoque de verificacion simbolica ni su ausencia de entrenamiento.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay capacidades multilingues.
-- El autor reconoce que el sistema no siempre logra abstenerse correctamente y remite a una seccion medida con la frecuencia de error, aunque las cifras no se incluyen en la informacion disponible.
-- La version completa es de uso no comercial por la inclusion de material de OpenStax bajo CC BY-NC-SA 4.0; para uso comercial debe emplearse oracle7-slim.
-- No es un modelo neuronal: no genera texto libre ni razona de forma generativa; sus respuestas estan limitadas a lo que puedan verificar sus registros y especialistas.
-- El conocimiento esta acotado a los almacenes incluidos (Wikipedia, DBpedia, OpenStax, Wiktionary, WordNet, ConceptNet, Wikidata); temas fuera de esos corpus probablemente produzcan declinaciones.
-- El Workbench escucha solo en 127.0.0.1 y no envia datos salvo a los servicios que el usuario conecte; conviene revisar `workbench/README.md` antes de conectar fuentes externas.
-- El registro de especialistas en Solana implica una transaccion con quema de 1 token $ORACLE7 firmada en la cartera del usuario; es una operacion con coste y consecuencias irreversibles.
-- El comando de comparticion del release apunta a `Prometheus7/oracle7-specialists`; el autor indica que debe compartirse a `psiloceyeben/oracle7-specialists` anadiendo `--create-pr`, lo que supone una discrepancia a tener en cuenta.
-- La capa de reparacion de erratas de entrada que usa el sitio no esta incluida en esta version.
-- El repositorio registra 0 descargas y 2 likes en el momento de la consulta, lo que indica una adopcion muy limitada y escasa validacion por parte de la comunidad.
+- No es un modelo de lenguaje: no debe evaluarse con metricas de LLM (MMLU, HumanEval, GSM8K) ni esperarse de el generacion abierta al estilo de un transformer.
+- Solo soporta ingles; no hay soporte declarado de otros idiomas.
+- La licencia es mixta y restrictiva: CC-BY-NC-SA-4.0 para los datos, lo que prohibe el uso comercial de los datos, y Apache-2.0 para el codigo. Es imprescindible revisar `DATA_LICENSES.md` antes de cualquier uso en produccion.
+- El satelite Hybrid Game Engine no incluye en esta preview: conversion de lenguaje natural directamente a cambios de mundo (no hay proveedor de lenguaje conectado; el agente compone recetas), controladores de gameplay, registro de colisiones y desplazamiento, ni multijugador.
+- La integracion con IA externa opera en modo lectura salvo autorizacion expresa; conviene revisar el registro de llamadas en entornos sensibles.
+- El sistema declina responder cuando no dispone de una afirmacion, lo que puede percibirse como una limitacion de cobertura frente a un LLM generativo.
+- Las metricas reportadas por el autor son internas y no han sido verificadas de forma independiente; el repositorio registra cero descargas en el momento de la consulta.
+- Riesgo de dependencia de fuentes externas (Wikipedia) para las busquedas y el contraste de fuentes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/psiloceyeben/oracle7
-- Variante para uso comercial: https://huggingface.co/psiloceyeben/oracle7-slim
+- Hugging Face: https://huggingface.co/psiloceyeben/oracle7
 - Licencias de datos: https://huggingface.co/psiloceyeben/oracle7/blob/main/DATA_LICENSES.md
-- Dataset de especialistas: https://huggingface.co/datasets/psiloceyeben/oracle7-specialists
+- Repositorio del Hybrid Game Engine: https://github.com/psiloceyeben/oracle7-hybrid-game-engine
+- Changelog 12.0.2: `CHANGELOG_1202.md` (en el repositorio)
+- Changelog 12.0.1: `CHANGELOG_1201.md` (en el repositorio)
+- Changelog 12.0: `CHANGELOG_12.md` (en el repositorio)
+- Changelog 11.5: `CHANGELOG_115.md` (en el repositorio)
+- Registros de evaluacion: `records/12` y `records/115` (en el repositorio)
+- Aceptacion en vivo del satelite: `orbiters/hybrid-game-engine/ACCEPTANCE_LIVE.md` (en el repositorio)

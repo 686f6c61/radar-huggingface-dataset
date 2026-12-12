@@ -2,94 +2,95 @@
 
 ## Resumen
 
-kcat-km-v19 es un modelo predictivo de parámetros de cinética enzimática (kcat y Km) desarrollado por el usuario de Hugging Face raghava137. No es un modelo de lenguaje generativo, sino un ensemble de aprendizaje automático que combina modelos de gradient boosting (LightGBM, CatBoost) con redes neuronales sobre embeddings de proteínas (ESM2-35M, ProtT5-XL-U50, ESM-C 600M) y de sustratos (MoLFormer-XL, Morgan, RDKit) para predecir la constante catalítica (kcat) y la constante de Michaelis (Km) de pares enzima-sustrato.
+kcat-km-v19 es un modelo predictivo de parámetros cinéticos enzimáticos (kcat y Km) publicado en Hugging Face por el usuario raghava137. No es un modelo de lenguaje generativo, sino un sistema de aprendizaje automático especializado en bioquímica computacional que estima la constante catalítica (kcat) y la constante de Michaelis-Menten (Km) a partir de la secuencia de una enzima y la estructura de un sustrato. El modelo se distribuye como un artefacto ONNX de aproximadamente 0,9 GB y está diseñado para ejecutarse exclusivamente en CPU mediante un script de inferencia por línea de comandos.
 
-El modelo se distribuye como un paquete ONNX de aproximadamente 0,9 GB y está diseñado para ejecutarse únicamente en CPU mediante un script `predict.py` que consume un fichero Parquet con identificadores y devuelve predicciones en escala log10. La variante v19 (documentada internamente como v4 del "public-value lookup layer") incorpora capas de búsqueda de valores publicados en bases de datos como BRENDA 2026.1, CatPred-DB, DLKcat y EnzyExtractDB, además de mecanismos de "leak guard" para evitar filtrar etiquetas públicas en la ruta de predicción.
+La arquitectura combina un comité de modelos de gradient boosting (LightGBM y CatBoost) con redes de fusión y una red de atención regional que operan sobre embeddings de proteína ESM2-35M y características de sustrato derivadas de MoLFormer-XL, Morgan y RDKit. El sistema incorpora capas de búsqueda de valores publicados en bases de datos cinéticas (BRENDA, CatPred-DB, DLKcat, EnzyExtractDB) y mecanismos de protección contra fugas de datos ("leak guard") que redirigen la predicción a un comité entrenado solo con datos de competición cuando la enzima de entrada es cercana a alguna enzima pública.
 
-Es relevante ahora porque la predicción computacional de parámetros cinéticos es un cuello de botella en biología sintética, ingeniería metabólica y diseño de enzimas. El autor declara explícitamente que esta variante "no es para envío" a competición, sino una herramienta para medir cuánto infla la puntuación la filtración de datos públicos, lo que la convierte en un artefacto de investigación más que en un modelo listo para producción.
+La relevancia de este modelo radica en su aplicación a la ingeniería de proteínas y al diseño de enzimas: predecir kcat y Km sin experimentación húmeda acelera el cribado de mutantes y la anotación funcional. Sin embargo, se trata de un modelo de nicho, sin pipeline declarado, sin descargas ni likes, con una model card extremadamente técnica orientada a un contexto de competición, y cuya licencia CC BY 4.0 permite uso comercial con atribución.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Ensemble: LightGBM (L2, L1), CatBoost, redes de fusión, red de atención regional, clasificador de bins, miembros de lookup de embeddings proteicos; embeddings ESM2-35M, ProtT5-XL-U50, ESM-C 600M, MoLFormer-XL, Morgan, RDKit |
-| Parámetros totales | no disponible (ensemble de varios modelos; tamaño del repo 0,9 GB) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo predictivo, no generativo); usa los primeros 510 residuos de la proteína |
-| Tipos de cuantización | no disponible (formato ONNX; no se documentan cuantizaciones) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | Comité de gradient boosting (LightGBM L1/L2, CatBoost) + redes de fusión + red de atención regional sobre embeddings ESM2-35M; miembros adicionales con embeddings ProtT5-XL-U50 y ESM-C 600M por búsqueda exacta; inferencia de redes en NumPy y ESM2/MoLFormer vía ONNX Runtime |
+| Parámetros totales | No disponible (comité de modelos tabulares y redes pequeñas; no se declara recuento de parámetros) |
+| Parámetros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelo predictivo, no generativo); las proteínas se truncan a los primeros 510 residuos |
+| Tipos de cuantización | No disponible (artefacto ONNX; se mencionan embeddings PCA-128 en int8 para el bloque de anotación) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | ONNX (ejecución vía ONNX Runtime) y NumPy para las redes neuronales |
+| Formato de pesos | ONNX (artefacto de 0,9 GB); modelos LightGBM y redes NumPy internas |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ensemble heterogéneo. Para kcat se combina un comité con LightGBM (pérdidas L2 y L1), CatBoost, dos redes de fusión y una red de atención regional que operan sobre embeddings de proteína ESM2-35M (primeros 510 residuos, media más 32 regiones) y sobre características de sustrato derivadas de MoLFormer-XL, Morgan y RDKit. Los miembros se promedian en el espacio de etiquetas. Para Km se reutiliza la misma pasada de ESM2 y MoLFormer, con un LightGBM específico de sustrato y un modelo de reserva sobre características manuales. En la versión v14 se añadieron miembros que consultan embeddings de proteínas mayores (ProtT5-XL-U50 desde UniProt y ESM-C 600M desde Protein Dimension DB 2.0) por coincidencia exacta de secuencia en tablas de Swiss-Prot, reducidos a 256 dimensiones PCA, con un pequeño predictor para enzimas ausentes de Swiss-Prot entrenado sobre ~385.000 proteínas. También se incorporó un ajuste intra-enzima que atrae las predicciones hacia la media de cada enzima (kcat ×0,5, Km ×0,7) y suma un 0,2 de la desviación centrada de un LightGBM intra-enzima.
+El núcleo del sistema es un comité ("equal committee") que promedia en el espacio de etiquetas las salidas de LightGBM con pérdidas L2 y L1, CatBoost, dos redes de fusión y una red de atención regional. Todas las ramas neuronales consumen embeddings de proteína ESM2-35M calculados sobre los primeros 510 residuos (media global más 32 regiones) y características de sustrato de MoLFormer-XL, Morgan y RDKit. Una única pasada de ESM2 y otra de MoLFormer sirven para ambos objetivos (kcat y Km), lo que sitúa la inferencia en unos 4 minutos sobre 2 CPUs. Los miembros adicionales de la versión 12 incluyen un clasificador LightGBM sobre 10 bins de orden de magnitud y un modelo solo-sustrato para Km.
 
-Los datos de entrenamiento incluyen el split de competición, filas públicas de CatPred-DB (Boorla & Maranas 2025, CC BY 4.0) y DLKcat (Li et al. 2022) a medio peso, y filas de tipo salvaje de EnzyExtractDB (Wei et al. 2025) a un cuarto de peso. Se eliminaron las filas públicas cuyas enzimas fueran de validación o compartieran clúster de 5-meros (coseno > 0,08). La capa de lookup público (v2/v4) acepta coincidencias exactas de (secuencia, InChIKey) y, en su defecto, coincidencias por esqueleto de InChIKey (estereoquímica y protonación), con Spearman de 0,80 en kcat y 0,93 en Km sobre filas de entrenamiento. El "leak guard" enruta las enzimas relacionadas con datos públicos a un comité entrenado solo con datos de competición (weights/refc_safe).
+Los datos de entrenamiento combinan el split de competición con filas públicas de CatPred-DB (Boorla & Maranas 2025, CC BY 4.0) y DLKcat (Li et al. 2022) a medio peso, y filas de tipo salvaje de EnzyExtractDB (Wei et al. 2025) a un cuarto de peso. Antes del entrenamiento se eliminaron todas las filas públicas cuya enzima fuera de validación o compartiera un clúster de 5-meros con coseno superior a 0,08. Las versiones 13 a 15 añaden un "leak guard" en tiempo de predicción, miembros con embeddings de proteínas grandes (ProtT5-XL-U50 y ESM-C 600M) consultados por secuencia exacta en tablas públicas con reducción PCA a 256 dimensiones, y un ajuste intra-enzima que contrae las predicciones hacia la media de la enzima (kcat ×0,5, Km ×0,7). La versión 19 incorpora una capa de consulta de valores publicados (BRENDA 2026.1, CatPred-DB, DLKcat, EnzyExtractDB) que devuelve directamente el valor publicado cuando existe coincidencia exacta o por esqueleto de InChIKey.
 
 ## Capacidades
 
-- Predicción de log10_kcat y log10_km para pares enzima-sustrato a partir de secuencia proteica e identificador de sustrato (InChIKey).
-- Procesamiento por lotes mediante fichero Parquet de entrada y CSV de salida.
-- Ejecución exclusiva en CPU (aproximadamente 4 minutos en 2 CPUs según el autor).
-- Integración de embeddings de proteínas de varios modelos (ESM2-35M, ProtT5-XL-U50, ESM-C 600M) y de sustratos (MoLFormer-XL, Morgan, RDKit).
-- Capa de lookup de valores publicados en BRENDA 2026.1, CatPred-DB, DLKcat y EnzyExtractDB.
-- Mecanismo de leak guard para enrutar enzimas relacionadas con datos públicos a un comité entrenado solo con datos de competición.
-- Ajuste intra-enzima para ordenar sustratos de una misma enzima.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
+- Predicción de log10(kcat) y log10(Km) a partir de pares enzima-secuencia y sustrato (InChIKey o SMILES).
+- Procesamiento por lotes mediante entrada Parquet y salida CSV con columnas `id`, `log10_kcat` y `log10_km`.
+- Consulta de valores publicados en BRENDA 2026.1, CatPred-DB, DLKcat y EnzyExtractDB cuando existe coincidencia exacta o por esqueleto de InChIKey.
+- Mapeo de nombres de sustrato de BRENDA a SMILES mediante PubChem PUG REST (3.804 entradas adicionales).
+- Protección contra fugas: detección de enzimas relacionadas con datos públicos (coseno de 5-meros > 0,08) y enrutamiento a un comité entrenado solo con datos de competición.
+- Ajuste intra-enzima para ordenar sustratos de una misma enzima mediante un LightGBM entrenado con características libres de etiqueta.
+- Anotación enzimática indirecta: bloques de anotación (289 columnas) y reacción (1.033 columnas) derivados de los 10 vecinos más cercanos en Swiss-Prot y de reacciones Rhea.
+- Ejecución exclusiva en CPU, sin requisitos de GPU.
 
 ## Casos de uso
 
-- Priorización de enzimas en ingeniería metabólica: dado un conjunto de candidatos enzima-sustrato, el modelo estima kcat y Km para descartar combinaciones con baja actividad catalítica antes de ensayos húmedos, reduciendo el espacio experimental.
-- Anotación de genomas y metagenomas: para enzimas recién identificadas sin caracterización experimental, el modelo proporciona una estimación inicial de parámetros cinéticos que orienta la selección de dianas.
-- Análisis de sensibilidad en modelos cinéticos a escala de red: los valores predichos pueden alimentar modelos metabólicos (por ejemplo, FBA con restricciones enzimáticas) cuando faltan parámetros medidos.
-- Detección de inconsistencias en bases de datos: la capa de lookup y el comité permiten comparar valores publicados con predicciones y señalar entradas anómalas (el autor menciona el deslizamiento de unidades ×3600 en algunas entradas de SABIO-RK para kcat).
-- Estudio de filtración de datos en benchmarks de cinética: la variante está diseñada explícitamente para medir cuánto infla la puntuación el uso de datos públicos filtrados, útil para auditar metodologías de competición.
-- Filtrado previo en pipelines de diseño de enzimas: integrado como paso de cribado computacional antes de simulaciones de dinámica molecular o docking, gracias a su ejecución en CPU y bajo coste computacional.
-- Docencia e investigación en bioinformática: al ser un paquete ONNX autocontenido con licencia CC BY 4.0, puede usarse en cursos y reproducir experimentos sobre representaciones proteicas y de sustrato.
+- Cribado de mutantes en ingeniería de proteínas: dado un conjunto de variantes de una enzima y sus sustratos, el modelo estima kcat y Km por lote en unos minutos en CPU, permitiendo priorizar experimentalmente solo las variantes con mayor actividad catalítica predicha.
+- Anotación funcional de genomas: para enzimas sin caracterizar, el bloque de anotación (vecinos Swiss-Prot, clases EC, familias Pfam) y la predicción cinética permiten inferir la función probable y la eficiencia catalítica esperada.
+- Diseño de rutas metabólicas sintéticas: la predicción de Km y kcat alimenta modelos cinéticos de redes metabólicas, donde estos parámetros son entradas críticas para simulaciones de flujo.
+- Priorización en biología de sistemas: al predecir ambos parámetros con una sola pasada de ESM2 y MoLFormer, se pueden procesar proteomas completos por lotes y filtrar reacciones con parámetros plausibles.
+- Docencia e investigación en bioinformática: el modelo sirve como referencia reproducible (licencia CC BY 4.0, ejecución CPU) para comparar métodos de predicción cinética en trabajos académicos.
+- Integración en pipelines de anotación: la interfaz Parquet/CSV permite encadenar el modelo con herramientas de anotación existentes (EC numbers, Rhea) para enriquecer bases de datos internas de enzimas.
+- Análisis de especificidad de sustrato: el ajuste intra-enzima ordena los sustratos de una misma enzima, útil para estudiar promiscuidad catalítica y preferencias de sustrato.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor reporta métricas internas de validación cruzada por folds de clúster (por ejemplo, mejoras de +0,017/+0,007 en kcat y +0,015/+0,004 en Km para el comité de leak guard en v15, y +0,013/+0,018 en kcat y +0,005/+0,007 en Km para las mejoras de lookup en v4), pero no se proporcionan valores absolutos de MMLU, HumanEval, GSM8K ni métricas estándar comparables, dado que no es un modelo de lenguaje.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona mejoras relativas en pliegues de validación internos (por ejemplo, +0,017 / +0,007 en kcat y +0,015 / +0,004 en Km para el comité con protección de fugas; +0,013 / +0,018 en kcat y +0,005 / +0,007 en Km para la capa de consulta con coincidencia por esqueleto de InChIKey), pero no se proporcionan valores absolutos de métricas como Spearman, RMSE o MAE sobre conjuntos de test públicos.
 
 ## Requisitos de hardware
 
-- Inferencia exclusivamente en CPU; el autor indica aproximadamente 4 minutos en 2 CPUs para un lote de entrada.
-- VRAM estimada: no aplica (no requiere GPU).
-- GPU recomendadas: no aplica; no se documenta soporte GPU.
-- Cabe en cualquier equipo consumer: el paquete ONNX ocupa 0,9 GB y el modelo no necesita GPU dedicada.
-- Opciones de despliegue: script `predict.py` con ONNX Runtime y NumPy; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a este tipo de modelo).
-- Latencia y throughput: aproximadamente 4 minutos en 2 CPUs según el autor; no se proporcionan más cifras.
+- Inferencia exclusivamente en CPU; no se requiere GPU.
+- La model card indica aproximadamente 4 minutos de inferencia sobre 2 CPUs para un lote completo (una pasada de ESM2 y una de MoLFormer).
+- Tamaño del repositorio: 0,9 GB, lo que cabe holgadamente en RAM de cualquier máquina moderna.
+- Despliegue mediante el script `python /app/predict.py --input X.parquet --output Y.csv`.
+- No se documentan opciones de despliegue con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
+- No se proporcionan datos de latencia por muestra ni de throughput más allá de la estimación global de 4 minutos por lote.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kcat-km-v19 (raghava137) | Ensemble ML + embeddings | no disponible (repo 0,9 GB) | no aplica | CC BY 4.0 | Hugging Face |
-| CatPred-DB (Boorla & Maranas 2025) | Base de datos de cinética | no aplica | no aplica | CC BY 4.0 | Fuente citada por el autor |
-| DLKcat (Li et al. 2022) | Predictor de kcat con GNN | no disponible | no disponible | no disponible | Fuente citada por el autor |
-| EnzyExtractDB (Wei et al. 2025) | Base de datos minada de literatura | no aplica | no aplica | no disponible | Fuente citada por el autor |
+| kcat-km-v19 (raghava137) | Comité boosting + embeddings ESM2/MoLFormer | No disponible | No aplica (510 residuos) | CC BY 4.0 | Hugging Face (ONNX) |
+| CatPred (Boorla & Maranas 2025) | Predictor cinético con aprendizaje profundo | No disponible | No disponible | CC BY 4.0 (datos) | Referenciado en la model card; disponibilidad no verificada |
+| DLKcat (Li et al. 2022) | Red neuronal sobre grafos moleculares y secuencias | No disponible | No disponible | No disponible | Referenciado en la model card; disponibilidad no verificada |
+| EnzyExtractDB (Wei et al. 2025) | Base de datos minada de literatura | No aplica | No aplica | No disponible | Referenciado en la model card; disponibilidad no verificada |
 
-No se dispone de datos de rendimiento comparables entre estas alternativas en la información proporcionada; la comparativa se limita a tipo, licencia y disponibilidad.
+No se dispone de datos comparativos de rendimiento entre estos sistemas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que la variante "no es para envío" a competición: está entrenada con datos públicos que incluyen filas de enzimas de validación y sus parientes (aproximadamente el 63% de las filas de validación tienen coincidencia pública exacta), lo que infla artificialmente la puntuación.
-- No dispone de filtro de filtración ni de leak guard en la ruta de datos públicos; el leak guard solo protege la ruta de predicción de enzimas relacionadas, no corrige el sesgo de entrenamiento.
-- Riesgo de alucinación en sentido figurado: al ser un modelo predictivo, puede producir estimaciones plausibles pero incorrectas para enzimas o sustratos alejados de la distribución de entrenamiento.
-- La cobertura de la capa de lookup depende de las bases de datos citadas (BRENDA 2026.1, CatPred-DB, DLKcat, EnzyExtractDB); pares no presentes recaen en el comité completo.
-- No es un modelo de lenguaje: no soporta generación de texto, tool calling, agentes ni capacidades multilingües.
-- Idiomas soportados no disponibles (no aplica).
-- Restricciones de licencia: CC BY 4.0 permite uso comercial con atribución, pero el autor no garantiza idoneidad para producción y recomienda precaución por el sesgo de filtración.
-- El ajuste intra-enzima y la capa de lookup se validaron en folds de retención de la competición, no en datos externos independientes.
-- No se documentan sesgos demográficos ni de otro tipo; el riesgo principal es de validez científica por filtración de datos.
+- Modelo de nicho sin pipeline declarado, sin descargas ni likes; no hay evidencia de validación externa independiente.
+- La model card está redactada en el contexto de una competición y hace referencia a "hidden test split" y "validation inputs", lo que dificulta la reproducibilidad fuera de ese entorno.
+- El "leak guard" depende de umbrales heurísticos (coseno de 5-meros > 0,08) y de la cobertura de las bases de datos públicas; enzimas con parientes no indexados podrían recibir predicciones contaminadas por etiquetas públicas.
+- La capa de consulta de valores publicados puede introducir sesgos hacia enzimas y sustratos sobrerrepresentados en BRENDA y SABIO-RK; la model card menciona un "deslizamiento de unidades ×3600" en algunas entradas de kcat de SABIO-RK que el modelo intenta corregir, lo que indica ruido en las etiquetas de origen.
+- Las proteínas se truncan a los primeros 510 residuos, por lo que enzimas largas o con dominios catalíticos fuera de ese rango pueden predecirse con menor precisión.
+- No se documentan sesgos por organismo, familia enzimática o tipo de reacción; la cobertura de eucariotas superiores y enzimas de membrana es incierta.
+- Licencia CC BY 4.0: permite uso comercial con atribución, pero obliga a citar la fuente y no ofrece garantías.
+- No es un modelo generativo ni un modelo de lenguaje: no soporta tool calling, agentes ni razonamiento multi-paso; su uso está restringido a la predicción de parámetros cinéticos.
+- No se especifican requisitos de versión de ONNX Runtime, NumPy ni dependencias del script de inferencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/raghava137/kcat-km-v19
-- CatPred-DB (Boorla & Maranas 2025): no disponible (citado en la model card sin URL)
-- DLKcat (Li et al. 2022): no disponible (citado en la model card sin URL)
-- EnzyExtractDB (Wei et al. 2025): no disponible (citado en la model card sin URL)
-- BRENDA 2026.1: no disponible (citado en la model card sin URL)
-- Protein Dimension DB 2.0 (pitagoras-alves): no disponible (citado en la model card sin URL)
-- UniProt (ProtT5-XL-U50): no disponible (citado en la model card sin URL)
+- CatPred-DB (Boorla & Maranas 2025): referencia citada en la model card, sin URL proporcionada
+- DLKcat (Li et al. 2022): referencia citada en la model card, sin URL proporcionada
+- EnzyExtractDB (Wei et al. 2025): referencia citada en la model card, sin URL proporcionada
+- BRENDA 2026.1: referencia citada en la model card, sin URL proporcionada
+- Protein Dimension DB 2.0 (pitagoras-alves, Hugging Face, MIT): referencia citada en la model card, sin URL proporcionada
+- Rhea (CC BY 4.0): referencia citada en la model card, sin URL proporcionada
+- Swiss-Prot / UniProt (CC BY 4.0): referencia citada en la model card, sin URL proporcionada

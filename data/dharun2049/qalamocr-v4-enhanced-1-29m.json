@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "dharun2049/QalamOCR-V4-Enhanced-1.29M",
+  "slug": "dharun2049-qalamocr-v4-enhanced-1-29m",
+  "author": "dharun2049",
+  "url": "https://huggingface.co/dharun2049/QalamOCR-V4-Enhanced-1.29M",
+  "created_at": "2026-12-12T18:01:03.000Z",
+  "updated_at": "2026-12-12T18:04:59.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "image-to-text",
+  "library": "pytorch",
+  "languages": [
+    "ar"
+  ],
+  "tags": [
+    "pytorch",
+    "qalamocr",
+    "ocr",
+    "arabic",
+    "arabic-ocr",
+    "text-recognition",
+    "lightweight",
+    "efficient-ai",
+    "edge-ai",
+    "ctc",
+    "kitab-bench",
+    "custom_code",
+    "image-to-text",
+    "ar",
+    "dataset:mdnaseif/hafith-synthetic-1m",
+    "dataset:ahmedheakl/arocrbench_patsocr",
+    "arxiv:2502.14949",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3023157,
+  "storage_human": "3 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Arabic Text Recognition",
+      "dataset": "KITAB-Bench PATS-OCR",
+      "metric": "Character Error Rate (%)",
+      "value": 8.9827
+    },
+    {
+      "task": "Arabic Text Recognition",
+      "dataset": "KITAB-Bench PATS-OCR",
+      "metric": "Word Error Rate (%)",
+      "value": 29.7187
+    }
+  ],
+  "sources": []
+}

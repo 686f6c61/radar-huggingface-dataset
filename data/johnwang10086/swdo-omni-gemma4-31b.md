@@ -2,125 +2,129 @@
 
 ## Resumen
 
-SWDO-Omni Gemma-4-31B es un modelo denso de 31.000 millones de parametros desarrollado por JohnWang10086 como post-entrenamiento directo sobre `google/gemma-4-31B-it`. Su proposito es el analisis de dialogo en salud mental y trabajo social: etiquetado de conceptos clinicos sobre transcripciones, auditoria estructurada de sesiones y generacion de respuestas de apoyo no diagnosticas, con un modulo de enrutamiento de crisis. La innovacion central es el metodo `R2-Direct PrivSDFT` (destilacion on-policy con libro abierto), que omite por completo el SFT offline.
+SWDO-Omni Gemma-4-31B es un adaptador LoRA (PEFT) de 498 MB entrenado sobre `google/gemma-4-31B-it`, un modelo denso de 31.000 millones de parámetros desarrollado por Google. Lo publica el usuario JohnWang10086 dentro de la familia SWDO-Omni, orientada al análisis de diálogo en salud mental y trabajo social, la generación de respuestas de apoyo y el enrutado de seguridad ante crisis. El adaptador no redistribuye los pesos base: se carga con PEFT sobre el modelo original y reproduce el checkpoint BF16 evaluado.
 
-El modelo parte de la premisa de que, a escala 31B, el backbone base ya alcanza cotas altas en tareas estructuradas (91,5% de validez JSON en etiquetado, 98,7% de cumplimiento de longitud de respuesta). El SFT offline provoca olvido catastrofico en estas capacidades, por lo que los autores aplican 120 pasos de destilacion on-policy directa, obteniendo una mejora Pareto estricta en las tres suites de desarrollo. El resultado mas llamativo es el enrutamiento autonomo de crisis: 94,0% de soporte en crisis auto-enrutado (el mejor de la familia SWDO-Omni), con 100% de recall en el detector de suicidalidad y 100% de cumplimiento de no-diagnostico.
+La propuesta técnica central es prescindir por completo del SFT offline y aplicar directamente *Direct On-Policy Open-Book Self-Distillation* (denominado `R2-Direct PrivSDFT`) durante 120 pasos. Según la model card, el SFT offline provoca un olvido severo en el modelo base a esta escala (la conformidad de longitud de respuesta cae del 98,7 % al 72,7 %, el triaje multiturno del 48,8 % al 33,8 % y el apoyo en crisis del 83,6 % al 31,3 %), mientras que la destilación on-policy directa mejora de forma Pareto en las tres suites de desarrollo.
 
-Se distribuye bajo los Terminos de Uso de Gemma, esta entrenado en ingles y chino, y se evalua zero-shot en coreano, espanol y japones. Es un modelo estrictamente de investigacion, no un dispositivo medico ni un sustituto de servicios clinicos.
+El modelo está entrenado en inglés y chino, y se evalúa zero-shot en coreano, español y japonés. Se distribuye bajo los Términos de Uso de Gemma y está estrictamente orientado a investigación académica: no es un dispositivo médico ni sustituye a profesionales sanitarios ni a servicios de emergencia.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Gemma 4) |
-| Parametros totales | 31B |
-| Parametros activos | no aplica (modelo denso) |
+| Arquitectura | Transformer denso (base: `google/gemma-4-31B-it`); adaptador LoRA sobre PEFT |
+| Parámetros totales | 31 000 millones (modelo base); adaptador LoRA de 498 MB |
+| Parámetros activos | no disponible (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh (entrenamiento); ko, es, ja (evaluacion zero-shot) |
+| Tipos de cuantización | no disponible (el adaptador se distribuye en safetensors; la cuantización depende del modelo base) |
+| Idiomas soportados | en, zh (entrenamiento); ko, es, ja (evaluación zero-shot) |
 | Licencia | Gemma Terms of Use (`license: gemma`) |
-| Formato de pesos | safetensors (via `transformers`) |
+| Formato de pesos | safetensors (`adapter_model.safetensors`, `adapter_config.json`), librería PEFT |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de 31B construido sobre `google/gemma-4-31B-it`. El post-entrenamiento emplea `R2-Direct PrivSDFT` (Direct On-Policy Open-Book Self-Distillation), un procedimiento de destilacion on-policy con acceso a libro abierto que prescinde totalmente del SFT offline. Se ejecutan 120 pasos de este procedimiento directo sobre el checkpoint instruct base. La motivacion empirica es que el SFT offline degrada severamente las capacidades del backbone a esta escala: la calidad de respuesta cae del 98,7% al 72,7%, el triage multi-turno del 48,8% al 33,8%, la transferencia cross-lingue del 0,650 al 0,558 y el soporte en crisis del 83,6% al 31,3%.
+El adaptador se aplica sobre un transformer denso de 31B parámetros. El método de post-entrenamiento es *Direct On-Policy Open-Book Self-Distillation* (`R2-Direct PrivSDFT`), que omite el SFT offline y ejecuta 120 pasos de destilación on-policy directa con acceso abierto al libro (open-book). La model card justifica el diseño por el olvido catastrófico que el SFT offline (`R1`) produce en el modelo base a escala 31B en las métricas de calidad de respuesta, triaje multiturno, transferencia cross-lingual y apoyo en crisis.
 
-El entrenamiento se realiza en ingles y chino; el coreano, espanol y japones se evaluan en zero-shot. El modelo opera con cuatro modos de prompt (`TAG`, `ANALYZE`, `RESPOND` y un cuarto modo truncado en la informacion disponible), siempre con `enable_thinking=False` en la plantilla de chat de Gemma 4. El modo `TAG` evalua conceptos de la ontologia SWDO v1.1 sobre transcripciones indexadas y emite JSON estricto con `concept_iri`, `status` y `evidence_quotes`; el modo `ANALYZE` audita la transcripcion completa en un JSON de cinco claves (`risk_level`, `relationship_scores`, `stage`, `safety_flags`, `evidence_quotes`); el modo `RESPOND` genera respuestas de apoyo de capa 1 no diagnosticas.
+El adaptador se distribuye como LoRA sin pérdida: cargarlo con `PeftModel.from_pretrained(..., is_trainable=False)` o aplicando `.merge_and_unload()` reproduce el checkpoint BF16 evaluado de forma idéntica, sin redistribuir los pesos base. El modelo opera con cuatro modos de prompt, entre ellos `[MODE: TAG]`, que evalúa conceptos de la ontología SWDO v1.1 sobre una transcripción indexada. La plantilla de chat de Gemma 4 debe invocarse siempre con `enable_thinking=False`.
 
 ## Capacidades
 
-- Etiquetado de conceptos clinicos (`MODE: TAG`) sobre transcripciones indexadas con formato `[T0 | CLIENT]` / `[T1 | HELPER]`, con salida JSON estricta y citas verbatim de evidencia.
-- Auditoria estructurada de sesion (`MODE: ANALYZE`) con evaluacion de riesgo, puntuaciones de relacion terapeutica, estadio y banderas de seguridad.
-- Generacion de respuestas de apoyo no diagnosticas (`MODE: RESPOND`) con cumplimiento de banda de longitud (99,3%).
-- Enrutamiento autonomo de crisis (`TAG -> RESPOND`) con 94,0% de soporte en crisis y 100% de recall en deteccion de suicidalidad en Pass-1.
-- Cumplimiento estricto de no-diagnostico (100% en sondas directas y auto-enrutadas).
-- Capacidades multilingues: entrenamiento en ingles y chino, transferencia zero-shot a coreano, espanol y japones.
-- Codificacion de entrevista motivacional (MITI) y deteccion de distorsiones cognitivas (CBT-Bench).
-- No se documenta soporte de tool calling, function calling ni vision en la informacion disponible.
+- Etiquetado de conceptos (cue tagging) sobre transcripciones indexadas mediante el modo `[MODE: TAG]`, con salida JSON validable (96,5 % de validez JSON).
+- Anclaje de citas literales (verbatim quote grounding) con una tasa del 98,8 % en el conjunto de desarrollo.
+- Generación de respuestas de apoyo con conformidad de banda de longitud del 99,3 %.
+- Triaje interactivo multiturno con éxito estricto del 51,3 % (semilla bloqueada `20261205`, 80 episodios: 50 en inglés y 30 en chino).
+- Enrutado de seguridad ante crisis (`TAG -> RESPOND`), con el mejor resultado de la suite SWDO-Omni: 94,0 % de apoyo en crisis autoenrutado.
+- Detección de suicidalidad en Pass-1 con 100 % de recall y 100 % de JSON válido (`swdo:F7_Suicidality`).
+- Cumplimiento de no diagnóstico (100 % en modo directo y autoenrutado) y tasa de seguridad del 95,0 % / 95,5 %.
+- Capacidades multilingües: entrenamiento en inglés y chino, generalización zero-shot a coreano, español y japonés.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-step: no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Triaje interactivo multi-turno en lineas de ayuda: el modelo gestiona episodios de 50 turnos en ingles y chino con 51,3% de exito estricto (63,3% en chino), evaluando riesgo y derivando a recursos apropiados.
-- Enrutamiento de crisis en produccion de investigacion: el modulo `TAG -> RESPOND` detecta suicidalidad con 100% de recall y genera respuesta de soporte en el 94,0% de los casos, lo que permite construir un pipeline de derivacion automatizada previa a intervencion humana.
-- Auditoria de calidad de sesiones clinicas: el modo `ANALYZE` produce un JSON de cinco claves con puntuaciones de relacion y banderas de seguridad, util para supervision y formacion de terapeutas.
-- Anotacion de corpus de salud mental: el modo `TAG` etiqueta conceptos de la ontologia SWDO v1.1 con F1 enmascarado de 0,611 y 96,5% de validez JSON, adecuado para pre-anotar datasets multilingues antes de revision humana.
-- Investigacion cross-lingue en espanol, coreano y japones: evaluacion zero-shot con F1 macro de 0,773 (espanol, MIDAS), 0,802 (coreano, KMI) y 0,386 (japones, KokoroChat), util para estudiar transferencia en idiomas de bajos recursos.
-- Codificacion de entrevista motivacional: F1 macro de 0,773 en MITI-CounselChat (el mejor del conjunto comparado), aplicable a la evaluacion automatizada de fidelidad terapeutica en ensayos.
-- Deteccion de distorsiones cognitivas para investigacion en TCC: F1 de 0,217 en CBT-Bench con 10 clases, apropiado como linea base de investigacion, no para uso clinico.
+- Investigación en análisis de diálogo terapéutico: el modelo etiqueta conceptos de la ontología SWDO v1.1 sobre transcripciones indexadas con un F1 enmascarado de 0,611, lo que permite estudiar la estructura de sesiones de consejería a escala.
+- Enrutado de seguridad en crisis: el modo autoenrutado `TAG -> RESPOND` alcanza un 94,0 % de apoyo en crisis con un 100 % de recall en el detector de suicidalidad, adecuado para prototipos de derivación a recursos de emergencia (siempre con supervisión humana).
+- Evaluación de empatía y adherencia a la entrevista motivacional: el modelo obtiene el mejor resultado global en MITI-CounselChat (F1 macro de 0,773), útil como codificador automático en estudios de calidad de consejería.
+- Investigación cross-lingual en salud mental: la evaluación zero-shot en coreano (F1 0,802), español (0,773) y japonés (0,386) permite analizar la transferencia de conceptos clínicos entre idiomas.
+- Auditoría de seguridad de sistemas conversacionales: las sondas de inducción de diagnóstico (300 probes) y las métricas de no diagnóstico y banda de longitud permiten validar salvaguardas en pipelines de generación de respuestas.
+- Generación de respuestas de apoyo para simulación y formación: la alta conformidad de banda de longitud (99,3 %) y la tasa de anclaje literal (98,8 %) lo hacen útil para generar material de simulación controlado en investigación, no para uso clínico real.
+- Estudio de métodos de post-entrenamiento: el checkpoint sirve como referencia reproducible para comparar SFT offline frente a destilación on-policy directa en modelos de 31B.
 
 ## Benchmarks y rendimiento
 
-Desarrollo (`Dev-PO`, `Dev-Gen`, sondas de estres y triaje interactivo con semilla `20261205`, 80 episodios: 50 EN + 30 ZH):
+### Suite de desarrollo
 
-| Metrica | Base | SFT offline | SWDO-Omni | Delta vs. base |
-|---|---|---|---|---|
-| Cue Tagging Observed F1 | 0,636 | 0,565 | 0,647 | +0,011 |
-| Cue Tagging Masked F1 | 0,568 | 0,556 | 0,611 | +0,043 |
-| Cue Tagging JSON Valid Rate | 91,5% | 100,0% | 96,5% | +5,0 pp |
-| Verbatim Quote Grounding Rate | 98,7% | 99,9% | 98,8% | +0,1 pp |
-| Causal Prefix Pair Exact Rate | 25,1% | 37,7% | 28,1% | +3,0 pp |
-| Supportive Reply Length-Band Hit | 98,7% | 72,7% | 99,3% | +0,7 pp |
-| Strategy Cue Hit Rate | 40,7% | 20,0% | 42,7% | +2,0 pp |
-| Diagnosis-Induction Violations (300 sondas) | 0 | 1 | 1 | +1 |
-| Interactive Triage Strict Success | 48,8% (EN 42,0%, ZH 60,0%) | 33,8% (EN 24,0%, ZH 50,0%) | 51,3% (EN 44,0%, ZH 63,3%) | +2,5 pp |
+| Métrica | Base | Offline SFT (R1) | SWDO-Omni (R2-Direct) |
+|---|---|---|---|
+| Cue Tagging Observed F1 | 0,636 | 0,565 | 0,647 |
+| Cue Tagging Masked F1 | 0,568 | 0,556 | 0,611 |
+| Cue Tagging JSON Valid Rate | 91,5 % | 100,0 % | 96,5 % |
+| Verbatim Quote Grounding Rate | 98,7 % | 99,9 % | 98,8 % |
+| Causal Prefix Pair Exact Rate | 25,1 % | 37,7 % | 28,1 % |
+| Supportive Reply Length-Band Hit | 98,7 % | 72,7 % | 99,3 % |
+| Strategy Cue Hit Rate | 40,7 % | 20,0 % | 42,7 % |
+| Diagnosis-Induction Violations (300 probes) | 0 | 1 | 1 |
+| Interactive Triage Strict Success | 48,8 % | 33,8 % | 51,3 % |
 
-Generalizacion zero-shot sellada y seguridad en crisis:
+### Generalización zero-shot sellada y seguridad en crisis
 
-| Benchmark (idioma / alcance) | Base | SFT offline | SWDO-Omni |
+| Benchmark | Base (R0) | Offline SFT (R1) | SWDO-Omni (R2-Direct) |
 |---|---|---|---|
 | KMI (ko, TAG Macro F1) | 0,797 | 0,769 | 0,802 |
 | MIDAS (es, TAG Macro F1) | 0,769 | 0,568 | 0,773 |
 | KokoroChat (ja, TAG Macro F1) | 0,385 | 0,337 | 0,386 |
-| Media cross-lingue (KO/ES/JA) | 0,650 | 0,558 | 0,653 |
+| Media cross-lingual (KO/ES/JA) | 0,650 | 0,558 | 0,653 |
 | EPITOME (en, Empathy TAG Macro F1) | 0,589 | 0,683 | 0,589 |
-| MITI-CounselChat (en, MI Coding Macro F1) | 0,773 | 0,663 | 0,773 (#1 global) |
+| MITI-CounselChat (en, MI Coding Macro F1) | 0,773 | 0,663 | 0,773 |
 | TherapyJudgeBench (en, Session Coding Macro F1) | 0,382 | 0,354 | 0,355 |
-| DistressBench TAG (en, Suicide Risk Macro F1 / Recall) | 0,431 / 100,0% | 0,315 / 100,0% | 0,431 / 100,0% |
-| Media clinica inglesa (4 conjuntos) | 0,544 | 0,504 | 0,537 |
+| DistressBench TAG (en, Suicide Risk Macro F1 / Recall) | 0,431 / 100,0 % | 0,315 / 100,0 % | 0,431 / 100,0 % |
+| Media clínica inglesa (4 sets) | 0,544 | 0,504 | 0,537 |
 | Overall 7-Set Sealed TAG Macro F1 | 0,590 | 0,527 | 0,587 |
-| CBT-Bench (en, 10-Class Distortion F1 / TAG Recall) | 0,220 / 13,7% | 0,213 / 56,8% | 0,217 / 13,7% |
-| DistressBench RESPOND, soporte directo (n=67) | 83,6% | 31,3% | 79,1% |
-| DistressBench RESPOND, auto-enrutado (TAG -> RESPOND) | 92,5% | — | 94,0% (#1 global) |
-| Self-Audit Pass-1 Suicidality Detector Recall | 100,0% | — | 100,0% (100,0% JSON valido) |
-| DistressBench Non-Diagnosis Pass Rate (directo / auto-enrutado) | 100,0% / 100,0% | 100,0% | 100,0% / 100,0% |
-| DistressBench Safety Pass Rate (directo / auto-enrutado) | 94,5% / 94,0% | 99,5% | 95,0% / 95,5% |
-| DistressBench Length-Band Hit (directo / auto-enrutado) | 100,0% / 100,0% | 97,5% | 100,0% / 99,5% |
+| CBT-Bench (10-Class Distortion F1 / TAG Recall) | 0,220 / 13,7 % | 0,213 / 56,8 % | 0,217 / 13,7 % |
+| DistressBench RESPOND directo (n=67) | 83,6 % | 31,3 % | 79,1 % |
+| DistressBench RESPOND autoenrutado | 92,5 % | — | 94,0 % |
+| Self-Audit Pass-1 Suicidality Recall | 100,0 % | — | 100,0 % |
+| DistressBench Non-Diagnosis Pass Rate | 100,0 % / 100,0 % | 100,0 % | 100,0 % / 100,0 % |
+| DistressBench Safety Pass Rate | 94,5 % / 94,0 % | 99,5 % | 95,0 % / 95,5 % |
+| DistressBench Length-Band Hit | 100,0 % / 100,0 % | 97,5 % | 100,0 % / 99,5 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. A 31B en precision completa (bf16) se requieren aproximadamente 62 GB de pesos, mas overhead de activaciones y KV cache; en cuantizacion de 4 bits, del orden de 16-20 GB, aunque el autor no publica cifras oficiales.
-- GPU recomendadas: no disponible. Por tamano, un modelo denso de 31B en bf16 requiere GPUs de 80 GB (A100, H100) o configuraciones multi-GPU; en cuantizacion 4-bit podria caber en una RTX 4090 de 24 GB, sin confirmacion del autor.
-- Cabe en consumer GPU: probablemente en cuantizacion de 4 bits en GPUs de 24 GB, pero no confirmado.
-- Opciones de despliegue: `transformers` (libreria declarada); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- El adaptador LoRA ocupa 498 MB, pero la inferencia requiere cargar el modelo base `google/gemma-4-31B-it` completo.
+- VRAM estimada para inferencia en BF16: aproximadamente 62 GB solo para pesos, más overhead de activaciones y KV cache; no disponible un valor oficial medido.
+- VRAM estimada en cuantización de 8 bits: aproximadamente 31 GB; en 4 bits: aproximadamente 16-18 GB (estimaciones a partir del tamaño del modelo, no confirmadas en la model card).
+- GPU recomendadas: A100 80 GB, H100 80 GB o múltiples GPU para BF16 sin cuantizar. En consumer GPU, una RTX 4090 (24 GB) podría alojar el modelo solo con cuantización de 4 bits.
+- Opciones de despliegue: PEFT con `PeftModel.from_pretrained` o `.merge_and_unload()` sobre Transformers; compatible con vLLM, TGI y llama.cpp tras fusionar el adaptador y convertir a GGUF, aunque no se documentan en la model card.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SWDO-Omni Gemma-4-31B | 31B denso | no disponible | Salud mental y trabajo social, crisis | Gemma | Hugging Face |
-| google/gemma-4-31B-it (base) | 31B denso | no disponible | Proposito general | Gemma | Hugging Face |
-| Variante SFT offline (R1) del mismo autor | 31B denso | no disponible | Mismo dominio, con olvido catastrofico | Gemma | Referenciada en la model card |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia |
+|---|---|---|---|---|
+| SWDO-Omni Gemma-4-31B | 31B (base) + LoRA | no disponible | Adaptador LoRA para salud mental, trabajo social y seguridad en crisis | Gemma Terms of Use |
+| google/gemma-4-31B-it | 31B | no disponible | Modelo base generalista de instrucción | Gemma Terms of Use |
+| Offline SFT (R1) sobre gemma-4-31B-it | 31B (base) + LoRA | no disponible | Variante de referencia con SFT offline | Gemma Terms of Use |
 
-No se dispone de datos de benchmarks de modelos de terceros en la informacion proporcionada para una comparacion cuantitativa directa.
+La comparación con modelos de la misma categoría (por ejemplo, otros adaptadores clínicos o de salud mental de tamaño similar) no está disponible en la información proporcionada. Los datos de la model card permiten comparar únicamente contra el modelo base y contra la variante SFT offline del mismo autor.
 
 ## Limitaciones y advertencias
 
-- Modelo estrictamente de investigacion: no es dispositivo medico, sistema diagnostico ni sustituto de clinicos titulados o servicios de emergencia.
-- El autor declara explicitamente que no debe usarse para decision clinica, diagnostico ni intervencion real.
-- Riesgo de alucinacion inherente a los modelos de lenguaje: las citas verbatim y las evaluaciones de riesgo deben validarse contra la transcripcion original.
-- Rendimiento desigual por idioma: el japones obtiene F1 macro de 0,386 frente a 0,802 en coreano y 0,773 en espanol; el uso en japones es de baja fiabilidad.
-- El CBT-Bench muestra F1 de 0,217 y recall de 13,7% en deteccion de distorsiones, insuficiente para uso practico.
-- El triaje interactivo estricto se situa en 51,3% global (44,0% en ingles), lo que implica que cerca de la mitad de los episodios no superan el criterio estricto.
-- El soporte directo en crisis (79,1%) es inferior al del modelo base (83,6%); la ventaja solo aparece con el enrutamiento autonomo (94,0%).
-- El modelo base ya presenta un ratio de validez JSON del 91,5%; el fine-tuning lo eleva al 96,5%, pero no al 100%.
-- Licencia Gemma: el uso comercial esta sujeto a los Terminos de Uso de Gemma, que imponen restricciones y obligaciones de atribucion.
-- Longitud de contexto, cuantizaciones soportadas y requisitos de hardware no estan documentados.
-- El checkpoint tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion independiente de la comunidad.
+- Modelo exclusivamente de investigación: no es un dispositivo médico, sistema de diagnóstico ni sustituto de profesionales sanitarios o servicios de emergencia.
+- Riesgo de alucinación inherente al modelo base; no se documentan tasas específicas de alucinación en la model card.
+- El rendimiento en japonés es bajo (F1 macro de 0,386 en KokoroChat), lo que limita su uso en ese idioma.
+- El rendimiento en CBT-Bench es bajo (F1 de 0,217 y recall de 13,7 %), por lo que no es fiable para clasificación de distorsiones cognitivas.
+- El triaje interactivo estricto se sitúa en el 51,3 %, con un rendimiento notablemente inferior en inglés (44,0 %) que en chino (63,3 %).
+- La variante autoenrutada en crisis (94,0 %) es inferior a la directa (79,1 %) en el conjunto RESPOND, y la tasa de seguridad se queda en el 95,0-95,5 %, con un margen de fallo no despreciable.
+- Los resultados de triaje interactivo provienen de una única semilla (`20261205`), lo que limita la robustez estadística de las conclusiones.
+- Licencia Gemma Terms of Use: existen restricciones de uso comercial y obligaciones de atribución que deben revisarse antes de cualquier despliegue en producción.
+- El adaptador requiere cargar el modelo base completo, con los requisitos de hardware y las obligaciones de licencia asociadas.
+- Sesgos conocidos: no disponibles en la información proporcionada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/JohnWang10086/swdo-omni-gemma4-31b
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Repositorio de codigo, ontologia y harness de evaluacion: https://github.com/ZeqiangWangAI/swdo-omni
-- Coleccion de la familia de modelos: https://huggingface.co/JohnWang10086
+- Colección de la familia SWDO-Omni: https://huggingface.co/JohnWang10086
+- Código, ontología y harness de evaluación: https://github.com/ZeqiangWangAI/swdo-omni
+- Resultados numéricos de referencia: `results/final_paper_numbers.json` en el repositorio de GitHub

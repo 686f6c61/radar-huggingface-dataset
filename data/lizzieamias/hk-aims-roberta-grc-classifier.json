@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "lizzieamias/hk-aims-roberta-grc-classifier",
+  "slug": "lizzieamias-hk-aims-roberta-grc-classifier",
+  "author": "lizzieamias",
+  "url": "https://huggingface.co/lizzieamias/hk-aims-roberta-grc-classifier",
+  "created_at": "2026-12-12T15:50:43.000Z",
+  "updated_at": "2026-12-12T15:57:33.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "roberta",
+    "cybersecurity",
+    "vulnerability-management",
+    "compliance",
+    "iso-27001",
+    "hkma-c-raf",
+    "text-classification",
+    "en",
+    "base_model:FacebookAI/roberta-base",
+    "base_model:finetune:FacebookAI/roberta-base",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 124648708,
+  "parameters_human": "124.6M",
+  "storage_bytes": 498624817,
+  "storage_human": "499 MB",
+  "context_length": null,
+  "base_model": "FacebookAI/roberta-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,84 +2,112 @@
 
 ## Resumen
 
-Fitodex es un artefacto de despliegue para Android publicado por Matías Sapino (junto a Valentina Marti Reta y Julieta Techenski) como Proyecto Final de Ingeniería Informática en el ITBA. No se trata de un modelo de lenguaje al uso, sino de un APK de 3,9 GB que empaqueta un clasificador de imágenes, un corpus agronómico y un modelo de lenguaje para funcionar íntegramente en el dispositivo, sin conexión a red. El repositorio de Hugging Face contiene únicamente ese binario; no se publican pesos en formato safetensors ni GGUF, ni la model card describe la arquitectura del modelo subyacente.
+Fitodex no es un modelo de lenguaje al uso, sino un APK de Android que empaqueta un sistema completo de diagnóstico agronómico para hojas de lechuga y lo ejecuta íntegramente en el dispositivo. Desarrollado como Proyecto Final de Ingeniería Informática en el ITBA (Argentina) por Valentina Marti Reta, Matías Sapino y Julieta Techenski, el paquete combina un clasificador de imágenes, un corpus agronómico y dos modelos de lenguaje de Google (`gemma-3-4b-it` y `gemma-3-1b-it`) que viajan dentro del propio archivo de instalación.
 
-El problema que aborda es el diagnóstico de enfermedades y deficiencias nutricionales en hojas de lechuga a partir de una fotografía tomada con el teléfono. La propuesta diferencial es la privacidad y la operación offline: la imagen nunca sale del dispositivo y el sistema completo viaja dentro del APK. Está etiquetado con `android`, `agriculture`, `plant-disease` y licencia MIT.
+El problema que resuelve es el diagnóstico de enfermedades y deficiencias nutricionales en lechuga a partir de una fotografía, en escenarios sin conectividad. Cuando hay red disponible, la app delega en un servicio en la nube (habitualmente apagado por coste); cuando no la hay, o el usuario deniega el permiso de internet, todo el procesamiento ocurre localmente y la imagen no sale del teléfono. El APK ocupa 3,93 GB y requiere Android 7.0 o superior sobre arquitecturas `arm64-v8a` o `x86_64`.
 
-Es relevante ahora como ejemplo de despliegue edge de un pipeline multimodal completo (visión + recuperación sobre corpus + generación de texto) en un único paquete instalable, aunque su naturaleza es la de un entregable académico cerrado, sin mantenimiento ni actualizaciones previstas por el autor.
+La relevancia de esta ficha es acotada: se trata de un entregable académico sin mantenimiento comprometido, sin métricas de calidad comparativas entre los dos modelos y con un clasificador cuyo rendimiento se degrada fuera de su conjunto de entrenamiento. No es un modelo base publicable ni un producto listo para producción, sino un caso de estudio de despliegue de LLM en el borde con restricciones reales de memoria y latencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio contiene un APK, no pesos de modelo) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la model card está redactada en castellano) |
-| Licencia | MIT |
-| Formato de pesos | APK de Android (`fitodex-1.0.0.apk`), sin safetensors ni GGUF publicados |
-| Tamano del artefacto | 3.929.293.871 bytes (aprox. 3,9 GB) |
-| Hash SHA-256 | `abd6a236246eebd9b014393ad61a84b902b904250fa1795997e7c39af5887bf8` |
+| Arquitectura | No disponible (el APK integra `gemma-3-4b-it` y `gemma-3-1b-it`, ambos transformers de Google; no se detalla la arquitectura interna del clasificador de imágenes) |
+| Parametros totales | No disponible para el sistema completo; los LLM empaquetados son Gemma 3 de 4B y 1B |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (la model card menciona que los modelos se copian fuera del APK en la primera consulta, pero no especifica el formato) |
+| Idiomas soportados | No disponible en la ficha; la model card está redactada en castellano rioplatense y la interfaz de la app también |
+| Licencia | Mixta (`other`): código MIT, pesos Gemma bajo Gemma Terms of Use, una imagen de ejemplo bajo CC BY-SA 3.0 |
+| Formato de pesos | No disponible (empaquetados dentro del APK `fitodex-1.0.7.apk`) |
+| Tamano del artefacto | 3.934.242.360 bytes (~3,93 GB) |
+| Hash SHA-256 | `2c2fa2c89fca8a330e821170d81e006c90e68c5391ba45e46ce8f1090ac0b77d` |
 | Android minimo | 7.0 (API 24) |
-| ABI soportadas | `arm64-v8a` y `x86_64` |
-| Espacio libre requerido | 8 GB en el dispositivo |
-| Descargas / likes | 0 / 0 |
+| ABI soportadas | `arm64-v8a`, `x86_64` |
+| Identificador de paquete | `ar.edu.itba.asesordebolsillo` |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo. La model card describe la composición funcional del sistema: un clasificador de imágenes, un corpus agronómico y un modelo de lenguaje, todos empaquetados dentro del APK y ejecutados localmente en el teléfono. No se especifica si el clasificador es una CNN, un transformer visual o un modelo destilado, ni qué familia de modelo de lenguaje se emplea, su tamaño o su cuantización.
+El sistema Fitodex es una aplicación Android que integra tres componentes: un clasificador de imágenes para hojas de lechuga (entrenado con conjuntos propios y con PlantVillage, según se deduce de las atribuciones de licencia), un corpus agronómico que actúa como base de conocimiento y un modelo de lenguaje generativo que redacta la recomendación final. La app intenta cargar primero `gemma-3-4b-it` y, si el dispositivo no dispone de memoria suficiente, cae a `gemma-3-1b-it`, indicándolo explícitamente en la pantalla de resultado con la advertencia de que la calidad del modelo pequeño no está medida.
 
-Tampoco se publican datos sobre el conjunto de entrenamiento: número de tokens, composición del dataset, imágenes utilizadas para el clasificador, ni si hubo ajuste fino con RLHF o DPO. La model card indica que el clasificador se degrada notablemente fuera de su conjunto de entrenamiento y remite a la pantalla «Alcance» de la aplicación para consultar las cifras medidas, pero esas métricas no se reproducen en el repositorio. El autor declara que las instrucciones de compilación y el código que produjo el APK están en el repositorio del proyecto, sin enlace explícito en la información disponible.
+No se proporcionan detalles sobre el proceso de entrenamiento del clasificador (número de épocas, composición exacta del dataset, técnicas de aumento de datos), ni sobre el mecanismo de integración del LLM (si usa cuantización, qué runtime emplea, cómo gestiona la memoria). La model card menciona que la primera consulta copia los modelos fuera del APK, lo que sugiere una extracción a almacenamiento interno antes de la inferencia. Tampoco se documenta si hubo ajuste fino, RLHF o DPO sobre los Gemma empaquetados; todo apunta a que se usan tal cual, en modo instruct.
+
+La innovación técnica destacable es el despliegue completamente local de un LLM de 4B parámetros en un teléfono de 2018 (Galaxy S9+ con 5,45 GiB de RAM), con un mecanismo de degradación controlada a un modelo menor y una salvaguarda de abstención cuando el clasificador no alcanza confianza suficiente.
 
 ## Capacidades
 
-- Diagnóstico de enfermedades y deficiencias en hojas de lechuga a partir de una fotografía.
-- Ejecución completamente offline: clasificador, corpus agronómico y modelo de lenguaje residen en el dispositivo.
-- Procesamiento local de la imagen, sin envío a servidores externos.
-- Detección de especies no soportadas: reconoce la espinaca de Malabar y avisa de que no puede diagnosticarla.
-- Interfaz de aplicación Android con pantalla de alcance que documenta las cifras de rendimiento medidas.
-- No se documentan capacidades de tool calling, razonamiento multi-paso, agentes, visión general, audio ni modo de pensamiento.
+- Diagnóstico de enfermedades y deficiencias nutricionales en hojas de lechuga a partir de una fotografía tomada con la cámara del teléfono.
+- Clasificación de imágenes con abstención explícita: cuando el sistema no está seguro, responde en segundos indicando que no puede contestar, en lugar de inventar un diagnóstico.
+- Detección de especies fuera de alcance: reconoce la espinaca de Malabar y avisa de que no la diagnostica.
+- Generación de recomendaciones agronómicas en lenguaje natural mediante el LLM empaquetado, con latencias de 9 a 17 minutos en hardware de 2018.
+- Funcionamiento completamente offline cuando se deniega el permiso de internet o no hay conectividad.
+- Delegación opcional a un servicio en la nube cuando hay red disponible, con respuestas en segundos.
+- Historial de consultas persistente entre actualizaciones (excepto entre versiones 1.0.0/1.0.1 y posteriores, que usan claves de firma distintas).
+- Seis fotografías de ejemplo incluidas en la app, dos con resolución completa y cuatro que demuestran el comportamiento de abstención.
 
 ## Casos de uso
 
-- Diagnóstico de campo en explotaciones de lechuga: el agricultor fotografía una hoja y obtiene una evaluación inmediata sin cobertura móvil, gracias a que todo el pipeline viaja en el APK.
-- Uso en invernaderos con conectividad limitada o restringida: al no requerir red, el sistema funciona en instalaciones aisladas donde no se permite el envío de imágenes a la nube.
-- Escenarios con requisitos de privacidad de datos: la imagen no abandona el dispositivo, lo que facilita el cumplimiento en entornos donde la transferencia de fotografías a terceros es problemática.
-- Formación y demostración agronómica: la aplicación sirve como herramienta didáctica para ilustrar deficiencias nutricionales y enfermedades foliares en lechuga.
-- Evaluación académica de despliegue edge: el APK es un caso de estudio reproducible de empaquetado de un pipeline multimodal completo en un único artefacto Android.
-- Triaje previo a la consulta con un agrónomo: la aplicación puede orientar al productor sobre qué observar antes de una visita técnica, siempre como complemento y no como sustituto del criterio profesional.
+- Diagnóstico de campo sin cobertura: un agricultor o técnico fotografía una hoja de lechuga en una parcela sin señal y obtiene un diagnóstico local, sin que la imagen salga del dispositivo. Adecuado por el modo offline completo y la política de privacidad por defecto.
+- Docencia y demostración de despliegue de LLM en el borde: el APK sirve como caso práctico para asignaturas de ingeniería informática que quieran mostrar las restricciones reales de memoria, latencia y cuantización en dispositivos móviles.
+- Evaluación de arquitecturas de degradación controlada: el mecanismo de fallback de `gemma-3-4b-it` a `gemma-3-1b-it` con aviso en pantalla es un patrón reutilizable en otras apps que necesiten adaptarse a hardware heterogéneo.
+- Investigación sobre abstención en clasificadores agrícolas: las cuatro consultas de ejemplo que se abstienen documentan el comportamiento del sistema ante entradas dudosas, útil para estudiar calibración y umbrales de confianza.
+- Prototipado de asistentes agronómicos con corpus local: el patrón de empaquetar corpus + clasificador + LLM en un único artefacto es replicable para otros cultivos o dominios con requisitos de privacidad.
+- Pruebas de integración Android con modelos grandes: el proyecto documenta problemas concretos de instalación (fallo con gestores de archivos, necesidad de abrir desde el navegador, requisitos de espacio) que sirven como referencia para otros despliegues de APK con pesos embebidos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que la pantalla «Alcance» de la aplicación contiene cifras medidas y distingue las que no se midieron, pero no se reproducen en el repositorio de Hugging Face.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que la comparación de calidad entre `gemma-3-4b-it` y `gemma-3-1b-it` no se realizó, y que las cifras del clasificador están en la pantalla *Alcance* de la app, no en la ficha. Los únicos datos de rendimiento publicados son de latencia en hardware concreto:
+
+| Escenario | Hardware | Latencia observada |
+|---|---|---|
+| Consulta con abstención (4 de 6 ejemplos) | Galaxy S9+ (2018), Android 10 | Segundos |
+| Consulta con recomendación redactada (2 de 6 ejemplos) | Galaxy S9+ (2018), Android 10 | 9 a 17 minutos |
+| Instalación del APK | Galaxy S9+ (2018), Android 10 | Correcta abriendo desde Chrome; falla con gestor de archivos |
 
 ## Requisitos de hardware
 
-- Dispositivo Android con API 24 (Android 7.0) o superior.
-- ABI `arm64-v8a` o `x86_64`.
-- 8 GB de espacio libre en el almacenamiento del teléfono para la instalación (el APK ocupa 3,9 GB).
-- No se especifican requisitos de RAM, GPU móvil ni NPU.
-- El despliegue es exclusivamente mediante instalación del APK (`adb install -r fitodex-1.0.0.apk`); no se contemplan vLLM, llama.cpp, Ollama ni TGI.
-- No se publican datos de latencia ni de throughput.
+- RAM: el Galaxy S9+ de 2018 con 5,45 GiB ejecuta `gemma-3-4b-it`; por debajo de ese umbral la app cae a `gemma-3-1b-it`.
+- Almacenamiento: el APK ocupa 3,93 GB y Android necesita espacio adicional para instalarlo; la primera consulta copia los modelos fuera del APK, por lo que el requisito real de disco es sustancialmente mayor.
+- Arquitectura: `arm64-v8a` o `x86_64`; Android 7.0 (API 24) o superior.
+- GPU: no se documenta aceleración por GPU; la inferencia parece ser en CPU.
+- Opciones de despliegue: instalación directa del APK vía navegador o mediante `adb install`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este artefacto.
+- Latencia: de segundos (abstención) a 9-17 minutos (generación completa) en un S9+; no hay datos para hardware más reciente.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de diagnóstico foliar offline empaquetados como APK, ni se dispone de especificaciones del modelo subyacente que permitan una comparación técnica con alternativas.
+No disponible. Fitodex no es un modelo de lenguaje publicable sino un APK con dos modelos de Google empaquetados; la comparación natural sería contra otros despliegues de Gemma 3 en el borde o contra apps agrícolas comerciales, pero no se proporcionan datos de ninguno de los dos casos en la información disponible.
+
+| Criterio | Fitodex | Gemma 3 4B IT (pesos sueltos) | Gemma 3 1B IT (pesos sueltos) |
+|---|---|---|---|
+| Naturaleza | APK Android con sistema completo | Modelo de lenguaje | Modelo de lenguaje |
+| Parametros | No disponible (incluye 4B y 1B) | 4B | 1B |
+| Contexto | No disponible | No disponible en esta ficha | No disponible en esta ficha |
+| Licencia | Mixta (MIT + Gemma Terms + CC BY-SA) | Gemma Terms of Use | Gemma Terms of Use |
+| Disponibilidad | Hugging Face (repo `msapino/fitodex`) | No verificada en esta ficha | No verificada en esta ficha |
+| Rendimiento medido | Latencia 9-17 min en S9+ | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- No sustituye a un agrónomo: una hoja visualmente sana no descarta una enfermedad.
-- Solo diagnostica lechuga; el resto de cultivos queda fuera de su alcance.
-- El clasificador se degrada notablemente fuera de su conjunto de entrenamiento, según reconoce el propio autor.
-- Es un entregable académico, no un producto mantenido: el artefacto es único y no se actualizará.
-- No se publican pesos, arquitectura ni datos de entrenamiento, lo que impide auditoría técnica y reutilización más allá del APK.
-- No se documentan sesgos conocidos ni tasas de alucinación del componente de lenguaje.
-- La licencia MIT permite uso comercial del artefacto, pero la ausencia de mantenimiento y de garantías técnicas desaconseja su uso en producción sin validación adicional.
-- El repositorio registra 0 descargas y 0 likes, sin evidencia de adopción o validación externa.
+- No sustituye a un agrónomo: la propia model card advierte que una hoja que parece sana no descarta una enfermedad.
+- Solo diagnostica lechuga; reconoce la espinaca de Malabar únicamente para rechazarla.
+- El clasificador se degrada mucho fuera de su conjunto de entrenamiento, según reconoce el autor.
+- La calidad relativa entre `gemma-3-4b-it` y `gemma-3-1b-it` no se midió; la app avisa en pantalla cuando usa el modelo pequeño.
+- El servicio en la nube está apagado casi siempre por coste; su ausencia es el comportamiento normal, no un error.
+- Es un entregable académico sin canal de actualizaciones ni compromiso de mantenimiento; solo se publicaría una versión nueva si un defecto deja el archivo inservible.
+- Licencia mixta: el código es MIT, pero los pesos Gemma se rigen por los Gemma Terms of Use, que imponen restricciones de uso comercial y de redistribución distintas de MIT.
+- Una de las imágenes de ejemplo (tizón tardío en tomate) procede de PlantVillage y se distribuye bajo CC BY-SA 3.0, lo que impone obligaciones de atribución y compartir igual sobre ese contenido.
+- La instalación falla con algunos gestores de archivos («No se ha podido analizar el paquete»); hay que abrir el APK desde el navegador.
+- Las versiones 1.0.0 y 1.0.1 usaban otra clave de firma y requieren desinstalación previa, lo que borra el historial.
+- No hay datos publicados sobre sesgos, alucinación o comportamiento multilingüe del sistema.
+- El tamaño del repo (29 GB) y del APK (3,93 GB) lo hacen poco práctico para distribución masiva o integración en pipelines automatizados.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/msapino/fitodex
-- No se han encontrado en la información disponible enlaces al repositorio del proyecto, al paper, al blog del autor ni a demos.
+- Model card / licencia mixta: https://huggingface.co/msapino/fitodex/blob/main/README.md
+- Gemma Terms of Use (referenciado, no enlazado explícitamente en la ficha): no disponible
+- Dataset PlantVillage: https://github.com/spMohanty/PlantVillage-Dataset
+- Artículo de PlantVillage (Mohanty, Hughes, Salathé, Frontiers in Plant Science 7:1419, 2016): no disponible como enlace directo en la información proporcionada
+- Licencia CC BY-SA 3.0: https://creativecommons.org/licenses/by-sa/3.0/
+- Repositorio del proyecto con instrucciones de compilación: mencionado en la model card pero sin URL en la información disponible

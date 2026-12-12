@@ -2,122 +2,107 @@
 
 ## Resumen
 
-Cold-attention-clutrr es un sistema de razonamiento multi-salto sobre texto que combina un modelo de lenguaje congelado (Qwen2.5-7B-Instruct) con un bloque de atención simbólica ("cold attention") entrenado por separado. Lo desarrolla el usuario mohsenvand y se publica bajo licencia Apache 2.0. El objetivo es resolver CLUTRR, el benchmark de razonamiento de parentesco a partir de historias cortas: dado un relato que encadena k relaciones familiares, hay que nombrar la relación entre la primera y la última persona entre 20 posibles.
+Cold attention es un sistema de razonamiento multi-salto para CLUTRR, el benchmark de razonamiento de parentesco a partir de texto. Lo desarrolla el autor de Hugging Face mohsenvand y combina un modelo de lenguaje congelado (Qwen2.5-7B-Instruct) con un bloque de atención "fría" que encadena las relaciones leídas mediante una tabla de reglas aprendida de las respuestas de los propios relatos. El modelo de lenguaje no se entrena ni se modifica en ningún momento, y ninguna regla se escribe a mano.
 
-La propuesta técnica es poco habitual: el modelo de lenguaje no se entrena ni se modifica. Solo se usa como lector de pares de personas, y un bloque de atención aprendido compone esas lecturas mediante una tabla de reglas aprendida de las respuestas del propio dataset. El sistema no incluye pesos de un modelo nuevo, sino un mapa lineal de 75.285 pesos y una tabla de reglas; el repositorio pesa 0,0 GB y se distribuye en formato safetensors con código numpy.
+El sistema resuelve el problema de componer cadenas de relaciones familiares (de 2 a 10 saltos) sin ajustar el modelo base. Para ello lee pares de personas cercanas en el texto, obtiene una distribución sobre 20 relaciones y propaga esa información con un bloque de atención que activa bits por relación. La innovación principal es que la tabla de reglas se aprende únicamente de las respuestas, sin etiquetas de hechos intermedios.
 
-Es relevante porque explora si un modelo congelado de 7B puede acercarse a sistemas con GPT-4o o GPT-5 en razonamiento composicional, y porque documenta de forma explícita un atajo de razonamiento: el lector entrenado solo con respuestas no lee mejor, sino que usa nombres de relación sobrantes como códigos internos. Los resultados son modestos (64,6% de acierto en el primer split, 66,6% en el segundo) y el propio autor lo sitúa por debajo de GPT-5 y de GPT-4o con reglas escritas a mano.
+Es relevante ahora porque demuestra que un modelo abierto de 7B congelado, combinado con un módulo de composición ligero (75.285 pesos en el read-in entrenado), alcanza el 64,6% en el primer split de test y el 66,6% en el segundo, superando al mismo modelo razonando paso a paso (33,3% y 38,0%) y acercándose a GPT-4o con reglas escritas a mano (67,7%). El repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de lenguaje congelado (Qwen2.5-7B-Instruct) + bloque de atención simbólica ("cold attention") con tabla de reglas aprendida |
-| Parametros totales | No disponible como modelo único; el lector entrenado es un mapa lineal de 75.285 pesos; el modelo base Qwen2.5-7B-Instruct tiene 7B (congelado, no se distribuye) |
+| Arquitectura | Modelo de lenguaje congelado (Qwen2.5-7B-Instruct) más bloque de atención fría con tabla de reglas aprendida y lectura de coste (most probable proof) |
+| Parametros totales | Qwen2.5-7B-Instruct (7B) congelado más 75.285 pesos del read-in entrenado y 40 números de lectura de respuesta |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
+| Longitud de contexto | No disponible (depende de Qwen2.5-7B-Instruct y de la longitud de los relatos CLUTRR) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (el benchmark CLUTRR es en inglés) |
+| Idiomas soportados | No disponible (los relatos CLUTRR están en inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors; librería numpy |
+| Formato de pesos | safetensors, numpy |
 
 ## Arquitectura y entrenamiento
 
-El sistema tiene tres piezas. Primero, un lector: Qwen2.5-7B-Instruct congelado recibe en su plantilla de chat el contexto de cada par ordenado de personas cuyos nombres aparecen a lo sumo a dos posiciones de distancia en la secuencia de nombres de la historia, junto con un ejemplo inventado, y completa la frase "[B] is [A]'s ___" con una palabra de parentesco o "unknown". Se conservan la palabra y su probabilidad. Segundo, un read-in entrenado: un mapa lineal de 75.285 pesos desde el estado de la última capa del modelo hasta 21 puntuaciones (las 20 relaciones más "nada declarado"), que arranca como ajuste a la lectura propia del modelo y luego se entrena solo con las respuestas de las historias de entrenamiento, sin etiquetar hechos. Tercero, el bloque: para cada par ordenado de personas, 20 bits (uno por relación); una regla aprendida (a, b da c) activa el bit c en (A, C) cuando el bit a está activo en (A, B) y el b en (B, C) para alguna persona B, y los bits nunca se desactivan. La tabla de reglas se aprende de las respuestas a historias de entrenamiento de 2 relaciones con un bucle y luego se congela; 40 números (escala y offset por relación) leen la respuesta en el par de la pregunta.
+El sistema tiene tres piezas. Primero, un lector congelado: Qwen2.5-7B-Instruct recibe en su plantilla de chat el contexto de cada par ordenado de personas cuyos nombres están como máximo a dos posiciones de distancia, junto con una instrucción y un ejemplo inventado, y completa la frase "[B] is [A]'s ___" con una palabra de parentesco o "unknown". Se conserva la palabra y su probabilidad. Segundo, un read-in entrenado: un mapa lineal de 75.285 pesos desde el estado de la última capa del modelo en esa posición hasta 21 puntuaciones (las 20 relaciones más "nada declarado"). Parte de un ajuste a la propia lectura del modelo sobre los relatos de entrenamiento y después se entrena solo con las respuestas de los relatos a través de la lectura de coste, sin etiquetar ningún hecho. Tercero, el bloque: para cada par ordenado de personas, 20 bits, uno por relación; una regla aprendida (a, b da c) enciende el bit c en (A, C) cuando el bit a está encendido en (A, B) y el bit b en (B, C) para alguna persona B, y los bits nunca se apagan.
 
-Hay dos tablas distintas. El bloque sobre grafos aprendió su tabla de los grafos del benchmark: exactamente las 62 reglas de CLUTRR en las seis ejecuciones. Los órganos de texto usan la "tabla maestra", que el bloque de bits aprendió en la fase zero-shot a partir de las lecturas del modelo congelado sobre las historias de entrenamiento, sin ver nunca los grafos; contiene entre 74 y 81 reglas (60 a 62 de las 62 de CLUTRR, más 12 a 19 extra). La "cost read" aplica la misma tabla con un número en lugar de cada bit: una relación leída cuesta el -log de su probabilidad, una relación derivada cuesta su derivación más barata y la respuesta es la relación más barata en el par de la pregunta; en caso de empate o de historia sin derivación se usa la respuesta del bloque de bits. El autor documenta un atajo de razonamiento (Marconato y otros, NeurIPS 2023): el read-in entrenado solo con respuestas lee las relaciones declaradas con menos fidelidad que el propio modelo (77-81% frente a 89-90%) y reutiliza nombres de relación sobrantes como códigos propios (una madre declarada se lee como "mother-in-law", un padre como "father-in-law", aunque ninguna historia de CLUTRR declara in-laws), y su tabla compone esos códigos en la respuesta correcta.
+La tabla de reglas se aprende de las respuestas a relatos de entrenamiento de 2 relaciones con un solo bucle y luego se congela; 40 números (una escala y un desplazamiento por relación) leen la respuesta en el par de la pregunta. Hay dos tablas distintas: el bloque sobre grafos aprende exactamente las 62 reglas de CLUTRR en las seis ejecuciones, mientras que los órganos de texto usan la tabla del profesor, aprendida en la etapa zero-shot a partir de las lecturas del modelo congelado sobre los relatos de entrenamiento, que contiene entre 74 y 81 reglas (60 a 62 de las 62 de CLUTRR más 12 a 19 extra). La lectura de coste sustituye cada bit por un número: una relación leída cuesta el logaritmo negativo de su probabilidad, una relación derivada cuesta su derivación más barata y la respuesta es la relación más barata en el par de la pregunta; en caso de empate o de que no se derive nada, se toma la respuesta del bloque de bits. El entrenamiento no incluye RLHF ni DPO; el modelo base permanece intacto.
 
 ## Capacidades
 
-- Razonamiento multi-salto sobre texto: encadena cadenas de hasta 10 relaciones de parentesco y responde la relación entre los extremos.
-- Lectura de relaciones a partir de contexto textual mediante un modelo congelado, sin entrenamiento del modelo base.
-- Composición de reglas aprendidas: tabla de reglas derivada de las respuestas, no escrita a mano.
-- Respuesta con abstención ("unknown" / "nada declarado") en el lector.
-- Funcionamiento en modo zero-shot del lector (sin entrenar el read-in) y en modo entrenado solo con respuestas.
-- Inferencia sobre grafos del benchmark sin modelo de lenguaje (bloque de bits puro).
-- No soporta tool calling ni function calling (no documentado).
-- No soporta agentes ni multi-step reasoning general fuera del esquema de pares y reglas.
-- Capacidades multilingües: no documentadas.
-- No incluye visión, audio ni modo de pensamiento explícito.
+- Razonamiento multi-salto sobre cadenas de parentesco de 2 a 10 relaciones a partir de texto.
+- Lectura zero-shot de relaciones familiares con Qwen2.5-7B-Instruct congelado, sin ningún entrenamiento en el lector.
+- Composición de relaciones mediante una tabla de reglas aprendida de las respuestas, sin reglas escritas a mano.
+- Derivación por coste (most probable proof) con respaldo del bloque de bits en caso de empate.
+- Funcionamiento sobre los grafos del propio benchmark sin modelo de lenguaje, con acierto en 1.039 de 1.048 relatos de test (primer split) y 1.139 de 1.146 (segundo).
+- No soporta tool calling, function calling, agentes, visión, audio ni modo de pensamiento; es un sistema especializado en una única tarea.
 
 ## Casos de uso
 
-- Investigación en razonamiento composicional: reproducir el experimento de CLUTRR para estudiar cómo un modelo congelado de 7B se comporta como lector y qué aprende un bloque simbólico encima; el repositorio incluye el código numpy necesario.
-- Análisis de atajos de razonamiento: usar el sistema para estudiar el fenómeno de Marconato y otros, comparando la fidelidad de lectura del read-in entrenado (77-81%) con la del modelo solo (89-90%) y detectando códigos internos espurios.
-- Evaluación de lectores congelados: medir la calidad de las lecturas de Qwen2.5-7B-Instruct sobre pares de entidades en texto corto, con la plantilla de chat y el ejemplo incluido.
-- Prototipado de motores de reglas aprendidos: el bloque de bits y la cost read sirven como base para sistemas de derivación simbólica sobre relaciones binarias aprendidas de datos.
-- Docencia sobre neuro-simbólico: el sistema separa claramente lector neuronal y motor simbólico, lo que lo hace útil para explicar híbridos y sus límites.
-- Verificación de grafos de parentesco: el bloque sobre grafos acierta 1.039 de 1.048 historias del primer split y 1.139 de 1.146 del segundo (tres semillas), por lo que puede usarse como oráculo de reglas en experimentos controlados.
+- Evaluación de razonamiento composicional: sirve como banco de pruebas para medir cuánto razona un modelo congelado cuando se le añade un módulo de composición ligero, comparando lectura zero-shot frente a read-in entrenado.
+- Investigación en neuro-simbólico: el bloque de atención fría con tabla de reglas aprendida es un ejemplo reproducible de integración entre un modelo de lenguaje y un motor lógico diferenciable, útil para estudiar atajos de razonamiento.
+- Análisis de atajos de razonamiento: el sistema permite reproducir el hallazgo de que el read-in entrenado solo con respuestas lee peor las relaciones declaradas (77-81% frente a 89-90%) y usa nombres de relación sobrantes como códigos propios, un caso de estudio sobre el problema de Marconato et al. (NeurIPS 2023).
+- Extracción de relaciones familiares en textos narrativos: con adaptación, la tubería de pares candidatos y lectura de relaciones puede aplicarse a genealogías descritas en lenguaje natural.
+- Docencia y divulgación: el código en `clutrr/` y las tablas de resultados por número de relaciones permiten explicar de forma tangible la diferencia entre lectura, derivación y composición.
+- Reproducción de experimentos: los tres seeds y los dos splits documentados permiten replicar los resultados en un entorno controlado con Qwen2.5-7B-Instruct congelado.
 
 ## Benchmarks y rendimiento
 
-Precisión en test, todas las historias (k = 2 a 10), media de tres semillas:
+Precisión en test, todos los relatos (k = 2 a 10), media de tres seeds:
 
-| Sistema | Primer split (1.048 historias) | Segundo split (1.146 historias) |
+| Sistema | Primer split (1.048 relatos) | Segundo split (1.146 relatos) |
 |---|---:|---:|
-| Read-in entrenado desde las respuestas, cost read | 64,6% (64,6 / 64,1 / 65,2) | 66,6% (66,2 / 66,8 / 66,8) |
-| Lectura zero-shot, cost read | 56,5% (56,9 / 56,9 / 55,8) | 60,6% (59,6 / 61,1 / 61,0) |
+| Read-in entrenado desde las respuestas, lectura de coste | 64,6% (64,6 / 64,1 / 65,2) | 66,6% (66,2 / 66,8 / 66,8) |
+| Lectura zero-shot, lectura de coste | 56,5% (56,9 / 56,9 / 55,8) | 60,6% (59,6 / 61,1 / 61,0) |
 | Lectura zero-shot, bloque de bits | 34,6% | 36,9% |
-| Modelo congelado solo, paso a paso | 33,3% | 38,0% |
-| Modelo congelado solo, una palabra | 31,3% | 34,3% |
-| Grafo de entrada, sin modelo de lenguaje | 100% en k=2 a 10 (1.039/1.048 y 1.139/1.146) | — |
+| El mismo modelo congelado solo, paso a paso | 33,3% | 38,0% |
+| El mismo modelo congelado solo, una palabra | 31,3% | 34,3% |
 
-Referencias externas citadas por el autor en los mismos ficheros de test: GPT-5 (medium reasoning) zero-shot 73,2% y GPT-4o con módulo de reglas (answer-set solver con reglas escritas a mano) 67,7% en el primer split; GPT-4o paso a paso 57,6%; DSR-LM 60,98% en el segundo split.
+Referencias externas sobre los mismos ficheros de test: en el primer split, Path-of-Thoughts (arXiv 2412.17963) reporta GPT-5 (razonamiento medio) zero-shot al 73,2%, GPT-4o con módulo de reglas (solucionador de answer-set con reglas escritas a mano) al 67,7% y GPT-4o paso a paso al 57,6%. En el segundo split, DSR-LM (Zhang et al., 2023; lector ajustado y motor lógico diferenciable) reporta 60,98%.
 
-Resultados por número de relaciones (media de tres semillas, %), primer split (entrenado con historias de 2, 3 y 4 relaciones):
+Resultados por número de relaciones (media de tres seeds, %), primer split entrenado con relatos de 2, 3 y 4 relaciones:
 
-| | k=2 | k=3 | k=4 | k=5 | k=6 | k=7 | k=8 | k=9 | k=10 |
+| Sistema | k=2 | k=3 | k=4 | k=5 | k=6 | k=7 | k=8 | k=9 | k=10 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Read-in entrenado, cost read | 95 | 75 | 54 | 68 | 63 | 62 | 62 | 63 | 56 |
-| Lectura zero-shot, cost read | 87 | 61 | 58 | 61 | 55 | 53 | 51 | 53 | 51 |
+| Read-in entrenado, lectura de coste | 95 | 75 | 54 | 68 | 63 | 62 | 62 | 63 | 56 |
+| Lectura zero-shot, lectura de coste | 87 | 61 | 58 | 61 | 55 | 53 | 51 | 53 | 51 |
 | Lectura zero-shot, bloque de bits | 87 | 49 | 44 | 45 | 40 | 26 | 25 | 18 | 19 |
-| Grafo de entrada (sin LM) | 100 | 95 | 95 | 100 | 100 | 100 | 100 | 100 | 100 |
-| Modelo congelado solo, paso a paso | 63 | 33 | 34 | 37 | 33 | 30 | 33 | 27 | 30 |
-
-Segundo split (entrenado con 2 y 3 relaciones):
-
-| | k=2 | k=3 | k=4 | k=5 | k=6 | k=7 | k=8 | k=9 | k=10 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Read-in entrenado, cost read | 94 | 77 | 76 | 74 | 67 | 63 | 54 | 53 | 55 |
-| Lectura zero-shot, ... | (datos truncados en la model card) | | | | | | | | |
+| Entrada de grafo (sin modelo de lenguaje) | 100 | 95 | 95 | 100 | 100 | 100 | 100 | 100 | 100 |
+| Modelo congelado solo, paso a paso | 63 | 33 | 34 | 37 | 33 | 30 | 33 | 27 | no disponible |
 
 ## Requisitos de hardware
 
-- El repositorio pesa 0,0 GB: no incluye los pesos de Qwen2.5-7B-Instruct, que deben descargarse aparte.
-- Para ejecutar el lector hace falta Qwen2.5-7B-Instruct completo: en fp16 requiere aproximadamente 14-16 GB de VRAM; en cuantización de 4 bits, del orden de 4-5 GB (estimación, no publicada en la model card).
-- GPU recomendadas: A100 o H100 para fp16 sin cuantizar; RTX 4090 (24 GB) para fp16; RTX 3090/4080 o superiores para cuantización 4-8 bits.
-- El bloque de bits y la cost read son operaciones numpy sobre un grafo de 20 bits por par de personas; se ejecutan en CPU sin GPU.
-- Opciones de despliegue del lector: transformers con el modelo base; llama.cpp/Ollama/vLLM/TGI para el modelo base, aunque la model card no documenta integración con estos motores.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El componente principal es Qwen2.5-7B-Instruct congelado, cuyo peso en precisión completa ronda los 14-15 GB en FP16, pero la model card no detalla requisitos.
+- GPU recomendadas: no disponible. Por el tamaño del modelo base, cabría esperar una GPU de 24 GB o más para FP16, pero no se confirma en la documentación.
+- ¿Cabe en GPU de consumo? No confirmado. El modelo base de 7B sugiere que sí con cuantización, pero no hay datos en la información disponible.
+- Opciones de despliegue: la librería declarada es numpy y el formato de pesos es safetensors más numpy; no se mencionan vLLM, llama.cpp, Ollama ni TGI. El código está en github.com/NeoVand/cold-attention, carpeta `clutrr/`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Precisión en CLUTRR (primer split) | Licencia / disponibilidad |
-|---|---|---:|---|
-| cold-attention-clutrr | LM congelado 7B + bloque simbólico aprendido | 64,6% (read-in entrenado, cost read) | Apache 2.0; pesos del read-in y código numpy en HF |
-| GPT-5 (medium reasoning) | LLM cerrado, zero-shot | 73,2% | Propietaria |
-| GPT-4o con módulo de reglas | LLM cerrado + answer-set solver con reglas a mano | 67,7% | Propietaria |
-| DSR-LM (Zhang y otros, 2023) | Lector fine-tuned + motor lógico diferenciable | 60,98% (segundo split) | No disponible en la información proporcionada |
-| Qwen2.5-7B-Instruct solo | LLM abierto, paso a paso | 33,3% | Apache 2.0 |
+| Sistema | Parámetros | Contexto | Resultado CLUTRR (primer split) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Cold attention (este modelo) | Qwen2.5-7B congelado + 75.285 pesos | No disponible | 64,6% (read-in entrenado) | Apache 2.0 | Hugging Face y GitHub |
+| GPT-5 (razonamiento medio), zero-shot | No disponible | No disponible | 73,2% | Propietaria | API |
+| GPT-4o con módulo de reglas escritas a mano | No disponible | No disponible | 67,7% | Propietaria | API |
+| DSR-LM | No disponible | No disponible | 60,98% (segundo split) | No disponible | Paper |
 
 ## Limitaciones y advertencias
 
-- El propio autor lo declara: no es un estado del arte en CLUTRR; queda por debajo de GPT-5 y de GPT-4o con reglas escritas a mano.
-- Atajo de razonamiento documentado: el read-in entrenado solo con respuestas lee peor las relaciones declaradas (77-81% frente a 89-90%) y usa nombres de relación sobrantes como códigos internos; las mejoras en respuesta no implican mejor lectura.
-- La tabla maestra usada por los órganos de texto contiene 12 a 19 reglas extra respecto a las 62 de CLUTRR, lo que puede introducir derivaciones no válidas.
-- El sistema está diseñado específicamente para CLUTRR y parentesco; no generaliza a otros dominios sin reentrenar el bloque.
-- El benchmark es en inglés; no hay información sobre otros idiomas.
-- Depende de Qwen2.5-7B-Instruct, que no se distribuye en el repositorio y debe obtenerse por separado.
-- Licencia Apache 2.0 permite uso comercial del código y pesos publicados, pero conviene revisar la licencia del modelo base Qwen2.5-7B-Instruct.
-- Riesgo de alucinación en el lector: el modelo congelado puede producir relaciones no declaradas, y el bloque las propaga si la tabla las compone.
-- Resultados con solo tres semillas y dos splits; la varianza entre semillas es pequeña (por ejemplo, 64,6 / 64,1 / 65,2), pero la cobertura experimental es limitada.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso en producción ni mantenimiento.
+- El read-in entrenado solo con respuestas no aprende a leer mejor: acierta entre el 77% y el 81% de las relaciones declaradas, frente al 89-90% del modelo, y usa nombres de relación sobrantes como códigos propios (una madre declarada se lee como "mother-in-law", un padre como "father-in-law", aunque ningún relato de CLUTRR declara un in-law). Las respuestas mejoran, la lectura no.
+- El sistema queda por debajo de GPT-5 y de GPT-4o con reglas escritas a mano; el propio autor indica que no es un estado del arte en CLUTRR.
+- La tabla del profesor contiene entre 74 y 81 reglas, de las cuales 12 a 19 son extra respecto a las 62 de CLUTRR, lo que puede introducir derivaciones no válidas.
+- El sistema está especializado en una única tarea (parentesco en inglés) y no dispone de soporte multilingüe documentado.
+- No hay datos publicados sobre sesgos, alucinación en producción, latencia ni requisitos de hardware.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-7B-Instruct tiene su propia licencia que debe verificarse por separado.
+- El repositorio tiene 0 descargas y 0 likes, por lo que no hay evidencia de uso en producción ni de validación externa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mohsenvand/cold-attention-clutrr
-- CLUTRR (Sinha y otros, 2019): benchmark de razonamiento de parentesco (referencia citada en la model card, sin URL explícita)
-- Path-of-Thoughts (arXiv 2412.17963): referencia comparativa citada en la model card
-- DSR-LM (Zhang y otros, 2023): referencia comparativa citada en la model card
-- Marconato y otros, NeurIPS 2023: referencia sobre atajos de razonamiento citada en la model card
-- Qwen2.5-7B-Instruct: modelo base, disponible en Hugging Face (URL no incluida en la información proporcionada)
+- Modelo en Hugging Face: https://huggingface.co/mohsenvand/cold-attention-clutrr
+- Paper: https://arxiv.org/abs/2611.11937
+- Código: https://github.com/NeoVand/cold-attention
+- Código de CLUTRR: https://github.com/NeoVand/cold-attention/tree/main/clutrr
+- Referencia CLUTRR (Sinha et al., 2019): no disponible en la información proporcionada
+- Referencia Path-of-Thoughts (arXiv 2412.17963): https://arxiv.org/abs/2412.17963
+- Referencia DSR-LM (Zhang et al., 2023): no disponible en la información proporcionada
+- Referencia sobre atajos de razonamiento (Marconato et al., NeurIPS 2023): no disponible en la información proporcionada

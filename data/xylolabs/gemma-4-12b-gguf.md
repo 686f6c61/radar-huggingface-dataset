@@ -2,58 +2,55 @@
 
 ## Resumen
 
-Xylolabs/gemma-4-12B-GGUF es una compilación de pesos cuantizados en formato GGUF del modelo google/gemma-4-12B, publicada por Xylolabs para su uso con llama.cpp. El modelo base es un transformer de 11.907.350.576 parámetros (aproximadamente 11,9 mil millones) desarrollado por Google, y esta versión se distribuye con licencia Apache 2.0. El repositorio contiene ocho cuantizaciones (desde Q8_0 hasta Q2_K) junto con dos proyecciones multimodales (mmproj) en BF16 y Q8_0, además de un fichero imatrix.
+gemma-4-12B-GGUF es la distribucion cuantizada en formato GGUF del modelo google/gemma-4-12B, preparada por Xylolabs para su uso con llama.cpp. El modelo base es un transformer de 11.907.350.576 parametros (aproximadamente 12B) desarrollado por Google, del que esta version elimina las proyecciones de entrada de vision y audio, conservando unicamente los pesos de texto. La relevancia de esta publicacion radica en que permite ejecutar un modelo de la familia Gemma 4 en hardware de consumo mediante cuantizacion, con un rango de ficheros que va desde 12,670 GB (Q8_0) hasta 2,984 GB (IQ1_S).
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de casi 12B en hardware de consumo y estaciones de trabajo con un equilibrio medido entre tamaño y fidelidad respecto a los pesos BF16 originales. El autor publica métricas de divergencia KL y de coincidencia top-1 frente a BF16, así como velocidades medidas en un MacBook Pro con M5 Max, lo que facilita la selección de la cuantización adecuada según el hardware disponible.
+El repositorio incluye un total de veinte variantes de cuantizacion, ademas de una matriz de importancia (imatrix) de 15 MB y dos ficheros de proyeccion multimodal (mmproj) en BF16 y Q8_0, lo que permite recuperar capacidades de vision si se usa con llama-mtmd-cli. La model card documenta la precision de cada cuantizacion frente a los pesos BF16 mediante divergencia KL y acuerdo top-1 sobre WikiText-2 y un conjunto de texto reservado.
 
-La model card indica que las proyecciones de entrada de visión y audio fueron omitidas en los pesos de texto, aunque se incluyen ficheros mmproj para entrada multimodal con llama-mtmd-cli. El contexto recomendado en las tablas de hardware es de 32K tokens. Los idiomas declarados en los tags son inglés (en) y coreano (ko).
+El modelo esta publicado bajo licencia Apache 2.0, soporta los idiomas ingles y coreano segun los metadatos del repositorio, y ha acumulado 19.941 descargas desde su creacion el 27 de noviembre de 2026. La model card no proporciona datos sobre arquitectura interna, longitud de contexto nativa ni composicion del dataset de entrenamiento del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base google/gemma-4-12B); cuantizacion GGUF para llama.cpp |
+| Arquitectura | Transformer (familia Gemma 4; detalles internos no disponibles) |
 | Parametros totales | 11.907.350.576 (11,9B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32K tokens (contexto recomendado en las tablas de hardware de la model card) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M, Q2_K; mmproj en BF16 y Q8_0 |
-| Idiomas soportados | en, ko |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); fichero imatrix incluido |
+| Longitud de contexto | 32K (contexto recomendado en la tabla de hardware de la model card) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, IQ4_NL, Q3_K_M, IQ3_M, IQ3_S, IQ3_XXS, Q2_K, IQ2_M, IQ2_S, IQ2_XS, IQ2_XXS, IQ1_M, IQ1_S |
+| Idiomas soportados | Ingles (en), coreano (ko) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp); el modelo base original usa safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es google/gemma-4-12B, un transformer de 11,9B parámetros. Esta publicación no entrena el modelo: cuantiza los pesos originales a GGUF para su ejecución con llama.cpp (versión b8730 o superior). Las proyecciones de entrada de visión y audio fueron omitidas de los pesos de texto, pero se distribuyen ficheros mmproj (BF16 de 0,175 GB y Q8_0 de 0,159 GB) para entrada multimodal mediante llama-mtmd-cli.
+La informacion disponible no detalla la arquitectura interna del modelo base google/gemma-4-12B: no se especifica si emplea atencion lineal, mezcla de expertos, estado espacio-temporal hibrido ni el numero de capas o cabezas de atencion. Lo que si se confirma es que se trata de un transformer de aproximadamente 12B parametros y que el modelo original incorpora proyecciones de entrada de vision y audio, que esta version GGUF omite deliberadamente para producir pesos exclusivamente de texto. Los ficheros mmproj permiten reincorporar la entrada multimodal si se usa la herramienta adecuada.
 
-El autor incluye un fichero imatrix (15,00 MB) que se emplea en el proceso de cuantización para preservar la fidelidad de los pesos. No se detallan en la información disponible los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO u otras técnicas de alineamiento), por lo que esos aspectos deben consultarse en la model card upstream de google/gemma-4-12B. La model card referencia un informe técnico en arXiv (2607.02770).
+Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO o ajuste por preferencias. La model card unicamente enlaza a la model card original de Google en un commit concreto (1a2c77293925) como referencia upstream, sin reproducir su contenido. La innovacion tecnica destacable de esta publicacion es el proceso de cuantizacion con imatrix propia: Xylolabs genera una matriz de importancia de 15 MB y publica mediciones de divergencia KL y acuerdo top-1 frente a los pesos BF16 para cada variante, lo que permite elegir el nivel de compresion con datos objetivos de degradacion.
 
 ## Capacidades
 
-- Generación de texto: pipeline text-generation con pesos cuantizados para llama.cpp.
-- Entrada multimodal: soporte de visión y audio mediante los ficheros mmproj y llama-mtmd-cli (las proyecciones de entrada no están en los pesos de texto).
-- Idiomas: inglés (en) y coreano (ko) declarados en los tags.
-- Ejecución local: compatible con llama.cpp b8730 o superior y con endpoints compatibles (tag endpoints_compatible).
-- Cuantización con imatrix: fichero imatrix incluido para preservar fidelidad en la cuantización.
-- Modo de generación determinista: el ejemplo de la model card usa --temp 0.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking: no disponible en la información proporcionada.
+- Generacion de texto conversacional en ingles y coreano, segun los idiomas declarados en el repositorio.
+- Capacidades multimodales (vision y audio) recuperables mediante los ficheros mmproj BF16 o Q8_0 y la herramienta llama-mtmd-cli, aunque no forman parte de los pesos GGUF principales.
+- Ejecucion local con llama.cpp a partir de la version b8730, con soporte de cuantizacion en GPU mediante -ngl.
+- Compatibilidad con endpoints (tag endpoints_compatible), lo que sugiere integracion con servidores de inferencia compatibles con la API de llama.cpp.
+- Generacion determinista configurable (la model card muestra un ejemplo con --temp 0).
+- No se documentan en la informacion disponible capacidades de tool calling, function calling, razonamiento multi-paso, modo thinking ni matematicas avanzadas.
 
 ## Casos de uso
 
-- Inferencia local en estación de trabajo: con la cuantización Q8_0 (12,670 GB) se puede ejecutar el modelo con contexto de 32K en GPUs de 24 GB o más, como RTX 4090 o RTX 3090, según la tabla de hardware del autor.
-- Despliegue en GPU de consumo: la cuantización Q4_K_M (7,381 GB) permite ejecutar el modelo en tarjetas con 8-12 GB de VRAM, manteniendo una coincidencia top-1 del 92,907% respecto a BF16 según las métricas publicadas.
-- Generación de texto en Mac con memoria unificada: el autor mide 52,44 tok/s de generación y 1715,66 tok/s de procesamiento de prompt con Q4_K_M en un MacBook Pro M5 Max de 128 GB, lo que lo hace adecuado para asistentes locales en portátiles de gama alta.
-- Procesamiento multimodal local: usando los ficheros mmproj con llama-mtmd-cli se puede pasar imagen o audio al modelo para tareas de descripción o respuesta a consultas multimodales, siempre que el runtime lo soporte.
-- Prototipado y evaluación de cuantizaciones: la tabla de accuracy (KL y top-1 frente a BF16) permite elegir la cuantización según el compromiso tamaño/fidelidad, útil para pipelines de evaluación reproducibles.
-- Aplicaciones en inglés y coreano: los idiomas declarados permiten su uso en tareas de generación de texto en esos dos idiomas, aunque no se detallan evaluaciones por idioma.
-- Servicio compatible con endpoints: el tag endpoints_compatible sugiere integración con APIs compatibles, útil para desplegar el modelo detrás de una interfaz HTTP en entornos de desarrollo.
+- Inferencia local en estaciones de trabajo con GPU de consumo: con el fichero Q4_K_M (7,381 GB) el modelo cabe en GPUs de 8-12 GB de VRAM y permite desplegar un asistente de texto sin conexion a servicios externos.
+- Despliegue en equipos Apple Silicon: la tabla de hardware de la model card recomienda Q8_0 (12,7 GB) para Mac Studio M5 Max y M5 Ultra con memoria unificada de 128 GB o superior, con contexto de 32K.
+- Procesamiento de documentos en coreano e ingles: al declarar ambos idiomas, el modelo puede emplearse en tareas de resumen, traduccion y extraccion de informacion sobre corpus bilingues, siempre que se valide la calidad real en coreano.
+- Servidores de inferencia autoalojados con llama.cpp: el tag endpoints_compatible y el ejemplo de llama-completion permiten montar un endpoint HTTP local para prototipos de chatbot o generacion por lotes.
+- Analisis de imagenes con el mmproj: cargando mmproj-gemma-4-12B-BF16.gguf junto al fichero de texto en llama-mtmd-cli se recupera la entrada visual del modelo original para tareas de descripcion de imagenes o extraccion de texto de capturas.
+- Entornos con memoria muy limitada: las variantes IQ2 e IQ1 (desde 2,984 GB) permiten ejecutar el modelo en GPUs de 4 GB o en CPU, aceptando la perdida de calidad documentada (el Q2_K baja al 73,250% de acuerdo top-1 medio).
+- Evaluacion y comparacion de cuantizaciones: los datos de divergencia KL y top-1 publicados permiten a un equipo elegir el fichero optimo para su presupuesto de memoria sin tener que medir por su cuenta.
 
 ## Benchmarks y rendimiento
 
-La model card publica métricas de fidelidad de cuantización frente a los pesos BF16 (WikiText-2 y texto crudo reservado), no benchmarks de tareas estándar como MMLU o HumanEval.
+La model card no incluye resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.). Lo que si publica es una tabla de fidelidad de cuantizacion frente a los pesos BF16, medida como divergencia KL y acuerdo top-1 sobre WikiText-2 y un conjunto de texto reservado:
 
-| Cuantizacion | Tamano | KL WikiText-2 | top-1 WikiText-2 | KL held-out | top-1 held-out | KL medio | top-1 medio | Answer check |
+| Cuantizacion | Tamano | KL WikiText-2 | top-1 WikiText-2 | KL reservado | top-1 reservado | KL media | top-1 medio | Answer check |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Q8_0 | 12,670 GB | 0,002641 | 98,196% | 0,004226 | 98,078% | 0,0034335 | 98,137% | 5/7 |
 | Q6_K | 9,786 GB | 0,006105 | 97,069% | 0,008533 | 96,569% | 0,007319 | 96,819% | 4/7 |
@@ -64,54 +61,43 @@ La model card publica métricas de fidelidad de cuantización frente a los pesos
 | Q3_K_M | 6,087 GB | 0,127171 | 86,873% | 0,174189 | 83,843% | 0,150680 | 85,358% | 5/7 |
 | Q2_K | 4,830 GB | 0,436462 | 76,696% | 0,607151 | 69,804% | 0,5218065 | 73,250% | 6/7 |
 
-Velocidad medida (MacBook Pro 14 pulgadas, M5 Max, 128 GB, llama-bench b12110, Metal, Q4_K_M):
-
-| Profundidad | Prompt processing | Generacion | Contexto configurado |
-|---|---:|---:|---:|
-| 0 tokens | 1715,66 tok/s | 52,44 tok/s | 32K |
-| 4096 tokens | 1311,36 tok/s | 49,29 tok/s | 32K |
-
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Las variantes IQ4_NL, IQ3_M, IQ3_S, IQ3_XXS, IQ2_M, IQ2_S, IQ2_XS, IQ2_XXS, IQ1_M e IQ1_S aparecen marcadas como "pending" en la model card, sin mediciones publicadas. No se han publicado resultados de benchmarks de tareas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 4,830 GB (Q2_K) y 12,670 GB (Q8_0) para los pesos; el contexto adicional consume memoria según el runtime y la longitud de contexto.
-- GPU recomendadas: el autor propone Q8_0 con 32K de contexto en RTX 4090/3090 (24 GB), RTX 5090 (32 GB), RTX 6000 Ada o 2 x 24 GB (48 GB), H100 (80 GB), RTX PRO 6000 Blackwell (96 GB), DGX Spark (128 GB unificada), Mac Studio M5 Max (128 GB), H200 (141 GB), B200 (192 GB), Mac Studio M5 Ultra (256/512 GB) y B300 (288 GB).
-- Cabe en GPU de consumo: sí; Q4_K_M (7,381 GB) y Q4_K_S (7,024 GB) son adecuadas para tarjetas de 8-12 GB, e IQ4_XS (6,635 GB) para 8 GB.
-- Opciones de despliegue: llama.cpp (b8730 o superior), llama-completion, llama-mtmd-cli para multimodal, llama-bench para medición; el tag endpoints_compatible sugiere compatibilidad con endpoints.
-- Latencia y throughput: en MacBook Pro M5 Max con Q4_K_M, 52,44 tok/s de generación a profundidad 0 y 49,29 tok/s a profundidad 4096; prompt processing de 1715,66 tok/s y 1311,36 tok/s respectivamente.
+- VRAM estimada para inferencia: entre 2,984 GB (IQ1_S) y 12,670 GB (Q8_0) solo para los pesos; hay que anadir la memoria del contexto KV, que la model card no cuantifica.
+- GPU recomendadas segun la tabla del autor: RTX 4090 o RTX 3090 (24 GB) con Q8_0 y contexto de 32K; RTX 5090 (32 GB); RTX 6000 Ada o dos GPUs de 24 GB (48 GB); H100 (80 GB); RTX PRO 6000 Blackwell (96 GB); B200 (192 GB); B300 (288 GB).
+- Cabe en GPU de consumo: si, desde el Q4_K_M (7,381 GB) en GPUs de 8 GB, y las variantes IQ2/IQ1 (desde 2,984 GB) en GPUs de 4 GB o en CPU.
+- Memoria unificada: la model card valida Mac Studio M5 Max y M5 Ultra (128 GB o mas) y DGX Spark (128 GB unificados) con Q8_0.
+- Opciones de despliegue: llama.cpp version b8730 o superior (llama-completion, llama-mtmd-cli para multimodal); el tag endpoints_compatible sugiere servidores compatibles con la API de llama.cpp. No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de rendimiento de tareas de modelos comparables, por lo que la comparación se limita a aspectos de formato y licencia.
+La informacion disponible no incluye datos de otros modelos comparables (parametros, contexto, rendimiento o licencia) mas alla de las referencias internas a las cuantizaciones rivales en BENCHMARKS.md, cuyo contenido no se ha proporcionado. Por tanto:
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---:|---|---|---|---|
-| Xylolabs/gemma-4-12B-GGUF | 11,9B | 32K (recomendado) | GGUF | apache-2.0 | Hugging Face, llama.cpp |
-| google/gemma-4-12B (BF16) | 11,9B | no disponible | safetensors (presumible) | no disponible en la informacion | Hugging Face |
-| Otras cuantizaciones GGUF del mismo modelo base | 11,9B | no disponible | GGUF | según autor | no disponible |
-
-No se han encontrado en la información disponible modelos comparables con datos de benchmarks para establecer una comparativa de rendimiento.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| gemma-4-12B-GGUF (Xylolabs) | 11,9B | 32K | Apache 2.0 | GGUF en Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Las proyecciones de entrada de visión y audio fueron omitidas de los pesos de texto; el uso multimodal requiere los ficheros mmproj y un runtime compatible (llama-mtmd-cli).
-- La cuantización introduce degradación: Q2_K presenta un top-1 medio del 73,250% y Q3_K_M del 85,358% frente a BF16, lo que puede ser insuficiente para tareas sensibles a la fidelidad.
-- Idiomas declarados limitados a inglés y coreano; no se detalla cobertura de otros idiomas.
-- El contexto recomendado en las tablas de hardware es de 32K; no se especifica si el modelo soporta longitudes mayores.
-- No se dispone de información sobre sesgos, riesgo de alucinación ni evaluaciones de seguridad en la información proporcionada.
-- La licencia es Apache 2.0 según los metadatos y la model card; deben revisarse los ficheros LICENSE y NOTICE del repositorio para conocer los avisos aplicables.
-- El modelo base es de Google; deben consultarse los términos del modelo upstream para usos derivados.
+- La model card no documenta sesgos conocidos del modelo base ni evaluaciones de seguridad; se desconoce su comportamiento en dominios sensibles.
+- Riesgo de alucinacion no cuantificado: no hay benchmarks de veracidad ni de tareas abiertas en la informacion disponible.
+- Idiomas: solo se declaran ingles y coreano; el rendimiento en castellano no esta validado y podria degradarse notablemente.
+- Las cuantizaciones por debajo de 4,5 bits por peso (IQ3_M, IQ3_S, IQ3_XXS, IQ2_*, IQ1_*) se marcan como "for memory-limited use" y no tienen mediciones de fidelidad publicadas.
+- La degradacion medida es severa en Q2_K (73,250% de acuerdo top-1 medio) y presumiblemente mayor en las variantes IQ1/IQ2 sin datos.
+- Esta version omite las proyecciones de vision y audio de los pesos principales; para multimodal hay que cargar explicitamente los ficheros mmproj, y solo funciona con llama-mtmd-cli.
 - Requiere llama.cpp b8730 o superior; versiones anteriores pueden no cargar los ficheros correctamente.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los ficheros LICENSE y NOTICE del repositorio y la licencia del modelo base google/gemma-4-12B antes de desplegar en produccion.
+- El repositorio ocupa 108,5 GB, por lo que la descarga completa de todas las variantes requiere un plan de almacenamiento previo.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/gemma-4-12B-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-12B
-- Model card upstream (commit referenciado): https://huggingface.co/google/gemma-4-12B/blob/1a2c7729392586f5ecddae8807ee2ef741eabb9a/README.md
-- Colección Gemma 4 en Hugging Face: https://huggingface.co/collections/google/gemma-4
-- GitHub de Google Gemma: https://github.com/google-gemma
-- Blog de lanzamiento: https://blog.google/innovation-and-ai/technology/developers-tools/introducing-gemma-4-12B/
-- Documentación: https://ai.google.dev/gemma/docs/core
-- Informe técnico (arXiv): https://arxiv.org/abs/2607.02770
-- Repositorio de Xylolabs referenciado en la model card: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Model card upstream (commit 1a2c77293925): https://huggingface.co/google/gemma-4-12B/blob/1a2c7729392586f5ecddae8807ee2ef741eabb9a/README.md
+- Benchmarks completos: https://huggingface.co/Xylolabs/gemma-4-12B-GGUF/blob/main/BENCHMARKS.md
+- Repositorio de Xylolabs (assets y herramienta tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Paper referenciado en los tags (arXiv 2607.02770): https://arxiv.org/abs/2607.02770

@@ -49,16 +49,5 @@
   "renamed_to": "pln-ufrgs/ufa-wildfeedback-satisfaction-mbert",
   "renamed_at": "2026-11-14T07:52:18.225Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "WildFeedback: Aligning LLMs With - arXiv.org",
-      "url": "https://arxiv.org/html/2408.15549v2",
-      "snippet": "WildFeedback significantly enhances model alignment with in-situ user feedback. As detailed in Section section 4, the WildFeedback test set is sourced from real human-ChatGPT conversations where users explicitly express dissatisfaction, implicitly suggesting that the models are poorly aligned with real user preferences on these tasks."
-    },
-    {
-      "title": "Hugging Face",
-      "url": "https://huggingface.co/datasets/microsoft/WildFeedback/raw/main/README.md",
-      "snippet": "- Evaluating model performance based on real-world user preferences - Conducting research on user feedback in conversational AI ## Dataset Structure WildFeedback consists of 20,281 preference pairs derived from 148,715 multi-turn conversations between real users and ChatGPT. Each preference pair includes: 1. The original user prompt"
-    }
-  ]
+  "sources": []
 }

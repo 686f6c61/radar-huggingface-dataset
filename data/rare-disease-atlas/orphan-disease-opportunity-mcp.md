@@ -2,93 +2,95 @@
 
 ## Resumen
 
-`orphan-disease-opportunity-mcp` no es un modelo de lenguaje, sino un servidor del Model Context Protocol (MCP) publicado por el proyecto rare-disease-atlas. Expone, mediante herramientas MCP, un atlas de oportunidades de emprendimiento y traslación clínica en enfermedades raras, con dos casos de estudio principales: la mielofibrosis clonal JAK2 V617F+ y la mielofibrosis autoinmune reversible con eje hierro/hepcidina. Su función es servir de interfaz estructurada para que agentes de IA y desarrolladores consulten datos sobre dianas farmacológicas, vías regulatorias, conjuntos de datos abiertos y hitos de validación clínica.
+`orphan-disease-atlas/orphan-disease-opportunity-mcp` no es un modelo de lenguaje, sino un servidor de herramientas compatible con el Model Context Protocol (MCP) publicado en Hugging Face bajo el identificador `rare-disease-atlas/orphan-disease-opportunity-mcp`. Lo desarrolla el proyecto Rare Disease Atlas y su funcion es exponer, de forma 100% de solo lectura, un conjunto de herramientas y datos estructurados sobre enfermedades raras y oportunidades de desarrollo de farmacos huerfanos, pensado para que agentes de IA y asistentes de codigo puedan consultarlos via MCP.
 
-El artefacto se distribuye como paquete Python con dependencias exclusivamente de la biblioteca estándar (Python 3.10 o superior), y puede ejecutarse en local por STDIO mediante `uvx` o conectarse a un endpoint remoto Streamable HTTP sin autenticación. También se ofrece un bundle `.mcpb` y una tarjeta de agente A2A, lo que lo hace desplegable en clientes como Claude Code, Claude Desktop, Cursor, Windsurf o Cline.
+El servidor se distribuye en dos modalidades: un endpoint remoto Streamable HTTP sin autenticacion (`https://api.rare-disease-atlas.workers.dev/mcp`) y una ejecucion local por STDIO con dependencias cero (solo biblioteca estandar de Python 3.10 o superior), ademas de un bundle `.mcpb` con procedencia SLSA atestiguada. Implementa las versiones de protocolo MCP `2026-07-28` (`server/discover`) y `2025-11-25` (`initialize`), e incluye una interfaz de aplicacion MCP (`ui://rare-disease-atlas/venture-card`) y un kit OpenAPI 3.1.
 
-Su relevancia es de nicho: no compite con modelos generativos, sino que aporta una capa de datos y herramientas específicas del dominio de enfermedades raras para flujos de razonamiento de agentes. La información pública disponible no incluye parámetros, contexto ni benchmarks, porque no es un modelo neuronal; la ficha documenta sus especificaciones como servidor MCP.
+Su relevancia actual radica en que ejemplifica el patron de "datos cientificos empaquetados como herramientas para agentes": en lugar de un modelo generativo, ofrece contexto verificado y consultable sobre mielofibrosis primaria `JAK2 V617F+` y mielofibrosis autoinmune reversible, dos casos de referencia para evaluar oportunidades de reposicionamiento de farmacos y diseno de ensayos clinicos en enfermedades raras.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Servidor MCP (STDIO y Streamable HTTP remoto) con herramientas y OpenAPI 3.1; Python >= 3.10 sin dependencias de terceros |
-| Parametros totales | no disponible (no es un modelo neuronal) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (el contexto lo aporta el modelo cliente que invoca las herramientas) |
-| Tipos de cuantizacion | no disponible (no aplica) |
-| Idiomas soportados | no disponible (la model card no declara idiomas) |
-| Licencia | MIT para el codigo; CC BY 4.0 para los datos |
-| Formato de pesos | no disponible (no hay pesos; se distribuye como paquete Python, bundle `.mcpb` y endpoint HTTP) |
+| Arquitectura | Servidor MCP (Model Context Protocol) en Python; transporte STDIO y Streamable HTTP; sin modelo neuronal |
+| Parametros totales | no disponible (no es un modelo de lenguaje) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (depende del cliente MCP y del modelo que consuma las herramientas) |
+| Tipos de cuantizacion | no aplica (no hay pesos) |
+| Idiomas soportados | no disponible (contenido de la model card en ingles) |
+| Licencia | MIT para el codigo; datos bajo CC BY 4.0 |
+| Formato de pesos | no aplica; se distribuye como paquete Python (`uvx`) y bundle `.mcpb` |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un transformer ni de un modelo entrenado. Es un servidor MCP que implementa un conjunto de herramientas (`tools/list` y `tools/call`) sobre un catálogo de oportunidades en enfermedades raras. La implementación es Python puro, sin dependencias externas, y puede ejecutarse por STDIO en local o exponerse como endpoint remoto Streamable HTTP (`https://api.rare-disease-atlas.workers.dev/mcp`). Incluye una especificación OpenAPI 3.1 y una tarjeta de agente A2A en `/.well-known/agent.json`.
+No se trata de un modelo entrenado: es un servidor de herramientas que implementa el protocolo MCP en Python puro (sin dependencias de terceros), con dos transportes: STDIO local y Streamable HTTP remoto sin autenticacion. Expone herramientas de solo lectura orientadas a la evaluacion de oportunidades en enfermedades raras, con soporte para `server/discover` (MCP `2026-07-28`), `initialize` (MCP `2025-11-25`), una tarjeta de aplicacion MCP y un kit OpenAPI 3.1.
 
-La herramienta documentada en la información disponible es `match_founder_opportunities`, que acepta los parámetros `background` (`computational-ai-bio`, `public-health`, `venture-novel-financing`, `all`), `capital_tier` (`bootstrapped-grant`, `seed`, `series-a-platform`, `all`), `wet_lab_required` (booleano) y `disease_id`. Devuelve planes de negocio y traslación con economía unitaria, vías regulatorias, conjuntos de datos abiertos e hitos a 90 días. Los datos se sincronizan desde `https://atlas.rare-disease-atlas.workers.dev/opportunities.json` con respaldo en un `opportunities.json` empaquetado. No se documenta entrenamiento, RLHF ni DPO porque no aplica.
+El contenido de dominio se organiza en torno a dos "flagships" de mielofibrosis: la forma clonal `JAK2 V617F+` (mutacion somatica en el dominio pseudocinasa JH2, `ORPHA:824`, aproximadamente 15.000-25.000 pacientes en EE. UU.) y la forma autoinmune reversible (`JAK2/CALR/MPL` negativa, con eje `IL-6 -> hepcidina -> ferroportina` y resolucion de la fibrosis reticulinica MF-2/MF-3 en el 74-80% de pacientes segun Gangat et al., Mayo Clinic 2024). No hay datos de entrenamiento, RLHF ni innovaciones de decodificacion porque no existe un modelo generativo subyacente.
 
 ## Capacidades
 
-- Consulta filtrada de oportunidades de emprendimiento y traslación en enfermedades raras por perfil de fundador, nivel de capital, necesidad de laboratorio húmedo e identificador de enfermedad.
-- Recuperación de economía unitaria, vías regulatorias, conjuntos de datos abiertos e hitos a 90 días para cada oportunidad.
-- Sincronización en vivo desde un catálogo remoto con mecanismo de respaldo local.
-- Integración con agentes mediante MCP por STDIO o Streamable HTTP, y descubrimiento vía tarjeta de agente A2A.
-- Soporte de tool calling en clientes compatibles con MCP (Claude Code, Claude Desktop, Cursor, Windsurf, Cline, Antigravity).
-- Casos de estudio de dominio: mielofibrosis JAK2 V617F+ (dianas JH2 frente a JH1, PDB 4FVR/6E2Q/8BAK/8EX2 frente a 4FVP) y mielofibrosis autoinmune reversible con eje hierro/hepcidina.
-- No incluye generación de texto, visión, audio ni razonamiento propio; esas capacidades dependen del modelo cliente.
+- Exposicion de herramientas de solo lectura via MCP para agentes y asistentes compatibles (Claude Code, Claude Desktop, Cursor, Windsurf, Cline, Antigravity).
+- Consulta de datos estructurados sobre enfermedades raras y oportunidades de farmacos huerfanos (ventajas de la Orphan Drug Act: exclusividad de 7 anos, exencion de la tasa PDUFA de 4.682.003 USD para el ejercicio 2026, credito fiscal del 25%).
+- Soporte de dos flagships de mielofibrosis (`jak2-myelofibrosis` y `autoimmune-myelofibrosis`) con controles translacionales positivos y negativos.
+- Datos sobre wedges de desarrollo: inhibidores alostericos selectivos de mutante en JH2, PROTAC, disruptores de persistencia de tipo II, biologicos de `CALR` mutante, biomarcadores espaciales de medula osea y emparejamiento de ensayos con datos del mundo real sin periodo de lavado.
+- Interfaz de aplicacion MCP (`ui://rare-disease-atlas/venture-card`) para presentar tarjetas de oportunidad en clientes compatibles.
+- Tarjeta de agente A2A en `https://rare-disease-atlas.github.io/.well-known/agent.json` para comunicacion entre agentes.
+- No incluye generacion de texto, vision, audio ni razonamiento propio: esas capacidades dependen del modelo que consume el servidor.
 
 ## Casos de uso
 
-- Evaluación de oportunidades de fármacos huérfanos: un agente invoca `match_founder_opportunities` con `background=computational-ai-bio` y `wet_lab_required=false` para obtener planes que no requieren laboratorio húmedo, como diseño alostérico guiado por estructura o reposicionamiento con datos de célula única.
-- Priorización de financiación no dilutiva: con `capital_tier=bootstrapped-grant`, el servidor devuelve oportunidades compatibles con subvenciones SBIR y filantropía de riesgo, junto con hitos a 90 días para planificar la solicitud.
-- Análisis regulatorio de enfermedades raras: consulta de ventajas estructurales de la Orphan Drug Act (exclusividad de mercado de 7 años, exención de la tasa PDUFA de 4.682.003 USD para el ejercicio 2026, crédito fiscal del 25 % en ensayos clínicos) para un `disease_id` concreto.
-- Investigación asistida por agentes: un agente autónomo conectado por Streamable HTTP remoto puede cruzar oportunidades con conjuntos de datos abiertos citados (GSE144568, GSE156644) y con estructuras PDB para generar hipótesis de reposicionamiento.
-- Integración en asistentes de desarrollo: añadir el servidor a Claude Code o Cursor mediante `uvx` para que el asistente consulte el atlas mientras se redacta código de análisis o pipelines de datos biomédicos.
-- Prototipado de agentes A2A: usar la tarjeta de agente en `/.well-known/agent.json` para registrar el servidor como par en sistemas multiagente que evalúen oportunidades de biotecnología.
-- Docencia y divulgación técnica: el atlas web y las herramientas MCP permiten explorar casos de tractabilidad estructural de mutaciones únicas sin infraestructura de laboratorio.
+- Diligencia tecnica automatizada: un agente conectado al endpoint remoto puede consultar el catalogo de oportunidades y generar hojas de ruta de 30/60/90 dias para evaluar una startup de enfermedades raras, sin instalar nada localmente.
+- Investigacion de reposicionamiento de farmacos: consultar los datos de los flagships de mielofibrosis para identificar wedges terapeuticos (por ejemplo, inhibidores selectivos de `JAK2 V617F` frente a inhibidores de tipo I que tambien bloquean JAK2 nativo).
+- Preparacion de solicitudes de financiacion no dilutiva: recuperar datos sobre ventajas regulatorias (exclusividad, exencion de tasas PDUFA, credito fiscal) para fundamentar propuestas SBIR o de filantropia de riesgo.
+- Diseno de ensayos clinicos: usar la comparacion entre mielofibrosis clonal y autoinmune reversible como control positivo/negativo para dimensionar cohortes (N=120-350 en ensayos pivotales) y definir criterios de valoracion.
+- Integracion en asistentes de codigo: anadir el servidor a Claude Code o Cursor mediante un unico comando `claude mcp add` para que el asistente consulte datos de dominio mientras se desarrolla software bioinformatico.
+- Auditoria de procedencia en produccion: verificar la atestacion SLSA del bundle `.mcpb` con `gh attestation verify` antes de desplegarlo en un entorno corporativo.
+- Orquestacion multiagente: un agente coordinador puede descubrir el servidor via `server/discover` y delegar consultas a agentes especializados usando la tarjeta A2A.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al no ser un modelo neuronal, no aplican métricas como MMLU, HumanEval o GSM8K. La model card menciona una puntuación de Glama MCP, pero no se proporciona su valor en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el servidor no ejecuta inferencia neuronal.
-- CPU y memoria: cualquier máquina capaz de ejecutar Python 3.10 o superior; el paquete no tiene dependencias de terceros.
-- GPU: no requiere GPU. El endpoint remoto delega el cómputo en la infraestructura del proveedor (Cloudflare Workers).
-- Despliegue local: `uvx --from git+https://huggingface.co/rare-disease-atlas/orphan-disease-opportunity-mcp orphan-disease-opportunity-mcp`, o instalación del bundle `.mcpb` v1.4.0.
-- Despliegue remoto: conexión directa al endpoint Streamable HTTP sin claves de API, por ejemplo `claude mcp add --transport http orphan-disease-opportunities https://api.rare-disease-atlas.workers.dev/mcp`.
-- Latencia y throughput: no disponibles; dependen de la red y del servicio remoto.
+- No requiere GPU ni VRAM: es un servidor Python sin modelo neuronal.
+- CPU: cualquier procesador capaz de ejecutar Python 3.10 o superior; consumo de memoria minimo al usar solo la biblioteca estandar.
+- Opcion remota: cero instalacion, solo conectividad HTTPS al endpoint `https://api.rare-disease-atlas.workers.dev/mcp`.
+- Opcion local: `uvx --from git+https://github.com/rare-disease-atlas/orphan-disease-opportunity-mcp orphan-disease-opportunity-mcp`, o el bundle `.mcpb` para escritorio.
+- Despliegue: clientes MCP compatibles (Claude Code, Claude Desktop, Cursor, Windsurf, Cline, Antigravity); no aplican vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Servidor | Tipo | Transporte | Dependencias | Autenticacion | Licencia | Datos de dominio |
-|---|---|---|---|---|---|---|
-| orphan-disease-opportunity-mcp | MCP de dominio biomédico | STDIO y Streamable HTTP | Ninguna (stdlib) | Ninguna | MIT (código), CC BY 4.0 (datos) | Enfermedades raras, fármacos huérfanos, mielofibrosis |
-| Servidores MCP de propósito general (p. ej., filesystem, fetch) | MCP de utilidades | STDIO | Variables | Según implementación | Variables | No disponible |
-| Alternativas específicas de enfermedades raras | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Servidor | Tipo | Transporte | Dependencias | Licencia | Datos |
+|---|---|---|---|---|---|
+| orphan-disease-opportunity-mcp | MCP de solo lectura, dominio enfermedades raras | STDIO y Streamable HTTP | Cero (Python estandar) | MIT (codigo) / CC BY 4.0 (datos) | Mielofibrosis `JAK2 V617F+` y autoinmune |
+| Servidores MCP de proposito general (ficheros, git, busqueda web) | MCP de herramientas | STDIO y HTTP | Variables | Variables | No especificos de dominio |
+| Modelos de lenguaje medicos open source | LLM generativo | API local o remota | Runtime de inferencia | Variables | Conocimiento parametrico, no consultable |
 
-No se dispone de información sobre otros servidores MCP comparables en el mismo nicho.
+No se dispone de datos de rendimiento comparables entre estas opciones en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona por sí mismo y no sustituye a un LLM; su utilidad depende del agente cliente.
-- Los datos provienen de un catálogo mantenido por el autor y pueden estar incompletos, desactualizados o sesgados hacia las dos enfermedades destacadas (mielofibrosis JAK2 V617F+ y mielofibrosis autoinmune).
-- Riesgo de alucinación indirecta: si el agente cliente interpreta mal la salida de las herramientas, puede generar conclusiones clínicas o financieras incorrectas.
-- No se documentan idiomas soportados; la model card está en inglés y no se garantiza cobertura multilingüe de los datos.
-- El endpoint remoto no requiere autenticación, lo que facilita el uso pero impide controlar el acceso y la trazabilidad de las consultas.
-- La licencia del código es MIT, pero los datos están bajo CC BY 4.0, lo que exige atribución en usos derivados.
-- No hay validación clínica ni regulatoria de las recomendaciones del atlas; no debe usarse como base única para decisiones médicas o de inversión.
-- El proyecto tiene 0 descargas y 0 likes en el momento de la consulta, sin historial de mantenimiento ni comunidad consolidada.
+- No es un modelo de lenguaje: no genera texto, no razona y no responde preguntas por si mismo; solo devuelve datos estructurados a traves de herramientas MCP.
+- El contenido esta centrado en dos enfermedades concretas (mielofibrosis clonal y autoinmune); la cobertura de las mas de 7.000 enfermedades raras mencionadas es parcial y no verificable con la informacion disponible.
+- Los datos clinicos y regulatorios citados (tasas PDUFA, porcentajes de resolucion de fibrosis, supervivencia mediana) proceden de la model card y deben validarse contra fuentes primarias antes de usarse en decisiones de inversion o clinicas.
+- Servidor de solo lectura: no permite escribir, modificar ni enviar datos, lo que limita su uso a consulta y recuperacion.
+- El endpoint remoto no tiene autenticacion; no debe usarse para transmitir informacion confidencial.
+- La licencia MIT cubre el codigo y CC BY 4.0 los datos; el uso comercial exige atribucion de los datos.
+- Ausencia de benchmarks, de metricas de latencia y de validacion independiente: no hay evidencia publica de calidad o cobertura de los datos mas alla de la propia documentacion del proyecto.
+- El proyecto tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, lo que indica una adopcion practicamente nula y ausencia de validacion por la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/rare-disease-atlas/orphan-disease-opportunity-mcp
 - Endpoint MCP remoto: https://api.rare-disease-atlas.workers.dev/mcp
-- Atlas web: https://atlas.rare-disease-atlas.workers.dev
-- Catálogo de oportunidades: https://atlas.rare-disease-atlas.workers.dev/opportunities.json
-- Bundle `.mcpb` v1.4.0: https://atlas.rare-disease-atlas.workers.dev/releases/orphan-disease-opportunity-mcp.mcpb
-- Tarjeta de agente A2A: https://atlas.rare-disease-atlas.workers.dev/.well-known/agent.json
-- Puntuación Glama MCP: https://glama.ai/mcp/servers/rare-disease-atlas/orphan-disease-opportunity-mcp
+- Atlas web: https://rare-disease-atlas.github.io
+- Tarjeta de agente A2A: https://rare-disease-atlas.github.io/.well-known/agent.json
+- Bundle `.mcpb` v1.6.0: https://github.com/rare-disease-atlas/orphan-disease-opportunity-mcp/releases/download/v1.6.0/orphan-disease-opportunity-mcp.mcpb
+- Repositorio GitHub: https://github.com/rare-disease-atlas/orphan-disease-opportunity-mcp
+- Atestaciones SLSA: https://github.com/rare-disease-atlas/orphan-disease-opportunity-mcp/attestations
+- Releases: https://github.com/rare-disease-atlas/orphan-disease-opportunity-mcp/releases
+- Registro MCP: https://registry.modelcontextprotocol.io
 - Licencia de datos CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-- Documentación de uv: https://docs.astral.sh/uv/
+- Documentacion de uv: https://docs.astral.sh/uv/

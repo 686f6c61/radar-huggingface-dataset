@@ -2,90 +2,94 @@
 
 ## Resumen
 
-Relay Forcing es un conjunto de checkpoints de investigación para generación de vídeo en streaming en tiempo real, publicado por el usuario oliveryanzuolu en Hugging Face. El modelo se presenta como una técnica que alcanza 1,58 NFE (evaluaciones de función por paso, es decir, pasos de evaluación de red) para la generación de vídeo en flujo continuo, un objetivo crítico para aplicaciones interactivas de vídeo. El repositorio incluye los modelos principales y una batería extensa de modelos de ablación que respaldan los resultados del artículo técnico asociado.
+Relay Forcing es un método de generación de vídeo en streaming en tiempo real presentado por el autor oliveryanzuolu, distribuido como un repositorio de checkpoints y datos de entrenamiento precodificados bajo licencia MIT. El modelo se construye como un finetune sobre dos bases distintas: Wan2.2-TI2V-5B (5 mil millones de parámetros) y LTX-2.3-22B (22 mil millones de parámetros), y su innovación central es la reducción del coste de inferencia a 1,58 NFE (evaluaciones de función por paso), lo que permite generar vídeo de forma continua y causal con control de cámara.
 
-El modelo se construye como un fine-tune sobre dos bases distintas: Wan-AI/Wan2.2-TI2V-5B (un modelo de generación de vídeo texto-imagen-a-vídeo de 5B parámetros) y Lightricks/LTX-2.3 (un modelo de 22B parámetros). La propuesta principal es un estudiante de destilación de 4 pasos (DMD, Distribution Matching Distillation) con un cabezal de trayectoria ("trajectory head") que permite generar vídeo de forma causal y en streaming, con control de cámara. El repositorio ocupa 1,79 TB en total, lo que refleja la inclusión de múltiples semillas, ablaciones y estados de entrenamiento completos.
+El problema que resuelve es la latencia en la generación de vídeo autorregresiva: los modelos de difusión de vídeo convencionales requieren decenas de pasos de denoising por fotograma, lo que impide el streaming en tiempo real. Relay Forcing aborda esto mediante un esquema de destilación (DMD, GAN) combinado con un cabezal de trayectoria (trajectory head) que lee características de los bloques del DiT y predice la evolución temporal, junto con un decodificador VAE causal agrupado para LTX-2.3-22B.
 
-La relevancia actual radica en que la generación de vídeo en tiempo real con latencia baja es un problema abierto: los modelos de difusión de vídeo convencionales requieren decenas de pasos de evaluación y no son causales, lo que impide su uso en streaming. Relay Forcing propone un esquema de destilación con múltiples pasos y un cabezal que lee la historia de estados latentes para producir fotogramas de forma causal, con resultados reportados en el benchmark SANA-WM-Bench. La licencia MIT facilita su uso comercial, aunque el modelo es eminentemente de investigación.
+El repositorio es relevante ahora porque publica no solo los pesos finales sino también 27 checkpoints de ablación y 252 GB de datos de entrenamiento precodificados, lo que facilita la reproducibilidad y la investigación sobre destilación de modelos de vídeo. El tamaño total del repositorio es de 943,5 GB.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión de vídeo (DiT) con destilación DMD y cabezal de trayectoria; base Wan2.2-TI2V-5B y LTX-2.3-22B |
-| Parametros totales | 5B (variante Wan2.2) y 22B (variante LTX-2.3); no disponible el desglose exacto por componente |
+| Arquitectura | Difusión de vídeo sobre transformer (DiT) con cabezal de trayectoria; destilación DMD + GAN; VAE causal agrupado en LTX-2.3-22B |
+| Parametros totales | 5B (Wan2.2-TI2V-5B) y 22B (LTX-2.3-22B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vídeo; ventana temporal de 15 s y 60 s en las variantes LTX-2.3) |
+| Longitud de contexto | no disponible (ventanas de 229 frames Wan / 231 frames LTX a 24 fps) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de vídeo; no aplica texto multilingüe) |
+| Idiomas soportados | no disponible (modelo de vídeo, no de texto) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (con `model.safetensors.index.json`); configuración en `config.yaml`; estado de entrenamiento en PyTorch Distributed Checkpoint |
+| Formato de pesos | safetensors (con `model.safetensors.index.json`) |
+| NFE de inferencia | 1,58 |
+| Resolución de entrenamiento | 960x544 a 24 fps |
+| Tamaño del repositorio | 943,5 GB |
 
 ## Arquitectura y entrenamiento
 
-Relay Forcing se basa en un transformer de difusión (DiT) para vídeo, sobre el que se aplica un esquema de destilación de 4 pasos con DMD (Distribution Matching Distillation) y un cabezal de trayectoria ("trajectory head") que procesa la historia de estados latentes para generar fotogramas de forma causal. El modelo principal alcanza 1,58 NFE, lo que lo sitúa en el régimen de tiempo real. Las variantes LTX-2.3-22B incorporan un decodificador VAE causal agrupado ("latent-causal grouped VAE decoder") para decodificar los latentes en vídeo, y existen versiones de 15 s y 60 s de duración de vídeo.
+Relay Forcing se apoya en dos arquitecturas base de difusión de vídeo: Wan2.2-TI2V-5B y LTX-2.3-22B. Sobre ellas se aplica un esquema de destilación en pocos pasos con DMD (Distribution Matching Distillation) y GAN, que reduce el número de evaluaciones de función necesarias a 1,58 NFE. El componente distintivo es el cabezal de trayectoria (trajectory head), que lee las características de los bloques del DiT y las transforma mediante atención por paso (step attention) y una convolución dinámica de dos tomas (two-tap convolution) para predecir la evolución temporal del vídeo de forma causal. Las ablaciones publicadas (último bloque solo, sin step attention, sin two-tap conv, capas lineales paralelas) permiten aislar la contribución de cada pieza.
 
-El entrenamiento se realizó sobre las bases Wan2.2-TI2V-5B y LTX-2.3-22B, con inicializaciones desde checkpoints intermedios (marcadas como `null` en las configuraciones). El repositorio incluye el estado completo de entrenamiento (estudiante, EMA, modelo de puntuación falso, optimizador, data loader y estados de RNG) para reanudar el entrenamiento con el mismo número de ranks: 16 ranks con 2 workers para Wan2.2-TI2V-5B, 32 ranks con 2 workers para LTX-2.3-22B de 15 s y 32 ranks sin workers para el de 60 s. Las ablaciones cubren variantes de crítico homogéneo vs. offline, estudiante causal por bloques vs. relay, historia ground truth vs. resampling, componentes del cabezal (último bloque, sin atención por pasos, sin convolución de dos tomas, capas lineales paralelas), número de pasos (1, 2, 4), pasos de GAN (ninguno, 1-4, 1-8) y escalado del cabezal (3, 5, 8 capas × 4, 8, 16 pasos desenrollados).
+El entrenamiento utiliza ventanas precodificadas de 10.080 muestras por base. Para Wan2.2-TI2V-5B son ventanas de 229 frames a 960x544 y 24 fps con latentes de vídeo Wan2.2, características de texto umT5 y cámaras por fotograma (126,2 GB en 26 shards). Para LTX-2.3-22B son ventanas de 231 frames con latentes en grupos de 33 frames, latentes de primera imagen, características de texto LTX-2.3 y cámaras por fotograma (126,7 GB en 26 shards). El repositorio incluye además un decodificador VAE causal agrupado específico para LTX-2.3-22B, necesario para la decodificación en streaming. Los resultados reportados se generan con los pesos EMA almacenados.
 
 ## Capacidades
 
-- Generación de vídeo en streaming en tiempo real con 1,58 NFE, orientada a latencia baja.
-- Generación de vídeo texto-imagen-a-vídeo (TI2V) a partir de las bases Wan2.2 y LTX-2.3.
-- Control de cámara (camera control) en la generación de vídeo.
-- Modelo del mundo ("world-model") para simulación visual causal.
-- Generación de vídeo de 15 s y 60 s de duración en las variantes LTX-2.3-22B.
-- Decodificación latente causal mediante VAE agrupado para las variantes LTX-2.3.
-- No se documentan capacidades de tool calling, agentes, razonamiento textual ni multilingüismo, al ser un modelo de vídeo.
+- Generación de vídeo en streaming en tiempo real con 1,58 NFE por paso.
+- Generación de vídeo autorregresiva y causal (streaming video generation).
+- Control de cámara por fotograma (camera control) integrado en el entrenamiento.
+- Modelo del mundo (world-model): predicción de evolución visual consistente en el tiempo.
+- Generación texto-a-vídeo e imagen-a-vídeo (TI2V en Wan2.2-TI2V-5B).
+- Decodificación latente causal agrupada para LTX-2.3-22B.
+- Soporte de tool calling / function calling: no disponible (modelo de vídeo).
+- Soporte de agentes y multi-step reasoning: no disponible.
+- Capacidades multilingües: no disponible.
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Generación de vídeo interactivo en tiempo real: el modelo puede producir fotogramas de forma causal con 1,58 NFE, lo que permite aplicaciones de streaming donde el usuario ve el vídeo generarse mientras interactúa, gracias a la naturaleza causal del cabezal de trayectoria.
-- Control de cámara en producción virtual: la capacidad de camera control permite generar tomas con movimientos de cámara especificados, útil en previsualización de planos y animática para cine y publicidad.
-- Simulación de entornos para robótica y conducción: como world-model, puede generar secuencias visuales causalmente coherentes para entrenar o evaluar políticas en entornos simulados, aprovechando la ventana de 15 s o 60 s de las variantes LTX-2.3.
-- Prototipado rápido de vídeo para redes sociales: la generación en streaming con latencia baja permite crear clips cortos a partir de una imagen o texto de entrada, adecuado para iteración rápida de contenido.
-- Investigación en destilación de modelos de difusión: el repositorio incluye 24 modelos de ablación y estados de entrenamiento completos, lo que lo convierte en un banco de pruebas para estudiar DMD, críticos homogéneos vs. offline y escalado de cabezales.
-- Evaluación comparativa en SANA-WM-Bench: los checkpoints están etiquetados con las tablas y figuras del artículo en las que se usan, lo que facilita reproducir los resultados del benchmark y comparar variantes.
-- Generación de vídeo de larga duración: la variante LTX-2.3-22B de 60 s permite crear secuencias de un minuto con coherencia causal, útil para demos y contenido narrativo breve.
+- Streaming de vídeo en tiempo real: el modelo genera fotogramas de forma causal con 1,58 NFE, lo que permite alimentar una salida de vídeo continua con latencia baja en aplicaciones de retransmisión o videollamada sintética.
+- Control de cámara virtual en producción audiovisual: al estar entrenado con cámaras por fotograma, permite dirigir movimientos de cámara (paneo, zoom, órbita) en la generación, útil para previsualización de planos (previz) en cine y publicidad.
+- Modelos del mundo para robótica y simulación: la generación causal de vídeo consistente permite simular entornos y predecir la evolución visual de una escena ante acciones, como banco de pruebas para políticas de control.
+- Investigación en destilación de modelos de difusión: los 27 checkpoints de ablación (DMD, GAN, cabezal de trayectoria, escalado de capas) permiten reproducir y extender estudios sobre reducción de NFE en vídeo.
+- Prototipado rápido de vídeo generativo en local: la variante Wan2.2-TI2V-5B (5B) es la más ligera del repositorio y sirve para experimentar con streaming antes de escalar a la variante de 22B.
+- Generación de vídeo de alta fidelidad con LTX-2.3-22B: para producciones que priorizan calidad sobre latencia, el checkpoint de 22B con su VAE causal ofrece mayor capacidad de modelado manteniendo el esquema de 1,58 NFE.
+- Reproducción de experimentos académicos: los datos precodificados (252 GB) y los manifiestos con SHA-256 permiten reentrenar y verificar resultados sin depender de la codificación original.
 
 ## Benchmarks y rendimiento
 
-Los resultados se reportan en el benchmark SANA-WM-Bench según la model card, pero no se proporcionan los valores numéricos en la información disponible. La model card indica qué tablas y figuras del artículo usan cada checkpoint (Tabla 1, Tabla 2, Tabla 3, Tabla 4, Tabla 5, Tabla 6, Figura 4, Figura 5, Figura 6, Figura 7), pero no incluye las cifras.
-
-No se han publicado resultados de benchmarks numéricos en la información disponible.
+La model card referencia tablas y figuras (Table 1, Table 2, Table 3, Table 4, Table 5, Table 6, Figure 4, Figure 5, Figure 6, Figure 7) asociadas a los checkpoints, pero no incluye en la información proporcionada los valores numéricos de dichas tablas. No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa, un modelo de 5B en precisión completa requiere del orden de 10-20 GB solo para pesos, y un modelo de 22B del orden de 44-88 GB, pero no se confirma en la documentación.
-- GPU recomendadas: no disponible. El estado de entrenamiento indica 16 ranks para Wan2.2-TI2V-5B y 32 ranks para LTX-2.3-22B, lo que sugiere entrenamiento multi-GPU, pero no se especifican modelos de GPU.
-- ¿Cabe en GPU consumer? No disponible. El tamaño del repositorio (1,79 TB) y la naturaleza de los checkpoints (EMA + estado de entrenamiento) hacen inviable su uso directo en consumer sin seleccionar únicamente los pesos EMA.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI. La carga se realiza vía `huggingface_hub.snapshot_download` y safetensors, con configuración en `config.yaml`.
-- Latencia y throughput: el modelo principal se describe como "real-time" a 1,58 NFE, pero no se proporcionan medidas de latencia (ms/fotograma) ni throughput (fps) en la información disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa, un modelo de difusión de vídeo de 5B en safetensors requiere del orden de decenas de GB en precisión completa; la variante de 22B exige sustancialmente más. No se confirma ninguna cifra concreta.
+- GPU recomendadas: no disponible. Por el tamaño de los checkpoints (5B y 22B) se intuye necesidad de GPU de datacenter (A100, H100) para la variante de 22B, pero no se aporta dato confirmado.
+- ¿Cabe en GPU de consumo? no disponible. La variante de 5B podría ser candidata en GPUs de gama alta con cuantización, pero no se confirma en la información proporcionada.
+- Opciones de despliegue: no disponible (no se mencionan vLLM, llama.cpp, Ollama ni TGI; al ser un modelo de difusión de vídeo, el ecosistema de despliegue es distinto).
+- Latencia y throughput estimados: el dato clave es 1,58 NFE, que el autor presenta como generación en tiempo real, pero no se aportan medidas de latencia en milisegundos ni de fotogramas por segundo medidos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto/duración | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / ventana | NFE | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Relay Forcing (Wan2.2-TI2V-5B) | 5B | no disponible | Destilación DMD 4 pasos, streaming causal | MIT | Hugging Face |
-| Relay Forcing (LTX-2.3-22B) | 22B | 15 s / 60 s | Destilación DMD 4 pasos, streaming causal | MIT | Hugging Face |
-| Wan2.2-TI2V-5B (base) | 5B | no disponible | Difusión de vídeo TI2V estándar | no disponible en la información | Hugging Face |
-| LTX-2.3 (base) | 22B | no disponible | Difusión de vídeo | no disponible en la información | Hugging Face |
+| Relay Forcing (Wan2.2-TI2V-5B) | 5B | 229 frames a 960x544, 24 fps | 1,58 | MIT | Hugging Face |
+| Relay Forcing (LTX-2.3-22B) | 22B | 231 frames a 960x544, 24 fps | 1,58 | MIT | Hugging Face |
+| Wan2.2-TI2V-5B (base) | 5B | no disponible | no disponible | no disponible en esta ficha | Hugging Face (Wan-AI) |
+| LTX-2.3-22B (base) | 22B | no disponible | no disponible | no disponible en esta ficha | Hugging Face (Lightricks) |
 
-No se dispone de datos de rendimiento comparativo (SANA-WM-Bench u otros) en la información proporcionada para establecer una comparación cuantitativa con alternativas.
+No se dispone de datos de rendimiento comparativo (benchmarks) en la información proporcionada para establecer una comparación cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: los checkpoints están pensados para reproducir resultados de un artículo, no como producto listo para producción.
-- Repositorio de 1,79 TB: incluye estados de entrenamiento y ablaciones; descargar el repositorio completo es inviable en la mayoría de entornos, por lo que debe seleccionarse la carpeta concreta.
-- Reanudación del entrenamiento restringida: requiere el mismo número de ranks y workers por rank que en el entrenamiento original (16/32 ranks según variante), lo que limita la reproducibilidad en hardware distinto.
-- Idiomas: no se documentan capacidades multilingües; es un modelo de vídeo, no de texto.
-- Sesgos y alucinación visual: no se documentan sesgos conocidos ni tasas de alucinación en la información disponible; como modelo generativo de vídeo, existe riesgo de artefactos y contenido no fiel a la entrada.
-- Licencia MIT: permite uso comercial, pero al derivar de Wan2.2-TI2V-5B y LTX-2.3, deben respetarse las licencias de las bases (no detalladas en la información disponible).
-- Sin datos de benchmarks numéricos ni de latencia/throughput publicados en la información disponible, lo que impide validar las afirmaciones de tiempo real de forma independiente.
-- El pipeline no está disponible en Hugging Face, lo que puede complicar la integración con herramientas estándar.
+- Sesgos conocidos: no se documentan en la información proporcionada; al ser un modelo de vídeo, puede heredar sesgos visuales y demográficos de los datos de entrenamiento de las bases Wan2.2 y LTX-2.3.
+- Riesgo de alucinación visual: como modelo generativo, puede producir contenido visual inconsistente o no fiel a la entrada, especialmente en escenas complejas o con movimientos de cámara extremos.
+- Limitaciones de contexto: las ventanas de entrenamiento son de 229-231 frames a 24 fps (aproximadamente 9,5-9,6 segundos); no se documenta soporte para secuencias más largas ni mecanismos de extensión.
+- Limitaciones de idioma: no aplica directamente (modelo de vídeo), pero las características de texto umT5 y LTX-2.3 condicionan la comprensión de prompts; no se detalla cobertura multilingüe.
+- Restricciones de licencia: licencia MIT, que permite uso comercial y modificación con atribución; deben respetarse además las licencias de los modelos base (Wan2.2-TI2V-5B y Lightricks/LTX-2.3), no detalladas en esta ficha.
+- Caveat para producción: el repositorio pesa 943,5 GB e incluye datos de entrenamiento; el despliegue en producción requiere descargar y gestionar checkpoints grandes y un VAE causal específico para LTX-2.3-22B, lo que añade complejidad de infraestructura.
+- El modelo se distribuye con 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria externa.
+- No se aportan métricas de latencia reales ni de calidad objetiva (FVD, CLIP score, etc.) en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/oliveryanzuolu/Relay-Forcing
+- Repositorio Hugging Face: https://huggingface.co/oliveryanzuolu/Relay-Forcing
 - Modelo base Wan2.2-TI2V-5B: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B
 - Modelo base LTX-2.3: https://huggingface.co/Lightricks/LTX-2.3
-- No se han encontrado en la información proporcionada enlaces a paper, blog, repositorio de código o demo.
+- Paper, blog, repositorio de código y demos: no disponible en la información proporcionada.

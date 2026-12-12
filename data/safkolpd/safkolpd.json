@@ -33,31 +33,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AI-Native SAFe - Scaled Agile Framework",
-      "url": "https://framework.scaledagile.com/ai-native-safe",
-      "snippet": "AI-Native SAFe AI-Native SAFe is the operating model for the Age of AI. It is a systemic capability, built on a foundation of Lean and Agile, achieved via a strategic shift from merely doing AI to becoming AI-Native."
-    },
-    {
-      "title": "[2605.18104] Safety Geometry Collapse in Multimodal LLMs and Adaptive ...",
-      "url": "https://arxiv.org/abs/2605.18104",
-      "snippet": "Multimodal large language models (MLLMs) often fail to transfer safety capabilities learned in the text modality to semantically equivalent non-text inputs, revealing a persistent multimodal safety gap. We study this gap from a representation-geometric perspective by analyzing a text-aligned refusal direction and a modality-induced drift direction. We show that multimodal inputs compress the ..."
-    },
-    {
-      "title": "GitHub - krishikasahni/SafeScrollAI: An AI-Based Violence Detection ...",
-      "url": "https://github.com/krishikasahni/SafeScrollAI",
-      "snippet": "SafeScrollAI is a deep learning-based web application that automatically detects violent content in uploaded videos. The system analyzes video frames and classifies videos into different risk categories while providing confidence scores, AI recommendations, visual analytics, downloadable reports, and detection history."
-    },
-    {
-      "title": "[2310.08602] Safe Deep Policy Adaptation - arXiv.org",
-      "url": "https://arxiv.org/abs/2310.08602",
-      "snippet": "A critical goal of autonomy and artificial intelligence is enabling autonomous robots to rapidly adapt in dynamic and uncertain environments. Classic adaptive control and safe control provide stability and safety guarantees but are limited to specific system classes. In contrast, policy adaptation based on reinforcement learning (RL) offers versatility and generalizability but presents safety ..."
-    },
-    {
-      "title": "Generative AI Platform | AI APIs for Image, Video, Audio & LLMs - ModelsLab",
-      "url": "https://modelslab.com/",
-      "snippet": "Build with 10,000+ AI models using one simple API with ModelsLab. Generate images, video, audio, and more fast, scalable, and cost-effective for developers."
-    }
-  ]
+  "sources": []
 }

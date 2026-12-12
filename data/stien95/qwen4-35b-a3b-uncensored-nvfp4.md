@@ -1,99 +1,102 @@
 # stien95/Qwen4-35B-A3B-Uncensored-NVFP4
 
 ## Resumen
+Qwen4-35B-A3B-Uncensored-NVFP4 es un checkpoint cuantizado en precisión mixta del modelo OpenUncensored/Qwen4-35B-A3B-Uncensored, que a su vez deriva del Qwen/Qwen4-35B-A3B del equipo Qwen. Lo publica el usuario stien95 y su aportación principal no es un nuevo entrenamiento, sino una receta de cuantización post-entrenamiento (PTQ) generada con NVIDIA Model Optimizer 0.48.0 para GPUs Blackwell. Combina NVFP4 W4A4 en los expertos enrutados del MoE y FP8-E4M3 en la tabla de embeddings PLE n-gram, manteniendo en BF16 la atención híbrida, los routers, el módulo de visión y las cabezas MTP de decodificación especulativa.
 
-Qwen4-35B-A3B-Uncensored-NVFP4 es una versión cuantizada en precisión mixta del modelo OpenUncensored/Qwen4-35B-A3B-Uncensored, a su vez derivado del Qwen4-35B-A3B del equipo Qwen. La publica el usuario stien95 y aplica únicamente cuantización post-entrenamiento (PTQ), sin reentrenamiento ni ajuste fino adicional, sobre la arquitectura original. Emplea una receta mixta NVFP4 W4A4 para los expertos enrutados del MoE y FP8-E4M3 para la tabla de embeddings n-gram PLE, manteniendo en BF16 la atención híbrida, los routers, los expertos compartidos, la visión y el módulo MTP de decodificación especulativa.
+El modelo base es un MoE multimodal de tipo image-text-to-text con arquitectura qwen4_moe, 56.823 millones de parámetros totales según safetensors (etiquetado comercialmente como 35B-A3B, es decir, 35B totales con unos 3B activos por token en el modelo original). La variante "Uncensored" elimina los filtros de rechazo del modelo original, lo que cambia por completo el perfil de riesgo para uso en producción.
 
-El modelo está pensado para GPUs NVIDIA Blackwell y se construyó con nvidia-modelopt 0.48.0 sobre dos RTX PRO 6000 Blackwell Server Edition de 96 GB. El checkpoint completo ocupa 46,86 GB (43,70 GiB en 8 shards de safetensors), una reducción de aproximadamente el 59% frente a los ~106 GB en BF16, y los pesos residentes en GPU requieren 25,15 GiB de VRAM en una sola GPU o 13,22 GiB por GPU con TP=2, con la tabla PLE en FP8 descargada a RAM del host.
-
-La relevancia actual del modelo radica en que demuestra una ruta práctica para servir un MoE multimodal de gran tamaño en hardware Blackwell con pérdida de perplejidad muy contenida: +0,77% en la evaluación combinada controlada con el mismo backend. La licencia es Apache 2.0, heredada del modelo base, y el pipeline declarado es image-text-to-text, lo que lo sitúa en la categoría de modelos multimodales con entrada de imagen y texto.
+Su relevancia actual es práctica: reduce el checkpoint de ~106 GB en BF16 a 46,86 GB en 8 shards safetensors (un ~59% menos), de modo que el modelo completo cabe en una única RTX PRO 6000 Blackwell de 96 GB con margen para caché KV FP8 de más de 2,17 millones de tokens. Es, por tanto, una pieza pensada para despliegue de inferencia a gran contexto en hardware Blackwell, no para entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido (atención lineal Gated DeltaNet + QSA, hiper-conexiones, MTP/NextN) |
-| Parametros totales | 56.823.261.843 (según safetensors) |
-| Parametros activos | no disponible (el nombre indica 35B-A3B, pero no se detalla en la información) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 W4A4 (expertos MoE enrutados), FP8-E4M3 (embedding n-gram PLE), BF16 (resto) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (8 shards, 43,70 GiB / 46,86 GB) |
+| Arquitectura | Transformer MoE multimodal (qwen4_moe) con atención híbrida: 30 capas Gated DeltaNet (linear_attn) + 10 capas QSA (self_attn con indexer); hiperconexiones; cabezas MTP/NextN para decodificación especulativa |
+| Parametros totales | 56.823.261.843 (según safetensors); etiquetado comercial 35B-A3B |
+| Parametros activos | No disponible con precisión en la información proporcionada (el nombre A3B sugiere ~3B activos en el modelo original) |
+| Longitud de contexto | No disponible explícitamente; la model card menciona capacidad de caché KV FP8 para >2,17M tokens en 96 GB, no el contexto máximo entrenado |
+| Tipos de cuantizacion | NVFP4 W4A4 (group_size=16, escalas de bloque FP8-E4M3, weight_scale_2 FP32 e input_scale estático) en expertos enrutados; FP8-E4M3 weight-only en embedding PLE n-gram; BF16 en atención, routers, shared experts, embed_tokens, lm_head, normas, visión y MTP |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 (heredada del upstream) |
+| Formato de pesos | safetensors (8 shards, 43,70 GiB / 46,86 GB); 124.267 tensores |
 
 ## Arquitectura y entrenamiento
+El modelo base emplea una arquitectura MoE con 40 capas, 256 expertos por capa y tres proyecciones por experto (gate, up, down), lo que da 30.720 capas lineales cuantizadas en esta variante. La atención es híbrida: 30 capas de Gated DeltaNet (atención lineal) y 10 capas de QSA con indexer, lo que reduce el coste de contexto largo frente a un transformer denso convencional. Incluye además hiperconexiones y un módulo de visión (model.visual) que habilita la modalidad image-text-to-text. Las 31 tensores MTP/NextN se conservan en BF16 para mantener la decodificación especulativa nativa.
 
-La arquitectura subyacente es un MoE híbrido con 40 capas, 256 expertos por capa y tres proyecciones por experto (30.720 capas lineales cuantizadas en NVFP4). Combina 30 bloques de atención lineal Gated DeltaNet con 10 bloques de self-attention QSA (incluido el indexer), además de hiper-conexiones y un módulo MTP/NextN de 31 tensores que se conserva en BF16 para decodificación especulativa nativa. El modelo incluye una torre visual (model.visual) en BF16, lo que explica el pipeline image-text-to-text.
-
-No hubo entrenamiento ni ajuste fino en esta ficha: solo cuantización post-entrenamiento con nvidia-modelopt 0.48.0 y transformers 5.26.0. La calibración usó el algoritmo local_hessian con fp8_scale_sweep=True sobre 512 secuencias empaquetadas de 2.048 tokens (1.048.576 tokens en total), con un 50% de HuggingFaceH4/ultrachat_200k y un 50% de nvidia/Nemotron-Post-Training-Dataset-v1 (code, math, stem, tool_calling y chat). La cobertura de expertos alcanzó 10.237 de 10.240 slots (99,97%); los 3 expertos sin activaciones usan el comportamiento nativo _QuantFusedExperts de ModelOpt. La auditoría de exportación reportó 124.267 tensores, 0 NaN/Inf y 0 escalas no positivas. La reconstrucción de pesos dio un SQNR medio de 21,26 dB en gate_up_proj y 21,24 dB en down_proj de los expertos muestreados, y 31,57 dB en la tabla PLE en FP8.
+No hay entrenamiento adicional en este checkpoint: es PTQ puro sobre OpenUncensored/Qwen4-35B-A3B-Uncensored. La calibración usó el algoritmo local_hessian con fp8_scale_sweep sobre 512 secuencias empaquetadas de 2.048 tokens (1.048.576 tokens en total), con un 50% de HuggingFaceH4/ultrachat_200k y un 50% de nvidia/Nemotron-Post-Training-Dataset-v1 (code, math, stem, tool_calling y chat), codificadas con el encoder nativo tiktoken de Qwen4 y mapeando las etiquetas think a reasoning_content. La cobertura de expertos alcanzó 10.237 de 10.240 slots (99,97%); los tres expertos sin activaciones usan el comportamiento nativo _QuantFusedExperts de ModelOpt con escalas compartidas por capa, sin escalas inventadas. La auditoría de exportación reporta 0 tensores NaN/Inf y 0 escalas no positivas. El SQNR de reconstrucción es de 21,26 dB en gate_up_proj y 21,24 dB en down_proj (expertos muestreados), y 31,57 dB en la tabla PLE FP8.
 
 ## Capacidades
-
-- Generación de texto y razonamiento multimodal: el pipeline image-text-to-text permite procesar entradas de imagen junto con texto.
-- Razonamiento con modo thinking: la calibración mapea las etiquetas think a reasoning_content, lo que confirma soporte de razonamiento explícito en el modelo base.
-- Codigo y matematicas: el dataset de calibración incluye splits específicos de code, math y stem, coherente con las capacidades del modelo Qwen4 subyacente.
-- Tool calling / function calling: el split tool_calling del dataset de calibración indica soporte de llamadas a herramientas.
-- Decodificación especulativa nativa: el módulo MTP/NextN se conserva en BF16, habilitando speculative decoding en producción.
-- Capacidades de agente y razonamiento multi-paso: no disponible de forma explícita en la información, aunque el soporte de tool calling lo hace plausible.
-- Multilingüe: no disponible; los idiomas no están declarados en la información.
-- Variante uncensored: el modelo base elimina restricciones de contenido, lo que afecta al comportamiento de rechazo.
+- Generación de texto y razonamiento multimodal: pipeline image-text-to-text, con módulo de visión conservado en BF16.
+- Razonamiento explícito mediante etiquetas think, mapeadas a reasoning_content en el calibrado.
+- Generación de código y matemáticas, reforzada por la composición del set de calibración (code, math, stem).
+- Tool calling / function calling: presente en el dataset de calibración (tool_calling) y en el modelo base.
+- Decodificación especulativa nativa vía cabezas MTP/NextN en BF16, que acelera la generación.
+- Contexto largo: la arquitectura híbrida (atención lineal Gated DeltaNet) y la caché KV FP8 permiten ventanas muy extensas en hardware Blackwell.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo "uncensored": ausencia de filtros de rechazo heredada del fine-tune upstream; esto es una característica del modelo, no una capacidad técnica adicional.
 
 ## Casos de uso
-
-- Despliegue de un MoE multimodal en una sola GPU Blackwell: con 25,15 GiB de VRAM residente, cabe en una RTX PRO 6000 de 96 GB y permite servir imagen y texto sin sharding, ideal para prototipos y entornos de investigación con hardware limitado.
-- Inferencia de alto rendimiento con vLLM o SGLang: el checkpoint está etiquetado para ambos motores y usa kernels nativos Blackwell, lo que lo hace adecuado para APIs de generación con throughput elevado y decodificación especulativa activada.
-- Procesamiento de documentos con imagen y texto: la torre visual en BF16 permite extraer información de capturas, gráficos o formularios junto con instrucciones textuales en un mismo prompt.
-- Asistentes de código en pipelines de CI/CD: el soporte de tool calling y el split de code en calibración permiten integrarlo en revisión automática de parches, generación de tests o explicación de errores de compilación.
-- Investigación sobre cuantización NVFP4: el modelo sirve como referencia reproducible de una receta mixta W4A4 + FP8 con métricas de perplejidad controladas, útil para estudiar el impacto de la cuantización en MoE multimodales.
-- Experimentación sin restricciones de contenido: la variante uncensored es adecuada para investigación sobre seguridad, alineamiento y comportamiento de rechazo en entornos controlados, no para producción orientada al público general.
-- Razonamiento matemático y STEM: los splits de math y stem en calibración y el modo thinking permiten usarlo en tutoría técnica o resolución de problemas paso a paso.
+- Despliegue de inferencia a gran contexto en una sola GPU Blackwell: con 44,4 GiB de pesos en VRAM y más de 2,17M tokens de caché KV FP8, encaja en una RTX PRO 6000 de 96 GB para servir documentos largos o repositorios completos sin sharding.
+- Servicio con tensor parallelism en 2 GPUs: con la tabla PLE descargada a RAM host, el modelo ocupa 25,15 GiB en total (13,22 GiB por GPU a TP=2), lo que permite desplegarlo en dos aceleradores de 24-48 GB.
+- Procesamiento de código a escala: la calibración incluyó code y la pérdida de perplejidad en código es mínima (+0,08%), por lo que es adecuado para autocompletado, revisión y generación en pipelines de CI/CD con tool calling.
+- Asistentes de razonamiento con trazas auditables: el soporte de etiquetas think permite separar el razonamiento de la respuesta final, útil en agentes multi-paso y sistemas que registran cadenas de pensamiento.
+- Análisis de documentos con imagen y texto: el módulo de visión en BF16 permite extraer información de capturas, diagramas y PDFs escaneados junto con el texto asociado.
+- Investigación sobre cuantización: al publicar la receta completa (calibración, SQNR, cobertura de expertos), sirve como referencia reproducible para estudiar el impacto de NVFP4 en MoE multimodales.
+- Fine-tuning o evaluación de modelos sin censura: para equipos que investigan comportamientos de rechazo o alineación, la variante Uncensored evita los sesgos de rechazo del modelo original.
 
 ## Benchmarks y rendimiento
+La model card no publica benchmarks de tareas (MMLU, HumanEval, GSM8K), sino métricas de perplejidad y de error de cuantización. Se recogen a continuación.
 
-Se han publicado resultados de perplejidad, no de benchmarks estándar como MMLU o HumanEval.
+| Split (mismo backend, QDQ) | Tokens | PPL BF16 | PPL NVFP4+FP8 | ΔPPL | ΔPPL (%) | ΔNLL (nats) |
+|---|---:|---:|---:|---:|---:|---:|
+| WikiText-2 (test, 10 ventanas) | 20.470 | 6,2983 | 6,3905 | +0,0922 | +1,46% | +0,0145 |
+| Código held-out (code-00001, 10 ventanas) | 20.470 | 2,2550 | 2,2567 | +0,0017 | +0,08% | +0,0007 |
+| Combinado | 40.940 | 3,7687 | 3,7976 | +0,0289 | +0,77% | +0,0076 |
 
-| Split (mismo backend, QDQ) | Tokens | BF16 PPL | NVFP4+FP8 PPL | ΔPPL | ΔPPL (%) |
-|---|---:|---:|---:|---:|---:|
-| WikiText-2 (test, 10 ventanas) | 20.470 | 6,2983 | 6,3905 | +0,0922 | +1,46% |
-| Code held-out (code-00001, 10 ventanas) | 20.470 | 2,2550 | 2,2567 | +0,0017 | +0,08% |
-| Combinado | 40.940 | 3,7687 | 3,7976 | +0,0289 | +0,77% |
+| Métrica de reconstrucción | Valor |
+|---|---|
+| SQNR gate_up_proj (120 expertos muestreados) | 21,26 dB (rel_L2 8,66%) |
+| SQNR down_proj (120 expertos muestreados) | 21,24 dB (rel_L2 8,69%) |
+| SQNR tabla PLE FP8 | 31,57 dB (RMSE 0,00651, rel_L2 2,64%) |
+| Cobertura de expertos en calibración | 10.237 / 10.240 (99,97%) |
 
-La evaluación completa con kernels nativos Blackwell (501.515 tokens, WikiText-2 y 100 ventanas de Nemotron code) aparece truncada en la información disponible, por lo que no se recogen aquí sus cifras. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la información disponible.
+La model card menciona además una evaluación de perplejidad completa sobre 501.515 tokens (WikiText-2 test completo, 145×2048, y 100 ventanas de código Nemotron) con kernels nativos Blackwell en vLLM 0.34.0 frente a referencia BF16 en Transformers 5.26.0, pero el texto proporcionado se corta antes de mostrar esos resultados.
 
 ## Requisitos de hardware
-
-- VRAM estimada: 25,15 GiB de pesos residentes en GPU en una sola GPU; 13,22 GiB por GPU con TP=2, con la tabla PLE en FP8 descargada a RAM del host.
-- GPU recomendadas: NVIDIA Blackwell, en concreto RTX PRO 6000 Blackwell Server Edition (96 GB), usadas para la cuantización; requiere soporte de kernels NVFP4 nativos.
-- GPU consumer: no disponible de forma explícita; el requisito de arquitectura Blackwell limita la compatibilidad a GPUs de esa generación.
-- Opciones de despliegue: vLLM 0.34.0 y SGLang (etiquetados en el modelo); transformers 5.26.0 para evaluación. llama.cpp y Ollama no están indicados para este formato NVFP4.
-- Latencia y throughput: no disponible; se conserva la decodificación especulativa MTP nativa, lo que previsiblemente mejora el throughput frente a BF16, pero no se aportan cifras.
+- VRAM con modelo completo en GPU: 44,4 GiB de pesos, holgadamente dentro de una RTX PRO 6000 Blackwell de 96 GB, con espacio para más de 2,17M tokens de caché KV FP8.
+- VRAM con PLE descargado a RAM host: 25,15 GiB totales, 13,22 GiB por GPU a TP=2.
+- GPU recomendadas: RTX PRO 6000 Blackwell (96 GB) para una sola tarjeta; para TP=2, dos aceleradores con al menos 16-24 GB cada uno. El uso de NVFP4 requiere kernels Blackwell; en GPUs anteriores (Hopper, Ampere) no hay soporte nativo de FP4 y el checkpoint no es directamente utilizable.
+- Cabe en GPU de consumo: no en las de 24 GB con el modelo completo; sí potencialmente con la tabla PLE en RAM y TP=2 en dos tarjetas de 24 GB, aunque el requisito de arquitectura Blackwell limita mucho las opciones consumer.
+- Despliegue: vLLM 0.34.0 y SGLang están citados como backends compatibles; la cuantización se generó con nvidia-modelopt 0.48.0 y transformers 5.26.0.
+- Latencia y throughput: no disponibles en la información proporcionada; la decodificación especulativa MTP en BF16 debería mejorar el throughput, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-NVFP4 (este) | 56,8B | no disponible | NVFP4 + FP8 + BF16 | Apache 2.0 | Hugging Face |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | no disponible | no disponible | BF16 | Apache 2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B | no disponible | no disponible | BF16 | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-Uncensored-NVFP4 | 56,8B totales (etiqueta 35B-A3B) | No disponible | NVFP4 + FP8 + BF16 mixto | Apache 2.0 | Hugging Face, 754 descargas |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored (BF16) | 56,8B totales | No disponible | BF16 | Apache 2.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B (original) | 35B-A3B | No disponible | BF16 | Apache 2.0 | Hugging Face |
 
-La comparación con alternativas de otros fabricantes no está disponible en la información proporcionada. Frente a sus modelos de origen, la diferencia principal es el tamaño del checkpoint (46,86 GB frente a ~106 GB en BF16) y el requisito de hardware Blackwell, a cambio de una pérdida de perplejidad del +0,77% en la evaluación combinada controlada.
+Las tres variantes comparten arquitectura y licencia; la diferencia está en la cuantización y en la eliminación de filtros de rechazo. No se dispone de benchmarks de tareas para comparar rendimiento entre ellas más allá de las perplejidades de la sección anterior.
 
 ## Limitaciones y advertencias
-
-- La cuantización NVFP4 W4A4 introduce una degradación medible: +1,46% de perplejidad en WikiText-2 y +0,77% en el combinado, con SQNR de reconstrucción de ~21 dB en los expertos.
-- Requiere hardware NVIDIA Blackwell; no es desplegable en GPUs de generaciones anteriores ni en formatos GGUF estándar.
-- El modelo es una variante uncensored: no aplica filtros de rechazo del modelo original, lo que supone un riesgo relevante para uso comercial orientado al público y exige salvaguardas externas.
-- Riesgo de alucinación inherente al modelo base; la cuantización puede agravarlo en dominios poco representados en la calibración.
-- Idiomas soportados y longitud de contexto no están declarados en la información, lo que impide garantizar comportamiento multilingüe o ventanas largas.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha; no hay validación comunitaria independiente de la receta.
-- La licencia Apache 2.0 permite uso comercial, pero el carácter uncensored y la falta de evaluación de sesgos requieren una auditoría propia antes de producción.
-- Los 3 expertos sin activaciones en calibración usan escalas compartidas por capa, lo que puede introducir un comportamiento ligeramente distinto en esos slots.
+- Modelo "uncensored": no aplica filtros de rechazo, por lo que puede generar contenido dañino, ilegal o sensible sin restricción. No es apto para aplicaciones de cara al público sin una capa de moderación externa.
+- Riesgo de alucinación: inherente al modelo base y no mitigado por la cuantización; la pérdida de precisión en expertos (SQNR ~21 dB) puede agravar ligeramente errores en dominios poco representados en la calibración.
+- Dependencia de hardware: NVFP4 requiere GPUs Blackwell; no hay soporte práctico en Hopper, Ampere ni consumer antiguas.
+- Cobertura de calibración limitada: 1,05M tokens y tres expertos sin activaciones; dominios muy alejados del set (idiomas no ingleses, código de nicho) pueden degradarse más de lo que indican las perplejidades publicadas.
+- Idiomas soportados no declarados: no hay garantía documentada de rendimiento multilingüe.
+- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad legal por el contenido generado sin filtros recae en el desplegador.
+- La model card está parcialmente truncada en la información disponible; los resultados completos de la evaluación a 501.515 tokens no se pudieron verificar.
+- Fecha de creación del repositorio (2026-12-04) y del modelo base Qwen4: verificar la vigencia y el soporte de la versión de transformers 5.26.0 antes de integrar en producción.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/stien95/Qwen4-35B-A3B-Uncensored-NVFP4
-- Modelo base uncensored: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Hugging Face del checkpoint: https://huggingface.co/stien95/Qwen4-35B-A3B-Uncensored-NVFP4
+- Modelo base sin censura: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
 - Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Dataset de calibración: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
-- Dataset de calibración: https://huggingface.co/datasets/nvidia/Nemotron-Post-Training-Dataset-v1
-- Licencia Apache 2.0: https://huggingface.co/stien95/Qwen4-35B-A3B-Uncensored-NVFP4/blob/main/LICENSE
+- Dataset de calibración (chat): https://huggingface.co/HuggingFaceH4/ultrachat_200k
+- Dataset de calibración (post-entrenamiento): https://huggingface.co/nvidia/Nemotron-Post-Training-Dataset-v1
+- Licencia: https://huggingface.co/stien95/Qwen4-35B-A3B-Uncensored-NVFP4/blob/main/LICENSE
+- NVIDIA Model Optimizer: no disponible enlace directo en la información proporcionada
+- vLLM: no disponible enlace directo en la información proporcionada
+- SGLang: no disponible enlace directo en la información proporcionada

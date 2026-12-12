@@ -44,11 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "NeMo — sherpa 1.3 documentation",
-      "url": "https://csukuangfj.github.io/sherpa/onnx/nemo/index.html",
-      "snippet": "NeMo CTC-based models How to export models from NeMo to sherpa-onnx Step 1: Export model.onnx Step 2: Add metadata Step 3: Obtain model.int8.onnx Step 4: Obtain tokens.txt English sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8 (English, 英语) Download the model Decode wave files Speech recognition from a microphone Speech recognition from a microphone with VAD stt_en_citrinet_512 ..."
-    }
-  ]
+  "sources": []
 }

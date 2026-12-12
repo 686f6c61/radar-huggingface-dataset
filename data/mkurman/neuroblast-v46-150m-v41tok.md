@@ -2,101 +2,95 @@
 
 ## Resumen
 
-NeuroBLAST v46-150M es un modelo de lenguaje de 151,8 millones de parámetros desarrollado por el usuario mkurman bajo el marco de "pretraining in public": el autor entrena el modelo desde cero en una única GPU A100 de 80 GB en Colab y publica checkpoints intermedios junto con curvas de entrenamiento que se actualizan automáticamente. No es un modelo terminado, sino un estado intermedio de entrenamiento (25,4% del plan previsto en el momento de la última actualización), pensado como experimento abierto para observar cómo aprende un modelo pequeño paso a paso.
+NeuroBLAST v46 es un modelo de lenguaje de 151,8 millones de parámetros desarrollado por el usuario mkurman bajo el paradigma de "entrenamiento en público" (training-in-public). Se trata de un modelo base entrenado desde cero sobre FineWeb-Edu, sin ajuste fino de instrucciones ni alineación, por lo que su función es la continuación de texto y no la conversación asistida. El proyecto documenta de forma transparente cada punto de evaluación a lo largo de 114.791 pasos de entrenamiento, con curvas de pérdida y perplejidad actualizadas automáticamente.
 
-La arquitectura es un decodificador híbrido experimental de 16 capas organizado en tres etapas (sensorial, asociativa y motora) conectadas por compuertas de cuello de botella. Combina convoluciones causales cortas, atención lineal con compuerta (GLA) y atención latente estilo MLA, con dos atajos entre capas (MGVR y GCLA). El vocabulario es de 65.538 tokens con un tokenizador BPE propio (`neuroblast-v4.1`).
+La arquitectura es singular: no es un transformer estándar, sino una pila de tres etapas (sensorial, asociativa y motora) que combinan convoluciones cortas, atención y memoria recurrente comprimida mediante GLA (gated linear attention), con atención MLA cada tercera capa en la etapa asociativa. Emplea además dos atajos entre capas (MGVR y GCLA) que permiten a las capas de atención posteriores reutilizar cálculos previos.
 
-Su relevancia es fundamentalmente metodológica y educativa: documenta con transparencia total el presupuesto de cómputo, la composición del dataset (FineWeb-Edu filtrado por `language_score > 0.8`), el esquema de learning rate y la progresión de la pérdida. No está pensado para producción ni como asistente conversacional, sino como modelo base que continúa texto en inglés.
+El modelo es relevante como caso de estudio reproducible de entrenamiento de un modelo pequeño en una única GPU A100 de Colab durante unas 34 horas, con un presupuesto de aproximadamente 7,55 mil millones de tokens (unas 50 veces el número de parámetros, 2,5 veces la ratio de Chinchilla). Su licencia Apache 2.0 y su tamaño reducido lo hacen útil para experimentación educativa, aunque no está pensado para producción.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Decodificador híbrido experimental (convoluciones causales + GLA + atención MLA) |
-| Parámetros totales | 151,8M (50,3M en el embedding de entrada/salida atado) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 en etapa 1; 2.048 en etapa 2; config permite hasta 262.144 posiciones |
-| Tipos de cuantización | no disponible (repo en safetensors fp32/bf16) |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | Híbrida por etapas: capas sensoriales (convolución corta + atención), asociativas (GLA con atención MLA cada tercera capa) y motoras (cuatro capas de atención), con cuellos de botella con compuerta y atajos entre capas (MGVR, GCLA) |
+| Parámetros totales | 151,8 M (50,3 M en el embedding de entrada/salida atado) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens en la etapa 1; 2.048 tokens en la etapa 2 (contexto de entrenamiento final) |
+| Tipos de cuantización | No disponible (el repositorio contiene pesos en safetensors; no se documentan variantes GGUF ni cuantizaciones publicadas) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | Safetensors (librería transformers); los checkpoints intermedios incluyen modelo, optimizador y scheduler |
 
 ## Arquitectura y entrenamiento
 
-El modelo tiene 16 capas organizadas en tres etapas. La etapa **sensorial** alterna convoluciones causales cortas (kernel 7) con atención. La etapa **asociativa** combina bloques de gated linear attention (GLA) con atención latente estilo MLA cada tercera capa. La etapa **motora** usa atención estándar. Entre etapas hay compuertas de cuello de botella, y dos atajos entre capas (MGVR y GCLA) permiten que las capas de atención posteriores reutilicen cálculos de capas anteriores. El tamaño oculto es 768, el FFN 1.536, con 12 cabezas de atención, 6 cabezas KV y dimensión de cabeza 64. Usa RoPE (θ = 10k, y 1M en capas profundas), RMSNorm, QK-norm, LayerScale, soft-capping de logits a 30 y embeddings atados.
+El modelo organiza sus capas en tres etapas con alcance creciente. La etapa sensorial mezcla información de pocos tokens vecinos mediante convoluciones cortas y atención. La etapa asociativa mantiene una memoria recurrente comprimida de todo el texto mediante GLA, con atención MLA intercalada cada tercera capa. La etapa motora, con cuatro capas de atención, atiende sobre toda la secuencia para elegir el siguiente token. Dos cuellos de botella con compuerta conectan las etapas, y los atajos MGVR y GCLA permiten reutilizar representaciones intermedias entre capas.
 
-El entrenamiento se realiza desde cero sobre FineWeb-Edu (`sample-100BT`), filtrando filas en inglés con `language_score > 0.8`, en una sola pasada sin repeticiones. El presupuesto es de ~7,6B tokens (50 tokens por parámetro, ~2,5× la ratio Chinchilla). Se usa Muon en matrices de peso 2-D y AdamW en el resto, con LR pico de 2e-3, sin weight decay, pesos maestros en fp32 y autocast bf16. El plan tiene dos etapas de contexto: 512 tokens (192 secuencias por paso, pasos 0–70.424, ~75% de los tokens) y 2.048 tokens (48 secuencias por paso, pasos 70.424–114.791, ~25%). Cada paso procesa 98.304 posiciones de token en ambas etapas, lo que mantiene el schedule de LR. La pérdida se calcula con un kernel fusionado y troceado de LM-head + cross-entropy para ahorrar memoria. Hardware: 1× A100 80 GB, ~1,05 s por paso, ~34 h en total.
+El entrenamiento se realizó desde cero sobre FineWeb-Edu (`sample-100BT`), filtrando filas en inglés con `language_score > 0.8`, en una sola pasada sin repeticiones. El tokenizador es un BPE propio (`neuroblast-v4.1`) con vocabulario de 65.538 tokens (unos 4,5 bytes por token). Se usaron dos fases de contexto: 512 tokens con 192 secuencias por paso hasta el paso 70.424 (≈75% de los tokens) y 2.048 tokens con 48 secuencias por paso hasta el paso 114.791. El optimizador combina Muon en matrices de pesos 2D y AdamW en el resto, con LR máximo de 2e-3, sin weight decay, pesos maestros en fp32 y autocast bf16. Todo el cómputo se ejecutó en una única A100 de 80 GB a ~1,05 s por paso, unas 34 horas en total. No se aplicó RLHF, DPO ni ajuste de instrucciones.
 
 ## Capacidades
 
-- Generación de texto en inglés como modelo base (continuación de texto, no instrucciones).
-- Razonamiento y conocimiento factual limitados por su tamaño (151,8M) y por estar a un 25,4% del entrenamiento.
-- Capacidad de modelar contexto largo una vez completada la etapa 2 (2.048 tokens); el config permite extender hasta 262.144 posiciones.
-- No dispone de tool calling ni function calling.
-- No dispone de capacidades de agente ni multi-step reasoning.
-- No dispone de visión, audio ni modo de pensamiento (thinking).
-- Multilingüe: no, únicamente inglés.
-- No es un modelo de chat: no hay post-entrenamiento (RLHF/DPO) indicado.
+- Generación de texto por continuación de prompt; es un modelo base sin alineación conversacional.
+- Modelado de lenguaje en inglés con vocabulario de 65.538 tokens.
+- Manejo de contexto de hasta 2.048 tokens, suficiente para párrafos y documentos cortos.
+- Razonamiento y conocimiento factual limitados por su escala (151,8 M de parámetros).
+- No dispone de soporte documentado de tool calling ni function calling.
+- No dispone de capacidades de agente ni de razonamiento multi-paso entrenadas.
+- Monolingüe en inglés.
+- Sin capacidades de visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Investigación sobre arquitecturas híbridas: sirve para estudiar el comportamiento de la combinación de convoluciones cortas, GLA y MLA en un modelo pequeño y con curvas de entrenamiento públicas, comparando la evolución de la pérdida en cada etapa.
-- Reproducción de experimentos de pretraining: el plan documentado (presupuesto de tokens, schedule de LR, dos etapas de contexto) permite replicar el pipeline en hardware modesto y validar las decisiones de diseño.
-- Educación y divulgación: las curvas de pérdida y perplejidad actualizadas en vivo son material didáctico para explicar qué es la perplejidad, el sobreajuste y el warmup-stable-decay.
-- Generación de texto base para fine-tuning: al ser un modelo base con licencia Apache 2.0, puede servir como punto de partida para tareas de clasificación o generación específicas tras un ajuste supervisado.
-- Pruebas de infraestructura de inferencia: su tamaño reducido permite validar pipelines con transformers, vLLM o llama.cpp en entornos con recursos limitados antes de escalar a modelos mayores.
-- Análisis de tokenización: el tokenizador BPE propio (`neuroblast-v4.1`, 65.538 tokens) puede estudiarse para comparar eficiencia de compresión (~4,5 bytes por token en FineWeb-Edu) frente a otros tokenizadores.
-- Benchmarking de decodificación especulativa o técnicas de aceleración: un modelo de 151,8M es un banco de pruebas barato para medir latencia y throughput de distintas estrategias.
+- Estudio de dinámica de entrenamiento: replicar o analizar las curvas de pérdida y perplejidad del proyecto para entender cómo aprende un modelo pequeño con presupuesto ajustado, gracias a la documentación paso a paso publicada.
+- Experimentación educativa con arquitecturas híbridas: probar la combinación de convoluciones cortas, GLA y MLA en un modelo de 151,8 M para investigar alternativas al transformer estándar.
+- Generación de texto de relleno o prototipado: usar el modelo como base para demos de continuación de texto en inglés donde no se requiera calidad de producción.
+- Base para ajuste fino ligero: servir de punto de partida para fine-tuning supervisado en tareas acotadas de inglés, dado su tamaño manejable y licencia permisiva.
+- Investigación sobre tokenizadores: evaluar el tokenizador BPE `neuroblast-v4.1` (65.538 tokens, ~4,5 bytes/token) frente a alternativas en corpus ingleses.
+- Pruebas de infraestructura de inferencia: validar pipelines con transformers o vLLM en un modelo pequeño antes de escalar a modelos mayores, aprovechando que cabe en GPUs de consumo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card únicamente reporta la evolución de la pérdida de evaluación durante el entrenamiento:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card únicamente reporta métricas de entrenamiento:
 
-| Paso | Tokens vistos | Pérdida eval | Perplejidad eval |
-|---:|---:|---:|---:|
-| 2.500 | 202M | 3,807 | 45,0 |
-| 5.000 | 403M | 3,574 | 35,7 |
-| 7.500 | 605M | 3,484 | 32,6 |
-| 10.000 | 806M | 3,425 | 30,7 |
-| 12.500 | 1,01B | 3,379 | 29,3 |
-| 15.000 | 1,21B | 3,362 | 28,8 |
-| 17.500 | 1,41B | 3,336 | 28,1 |
-| 20.000 | 1,62B | 3,312 | 27,4 |
-| 22.500 | 1,82B | 3,278 | 26,5 |
-| 25.000 | 2,02B | 3,259 | 26,0 |
-| 27.500 | 2,22B | 3,245 | 25,7 |
+| Paso | Tokens vistos | Pérdida eval | Bits/byte | Perplejidad |
+|---:|---:|---:|---:|---:|
+| 2.500 | 202 M | 3,807 | - | 45,0 |
+| 25.000 | 2,02 B | 3,259 | - | 26,0 |
+| 50.000 | 4,04 B | 3,221 | - | 25,1 |
+| 75.000 | 5,84 B | 3,217 | 1,005 | 24,9 |
+| 100.000 | 6,91 B | 3,115 | 0,975 | 22,5 |
+| 114.791 | 7,55 B | 2,875 | 0,904 | 17,7 |
 
-Estado en la última actualización: paso 29.151 de 114.791 (25,4%), ~2,36B tokens vistos, pérdida de entrenamiento 3,223.
+La pérdida de entrenamiento final fue de 2,897 nats por token.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 151,8M de parámetros; en fp32 ocupa ~0,6 GB, en bf16 ~0,3 GB y en cuantización de 8 bits ~0,15 GB. El repo pesa 15,6 GB porque incluye checkpoints intermedios con estados de optimizador y scheduler.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente para inferencia en bf16; una A100 80 GB es lo que se usa para entrenamiento.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) e incluso en CPU para inferencia en cuantización.
-- Opciones de despliegue: transformers (librería indicada), y previsiblemente llama.cpp/Ollama tras conversión a GGUF (no confirmado en la información disponible). vLLM y TGI no están confirmados para esta arquitectura híbrida.
-- Latencia y throughput: no disponible. Durante el entrenamiento se reportan ~1,05 s por paso con 98.304 posiciones de token en una A100, pero no hay datos de inferencia.
+- VRAM estimada para inferencia: alrededor de 0,6 GB en fp16/bf16 para los pesos (151,8 M de parámetros); en fp32, unos 1,2 GB. El contexto máximo de 2.048 tokens añade una caché KV pequeña.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; una A100, H100 o RTX 4090 es sobredimensionada para este modelo.
+- Cabe holgadamente en GPUs de consumo: RTX 3060, RTX 4060, GTX 1660 o incluso CPU para inferencia ocasional.
+- Opciones de despliegue: transformers (formato nativo safetensors); llama.cpp, Ollama o vLLM requerirían conversión a GGUF o configuración específica, no documentada en la información disponible.
+- Latencia y throughput: no disponibles; el entrenamiento reporta ~1,05 s por paso con 192 secuencias de 512 tokens en una A100, pero no se publican métricas de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| NeuroBLAST v46-150M | 151,8M | 512 / 2.048 (hasta 262.144 en config) | Apache 2.0 | En entrenamiento (25,4%) |
-| GPT-2 small | 124M | 1.024 | MIT | Completado |
-| Pythia-160M | 160M | 2.048 | Apache 2.0 | Completado |
-| SmolLM-135M | 135M | 2.048 | Apache 2.0 | Completado |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| NeuroBLAST v46-150M | 151,8 M | 2.048 | Apache 2.0 | Hugging Face | Base, monolingüe inglés, arquitectura híbrida propia |
+| GPT-2 small | 124 M | 1.024 | MIT | Hugging Face | Base, monolingüe inglés, transformer estándar |
+| Pythia-160M | 160 M | 2.048 | Apache 2.0 | Hugging Face | Base, inglés, transformer estándar, entrenamiento documentado |
+| SmolLM-135M | 135 M | 2.048 | Apache 2.0 | Hugging Face | Base e instruct, multilingüe parcial, transformer estándar |
 
-La comparación de rendimiento con estas alternativas no está disponible, ya que NeuroBLAST no publica resultados de benchmarks estándar y se encuentra en un estado intermedio de entrenamiento. Su interés diferencial reside en la arquitectura híbrida experimental y en la transparencia del proceso, no en el rendimiento absoluto.
+No se dispone de comparaciones de rendimiento entre estos modelos en la información proporcionada; la tabla recoge solo datos de tamaño, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- Modelo en entrenamiento: los archivos `checkpoint-*` son estados intermedios (modelo, optimizador, scheduler), no un modelo terminado. Solo ha completado el 25,4% del plan.
-- No es un asistente conversacional: no ha recibido post-entrenamiento (RLHF/DPO) y solo continúa texto.
-- Riesgo elevado de alucinación y de texto incoherente por su tamaño reducido y su estado de entrenamiento parcial.
-- Solo soporta inglés; no hay capacidades multilingües.
-- El contexto efectivo actual es de 512 tokens (etapa 1); la etapa de 2.048 tokens aún no ha comenzado.
-- La licencia Apache 2.0 permite uso comercial, pero el estado del modelo lo hace inadecuado para producción.
-- El repo de 15,6 GB incluye checkpoints con estados de optimizador, lo que complica su descarga y despliegue; conviene extraer únicamente los pesos del modelo.
-- Arquitectura híbrida no estándar: puede no ser compatible con todos los motores de inferencia optimizados (vLLM, TGI) sin adaptaciones.
+- Es un modelo base en progreso: la model card advierte que los archivos `checkpoint-*` son estados intermedios de entrenamiento, no un modelo terminado, y que se espera continuación de texto, no un asistente conversacional.
+- No ha recibido ajuste de instrucciones, RLHF ni DPO, por lo que no sigue instrucciones de forma fiable.
+- Riesgo elevado de alucinación y de generar contenido factualmente incorrecto, dado su tamaño y su entrenamiento exclusivamente en modelado de lenguaje.
+- Sesgos heredados de FineWeb-Edu, un corpus web filtrado por calidad educativa pero no libre de sesgos de género, raza, cultura o ideología.
+- Monolingüe en inglés; no soporta castellano ni otros idiomas de forma fiable.
+- Contexto limitado a 2.048 tokens, insuficiente para documentos largos o conversaciones extensas.
+- Aunque la licencia Apache 2.0 permite uso comercial, el modelo no está validado para producción y su calidad es propia de un modelo pequeño de investigación.
+- El repositorio ocupa 66,6 GB por los checkpoints intermedios; conviene descargar solo los pesos finales si no se necesita el historial de entrenamiento.
 
 ## Enlaces
 
