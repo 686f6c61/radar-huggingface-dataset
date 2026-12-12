@@ -2,97 +2,89 @@
 
 ## Resumen
 
-`bonsaiai/gpt-oss-20b` es una conversión del modelo `openai/gpt-oss-20b` de OpenAI, empaquetada por el proyecto bonsaiai para ejecutarse sobre unidades de procesamiento neuronal (NPU) en lugar de GPU. El modelo original es un transformer de mezcla de expertos (MoE) con 21.000 millones de parámetros totales y 3.600 millones activos por token, licenciado bajo Apache 2.0. Esta versión no es un modelo nuevo ni un ajuste fino: es una cuantización y reexportación de los pesos originales en formatos específicos de NPU.
+`bonsaiai/gpt-oss-20b` es una conversión del modelo `openai/gpt-oss-20b` (mezcla de expertos de 21B de parámetros totales y 3,6B activos) realizada por el usuario bonsaiai para ejecutarlo en unidades de procesamiento neuronal (NPU) en lugar de GPU. El repositorio no contiene el modelo original en formato transformers ni GGUF, sino un conjunto de exportaciones específicas para el motor de inferencia bonsaiai, con pesos adaptados a AMD XDNA2 (Ryzen AI, Strix Point y posteriores) y al Apple Neural Engine mediante Core AI.
 
-El repositorio contiene exclusivamente los artefactos que necesita el runtime bonsaiai para ejecutar el modelo sin conversión previa. Los pesos se distribuyen en formato propietario del runtime (no safetensors estándar de transformers, no GGUF, no ONNX), con los expertos en MXFP4 de 4 bits, las tablas de atención en 8 bits y la capa de salida en 6 bits, con una escala por fila. El objetivo es permitir inferencia local del modelo en hardware con NPU integrada: AMD XDNA2 (Ryzen AI, Strix Point y posteriores) y Apple Neural Engine en Macs con Core AI.
+El interés de esta ficha radica en que demuestra una vía poco habitual de despliegue de modelos de lenguaje de gran tamaño: en lugar de cuantizar para GPU de consumo, redistribuye los expertos del MoE entre la NPU y la CPU, mantiene los expertos en su cuantización MXFP4 de 4 bits original y usa tablas de 8 bits para la atención y de 6 bits para la capa de salida. El resultado es un paquete de 45,2 GB en el repositorio que se descarga de forma selectiva (entre 12,44 y 19,64 GB según la plataforma) y que puede ejecutarse en máquinas con 16 GB de memoria.
 
-La relevancia de esta conversión radica en que traslada un MoE de 21.000 millones de parámetros a un consumo de memoria de entre 6,7 y 8,3 GB en ejecución, con descargas de entre 12,44 y 19,64 GB según plataforma. Esto lo hace viable en equipos de 16 GB de RAM sin GPU dedicada, un nicho que hasta ahora quedaba fuera del alcance de modelos de este tamaño. La ficha describe tanto las especificaciones del modelo original como las particularidades de este empaquetado.
+La licencia es Apache 2.0, heredada del modelo original de OpenAI, y el modelo conserva el modo de razonamiento previo característico de la familia gpt-oss. No se dispone de información sobre idiomas soportados ni de resultados de benchmarks en la información proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE) |
-| Parametros totales | 21.000 millones (21B) |
-| Parametros activos | 3.600 millones (3,6B) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | MXFP4 de 4 bits (expertos), tablas de atencion en 8 bits, capa de salida en 6 bits, escala por fila |
-| Idiomas soportados | no disponible en la informacion proporcionada |
+| Arquitectura | Mezcla de expertos (MoE) transformer, exportada para NPU (IRON para AMD XDNA2, Core AI para Apple Neural Engine) |
+| Parámetros totales | 21B |
+| Parámetros activos | 3,6B |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | Expertos en MXFP4 de 4 bits (sin recuantizar), atención en tablas de 8 bits, capa de salida en tablas de 6 bits con una escala por fila |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Formato propietario de bonsaiai (export IRON para AMD XDNA2, export Core AI para Apple Neural Engine); no es safetensors de transformers, ni GGUF, ni ONNX |
-| Modelo base | openai/gpt-oss-20b (commit 6cee5e81ee83917806bbde320786a8fb61efebee) |
-| Tamano del repositorio | 45,2 GB |
-| Runtime requerido | bonsaiai (exclusivamente) |
-| Plataformas soportadas | AMD XDNA2 (Strix Point y posteriores) en Linux; Apple Neural Engine en macOS 27 y posteriores |
+| Formato de pesos | Exportaciones propietarias de bonsaiai (carpetas `amd-xdna2`, `coreai`, `any`), no safetensors estándar de transformers ni GGUF; incluye `tables.safetensors` y tokenizer aparte |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del `openai/gpt-oss-20b` original: un transformer de mezcla de expertos con 21.000 millones de parametros totales y 3.600 millones activos por token. La model card de esta conversión no aporta detalles adicionales sobre la composición del dataset de entrenamiento, el número de tokens procesados ni las técnicas de alineación (RLHF, DPO) empleadas por OpenAI; esa información corresponde a la model card del modelo base y no se incluye aquí.
+El modelo base es `openai/gpt-oss-20b`, una mezcla de expertos con 21B de parámetros totales de los que 3,6B están activos por token. Esta conversión no reentrena ni modifica los pesos más allá de la cuantización: los expertos se conservan en su formato MXFP4 de 4 bits original, la atención se almacena en tablas de 8 bits y la capa de salida en tablas de 6 bits, con una escala por fila. La conversión se realizó sobre el commit `6cee5e81ee83917806bbde320786a8fb61efebee` del repositorio original.
 
-La innovación técnica de este repositorio es el proceso de conversión y cuantización para NPU. Los expertos conservan su cuantización MXFP4 de 4 bits original, sin un redondeo adicional, mientras que las tablas de atención se almacenan en 8 bits y la capa de salida en 6 bits, con una escala por fila. El empaquetado separa los componentes: los expertos (10,17 GB) y las tablas (1,16 GB) en la carpeta `any`, compartidos por todas las NPU, y exportaciones específicas por plataforma en `amd-xdna2` (14,39 GB y 19,64 GB según variante IRON) y `coreai` (1,09 GB). En Macs con 16 GB de RAM, el runtime mantiene en memoria unos 4 GB de expertos (los que ejecuta cada texto y los más usados por la aplicación), con menos cuando el sistema tiene presión de memoria; en equipos de 24 GB o más, todos los expertos quedan cableados en memoria.
+La innovación técnica principal es la distribución del cómputo entre la NPU y la CPU. En un Mac con Core AI, los expertos se ejecutan en la CPU y se conectan en memoria: en máquinas de 24 GB o más se cargan todos, mientras que en 16 GB se cargan aproximadamente 4 GB (los expertos que todo texto ejecuta y los que la aplicación usa con más frecuencia), con menos aún si el sistema tiene poca memoria. En AMD XDNA2 el modelo se exporta mediante IRON. No se dispone de información sobre el dataset de entrenamiento, el número de tokens ni el proceso de alineación (RLHF/DPO) en la información proporcionada, ya que corresponden al modelo original de OpenAI.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: el modelo siempre razona primero; el modo de bajo esfuerzo se activa con `no_think`.
-- Razonamiento multi-paso: heredado del modelo base, orientado a tareas que requieren descomposición de problemas.
-- Generación de código y matemáticas: capacidades del `gpt-oss-20b` original, no reentrenadas en esta conversión.
-- Soporte de tool calling y function calling: disponible según el modelo base; la model card de esta conversión no lo detalla.
+- Generación de texto con razonamiento previo: el modelo siempre razona primero, con un modo de bajo esfuerzo activable mediante `no_think` (etiquetas think).
+- Razonamiento multi-paso y descomposición de problemas, heredado del modelo base gpt-oss-20b.
+- Generación de código y matemáticas, según las capacidades del modelo original.
+- Ejecución local en NPU sin GPU dedicada, lo que permite inferencia en portátiles y equipos de sobremesa con Ryzen AI o Apple Silicon.
+- Distribución selectiva de descarga: bonsaiai descarga solo lo que la NPU de la máquina ejecuta.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
 - Capacidades multilingües: no disponible en la información proporcionada.
-- Ejecución en NPU: inferencia local sin GPU dedicada en AMD XDNA2 y Apple Neural Engine.
-- Modo de razonamiento configurable: razonamiento por defecto, con opción de bajo esfuerzo.
+- Capacidades de visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistentes de desarrollo en portátiles sin GPU: un portátil con Ryzen AI (Strix Point) y 16 GB de RAM puede ejecutar el modelo en la NPU con 8,3 GB en ejecución, permitiendo autocompletado y generación de código en local sin depender de la nube.
-- Procesamiento de texto en Macs de gama media: en un Mac con Apple Neural Engine y 16 GB, el modelo ocupa 6,7 GB con aproximadamente 4 GB de expertos cableados, suficiente para resumen y redacción de documentos en local.
-- Automatización de tareas de razonamiento en el borde: el modo de razonamiento por defecto permite resolver problemas de varios pasos en dispositivos sin conexión, útil en entornos con requisitos de privacidad.
-- Prototipado de agentes locales: con soporte de tool calling heredado del modelo base, se pueden construir agentes que consulten APIs locales sin enviar datos a servicios externos.
-- Investigación sobre inferencia en NPU: el repositorio sirve como referencia para estudiar el rendimiento de un MoE de 21B cuantizado en MXFP4 sobre XDNA2 y Neural Engine, comparando latencia y consumo frente a GPU.
-- Despliegue en entornos educativos o de laboratorio: la licencia Apache 2.0 y la ejecución local sin GPU permiten montar prácticas de IA generativa en equipos de bajo coste.
+- Inferencia local en portátiles con AMD Ryzen AI: el modelo se ejecuta en la NPU XDNA2 (Strix Point y posteriores) con 8,3 GB de memoria y 19,64 GB de descarga, lo que permite asistentes de texto sin GPU dedicada ni conexión a la nube.
+- Asistentes en Mac con Apple Silicon: mediante Core AI y el Apple Neural Engine, el modelo ocupa 6,7 GB en memoria y 12,44 GB de descarga, adecuado para aplicaciones de escritorio que requieren privacidad y bajo consumo.
+- Razonamiento previo en aplicaciones de análisis: el modo de razonamiento por defecto del modelo lo hace útil para tareas de descomposición de problemas, con la opción `no_think` para respuestas rápidas de bajo esfuerzo.
+- Prototipado de agentes locales: al ejecutarse en NPU con memoria contenida, permite desplegar agentes de texto en equipos de 16 GB sin depender de servicios externos.
+- Evaluación de despliegue en hardware heterogéneo: el paquete incluye exportaciones separadas para AMD y Apple, lo que facilita comparar el rendimiento del mismo modelo en dos plataformas NPU.
+- Sustitución de GPU en entornos con restricciones energéticas: la ejecución en NPU reduce el consumo frente a GPU dedicadas, útil en estaciones de trabajo compactas.
+- Integración en pipelines de generación de texto con la herramienta `bonsaiai-chat`, que localiza el repositorio automáticamente y descarga solo los artefactos necesarios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la del modelo base (`openai/gpt-oss-20b`) para datos de calidad y rendimiento, y no incluye mediciones de latencia ni throughput específicas para las NPU soportadas.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo se ejecuta en NPU, no en GPU.
-- Memoria en ejecución: 8,3 GB en AMD Ryzen AI NPU (XDNA2); 6,7 GB en Apple Neural Engine.
-- Memoria mínima de máquina: 16 GB de RAM en ambas plataformas.
-- Descarga: 19,64 GB en AMD XDNA2; 12,44 GB en Apple Neural Engine.
-- GPU recomendadas: no aplica; el runtime bonsaiai no ejecuta el modelo en GPU.
-- ¿Cabe en GPU de consumo? No es el objetivo de este paquete; requiere el runtime bonsaiai y una NPU compatible.
-- Opciones de despliegue: exclusivamente el runtime bonsaiai (`bonsaiai-chat -m gpt-oss-20b`). No es compatible con vLLM, llama.cpp, Ollama, TGI ni transformers.
-- Chips Apple soportados: M1 (h13g), M2 (h14g), M3 (h15g), M4 (h16g), M5 (h17g) y sus variantes c/s/d; un Mac sin carpeta precompilada para su chip compila `coreai` la primera vez.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM/memoria estimada en ejecución: 8,3 GB en AMD Ryzen AI NPU (XDNA2) y 6,7 GB en Apple Neural Engine.
+- Memoria mínima de máquina: 16 GB tanto para AMD como para Apple.
+- Descarga necesaria: 19,64 GB en AMD XDNA2 y 12,44 GB en Apple Core AI.
+- GPU recomendadas: no aplica; el modelo está diseñado para NPU, no para GPU. No se dispone de información sobre ejecución en A100, H100 o RTX 4090.
+- ¿Cabe en GPU de consumo? No es el objetivo del paquete; requiere el motor bonsaiai y una NPU compatible.
+- Plataformas compatibles: AMD Ryzen AI NPU XDNA2 (Strix Point y posteriores) en Linux (verificado) y Windows mediante XRT (no verificado); Apple Neural Engine con macOS 27 o posterior, con carpetas específicas por chip (h13g M1, h14g M2, h15g M3, h16g M4, h17g M5 y variantes c/s/d).
+- Opciones de despliegue: exclusivamente el motor bonsaiai (comando `bonsaiai-chat -m gpt-oss-20b`); no es compatible con transformers, llama.cpp, vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Plataforma |
+| Modelo | Parámetros | Contexto | Licencia | Plataforma de despliegue | Notas |
 |---|---|---|---|---|---|
-| bonsaiai/gpt-oss-20b | 21B totales, 3,6B activos | no disponible | Propietario bonsaiai | Apache 2.0 | NPU AMD XDNA2, Apple Neural Engine |
-| openai/gpt-oss-20b (original) | 21B totales, 3,6B activos | no disponible | Safetensors, MXFP4 | Apache 2.0 | GPU, CPU |
-| Versiones GGUF de gpt-oss-20b (comunidad) | 21B totales, 3,6B activos | no disponible | GGUF | Apache 2.0 | CPU, GPU (llama.cpp) |
-| Versiones ONNX de gpt-oss-20b (comunidad) | 21B totales, 3,6B activos | no disponible | ONNX | Apache 2.0 | CPU, GPU, algunos aceleradores |
-
-La diferencia clave frente a las alternativas es el soporte nativo de NPU y el consumo de memoria reducido (6,7-8,3 GB), a cambio de quedar atado al runtime bonsaiai y perder portabilidad hacia el ecosistema transformers, llama.cpp u ONNX.
+| bonsaiai/gpt-oss-20b | 21B totales, 3,6B activos | no disponible | Apache 2.0 | NPU AMD XDNA2 y Apple Neural Engine (motor bonsaiai) | Conversión cuantizada del gpt-oss-20b de OpenAI |
+| openai/gpt-oss-20b | 21B totales, 3,6B activos | no disponible | Apache 2.0 | GPU, CPU y otros motores (transformers, llama.cpp, etc.) | Modelo original del que deriva esta conversión |
+| Alternativas de tamaño similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de modelos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Dependencia total del runtime bonsaiai: los archivos no funcionan con transformers, llama.cpp ni ONNX, y el `config.json` es una lista propia de bonsaiai, no una configuración de transformers.
-- Portabilidad limitada: solo AMD XDNA2 (Linux; Windows mediante XRT no verificado) y Apple Neural Engine en macOS 27 o posterior.
-- En Macs de 16 GB, solo una parte de los expertos (unos 4 GB) permanece en memoria; el rendimiento puede degradarse bajo presión de memoria.
-- Riesgo de alucinación: inherente al modelo base; esta conversión no lo mitiga ni lo modifica.
-- Sesgos: no documentados en la información proporcionada; se heredan los del modelo original.
-- Idiomas: no disponible en la información proporcionada.
-- Licencia: Apache 2.0, permisiva para uso comercial; los pesos derivados mantienen la misma licencia que el modelo original.
-- Sin benchmarks publicados para esta conversión: no hay datos de latencia ni calidad medidos sobre NPU.
-- Fecha de creación del repositorio en 2026 y ausencia de descargas o likes: ecosistema y validación comunitaria aún incipientes.
+- El paquete solo funciona con el motor bonsaiai; no es un modelo transformers, llama.cpp ni ONNX, y el `config.json` incluido es la lista de contenidos de bonsaiai, no una configuración de transformers.
+- La ejecución está limitada a NPU AMD XDNA2 (Strix Point y posteriores) y Apple Neural Engine con macOS 27 o posterior; no hay soporte para GPU.
+- En Mac con 16 GB de memoria solo se cargan aproximadamente 4 GB de expertos, por lo que el rendimiento puede degradarse respecto a máquinas con 24 GB o más.
+- El soporte en Windows mediante XRT no está verificado según la model card.
+- No se dispone de información sobre sesgos, riesgo de alucinación, idiomas soportados ni limitaciones de contexto en la información proporcionada; estas características dependen del modelo original de OpenAI.
+- La licencia Apache 2.0 permite uso comercial, pero cualquier uso debe respetar también los términos del modelo base original.
+- El repositorio tiene 511 descargas y 0 likes, lo que indica una adopción muy limitada y poca validación comunitaria.
+- La fecha de creación indicada (2026-12-08) es futura respecto a la fecha actual, lo que conviene verificar antes de confiar en los artefactos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/bonsaiai/gpt-oss-20b
-- Modelo base: https://huggingface.co/openai/gpt-oss-20b
-- Commit del modelo base: https://huggingface.co/openai/gpt-oss-20b/tree/6cee5e81ee83917806bbde320786a8fb61efebee
+- Repositorio en Hugging Face: https://huggingface.co/bonsaiai/gpt-oss-20b
+- Modelo base original: https://huggingface.co/openai/gpt-oss-20b
 - Licencia del modelo base: https://huggingface.co/openai/gpt-oss-20b/blob/main/LICENSE
-- Runtime bonsaiai: https://github.com/shibukawa/bonsaiai
+- Repositorio del motor bonsaiai: https://github.com/shibukawa/bonsaiai

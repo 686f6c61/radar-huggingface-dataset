@@ -2,106 +2,100 @@
 
 ## Resumen
 
-resumidor-t5-cnn es un modelo de generacion de texto a texto especializado en resumen extractivo y abstractivo, obtenido mediante fine-tuning de google-t5/t5-small. Lo desarrolla el usuario elena1346 y se publica bajo licencia Apache 2.0. El modelo resuelve la tarea de condensar documentos largos en resumenes breves, y su relevancia radica en que ofrece un punto de partida ligero (60,5 millones de parametros) para pipelines de resumen en entornos con recursos limitados.
+resumidor-t5-cnn es un modelo de generación de texto a texto especializado en resumen extractivo y abstractivo, obtenido mediante fine-tuning de google-t5/t5-small sobre un subconjunto del corpus CNN/DailyMail 3.0.0. Lo desarrolla el usuario elena1346 en el contexto de un curso académico de Machine Learning, y se publica en Hugging Face bajo licencia Apache 2.0. Su propósito es condensar artículos de noticias en inglés en resúmenes breves de entre 60 y 80 tokens.
 
-La arquitectura subyacente es un transformer encoder-decoder de tipo T5, con 60.506.624 parametros totales y un tamano de repositorio de 0,2 GB en formato safetensors. El entrenamiento se realizo sobre un dataset no especificado en la model card, con 2 epocas, batch de 8 y una tasa de aprendizaje de 3e-05, empleando el optimizador AdamW con scheduler lineal.
+El modelo emplea la arquitectura T5ForConditionalGeneration, un transformer encoder-decoder estándar con 60,5 millones de parámetros totales, una ventana de entrada máxima de 512 tokens y salida limitada a 60-80 tokens. No incorpora innovaciones arquitectónicas propias: hereda íntegramente la topología de t5-small y solo modifica los pesos mediante ajuste supervisado.
 
-El modelo declara resultados de evaluacion con ROUGE-1 de 37,34, ROUGE-2 de 16,23, ROUGE-L de 27,81 y ROUGE-Lsum de 34,30, junto con una perdida de validacion de 2,3055. No se especifican los idiomas soportados ni la composicion del corpus de entrenamiento, lo que limita la evaluacion de su robustez fuera del dominio original.
+Su relevancia es limitada y de carácter didáctico o experimental: el entrenamiento se realizó con tan solo 200 artículos y 30 de validación por restricciones de cómputo, lo que produce un modelo de bajo coste computacional (0,2 GB de pesos safetensors) pero con capacidad de generalización muy restringida. Es útil como referencia de pipeline de fine-tuning de T5 para resumen, no como solución de producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (T5) |
-| Parametros totales | 60.506.624 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer encoder-decoder (T5ForConditionalGeneration) |
+| Parámetros totales | 60.506.624 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens de entrada; 60-80 tokens de salida |
+| Tipos de cuantización | no disponible (pesos en safetensors; admite cuantización estándar de transformers/GGUF por conversión, no documentada por el autor) |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en google-t5/t5-small, un transformer encoder-decoder con mecanismo de atencion completo y normalizacion por capas. T5 emplea un esquema de preentrenamiento span-corruption y un formato text-to-text uniforme, lo que permite reutilizar la misma arquitectura para tareas de resumen sin cabezales adicionales. El fine-tuning se realizo con 2 epocas, batch de entrenamiento y evaluacion de 8, semilla 42, optimizador AdamW fused con betas (0,9, 0,999) y epsilon 1e-08, y scheduler lineal con tasa de aprendizaje 3e-05.
+La arquitectura es un transformer encoder-decoder clásico de la familia T5, con tokenizador SentencePiece y vocabulario de 32.128 tokens. El modelo parte de google-t5/t5-small y se ajusta con el objetivo de generación condicional (text2text) usando pares artículo-highlights del dataset CNN/DailyMail 3.0.0. El preentrenamiento original de T5-small (span corruption sobre C4) queda heredado y no se documenta en esta ficha.
 
-No se detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card indica que el dataset es desconocido y que la informacion sobre el procedimiento de entrenamiento y los datos de evaluacion esta pendiente de completar. Las versiones de framework empleadas fueron Transformers 5.27.0, PyTorch 2.14.1+cpu, Datasets 5.2.0 y Tokenizers 0.23.3.
+El fine-tuning se realizó durante 2 épocas con un batch size de 8, learning rate 3e-05, optimizador AdamW fused (betas 0,9/0,999, epsilon 1e-08), scheduler lineal y semilla 42, sobre 200 artículos de entrenamiento y 30 de validación. No se documenta uso de RLHF, DPO ni decodificación especulativa. La pérdida de validación final fue de 2,3055. El entrenamiento se ejecutó con Transformers 5.27.0, PyTorch 2.14.1+cpu, Datasets 5.2.0 y Tokenizers 0.23.3.
 
 ## Capacidades
 
-- Generacion de resumenes de texto a texto mediante la tarea `summarization`.
-- Condensacion de documentos en resumenes breves con control de longitud mediante el parametro `max_length` del pipeline.
-- Fine-tuning adicional sobre dominios especificos partiendo de los pesos publicados.
-- Integracion con la libreria Transformers y con text-generation-inference segun los tags del repositorio.
-- Compatibilidad con endpoints de Hugging Face (`endpoints_compatible`).
-- No se declaran capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Generación de resúmenes abstractivos de artículos de noticias en inglés, con salida de 60-80 tokens.
+- Generación de texto a texto genérica heredada de T5-small (traducción, respuesta a preguntas) en la medida en que el fine-tuning no la haya degradado; no verificada por el autor.
+- Comprensión de entradas de hasta 512 tokens.
+- No soporta tool calling ni function calling de forma nativa.
+- No está diseñado para razonamiento multi-paso ni para uso como agente.
+- Capacidad multilingüe limitada al inglés; no se declaran otros idiomas.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Resumen de articulos de noticias: el modelo puede condensar textos periodisticos en parrafos breves, aprovechando su entrenamiento orientado a resumen y su bajo coste computacional para procesar lotes grandes en CPU.
-- Generacion de abstracts para documentacion tecnica: util para producir resumenes de README, informes o entradas de wiki antes de su publicacion, con revision humana posterior.
-- Preprocesado de correos y tickets de soporte: el modelo puede reducir hilos de correo a un resumen de una o dos frases para enrutamiento o clasificacion previa en un sistema de atencion al cliente.
-- Resumen de actas y transcripciones: al ser un modelo T5 pequeno, puede desplegarse en servidores modestos para condensar transcripciones antes de su almacenamiento o indexacion.
-- Generacion de meta-descripciones para SEO: integrado en un CMS, puede producir descripciones cortas de articulos a partir del cuerpo del texto, con control de longitud mediante el pipeline de resumen.
-- Filtrado y triaje de documentos largos: en un pipeline de ingestion, el modelo puede generar resumenes intermedios que alimenten un segundo modelo de clasificacion o busqueda semantica.
-- Prototipado rapido de funciones de resumen: por su tamano reducido y licencia permisiva, es adecuado para validar productos de resumen antes de invertir en modelos mayores.
+- Resumen de notas de prensa en inglés: el modelo condensa artículos de hasta 512 tokens en un resumen de 60-80 tokens, adecuado para boletines internos o feeds de noticias de baja criticidad.
+- Prototipado académico de pipelines de resumen: sirve como punto de partida para comparar estrategias de fine-tuning de T5 con datasets reducidos en cursos y talleres.
+- Generación de titulares o sumarios breves: por su límite de salida, encaja en la producción de snippets de una o dos frases a partir de cuerpos noticiosos.
+- Baseline en experimentos de evaluación ROUGE: útil como referencia de bajo coste frente a modelos de resumen más grandes en pruebas comparativas.
+- Preprocesado de corpus para indexación: puede generar resúmenes preliminares de documentos en inglés antes de pasarlos a un sistema de búsqueda o clasificación.
+- Demostraciones docentes de Hugging Face Transformers: el reducido tamaño del repo (0,2 GB) permite desplegarlo en entornos con CPU y mostrar el ciclo completo de inferencia con pipeline de summarization.
 
 ## Benchmarks y rendimiento
 
-Los resultados declarados por el autor en la model card son los siguientes:
+Resultados declarados por el autor sobre el conjunto de validación (30 artículos de CNN/DailyMail), según la model card:
 
-| Metrica | Valor |
-|---|---|
-| Loss (validacion) | 2,3055 |
-| ROUGE-1 | 37,3358 |
-| ROUGE-2 | 16,2271 |
-| ROUGE-L | 27,8138 |
-| ROUGE-Lsum | 34,2991 |
+| Métrica | Época 1 | Época 2 (final) |
+|---|---|---|
+| Validation loss | 2,3501 | 2,3055 |
+| ROUGE-1 | 37,0317 | 37,3358 |
+| ROUGE-2 | 16,1687 | 16,2271 |
+| ROUGE-L | 27,9308 | 27,8138 |
+| ROUGE-Lsum | 34,1615 | 34,2991 |
 
-La model card incluye una tabla de evolucion por epoca:
-
-| Epoca | Paso | Loss validacion | ROUGE-1 | ROUGE-2 | ROUGE-L | ROUGE-Lsum |
-|---|---|---|---|---|---|---|
-| 1,0 | 25 | 2,3501 | 37,0317 | 16,1687 | 27,9308 | 34,1615 |
-| 2,0 | 50 | 2,3055 | 37,3358 | 16,2271 | 27,8138 | 34,2991 |
-
-No se han publicado resultados comparativos con otros modelos en la informacion disponible.
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible. El model-index oficial no contiene resultados adicionales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,25 GB para los pesos (60,5 M de parametros), mas overhead de activaciones y tokenizador; en la practica cabe en cualquier GPU consumer con 4 GB o mas.
-- VRAM estimada en fp16: alrededor de 0,13 GB para pesos, con margen adicional para el decoder autoregresivo.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) o incluso CPU para lotes pequenos; tambien A100 o H100 si se procesan lotes grandes en paralelo.
-- Cabe en GPU consumer: si, en practicamente cualquier modelo con 4 GB o mas de VRAM.
-- Opciones de despliegue: pipeline de Transformers, text-generation-inference (segun tag), endpoints de Hugging Face, ONNX Runtime y llama.cpp no aplica por ser un modelo T5 (no esta en formato GGUF).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo, se espera un throughput alto en CPU y muy alto en GPU, aunque no se aportan cifras.
+- VRAM estimada para inferencia en fp32: en torno a 250 MB de pesos más memoria de activaciones; cabe holgadamente en cualquier GPU consumer.
+- En fp16 o int8, el consumo de pesos baja a aproximadamente 120 MB y 60 MB respectivamente.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (GTX 1050, RTX 3050, RTX 4090, A100, H100); también funciona en CPU, como refleja el entrenamiento original en PyTorch 2.14.1+cpu.
+- Cabe en GPU consumer y en dispositivos de borde con 1-2 GB de memoria.
+- Opciones de despliegue: pipeline de summarization de Transformers, Text Generation Inference (el tag text-generation-inference está presente), endpoints compatibles de Hugging Face, y conversión a GGUF para llama.cpp u Ollama (no documentada por el autor).
+- Latencia y throughput: no disponibles. Por el tamaño (60 M de parámetros) se espera latencia de milisegundos por resumen en GPU moderna, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | ROUGE-1 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| resumidor-t5-cnn | 60,5 M | no disponible | 37,34 | Apache 2.0 | Hugging Face |
-| google-t5/t5-small | 60,5 M | 512 tokens (arquitectura T5) | no disponible como resumen especifico | Apache 2.0 | Hugging Face |
-| google/mt5-small | 300 M | 512 tokens (aproximado) | no disponible | Apache 2.0 | Hugging Face |
-| facebook/bart-base | 139 M | 1024 tokens | no disponible | MIT | Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| resumidor-t5-cnn | 60,5 M | 512 entrada / 60-80 salida | Apache 2.0 | Fine-tuning de t5-small sobre 200 artículos de CNN/DailyMail |
+| google-t5/t5-small | 60,5 M | 512 | Apache 2.0 | Modelo base multiuso; requiere fine-tuning para resumen |
+| google/pegasus-cnn_dailymail | ~568 M | 1024 | Apache 2.0 | Fine-tuning específico de PEGASUS sobre CNN/DailyMail completo |
+| facebook/bart-large-cnn | ~406 M | 1024 | MIT | Fine-tuning de BART sobre CNN/DailyMail |
 
-La comparativa se limita a parametros, licencia y disponibilidad, ya que no se han publicado resultados de ROUGE para los modelos alternativos en la informacion proporcionada. El contexto de 512 tokens de T5-small es una referencia arquitectonica, no un dato declarado en la model card de este fine-tuning.
+La comparación de rendimiento cuantitativo con pegasus-cnn_dailymail y bart-large-cnn no está disponible en la información proporcionada, ya que el autor solo reporta ROUGE sobre 30 ejemplos de validación. En términos de tamaño, resumidor-t5-cnn es entre 7 y 9 veces menor que las alternativas especializadas, lo que se traduce en menor calidad esperada pero también en un coste de despliegue mucho más bajo.
 
 ## Limitaciones y advertencias
 
-- La model card no especifica el dataset de entrenamiento, por lo que se desconoce el dominio y la distribucion de los datos; el rendimiento fuera de ese dominio puede degradarse.
-- No se declaran los idiomas soportados; el modelo base T5-small esta entrenado principalmente en ingles, por lo que el rendimiento en castellano no esta garantizado.
-- Riesgo de alucinacion: como todo modelo generativo, puede producir resumenes con informacion no presente en el texto fuente, especialmente en documentos largos o con jerga tecnica.
-- La longitud de contexto no esta documentada; T5-small tiene un limite arquitectonico de 512 tokens, lo que restringe el resumen de documentos largos sin truncado o chunking previo.
-- Los resultados ROUGE declarados proceden de un unico conjunto de evaluacion no descrito, por lo que no son directamente comparables con otros modelos.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo se distribuye sin garantias y el autor no ofrece soporte ni documentacion adicional.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere que no ha sido validado por la comunidad.
-- No se han publicado resultados de benchmarks independientes; los datos de ROUGE son autodeclarados por el autor.
+- Entrenado con solo 200 artículos y validado con 30: la generalización es muy limitada y los ROUGE reportados no son representativos del rendimiento sobre corpus reales.
+- Riesgo elevado de alucinación y de copiar fragmentos literales del artículo de entrada, dado el escaso ajuste.
+- Ventana de entrada de 512 tokens: los artículos más largos deben truncarse, con pérdida de información.
+- Salida limitada a 60-80 tokens, lo que impide resúmenes detallados.
+- Solo inglés; no se declaran capacidades multilingües.
+- Sin datos sobre sesgos; al derivar de noticias, puede reproducir sesgos presentes en CNN/DailyMail.
+- Uso previsto declarado como académico (curso de Machine Learning); no se recomienda su uso en producción sin una evaluación adicional.
+- Licencia Apache 2.0 permite uso comercial, pero la calidad del modelo hace desaconsejable ese escenario.
+- No hay métricas de latencia, throughput ni evaluación humana publicadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/elena1346/resumidor-t5-cnn
-- Modelo base google-t5/t5-small: https://huggingface.co/google-t5/t5-small
-- Documentacion de Transformers sobre T5: https://huggingface.co/docs/transformers/model_doc/t5
+- Modelo base: https://huggingface.co/google-t5/t5-small
+- Dataset CNN/DailyMail 3.0.0: https://huggingface.co/datasets/cnn_dailymail
+- Documentación de T5 en Transformers: https://huggingface.co/docs/transformers/model_doc/t5
 - Pipeline de summarization: https://huggingface.co/docs/transformers/main_classes/pipelines#transformers.SummarizationPipeline
-- Paper original de T5 (Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer): https://arxiv.org/abs/1910.10683

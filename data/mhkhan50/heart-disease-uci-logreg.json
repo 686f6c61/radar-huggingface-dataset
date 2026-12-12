@@ -5,7 +5,7 @@
   "author": "MHkhan50",
   "url": "https://huggingface.co/MHkhan50/heart-disease-uci-logreg",
   "created_at": "2026-12-04T17:42:55.000Z",
-  "updated_at": "2026-12-04T17:42:57.000Z",
+  "updated_at": "2026-12-11T15:10:21.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "tabular-classification",
@@ -14,6 +14,7 @@
   "tags": [
     "sklearn",
     "joblib",
+    "custom",
     "tabular-classification",
     "logistic-regression",
     "heart-disease",

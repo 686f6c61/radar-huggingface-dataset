@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "LibreYOLO/LibreDFINEx-sem",
+  "slug": "libreyolo-libredfinex-sem",
+  "author": "LibreYOLO",
+  "url": "https://huggingface.co/LibreYOLO/LibreDFINEx-sem",
+  "created_at": "2026-12-11T21:33:38.000Z",
+  "updated_at": "2026-12-11T21:34:10.000Z",
+  "license": "apache-2.0-code--cityscapes-non-commercial-weights",
+  "license_family": "oss",
+  "pipeline_tag": "image-segmentation",
+  "library": "libreyolo",
+  "languages": [],
+  "tags": [
+    "libreyolo",
+    "image-segmentation",
+    "semantic-segmentation",
+    "d-fine",
+    "cityscapes",
+    "dataset:cityscapes",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 226535423,
+  "storage_human": "227 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Models compatible with the LibreYOLO library - Hugging Face",
+      "url": "https://huggingface.co/models?library=libreyolo&p=4&sort=trending",
+      "snippet": "LibreYOLO/LibrePIDNets-sem. Image Segmentation • Updated Oct 30 • 83 ... LibreYOLO/LibreDFINEx-seg. Image Segmentation • Updated 29 days ago • 186 ..."
+    }
+  ]
+}

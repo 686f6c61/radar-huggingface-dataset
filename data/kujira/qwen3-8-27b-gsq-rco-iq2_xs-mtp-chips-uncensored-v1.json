@@ -29,7 +29,7 @@
     "conversational"
   ],
   "likes": 4,
-  "downloads_30d": 1354,
+  "downloads_30d": 1338,
   "trending_score": 0,
   "parameters": 27320697856,
   "parameters_human": "27.32B",
@@ -46,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Kujira/Qwen3.8-27B-GSQ-RCO-IQ2_XS-mtp-CHiPS-Abliterated-v1",
-  "renamed_at": "2026-11-11T03:09:42.289Z",
+  "renamed_to": "Kujirachan/Qwen3.8-27B-GSQ-RCO-IQ2_XS-mtp-CHiPS-Abliterated-v1",
+  "renamed_at": "2026-12-12T04:16:28.747Z",
   "benchmarks": [],
   "sources": [
     {

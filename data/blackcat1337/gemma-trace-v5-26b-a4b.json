@@ -5,7 +5,7 @@
   "author": "BlackCat1337",
   "url": "https://huggingface.co/BlackCat1337/gemma-trace-v5-26b-a4b",
   "created_at": "2026-12-08T20:15:24.000Z",
-  "updated_at": "2026-12-09T18:24:30.000Z",
+  "updated_at": "2026-12-11T13:52:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -39,7 +39,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 41,
+  "downloads_30d": 48,
   "trending_score": 0,
   "parameters": 25805936206,
   "parameters_human": "25.81B",
@@ -51,13 +51,86 @@
     "safetensors"
   ],
   "is_conversational": true,
-  "gated": false,
+  "gated": true,
   "disabled": false,
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
   "renamed_to": "BlackCat1337/lucidgemma",
   "renamed_at": "2026-12-10T02:45:39.067Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Cross-View Spatial Consistency & Occlusion Abstention",
+      "dataset": "T-LESS Real-Val (180 items, 20 scenes, 3 seeds)",
+      "metric": "T2/T3 Scene-Macro Accuracy",
+      "value": 51.82
+    },
+    {
+      "task": "Cross-View Spatial Consistency & Occlusion Abstention",
+      "dataset": "T-LESS Real-Val (180 items, 20 scenes, 3 seeds)",
+      "metric": "Occlusion Hallucination Rate (U+, lower is better)",
+      "value": 67.74
+    },
+    {
+      "task": "Cross-View Spatial Consistency & Occlusion Abstention",
+      "dataset": "T-LESS Real-Val (180 items, 20 scenes, 3 seeds)",
+      "metric": "Visible False Abstention Rate (F+, lower is better)",
+      "value": 12.2
+    },
+    {
+      "task": "Sealed Cross-View Spatial Consistency",
+      "dataset": "Sealed YCB-V Real-Test (119 items, 12 scenes, 3 seeds)",
+      "metric": "T2/T3 Scene-Macro Accuracy (RTX 6000 PRO)",
+      "value": 62.81
+    },
+    {
+      "task": "Sealed Cross-View Spatial Consistency",
+      "dataset": "Sealed YCB-V Real-Test (119 items, 12 scenes, 3 seeds)",
+      "metric": "T2/T3 Scene-Macro Accuracy (Ampere A100-80GB)",
+      "value": 63.33
+    },
+    {
+      "task": "Sealed Cross-View Spatial Consistency",
+      "dataset": "Sealed YCB-V Real-Test (119 items, 12 scenes, 3 seeds)",
+      "metric": "Visible False Abstention Rate (F+, lower is better)",
+      "value": 1.68
+    },
+    {
+      "task": "Embodied Spatial Reasoning",
+      "dataset": "FlagEval/ERQA (400 items, native, 3 seeds)",
+      "metric": "Native Accuracy (RTX 6000 PRO)",
+      "value": 49
+    },
+    {
+      "task": "Embodied Spatial Reasoning",
+      "dataset": "FlagEval/ERQA (400 items, native, 3 seeds)",
+      "metric": "Native Accuracy (Ampere A100-80GB)",
+      "value": 48.5
+    },
+    {
+      "task": "Embodied Spatial Reasoning",
+      "dataset": "RoboSpatial-Home (228 items, native, 3 seeds)",
+      "metric": "Native Accuracy (RTX 6000 PRO)",
+      "value": 61.84
+    },
+    {
+      "task": "Embodied Spatial Reasoning",
+      "dataset": "RoboSpatial-Home (228 items, native, 3 seeds)",
+      "metric": "Native Accuracy (Ampere A100-80GB)",
+      "value": 61.4
+    },
+    {
+      "task": "Blinded Free-Form Real-Photo Spatial QA",
+      "dataset": "Sealed OCID Free-Form Panel (236 items, dual-blind kappa=0.988-1.000)",
+      "metric": "Dual-Blind Scene-Macro Semantic Accuracy",
+      "value": 77.71
+    },
+    {
+      "task": "General Multimodal Retention",
+      "dataset": "Historical General-Check-150 (150 items, 5 axes, 3 seeds)",
+      "metric": "5-Axis Mean Accuracy (149/150, 0.0 pp worst axis drop)",
+      "value": 99.33
+    }
+  ],
   "sources": []
 }

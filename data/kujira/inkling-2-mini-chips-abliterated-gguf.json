@@ -29,7 +29,7 @@
     "conversational"
   ],
   "likes": 21,
-  "downloads_30d": 37715,
+  "downloads_30d": 38337,
   "trending_score": 9.799999999999999,
   "parameters": 26070390272,
   "parameters_human": "26.07B",
@@ -46,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Kujirachan/Inkling-2-Mini-CHiPS-Abliterated-GGUF",
+  "renamed_at": "2026-12-12T04:16:26.314Z",
   "benchmarks": [],
   "sources": []
 }

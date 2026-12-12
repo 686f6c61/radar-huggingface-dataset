@@ -2,92 +2,96 @@
 
 ## Resumen
 
-EKA-1 es un modelo de lenguaje orientado a matematicas, codigo y razonamiento (MCR, por sus siglas en ingles) desarrollado en el marco del Project EKA y financiado por la IndiaAI Mission. Se trata de un modelo hibrido que combina bloques Mamba-2, Latent Mixture-of-Experts (MoE latente) y Multi-Latent Attention, con 26.300 millones de parametros totales y 3.600 millones activos por token, lo que le permite mantener un coste computacional de inferencia propio de un modelo mucho mas pequeno.
+EKA-1-GGUF es la distribucion en formato GGUF del modelo soketlabs/EKA-1, un modelo de lenguaje de texto orientado a matematicas, codigo y razonamiento (MCR, Math-Code-Reasoning) desarrollado bajo el Proyecto EKA y financiado por la IndiaAI Mission. Esta version esta pensada para su uso con llama.cpp y ofrece los pesos del modelo base ya cuantizados en tres variantes (BF16, Q8_0 y Q5_K_M) con la plantilla de chat embebida en cada fichero.
 
-El repositorio `soketlabs/EKA-1-GGUF` contiene las conversiones a formato GGUF del modelo base `soketlabs/EKA-1`, pensadas para su uso con llama.cpp. Incluye tres cuantizaciones (BF16, Q8_0 y Q5_K_M), lo que facilita el despliegue en entornos locales y en hardware con recursos limitados sin necesidad de GPUs de centro de datos.
+El modelo base emplea una arquitectura hibrida que combina bloques Mamba-2, Latent Mixture-of-Experts y Multi-Latent Attention, con 26.300 millones de parametros totales y 3.600 millones activos por token, y una ventana de contexto de 64.000 tokens ampliable mediante YaRN. Esta combinacion busca un equilibrio entre eficiencia de inferencia (al activar solo una fraccion de los parametros) y calidad en tareas de razonamiento y codigo.
 
-La relevancia de esta ficha radica en que EKA-1 introduce una arquitectura hibrida poco habitual (Mamba-2 + MoE latente + MLA) con una ventana de contexto de 65.536 tokens, y su version GGUF permite evaluar el modelo en infraestructura convencional. Es importante senalar que la arquitectura `eka` aun no esta soportada por el llama.cpp upstream, por lo que requiere una compilacion especifica.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de gran tamano en hardware mas modesto gracias a la cuantizacion, aunque con una salvedad tecnica importante: la arquitectura `eka` aun no esta soportada por llama.cpp upstream, por lo que es necesario aplicar un parche especifico sobre un commit concreto antes de compilar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Hibrida: Mamba-2 + Latent Mixture-of-Experts + Multi-Latent Attention |
-| Parametros totales | 26,3 B (25.272.149.184 segun safetensors del modelo base) |
-| Parametros activos | 3,6 B por token |
-| Longitud de contexto | 65.536 tokens (64K) |
-| Tipos de cuantizacion | BF16, Q8_0, Q5_K_M |
+| Parametros totales | 26.300 millones (segun model card); 25.272.149.184 segun safetensors |
+| Parametros activos | 3.600 millones por token |
+| Longitud de contexto | 64.000 tokens (por defecto, YaRN); ampliable a 128K+ con `--rope-scale` |
+| Tipos de cuantizacion | BF16, Q8_0, Q5_K_M (esta ultima con importance matrix) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-EKA-1 emplea una arquitectura hibrida que combina tres componentes: bloques Mamba-2 (modelo de espacio de estados) para el procesamiento secuencial eficiente, capas de Latent Mixture-of-Experts que activan solo 3.600 millones de parametros por token de los 26.300 millones totales, y Multi-Latent Attention (MLA), una variante de atencion con compresion de las claves y valores que reduce el uso de memoria en contexto largo. Esta combinacion busca equilibrar la eficiencia de los SSM con la capacidad expresiva de la atencion y la escalabilidad del enrutamiento MoE.
+EKA-1 es un transformer hibrido que sustituye parte del stack de atencion clasico por bloques Mamba-2 (modelo de espacio de estados) combinados con Multi-Latent Attention y capas Latent Mixture-of-Experts. El resultado es un modelo de 26.300 millones de parametros totales en el que solo se activan 3.600 millones por token, lo que reduce el coste computacional de la inferencia manteniendo una capacidad de representacion propia de un modelo mucho mayor.
 
-La model card del repositorio GGUF no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Toda esa informacion se remite a la model card del modelo base y al informe tecnico enlazado. La plantilla de chat esta embebida en cada archivo GGUF, y los ajustes de muestreo recomendados son temperatura 0,7 y top-p 1,0.
+La ventana de contexto por defecto es de 64.000 tokens, configurada mediante YaRN (`4096 * 16`), y puede extenderse a 128K o mas ajustando `--rope-scale` en llama.cpp. La model card remite al informe tecnico del modelo base para los detalles de datos de entrenamiento, composicion del dataset y posibles fases de alineacion (RLHF/DPO); esta informacion no se detalla en la ficha de la version GGUF.
 
 ## Capacidades
 
 - Generacion de texto orientada a matematicas, programacion y razonamiento logico (perfil MCR).
-- Razonamiento multi-paso, segun la orientacion declarada del modelo hacia tareas de razonamiento.
-- Conversacion multi-turno mediante plantilla de chat embebida y soporte de `--jinja` en llama.cpp.
-- Ventana de contexto de 65.536 tokens para documentos largos y conversaciones extensas.
-- Inferencia eficiente gracias a los 3,6 B de parametros activos por token.
-- Compatibilidad con API compatible con OpenAI a traves de `llama-server`.
+- Razonamiento multi-paso, adecuado para problemas que requieren descomposicion y verificacion.
+- Generacion y comprension de codigo en contextos de desarrollo.
+- Conversacion multi-turno gracias a la plantilla de chat embebida y a la ventana de 64K tokens.
+- Servicio mediante API compatible con OpenAI a traves de `llama-server`.
+- Contexto extendido hasta 128K+ tokens con ajuste de RoPE scaling.
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponible.
-- Cobertura multilingue: no disponible.
+- Capacidades multimodales (vision, audio): no disponibles; el modelo es exclusivamente de texto.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Asistencia en programacion: el modelo puede generar y revisar codigo en tareas de desarrollo, aprovechando su especializacion en codigo y su contexto de 64K para analizar repositorios o archivos extensos.
-- Resolucion de problemas matematicos: adecuado para tutoria automatica, verificacion de demostraciones o generacion de ejercicios resueltos paso a paso, dado su enfoque MCR.
-- Razonamiento sobre documentos largos: con 65.536 tokens de contexto puede procesar informes tecnicos, articulos cientificos o expedientes completos en una sola pasada.
-- Despliegue local en estaciones de trabajo: la cuantizacion Q5_K_M (20,3 GB) permite ejecutar el modelo en una GPU de consumo de gama alta con 24 GB de VRAM.
-- Servicio de API interna: mediante `llama-server` se puede exponer un endpoint compatible con OpenAI para integrarlo en aplicaciones existentes sin reescribir el cliente.
-- Prototipado e investigacion de arquitecturas hibridas: util para estudiar el comportamiento de Mamba-2 combinado con MoE latente y MLA en tareas de razonamiento.
-- Evaluacion comparativa de cuantizaciones: los tres archivos (BF16, Q8_0, Q5_K_M) permiten medir la degradacion de calidad frente al coste de memoria.
+- Razonamiento matematico asistido: el modelo puede resolver problemas paso a paso y explicar el procedimiento, aprovechando su entrenamiento especifico en matematicas y su capacidad de razonamiento multi-paso.
+- Generacion de codigo en local: con la cuantizacion Q5_K_M (20,3 GB) es viable desplegar un asistente de programacion en una estacion de trabajo con GPU consumer de gama alta, sin depender de la nube.
+- Analisis de repositorios y documentos largos: la ventana de 64K tokens permite procesar ficheros de codigo extensos o documentacion tecnica completa en una sola pasada.
+- Servicio de API interna: `llama-server` expone una API compatible con OpenAI, lo que facilita integrar el modelo en herramientas internas, pipelines de CI/CD o prototipos de agentes.
+- Educacion y tutoria tecnica: el perfil MCR lo hace adecuado para explicar conceptos de matematicas y programacion con razonamiento detallado.
+- Procesamiento por lotes en CPU/GPU mixto: al poder repartir capas entre GPU y CPU (sin `-ngl all`), encaja en entornos con VRAM limitada para tareas de generacion no interactivas.
+- Investigacion sobre arquitecturas hibridas: util para estudiar el comportamiento de Mamba-2 + MoE en tareas de razonamiento frente a transformers densos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al informe tecnico del modelo base (https://soket.ai/reports/eka-1-technical-report.pdf) para los datos de evaluacion, pero no se incluyen cifras en la ficha de la version GGUF.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 21-22 GB para Q5_K_M (20,3 GB de pesos), 28-30 GB para Q8_0 (26,9 GB) y 52-55 GB para BF16 (50,6 GB), considerando margen para cache KV y contexto.
-- GPU recomendadas: A100 40/80 GB o H100 para BF16 y Q8_0 con contexto completo; RTX 4090 (24 GB) o RTX A6000 (48 GB) para Q5_K_M.
-- Cabe en GPU de consumo: si, Q5_K_M en RTX 4090 / RTX 3090 (24 GB) con contexto reducido; Q8_0 requiere 40 GB o mas.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`) con una compilacion que incluya soporte para la arquitectura `eka`. No se menciona soporte en vLLM, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (aproximada, solo pesos):
+  - BF16: ~50,6 GB.
+  - Q8_0: ~26,9 GB.
+  - Q5_K_M: ~20,3 GB.
+- GPU recomendadas: A100 80 GB o H100 para BF16; A100 40 GB, L40S o RTX 6000 Ada para Q8_0; RTX 4090 (24 GB) o RTX 3090 para Q5_K_M.
+- Cabe en GPU consumer: si, con Q5_K_M en tarjetas de 24 GB; Q8_0 requiere 32 GB o mas o reparto parcial con CPU.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`) con el parche `llama-cpp-eka.patch` aplicado sobre el commit `8e821c729`. No hay soporte upstream todavia, por lo que vLLM, TGI u Ollama no estan disponibles de forma directa.
+- Reparto GPU/CPU: omitir `-ngl all` permite que llama.cpp coloque tantas capas como permita la memoria y ejecute el resto en CPU.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento publicados que permitan una comparacion cuantitativa fiable. A continuacion se comparan caracteristicas estructurales con alternativas de tamano y perfil similares.
-
-| Modelo | Parametros totales / activos | Contexto | Arquitectura | Licencia |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| EKA-1 (este modelo) | 26,3 B / 3,6 B | 64K | Hibrida Mamba-2 + MoE latente + MLA | Apache 2.0 |
-| Qwen2.5-32B | 32,5 B densos | 128K | Transformer denso | Apache 2.0 |
-| Mixtral 8x7B | 46,7 B / 12,9 B | 32K | MoE transformer | Apache 2.0 |
-| DeepSeek-Coder-V2-Lite | 15,7 B / 2,4 B | 128K | MoE transformer | DeepSeek License |
+| EKA-1 (GGUF) | 26,3B / 3,6B | 64K (ampliable a 128K+) | Apache 2.0 | GGUF en HF, requiere parche de llama.cpp |
+| Modelos MoE de tamano similar | no disponible | no disponible | no disponible | no disponible |
+| Modelos densos de ~7B-13B | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion de rendimiento en benchmarks no esta disponible.
+No se dispone de datos de benchmarks ni de modelos comparables verificados en la informacion proporcionada para establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- No se han documentado sesgos conocidos en la informacion proporcionada; se recomienda consultar el informe tecnico del modelo base.
-- Riesgo de alucinacion inherente a los modelos generativos; no hay evaluaciones publicadas de tasa de alucinacion.
-- Idiomas soportados no especificados: no se garantiza un rendimiento adecuado fuera del ingles o de los idiomas con los que se entreno.
-- La arquitectura `eka` no esta soportada por llama.cpp upstream; es necesario compilar una version con soporte especifico, lo que anade complejidad operativa y riesgo de desactualizacion.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y del informe tecnico.
-- El repositorio registra 0 descargas en el momento de la consulta, lo que sugiere una adopcion muy limitada y escasa validacion por parte de la comunidad.
-- El contexto de 64K puede degradarse en calidad en los extremos de la ventana; no hay datos publicados sobre rendimiento por longitud.
-- No se dispone de informacion sobre soporte de tool calling, vision o audio, por lo que no deben asumirse en produccion.
+- La arquitectura `eka` no esta soportada por llama.cpp upstream: es obligatorio aplicar el parche sobre el commit `8e821c729`, lo que complica el despliegue y el mantenimiento.
+- El modelo esta enfocado a matematicas, codigo y razonamiento; su rendimiento en otras tareas (redaccion creativa, dialogo general) no esta documentado.
+- Riesgo de alucinacion inherente a los modelos generativos, especialmente en problemas matematicos o de codigo que requieran verificacion formal.
+- Idiomas soportados no disponibles: no se puede garantizar un rendimiento multilingue fuera del ingles sin datos adicionales.
+- La ventana de contexto extendida (128K+) requiere ajuste manual de `--rope-scale` y puede degradar la calidad si se configura incorrectamente.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar el informe tecnico y la model card del modelo base para condiciones adicionales.
+- El tamano del repositorio (97,8 GB) implica requisitos de almacenamiento y ancho de banda considerables.
+- La fecha de creacion indicada (2026) debe tratarse con cautela; verificar la procedencia del modelo antes de usarlo en produccion.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/soketlabs/EKA-1-GGUF
+- Modelo GGUF en Hugging Face: https://huggingface.co/soketlabs/EKA-1-GGUF
 - Modelo base: https://huggingface.co/soketlabs/EKA-1
 - Informe tecnico: https://soket.ai/reports/eka-1-technical-report.pdf
+- Parche de llama.cpp: https://huggingface.co/soketlabs/EKA-1-GGUF/blob/main/llama_cpp_patch/llama-cpp-eka.patch
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
 - Formulario de feedback: https://docs.google.com/forms/d/e/1FAIpQLSfeNsJGX1kG6PrqPd7awkBhZD5NfuqUA3av7Fp4c6xIRvXeAw/viewform

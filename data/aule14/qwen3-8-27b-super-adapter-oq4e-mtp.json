@@ -5,7 +5,7 @@
   "author": "Aule14",
   "url": "https://huggingface.co/Aule14/Qwen3.8-27B-super-adapter-oQ4e-mtp",
   "created_at": "2026-11-28T18:15:14.000Z",
-  "updated_at": "2026-11-28T18:32:14.000Z",
+  "updated_at": "2026-12-11T11:17:53.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,6 +27,7 @@
     "agents",
     "hermes-agent",
     "quantized",
+    "harness-adapter",
     "text-generation",
     "conversational",
     "en",
@@ -38,7 +39,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 237,
+  "downloads_30d": 239,
   "trending_score": 0,
   "parameters": 27781427952,
   "parameters_human": "27.78B",
@@ -59,16 +60,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Lidl : Commandez en ligne et retrouvez nos produits en supermarché",
-      "url": "https://www.lidl.fr/",
-      "snippet": "Dans votre boutique en ligne LIDL, vous trouverez les dernières offres sur l'ensemble de nos produits : mode, bricolage & jardinage, …"
-    },
-    {
-      "title": "Supermarchés et Horaires - Lidl.fr",
-      "url": "https://www.lidl.fr/c/supermarches-et-horaires/s10019824",
-      "snippet": "Retrouvez les horaires de nos supermarchés et les différentes équipements à votre disposition en supermarchés. Inscrivez -vous ! …"
-    }
-  ]
+  "sources": []
 }

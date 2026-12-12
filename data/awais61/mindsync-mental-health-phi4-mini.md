@@ -2,103 +2,87 @@
 
 ## Resumen
 
-mindsync-mental-health-phi4-mini es un ajuste fino (fine-tuning) del modelo phi-4-mini-instruct de Microsoft, publicado por el usuario awais61 en Hugging Face. El modelo se ha entrenado mediante SFT (supervised fine-tuning) sobre la version cuantizada a 4 bits de Unsloth (unsloth/phi-4-mini-instruct-unsloth-bnb-4bit), utilizando la libreria TRL de Hugging Face. El nombre sugiere un proposito orientado a dominios de salud mental y diario terapeutico, en linea con el producto MindSync, aunque la model card no documenta el dataset, el dominio ni los objetivos de entrenamiento.
+mindsync-mental-health-phi4-mini es un ajuste fino (fine-tuning) del modelo Phi-4-mini-instruct de Microsoft, publicado por el usuario awais61 en Hugging Face. El modelo parte de la versión cuantizada en 4 bits de Unsloth (unsloth/Phi-4-mini-instruct-unsloth-bnb-4bit) y se ha entrenado mediante Supervised Fine-Tuning (SFT) con la librería TRL, presumiblemente para tareas relacionadas con salud mental, tal como indica su nombre.
 
-Se trata de un modelo denso de tipo transformer decoder-only, heredando del base phi-4-mini una arquitectura compacta (aproximadamente 3,8 mil millones de parametros y una ventana de contexto de 128 000 tokens, segun las especificaciones publicas de Microsoft). El repositorio ocupa 0,1 GB, lo que resulta llamativamente pequeno para un modelo de ese tamano incluso en 4 bits, y sugiere que podria tratarse de adaptadores LoRA o de pesos parciales en lugar de un modelo completo fusionado.
+El modelo base Phi-4-mini es un transformer denso de aproximadamente 3.800 millones de parámetros, diseñado por Microsoft para instrucciones generales con una ventana de contexto de 128.000 tokens. Este ajuste hereda esa arquitectura y capacidad de contexto, pero no se ha publicado información detallada sobre el dataset de entrenamiento, el número de tokens utilizados ni la composición de los datos.
 
-Su relevancia practica es limitada por el momento: cero descargas, cero likes, licencia sin declarar de forma valida y ausencia total de benchmarks, evaluaciones o documentacion del dataset. Es interesante como ejemplo de fine-tuning ligero con Unsloth+TRL sobre la familia Phi-4-mini, pero no constituye una opcion recomendable para produccion sin una evaluacion adicional por parte del usuario.
+La relevancia de este modelo es limitada y debe evaluarse con cautela: se trata de una publicación con cero descargas, sin licencia declarada explícitamente, sin idiomas especificados y sin benchmarks publicados. Es un artefacto de investigación o experimento personal más que un modelo listo para producción, y su uso en contextos clínicos reales no está respaldado por ninguna validación documentada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (heredada de phi-4-mini-instruct) |
-| Parametros totales | 3,8B aproximadamente (heredado del modelo base; no confirmado en la model card) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 128 000 tokens (heredada del modelo base; no confirmada en la model card) |
-| Tipos de cuantizacion | Base en bitsandbytes 4-bit (NF4); pesos publicados en safetensors. GGUF y otras cuantizaciones no disponibles |
-| Idiomas soportados | No disponible en la ficha del ajuste; el modelo base declara soporte multilingue |
-| Licencia | No disponible (la model card contiene el valor invalido "licence: license"; el modelo base phi-4-mini-instruct es MIT) |
+| Arquitectura | Transformer denso (heredada de Phi-4-mini de Microsoft) |
+| Parámetros totales | Aproximadamente 3.800 millones (según el modelo base Phi-4-mini) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 128.000 tokens (según el modelo base Phi-4-mini; no confirmado explícitamente en la model card) |
+| Tipos de cuantización | El modelo base está cuantizado en 4 bits (bnb-4bit); el ajuste se distribuye en safetensors de precisión completa o mixta (5,6 GB de repositorio) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible (la model card incluye "licence: license", sin especificar) |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 0,1 GB |
-| Modelo base | unsloth/phi-4-mini-instruct-unsloth-bnb-4bit |
-| Framework de entrenamiento | TRL 1.14.0 + SFT |
-| Libreria declarada | transformers |
-| Pipeline | no disponible |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-09-25 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del checkpoint unsloth/phi-4-mini-instruct-unsloth-bnb-4bit, que a su vez es una version cuantizada a 4 bits (bitsandbytes, NF4) del microsoft/Phi-4-mini-instruct. La arquitectura subyacente es la de phi-4-mini: un transformer decoder-only denso de aproximadamente 3,8B parametros, disenado por Microsoft Research con enfasis en la calidad de los datos de entrenamiento mas que en la escala. El entrenamiento del modelo original se realizo sobre corpus filtrados y mayoritariamente sinteticos, con fases posteriores de ajuste por instrucciones y preferencias.
+El modelo hereda la arquitectura del transformer denso de Phi-4-mini, que emplea atención por cabezas agrupadas (grouped-query attention), activaciones SwiGLU y normalización RMSNorm, con un tokenizador de vocabulario de 200.000 tokens compartido con la familia Phi-4. El ajuste se realizó sobre la versión del modelo base cuantizada en 4 bits mediante bitsandbytes y preparada por Unsloth, lo que sugiere un entrenamiento con requisitos de memoria reducidos (posiblemente en una GPU de consumo).
 
-El ajuste publicado se ha realizado exclusivamente con SFT (supervised fine-tuning) a traves de TRL, segun la model card. No se documenta el dataset utilizado, el numero de pasos, la tasa de aprendizaje, el rango LoRA (si aplica) ni si hubo fases posteriores de DPO, RLHF o RLVR. Tampoco se especifica la composicion linguistica ni el equilibrio de dominios del corpus de ajuste. El unico dato tecnico adicional es el entorno de ejecucion declarado: PyTorch 2.10.0+cu128, Transformers 5.5.0, Datasets 4.3.0 y Tokenizers 0.22.2.
-
-Dado el tamano del repositorio (0,1 GB), es plausible que el artefacto publicado consista en adaptadores LoRA en lugar de los pesos completos fusionados; en cualquier caso, la model card no lo aclara y el autor no documenta si los pesos requieren fusionarse con el modelo base antes de su uso.
+El entrenamiento utilizó Supervised Fine-Tuning con TRL 1.16.0, Transformers 5.17.0, PyTorch 2.10.0+cu128 y Datasets 4.8.5. No se especifica el número de ejemplos, tokens, épocas, hiperparámetros ni la procedencia del dataset de salud mental. No hay evidencia de RLHF, DPO ni etapas de alineación posteriores al SFT. La model card no documenta ninguna innovación técnica adicional más allá del propio proceso de fine-tuning.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato de chat multi-turno, segun el ejemplo de `pipeline` incluido en la model card.
-- Razonamiento basico y respuesta a preguntas, heredado de phi-4-mini-instruct (capacidades STEM, matematicas, logica y codigo en el modelo base).
-- Soporte de instrucciones de sistema y formato de mensajes con roles (`user`, `assistant`), tal y como se muestra en el snippet de uso.
-- Compatibilidad declarada con endpoints de Hugging Face (etiqueta `endpoints_compatible`).
-- Capacidades multilingues: no documentadas en el ajuste; el modelo base declara soporte para multiples idiomas.
-- Tool calling, function calling, agentes y razonamiento multi-paso: no documentados en la ficha, aunque el modelo base phi-4-mini-instruct si los soporta parcialmente.
-- Modo de razonamiento explicito (thinking mode), vision o audio: no disponibles.
-- Capacidades especificas del dominio de salud mental: no verificadas ni evaluadas en la model card, a pesar del nombre del modelo.
+- Generación de texto conversacional multi-turno, heredada del modelo base Phi-4-mini-instruct.
+- Razonamiento y matemáticas a nivel de modelo pequeño (capacidades del base, no verificadas tras el ajuste).
+- Generación de código y comprensión de instrucciones técnicas (heredadas del base).
+- Soporte de tool calling y function calling: el modelo base Phi-4-mini lo soporta; no se confirma que el ajuste lo preserve.
+- Capacidades multilingües del base (aproximadamente 20 idiomas en Phi-4-mini); no confirmadas en este ajuste.
+- Especialización declarada en salud mental, sin documentación sobre el alcance real de dicha especialización.
+- No se documenta modo de razonamiento explícito (thinking mode), visión ni audio.
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales de salud mental: el modelo puede emplearse como banco de pruebas para interfaces de diario terapeutico o chatbots de apoyo emocional, aprovechando la ventana de contexto larga heredada de phi-4-mini. Requiere validacion clinica y supervision profesional antes de cualquier uso real.
-- Generacion de respuestas empaticas en aplicaciones de acompanamiento emocional: util para experimentar con prompts de tono empatico en entornos controlados y con revision humana obligatoria.
-- Filtrado y clasificacion de textos relacionados con bienestar emocional: puede integrarse en pipelines de preprocesado para etiquetar entradas de usuarios en aplicaciones de salud digital.
-- Despliegue ligero en entornos con recursos limitados: al derivar de un modelo de 3,8B en 4 bits, puede ejecutarse en GPU de consumo para demos locales o entornos de investigacion.
-- Fine-tuning adicional o investigacion academica: sirve como punto de partida para estudiar tecnicas de SFT con Unsloth y TRL sobre modelos compactos.
-- Evaluacion de riesgos y sesgos en modelos de salud mental: util como caso de estudio para medir alucinaciones, respuestas inapropiadas o derivaciones peligrosas en dominios sensibles.
-- Generacion de contenido educativo general (no clinico) en castellano u otros idiomas, siempre que se verifique empiricamente el rendimiento multilingue.
+- Prototipado de asistentes conversacionales en salud mental: el modelo puede emplearse para experimentar con diálogos de apoyo emocional en entornos de investigación, aprovechando el ajuste SFT sobre el base Phi-4-mini. No obstante, al no haber validación clínica, solo es adecuado para pruebas internas.
+- Generación de respuestas empáticas en aplicaciones de bienestar: se podría integrar en un chatbot de acompañamiento emocional no clínico, con contexto largo gracias a los 128.000 tokens heredados del base, aunque la calidad real del ajuste no está verificada.
+- Investigación sobre fine-tuning en dominios sensibles: sirve como ejemplo reproducible de cómo ajustar Phi-4-mini con TRL y Unsloth para un dominio específico, útil para estudiar metodologías de SFT.
+- Clasificación o resumen de textos relacionados con salud mental: el modelo puede procesar notas o transcripciones largas en una sola pasada, aunque no se ha evaluado su precisión en estas tareas.
+- Base para experimentos de alineación y evaluación de seguridad: dado que carece de RLHF documentado, es un candidato para estudiar sesgos y riesgos en modelos ajustados solo con SFT.
+- Educación y simulación de entrevistas clínicas: en entornos formativos controlados, podría generar respuestas de rol para practicar habilidades de comunicación, siempre con supervisión humana y sin uso diagnóstico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de evaluacion (MMLU, HumanEval, GSM8K, MT-Bench ni ninguna otra), y el repositorio no contiene informes de evaluacion del ajuste ni del modelo base.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3 GB en cuantizacion 4 bits y entre 7 y 8 GB en FP16 para un modelo de 3,8B parametros. Estas cifras corresponden al modelo base y no estan confirmadas para este ajuste concreto.
-- GPU recomendadas: NVIDIA RTX 3090, RTX 4090, L4, A10G, A100 o H100 para despliegues con concurrencia. Para uso individual, cualquier GPU con 8 GB o mas de VRAM es suficiente en 4 bits.
-- Compatibilidad con GPU de consumo: si, cabe en tarjetas como RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080 o RTX 4090, tanto en 4 bits como en FP16 en las de mayor VRAM.
-- Opciones de despliegue: transformers (soporte nativo declarado), Hugging Face Inference Endpoints (etiqueta `endpoints_compatible`), vLLM y TGI para servir en produccion, y llama.cpp/Ollama previa conversion a GGUF (no incluida en el repositorio). Para cargar el base en 4 bits es necesario disponer de bitsandbytes.
-- Latencia y throughput estimados: no disponibles. No se han publicado mediciones para este modelo.
+- VRAM estimada para inferencia: aproximadamente 8-9 GB en fp16 (3.800 millones de parámetros × 2 bytes más overhead), unos 4-5 GB en cuantización de 4 bits, y alrededor de 3 GB en GGUF Q4_K_M.
+- GPU recomendadas: A100 o H100 para despliegues de alta concurrencia con contexto completo; RTX 4090, RTX 3090 o L4 para inferencia en fp16 con contexto moderado.
+- Cabe en GPU de consumo: sí, en RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB o superiores en fp16; en GPUs de 8 GB es necesario cuantizar a 4 bits.
+- Opciones de despliegue: transformers con device_map="auto" (documentado en la model card), vLLM, TGI, llama.cpp u Ollama si se convierte a GGUF, y Unsloth para fine-tuning adicional.
+- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| awais61/mindsync-mental-health-phi4-mini | 3,8B (heredado) | 128 000 (heredado) | No disponible (base MIT) | Ajuste no evaluado, sin documentacion de datos |
-| microsoft/Phi-4-mini-instruct | 3,8B | 128 000 | MIT | Modelo oficial, con model card y evaluaciones publicadas |
-| Qwen/Qwen2.5-3B-Instruct | 3,1B | 32 768 (ampliable a 131 072) | Apache 2.0 | Modelo oficial, ampliamente desplegado |
-| meta-llama/Llama-3.2-3B-Instruct | 3,2B | 128 000 | Licencia comunitaria Llama 3.2 | Modelo oficial, con restricciones de uso |
-
-La comparacion directa de rendimiento no es posible porque el ajuste analizado no publica ninguna metrica. Frente a los modelos oficiales de su misma categoria, la principal diferencia es la ausencia de documentacion, evaluacion y licencia clara.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| mindsync-mental-health-phi4-mini | ~3.800 M | 128.000 (heredado) | No disponible | Hugging Face, 0 descargas | Ajuste SFT sin benchmarks ni validación |
+| microsoft/Phi-4-mini-instruct | ~3.800 M | 128.000 | MIT | Hugging Face, ampliamente usado | Modelo base original, con benchmarks publicados |
+| Qwen2.5-3B-Instruct | ~3.100 M | 32.768 | Apache 2.0 | Hugging Face, muy usado | Alternativa de tamaño similar con licencia permisiva |
+| Llama-3.2-3B-Instruct | ~3.200 M | 131.072 | Llama 3.2 Community License | Hugging Face, muy usado | Contexto comparable, licencia con restricciones |
 
 ## Limitaciones y advertencias
 
-- Licencia sin declarar: la model card contiene el valor invalido "licence: license", por lo que el uso comercial queda en un limbo juridico hasta que el autor lo aclare. El modelo base es MIT, pero eso no garantiza automaticamente la licencia del ajuste.
-- Riesgo elevado de alucinacion en dominio clinico: no hay evaluacion alguna que respalde el uso del modelo en contextos de salud mental, donde respuestas incorrectas pueden causar dano.
-- Ausencia total de documentacion del dataset de ajuste: no se conocen el origen, el idioma ni las caracteristicas de los datos de entrenamiento, lo que impide auditar sesgos o calidad.
-- Sesgos conocidos: no disponibles. No se ha realizado ninguna evaluacion de sesgos sobre este ajuste.
-- Capacidades multilingues no verificadas: aunque el modelo base es multilingue, no hay evidencia de que el ajuste conserve ese comportamiento, especialmente si el SFT se hizo solo en ingles.
-- Ambiguedad sobre el artefacto publicado: el tamano de 0,1 GB sugiere que podria tratarse de adaptadores y no de pesos completos, lo que exigiria fusionarlos con el base para su uso.
-- Modelo sin traccion ni validacion comunitaria: cero descargas y cero likes en la fecha consultada, sin issues ni discusiones que aporten informacion adicional.
-- No apto para produccion sin evaluacion previa: no se recomienda su uso en aplicaciones reales sin una bateria propia de pruebas de calidad, seguridad y sesgo.
-- Fecha de creacion inusualmente futura (2026-09-25): conviene verificar la integridad y procedencia del repositorio antes de descargarlo.
+- Ausencia total de benchmarks: no hay evidencia de que el ajuste mejore al modelo base ni de que mantenga sus capacidades generales.
+- Riesgo elevado de alucinación y de respuestas inapropiadas en un dominio sensible como la salud mental; no debe usarse como herramienta diagnóstica ni terapéutica.
+- Licencia no especificada: la model card incluye un campo "licence: license" sin contenido, lo que impide determinar si el uso comercial está permitido. Además, el modelo base Phi-4-mini es MIT, pero el ajuste no declara términos propios.
+- Idiomas no documentados: se desconoce si el ajuste conserva el multilingüismo del base o si el dataset era monolingüe.
+- Dataset de entrenamiento no descrito: no se puede evaluar la calidad, el sesgo ni la representatividad de los datos de salud mental utilizados.
+- Sin etapa de alineación (RLHF/DPO) documentada: mayor probabilidad de respuestas inseguras o no alineadas con expectativas clínicas.
+- Modelo con cero descargas y un solo "like": no ha sido validado por la comunidad ni sometido a revisión independiente.
+- El proceso de entrenamiento partió de una versión cuantizada en 4 bits, lo que puede introducir degradación adicional respecto al modelo base en precisión completa.
+- No apto para producción en entornos clínicos, legales o de atención real a pacientes sin supervisión profesional y auditoría previa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/awais61/mindsync-mental-health-phi4-mini
-- Modelo base (Unsloth, 4-bit): https://huggingface.co/unsloth/phi-4-mini-instruct-unsloth-bnb-4bit
+- Modelo base (Unsloth, cuantizado 4 bits): https://huggingface.co/unsloth/Phi-4-mini-instruct-unsloth-bnb-4bit
 - Modelo original de Microsoft: https://huggingface.co/microsoft/Phi-4-mini-instruct
-- Phi-4 (14B) de Microsoft: https://huggingface.co/microsoft/phi-4
-- Familia Phi en Azure: https://azure.microsoft.com/en-us/products/phi/
 - Repositorio de TRL: https://github.com/huggingface/trl
-- MindSync (producto con nombre coincidente): https://www.mindsync.app/
-- Imagen Docker de Phi-4 (referencia de despliegue): https://hub.docker.com/r/ai/phi4
+- Repositorio de Unsloth: https://github.com/unslothai/unsloth

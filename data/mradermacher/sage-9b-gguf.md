@@ -2,49 +2,49 @@
 
 ## Resumen
 
-SAGE-9B-GGUF es la version cuantizada del modelo SAGE-9B, desarrollada por el usuario mradermacher a partir de los pesos originales publicados por yujl24. Se trata de una coleccion de cuantizaciones estaticas en formato GGUF pensadas para inferencia local eficiente mediante llama.cpp y herramientas compatibles, con un total de 9.197.093.888 parametros en los pesos originales.
+SAGE-9B-GGUF es la versión cuantizada en formato GGUF del modelo multimodal yujl24/SAGE-9B, publicada por el usuario mradermacher, conocido por generar cuantizaciones estáticas de modelos abiertos. El modelo base es un transformer multimodal de aproximadamente 9.200 millones de parámetros orientado a tareas de pregunta-respuesta visual (visual question answering), es decir, responder a preguntas formuladas en lenguaje natural sobre el contenido de imágenes. La cuantización permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles con GGUF.
 
-El modelo base es un transformer conversacional de aproximadamente 9.200 millones de parametros, orientado a tareas de dialogo. La model card del repositorio de cuantizacion no incluye informacion sobre arquitectura detallada, datos de entrenamiento, licencia ni idiomas soportados, por lo que buena parte de las especificaciones tecnicas quedan como no disponibles.
+El modelo se distribuye bajo una licencia propia denominada "sage-research-use", orientada a uso de investigación, y está etiquetado como conversacional y compatible con endpoints. El repositorio incluye tanto los pesos del modelo de lenguaje cuantizados en distintos niveles (desde Q2_K hasta f16) como los ficheros del proyector multimodal (mmproj) necesarios para el procesamiento de imágenes. El modelo base está referenciado en el arXiv con el identificador 2612.11154.
 
-La relevancia de esta ficha radica en que ofrece un conjunto amplio de cuantizaciones (desde Q2_K hasta F16, incluyendo variantes IQ4_XS) que permiten desplegar un modelo de 9B en hardware de consumo, a costa de una perdida de precision que no ha sido documentada por el autor. El repositorio ocupa 85,6 GB en total, lo que refleja la suma de todas las variantes publicadas.
+La relevancia de esta ficha radica en que ofrece una vía práctica para desplegar localmente un modelo multimodal de 9B con requisitos de VRAM moderados, algo poco habitual en modelos de visión-lenguaje de este tamaño. No obstante, la información pública disponible sobre el modelo base es muy limitada: no se detallan la arquitectura interna, los datos de entrenamiento ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalle no disponible) |
-| Parametros totales | 9.197.093.888 |
+| Arquitectura | Transformer multimodal (vision-lenguaje); detalles internos no disponibles |
+| Parametros totales | 9.197.093.888 (aproximadamente 9,2 mil millones) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K; mmproj en f16 y Q8_0 |
+| Idiomas soportados | en (inglés) |
+| Licencia | sage-research-use (licencia propia de uso de investigación) |
 | Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base SAGE-9B mas alla de su naturaleza transformer y su caracter conversacional. El recuento de parametros (9.197.093.888) es el unico dato estructural confirmado, extraido de los pesos en safetensors del modelo original.
+La información disponible no detalla la arquitectura interna del modelo base yujl24/SAGE-9B más allá de que se trata de un modelo multimodal de tipo vision-lenguaje (etiquetado como visual-question-answering). El recuento de parámetros de safetensors confirma un total de 9.197.093.888 parámetros. No se especifica si emplea atención estándar, atención lineal u otra variante, ni la composición del codificador visual.
 
-Respecto al entrenamiento, no se han publicado en la informacion disponible detalles sobre el numero de tokens, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste por instrucciones. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o arquitecturas hibridas. El repositorio de cuantizacion unicamente declara que las variantes son estaticas (quantize_version 2, output_tensor_quantised 1) y que la conversion se realizo desde el formato Hugging Face original.
+En cuanto al entrenamiento, la model card únicamente referencia el dataset yujl24/SAGE-SFT-8K, lo que sugiere una fase de ajuste supervisado (SFT) sobre un conjunto de 8.000 ejemplos, presumiblemente orientado a tareas de pregunta-respuesta visual. No se dispone de información sobre el número de tokens de preentrenamiento, la composición del corpus, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag "conversational" del repositorio indica un uso orientado a dialogo multi-turno.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" sugiere que el modelo puede servirse mediante infraestructura de inferencia estandar compatible con la API de Hugging Face.
-- Capacidades de razonamiento, codigo, matematicas o vision: no disponibles en la informacion proporcionada.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo thinking, audio, vision): no disponibles.
+- Respuesta a preguntas visuales (visual question answering): el modelo acepta imágenes y preguntas en lenguaje natural, y genera respuestas textuales sobre el contenido visual.
+- Generación de texto conversacional: etiquetado como "conversational", apto para diálogos multi-turno.
+- Procesamiento multimodal: requiere el fichero mmproj (proyector multimodal) para integrar las representaciones visuales con el modelo de lenguaje.
+- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" indica que puede servirse a través de infraestructuras de inferencia estándar.
+- Idiomas: únicamente inglés según la model card.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede desplegarse con llama.cpp u Ollama en una estacion de trabajo para mantener conversaciones multi-turno sin conexion, aprovechando las cuantizaciones Q4_K_M o Q5_K_M como equilibrio entre calidad y consumo de memoria.
-- Prototipado de chatbots en entornos con GPU de consumo: las variantes Q3_K_M y Q4_K_S permiten ejecutar el modelo en tarjetas con 8-12 GB de VRAM, lo que facilita iterar sobre prompts y flujos conversacionales antes de escalar a infraestructura mayor.
-- Evaluacion comparativa de cuantizaciones: al ofrecer doce variantes del mismo modelo, el repositorio sirve para medir la degradacion de calidad entre Q2_K, Q4_K_M y F16 en tareas de dialogo concretas.
-- Integracion en pipelines de inferencia compatibles con endpoints: el tag "endpoints_compatible" permite servirlo detras de una API HTTP para aplicaciones web o moviles que consuman un endpoint de chat.
-- Generacion de respuestas en entornos con requisitos de privacidad: al ejecutarse localmente en formato GGUF, los datos no salen del equipo, lo que encaja en escenarios donde no se permite enviar texto a servicios en la nube.
-- Despliegue en CPU para cargas de baja concurrencia: las variantes Q2_K y Q3_K_S reducen el peso a un rango manejable para servidores sin GPU, utiles para tareas de generacion esporadica o procesamiento por lotes.
+- Asistencia en accesibilidad: describir imágenes a personas con discapacidad visual, respondiendo a preguntas sobre el contenido de fotografías o capturas mediante el modelo multimodal.
+- Análisis de documentos escaneados: extraer información de facturas, formularios o tickets respondiendo a preguntas concretas sobre su contenido visual, desplegando el modelo en local con llama.cpp.
+- Moderación de contenido visual: clasificar y describir imágenes en pipelines de revisión, aprovechando la inferencia local para evitar enviar datos sensibles a servicios en la nube.
+- Prototipado de investigación en visión-lenguaje: servir como base para experimentos académicos dado su licencia de uso de investigación y su tamaño manejable de 9B.
+- Soporte en comercio electrónico: responder preguntas de clientes sobre productos a partir de sus imágenes (color, componentes, estado), con despliegue en GPU de consumo.
+- Etiquetado asistido de datasets: generar descripciones y respuestas de referencia para conjuntos de imágenes en inglés, acelerando la anotación manual.
+- Educación interactiva: responder preguntas de estudiantes sobre diagramas, gráficos o ilustraciones en entornos con recursos limitados gracias a las cuantizaciones Q4_K_M de 5,9 GB.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +52,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun cuantizacion y overhead de contexto):
-  - F16: en torno a 18-19 GB.
-  - Q8_0: en torno a 10-11 GB.
-  - Q6_K: en torno a 8-9 GB.
-  - Q5_K_M: en torno a 7-8 GB.
-  - Q4_K_M: en torno a 6-7 GB.
-  - Q3_K_M: en torno a 5-6 GB.
-  - Q2_K: en torno a 4-5 GB.
-- GPU recomendadas: A100 o H100 para F16 y despliegues de alta concurrencia; RTX 4090 (24 GB) para Q8_0 y Q6_K; RTX 4080/4070 Ti o equivalentes de 12-16 GB para Q4_K_M y Q5_K_M.
-- Cabe en GPU de consumo: si, desde Q4_K_M en tarjetas de 8 GB con contexto reducido, y con mayor holgura en 12-16 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con GGUF; el tag "endpoints_compatible" apunta a despliegue via endpoints de inferencia.
+- VRAM estimada para inferencia: aproximadamente 4,1 GB (Q2_K), 5,6-5,9 GB (Q4_K_S / Q4_K_M, recomendados), 7,7 GB (Q6_K), 9,9 GB (Q8_0) y 18,5 GB (f16), más 0,7-1,0 GB adicionales para el proyector multimodal mmproj.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 o superiores para cuantizaciones altas; A100/H100 para f16 o servicio concurrente.
+- Cabe en GPU de consumo: sí, con cuantizaciones Q4_K_M o inferiores en tarjetas de 8 GB o más (incluyendo el mmproj).
+- Opciones de despliegue: llama.cpp, Ollama y otras herramientas compatibles con GGUF; el modelo base es compatible con transformers y endpoints.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni caracteristicas del modelo base que permitan una comparacion rigurosa con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| SAGE-9B-GGUF | 9,2B | no disponible | sage-research-use | GGUF | Multimodal VQA, solo inglés |
+| Modelos VLM de ~7-9B (p. ej. familia LLaVA o Qwen-VL) | ~7-9B | no disponible en esta ficha | variable (a menudo Apache 2.0 o similar) | safetensors, GGUF | Ecosistema más documentado y benchmarks públicos |
+| Modelos de texto de ~9B cuantizados (p. ej. Qwen3-8B) | ~8-9B | no disponible | variable | GGUF | Solo texto, sin capacidades visuales |
+
+No se dispone de datos de rendimiento comparativo del modelo SAGE-9B frente a alternativas, por lo que la comparación se limita a parámetros, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar si el uso comercial esta permitido; es imprescindible consultar el repositorio original yujl24/SAGE-9B antes de cualquier despliegue en produccion.
-- Idiomas no documentados: se desconoce la cobertura linguistica real y la calidad en castellano.
-- Riesgo de alucinacion: inherente a los modelos generativos; no hay evaluaciones publicadas que cuantifiquen su tasa de error factual.
-- Perdida de calidad por cuantizacion: las variantes Q2_K y Q3_K_S pueden degradar notablemente la coherencia; no se han publicado mediciones de perplexity por variante.
-- Contexto desconocido: sin dato de longitud de contexto, no se puede garantizar el comportamiento en conversaciones largas.
-- Sesgos: no hay informacion sobre la composicion del dataset de entrenamiento ni sobre evaluaciones de sesgo.
-- Repositorio con cero descargas y un solo like: no existe validacion comunitaria que respalde la calidad de las cuantizaciones.
-- Ausencia de model card detallada en el repositorio de cuantizacion: faltan datos de pipeline, idiomas y licencia que normalmente acompanan a estos artefactos.
+- Licencia "sage-research-use": restringe el uso, probablemente a fines de investigación; conviene revisar LICENSE.md antes de cualquier despliegue comercial.
+- Idiomas: únicamente inglés; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- Riesgo de alucinación: como todo modelo generativo, puede describir elementos inexistentes en la imagen o responder con confianza a preguntas sobre detalles no visibles.
+- Información técnica escasa: sin datos de contexto, benchmarks ni composición del entrenamiento, la evaluación en producción requiere pruebas propias.
+- Sesgos: no documentados; al desconocerse la composición del dataset SFT-8K, no pueden evaluarse sesgos demográficos o culturales.
+- Cuantizaciones bajas (Q2_K, Q3_K_S) degradan la calidad; se recomienda Q4_K_M o superior para tareas de precisión visual.
+- Requiere el fichero mmproj correspondiente para el procesamiento de imágenes; sin él, el modelo solo opera como modelo de lenguaje.
+- Es una cuantización estática de terceros: no hay garantía de paridad exacta con el modelo base en todos los casos.
 
 ## Enlaces
 
-- Repositorio de cuantizacion: https://huggingface.co/mradermacher/SAGE-9B-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/SAGE-9B-GGUF
 - Modelo base: https://huggingface.co/yujl24/SAGE-9B
+- Dataset de SFT: https://huggingface.co/datasets/yujl24/SAGE-SFT-8K
+- Página de conveniencia del cuantizador: https://hf.tst.eu/model#SAGE-9B-GGUF
+- Referencia arXiv: arxiv:2612.11154
+- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Notas sobre tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

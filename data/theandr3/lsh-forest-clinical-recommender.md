@@ -2,114 +2,115 @@
 
 ## Resumen
 
-`lsh-forest-clinical-recommender` es una implementación de referencia de un motor de recomendación clínica basado en filtrado colaborativo por usuario, desarrollada por TheAndr3 en el marco de un proyecto de investigación y extensión de la Universidade Estadual de Feira de Santana (UEFS), bajo la dirección del Prof. Dr. João Batista da Rocha Junior. No se trata de un modelo neuronal ni de un transformer: es un sistema de recuperación aproximada de vecinos construido sobre LSH Forest (Bawa et al., WWW 2005) y firmas MinHash, empaquetado como repositorio de Hugging Face con la librería `datasketch`.
+LSH Forest & MinHash Clinical Recommender es una implementacion de referencia de un motor de recomendacion por filtrado colaborativo basado en usuario, orientado a la sugerencia de procedimientos y consultas clinicas a partir del historial de un paciente. Lo desarrolla TheAndr3 en el marco de un proyecto de investigacion y extension en la Universidade Estadual de Feira de Santana (UEFS), bajo la direccion del Prof. Dr. Joao Batista da Rocha Junior, y se apoya en el trabajo de Rocha-Junior et al. (2025).
 
-El sistema resuelve el problema de recomendar procedimientos y consultas a pacientes a partir de su historial de interacciones binarias, codificadas en el formato `"Nombre|Categoria"`. La similitud entre perfiles se estima mediante la distancia de Jaccard, calculada de forma sublineal gracias al índice LSH Forest, lo que permite consultas en memoria RAM con latencias declaradas de aproximadamente 0,2–0,3 s en arranque en caliente.
+No es un modelo neuronal ni un LLM: es un artefacto algoritmico que combina firmas MinHash con `l = 200` permutaciones para estimar la similitud de Jaccard entre historiales de pacientes y una LSH Forest (Bawa et al., WWW 2005) con 8 arboles de prefijo de profundidad 25 para recuperar candidatos de forma sublineal. Sobre esos candidatos se aplica una reordenacion exacta por Jaccard y una votacion con filtro clinico por sexo del paciente.
 
-Su relevancia actual es acotada pero concreta: demuestra una arquitectura "memory-first serverless" para recomendación en entornos sanitarios donde no se dispone de infraestructura de GPU ni de grandes volúmenes de datos para entrenar un modelo profundo. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño de 0,0 GB, lo que sugiere que el contenido principal es el código de referencia y no pesos preentrenados.
+Su relevancia actual es practica: demuestra que un sistema de recomendacion clinica puede operar con latencias de 0,2-0,3 s en caliente, atender hasta 300 pacientes por peticion HTTP y mantener el numero de candidatos examinados practicamente constante (128-144) al crecer la base de 353 a 20.000 pacientes. La implementacion usa unicamente la biblioteca estandar de Python 3.10+.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LSH Forest (índice de prefijos auto-ajustable) sobre firmas MinHash; filtrado colaborativo basado en usuario |
-| Parámetros totales | no disponible (no es un modelo neuronal; no hay pesos entrenados) |
-| Parámetros activos | no aplica |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
-| Tipos de cuantización | no aplica |
-| Idiomas soportados | portugués (pt, pt-br) |
+| Arquitectura | Filtrado colaborativo basado en usuario con MinHash + LSH Forest (arboles de prefijo) |
+| Parametros totales | no disponible (no es un modelo neuronal; no hay pesos entrenados) |
+| Parametros activos | no aplica |
+| Longitud de contexto | no aplica; el historial del paciente es un conjunto de items sin limite declarado, con filtro de elegibilidad de 2 a 100 items |
+| Tipos de cuantizacion | no disponible (no aplica) |
+| Idiomas soportados | portugues (pt, pt-br) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (repositorio de código Python; sin safetensors ni GGUF) |
+| Formato de pesos | no disponible; el artefacto serializado es `model.pkl` (pickle de Python) y los datos de entrada en JSONL (`synthetic_patients.jsonl`) |
 
-Parámetros internos del índice declarados por el autor:
+Parametros internos del motor:
 
-| Parámetro | Valor |
-|---|---|
-| `NUM_PERM` (`l`) | 200 permutaciones |
-| `LSH_K_BUILD` | 80 |
-| `LSH_K_QUERY` | 20 |
-| `MIN_ITEMS` / `MAX_ITEMS` | 2 / 100 |
-| `MAX_CACHED` / `MAX_BATCH` | 50 / 300 |
-| Librería | `datasketch` |
+| Parametro | Valor | Funcion |
+|---|---|---|
+| `num_perm` (`l`) | 200 | Permutaciones MinHash |
+| `num_trees` | 8 | Arboles de prefijo de la LSH Forest (profundidad 200 / 8 = 25) |
+| `k_build` | 80 | Candidatos minimos recogidos en el bosque antes de la reordenacion exacta |
+| `k_query` | 20 | Vecinos usados en la votacion |
+| `min_items` / `max_items` | 2 / 100 | Filtro de elegibilidad y contencion de outliers |
+| `max_batch` | 300 | Limite de peticiones por llamada a `recommend_batch` |
 
 ## Arquitectura y entrenamiento
 
-El sistema no se entrena en el sentido habitual: no hay descenso de gradiente ni ajuste de pesos. El algoritmo 1 (`build_index`) filtra perfiles elegibles con entre 2 y 100 ítems para contener valores atípicos, genera firmas MinHash con 200 permutaciones aleatorias que aproximan la similitud de Jaccard `J(A, B) = |A ∩ B| / |A ∪ B|` y las indexa en una LSH Forest auto-ajustable. Además, precalcula rankings de respaldo global segmentados por género (`GLOBAL`, `GLOBAL_MASCULINO`, `GLOBAL_FEMENINO`) para mitigar el arranque en frío.
+El motor no se entrena en el sentido habitual: se construye un indice a partir de un conjunto de historiales de pacientes. Cada historial se convierte en una firma MinHash de 200 valores, donde la fraccion de posiciones coincidentes entre dos firmas estima la similitud de Jaccard J(A, B) = |A ∩ B| / |A ∪ B|. La firma se divide en 8 arboles de prefijo de profundidad 25; cada arbol almacena sus porciones ordenadas y la busqueda binaria localiza los pacientes que comparten prefijo con la consulta. La busqueda parte del prefijo completo y lo acorta hasta reunir al menos `k_build = 80` candidatos, de modo que el numero de candidatos examinados no crece con el tamano de la base.
 
-El algoritmo 2 realiza ingeniería de atributos clínicos codificando interacciones binarias en el formato `"Nombre|Categoria"`, distinguiendo entre `Procedimento` y `Consulta`. El algoritmo 3 (`query` / `batch_query`) recupera los 20 vecinos aproximados más cercanos en la LSH Forest, puntúa los ítems candidatos no consumidos por frecuencia de co-ocurrencia entre esos vecinos, aplica un filtro de restricción clínica por género y activa una degradación gradual en cuatro niveles para escenarios de cold start. La caché LRU en RAM admite hasta 50 entradas y el procesamiento por lotes hasta 300 por petición HTTP.
-
-La innovación técnica destacable es la combinación de MinHash con LSH Forest para obtener recuperación sublineal de vecinos sin GPU ni servidor dedicado, manteniendo el índice íntegramente en memoria. Los valores de los parámetros se justifican por los resultados de Rocha-Junior et al. (2025), que reportan un pico de precisión media del 15,1 % y un recall cercano al 92 % con `l = 200`.
+Sobre esos candidatos se aplica una reordenacion exacta por Jaccard calculada con los items ya en memoria, y los `k_query = 20` mejores se convierten en vecinos. La reordenacion exacta es una decision de diseno relevante: con catalogos pequenos hay muchos empates de similitud y reordenar por la estimacion MinHash elegiria peores vecinos entre los empatados. Cada item que el paciente aun no tiene recibe un voto por cada vecino que lo posee; se eliminan los items prohibidos para el sexo del paciente (por ejemplo, "Colica Menstrual" en pacientes masculinos) y los 3 mas votados de cada categoria forman la recomendacion. El motor incorpora degradacion graciosa en tres niveles (`lsh`, `lsh_partial`, `fallback`) y, en produccion, un cuarto nivel externo: un fail-safe de timeout de 30 s en la aplicacion que devuelve recomendaciones vacias sin bloquear el mensaje al paciente.
 
 ## Capacidades
 
-- Recomendación de procedimientos y consultas clínicas por filtrado colaborativo basado en usuario.
-- Recuperación aproximada de vecinos mediante similitud de Jaccard estimada con MinHash.
-- Indexación y consulta sublineal con LSH Forest auto-ajustable.
-- Filtrado de restricciones clínicas por género (excluye, por ejemplo, `Cólica Menstrual|Consulta` para pacientes de sexo masculino).
-- Degradación gradual en cuatro niveles para mitigar el arranque en frío de pacientes con historial escaso.
-- Rankings de respaldo global segmentados por género.
-- Consulta individual (`query`) y por lotes (`batch_query`, hasta 300 por petición).
-- Caché LRU en memoria para consultas repetidas (hasta 50 entradas).
-- Sin soporte de tool calling, agentes, razonamiento multi-paso, visión, audio ni generación de texto: no es un modelo de lenguaje.
+- Recomendacion de proximos procedimientos y consultas clinicas a partir del historial de un paciente.
+- Similitud entre historiales mediante estimacion de Jaccard con firmas MinHash de 200 permutaciones.
+- Recuperacion sublineal de candidatos mediante LSH Forest con 8 arboles de prefijo.
+- Reordenacion exacta de candidatos para desempatar vecinos en catalogos pequenos.
+- Votacion de items con filtro clinico por sexo del paciente.
+- Manejo de cold start: pacientes sin historial reciben recomendaciones del ranking global del mismo sexo.
+- Degradacion graciosa en tres niveles declarados (`lsh`, `lsh_partial`, `fallback`).
+- Procesamiento por lotes de hasta 300 peticiones por llamada (`recommend_batch`).
+- Sin dependencias externas: solo biblioteca estandar de Python 3.10+.
+- No soporta tool calling, agentes, razonamiento multi-paso, vision ni audio.
 
 ## Casos de uso
 
-- Recomendación de procedimientos en consulta ambulatoria: dado el historial de un paciente codificado como conjunto de ítems, el motor devuelve los procedimientos y consultas más probables según la co-ocurrencia entre pacientes similares, con latencia en caliente de 0,2–0,3 s.
-- Sistemas de apoyo a la decisión sin GPU: al residir el índice en RAM y no requerir aceleración hardware, puede desplegarse en un servidor modesto o en un contenedor serverless para entornos clínicos con recursos limitados.
-- Gestión de arranque en frío en nuevos pacientes: la degradación gradual en cuatro niveles y los rankings globales segmentados por género permiten ofrecer recomendaciones razonables incluso con historiales de uno o dos ítems.
-- Filtrado clínico por género: el motor excluye automáticamente ítems incompatibles con el sexo del paciente, lo que reduce recomendaciones clínicamente inválidas en especialidades como ginecología.
-- Procesamiento por lotes de cohortes: `batch_query` admite hasta 300 resoluciones por petición HTTP, útil para precalcular recomendaciones de una lista de pacientes en un proceso nocturno.
-- Prototipado e investigación en sistemas de recomendación sanitarios: al ser una implementación de referencia con licencia MIT, sirve como base reproducible para comparar variantes de MinHash y LSH Forest en dominios clínicos.
-- Servicio de recomendación con caché para consultas recurrentes: la caché LRU de 50 entradas evita recalcular vecinos en sesiones repetidas del mismo paciente.
+- Triaje clinico asistido: dado el historial de un paciente (por ejemplo, "Presion Arterial|Procedimiento" y "Cefalea|Consulta"), el motor sugiere los 3 procedimientos y las 3 consultas mas probables segun pacientes con historiales similares, apoyando la priorizacion en la consulta.
+- Sistemas de historia clinica electronica: integracion del motor como capa de sugerencia dentro del flujo de registro, con respuesta en 0,2-0,3 s en caliente y hasta 300 pacientes por peticion HTTP, adecuado para procesos batch nocturnos o precarga de agendas.
+- Planificacion de demanda de servicios: el ranking global por sexo y las recomendaciones por similitud permiten anticipar que procedimientos y consultas se solicitaran con mas frecuencia en una cohorte.
+- Prototipado e investigacion en sistemas de recomendacion: el repositorio sirve como implementacion de referencia reproducible de MinHash + LSH Forest, con notebook de evaluacion en Kaggle y articulo tecnico sobre despliegue con cache LRU serverless.
+- Docencia y extension universitaria: material didactico para explicar filtrado colaborativo, similitud de Jaccard, MinHash y LSH Forest con codigo funcional y datos sinteticos.
+- Sistemas con restricciones de privacidad: al no requerir GPU ni servicios externos y operar sobre datos sinteticos o seudonimizados en memoria, encaja en entornos con requisitos estrictos de residencia de datos.
+- Recomendacion con filtros de negocio o clinicos: el mecanismo de eliminacion de items prohibidos por sexo es extensible a otras reglas de exclusion (alergias, contraindicaciones) implementadas como filtro posterior a la votacion.
 
 ## Benchmarks y rendimiento
 
-El autor cita resultados de Rocha-Junior et al. (2025) para la configuración `l = 200`: precisión media del 15,1 % y recall cercano al 92 %. No se detalla el conjunto de datos, el protocolo de evaluación ni las métricas completas en la información disponible.
+Resultados medidos con los 353 pacientes sinteticos de `synthetic_patients.jsonl`:
 
-| Métrica | Valor | Fuente |
-|---|---|---|
-| Precisión media (P@k) | 15,1 % | Rocha-Junior et al. (2025), citado por el autor |
-| Recall | ~92 % | Rocha-Junior et al. (2025), citado por el autor |
-| Latencia en caliente | ~0,2–0,3 s | Model card del autor |
+| Metrica | Resultado |
+|---|---|
+| Recall de los 20 vecinos frente a busqueda exacta | 99,1% |
+| Candidatos examinados por consulta | ~134 |
+| Candidatos examinados con bases de 353, 5.000 y 20.000 pacientes | entre 128 y 144 |
+| Recomendaciones de "Colica Menstrual" a pacientes masculinos | 0 en 353 consultas |
+| Latencia en produccion (warm start) | ~0,2-0,3 s |
+| Peticiones por llamada HTTP | hasta 300 |
 
-No se han publicado resultados de benchmarks comparativos con otros sistemas de recomendación en la información disponible.
+Segun la model card, el notebook de Kaggle detalla la evaluacion del error de MinHash en funcion de `l`, la tasa de acierto dejando un item fuera (frente a popularidad y frente a busqueda exacta) y la latencia al crecer la base. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ni aplican a este tipo de artefacto.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el sistema no usa GPU.
-- GPU recomendadas: ninguna; funciona íntegramente en CPU.
-- Memoria RAM: el índice completo reside en memoria; el tamaño depende del número de pacientes y de la longitud de sus historiales (200 hashes de 32 bits por perfil en la configuración por defecto). No se especifica un requisito mínimo en la información disponible.
-- Cabe en cualquier máquina de consumo: portátil, contenedor pequeño o función serverless.
-- Opciones de despliegue: script Python con `datasketch`; el autor menciona un servidor HTTP con `query` y `batch_query`, pero no detalla el framework.
-- Latencia: ~0,2–0,3 s en arranque en caliente con caché LRU; no se especifica el throughput.
+- VRAM estimada: no aplica; el motor es CPU-only y no usa GPU.
+- GPU recomendadas: ninguna; no requiere aceleracion por hardware.
+- Cabe en cualquier maquina con Python 3.10+; el indice reside en memoria RAM con cache LRU (`MAX_CACHED = 50`) en el despliegue de produccion.
+- Opciones de despliegue: ejecucion directa como modulo Python (`LSHClinicalRecommender.from_jsonl(...)`), carga de `model.pkl` con `LSHClinicalRecommender.load(...)` o servicio HTTP propio con el fail-safe de timeout de 30 s. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican.
+- Latencia y throughput: ~0,2-0,3 s por peticion en caliente y hasta 300 pacientes por llamada HTTP; el tiempo por consulta se mantiene estable al escalar la base de 353 a 20.000 pacientes.
 
 ## Comparativa con modelos similares
 
-| Sistema | Enfoque | Requiere GPU | Licencia | Estado |
+| Sistema | Enfoque | Escalabilidad de la busqueda | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| `lsh-forest-clinical-recommender` | MinHash + LSH Forest, filtrado colaborativo | No | MIT | Repositorio de referencia, 0 descargas |
-| Recomendadores neuronales (p. ej. NCF, SASRec) | Redes neuronales sobre interacciones | Sí (entrenamiento e inferencia) | Variable | Modelos publicados con pesos |
-| `implicit` (librería ALS/BPR) | Factorización matricial | No | MIT | Librería consolidada |
-| Similitud coseno exacta sobre ítems | Fuerza bruta O(n²) | No | No aplica | Baseline sin índice aproximado |
+| LSH Forest & MinHash Clinical Recommender | Filtrado colaborativo con MinHash + LSH Forest | Sublineal; 128-144 candidatos examinados de 353 a 20.000 pacientes | MIT | Hugging Face, Kaggle, articulo en dev.to |
+| Busqueda exacta por Jaccard (linea base del propio autor) | Comparacion contra todos los pacientes | Lineal con el tamano de la base | no disponible | Referencia interna en el notebook de evaluacion |
+| Recomendacion por popularidad global (linea base del propio autor) | Ranking global por sexo | Constante | no disponible | Referencia interna en el notebook de evaluacion |
+| FAISS u otros indices ANN vectoriales | Similitud vectorial aproximada | Sublineal | licencias variadas | ampliamente disponible |
 
-La comparación cuantitativa de rendimiento con estas alternativas no está disponible en la información proporcionada.
+No se dispone de comparaciones publicadas frente a otros motores de recomendacion clinica en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona y no responde preguntas; cualquier uso conversacional es inválido.
-- Solo soporta portugués (pt, pt-br) en la codificación de ítems clínicos; el catálogo de procedimientos y consultas está pensado para el sistema sanitario brasileño.
-- La precisión media reportada (15,1 %) es baja en términos absolutos; el recall alto (~92 %) puede enmascarar un gran volumen de candidatos recuperados.
-- Los resultados citados provienen de un único trabajo (Rocha-Junior et al., 2025) y no se han replicado de forma independiente en la información disponible.
-- El filtrado por género es una restricción clínica codificada de forma binaria y puede no cubrir identidades no binarias ni criterios clínicos más matizados.
-- El arranque en frío se mitiga con rankings globales, pero la calidad de las recomendaciones para pacientes con historial mínimo no está cuantificada.
-- El índice reside en RAM: el crecimiento del número de pacientes implica crecimiento lineal de memoria y posibles problemas de escalado no documentados.
-- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías clínicas; no debe usarse como único criterio en decisiones médicas.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso en producción ni de mantenimiento continuado.
+- Ambito limitado a portugues (pt, pt-br): no hay soporte declarado para otros idiomas.
+- No es un modelo de lenguaje: no genera texto, no razona, no responde preguntas ni soporta tool calling; solo produce listas de procedimientos y consultas.
+- Depende de la calidad y cobertura del historial: pacientes con historial escaso o inexistente caen en `fallback` y reciben solo el ranking global por sexo.
+- Riesgo de sesgo por popularidad: el ranking global y la votacion favorecen los items frecuentes en la cohorte, lo que puede infrarepresentar procedimientos poco comunes pero clinicamente relevantes.
+- Filtro clinico limitado: la unica regla documentada es la exclusion por sexo; no se describen validaciones de contraindicaciones, alergias ni interacciones.
+- Los resultados publicados se obtuvieron con 353 pacientes sinteticos; no hay validacion con datos clinicos reales ni evidencia de impacto en resultados de salud.
+- Cargar `model.pkl` ejecuta codigo arbitrario (pickle); el autor recomienda entrenar desde el JSONL y cargar pickles solo de fuentes de confianza.
+- El repositorio reproduce el algoritmo, no la capa de servicio: cache LRU, fail-safe de timeout y API HTTP deben implementarse aparte.
+- Licencia MIT: permite uso comercial y modificacion con atribucion, sin garantias explicitas.
+- No debe usarse como sustituto del juicio clinico; el propio autor lo plantea como apoyo al triaje.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/TheAndr3/lsh-forest-clinical-recommender
-- LSH Forest (Bawa et al., WWW 2005): no disponible en la información proporcionada
-- Rocha-Junior et al. (2025): no disponible en la información proporcionada
-- Librería `datasketch`: no disponible en la información proporcionada
-- Repositorio de código o demo: no disponible en la información proporcionada
+- Modelo en Hugging Face: https://huggingface.co/TheAndr3/lsh-forest-clinical-recommender
+- Demo interactiva (Space): https://huggingface.co/spaces/TheAndr3/lsh-forest-recommender-demo
+- Notebook de implementacion y evaluacion en Kaggle: https://www.kaggle.com/code/theandr3br/2-lsh-forest-minhash-recommender
+- Articulo tecnico en dev.to: https://dev.to/theandr3/sistemas-de-recomendacao-em-producao-com-lsh-forest-minhash-e-cache-lru-serverless-latencia-de-1mk1

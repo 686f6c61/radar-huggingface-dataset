@@ -1,0 +1,84 @@
+{
+  "schema": 2,
+  "id": "gatito-labs/gatita-z1",
+  "slug": "gatito-labs-gatita-z1",
+  "author": "gatito-labs",
+  "url": "https://huggingface.co/gatito-labs/gatita-z1",
+  "created_at": "2026-12-09T02:32:57.000Z",
+  "updated_at": "2026-12-09T02:41:45.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "es"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "olmo3",
+    "text-generation",
+    "gatita",
+    "gatito-labs",
+    "reasoning",
+    "frontend-design",
+    "coding",
+    "token-efficient",
+    "text-generation-inference",
+    "conversational",
+    "en",
+    "es",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 121,
+  "trending_score": 0,
+  "parameters": 7298011136,
+  "parameters_human": "7.30B",
+  "storage_bytes": 14596063632,
+  "storage_human": "14.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Gatita-Z1 Local Benchmark Suite (RTX 5070, temp=0.0)",
+      "dataset": "26-Task Verified Suite (Constraints, Coding & Logic, Anti-Slop Design Craft)",
+      "metric": "Overall Composite Score",
+      "value": 93.3
+    },
+    {
+      "task": "Gatita-Z1 Local Benchmark Suite (RTX 5070, temp=0.0)",
+      "dataset": "26-Task Verified Suite (Constraints, Coding & Logic, Anti-Slop Design Craft)",
+      "metric": "Anti-Slop Design & Copy Craft",
+      "value": 100
+    },
+    {
+      "task": "Gatita-Z1 Local Benchmark Suite (RTX 5070, temp=0.0)",
+      "dataset": "26-Task Verified Suite (Constraints, Coding & Logic, Anti-Slop Design Craft)",
+      "metric": "Coding & Logic",
+      "value": 90
+    },
+    {
+      "task": "Gatita-Z1 Local Benchmark Suite (RTX 5070, temp=0.0)",
+      "dataset": "26-Task Verified Suite (Constraints, Coding & Logic, Anti-Slop Design Craft)",
+      "metric": "Constraint Precision",
+      "value": 90
+    }
+  ],
+  "sources": []
+}

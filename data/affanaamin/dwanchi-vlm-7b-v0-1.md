@@ -2,97 +2,90 @@
 
 ## Resumen
 
-Dwanchi-VLM-7B-v0.1 es un modelo de visión-lenguaje (VLM) multimodal de pesos abiertos desarrollado por el usuario affanaamin, especializado en la extracción, el anclaje visual (grounding) y la auditoría de registros financieros públicos bilingües (urdu nastaliq e inglés) degradados. Se construye sobre Qwen/Qwen2.5-VL-7B-Instruct mediante un ajuste fino QLoRA de 4 bits con la librería Unsloth, y está orientado a presupuestos municipales, registros de saneamiento y expedientes corporativos de Pakistán y Asia del Sur.
+Dwanchi-VLM-7B-v0.1 es un modelo de visión-lenguaje multimodal publicado por el desarrollador independiente affanaamin, afinado a partir de Qwen/Qwen2.5-VL-7B-Instruct mediante QLoRA de 4 bits con la librería Unsloth. Su propósito es la extracción, el anclaje visual y la auditoría de registros financieros públicos bilingües (urdu nastaliq e inglés) degradados: presupuestos municipales de saneamiento y obras cívicas, gacetas provinciales de Khyber Pakhtunkhwa y memorias corporativas de la Pakistan Stock Exchange. La versión v0.1 es la denominada "canary release", entrenada sobre 70 páginas escaneadas con una única tarea de extracción estructurada de tablas.
 
-El modelo aborda un problema concreto: gran parte de la información fiscal municipal y provincial en Pakistán se publica únicamente como PDF escaneados no indexables, con maquetación de rejilla que mezcla columnas en inglés (de izquierda a derecha) con clasificaciones en urdu nastaliq (de derecha a izquierda). Los OCR clásicos y los VLM en la nube fallan en este escenario por el sangrado entre columnas numéricas y las inversiones de dígitos RTL-LTR, además de las restricciones de soberanía de datos que exigen los auditores municipales.
+El problema que aborda es concreto: los documentos presupuestarios de Asia Meridional se publican como PDF escaneados no indexables, con columnas que mezclan códigos contables en inglés de izquierda a derecha con clasificaciones en urdu de derecha a izquierda. Los OCR clásicos y los VLM en la nube fallan por sangrado entre columnas numéricas e inversiones de dígitos RTL-LTR. Dwanchi-VLM propone un motor local, ejecutable en GPU de consumo con menos de 6 GB de VRAM, que exporta directamente a SQLite y JSON-LD sin enviar registros sensibles a API externas.
 
-La versión v0.1 es una «canary release» entrenada sobre 70 páginas escaneadas y orientada únicamente a la extracción de tablas estructuradas. Se distribuye con licencia Apache 2.0, soporta urdu e inglés y está pensada para ejecutarse de forma completamente aislada (air-gapped) en GPUs de consumo.
+La relevancia actual radica en su enfoque de soberanía de datos y en la publicación de Dwanchi-Bench, un banco de pruebas abierto de 417 ítems que mide tasas de alucinación numérica, sangrado entre columnas e inversión de dígitos. La ficha que sigue documenta la versión v0.1; el autor mantiene además una v0.2 con más datos y tareas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-Language transformer (base Qwen2.5-VL-7B-Instruct) con adaptador QLoRA |
-| Parámetros totales | 8,34B (base); adaptador entrenable: 51.521.536 (0,62%) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | 4-bit BNF4 (QLoRA); inferencia 4-bit con Unsloth |
-| Idiomas soportados | ur, en |
+| Arquitectura | Transformer multimodal vision-lenguaje (base Qwen2.5-VL-7B-Instruct) con adaptadores QLoRA |
+| Parametros totales | 8,34B (modelo base); adaptadores entrenables: 51.521.536 (0,62 %) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-VL-7B-Instruct) |
+| Tipos de cuantizacion | 4 bits BNF4 para el entrenamiento QLoRA; inferencia en 4 bits con Unsloth (~5,5 GB de VRAM); otras cuantizaciones no disponibles |
+| Idiomas soportados | urdu (ur) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador LoRA); librería unsloth |
+| Formato de pesos | safetensors (adaptadores LoRA); libreria unsloth |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-VL-7B-Instruct, un transformer multimodal con codificador visual, y aplica un ajuste fino mediante QLoRA de 4 bits (BNF4) con Unsloth. El adaptador de la v0.1 usa rango `r = 16` y `lora_alpha = 16`, con 51.521.536 parámetros entrenables sobre un total de 8,34B (0,62%). El entrenamiento se realizó sobre 70 páginas municipales escaneadas, con la tarea única de extracción de tablas estructuradas, durante 60 pasos con `adamw_8bit` y tasa de aprendizaje `2.0e-4`, alcanzando una pérdida final de entrenamiento de 0,7689 en 437,7 segundos sobre Kaggle Dual T4.
+El modelo parte de Qwen2.5-VL-7B-Instruct, un transformer multimodal que procesa imagen y texto para generar texto, y se afina con QLoRA de 4 bits (BNF4) mediante Unsloth. En la v0.1 el rango LoRA es r=16 con lora_alpha=16, lo que deja 51.521.536 parámetros entrenables sobre 8,34B totales (0,62 %). El entrenamiento se ejecutó en una configuración de doble T4 en Kaggle durante 437,7 segundos, con 60 pasos de optimización, optimizador adamw_8bit y tasa de aprendizaje 2,0e-4, alcanzando una pérdida final de entrenamiento de 0,7689.
 
-La resolución máxima de imagen configurada es `1280 * 28 * 28` (1.003.520 píxeles). El modelo incorpora normalización de dígitos perso-árabes extendidos (`۰-۹`) y árabes orientales (`٠-٩`), y está diseñado para manejar ligaduras en cascada del urdu nastaliq. La model card menciona explícitamente modos de fallo medidos (tasa de alucinación numérica, sangrado entre columnas, inversión de dígitos RTL-LTR y error de reconciliación aritmética) que se cuantifican en el conjunto de evaluación Dwanchi-Bench.
+El conjunto de datos de la v0.1 son 70 páginas municipales escaneadas, con una única tarea de extracción estructurada de tablas. La resolución máxima de imagen configurada es de 1280 × 28 × 28 píxeles (1.003.520 px). La innovación técnica destacable no está en la arquitectura, que se hereda del modelo base, sino en el tratamiento de dominios concretos: normalización de ligaduras nastaliq en cascada, conversión de numerales perso-árabes extendidos (۰-۹) y árabes orientales (٠-٩), y anclaje bidimensional de tablas con cajas delimitadoras en formato [ymin, xmin, ymax, xmax]. No se documenta en la información disponible el uso de RLHF o DPO adicionales sobre el modelo base.
 
 ## Capacidades
 
-- Extracción estructurada de tablas a partir de imágenes de documentos financieros escaneados.
-- Reconocimiento óptico de caracteres (OCR) bilingüe urdu nastaliq e inglés en documentos degradados.
-- Normalización de numerales perso-árabes extendidos y árabes orientales.
-- Anclaje visual 2D (bounding boxes `[ymin, xmin, ymax, xmax]`), según la suite de evaluación descrita.
-- Exportación a SQLite / `.sql` normalizado y a JSON-LD con esquema Schema.org (según la model card).
-- Conversación multimodal imagen-texto (pipeline `image-text-to-text`).
-- Capacidades heredadas de Qwen2.5-VL-7B-Instruct (no detalladas específicamente para esta versión en la información disponible).
+- Extracción estructurada de tablas financieras a partir de imágenes de documentos escaneados, con separación de columnas y campos contables.
+- OCR bilingüe de urdu nastaliq y naskh combinado con inglés en el mismo documento.
+- Normalización de numerales perso-árabes extendidos y árabes orientales a dígitos arábigos estándar.
+- Anclaje visual 2D de regiones de tabla mediante cajas delimitadoras, evaluable con IoU.
+- Exportación de resultados a SQLite y a JSON-LD con esquema Schema.org, según la model card.
+- Ejecución local y air-gapped en GPU de consumo, sin dependencia de API en la nube.
+- Capacidades conversacionales heredadas del modelo base Qwen2.5-VL-7B-Instruct (pipeline image-text-to-text).
+- No se documenta en la información disponible soporte específico de tool calling, function calling ni modos de razonamiento extendido para esta versión.
 
 ## Casos de uso
 
-- Auditoría de presupuestos municipales: el modelo extrae tablas de presupuestos de la Tehsil Municipal Administration (TMA) de Haripur y de consejos de aldea, permitiendo a auditores reconciliar asignaciones frente a gastos reales sin enviar documentos sensibles a la nube.
-- Extracción de gacetas financieras provinciales: procesa whitepapers de presupuestos de desarrollo y corrientes del Departamento de Hacienda de Khyber Pakhtunkhwa, convirtiendo PDF escaneados en registros estructurados consultables.
-- Transparencia en presupuestos de equidad cívica: digitaliza archivos del Centre for Policy and Public Research (CPPR, IMSciences Peshawar) para análisis de equidad presupuestaria y periodismo de investigación.
-- Auditoría de gobernanza corporativa: extrae datos de divulgaciones anuales de gobernanza y propiedad familiar («Dynasty Discount») de la Pakistan Stock Exchange (PSX).
-- Digitalización de registros de saneamiento y servicios urbanos: procesa libros de suministro de agua, gestión de residuos sólidos y defensas contra inundaciones de consejos locales.
-- Despliegue aislado en entornos con restricciones de soberanía de datos: al ejecutarse en menos de 6 GB de VRAM en 4 bits, permite auditorías locales en equipos de consumo sin conexión a APIs externas.
-- Evaluación de robustez frente a alucinaciones numéricas: sirve como base para ejecutar Dwanchi-Bench y medir tasas de error en extracción de tablas.
+- Auditoría de presupuestos municipales: el modelo extrae las columnas de estimaciones presupuestarias, estimaciones revisadas y ejecutadas de un escaneo de la TMA de Haripur y las vuelca a una tabla normalizada, lo que permite conciliar asignado menos ejecutado igual a desviación sin transcripción manual.
+- Fiscalización de gacetas provinciales: procesamiento por lotes de los libros blancos de desarrollo y gasto corriente del Departamento de Finanzas de Khyber Pakhtunkhwa para construir un índice de búsqueda sobre documentos que de otro modo no serían indexables.
+- Periodismo de investigación y veeduría cívica: un motor local que procesa registros sensibles sin enviarlos a la nube, adecuado para redacciones con requisitos de confidencialidad sobre las fuentes.
+- Extracción de memorias corporativas de la Pakistan Stock Exchange: digitalización de divulgaciones de gobierno corporativo y de estructura de propiedad familiar para análisis de descuento dinástico.
+- Construcción de bases de datos de gasto público: la salida directa a SQLite y JSON-LD permite alimentar paneles de transparencia y cruzar datos entre ejercicios fiscales.
+- Evaluación de alucinación en pipelines OCR: el modelo sirve como referencia para medir la tasa de alucinación numérica y el sangrado entre columnas de otras soluciones sobre el mismo corpus.
+- Procesamiento en entornos con hardware limitado: despliegue en una GPU de consumo con menos de 6 GB de VRAM para oficinas municipales o unidades de auditoría sin infraestructura dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de rendimiento comparativos (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card únicamente reporta métricas de entrenamiento y de integridad del corpus de evaluación:
-
-| Métrica | Valor |
-|---|---|
-| Pérdida final de entrenamiento (v0.1) | 0,7689 |
-| Pasos de optimización (v0.1) | 60 |
-| Tiempo de entrenamiento (v0.1) | 437,7 s (Kaggle Dual T4) |
-| Reconciliación aritmética del corpus gold | 100,0% |
-| Completitud de campos bilingües (urdu+inglés) | 100,0% (417 registros) |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card describe la suite Dwanchi-Bench (benchmark/hallucination_bench.py) con 417 ítems multi-tarea y métricas definidas (tasa de alucinación numérica, tasa de sangrado entre columnas, tasa de inversión de dígitos RTL-LTR, error de conciliación aritmética e IoU de cajas delimitadoras), pero no incluye cifras de resultados por modelo en el texto proporcionado. Los únicos datos numéricos publicados son de entrenamiento: pérdida final de 0,7689 en 60 pasos y 437,7 segundos sobre doble T4.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5,5 GB en cuantización 4-bit con Unsloth.
-- GPU recomendadas: no se especifican modelos concretos; la model card indica ejecución en GPUs de consumo con menos de 6 GB de VRAM.
-- Cabe en GPU de consumo: sí, según la model card (menos de 6 GB de VRAM en 4 bits).
-- Opciones de despliegue: inferencia 4-bit con Unsloth; el resto de opciones (vLLM, llama.cpp, Ollama, TGI) no se detallan en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 5,5 GB con cuantización de 4 bits según la model card (Opción A: inferencia Unsloth 4 bits).
+- GPU recomendadas: el entrenamiento se realizó en Kaggle con doble T4; para inferencia, cualquier GPU con al menos 6 GB de VRAM.
+- Cabe en GPU de consumo: sí, según el autor, con menos de 6 GB de VRAM en 4 bits.
+- Opciones de despliegue: Unsloth para inferencia 4 bits; el resto de opciones (vLLM, llama.cpp, Ollama, TGI) no están documentadas en la información disponible para esta versión.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Dwanchi-VLM-7B-v0.1 | 8,34B (adaptador 51,5M) | no disponible | Apache 2.0 | Hugging Face | Especializado en documentos fiscales urdu/inglés |
-| Qwen2.5-VL-7B-Instruct (base) | 7B | no disponible en la información | Apache 2.0 | Hugging Face | Modelo generalista multimodal; base del ajuste |
-| Dwanchi-VLM-7B-v0.2 | 8,40B (adaptador 103,0M) | no disponible | Apache 2.0 | Hugging Face | Versión multitarea (tablas, Q&A fiscal, grounding) |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| Dwanchi-VLM-7B-v0.1 | 8,34B (51,5M entrenables) | no disponible | Apache 2.0 | Extracción de tablas financieras bilingües urdu-inglés |
+| Qwen2.5-VL-7B-Instruct (modelo base) | 7B | no disponible en esta ficha | Apache 2.0 | VLM generalista |
+| Dwanchi-VLM-7B-v0.2 | 8,40B (103M entrenables) | no disponible | Apache 2.0 | Multitarea: extracción, Q&A de varianza fiscal y anclaje 2D |
 
-No se dispone de datos de benchmarks que permitan una comparación cuantitativa de rendimiento con alternativas de la misma categoría.
+La comparación con otros VLM especializados en OCR de documentos no está disponible en la información proporcionada. Frente a su modelo base, la v0.1 añade especialización en un dominio estrecho a costa de datos de entrenamiento muy limitados (70 páginas) y una única tarea; la v0.2 del mismo autor amplía el corpus a 294 páginas y 417 muestras multitarea.
 
 ## Limitaciones y advertencias
 
-- La v0.1 es una «canary release» entrenada solo con 70 páginas y una única tarea (extracción de tablas), por lo que su generalización es limitada frente a la v0.2.
-- Riesgo de alucinación numérica y sangrado entre columnas en maquetaciones de rejilla complejas, documentado como modo de fallo medido por el autor.
-- Posible inversión de dígitos RTL-LTR en escaneos degradados.
-- Cobertura lingüística limitada a urdu e inglés; no se declaran otros idiomas.
-- Longitud de contexto no especificada en la información disponible.
-- Aunque la licencia es Apache 2.0, conviene verificar las obligaciones de atribución y las condiciones del modelo base Qwen2.5-VL-7B-Instruct para uso comercial en producción.
-- Al ser un adaptador LoRA, requiere cargar el modelo base Qwen2.5-VL-7B-Instruct para su uso.
-- No se han publicado evaluaciones independientes de sesgos ni de robustez fuera del corpus del autor.
+- Corpus de entrenamiento muy reducido: 70 páginas escaneadas y una sola tarea en la v0.1, lo que limita la generalización fuera del dominio municipal de Haripur y Khyber Pakhtunkhwa.
+- Riesgo de alucinación numérica y de sangrado entre columnas en documentos degradados; el propio autor documenta estos modos de fallo como objeto de su banco de pruebas, sin publicar cifras de mitigación para esta versión.
+- Idiomas limitados a urdu e inglés; no se documenta soporte de otras lenguas de Asia Meridional.
+- Longitud de contexto no especificada en la información disponible; conviene verificar la heredada del modelo base antes de procesar documentos de muchas páginas.
+- Resolución máxima de imagen de 1.003.520 px en la v0.1, inferior a la de la v0.2 (1.204.224 px), lo que puede afectar a escaneos de alta densidad.
+- Licencia Apache 2.0, que permite uso comercial, pero el modelo base Qwen2.5-VL-7B-Instruct conserva sus propios términos; conviene revisarlos antes de un despliegue en producción.
+- Al ser una versión "canary" con 0 descargas y 0 likes en el momento de la consulta, carece de validación externa por parte de la comunidad.
+- No se documentan evaluaciones de sesgo ni de robustez fuera del dominio financiero pakistaní.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/affanaamin/Dwanchi-VLM-7B-v0.1
 - Versión v0.2: https://huggingface.co/affanaamin/Dwanchi-VLM-7B-v0.2
-- Dataset en Hugging Face: https://huggingface.co/datasets/affanaamin/dwanchi-vlm-dataset
+- Dataset: https://huggingface.co/datasets/affanaamin/dwanchi-vlm-dataset
 - Dataset en Kaggle: https://www.kaggle.com/datasets/affanaamin/dwanchi-vlm-dataset-v2
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct
 - Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0

@@ -2,81 +2,85 @@
 
 ## Resumen
 
-`notch-beam-2d-impact` es un checkpoint de referencia del benchmark StructBench, publicado por la organización StructBench junto con la versión de código `v0.4.0`. No es un modelo de lenguaje, sino un modelo subrogado (*surrogate model*) de simulación física entrenado para reproducir el comportamiento de una pieza estructural 2D con entalla sometida a impacto. El checkpoint registrado pertenece a la familia CGN (un esquema autorregresivo) y se distribuye como pesos de PyTorch (`model-best-186000.pt`).
+`StructBench/notch-beam-2d-impact` es un checkpoint de referencia del benchmark StructBench, un conjunto de pruebas de verificación y validación para modelos sustitutos (surrogate models) aprendidos que predicen la respuesta estructural de componentes sometidos a impacto. Lo desarrolla Qilin Li y se publica junto con la versión de código v0.4.0 (ADR-0074, cláusula 8) del repositorio StructBench. No es un modelo de lenguaje: es un modelo sustituto entrenado para simular la respuesta mecánica de una viga con entalla (notch beam) en un escenario bidimensional de impacto.
 
-El repositorio contiene un único bundle de referencia, con el checkpoint, el `config.json` resuelto, las estadísticas de normalización y los ficheros `metrics-<split>.json` de los splits evaluados, además de un `SHA256SUMS` para verificar integridad. El resultado principal publicado es un error relativo L2 de desplazamiento de 0,2827 en el split `test_interp` bajo evaluación de tipo *rollout*.
+El checkpoint incluido en este repositorio corresponde a la fila CGN (familia `cgn`, esquema autorregresivo), entrenado con el commit `5956d81` el 24 de julio de 2026. El artefacto principal es `model-best-186000.pt`, un fichero de pesos PyTorch con hash SHA-256 verificado, acompañado de `config.json`, estadísticas de normalización, ficheros `metrics-<split>.json` y un `SHA256SUMS` que cubre todos ellos.
 
-Su relevancia es acotada pero clara: sirve como punto de comparación reproducible para quien entrene o evalúe modelos subrogados sobre el mismo problema estructural, y como ejemplo de empaquetado de checkpoints con métricas y sumas de verificación. No está pensado para inferencia general ni para tareas de NLP.
+Su relevancia es la de un punto de referencia reproducible: permite evaluar y comparar modelos sustitutos de respuesta estructural bajo una definición de benchmark fija, con métricas registradas como el error relativo L2 de desplazamiento en rollout (`rollout_rel_l2_disp` 0.2827 en test_interp). El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño de 0.0 GB en la API de Hugging Face.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | CGN (familia `cgn`), esquema autorregresivo para simulación de campos físicos |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible (no aplica: modelo de simulación física, no de texto) |
-| Tipos de cuantización | no disponible (pesos PyTorch en coma flotante, sin variantes GGUF/INT8 publicadas) |
-| Idiomas soportados | no disponible (no es un modelo lingüístico) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (`.pt`), checkpoint `model-best-186000.pt` |
+| Arquitectura | no disponible (familia `cgn`, esquema autorregresivo; detalles de capas no publicados) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; opera sobre mallas/campos 2D de simulacion) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | apache-2.0 |
+| Formato de pesos | PyTorch (`model-best-186000.pt`), con `config.json`, estadisticas de normalizacion, `metrics-<split>.json` y `SHA256SUMS` |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint pertenece a la familia CGN con esquema autorregresivo, según la tabla de la model card. Se trata de un modelo subrogado que predice la evolución de un campo físico (desplazamientos, a juzgar por la métrica `rollout_rel_l2_disp`) sobre una geometría de viga con entalla en 2D bajo carga de impacto. El esquema autorregresivo implica que el modelo predice el siguiente estado a partir del anterior, y que la evaluación se realiza en modo *rollout*, es decir, encadenando predicciones a lo largo de la simulación.
+La model card identifica la fila como familia `cgn` con esquema autorregresivo. No se detalla la arquitectura interna (tipo de red, número de capas, dimensión de embeddings, mecanismo de atención o convolución) ni el número de parámetros. El esquema autorregresivo implica que el modelo predice la evolución del campo de respuesta paso a paso, condicionado en el estado previo, lo que explica que la métrica principal sea de rollout (`rollout_rel_l2_disp`).
 
-No se especifican en la información disponible el número de parámetros, la composición del dataset de entrenamiento, el número de tokens o pasos, ni si hubo ajuste fino con refuerzo. El identificador del checkpoint (`model-best-186000`) sugiere 186.000 pasos o iteraciones de entrenamiento en el mejor punto de validación, pero este dato no se confirma explícitamente. La evaluación se apoya en el CLI `structbench-train`, que reconstruye el simulador a partir del `config.json` incluido en el propio bundle, lo que garantiza que las métricas se recalculan con la misma configuración que el checkpoint original.
+El checkpoint se entrenó con el commit `5956d81` el 24 de julio de 2026 y el artefacto es `model-best-186000.pt`, lo que sugiere un entrenamiento de al menos 186.000 pasos o épocas (el nombre no lo especifica). No se publican en la información disponible el número de tokens, la composición del dataset, ni si hubo RLHF/DPO (no aplicable a un surrogate físico). La evaluación se realiza con la CLI `structbench-train --mode rollout`, que reconstruye el simulador a partir del `config.json` del propio bundle, garantizando que la evaluación use la misma configuración que el entrenamiento.
 
 ## Capacidades
 
-- Predicción de campos físicos 2D para una viga con entalla sometida a impacto, en modo autorregresivo y evaluación *rollout*.
-- Reproducción de la simulación de referencia mediante el CLI de StructBench, que reconstruye el simulador desde `config.json`.
+- Predicción de la respuesta estructural de una viga con entalla en un escenario 2D de impacto, como sustituto del simulador físico.
+- Generación de rollouts autorregresivos de la evolución temporal del campo de desplazamientos.
+- Evaluación reproducible mediante la CLI de StructBench en modo `rollout`.
 - Verificación de integridad de los artefactos mediante `SHA256SUMS`.
-- Comparación de métricas contra los ficheros `metrics-<split>.json` incluidos en el bundle.
-- No soporta tool calling, agentes, razonamiento multi-paso en lenguaje natural, visión, audio ni capacidades multilingües.
-- No incluye modo *thinking* ni decodificación especulativa; son conceptos ajenos a este tipo de modelo.
+- Comparación con otras filas del benchmark a través del registro de resultados del repositorio.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso genérico ni capacidades multilingües: no es un modelo de lenguaje.
+- No se documentan capacidades de visión, audio ni modo thinking.
 
 ## Casos de uso
 
-- Validación de pipelines de simulación subrogada: usar el checkpoint como referencia para comprobar que un pipeline propio de StructBench reproduce las métricas publicadas (0,2827 de error relativo L2 en `test_interp`) antes de entrenar variantes.
-- Benchmarking de nuevos modelos subrogados: cualquier arquitectura candidata para `notch_beam_2d_impact` puede compararse contra este checkpoint con la misma métrica y el mismo split, gracias a que el bundle incluye configuración y estadísticas de normalización.
-- Estudio de estabilidad en *rollout*: al ser un modelo autorregresivo evaluado en rollout, sirve para analizar la acumulación de error a lo largo de la simulación y como línea base para técnicas de mitigación.
-- Docencia e investigación en ingeniería estructural computacional: ejemplo reproducible de modelo subrogado para un problema de impacto con entalla, con licencia permisiva y artefactos verificables.
-- Integración en herramientas de ingeniería asistida: el checkpoint puede cargarse en PyTorch para generar predicciones rápidas de desplazamientos en exploraciones de diseño, sustituyendo simulaciones completas cuando la precisión de 0,28 en error relativo L2 sea aceptable.
-- Auditoría de reproducibilidad: el par `SHA256SUMS` más `config.json` permite verificar que un resultado publicado corresponde exactamente a los pesos y la configuración declarados.
+- Validación de modelos sustitutos de respuesta estructural: usar el checkpoint como referencia contra la que comparar nuevos surrogates entrenados para el mismo escenario `notch_beam_2d_impact`, con la métrica `rollout_rel_l2_disp` como criterio.
+- Reproducción de resultados de benchmark: descargar el bundle con `hf download ... --revision v0.4.0` y ejecutar `structbench-train --mode rollout` para regenerar las métricas de los splits puntuados.
+- Integración en pipelines de verificación y validación (V&V): incorporar la comprobación de `SHA256SUMS` y la reevaluación del checkpoint como paso de CI para detectar regresiones en el simulador o en el código de evaluación.
+- Estudio de propagación de error en rollouts: analizar cómo se acumula el error relativo L2 a lo largo de la simulación autorregresiva, usando el checkpoint como caso de referencia.
+- Docencia e investigación en ingeniería estructural computacional: disponer de un surrogate reproducible y con licencia permisiva para ilustrar el flujo completo de entrenamiento, evaluación y validación.
+- Punto de partida para fine-tuning: reutilizar `model-best-186000.pt` y su `config.json` como inicialización para variantes del escenario (otras geometrías de entalla, otras condiciones de impacto) dentro del mismo marco de StructBench.
+- Auditoría de artefactos científicos: verificar la correspondencia entre el hash publicado y el fichero descargado antes de confiar en las métricas reportadas.
 
 ## Benchmarks y rendimiento
 
-| Split | Métrica | Valor |
-|---|---|---|
-| `test_interp` | `rollout_rel_l2_disp` | 0,2827 |
+| Fila | Familia | Esquema | Commit | Fecha | Checkpoint | Metrica | Valor |
+|---|---|---|---|---|---|---|---|
+| CGN | cgn | autorregresivo | `5956d81` | 2026-07-24 | `model-best-186000.pt` | test_interp `rollout_rel_l2_disp` | 0.2827 |
 
-No se han publicado en la información disponible resultados adicionales (MMLU, HumanEval, GSM8K u otros) ni comparaciones con otros checkpoints del mismo benchmark. Los benchmarks de NLP no aplican a este modelo.
+No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks de lenguaje, por no ser aplicables a este modelo. Tampoco se ofrecen comparaciones numéricas con otras filas del benchmark en el material proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el tamaño del checkpoint no se indica y el repositorio aparece con 0.0 GB, lo que impide estimar memoria de inferencia.
-- GPU recomendadas: no disponible. Al ser un modelo de simulación 2D de tamaño presumiblemente reducido, es probable que quepa en GPU de consumo, pero no hay datos que lo confirmen.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue: carga directa en PyTorch y evaluación mediante el CLI `structbench-train` de StructBench (`--mode rollout`). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible (no se publica el tamaño del modelo ni el número de parámetros).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; al ser un surrogate 2D de tamaño presumiblemente reducido podría caber en GPU de consumo, pero no hay datos que lo confirmen.
+- Opciones de despliegue: CLI `structbench-train` del repositorio StructBench (modo `rollout`), sobre PyTorch. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada solo incluye un checkpoint (familia CGN) para el benchmark `notch_beam_2d_impact`; no se listan otras familias, checkpoints alternativos ni modelos subrogados comparables con sus métricas.
+No disponible. La información proporcionada solo incluye la fila CGN de este benchmark; no se detallan otras filas, familias ni modelos sustitutos comparables con parámetros, contexto o licencia.
 
 ## Limitaciones y advertencias
 
-- Modelo específico de un único problema: viga 2D con entalla bajo impacto. No generaliza a otras geometrías, cargas o dominios sin reentrenamiento.
-- El error relativo L2 de desplazamiento en `test_interp` es 0,2827, un valor alto que limita su uso en decisiones de ingeniería que exijan precisión fina.
-- El esquema autorregresivo en modo *rollout* acumula error con el horizonte de simulación; la métrica publicada refleja ese régimen y no debe interpretarse como error de un paso único.
-- El repositorio aparece con 0.0 GB y 0 descargas; conviene verificar el contenido real del bundle y las sumas SHA-256 antes de confiar en los artefactos.
+- Modelo de dominio muy específico: solo cubre el escenario `notch_beam_2d_impact`; no es extrapolable a otras geometrías o condiciones sin reentrenamiento.
+- Error de rollout no trivial: `rollout_rel_l2_disp` de 0.2827 en test_interp indica una desviación relativa considerable que debe tenerse en cuenta en cualquier uso predictivo.
+- No es un modelo de lenguaje: no admite prompts en lenguaje natural, tool calling ni razonamiento genérico.
+- Sin datos publicados sobre sesgos, alucinación o comportamiento fuera de distribución; el riesgo principal es la extrapolación a regímenes físicos no representados en el conjunto de entrenamiento.
 - La evaluación sobrescribe el `metrics-<split>.json` descargado; hay que conservar una copia para comparar, tal como advierte la model card.
-- No hay información sobre sesgos, alucinación o restricciones idiomáticas porque el modelo no opera sobre texto.
-- Licencia Apache-2.0: permite uso comercial y modificación con atribución y aviso de cambios; no se documentan restricciones adicionales.
+- Es imprescindible verificar cada fichero contra `SHA256SUMS` antes de confiar en él.
+- Licencia Apache-2.0: permite uso comercial y modificación con atribución; no se documentan restricciones adicionales.
+- Repositorio sin descargas ni likes en el momento de la consulta: ecosistema de validación aún incipiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/StructBench/notch-beam-2d-impact
-- Repositorio de código y benchmark StructBench: https://github.com/qilinli/StructBench
+- Repositorio de código y definiciones del benchmark: https://github.com/qilinli/StructBench
 - Registro de resultados del benchmark: https://github.com/qilinli/StructBench/blob/v0.4.0/docs/benchmarks/notch_beam_2d_impact.md
+- DOI del software: https://doi.org/10.5281/zenodo.24214777

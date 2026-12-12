@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "Thermostatic/neuraltranslate-nahuatl-qwen3.5-4b-fork-rev-preview",
+  "slug": "thermostatic-neuraltranslate-nahuatl-qwen3-5-4b-fork-rev-preview",
+  "author": "Thermostatic",
+  "url": "https://huggingface.co/Thermostatic/neuraltranslate-nahuatl-qwen3.5-4b-fork-rev-preview",
+  "created_at": "2026-12-12T03:51:04.000Z",
+  "updated_at": "2026-12-12T03:52:52.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3_5",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4539265536,
+  "parameters_human": "4.54B",
+  "storage_bytes": 9098610142,
+  "storage_human": "9.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,52 +2,54 @@
 
 ## Resumen
 
-`ai-arie/classic-patterns-models` es un conjunto de modelos de series temporales especializados en la deteccion de patrones graficos clasicos en datos financieros. Se construye mediante fine-tuning de `autogluon/chronos-2-small`, un modelo base de pronostico de series temporales desarrollado por AutoGluon, y se distribuye en formato ONNX junto con componentes basados en LightGBM. El autor es el usuario `ai-arie` y el repositorio tiene un tamano de 0,1 GB.
+`ai-arie/classic-patterns-models` es un modelo de series temporales publicado en Hugging Face por el usuario ai-arie, especializado en la deteccion de patrones graficos clasicos (chart patterns) en datos financieros. Se trata de un fine-tuning del modelo fundacional `autogluon/chronos-2-small`, adaptado para clasificar o detectar formaciones tecnicas como hombro-cabeza-hombro, dobles suelos, triangulos o banderas en series de precios. La relevancia practica esta en que reutiliza un modelo de pronostico temporal preentrenado y lo reorienta a una tarea de clasificacion de patrones, algo poco frecuente en el ecosistema open source.
 
-El modelo aborda un problema concreto: identificar formaciones tecnicas clasicas (chart patterns) en series de precios financieros de forma automatizada. En lugar de entrenar desde cero, aprovecha el conocimiento temporal aprendido por Chronos-2-small y lo adapta a la tarea de clasificacion de patrones, lo que reduce el coste de entrenamiento y el volumen de datos necesario.
+El repositorio es muy pequeno (0,1 GB) y se distribuye en formato ONNX, lo que facilita su despliegue en entornos de inferencia ligeros sin dependencia de frameworks de entrenamiento. El acceso esta restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargarlo. La licencia es Apache 2.0. No se especifican idiomas soportados ni pipeline declarado, y el numero de descargas es cero en el momento de la consulta.
 
-Es relevante para equipos de analisis cuantitativo y trading algoritmico que necesitan un componente ligero y desplegable en produccion (ONNX) para senalizar patrones tecnicos. No obstante, la informacion publica disponible es muy escasa: el repositorio no tiene descargas ni likes, no declara pipeline ni idiomas, y el acceso esta restringido (gated), por lo que muchos detalles tecnicos no pueden confirmarse.
+Por su naturaleza, no es un modelo de lenguaje: no genera texto ni razona en lenguaje natural. Es un modelo de clasificacion/regresion sobre series temporales financieras, y debe evaluarse como tal. Esta ficha lo trata como modelo de series temporales y advierte explicitamente de que muchas de las categorias habituales (contexto, tool calling, benchmarks de LLM) no aplican.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Fine-tuning de un modelo de series temporales (base: `autogluon/chronos-2-small`) con componentes LightGBM; exportado a ONNX |
-| Parametros totales | no disponible (el repo pesa 0,1 GB, pero no se desglosa el numero de parametros) |
+| Arquitectura | Derivada de Chronos-2-small (modelo fundacional de series temporales); capa de clasificacion de patrones anadida en el fine-tuning. Detalle exacto no disponible |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (depende de la ventana de entrada de Chronos-2-small, no especificada) |
-| Tipos de cuantizacion | no disponible (formato ONNX; posibles optimizaciones ONNX Runtime no documentadas) |
-| Idiomas soportados | no disponible (modelo numerico sobre series temporales, no linguistico) |
-| Licencia | apache-2.0 |
-| Formato de pesos | ONNX (junto con artefactos LightGBM) |
+| Longitud de contexto | no disponible (depende de la ventana de entrada de Chronos-2-small, no especificada en la informacion) |
+| Tipos de cuantizacion | no disponible; el artefacto publicado es ONNX (precision no declarada) |
+| Idiomas soportados | no aplica (modelo sobre series numericas, no texto) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX |
+| Modelo base | autogluon/chronos-2-small |
+| Tamano del repositorio | 0,1 GB |
+| Acceso | Restringido (gated), requiere aceptar condiciones |
+| Pipeline declarado | no disponible |
+| Tags | onnx, time-series, finance, chart-patterns, lightgbm |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `autogluon/chronos-2-small`, un modelo de pronostico de series temporales de la familia Chronos desarrollada por AutoGluon. Sobre esa base se aplica un fine-tuning orientado a la clasificacion o deteccion de patrones graficos clasicos en series financieras. El repositorio incluye tambien componentes basados en LightGBM, lo que sugiere un pipeline hibrido: representaciones temporales del modelo neuronal combinadas con un clasificador de arboles potenciados para la tarea final de deteccion de patrones.
+El modelo parte de `autogluon/chronos-2-small`, un modelo fundacional de pronostico de series temporales desarrollado por AutoGluon (Amazon) que tokeniza valores numericos y los procesa con una arquitectura tipo transformer. Sobre esa base, `ai-arie/classic-patterns-models` aplica un fine-tuning orientado a la deteccion de patrones graficos clasicos en series financieras. El tag `lightgbm` sugiere que el pipeline de entrenamiento o la cabeza de clasificacion pudo apoyarse en LightGBM, aunque la informacion disponible no detalla si el artefacto final combina componentes o si LightGBM se uso solo en una fase previa.
 
-No se dispone de informacion publica sobre el volumen de datos de entrenamiento, la composicion del dataset financiero, la ventana temporal utilizada ni si se aplicaron tecnicas de regularizacion o validacion temporal especificas. Tampoco se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.), algo esperable en un modelo de este tipo. La exportacion a ONNX indica que el objetivo es el despliegue en inferencia optimizada, probablemente en entornos de baja latencia.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO (no aplicable a esta tarea) ni innovaciones tecnicas especificas. El resultado se exporta a ONNX, lo que indica una orientacion a inferencia portable. Cualquier afirmacion sobre la arquitectura interna exacta, el numero de parametros o la ventana de entrada seria especulativa y no se incluye.
 
 ## Capacidades
 
-- Deteccion y clasificacion de patrones graficos clasicos en series temporales financieras (formaciones tecnicas de precio).
-- Modelado de dependencias temporales gracias a la base Chronos-2-small.
-- Clasificacion tabular/estructurada mediante componentes LightGBM.
-- Inferencia optimizada mediante ONNX (compatible con ONNX Runtime).
-- Procesamiento de series numericas, no de texto: no es un modelo linguistico.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no aplica (modelo sobre datos numericos).
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Deteccion/clasificacion de patrones graficos clasicos en series temporales financieras (chart patterns).
+- Procesamiento de series numericas de precios u OHLC, no de texto.
+- Inferencia via ONNX Runtime, adecuada para entornos de produccion ligeros.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso en lenguaje natural.
+- No tiene capacidades multilingues (no procesa texto).
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Senalizacion de patrones tecnicos en trading algoritmico: el modelo puede integrarse en un pipeline que recibe ventanas de precios (OHLCV) y emite la presencia de formaciones clasicas como soportes, resistencias o figuras de continuacion, alimentando reglas de ejecucion.
-- Analisis cuantitativo retrospectivo (backtesting): al estar exportado a ONNX, permite procesar grandes volumenes historicos de series con inferencia rapida y reproducible para validar estrategias basadas en patrones.
-- Filtro previo en sistemas de alertas: usar el modelo como primera etapa que descarta series sin patrones relevantes, reduciendo el coste computacional de etapas posteriores mas pesadas.
-- Investigacion academica sobre deteccion de patrones: sirve como baseline afinado sobre Chronos-2-small para comparar enfoques de clasificacion de formaciones tecnicas.
-- Integracion en plataformas de analisis financiero: el formato ONNX y el tamano reducido (0,1 GB) facilitan el despliegue en servicios backend o incluso en entornos con recursos limitados.
-- Prototipado rapido de estrategias: al ser un modelo ligero y con licencia Apache 2.0, permite iterar sobre hipotesis de trading sin depender de infraestructura pesada.
-- Analisis de multiples activos en paralelo: el bajo coste de inferencia ONNX permite aplicar el modelo a carteras amplias de instrumentos financieros.
+- Deteccion automatica de patrones tecnicos en plataformas de analisis bursatil: el modelo se alimentaria con ventanas de precios y devolveria la presencia o probabilidad de formaciones como dobles suelos o hombro-cabeza-hombro, sustituyendo la revision manual de graficos.
+- Screener de activos: aplicar el modelo en lote sobre cientos de series para filtrar valores que presenten patrones de interes antes de un analisis mas profundo.
+- Backtesting de estrategias basadas en patrones: integrar las predicciones del modelo en un motor de backtest para evaluar la rentabilidad historica de operar dichos patrones.
+- Alertas en tiempo casi real: desplegar el ONNX en un servicio ligero que consuma velas en streaming y emita alertas cuando se detecte un patron con confianza suficiente.
+- Investigacion academica sobre eficacia de patrones graficos: usar el modelo como etiquetador reproducible para estudiar la predictibilidad asociada a cada formacion.
+- Componente en pipelines de feature engineering: emplear las salidas del modelo como caracteristicas adicionales en modelos de prevision de precios o de gestion de riesgo.
 
 ## Benchmarks y rendimiento
 
@@ -55,38 +57,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; dado el tamano del repositorio (0,1 GB) y el uso de ONNX, es probable que quepa en GPUs consumer e incluso en CPU, pero no se confirma.
-- GPU recomendadas: no disponible; por el perfil del modelo, una GPU consumer moderna (por ejemplo, RTX 3060 o superior) seria suficiente en la mayoria de escenarios, aunque no esta documentado.
-- Compatibilidad con GPU consumer: probablemente si, dado el reducido tamano, pero no confirmado.
-- Opciones de despliegue: ONNX Runtime (formato principal); posible integracion con servicios de inferencia que soporten ONNX. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible con precision; dado el tamano del repo (0,1 GB) y el formato ONNX, se espera un modelo pequeno que probablemente cabe en CPU y en GPUs de consumo, pero no se confirma.
+- GPU recomendadas: no disponible; por tamano, cualquier GPU moderna (RTX 3060 o superior) seria suficiente si se usa aceleracion, aunque la inferencia en CPU es plausible.
+- Cabe en GPU de consumo: probablemente si, sin datos confirmados.
+- Opciones de despliegue: ONNX Runtime (principal), potencialmente integrable en servicios Python, contenedores o edge.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Acceso |
-|---|---|---|---|---|---|
-| `ai-arie/classic-patterns-models` | Fine-tuning de series temporales + LightGBM (ONNX) | no disponible | no disponible | Apache 2.0 | Restringido (gated) |
-| `autogluon/chronos-2-small` | Modelo base de pronostico de series temporales | no disponible | no disponible | no disponible en esta ficha | Publico (base) |
-| Otros modelos de deteccion de patrones financieros | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ai-arie/classic-patterns-models | Series temporales / patrones | no disponible | no disponible | Apache 2.0 | Gated en HF |
+| autogluon/chronos-2-small (base) | Series temporales / pronostico | no disponible | no disponible | Apache 2.0 | Publico en HF |
+| Chronos (familia original) | Series temporales / pronostico | no disponible | no disponible | Apache 2.0 | Publico en HF |
 
-No se dispone de informacion suficiente para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+No se dispone de datos de rendimiento para comparar cuantitativamente con alternativas. La comparacion se limita a categoria, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Documentacion muy escasa: no se publican parametros, contexto, datos de entrenamiento ni benchmarks, lo que dificulta evaluar su calidad objetivamente.
-- Riesgo de sobreajuste a los patrones y activos del dataset de entrenamiento; sin informacion sobre la composicion de datos no puede descartarse.
-- Sesgo potencial hacia los mercados o periodos historicos incluidos en el entrenamiento, con posible degradacion en regimenes de mercado no vistos.
-- Deteccion de patrones financieros no implica capacidad predictiva: no debe interpretarse como una senal de inversion fiable sin validacion independiente.
-- No es un modelo linguistico: no soporta generacion de texto, tool calling ni razonamiento conversacional.
-- Licencia Apache 2.0 permite uso comercial, pero debe verificarse el cumplimiento de las condiciones de acceso gated y de la licencia del modelo base (`autogluon/chronos-2-small`).
-- Sin descargas ni likes: no hay evidencia de uso en produccion ni validacion por parte de la comunidad.
-- No se documentan limitaciones de contexto o idioma porque el modelo opera sobre datos numericos.
+- No es un modelo de lenguaje: no genera texto, no responde preguntas y no debe evaluarse con benchmarks de LLM.
+- Riesgo de sobreajuste a los patrones y activos presentes en el dataset de fine-tuning; el comportamiento fuera de esa distribucion es incierto.
+- La deteccion de patrones graficos es subjetiva incluso entre analistas humanos; las etiquetas de entrenamiento pueden introducir sesgo.
+- No hay informacion sobre el dataset, por lo que no puede evaluarse la representatividad ni posibles sesgos de mercado (periodo, activos, regimenes).
+- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso automatizado o en CI.
+- Licencia Apache 2.0 permite uso comercial, pero debe verificarse que las condiciones de acceso al modelo gated no impongan restricciones adicionales.
+- No debe usarse como unica base para decisiones de inversion; requiere validacion independiente y gestion de riesgo.
+- Sin benchmarks publicados, no hay evidencia cuantitativa de su calidad predictiva.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ai-arie/classic-patterns-models
-- Modelo base Chronos-2-small: https://huggingface.co/autogluon/chronos-2-small
-- AutoGluon (organizacion): https://huggingface.co/autogluon
-- Documentacion de ONNX Runtime: https://onnxruntime.ai/
-- LightGBM: https://lightgbm.readthedocs.io/
+- Hugging Face: https://huggingface.co/ai-arie/classic-patterns-models
+- Modelo base: https://huggingface.co/autogluon/chronos-2-small

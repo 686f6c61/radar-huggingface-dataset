@@ -2,112 +2,112 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-FP8-Infernix es un empaquetado del checkpoint oficial FP8 de Qwen4-35B-A3B (Qwen) para el motor de inferencia Infernix, un runtime en C++/CUDA desarrollado por Wallawalla47. El modelo base es un transformer de tipo mezcla de expertos (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token, con capacidad multimodal imagen-texto, publicado por Qwen bajo licencia Apache 2.0. Este artefacto no modifica los pesos del modelo principal: la conversion es bit-exact y solo recuantiza los drafters de decodificacion especulativa.
+Qwen4-35B-A3B-FP8-Infernix es un artefacto de despliegue, no un modelo entrenado desde cero: empaqueta el checkpoint FP8 oficial de Qwen/Qwen4-35B-A3B (arquitectura MoE con 35.000 millones de parametros totales y 3.000 millones activos por token) para el motor de inferencia Infernix, un runtime en C++/CUDA desarrollado por Wallawalla47. El objetivo es ejecutar un modelo multimodal de gran tamano en una unica GPU de consumo, la RTX 5090 de 32 GB, manteniendo los pesos de Qwen sin alterar de forma bit-exacta.
 
-La relevancia del artefacto es de infraestructura: permite ejecutar un modelo MoE de 35B con 30 GiB de expertos en FP8 en una unica GPU de consumo, la RTX 5090 de 32 GB, mediante una cache de expertos en VRAM respaldada por RAM o SSD. Incluye ademas el drafter MTP de Qwen (actualizado el 2026-12-07), el drafter DFlash2 de RadixArk, la torre de vision, una cabeza de propuesta para `--lm-head-draft` y copias de 2 bits de las cabezas. El repositorio ocupa 100,8 GB en total, incluyendo la tabla n-gram de PLE como volumen separado.
+La innovacion central es la gestion de memoria: los aproximadamente 30 GiB de expertos enrutados en FP8 no caben en la VRAM de la tarjeta junto al resto del modelo, por lo que Infernix los mantiene en RAM (o en SSD) detras de una cache de expertos en VRAM. El artefacto incluye ademas el cabezal MTP (multi-token prediction) actualizado de Qwen, el drafter DFlash2 de RadixArk para decodificacion especulativa, la torre de vision y una cabeza de propuesta para `--lm-head-draft`, todo en dos ficheros de 32 GB y 8,1 GB respectivamente.
 
-El autor advierte explicitamente que se trata de trabajo de aficionado asistido por IA y que puede no estar completo ni ser del todo preciso. El artefacto requiere una version concreta del motor Infernix (commit `f07ff163c` o posterior); versiones anteriores lo rechazan al arrancar.
+Es relevante porque demuestra una via practica para servir un MoE multimodal de 35B en hardware de escritorio con velocidades de decodificacion medidas de 286-577 tok/s, a costa de un pipeline de conversion especifico y una dependencia estricta de una version concreta del motor Infernix. La licencia es Apache 2.0 y el autor advierte explicitamente que se trata de trabajo de aficionado generado en gran parte con asistencia de IA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (imagen-texto), con MTP y PLE (per-layer embeddings con tabla n-gram) |
-| Parametros totales | 35.000 millones (modelo base Qwen4-35B-A3B) |
-| Parametros activos | 3.000 millones (aproximado, segun denominacion A3B) |
+| Arquitectura | Transformer MoE multimodal (texto + vision), con modulo MTP y drafter DFlash2 |
+| Parametros totales | 35B (aproximado, segun nombre del modelo base) |
+| Parametros activos | 3B (aproximado, segun nombre del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 en expertos enrutados (30 GiB), proyecciones 8-bit `q8_g32_fp16`, expertos enrutados 4-bit `q4_g64_fp16` en el drafter MTP, cabezas en 2 bits, NVFP4 disponible en artefactos alternativos |
+| Tipos de cuantizacion | FP8 en pesos principales (Qwen oficial); proyecciones del drafter `q8_g32_fp16`; expertos enrutados del drafter `q4_g64_fp16`; cabezas en 2 bits |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.infernix` propietario (dos ficheros: 32 GB + 8,11 GB), tabla `.ngram` de 20,48 GB, `config.json` auxiliar |
-| Tamano del repositorio | 100,8 GB |
-| Motor de inferencia | Infernix (C++/CUDA), commit `f07ff163c` o posterior |
-| Hardware objetivo | RTX 5090 (32 GB, arquitectura Blackwell) |
+| Formato de pesos | `.infernix` propietario (dos ficheros: 32.000.000.000 y 8.110.240.000 bytes), mas volumen `.ngram` de 20.480.462.848 bytes |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, con torre de vision para entrada imagen-texto. Incorpora embeddings por capa (PLE) que leen una tabla n-gram de 160.003.584 filas, almacenada aparte en el artefacto como volumen `.ngram` de 20,48 GB en formato FP8 con escala BF16. El checkpoint incluye cabezas de prediccion multi-token (MTP) republicadas por Qwen el 2026-12-07 para acelerar la generacion.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) multimodal con aproximadamente 35B parametros totales y 3B activos por token, con torre de vision para entrada image-text-to-text. Incluye un modulo de prediccion multi-token (MTP) que Qwen republico el 2026-12-07 para mejorar la velocidad de generacion, y un mecanismo de embeddings por capa (PLE) que lee una tabla n-gram de 160.003.584 filas, almacenada aparte como volumen `.ngram`.
 
-El empaquetado para Infernix mantiene bit-exactos todos los pesos del modelo principal y de la torre de vision; solo los drafters, que no alteran la salida de una peticion individual, se recuantizan. El motor implementa decodificacion especulativa con dos rutas: MTP (`--spec mtp`) y DFlash2 de RadixArk con cabeza de propuesta (`--lm-head-draft`), seleccionables con `--spec auto`. Tambien soporta offload de expertos a RAM/SSD con cache en VRAM, activaciones A8 (`--a8-activations`) y la ruta rapida de prompt `expert-fp8-pair`. No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens, composicion ni proceso de alineacion (RLHF/DPO) del modelo base en la informacion proporcionada.
+Este artefacto no entrena nada: la conversion es bit-exacta para todos los pesos del modelo principal y de la torre de vision. Solo se recuantizan los drafters (MTP y DFlash2), que no alteran la salida de una peticion individual. La decodificacion especulativa combina el drafter MTP (`--spec mtp`) con el drafter DFlash2 de RadixArk mas una cabeza de propuesta (`--lm-head-draft`); el modo `--spec auto` prioriza DFlash2 por ser mas rapido. El motor Infernix gestiona los expertos enrutados con una cache en VRAM y offload a RAM/SSD, y soporta rutas de prompt aceleradas (`expert-fp8-pair`) y activaciones A8 (`--a8-activations`).
 
 ## Capacidades
 
 - Generacion de texto conversacional multi-turno.
-- Razonamiento y resolucion de problemas (el autor cita pruebas con problemas verbales de matemáticas y ecuaciones cuadraticas).
-- Generacion de codigo (Python mencionado en las pruebas del autor).
-- Vision: pipeline `image-text-to-text`, con torre de vision incluida en el artefacto.
-- Decodificacion especulativa con MTP de Qwen y DFlash2 de RadixArk.
-- Soporte de multiples peticiones concurrentes en el motor: drafting para hasta ocho peticiones a la vez segun los commits del motor.
-- Sidecar opcional de "refusal-cut" (recorte de rechazos) y adaptador de bucle (Looped Qwen4-35B-A3B) de Jason Titus bajo licencia MIT.
+- Comprension de imagenes (pipeline image-text-to-text) mediante torre de vision incluida.
+- Razonamiento y resolucion de problemas matematicos (el autor cita problemas de palabras y ecuaciones cuadraticas en sus pruebas).
+- Generacion de codigo (se midio con prompts de Python).
+- Decodificacion especulativa con dos drafters intercambiables (MTP y DFlash2) para acelerar la generacion.
+- Soporte de lotes concurrentes: el motor permite drafting para hasta ocho peticiones simultaneas segun los commits citados.
+- Sidecar opcional "refusal-cut" para modificar el comportamiento de rechazo.
+- Adaptador de bucle (Looped Qwen4-35B-A3B, de Jason Titus, licencia MIT) para tecnicas de looping.
 - Tool calling / function calling: no disponible en la informacion proporcionada.
 - Capacidades de agente multi-paso: no disponible en la informacion proporcionada.
-- Cobertura multilingue: no disponible.
+- Idiomas: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local de un MoE de 35B en una sola GPU de consumo: el artefacto esta disenado para ejecutarse en una RTX 5090 de 32 GB manteniendo los 30 GiB de expertos FP8 en RAM tras una cache en VRAM, lo que permite desplegar un modelo de esta escala en una estacion de trabajo sin servidores multi-GPU.
-- Servicio conversacional con vision: al usar el pipeline `image-text-to-text` con torre de vision incluida, sirve para asistentes que reciben imagenes y texto en el mismo turno, por ejemplo soporte tecnico con capturas de pantalla.
-- Generacion de codigo asistida en local: el autor valida el artefacto con prompts de codigo Python; encaja en entornos de desarrollo con requisitos de privacidad donde no se quiere enviar codigo a APIs externas.
-- Prototipado e investigacion de decodificacion especulativa: al incluir dos drafters (MTP y DFlash2) y una cabeza de propuesta, permite comparar estrategias de aceleracion sobre el mismo checkpoint con `--spec mtp`, `--spec auto` o `--lm-head-draft`.
-- Evaluacion de cuantizaciones FP8 frente a NVFP4: el autor publica artefactos alternativos NVFP4 con todos los expertos en VRAM, de modo que este artefacto sirve para comparar fidelidad de pesos (bit-exact frente a recuantizado) contra velocidad.
-- Despliegue con concurrencia moderada: el motor soporta drafting para varias peticiones simultaneas (hasta ocho segun los commits citados), adecuado para un equipo pequeno que comparte una unica estacion con GPU.
-- Experimentacion con adaptadores: el adaptador de bucle y el sidecar de recorte de rechazos permiten probar modificaciones de comportamiento sin tocar los pesos principales.
+- Inferencia local de un MoE multimodal en una RTX 5090: el escenario disenado del artefacto; permite ejecutar un modelo de 35B con vision en hardware de consumo sacrificando VRAM por RAM y aceptando 286-577 tok/s de decodificacion.
+- Asistente conversacional con contexto de imagen: al incluir torre de vision, puede gestionar dialogos donde el usuario adjunta capturas o diagramas y pide explicaciones o extraccion de informacion.
+- Generacion de codigo en local: los benchmarks del autor incluyen prompts de Python; adecuado para autocompletado o generacion de scripts en entornos sin acceso a la nube.
+- Razonamiento matematico asistido: util para resolver problemas de palabras y ecuaciones paso a paso, con la ventaja de privacidad al ejecutarse en local.
+- Servicio de inferencia por lotes pequenos: el motor soporta drafting para hasta ocho peticiones concurrentes, lo que permite montar un endpoint interno para un equipo pequeno.
+- Experimentacion con decodificacion especulativa: investigadores pueden comparar los drafters MTP y DFlash2 y medir tasas de aceptacion y throughput en su propio hardware.
+- Investigacion sobre alineacion y rechazo: el sidecar "refusal-cut" permite estudiar como cambia el comportamiento del modelo al eliminar ciertos patrones de rechazo.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos de rendimiento publicados son mediciones del autor sobre este artefacto (2026-12-08, ventana de release windows-2026.12.07, una peticion, greedy, 512 tokens, KV en INT8, RTX 5090, tres prompts cortos ejecutados dos veces cada uno, colocacion por defecto de expertos: unos 6.100 en RAM y 8.300 en VRAM).
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor solo reporta mediciones de velocidad de decodificacion propias:
 
 | Configuracion | Tokens aceptados por ronda | Velocidad de decodificacion |
 |---|---|---|
-| `--spec mtp --draft-tokens auto` (drafter MTP nuevo) | 3,38 - 4,55 | 286 - 351 tok/s |
-| Primera ejecucion con MTP (reaprendizaje de cache de expertos) | no disponible | 224 tok/s |
-| DFlash2 con cabeza de propuesta | no disponible | 433 - 577 tok/s |
+| `--spec mtp --draft-tokens auto` (RTX 5090, greedy, 512 tokens, INT8 KV) | 3,38-4,55 | 286-351 tok/s |
+| `--spec mtp` primera ejecucion (reaprendizaje de cache de expertos) | no disponible | 224 tok/s |
+| DFlash2 con cabeza de propuesta | no disponible | 433-577 tok/s |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Las mediciones se realizaron el 2026-12-08 con la release windows-2026.12.07, tres prompts cortos (problema de palabras, codigo Python y una cuadratica), cada uno ejecutado dos veces, con colocacion por defecto de expertos (aproximadamente 6.100 en RAM y 8.300 en VRAM).
 
 ## Requisitos de hardware
 
-- VRAM: 32 GB en la GPU objetivo (RTX 5090). Los 30 GiB de expertos FP8 no caben enteros en la tarjeta junto al resto del modelo, por lo que se sirven desde RAM o SSD tras una cache de expertos en VRAM.
-- RAM: no se especifica una cifra exacta; el diseno implica mantener en memoria del sistema los expertos no residentes en VRAM (por defecto, unos 6.100 expertos en RAM y 8.300 en VRAM).
-- Almacenamiento: repositorio de 100,8 GB; el autor recomienda descargarlo en un directorio NVMe.
-- GPU recomendadas: RTX 5090 (Blackwell) como objetivo declarado. Otras GPU no se mencionan en la informacion disponible.
-- Opciones de despliegue: exclusivamente el motor Infernix (C++/CUDA) desde el commit `f07ff163c` o posterior. No hay soporte indicado para vLLM, llama.cpp, Ollama ni TGI, dado el formato propietario `.infernix`.
-- Latencia y throughput: 286-351 tok/s con MTP y 433-577 tok/s con DFlash2 en las condiciones de prueba descritas; el autor senala que la primera ejecucion con MTP fue mas lenta (224 tok/s) por reaprendizaje de la cache de expertos.
+- VRAM: la RTX 5090 de 32 GB es el objetivo; los expertos FP8 (aproximadamente 30 GiB) no caben junto al resto del modelo y se sirven desde RAM o SSD mediante cache.
+- RAM: necesaria para alojar los expertos no residentes en VRAM; el autor no especifica el minimo exacto, pero la colocacion por defecto mantiene unos 6.100 expertos en RAM.
+- Almacenamiento: se recomienda un directorio NVMe para la descarga (`hf download ... --local-dir <nvme dir>`); el artefacto ocupa 100,8 GB en total incluyendo la tabla n-gram.
+- GPU recomendadas: RTX 5090 (Blackwell) es la plataforma validada; no se mencionan A100, H100 ni otras GPU en la informacion disponible.
+- Cabe en GPU de consumo: si, en RTX 5090, con offload de expertos a RAM.
+- Opciones de despliegue: exclusivamente el motor Infernix (C++/CUDA), desde el commit `f07ff163c` (2026-12-05) o posterior. No hay soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 286-577 tok/s de decodificacion segun drafter y condiciones, medidos en la RTX 5090.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Contexto | Velocidad medida | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B-FP8-Infernix (este) | 35B totales / ~3B activos | FP8 bit-exact, expertos en RAM | no disponible | 286-577 tok/s (RTX 5090) | Apache 2.0 | Hugging Face, motor Infernix |
-| Qwen4-35B-A3B-NVFP4-Infernix | 35B totales / ~3B activos | NVFP4 (RadixArk), expertos en VRAM | no disponible | no disponible | Apache 2.0 | Hugging Face, motor Infernix |
-| Qwen4-35B-A3B-NVFP4-Dense8-Infernix | 35B totales / ~3B activos | NVFP4 (RadixArk), expertos en VRAM | no disponible | no disponible | Apache 2.0 | Hugging Face, motor Infernix |
-| Qwen4-35B-A3B-FP8 (oficial) | 35B totales / ~3B activos | FP8 oficial | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-FP8-Infernix | 35B totales / 3B activos | no disponible | 286-577 tok/s en RTX 5090 (medicion del autor) | Apache 2.0 | Hugging Face, requiere Infernix |
+| Qwen4-35B-A3B-NVFP4-Infernix | 35B totales / 3B activos | no disponible | no disponible; expertos caben en VRAM | Apache 2.0 | Hugging Face, requiere Infernix |
+| Qwen4-35B-A3B-NVFP4-Dense8-Infernix | 35B totales / 3B activos | no disponible | no disponible; expertos caben en VRAM | Apache 2.0 | Hugging Face, requiere Infernix |
+| Qwen4-35B-A3B (oficial) | 35B totales / 3B activos | no disponible | no disponible | Apache 2.0 | Hugging Face |
 
-Los dos artefactos NVFP4 son alternativas del mismo autor que mantienen todos los expertos en VRAM a costa de recuantizar los pesos; este artefacto conserva los pesos FP8 originales de Qwen a cambio de servir desde RAM los expertos que no caben en la tarjeta.
+Las dos variantes NVFP4 citadas por el autor son alternativas mas rapidas porque mantienen todos los expertos en VRAM, a costa de usar la cuantizacion de RadixArk en lugar de los pesos FP8 originales de Qwen.
 
 ## Limitaciones y advertencias
 
-- Artefacto de aficionado: el propio autor declara que el artefacto, la receta de conversion, el motor y buena parte de la model card se hicieron con IA y que es probable que no este completo ni sea del todo preciso.
-- Dependencia estricta de version del motor: requiere Infernix desde el commit `f07ff163c`; builds anteriores rechazan el artefacto. Funciones como `expert-fp8-pair`, `--a8-activations`, el drafting concurrente y la cabeza filtrada dependen de commits concretos.
-- Rendimiento condicionado por la cache de expertos: la primera ejecucion tras arrancar es notablemente mas lenta (224 tok/s frente a 286-351 tok/s) porque la cache de expertos debe reaprenderse; el rendimiento depende del patron de acceso a expertos de cada prompt.
-- Formato propietario: los pesos `.infernix` no son compatibles con ecosistemas estandar (safetensors, GGUF); no se pueden usar con vLLM, llama.cpp, Ollama ni TGI.
-- La tabla n-gram de PLE no esta incluida en el artefacto principal: debe proporcionarse como volumen separado con `--ngram-volume`.
-- Idiomas soportados y contexto maximo no documentados en la informacion disponible.
-- Riesgo de alucinacion y sesgos: no se documentan evaluaciones de sesgo ni de alucinacion para el modelo base ni para este empaquetado.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias; el sidecar de recorte de rechazos y el adaptador de bucle son componentes opcionales con sus propias condiciones (el adaptador es MIT).
-- El artefacto se actualizo el 2026-12-07 con un nuevo drafter MTP; descargas anteriores deben repetirse para obtenerlo (nuevo `artifact_id` `5acdac87027a475f833e65df64723959`).
+- El autor declara explicitamente que el artefacto, la receta de conversion, el motor y buena parte de la model card se generaron con IA y que es trabajo de aficionado, probablemente incompleto o inexacto.
+- Dependencia estricta de una version concreta de Infernix: builds anteriores a `f07ff163c` rechazan el artefacto; funcionalidades como `--a8-activations`, el drafting concurrente o la cabeza filtrada requieren commits posteriores especificos.
+- El formato `.infernix` y el volumen `.ngram` son propietarios: no hay interoperabilidad con vLLM, llama.cpp, Ollama o TGI.
+- El rendimiento depende del estado de la cache de expertos: la primera ejecucion tras un cambio de drafter bajo a 224 tok/s por reaprendizaje de la cache.
+- El artefacto se actualizo el 2026-12-07 con el nuevo drafter MTP; descargas anteriores deben repetirse para obtenerlo.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada, pero inherentes a un modelo de lenguaje de este tipo.
+- Idiomas soportados y longitud de contexto: no disponibles, lo que impide garantizar cobertura multilingue o ventanas largas.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias de correccion ni soporte.
+- El sidecar "refusal-cut" modifica el comportamiento de rechazo del modelo; su uso en produccion puede tener implicaciones de seguridad y cumplimiento.
+- El adaptador de bucle tiene licencia MIT propia (Jason Titus) y condiciones separadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wallawalla47/Qwen4-35B-A3B-FP8-Infernix
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Checkpoint FP8 oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- Drafter DFlash2 de RadixArk: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Artefacto NVFP4 alternativo: https://huggingface.co/Wallawalla47/Qwen4-35B-A3B-NVFP4-Infernix
-- Artefacto NVFP4 Dense8 alternativo: https://huggingface.co/Wallawalla47/Qwen4-35B-A3B-NVFP4-Dense8-Infernix
+- Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Variante NVFP4: https://huggingface.co/Wallawalla47/Qwen4-35B-A3B-NVFP4-Infernix
+- Variante NVFP4 Dense8: https://huggingface.co/Wallawalla47/Qwen4-35B-A3B-NVFP4-Dense8-Infernix
 - Motor Infernix: https://github.com/Wallawalla47/Infernix
-- Commit del motor con soporte FP8 Qwen4-35B-A3B: https://github.com/Wallawalla47/Infernix/commit/f07ff163c
-- Commit con ruta `expert-fp8-pair` y `--a8-activations`: https://github.com/Wallawalla47/Infernix/commit/82581da76
-- Commit con drafting concurrente y cabeza filtrada: https://github.com/Wallawalla47/Infernix/commit/93934e15b
-- Commit con drafting para ocho peticiones: https://github.com/Wallawalla47/Infernix/commit/ae03f1ba0
+- Commit del motor `f07ff163c`: https://github.com/Wallawalla47/Infernix/commit/f07ff163c
+- Commit del motor `82581da76`: https://github.com/Wallawalla47/Infernix/commit/82581da76
+- Commit del motor `93934e15b`: https://github.com/Wallawalla47/Infernix/commit/93934e15b
+- Commit del motor `ae03f1ba0`: https://github.com/Wallawalla47/Infernix/commit/ae03f1ba0
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

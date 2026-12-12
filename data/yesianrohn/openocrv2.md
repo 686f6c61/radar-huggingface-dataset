@@ -2,50 +2,50 @@
 
 ## Resumen
 
-OpenOCRv2 es una familia de tres modelos de visión por computador orientados a OCR (detección y reconocimiento de texto) publicada por Yesianrohn, investigador de máster en la Universidad de Fudan. El repositorio agrupa, en subcarpetas separadas, un detector de texto (`det/`), un reconocedor CTC (`rec_ctc/`) y un reconocedor autorregresivo (`rec_ar/`). Cada uno se puede cargar de forma independiente con `AutoModel.from_pretrained` y `trust_remote_code=True`, lo que permite descargar solo la pieza necesaria (36 MB, 85 MB o 141 MB respectivamente).
+OpenOCRv2 es un conjunto de modelos para deteccion y reconocimiento de texto en imagenes de escenas y documentos, publicado en Hugging Face por el usuario Yesianrohn y construido sobre la investigacion del equipo OpenOCR. No es un modelo de lenguaje generativo, sino un pipeline OCR especializado que se distribuye como tres submodelos independientes dentro de un mismo repositorio: un detector de lineas de texto y dos reconocedores con estrategias de decodificacion distintas.
 
-La propuesta resuelve el pipeline clásico de OCR en dos etapas (detección de regiones de texto y reconocimiento posterior) empaquetando ambos pasos con contratos de preprocesado explícitos y utilidades de recorte incluidas. Frente a soluciones monolíticas tipo VLM para OCR, apuesta por modelos ligeros (entre 9,36 M y 36,66 M de parámetros) desplegables con `torch` + `transformers` sin dependencias pesadas, lo que los hace adecuados para entornos con recursos limitados o para integrarse en pipelines existentes.
+El detector (OpenOCRv2-Det) emplea representaciones de contorno de bajo rango heredadas de LRANet y la supervision densa y dispersa de Prism, con un backbone compacto HGNetV2-B4 y adaptadores deformables en los strides 8 y 16. Los reconocedores extienden la familia SVTR/SVTRv2: un encoder visual con bloques ConvNeXt locales seguido de self-attention global con embeddings posicionales rotatorios bidimensionales, del que derivan dos cabezas, una CTC paralela y otra autorregresiva.
 
-Es relevante ahora porque la model card menciona explícitamente que OpenOCRv2 busca mejorar el soporte multilingüe y la precisión out-of-the-box respecto a OpenOCR original. Aun así, la información publicada es escasa: no hay benchmarks, no se declaran idiomas soportados y el repositorio tiene cero descargas en el momento del análisis, lo que sugiere una publicación muy reciente o poco difundida.
+Su relevancia practica radica en el tamano: los tres modelos suman unos 68 millones de parametros y 0,3 GB de pesos, lo que permite ejecutar OCR de pagina completa en CPU o en GPU de consumo con `torch` y `transformers` sin dependencias pesadas. La licencia Apache 2.0 facilita su integracion en productos comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Detector: HGNetv2-b4 + DCNv2 + cabeza de regresión de polígonos. Reconocedores: ConvNeXt + encoder de texto con 2D-RoPE + cabeza CTC lineal (rec_ctc) o decoder autorregresivo con RoPE y KV cache (rec_ar) |
-| Parametros totales | Det: 9,36 M; Rec CTC: 21,97 M; Rec AR: 36,66 M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelos de visión; la longitud efectiva depende del tamaño de imagen y del batch lógico) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan variantes GGUF/INT8) |
-| Idiomas soportados | No disponible (alfabeto de 19.685/19.687 entradas incluido en `characters.json`, pero sin listado de idiomas) |
-| Licencia | Apache-2.0 (código); pesos sujetos a los términos de distribución del proyecto |
-| Formato de pesos | safetensors (`model.safetensors` por subcarpeta) |
+| Arquitectura | Detector: LRANet + Prism con backbone HGNetV2-B4 y adaptadores deformables. Reconocedores: encoder visual derivado de SVTRv2 (ConvNeXt local + self-attention global con RoPE 2D) con cabeza CTC o decoder autorregresivo |
+| Parametros totales | 9,4M (det) + 22,0M (rec_ctc) + 36,7M (rec_ar); 68,1M en total |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; entrada de imagen) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en precision original) |
+| Idiomas soportados | no disponible en la model card; el reconocimiento depende del dataset de entrenamiento, no declarado |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (36 MB det, 85 MB rec_ctc, 141 MB rec_ar) |
 
 ## Arquitectura y entrenamiento
 
-El detector `OpenOCRv2_Det` combina un backbone HGNetv2-b4 con convoluciones deformables DCNv2 y una cabeza que regresa polígonos de cuatro puntos (base de 14×28). El reconocedor comparte un encoder ConvNeXt con atención 2D-RoPE, y se ofrece en dos variantes: una CTC lineal (más rápida, predice directamente la secuencia) y una autorregresiva con decoder RoPE y KV cache (más lenta pero potencialmente más robusta en layouts fuera de vocabulario). El alfabeto de ~19.685 caracteres viene empaquetado en `characters.json` dentro de cada reconocedor, de modo que la decodificación no requiere recursos externos.
+OpenOCRv2 se compone de tres redes independientes que se combinan en inferencia. El detector utiliza la representacion de contorno de bajo rango de LRANet, que modela cada instancia de texto como un poligono con parametros de rango reducido, y anade la supervision complementaria densa y dispersa de Prism. El backbone es HGNetV2-B4, con adaptadores deformables en los strides 8 y 16 que permiten seguir la geometria variable de las lineas de texto (rotadas, curvadas o en perspectiva).
 
-Los contratos de preprocesado están congelados junto con los pesos: detección con letterbox a 1600×1600, padding a cero y normalización ImageNet; reconocimiento con resize preservando aspecto sobre la escalera `[[64,64],[96,48],[112,40],[128,32]]` y normalización `(x/255 - 0.5)/0.5`. Cualquier desviación cambia la salida. El batch lógico (`batch_size`) determina el padding y, por tanto, afecta las predicciones; las cifras de precisión publicadas se obtuvieron con `batch_size=32`. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO.
+Los dos reconocedores comparten el mismo diseno de encoder visual, con bloques ConvNeXt locales y self-attention global con embeddings posicionales rotatorios bidimensionales, pero se entrenan con pesos independientes. El reconocedor CTC agrupa a lo largo de la altura y predice todas las posiciones en paralelo, lo que maximiza el throughput. El reconocedor AR decodifica un token cada vez a partir de las caracteristicas 2D, priorizando precision sobre latencia. Cualquiera de los dos puede emparejarse con el mismo detector. La model card no detalla el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o ajuste fino supervisado adicional.
 
 ## Capacidades
 
-- Detección de texto en imágenes de escena y documentos, con devolución de polígonos y scores por región.
-- Reconocimiento de texto en recortes ya preparados, con dos backends intercambiables (CTC y autorregresivo).
-- Pipeline integrado `det.ocr(image, rec)` que detecta, rectifica y reconoce en una sola llamada, en orden de lectura.
-- Utilidades de recorte expuestas (`polygon_to_quad`, `get_rotate_crop_image`) para reutilizar el preprocesado.
-- Rotación automática de recortes con relación de aspecto vertical (>1,5× alto frente a ancho) para texto en vertical.
-- Procesamiento por lotes con control separado de batch lógico y micro-batch (memoria frente a precisión).
-- No se documentan tool calling, function calling, capacidades de agente, modo thinking, audio ni visión general más allá del OCR.
+- Deteccion de lineas de texto en imagenes de escenas y documentos, devolviendo poligonos (cuadrilateros) por region.
+- Reconocimiento de texto con dos modos: CTC (rapido, paralelo) y AR (mas preciso, token a token).
+- OCR de pagina completa con orden de lectura configurable: `top_left` (por defecto, ordena por esquina superior izquierda) o `layout` (agrupa en filas y lee columnas separadas de izquierda a derecha).
+- Deduplicacion opcional de regiones solapadas con transcripciones identicas y supresion de regiones contenidas cuyo texto es subcadena de una linea envolvente con geometria compatible.
+- Filtrado por umbral de confianza (`drop_score`) y procesamiento por lotes configurable (`batch_size`, por defecto 32).
+- Ejecucion en CPU y GPU mediante `torch` y `transformers`, con `trust_remote_code=True`.
+- No soporta tool calling, agentes ni generacion de texto libre; es exclusivamente un pipeline OCR.
 
 ## Casos de uso
 
-- Digitalización de documentos escaneados: el pipeline `det.ocr` procesa una página completa y devuelve líneas de texto en orden de lectura, adecuado para facturas, formularios y archivos administrativos con layouts variados.
-- Extracción de texto en imágenes de escena: el detector de polígonos maneja texto inclinado y rotado, útil para señales, carteles y fotos de calle en tareas de accesibilidad o conducción asistida.
-- Indexación de archivos PDF-imagen: al ser modelos ligeros (36–141 MB), se pueden ejecutar en CPU o GPU modestas para preprocesar grandes volúmenes antes de pasarlos a un buscador o a un LLM.
-- OCR en dispositivos de borde: los 9,36 M parámetros del detector y los 21,97 M del CTC permiten despliegue en entornos con VRAM limitada, como lectores de documentos portátiles o quioscos.
-- Preprocesado para RAG sobre documentos: extraer texto de capturas y escaneos antes de trocearlo y vectorizarlo, con confianza por región (`rec_score`) para filtrar fragmentos de baja calidad.
-- Análisis de matrículas o rótulos en vídeo: con `rec.recognize(crops, batch_size=..., micro_batch_size=...)` se pueden procesar lotes de recortes por fotograma y agregar predicciones entre frames.
-- Comparación de reconocedores en producción: cambiar `rec_ctc` por `rec_ar` con la misma llamada permite medir velocidad frente a robustez en layouts OOV sin reescribir el pipeline.
+- Digitalizacion de documentos escaneados: el pipeline `det.ocr(image, rec)` extrae el texto de una pagina completa en orden de lectura, adecuado para archivos, facturas y formularios con varias columnas usando `reading_order="layout"`.
+- Extraccion de texto en imagenes de escenas: el detector con adaptadores deformables maneja lineas rotadas o en perspectiva, util para fotos de carteles, senalizacion o productos.
+- Procesamiento por lotes de alto volumen: el reconocedor CTC predice todas las posiciones en paralelo, por lo que conviene cuando prima el throughput sobre la precision maxima, por ejemplo en la indexacion masiva de PDFs.
+- Transcripcion de precision en documentos criticos: el reconocedor AR, mas lento pero mas exacto, se emplea cuando los errores de caracter tienen coste, como en datos financieros o legales.
+- Preprocesado para pipelines RAG: el OCR alimenta la extraccion de texto de documentos antes de trocearlos e indexarlos en un sistema de recuperacion, con la ventaja de que los 68M de parametros totales permiten ejecutarlo en la misma maquina que el resto del pipeline.
+- Ejecucion en entornos sin GPU: al caber en CPU con dependencias minimas (`torch`, `transformers`, `numpy`, `pillow` y `opencv-python-headless` solo para el recorte), es viable en portatiles, contenedores ligeros o dispositivos edge.
+- Limpieza de resultados OCR: las opciones `deduplicate` y `drop_score` permiten filtrar regiones solapadas y de baja confianza antes de entregar el texto a un sistema posterior.
 
 ## Benchmarks y rendimiento
 
@@ -53,39 +53,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; por tamaño de pesos, el detector (~36 MB) y el CTC (~85 MB) caben holgadamente en cualquier GPU consumer, y el AR (~141 MB) también.
-- GPU recomendadas: cualquier GPU con al menos unos pocos GB libres; A100/H100 no son necesarios para estos tamaños, aunque pueden acelerar el throughput en lote.
-- Cabe en GPU consumer: sí, en prácticamente todas (RTX 3060, RTX 4090, etc.), y también en CPU para volúmenes moderados.
-- Despliegue: `transformers` con `trust_remote_code=True`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no son modelos de lenguaje).
-- Latencia y throughput: no disponibles; dependen del tamaño de imagen (letterbox 1600×1600 en detección) y del `batch_size`/`micro_batch_size` elegidos.
-- Dependencias: `torch`, `transformers`, `safetensors`, `numpy`, `pillow`; `opencv-python-headless` solo para el paso de recorte.
+- VRAM estimada: muy baja; los tres modelos suman 0,3 GB de pesos en safetensors, por lo que la inferencia completa cabe en menos de 2 GB de memoria en la mayoria de configuraciones, dependiendo del tamano de imagen y del `batch_size`.
+- GPU recomendadas: cualquier GPU con CUDA, incluidas RTX 3060, RTX 4090, A100 o H100; el modelo no requiere hardware de gama alta.
+- GPU de consumo: si, cabe holgadamente en cualquier GPU consumer moderna e incluso en CPU.
+- Despliegue: `transformers` con `AutoModel.from_pretrained(..., trust_remote_code=True)` y subcarpetas `det`, `rec_ctc` o `rec_ar`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles de forma numerica; la model card solo indica cualitativamente que CTC es mas rapido y AR mas lento por su decodificacion secuencial.
+- Dependencias: `torch==2.14.0`, `transformers==5.22.2`, `safetensors==0.8.0`, `numpy==2.2.6`, `pillow==12.3.0` y `opencv-python-headless==5.0.0.93` (esta ultima solo para el recorte de `det.ocr(...)`). No requiere `torchvision`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Enfoque | Licencia | Notas |
 |---|---|---|---|---|
-| OpenOCRv2 (este) | 9,36 M / 21,97 M / 36,66 M | Imágenes, letterbox 1600×1600 | Apache-2.0 (código) | Hugging Face, repo propio |
-| OpenOCR (original) | No disponible en la información | No disponible | No disponible | Proyecto OpenOCR |
-| MMOCR (referencia de código) | No aplica (framework) | No disponible | Apache-2.0 | GitHub |
-| Alternativas VLM de OCR | Decenas de miles de millones | Contexto de texto largo | Variables | Hugging Face |
+| OpenOCRv2 (este) | 68,1M en total (9,4M det + 22,0M CTC + 36,7M AR) | Deteccion + reconocimiento, doble cabeza CTC/AR | Apache 2.0 | Tres submodelos en un repo, ejecutable en CPU |
+| PaddleOCR | no disponible | Deteccion + reconocimiento | Apache 2.0 | Ecosistema mas amplio y multilingue; requiere PaddlePaddle |
+| EasyOCR | no disponible | Deteccion + reconocimiento | Apache 2.0 | Basado en PyTorch, multilingue, facil de usar |
+| Tesseract | no disponible | OCR clasico | Apache 2.0 | Sin aprendizaje profundo; rapido pero menos robusto en escenas |
 
-La comparación cuantitativa con alternativas no está disponible: no hay benchmarks publicados para OpenOCRv2 ni datos de rendimiento de OpenOCR original en la información proporcionada. La diferencia principal frente a VLMs de OCR es el tamaño (tres órdenes de magnitud menor) y la especialización en detección/reconocimiento en lugar de razonamiento sobre el texto.
+Los datos de parametros y rendimiento de PaddleOCR, EasyOCR y Tesseract no estan disponibles en la informacion proporcionada; la comparacion se limita a enfoque, licencia y requisitos de despliegue.
 
 ## Limitaciones y advertencias
 
-- Sin benchmarks publicados: no hay evidencia numérica de precisión frente a OpenOCR original ni frente a alternativas.
-- Idiomas no declarados: el alfabeto de ~19.685 caracteres sugiere cobertura amplia, pero no se especifica qué idiomas ni su calidad; el propio autor reconoce en Reddit que el multilingüismo era una debilidad de OpenOCR original.
-- Sensibilidad al preprocesado: cambiar el letterbox, la normalización o la escalera de resize degrada la salida de forma silenciosa.
-- Sensibilidad al batch lógico: `batch_size` altera el padding y, por tanto, las predicciones; las cifras de precisión solo son válidas con `batch_size=32`.
-- Riesgo de alucinación en el reconocedor autorregresivo: al ser generativo, puede producir texto plausible no presente en la imagen; el CTC es más conservador.
-- Recortes verticales mal orientados devuelven texto incorrecto si no se rota 90°.
-- Licencia de pesos ambigua: el código es Apache-2.0, pero los pesos se remiten a "los términos de distribución del proyecto", lo que exige verificación antes de uso comercial.
-- Repositorio con cero descargas y cero likes: poca validación comunitaria y posible inestabilidad de la API `trust_remote_code`.
-- El aviso `Run pip install cv2` de transformers es un falso positivo; debe instalarse `opencv-python-headless`.
+- La model card no declara los idiomas soportados ni la composicion del dataset de entrenamiento, por lo que el rendimiento multilingue es incierto y debe validarse con datos propios.
+- No hay benchmarks publicados; no es posible estimar la precision frente a alternativas establecidas sin evaluacion propia.
+- El reconocedor AR es secuencial y por tanto mas lento; en volumenes altos puede no cumplir requisitos de latencia.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor del modelo; conviene revisarlo antes de desplegarlo en produccion.
+- La version de `transformers` indicada (5.22.2) y la de `torch` (2.14.0) son especificas; incompatibilidades de version pueden provocar errores como `operator torchvision::nms does not exist`.
+- El repositorio tiene 0 descargas y 4 likes en el momento de la consulta, lo que sugiere poca validacion por parte de la comunidad.
+- Riesgo de errores en texto con fuentes muy decorativas, baja resolucion o idiomas no representados en el entrenamiento; el umbral `drop_score` ayuda a filtrar pero no corrige.
+- Licencia Apache 2.0 permite uso comercial, pero al no documentarse el origen de los datos de entrenamiento no puede descartarse riesgo de sesgos en la transcripcion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Yesianrohn/openocrv2
-- Página personal del autor: https://yesianrohn.github.io/
-- GitHub del autor: https://github.com/YesianRohn/
-- Hilo de presentación de OpenOCR en Reddit: https://www.reddit.com/r/computervision/comments/1jn8jx1/introducing_openocr_accurate_efficient_and_ready/
+- Modelo en Hugging Face: https://huggingface.co/Yesianrohn/openocrv2
+- LRANet (paper): https://arxiv.org/abs/2306.15142
+- Prism (paper): https://arxiv.org/abs/2611.26254
+- SVTR (paper): https://arxiv.org/abs/2205.00159
+- SVTRv2 (paper): https://arxiv.org/abs/2411.15858
+- Guia de instalacion de PyTorch: https://pytorch.org/get-started/locally/

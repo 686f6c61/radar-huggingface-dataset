@@ -46,16 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "addlabsviral/flux-3-8bit · Hugging Face",
-      "url": "https://huggingface.co/addlabsviral/flux-3-8bit",
-      "snippet": "Machine learning model with 6B parameters. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "Black Forest Labs Releases FLUX 3: A Multimodal Flow Model for Image ...",
-      "url": "https://www.marktechpost.com/2026/07/26/black-forest-labs-releases-flux-3-a-multimodal-flow-model-for-image-video-audio-and-robot-action-prediction/",
-      "snippet": "Black Forest Labs (BFL) has released FLUX 3, a multimodal foundation model that learns from images, videos and audio inside a single architecture. It is also the first FLUX model to ship video, audio and action prediction from one set of weights. The Black Forest Labs (BFL) research team argues that no single modality gives a complete description of the world. Images capture spatial structure ..."
-    }
-  ]
+  "sources": []
 }

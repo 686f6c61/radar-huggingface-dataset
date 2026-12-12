@@ -2,48 +2,51 @@
 
 ## Resumen
 
-VLoop-8B-GGUF es una coleccion de cuantizaciones estaticas en formato GGUF del modelo VLoop-8B, publicado originalmente por el usuario jbistanbul en Hugging Face. El repositorio lo mantiene mradermacher, un perfil conocido por convertir modelos de terceros a GGUF para su uso con llama.cpp y herramientas compatibles. El modelo base se presenta bajo el nombre "VLoop-8B", aunque la informacion disponible no detalla su arquitectura interna, su procedencia de entrenamiento ni su proposito declarado.
+VLoop-8B-GGUF es la distribucion en formato GGUF del modelo VLoop-8B, un modelo multimodal de 8.190.735.360 parametros desarrollado originalmente por jbistanbul y cuantizado por mradermacher. El modelo esta disenado especificamente para responder preguntas sobre video (video-question-answering) y emplea una arquitectura de transformer con bucles (looped-transformer) junto con una tecnica de razonamiento latente (latent-reasoning). Su base arquitectonica se apoya en Qwen3-VL, lo que le proporciona capacidades de vision-lenguaje sobre secuencias de video.
 
-El dato mas relevante y llamativo es la discrepancia entre el nombre del modelo y los parametros reales: la model card del repositorio indica 576.388.336 parametros (unos 576 millones), muy lejos de los 8.000 millones que sugiere el sufijo "8B". Esto puede deberse a un modelo base mas pequeno renombrado, a un error en el nombre o a una arquitectura con parametros no contabilizados en el recuento de safetensors. Cualquier evaluacion debe partir de esta incertidumbre.
+La relevancia de esta publicacion reside en que ofrece el modelo en una bateria completa de cuantizaciones GGUF (desde Q2_K hasta f16, ademas de los suplementos multimodales mmproj), lo que permite desplegarlo en hardware de consumo mediante llama.cpp y herramientas compatibles. El repositorio ocupa 75,3 GB en total y acumula 826 descargas desde su publicacion el 9 de diciembre de 2026.
 
-La relevancia de esta ficha es principalmente practica: permite saber que existe una version GGUF cuantizada lista para desplegar en llama.cpp, que incluye un conjunto amplio de niveles de cuantizacion (desde Q2_K hasta F16) y que ocupa 1,9 GB en el repositorio. No obstante, la ausencia de model card sustantiva, licencia, idiomas y benchmarks limita seriamente su uso en produccion sin una validacion previa.
+La licencia es Apache 2.0, lo que facilita su uso comercial. No obstante, la informacion publica disponible es limitada: no se detallan el numero de tokens de entrenamiento, la composicion del dataset ni resultados de benchmarks, por lo que varios apartados de esta ficha se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 576.388.336 (segun safetensors del repo) |
-| Parametros activos | no disponible (no se confirma que sea MoE) |
+| Arquitectura | Looped transformer sobre base Qwen3-VL (multimodal vision-lenguaje) |
+| Parametros totales | 8.190.735.360 |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas) y safetensors (modelo base) |
+| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, mmproj-f16, mmproj-Q8_0 |
+| Idiomas soportados | ingles (segun la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base VLoop-8B. La model card del repositorio GGUF no incluye descripcion tecnica, y los metadatos disponibles solo confirman que se trata de una conversion a GGUF con `convert_type: hf` y `quantize_version: 2`, lo que indica que el modelo original estaba en formato Hugging Face y se proceso con la herramienta de conversion de llama.cpp.
+El modelo se apoya en una arquitectura de transformer con bucles (looped-transformer), en la que el bloque de capas se reutiliza iterativamente para incrementar la profundidad efectiva sin aumentar proporcionalmente el numero de parametros. Sobre esta base se incorpora el componente multimodal de Qwen3-VL, que aporta la torre de vision y el alineamiento vision-lenguaje necesarios para procesar video. La model card etiqueta el modelo con "latent-reasoning", lo que sugiere que el razonamiento se realiza en el espacio latente a traves de las iteraciones del bucle, aunque no se detalla el mecanismo exacto.
 
-El conjunto de cuantizaciones generadas es amplio y sigue el esquema habitual de mradermacher: cuantizaciones K-quant (Q2_K a Q6_K), una cuantizacion IQ4_XS (importante porque suele ofrecer mejor calidad que Q4_K_S a tamano similar) y una version F16 sin perdida. No hay datos sobre tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones arquitectonicas. Tampoco se confirma si el nombre "VLoop" alude a vision, a un bucle de razonamiento o a otra caracteristica; no debe asumirse ninguna de ellas.
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron fases de RLHF o DPO. Tampoco se documentan innovaciones adicionales como decodificacion especulativa o atencion lineal. La cuantizacion fue realizada por mradermacher con `quantize_version: 2` y `output_tensor_quantised: 1`, en formato de conversion HF. No habia cuantizaciones ponderadas con imatrix disponibles en el momento de la publicacion.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperable en un modelo de lenguaje, pero no verificada en la informacion disponible.
-- Razonamiento, codigo y matematicas: no disponible; no hay evaluaciones publicadas.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declaran idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponible; el nombre "VLoop" no debe interpretarse como confirmacion de vision.
+- Respuesta a preguntas sobre video (video-question-answering): el modelo procesa secuencias de video y responde consultas en lenguaje natural sobre su contenido.
+- Comprension multimodal vision-lenguaje heredada de Qwen3-VL.
+- Razonamiento latente mediante la arquitectura de transformer con bucles.
+- Generacion de texto conversacional (etiqueta "conversational" y "endpoints_compatible").
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: la model card solo declara ingles.
+- Capacidad especial: modo de razonamiento latente (latent-reasoning) integrado en la arquitectura.
 
 ## Casos de uso
 
-- Despliegue local en equipos con poca VRAM: con 576 millones de parametros y cuantizaciones desde Q2_K, el modelo puede ejecutarse en GPUs de gama de entrada o incluso en CPU mediante llama.cpp, lo que lo hace adecuado para prototipos y pruebas de concepto en hardware modesto.
-- Experimentacion con cuantizaciones: el repositorio ofrece doce variantes de cuantizacion, lo que permite comparar la degradacion de calidad entre Q2_K, IQ4_XS, Q5_K_M y F16 en una misma tarea y elegir el punto de equilibrio para un pipeline concreto.
-- Integracion en aplicaciones de escritorio y edge: al ser GGUF y caber en menos de 2 GB, puede empaquetarse en herramientas de escritorio basadas en llama.cpp u Ollama para tareas de generacion de texto sin conexion.
-- Filtrado y clasificacion de texto a pequena escala: si el modelo base resulta competente en tareas cortas, su tamano reducido permite procesar lotes grandes con bajo coste energetico en CPU.
-- Evaluacion comparativa de modelos pequenos: sirve como referencia en experimentos que midan el rendimiento de modelos de menos de 1.000 millones de parametros frente a alternativas como Qwen2.5-0.5B o SmolLM2.
-- Base para fine-tuning posterior: al existir pesos en safetensors del modelo base, es posible ajustarlo con LoRA y luego reconvertirlo a GGUF, aunque la falta de licencia clara obliga a verificar los terminos antes de cualquier uso comercial.
+- Analisis de contenido audiovisual: el modelo puede recibir un video y responder preguntas sobre acciones, objetos o eventos, adecuado por su entrenamiento especifico en video-question-answering.
+- Moderacion y etiquetado de video: integrado en pipelines que procesan videos para generar descripciones o clasificaciones en lenguaje natural.
+- Accesibilidad: generacion de descripciones y respuestas sobre contenido de video para personas con discapacidad visual, aprovechando la comprension vision-lenguaje.
+- Busqueda semantica sobre archivos de video: indexacion de videos mediante preguntas-respuesta que permiten recuperar fragmentos relevantes segun su contenido.
+- Asistentes conversacionales con entrada de video: atencion al cliente o soporte tecnico donde el usuario adjunta un video y formula preguntas sobre el.
+- Prototipado e investigacion en hardware de consumo: las cuantizaciones Q4_K_S y Q4_K_M (4,9 y 5,1 GB) permiten experimentar con el modelo en GPU consumer mediante llama.cpp sin infraestructura dedicada.
+- Despliegue en entornos con recursos limitados: la cuantizacion Q2_K (3,4 GB) posibilita ejecucion en equipos con VRAM reducida para pruebas de concepto.
 
 ## Benchmarks y rendimiento
 
@@ -51,37 +54,47 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,4-0,5 GB en Q2_K, 0,6-0,7 GB en Q4_K_M, 0,9-1,0 GB en Q8_0 y 1,2-1,3 GB en F16, partiendo de 576 millones de parametros y anadiendo overhead de contexto y cache KV.
-- GPU recomendadas: cualquier GPU con 2 GB o mas de VRAM es suficiente; RTX 3050, RTX 4060, GTX 1660 o incluso iGPU con memoria unificada pueden ejecutarlo.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU consumer modernas, y tambien en CPU con llama.cpp.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. vLLM y TGI no son la via natural para este formato, aunque pueden servir con los pesos safetensors del modelo base.
-- Latencia y throughput estimados: no disponible; dependen del hardware y del nivel de cuantizacion, y no se han publicado mediciones.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto):
+  - Q2_K: ~3,4 GB
+  - Q3_K_S: ~3,9 GB
+  - Q4_K_S / Q4_K_M: ~4,9-5,1 GB
+  - Q5_K_M: ~6,0 GB
+  - Q6_K: ~6,8 GB
+  - Q8_0: ~8,8 GB
+  - f16: ~16,5 GB
+  - Suplemento multimodal mmproj: 0,9 GB (Q8_0) o 1,3 GB (f16), que se suma a la VRAM necesaria.
+- GPU recomendadas: para cuantizaciones Q4-Q5, una RTX 4090 (24 GB) o RTX 4080 (16 GB) son suficientes; para Q8_0 o f16 se recomienda A100 o H100 por margen de contexto y overhead.
+- Cabe en GPU consumer: si, en la mayoria de cuantizaciones Q2 a Q6 con GPUs de 8-16 GB, sumando el mmproj.
+- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF; el modelo base es compatible con transformers.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VLoop-8B-GGUF | 576 M (segun safetensors) | no disponible | no disponible | GGUF + safetensors | Hugging Face |
-| Qwen2.5-0.5B | 494 M | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face, Ollama |
-| SmolLM2-360M | 362 M | 8.192 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face |
-| Llama 3.2 1B | 1.240 M | 131.072 tokens | Llama 3.2 Community License | safetensors, GGUF | Hugging Face, Ollama |
+| VLoop-8B-GGUF | 8,19 B | no disponible | Video + texto | Apache 2.0 | GGUF (este repo) |
+| Qwen3-VL (base) | no disponible | no disponible | Vision + texto | no disponible | no disponible |
+| Qwen3-30B-A3B-abliterated-GGUF | ~30 B (MoE) | no disponible | Texto | no disponible | GGUF (mismo autor) |
 
-La comparativa es aproximada: los modelos alternativos tienen documentacion publica, benchmarks y licencias verificables, mientras que VLoop-8B carece de todos esos datos. En igualdad de parametros, Qwen2.5-0.5B y SmolLM2-360M ofrecen mayor trazabilidad y soporte de la comunidad.
+La comparativa con alternativas especificas de video-question-answering no esta disponible en la informacion proporcionada. El modelo mas cercano por base arquitectonica es Qwen3-VL, del que VLoop-8B hereda la torre de vision, pero no se dispone de sus especificaciones completas en esta busqueda.
 
 ## Limitaciones y advertencias
 
-- Discrepancia critica de nombre y parametros: el modelo se llama "8B" pero el recuento de safetensors indica 576 millones; hay que verificar el modelo base antes de confiar en cualquier expectativa de capacidad.
-- Ausencia total de model card sustantiva: no hay descripcion de arquitectura, datos de entrenamiento, idiomas ni tareas previstas.
-- Licencia no disponible: no puede asumirse uso comercial; es imprescindible consultar la licencia del modelo base original (jbistanbul/VLoop-8B) antes de desplegarlo.
-- Sin benchmarks ni evaluaciones: no hay evidencia publica de calidad, lo que impide compararlo con alternativas de forma objetiva.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje y no cuantificado en este caso; en modelos pequenos suele ser mas acusado.
-- Idiomas no declarados: el rendimiento en castellano es desconocido y no debe presuponerse.
-- Contexto desconocido: no se puede planificar su uso en conversaciones largas o documentos extensos sin medir previamente la ventana real.
-- Repositorio con cero descargas y cero likes: no hay senales de validacion por parte de la comunidad, lo que aumenta el riesgo de que el modelo tenga defectos no detectados.
-- Fecha de creacion futura en los metadatos (2026-12-09): conviene tratar los metadatos con cautela y verificar la integridad de los ficheros descargados.
+- La model card solo declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta documentado.
+- No se han publicado benchmarks, por lo que el rendimiento real frente a alternativas es desconocido.
+- Riesgo de alucinacion inherente a los modelos generativos; en video-question-answering puede describir eventos no presentes en el video.
+- La longitud de contexto no esta disponible, lo que impide planificar el procesamiento de videos largos con garantias.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Aunque la licencia es Apache 2.0 (permite uso comercial), conviene verificar las condiciones del modelo base jbistanbul/VLoop-8B y de Qwen3-VL en el que se apoya.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K) pueden degradar notablemente la calidad, especialmente en tareas multimodales que requieren alineamiento fino.
+- El repositorio tiene 0 likes y 826 descargas, lo que indica una validacion comunitaria escasa; conviene evaluar el modelo en el caso de uso concreto antes de llevarlo a produccion.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/VLoop-8B-GGUF
 - Modelo base: https://huggingface.co/jbistanbul/VLoop-8B
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
+- Pagina de descargas del autor: https://hf.tst.eu/model#VLoop-8B-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- GitHub del autor: https://github.com/mradermacher
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

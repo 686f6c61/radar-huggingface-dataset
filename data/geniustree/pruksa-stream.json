@@ -62,51 +62,57 @@
   "benchmarks": [
     {
       "task": null,
-      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted, 560ms Streaming [70,6])",
-      "metric": "VISAI Pub6 W-CER (560ms [70,6])",
-      "value": 12.45
+      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted, 560ms Streaming [70,6], Exact 5-Mic LOTUSDIS)",
+      "metric": "VISAI All6 Public W-CER (560ms [70,6], 0% LLM)",
+      "value": 12.54
     },
     {
       "task": null,
-      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted, 560ms Streaming [70,6])",
-      "metric": "VISAI Pub5 Ignore-Isan W-CER (560ms [70,6])",
-      "value": 13.93
-    },
-    {
-      "task": null,
-      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted, 560ms Streaming [70,6])",
-      "metric": "Far-Field Meeting CER (560ms [70,6])",
-      "value": 42.21
-    },
-    {
-      "task": null,
-      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted, 560ms Streaming [70,6])",
-      "metric": "Close-Talk CER (560ms [70,6])",
-      "value": 13.37
-    },
-    {
-      "task": null,
-      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted, 560ms Streaming [70,6])",
-      "metric": "TVSpeech CER (560ms [70,6])",
-      "value": 6.75
-    },
-    {
-      "task": null,
-      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted, 560ms Streaming [70,6])",
-      "metric": "GigaSpeech2 Thai Test CER (560ms [70,6], Zero-GS2)",
-      "value": 11.4
-    },
-    {
-      "task": null,
-      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted, 560ms Streaming [70,6])",
+      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted, 560ms Streaming [70,6], Exact 5-Mic LOTUSDIS)",
       "metric": "FLEURS Thai Test CER (560ms [70,6])",
-      "value": 6.52
+      "value": 6.1
     },
     {
       "task": null,
-      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted, 560ms Streaming [70,6])",
+      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted, 560ms Streaming [70,6], Exact 5-Mic LOTUSDIS)",
       "metric": "Isan Dialect Test CER (560ms [70,6])",
-      "value": 2.89
+      "value": 4.15
+    },
+    {
+      "task": null,
+      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted, 560ms Streaming [70,6], Exact 5-Mic LOTUSDIS)",
+      "metric": "TVSpeech CER (560ms [70,6])",
+      "value": 5.67
+    },
+    {
+      "task": null,
+      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted, 560ms Streaming [70,6], Exact 5-Mic LOTUSDIS)",
+      "metric": "GigaSpeech2 Thai Test CER (560ms [70,6], Zero-GS2)",
+      "value": 12.04
+    },
+    {
+      "task": null,
+      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted, 560ms Streaming [70,6], Exact 5-Mic LOTUSDIS)",
+      "metric": "Close-Talk Meeting CER (560ms [70,6], 3-Mic Equal Avg)",
+      "value": 14
+    },
+    {
+      "task": null,
+      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted, 560ms Streaming [70,6], Exact 5-Mic LOTUSDIS)",
+      "metric": "Far-Field Meeting CER (560ms [70,6], 2-Mic Equal Avg)",
+      "value": 40.97
+    },
+    {
+      "task": null,
+      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted, 560ms Streaming [70,6], Exact 5-Mic LOTUSDIS)",
+      "metric": "10-Min Thai Technical Lecture CER (560ms [70,6], Pause-VAD 24s)",
+      "value": 9.47
+    },
+    {
+      "task": null,
+      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted, 560ms Streaming [70,6], Exact 5-Mic LOTUSDIS)",
+      "metric": "HushBench-TH Silence Hallucination Rate",
+      "value": 2.5
     }
   ],
   "sources": []

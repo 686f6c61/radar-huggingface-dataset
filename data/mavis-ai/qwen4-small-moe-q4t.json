@@ -50,5 +50,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "每日AI快讯热闻 - AI工具集",
+      "url": "https://ai-bot.cn/daily-ai-news/",
+      "snippet": "Qwen4-Max采用QSA稀疏注意力MoE架构，总参数2.4T，支持百万上下文与原生视觉 ... Ling-3.0 tiny & flash Base Models 正式开源. 蚂蚁百灵大模型正式开源 Ling-3.0 ..."
+    }
+  ]
 }

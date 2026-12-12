@@ -2,87 +2,87 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MXFP8-GGUF es una cuantización experimental en formato GGUF del modelo Qwen4-35B-A3B, publicada por el usuario michaelw9999. El nombre indica una arquitectura Mixture of Experts (MoE) con 35.000 millones de parámetros totales y aproximadamente 3.000 millones de parámetros activos por token, aunque los metadatos reales de safetensors del repositorio registran 56.376.690.560 parámetros totales, una discrepancia que conviene tener en cuenta.
+Qwen4-35B-A3B-MXFP8-GGUF es una cuantización en formato GGUF del modelo Qwen4-35B-A3B, publicado por el usuario michaelw9999. Se trata de una conversión experimental que aplica el formato MXFP8 (Microscaling FP8) sobre los pesos del modelo base original de Qwen, con el objetivo de reducir el espacio en disco y permitir su ejecución en hardware con soporte de coma flotante de 8 bits. El repositorio ocupa 120,6 GB y el archivo GGUF principal pesa 56,34 GiB.
 
-La particularidad del repositorio es el uso del formato MXFP8 (Microscaling FP8, especificación OCP), una cuantización de 8 bits con escalas compartidas por bloques de 32 elementos, en lugar del clásico Q8_0 de llama.cpp. El autor indica que el modelo es experimental y no está finalizado, y que requiere un fork propio de llama.cpp con soporte `mxfp8_cuda` para ejecutarse.
+El modelo base Qwen4-35B-A3B es un modelo de arquitectura MoE (Mixture of Experts) con 35 mil millones de parámetros totales y 3 mil millones de parámetros activos por token, según indica su nombre. No obstante, los metadatos del repositorio reportan 56.376.690.560 parámetros totales en los pesos safetensors, una discrepancia que conviene tener en cuenta. Esta ficha se centra en la versión cuantizada publicada, no en el modelo original.
 
-El interés actual del repositorio es doble: por un lado, permite probar un modelo de la familia Qwen4 en un formato de cuantización de 8 bits de nueva generación; por otro, sirve como banco de pruebas para el soporte MXFP8 en llama.cpp. Con 2.575 descargas y un tamaño de repositorio de 60,1 GB, es un artefacto de nicho orientado a usuarios con GPU NVIDIA y conocimientos de compilación.
+La relevancia de esta publicación es fundamentalmente práctica: ofrece una vía para ejecutar un modelo MoE de gran tamaño en entornos locales mediante una rama específica de llama.cpp con soporte MXFP8 en CUDA. Al tratarse de una versión preliminar y experimental, debe evaluarse con cautela antes de cualquier uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) transformer, según nomenclatura del nombre del modelo; detalles no disponibles |
-| Parametros totales | 56.376.690.560 según safetensors; el nombre del modelo indica 35B (discrepancia no aclarada) |
-| Parametros activos | Aproximadamente 3B según el sufijo A3B del nombre; no confirmado en la model card |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | MXFP8 (Microscaling FP8, bloques de 32 elementos con escala E8M0); no se listan otras variantes |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | GGUF (repo de 60,1 GB); el modelo base se distribuye presumiblemente en safetensors |
-| Requisito de runtime | Fork `mxfp8_cuda` de llama.cpp del autor; no funciona en llama.cpp upstream según la model card |
+| Arquitectura | MoE (Mixture of Experts), según nomenclatura del modelo base; detalles no disponibles |
+| Parametros totales | 56.376.690.560 (según safetensors del repo); el nombre indica 35B |
+| Parametros activos | 3B (según nomenclatura A3B del modelo base) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | MXFP8 (Microscaling FP8) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La model card no aporta información sobre la arquitectura interna, los datos de entrenamiento, el número de tokens vistos ni el proceso de alineación (RLHF, DPO u otro). El nombre del modelo sugiere una arquitectura MoE con 35.000 millones de parámetros totales y unos 3.000 millones activos, patrón habitual en la familia Qwen (por ejemplo, Qwen3-30B-A3B), pero no hay confirmación en el repositorio.
+La información disponible no detalla la arquitectura interna del modelo base Qwen4-35B-A3B más allá de su carácter MoE con 35B parámetros totales y 3B activos, según la nomenclatura. No se especifican el número de expertos, la estrategia de enrutamiento, la composición del dataset de entrenamiento, el número de tokens procesados ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas concretas del modelo base.
 
-La innovación técnica del repositorio no está en el modelo sino en el formato de cuantización: MXFP8 agrupa los pesos en bloques de 32 elementos que comparten una escala de exponente E8M0, lo que reduce el error de cuantización frente a esquemas por tensor o por canal y acerca el rendimiento a FP8 nativo. El autor publica un fork de llama.cpp con backend CUDA (`mxfp8_cuda`) para poder cargar estos pesos; la compilación se realiza con `cmake -B build -DGGML_CUDA=ON`. También aparecen las etiquetas `imatrix` y `conversational`, lo que sugiere que la cuantización se calibró con una matriz de importancia y que el modelo está orientado a diálogo, aunque no se detalla el procedimiento.
+Respecto a esta publicación concreta, se trata de una cuantización a MXFP8 realizada con llama.cpp (con soporte de imatrix, según los tags) y empaquetada en GGUF. El autor indica que el proceso es experimental y no está finalizado, y que requiere una bifurcación específica de llama.cpp con backend CUDA para MXFP8. No se aportan detalles sobre el algoritmo de cuantización, la calibración con imatrix ni las métricas de degradación respecto al modelo original.
 
 ## Capacidades
 
-- Generación de texto conversacional: la etiqueta `conversational` indica ajuste para diálogo multi-turno, aunque no se documentan evaluaciones.
-- Razonamiento y código: no confirmado en la model card; dependería de las capacidades del modelo base Qwen4-35B-A3B, no descritas.
-- Tool calling y function calling: no disponible.
+- Generación de texto conversacional: el tag "conversational" sugiere un ajuste orientado a diálogo, aunque no se detallan las capacidades exactas.
+- Razonamiento y matemáticas: no confirmado en la información disponible.
+- Generación de código: no confirmado en la información disponible.
+- Tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; el repositorio no declara idiomas.
+- Capacidades multilingües: no disponible.
 - Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Ejecución local en GPU NVIDIA mediante el fork `mxfp8_cuda` de llama.cpp.
+- Ejecución local mediante llama.cpp con la rama mxfp8_cuda.
 
 ## Casos de uso
 
-- Evaluación de cuantización MXFP8: el repositorio sirve para medir la pérdida de calidad de MXFP8 frente a FP8 o BF16 en un modelo MoE de gran tamaño, comparando perplejidad y calidad de generación con el modelo base.
-- Desarrollo y depuración del soporte MXFP8 en llama.cpp: útil para contribuir al fork `mxfp8_cuda`, probar kernels CUDA y reportar problemas de compatibilidad.
-- Inferencia local de un MoE de gran tamaño en una sola GPU: con 60,1 GB de pesos en disco, un MoE con 3B activos puede ejecutarse con latencia de decodificación baja en GPUs de 80 GB (A100, H100) o en configuraciones multi-GPU consumer, siempre que el fork cargue correctamente los tensores MXFP8.
-- Experimentación académica con formatos de microescalado: permite reproducir estudios sobre el impacto de bloques de 32 elementos y escalas E8M0 en la calidad de modelos conversacionales.
-- Prototipado de asistentes conversacionales autoalojados: si el modelo base rinde como se espera de la familia Qwen, podría usarse para chatbots internos con requisitos de privacidad, aunque la falta de documentación sobre contexto e idiomas limita su uso en producción.
-- Benchmarking de hardware: comparar throughput de MXFP8 frente a Q4_K_M o Q8_0 en la misma GPU para decidir qué formato conviene en un despliegue concreto.
+- Evaluación experimental de cuantización MXFP8: este repositorio sirve para probar el rendimiento y la calidad del formato MXFP8 frente a otras cuantizaciones (Q4_K_M, Q8_0, etc.) en un modelo MoE de gran tamaño, usando la rama mxfp8_cuda de llama.cpp.
+- Inferencia local en estaciones de trabajo con GPU: al reducir el peso a 56,34 GiB, permite desplegar el modelo en GPUs con suficiente VRAM (por ejemplo, A100 80 GB o H100) sin necesidad de infraestructura multinodo.
+- Desarrollo de prototipos conversacionales: dado el tag "conversational", puede emplearse para construir demos de chat local antes de migrar a una versión estable del modelo.
+- Investigación sobre eficiencia de MoE: permite estudiar el comportamiento de un modelo con 3B parámetros activos en hardware de gama alta, comparando latencia y throughput con variantes de menor precisión.
+- Pruebas de integración con llama.cpp: útil para validar la rama mxfp8_cuda y reportar feedback al autor, tal como solicita en la model card.
+- Benchmarking interno de cuantizaciones: comparar la perplejidad y la calidad de salida de MXFP8 frente a otras variantes GGUF del mismo modelo base para decidir qué formato adoptar en un pipeline propio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye MMLU, HumanEval, GSM8K ni métricas de perplejidad, y tampoco se aportan comparaciones con el modelo base sin cuantizar.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos ocupan 60,1 GB en disco; en VRAM se necesita un mínimo de ~60 GB para cargar todos los tensores, más overhead de contexto y caché KV. Con contexto largo, prever 70-80 GB.
-- GPU recomendadas: A100 80 GB, H100 80 GB, H200 o configuraciones multi-GPU (2× RTX 4090 de 24 GB, 2× RTX 3090). Una única RTX 4090 de 24 GB no es suficiente para cargar el modelo completo.
-- Cabe en GPU consumer: solo en configuraciones multi-GPU; no en una sola tarjeta de 24 GB o 32 GB.
-- Opciones de despliegue: exclusivamente el fork `mxfp8_cuda` de llama.cpp del autor con compilación CUDA (`-DGGML_CUDA=ON`). No hay soporte documentado en vLLM, TGI, Ollama ni llama.cpp upstream.
-- Latencia y throughput: no disponibles; al tratarse de un MoE con ~3B activos, la decodificación debería ser relativamente rápida para su tamaño, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: al menos 56,34 GiB solo para los pesos, más overhead de contexto y caché KV; en la práctica se recomienda una GPU con 80 GB o más.
+- GPU recomendadas: A100 80 GB, H100 80 GB; posible en configuraciones multi-GPU.
+- ¿Cabe en GPU de consumo? No de forma completa en una sola GPU de consumo (RTX 4090 tiene 24 GB). Podría intentarse con offloading parcial a CPU/RAM, con penalización severa de latencia.
+- Opciones de despliegue: exclusivamente llama.cpp con la rama mxfp8_cuda (backend CUDA). No se indica compatibilidad con vLLM, TGI, Ollama u otros motores.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Estado |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-MXFP8-GGUF (este) | 56,4B según safetensors (nombre: 35B-A3B) | No disponible | MXFP8 | No disponible | GGUF experimental, fork propio de llama.cpp |
-| Qwen3-30B-A3B (referencia de la familia) | 30,5B totales, 3,3B activos | 32K-128K según variante | GGUF, AWQ, FP8 | Apache 2.0 (variantes) | llama.cpp, vLLM, Ollama |
-| Modelos MoE de ~30-35B activos de otras familias | Variable | Variable | Variable | Variable | Variable |
+| Qwen4-35B-A3B-MXFP8-GGUF (este) | 56,4B (safetensors) / 35B (nombre) | no disponible | GGUF MXFP8 | no disponible | Experimental |
+| Qwen4-35B-A3B (modelo base) | 35B totales / 3B activos | no disponible | safetensors | no disponible | Original |
+| Otras cuantizaciones GGUF del mismo base (Q4_K_M, Q8_0) | 35B totales / 3B activos | no disponible | GGUF | no disponible | Estables en llama.cpp |
 
-La comparación con Qwen3-30B-A3B se incluye solo como referencia de categoría (MoE de ~30B con ~3B activos); no se dispone de datos que confirmen que Qwen4-35B-A3B sea su sucesor ni de benchmarks comparativos. Para el resto de alternativas, no disponible.
+No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Estado experimental: el autor declara explícitamente que el modelo "no está finalizado" y que seguirá cambiando; no es apto para producción.
-- Dependencia de un fork: requiere el fork `mxfp8_cuda` de llama.cpp; no funciona en llama.cpp upstream, vLLM, TGI ni Ollama, lo que complica el mantenimiento y la integración.
-- Discrepancia de parámetros: el nombre indica 35B-A3B pero los safetensors registran 56,4B totales; conviene verificar la arquitectura real antes de planificar hardware.
-- Falta de documentación: sin licencia, idiomas, contexto, benchmarks ni detalles de entrenamiento; imposible evaluar sesgos, alucinación o calidad de forma rigurosa.
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; tratar como no apto para uso comercial hasta verificarlo con el modelo base original.
-- Riesgo de alucinación y sesgos: no evaluado; al ser una cuantización de 8 bits, la degradación debería ser pequeña, pero no hay mediciones.
-- Sin soporte de la comunidad: 0 likes y un único autor; la resolución de incidencias depende de él.
-- Repositorio de 60,1 GB: descarga y almacenamiento costosos; verificar el espacio antes de clonar.
+- Versión experimental y no finalizada: el propio autor advierte que el formato y los archivos pueden cambiar.
+- Requiere una bifurcación no oficial de llama.cpp (mxfp8_cuda); no funciona con la versión estable ni con otros motores de inferencia.
+- Licencia no especificada en el repositorio: no se puede confirmar el uso comercial; hay que consultar la licencia del modelo base Qwen4-35B-A3B.
+- Idiomas soportados no documentados.
+- Discrepancia entre el nombre (35B) y los parámetros reportados en safetensors (56,4B): conviene verificar el modelo base antes de asumir capacidades.
+- Riesgo de degradación de calidad por la cuantización MXFP8, no cuantificada en la información disponible.
+- Riesgo de alucinación inherente al modelo base, no evaluado en esta variante.
+- Sin datos de benchmarks ni de evaluación de sesgos.
+- Repositorio con 0 likes y autor individual: menor garantía de mantenimiento a largo plazo.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/michaelw9999/Qwen4-35B-A3B-MXFP8-GGUF
-- Fork de llama.cpp con soporte MXFP8 CUDA: https://github.com/michaelw9999/llama.cpp/tree/mxfp8_cuda
-- Repositorio principal de llama.cpp: https://github.com/ggml-org/llama.cpp
-- Especificación OCP MX (Microscaling Formats): https://www.opencompute.org/documents/ocp-microscaling-formats-mx-v1-0-spec-final-pdf
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Rama de llama.cpp con soporte MXFP8 CUDA: https://github.com/michaelw9999/llama.cpp/tree/mxfp8_cuda

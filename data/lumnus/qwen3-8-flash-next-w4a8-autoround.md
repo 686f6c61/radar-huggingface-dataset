@@ -2,57 +2,56 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-W4A8-AutoRound es una cuantizacion de tipo W4A8 del modelo Qwen3.8-Flash-Next desarrollado por el equipo Qwen. La publica el usuario Lumnus en Hugging Face como checkpoint derivado en formato compressed-tensors, pensado para reducir el coste de memoria y acelerar la inferencia manteniendo buena parte de la calidad del modelo original. El checkpoint cuantiza los expertos enrutados a INT4 y el resto de capas cuantizables a INT8 (W8A8), con activaciones INT8 dinamicas por token, mientras que el router, los embeddings, las tablas n-gram y la torre de vision permanecen en BF16.
+Qwen3.8-Flash-Next-W4A8-AutoRound es una cuantizacion del modelo multimodal Qwen3.8-Flash-Next del equipo Qwen, publicada por el usuario Lumnus. Se trata de un checkpoint en formato compressed-tensors que combina expertos enrutados en INT4 (W4) con el resto de capas cuantizadas en INT8 (W8A8), manteniendo en BF16 el router, los embeddings, las tablas de n-gram y la torre de vision del modelo original. El resultado es un modelo de aproximadamente 74.300 millones de parametros con arquitectura MoE y capacidad image-text-to-text.
 
-El modelo base es de tipo MoE (mezcla de expertos) con capacidades multimodales de imagen-texto, y esta pensado para tareas conversacionales, razonamiento, codigo y atencion sobre contexto largo. El checkpoint cuantizado conserva la arquitectura y el tokenizador del original y solo modifica los tensores de pesos, por lo que hereda las capacidades del modelo base. Segun la model card, esta recomendado para usuarios de Intel Arc Pro B70 con el kit de Lumnus, aunque tambien es utilizable en cualquier GPU con soporte INT4/INT8 (otras Intel, AMD, NVIDIA Ampere como la RTX 3090 y posteriores) y en motores que carguen checkpoints AutoRound / compressed-tensors.
+La relevancia de esta ficha es doble: por un lado, permite ejecutar un modelo de gran tamano en hardware con soporte de matematica INT8 e INT4 (Intel, AMD y NVIDIA Ampere en adelante), incluyendo GPUs de consumo como la RTX 3090; por otro lado, el autor publica mediciones concretas de rendimiento sobre 4 tarjetas Intel Arc Pro B70 con un kit de despliegue propio, lo que aporta datos utiles para planificar infraestructura.
 
-La relevancia actual del checkpoint radica en que permite desplegar un modelo MoE multimodal de gran tamano en hardware consumer y en aceleradores Intel, con contextos declarados de hasta 262.144 tokens en los presets del kit. La licencia es la Qwen Community License 1.0, heredada sin cambios del modelo base.
+El checkpoint es universal, no esta atado a un motor concreto, y se carga en vLLM u otros motores que lean checkpoints AutoRound o compressed-tensors. La cuantizacion se realizo con un fork propio de Intel AutoRound que incorpora el redondeo de activaciones INT8 dentro del bucle de ajuste fino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (imagen-texto), base Qwen3.8-Flash-Next |
-| Parametros totales | 74.303.520.659 (~74,3 mil millones) |
+| Arquitectura | Transformer MoE multimodal (image-text-to-text) con torre de vision |
+| Parametros totales | 74.303.520.659 |
 | Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens (presets del kit); capacidad de KV cache medida: 1.003.328 tokens |
-| Tipos de cuantizacion | W4A8: INT4 en expertos enrutados, INT8 (W8A8) en el resto de capas cuantizadas, activaciones INT8 dinamicas por token; router, embeddings, tablas n-gram y torre de vision en BF16 |
+| Longitud de contexto | 262.144 tokens (segun los presets del kit en Arc Pro B70) |
+| Tipos de cuantizacion | W4A8 (expertos enrutados INT4), W8A8 INT8 en el resto de capas cuantizadas, activaciones INT8 dinamicas por token; router, embeddings, n-gram y vision en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | qwen-community-1.0 (Qwen Community License 1.0) |
 | Formato de pesos | safetensors, compressed-tensors (AutoRound) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-Flash-Next es un transformer de tipo mezcla de expertos (MoE) con capacidades multimodales de imagen-texto, segun indican el pipeline `image-text-to-text` y la presencia de una torre de vision que en este checkpoint permanece en BF16. El checkpoint cuantizado no reentrena el modelo: aplica cuantizacion AutoRound con un fork de Intel AutoRound de Lumnus, incorporando el redondeo de activaciones INT8 dentro del bucle de ajuste. Los expertos enrutados se cuantizan a INT4 y el resto de capas cuantizables a INT8, con activaciones INT8 dinamicas por token.
+El modelo base Qwen3.8-Flash-Next es un transformer con mezcla de expertos (MoE) y capacidad multimodal, con una torre de vision para entrada image-text-to-text. Esta version cuantizada conserva la topologia del modelo original pero sustituye los pesos de los expertos enrutados por INT4 y el resto de matrices cuantizables por INT8, dejando en BF16 las partes sensibles a la precision: router, embeddings, tablas de n-gram y torre de vision. Las activaciones se cuantizan a INT8 de forma dinamica por token.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base uso RLHF o DPO, ya que la model card del checkpoint cuantizado no lo detalla. La innovacion tecnica destacable de este checkpoint es la combinacion W4A8 con compressed-tensors, que reduce el peso del repositorio a 176,5 GB y permite cargar el modelo en motores vLLM con soporte de AutoRound. La model card menciona tambien decodificacion especulativa mediante un drafter separado (Lumnus/Qwen3.8-Flash-Next-DFlash2-INT8), que los presets del kit utilizan.
+El proceso de cuantizacion se llevo a cabo con un fork de Intel AutoRound mantenido por Lumnus, que integra el redondeo de activaciones INT8 dentro del bucle de tuning. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo fases de RLHF o DPO. El autor menciona decodificacion especulativa mediante un drafter separado (Qwen3.8-Flash-Next-DFlash2-INT8), que los presets del kit activan por defecto.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno.
-- Razonamiento y respuesta a preguntas (evaluado con MMLU y TruthfulQA en la model card).
-- Procesamiento de imagen y texto de forma conjunta (pipeline image-text-to-text).
-- Generacion de codigo, segun los resultados de decodificacion medidos en tareas de codigo.
-- Capacidad de contexto largo: presets con 262.144 tokens y KV cache de hasta 1.003.328 tokens.
-- Decodificacion especulativa mediante drafter INT8 separado.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional multi-turno.
+- Procesamiento de imagen y texto combinados (pipeline image-text-to-text).
+- Razonamiento y respuesta a preguntas de conocimiento general (MMLU, TruthfulQA medidos).
+- Generacion de codigo y prosa (el autor reporta velocidades de decodificacion diferenciadas para ambos).
+- Decodificacion especulativa con drafter INT8 para acelerar la inferencia.
+- Capacidad de contexto largo: hasta 262.144 tokens en los presets del kit.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles; la model card advierte de la aparicion de caracteres Han sueltos en prompts no chinos, lo que sugiere presencia de chino en el entrenamiento del base.
-- Modo thinking: la model card indica que las mediciones se hicieron con "thinking off", por lo que el modelo base dispone de modo de razonamiento.
+- Capacidades multilingues: no disponible; el autor advierte de la aparicion de caracteres Han sueltos en prompts no chinos, lo que sugiere sesgo hacia el chino en el modelo base.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a su ventana declarada de 262.144 tokens y a una KV cache de hasta 1.003.328 tokens, lo que permite mantener historiales extensos sin truncar.
-- Generacion de codigo en produccion: los 294,1 tok/s de decodificacion en tareas de codigo con una sola secuencia lo hacen adecuado para asistentes de programacion interactivos; puede integrarse en pipelines que requieran baja latencia por token.
-- Procesamiento de documentos con imagenes: al ser un modelo image-text-to-text, puede extraer informacion de capturas, formularios o diagramas combinados con texto en un mismo flujo conversacional.
-- Analisis de repositorios o expedientes largos: con contexto de 262.144 tokens y prefill de 7.529 tok/s en prompts de 32K sin cache, es viable ingerir documentos extensos y responder preguntas sobre ellos.
-- Despliegue en infraestructura Intel: recomendado para Intel Arc Pro B70 con el kit de Lumnus; tambien utilizable en otras GPU Intel, AMD y NVIDIA Ampere o posteriores, lo que facilita entornos heterogeneos.
-- Servicio de inferencia con alta concurrencia: los 898,4 tok/s agregados con 16 flujos concurrentes (prompts de 2K) permiten atender varias sesiones simultaneas en un solo nodo de 4 tarjetas.
-- Prototipado y evaluacion de modelos MoE multimodales en hardware consumer: al reducir el peso a 176,5 GB y usar INT4/INT8, permite experimentar con un MoE de ~74,3 mil millones de parametros en estaciones de trabajo con varias GPU.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo (hasta 262.144 tokens) y, al ser multimodal, admite capturas de pantalla o imagenes adjuntas por el usuario en el mismo hilo.
+- Analisis de documentos con imagenes: al soportar image-text-to-text, es adecuado para extraer informacion de facturas, formularios escaneados o graficos combinados con texto explicativo.
+- Generacion de codigo en produccion: el autor reporta 294,1 tok/s en decodificacion de una sola secuencia para codigo, lo que lo hace viable en asistentes de programacion interactivos con latencia baja.
+- Despliegue en hardware Intel Arc: gracias al kit b70-flash-next y a los presets para 2 o 4 tarjetas Arc Pro B70, permite montar un servidor de inferencia con hardware Intel y contexto de 262.144 tokens.
+- Servicio de inferencia multiusuario: con 898,4 tok/s agregados en 16 flujos concurrentes, es apto para backends de chat o APIs internas con carga moderada.
+- Evaluacion de calidad de modelos cuantizados: al publicar resultados de MMLU y TruthfulQA, sirve como referencia para comparar el impacto de la cuantizacion W4A8 frente al modelo base en BF16.
+- Procesamiento por lotes de prompts largos: con 7.529 tok/s de prefill en prompts de 32K sin cache, es util para tareas de resumen o extraccion sobre documentos extensos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, medidos en 4 x Intel Arc Pro B70 con el motor del kit `l35` (linea vLLM 0.35.0rc2), preset de 4 tarjetas con drafter y thinking desactivado:
+Mediciones del autor sobre 4 x Intel Arc Pro B70, motor del kit `l35` (linea vLLM 0.35.0rc2), preset de 4 tarjetas con el drafter, thinking desactivado:
 
 | Medida | Resultado |
 |---|---|
@@ -64,42 +63,42 @@ Resultados publicados en la model card, medidos en 4 x Intel Arc Pro B70 con el 
 | Prefill, prompt de 32K, sin cache | 7.529 tok/s |
 | Capacidad de KV cache | 1.003.328 tokens |
 
-La model card advierte de que las filas de calidad se tomaron en una build anterior de la misma linea de motor. No se han publicado comparaciones con otros modelos en la informacion disponible.
+El autor advierte de que las filas de calidad se tomaron en una build anterior de la misma linea de motor. No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 176,5 GB en safetensors; en la practica se requiere un total de memoria agregada superior a esa cifra para pesos mas KV cache y overhead del motor. Con KV cache de hasta 1.003.328 tokens, el consumo adicional depende de la configuracion de contexto.
-- GPU recomendadas: Intel Arc Pro B70 (configuracion de referencia con 2 o 4 tarjetas), otras GPU Intel con soporte INT4/INT8, AMD, y NVIDIA Ampere o posteriores (por ejemplo RTX 3090).
-- Cabe en GPU consumer: si, en configuraciones multi-GPU; una sola RTX 3090 (24 GB) no es suficiente para los 176,5 GB de pesos, por lo que se necesitan varias tarjetas o mayor capacidad agregada.
-- Opciones de despliegue: vLLM (`vllm serve Lumnus/Qwen3.8-Flash-Next-W4A8-AutoRound --trust-remote-code`), kit de Lumnus `b70-flash-next` (rama `b70.8-rc2`) con presets para 2 o 4 tarjetas, y cualquier motor que cargue checkpoints AutoRound / compressed-tensors con soporte INT4/INT8.
-- Latencia y throughput: decodificacion de 294,1 tok/s (codigo, 1 flujo) y 126,6 tok/s (prosa, 1 flujo); 898,4 tok/s agregados con 16 flujos; prefill de 7.529 tok/s en prompts de 32K sin cache, medidos en 4 x Arc Pro B70.
+- VRAM estimada: el repositorio ocupa 176,5 GB, por lo que la inferencia requiere al menos esa cantidad de memoria de GPU distribuida entre tarjetas; no se dispone de una estimacion desglosada por cuantizacion.
+- GPUs recomendadas: cualquier GPU con soporte de matematica INT8 e INT4, es decir, Intel, AMD y NVIDIA Ampere (RTX 3090) o posteriores. El autor valida explicitamente 4 x Intel Arc Pro B70 y presets de 2 tarjetas con 262.144 tokens de contexto.
+- GPU de consumo: cabe en RTX 3090 y posteriores, aunque por el tamano del checkpoint (176,5 GB) requiere varias tarjetas o configuraciones multi-GPU.
+- Opciones de despliegue: vLLM (`vllm serve ... --trust-remote-code`), motores que lean compressed-tensors o AutoRound, y el kit Lumnus/b70-flash-next para Intel Arc Pro B70. No se menciona soporte de llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 294,1 tok/s en decodificacion de codigo a un flujo, 126,6 tok/s en prosa, 898,4 tok/s agregados con 16 flujos y 7.529 tok/s de prefill en 32K, medidos en 4 x Arc Pro B70.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada. La unica referencia directa es el modelo base sin cuantizar:
-
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-W4A8-AutoRound (este) | ~74,3 mil millones | 262.144 (presets) | W4A8 (INT4/INT8) | qwen-community-1.0 | safetensors, compressed-tensors |
-| Qwen/Qwen3.8-Flash-Next (base) | no disponible | no disponible | BF16 | qwen-community-1.0 | safetensors |
+| Lumnus/Qwen3.8-Flash-Next-W4A8-AutoRound | 74,3 B | 262.144 (presets) | W4A8 / INT8 | qwen-community-1.0 | Hugging Face |
+| Qwen/Qwen3.8-Flash-Next (base) | no disponible | no disponible | BF16 | qwen-community-1.0 | Hugging Face |
+| Lumnus/Qwen3.8-Flash-Next-DFlash2-INT8 (drafter) | no disponible | no disponible | INT8 | no disponible | Hugging Face |
+
+No se dispone de datos de benchmarks ni de especificaciones completas de los modelos comparables en la informacion proporcionada, por lo que la comparacion se limita a parametros, contexto, cuantizacion, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Pueden aparecer caracteres Han sueltos en prompts que no estan en chino, igual que en el modelo base; los presets del kit los enmascaran con `B70_CJK_MASK=1`.
-- Los resultados de rendimiento se midieron unicamente en Intel Arc Pro B70 con el motor del kit, por lo que no estan validados en otras GPU ni en otros motores.
-- Las filas de calidad (MMLU y TruthfulQA) proceden de una build anterior de la linea de motor, no de la version final medida.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan mitigaciones especificas en la model card.
-- Idiomas soportados no documentados; la advertencia sobre caracteres Han sugiere un sesgo hacia el chino en el entrenamiento del base.
-- Licencia Qwen Community License 1.0: es necesario revisar sus terminos para uso comercial, ya que no es una licencia permisiva tipo Apache-2.0.
-- El checkpoint depende de `--trust-remote-code` en vLLM y de soporte de AutoRound / compressed-tensors en el motor; motores sin ese soporte no podran cargarlo.
-- El autor declara no estar afiliado a Qwen, Intel ni al proyecto vLLM, por lo que el soporte y las garantias son limitados.
-- El numero de parametros activos del MoE no se detalla, lo que dificulta estimar el coste computacional real por token.
+- Pueden aparecer caracteres Han sueltos en prompts que no estan en chino, igual que en el modelo base; el kit del autor los enmascara con `B70_CJK_MASK=1`.
+- Las mediciones de rendimiento se tomaron exclusivamente en Intel Arc Pro B70 con el motor del kit; el rendimiento en otras GPUs puede diferir.
+- Las filas de calidad (MMLU, TruthfulQA) proceden de una build anterior de la linea de motor, por lo que no son estrictamente comparables con las cifras de throughput.
+- La licencia Qwen Community License 1.0 impone condiciones especificas para uso comercial; es necesario revisar el archivo LICENSE del modelo base antes de desplegarlo en produccion.
+- El autor no esta afiliado a Qwen, Intel ni al proyecto vLLM, lo que implica que el soporte y el mantenimiento del checkpoint dependen de un unico publicador.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; aplican las advertencias habituales de los modelos de lenguaje de gran tamano.
+- Idiomas soportados no documentados; la advertencia sobre caracteres Han sugiere un sesgo hacia el chino que conviene validar en el idioma objetivo.
+- El checkpoint requiere `--trust-remote-code` en vLLM, lo que implica ejecutar codigo del repositorio.
 
 ## Enlaces
 
-- Checkpoint en Hugging Face: https://huggingface.co/Lumnus/Qwen3.8-Flash-Next-W4A8-AutoRound
+- Modelo en Hugging Face: https://huggingface.co/Lumnus/Qwen3.8-Flash-Next-W4A8-AutoRound
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Drafter de decodificacion especulativa: https://huggingface.co/Lumnus/Qwen3.8-Flash-Next-DFlash2-INT8
-- Kit para Intel Arc Pro B70: https://github.com/Lumnus/b70-flash-next/tree/b70.8-rc2
-- Fork de AutoRound de Lumnus: https://github.com/Lumnus/auto-round
-- AutoRound original de Intel: https://github.com/intel/auto-round
+- Drafter especulativo: https://huggingface.co/Lumnus/Qwen3.8-Flash-Next-DFlash2-INT8
+- Fork de AutoRound: https://github.com/Lumnus/auto-round
+- Kit para Intel Arc Pro B70: https://github.com/Lumnus/b70-flash-next
+- Intel AutoRound original: https://github.com/intel/auto-round

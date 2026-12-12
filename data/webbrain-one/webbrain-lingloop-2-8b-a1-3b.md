@@ -2,103 +2,101 @@
 
 ## Resumen
 
-WebBrain-LingLoop-2-8B-A1.3B es un checkpoint multimodal de tipo MoE desarrollado por webbrain-one que fusiona tres modelos base bajo una arquitectura BailingMoeV3. El resultado es un modelo de 7.900 millones de parametros totales con 1.300 millones activos, orientado a generacion de texto, razonamiento con dos pasadas (looped reasoning) y extraccion de informacion estructurada a partir de texto e imagenes. Combina el backbone de Ling-3.0-tiny, la torre de vision de Ling-3.0-flash-VL y las cabezas de decision y extraccion de spans de LingDT-Decision-Fast-1.0.
+WebBrain-LingLoop-2-8B-A1.3B es un modelo de lenguaje multimodal con arquitectura transformer con bucles (looped transformer) y mezcla de expertos (MoE), desarrollado por webbrain-one. Se construye como un merge sobre tres modelos base de inclusionAI y antdigital-ai: Ling-3.0-tiny, Ling-3.0-flash-VL y LingDT-Decision-Fast-1.0. El modelo esta disenado especificamente para procesar documentos largos en hardware local, combinando una ventana de contexto de 131.072 tokens con un consumo de memoria de 7.496 MiB tras la carga.
 
-La propuesta tecnica se apoya en tres piezas: un adaptador de bucle de dos pasadas (2-pass loop adapter) de 12,63 millones de parametros en FP32, un proyector multimodal (mm_projector) de 18,88 millones de parametros que mapea de 4608 a 1536 dimensiones, y cabezas calibradas de decision (3,0 MB) y de spans (3,0 MB) destiladas del modelo profesor LingDT sobre 5.000 ejemplos de decision y 5.000 de slots. El modelo conserva al 100% los tokens de control exclusivos del profesor para tareas de decision y extraccion.
+La innovacion principal reside en su esquema de atencion hibrida: 18 capas KDA (recurrentes) y solo 6 capas MLA (con cache KV comprimida), lo que mantiene el coste de cache en 11.520 bytes por token. Ademas, 16 capas nucleares se ejecutan dos veces con un adaptador cruzado de 12,63M de parametros, generando 40 capas virtuales a partir de 24 fisicas. Esto permite un razonamiento mas profundo sin incrementar proporcionalmente el coste computacional.
 
-Es relevante porque integra en un unico checkpoint tareas que habitualmente requieren modelos separados: razonamiento multimodal, decision tipada no autorregresiva y extraccion de spans. Su huella de parametros activos (1.300 millones) lo hace atractivo para despliegues con restricciones de computo, aunque la licencia del modelo profesor condiciona su uso comercial.
+El modelo incorpora vision integrada mediante una torre congelada de 27 capas proveniente de Ling-3.0-flash-VL, junto con un proyector de 18,88M de parametros. Tambien incluye cabeceras de decision y extraccion de spans que permiten responder sin generar tokens, devolviendo directamente una eleccion, una puntuacion o un fragmento de texto. Es relevante ahora porque ofrece capacidades de agente, tool calling y procesamiento multimodal en un formato que cabe en GPUs de consumo, con builds GGUF y MLX disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BailingMoeV3 (MoE) con adaptador de bucle de dos pasadas y torre de vision |
-| Parametros totales | 7,9B |
-| Parametros activos | 1,3B |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | Transformer con bucles y MoE (bailing_moe_v3), atencion hibrida KDA + MLA |
+| Parametros totales | 7.651.955.232 (7,65B) |
+| Parametros activos | 1,3B por token |
+| Longitud de contexto | 131.072 tokens |
+| Tipos de cuantizacion | GGUF: Q4_K_M, Q6_K, IQ3_M (builds disponibles) |
 | Idiomas soportados | no disponible |
-| Licencia | other (componentes MIT + modelo profesor sin licencia explicita) |
-| Formato de pesos | safetensors |
-| Torre de vision | Ling-3.0-flash-VL ViT + mm_projector (4608 → 3072 → 1536) |
-| Cabezas adicionales | decision_head (3,0 MB, FP32), span_head (3,0 MB, FP32) |
-| Adaptador de bucle | loop_adapter FP32, 12,63M parametros, core_start=4, core_end=20, num_passes=2 |
-| Tokens de control | 157153..157157 (`<single_decide>`, `<multi_decide>`, `<slot_decide>`, `<jev_option>`, `</jev_option>`) |
+| Licencia | other |
+| Formato de pesos | safetensors, GGUF, MLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de una arquitectura MoE BailingMoeV3 con 7,9B parametros totales y 1,3B activos. La receta de fusion combina 0,50 de LingDT-Decision-Fast-1.0, 0,50 de Ling-3.0-tiny y 1,0 de Combo2_Δ_VL, aplicando 144 LoRA MLA/KDA de rango 32 y alpha 64. Sobre esta base se anade un adaptador de bucle en FP32 (12,63M parametros) que ejecuta dos pasadas sobre el nucleo de capas 4 a 20, y una torre de vision heredada de Ling-3.0-flash-VL con un proyector ancho de 18,88M parametros.
+LingLoop-2 emplea una arquitectura de transformer con profundidad en bucle sobre una base MoE. De las 24 capas fisicas, 16 capas nucleares (capas 4 a 19) se ejecutan dos veces, pasando el estado a traves de un adaptador cruzado de 12,63M de parametros, lo que resulta en 40 capas virtuales efectivas. La atencion es hibrida: 18 capas usan KDA (atencion recurrente con estado recurrente) y 6 capas usan MLA (atencion con cache KV comprimida), manteniendo estados separados para cada pase. El coste de cache resultante es de 11.520 bytes por token.
 
-Las cabezas de decision y de extraccion de spans se destilaron desde LingDT-Decision-Fast-1.0 (en modo sdpa) sobre 5.000 ejemplos de decision y 5.000 de slots, manteniendo el backbone congelado. Segun la model card, este proceso no produjo regresion (0,00 pp) en texto, matematicas ni vision. Los tokens de control exclusivos del profesor se preservaron al 100%, lo que permite al modelo emitir decisiones tipadas y extraer spans de forma no autorregresiva. No se detalla el volumen de tokens de entrenamiento ni la composicion del dataset.
+El modelo integra una torre de vision congelada de 27 capas procedente de Ling-3.0-flash-VL, junto con un proyector de 18,88M de parametros, lo que habilita la entrada de imagenes y PDFs. Ademas, incorpora dos cabeceras especializadas: una cabecera de decision destilada y una cabecera de extraccion de slots, que leen directamente el estado oculto final para producir una eleccion, una puntuacion o un span sin generar tokens. Segun la model card, ambas cabeceras superan al modelo profesor del que fueron destiladas en datos retenidos. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato image-text-to-text.
-- Razonamiento en dos pasadas (looped reasoning) sobre el nucleo de capas 4-20.
-- Comprension de imagenes mediante la torre ViT de Ling-3.0-flash-VL.
-- Decision tipada no autorregresiva: single_decide, multi_decide, slot_decide y opciones JEV.
-- Extraccion de spans estructurados mediante span_head.
-- Capacidad multimodal de decision sobre capturas de pantalla (zero-shot).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento multi-paso, con modo de decision sin generacion de tokens para eleccion, puntuacion o extraccion de spans.
+- Procesamiento multimodal: lectura de imagenes y PDFs a traves de la torre de vision integrada y los ficheros mmproj en el repositorio GGUF.
+- Tool calling y function calling, con resultados reportados en el benchmark BFCL durante la evaluacion de LingLoop-1.
+- Soporte para agentes y razonamiento multi-paso, orientado a tareas de automatizacion de navegador y extraccion de informacion.
+- Procesamiento de documentos largos gracias a la ventana de 131.072 tokens con coste de cache reducido.
+- Capacidades de codigo y matematicas (HumanEval, MMLU-Pro, GPQA Diamond reportados).
 - Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking explicito: no disponible; la model card menciona etiquetas think solo de forma implicita en el contexto de evaluacion shortcot192.
 
 ## Casos de uso
 
-- Extraccion de informacion estructurada de documentos: el modelo puede procesar texto e imagenes y devolver spans y decisiones tipadas usando las cabezas dedicadas, lo que encaja en pipelines de digitalizacion de facturas, formularios o contratos.
-- Decision automatizada sobre capturas de pantalla: con su capacidad zero-shot de decision multimodal, puede clasificar pantallas de aplicaciones o interfaces para tareas de QA visual o monitorizacion.
-- Moderacion y clasificacion de contenido: las cabezas de decision permiten etiquetar items con categorias predefinidas sin generacion autorregresiva, reduciendo latencia frente a un LLM generativo.
-- Asistente conversacional multimodal: al soportar image-text-to-text, puede mantener dialogos donde el usuario adjunta imagenes y recibe respuestas textuales con razonamiento en dos pasadas.
-- Razonamiento matematico asistido: los benchmarks muestran capacidad de resolver problemas tipo MATH500, util para tutoria o verificacion de calculos con explicaciones.
-- Enriquecimiento de bases de conocimiento: la extraccion de slots permite poblar entidades y atributos desde fuentes heterogeneas de forma semi-automatica.
-- Prototipado de agentes de decision: los tokens de control tipados facilitan integraciones donde el modelo debe emitir una accion estructurada en lugar de texto libre.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a su ventana de 131.072 tokens y su bajo coste de cache (11.520 bytes por token), lo que permite mantener historiales extensos sin agotar la memoria de la GPU.
+- Analisis de documentos largos en local: con 7.496 MiB para una ventana completa de 131k tokens, es adecuado para procesar contratos, informes o expedientes completos en una estacion de trabajo con GPU de consumo, sin depender de servicios en la nube.
+- Extraccion de informacion estructurada: la cabecera de extraccion de slots permite obtener spans y campos concretos de documentos o paginas web sin generar texto libre, reduciendo latencia y riesgo de alucinacion en tareas de parsing.
+- Automatizacion de navegador y agentes web: el soporte de tool calling y el modo de decision de un solo pase lo hacen adecuado para agentes que deben elegir acciones, puntuar opciones o decidir el siguiente paso en flujos de navegacion automatizada.
+- Procesamiento de PDFs e imagenes en pipelines de back-office: la vision integrada permite extraer informacion de facturas, formularios escaneados o capturas de pantalla dentro de un flujo de digitalizacion documental.
+- Clasificacion y enrutamiento de tickets: la cabecera de decision (83,25% de precision macro en un pase forward) permite clasificar consultas o asignar prioridades sin generar respuestas completas, lo que reduce coste y latencia en sistemas de triaje.
+- Asistente de codigo en local: con HumanEval reportado en 75,61, puede integrarse en entornos de desarrollo con GPUs de consumo para autocompletado y explicacion de codigo, manteniendo los datos en la maquina del desarrollador.
 
 ## Benchmarks y rendimiento
 
-| Benchmark / capacidad | Ling-3.0-tiny | LingLoop-VL | LingDT (profesor) | WebBrain-LingLoop-2 |
-|---|---:|---:|---:|---:|
-| mmlupro_250 (nocot, unseen) | 8,80% | 44,40% | — | 62,80% (157/250) |
-| math500_250 (nocot, unseen) | 27,20% | 30,80% | — | 31,60% (79/250) |
-| dev_80 (nocot + shortcot192) | 47,50% | 90,00% | 47,50% | 100,00% (46,25% + 53,75%) |
-| Decision Macro Acc (4 held-out, 800 items) | — | — | 82,88% | 83,25% (hybrid) / 83,00% (pure_kl) |
-| Slot Extract Micro F1 (3 held-out, 600 items) | — | — | 21,71% | 23,87% (hybrid) / 23,23% (pure_kl) |
-| Zero-shot multimodal screenshot decision | — | — | — | 4/4 (100,0%) |
+| Benchmark | LingLoop-2 | LingLoop-1 | Ling-3.0-tiny (backbone) |
+|---|---|---|---|
+| MMLU-Pro | 59,40 | 48,40 | 50,80 |
+| GPQA Diamond | 54,04 | 37,88 | 36,87 |
+| HumanEval | 75,61 | 68,29 | 85,37 |
+| BFCL (tool calling, protocolo LingLoop-1) | no disponible para v2 | 61,2% | no disponible |
+
+Datos adicionales de rendimiento reportados en la model card: tiempo hasta la respuesta de 0,75x respecto a Nanbeige4.3-3B, siendo mas rapido en 9 de 10 divisiones; suite de 10 divisiones completada en 98 minutos frente a 147 minutos de Nanbeige4.3-3B. Precision macro de la cabecera de decision: 83,25% en un solo pase forward. Consumo de memoria: 7.496 MiB para una ventana de 131k tokens, 8.968 MiB para dos ventanas, y 6.652 MiB con `-cmoe` (expertos MoE en RAM del host).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un modelo MoE de 7,9B totales y 1,3B activos en FP16 requiere del orden de 16 GB solo para pesos, mas overhead de activaciones y cache KV.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, cabria esperar viabilidad en A100, H100 y GPUs consumer de gama alta con suficiente VRAM.
-- Cabe en GPU consumer: probablemente en RTX 4090 (24 GB) en FP16, aunque no confirmado por el autor.
-- Opciones de despliegue: transformers con custom_code (requerido por la arquitectura). vLLM, llama.cpp, Ollama o TGI: no disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: 7.496 MiB para una ventana completa de 131.072 tokens tras la carga; 8.968 MiB para dos ventanas completas; 6.652 MiB con `-cmoe` (expertos en RAM del host).
+- GPU recomendadas: no se especifican modelos concretos en la informacion disponible; el consumo de 7,5 GiB sugiere compatibilidad con GPUs de consumo de 8-12 GB de VRAM.
+- Cabe en GPU de consumo: si, segun los datos de memoria reportados (7,5 GiB para una ventana completa).
+- Opciones de despliegue: llama.cpp (rama parcheada `feat/bailingmoe3-loop`), builds GGUF (Q4_K_M, Q6_K, IQ3_M), MLX, transformers con `custom_code` y el parche de motor incluido en el repositorio (1.411 lineas).
+- Latencia y throughput: 0,75x el tiempo hasta la respuesta de Nanbeige4.3-3B; suite de 10 divisiones en 98 minutos frente a 147 minutos del comparable.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| WebBrain-LingLoop-2-8B-A1.3B | 7,9B totales / 1,3B activos | no disponible | other | Fusion multimodal con cabezas de decision y spans |
-| Ling-3.0-tiny | no disponible | no disponible | MIT | Backbone base, sin capacidades de decision tipada |
-| Ling-3.0-flash-VL | no disponible | no disponible | MIT | Base de la torre de vision |
-| LingDT-Decision-Fast-1.0 | no disponible | no disponible | sin licencia explicita | Modelo profesor de decision y extraccion |
+| Modelo | Parametros | Contexto | MMLU-Pro | GPQA Diamond | HumanEval | Licencia |
+|---|---|---|---|---|---|---|
+| WebBrain-LingLoop-2-8B-A1.3B | 7,65B totales / 1,3B activos | 131.072 | 59,40 | 54,04 | 75,61 | other |
+| LingLoop-1 (8B-A1.3B) | 8B totales / 1,3B activos | no disponible | 48,40 | 37,88 | 68,29 | other |
+| Ling-3.0-tiny (backbone) | no disponible | no disponible | 50,80 | 36,87 | 85,37 | no disponible |
+| Nanbeige4.3-3B | 3B (aprox.) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de terceros para establecer una comparativa cuantitativa mas alla de la tabla de la model card.
+Nanbeige4.3-3B se incluye como referencia de eficiencia: LingLoop-2 reporta 0,75x su tiempo hasta la respuesta y 98 frente a 147 minutos en la suite de 10 divisiones, aunque no se aportan sus resultados de benchmarks de calidad en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- La licencia es "other": Ling-3.0-tiny y Ling-3.0-flash-VL son MIT, pero LingDT-Decision-Fast-1.0 no incluye fichero LICENSE ni metadatos de licencia en su repositorio upstream, lo que genera incertidumbre legal para uso comercial.
-- No se especifican idiomas soportados; el rendimiento multilingue es desconocido.
-- La longitud de contexto no esta documentada.
-- Los benchmarks publicados son de conjuntos pequenos (250 items en MMLU-Pro y MATH500, 80 en dev_80, 800 en decision, 600 en slots), por lo que la significancia estadistica es limitada.
-- El modelo requiere custom_code y transformers; no se confirma soporte en otros runtimes.
-- Riesgo de alucinacion inherente a los modelos generativos, no cuantificado por el autor.
-- Sesgos conocidos: no documentados.
-- El proceso de destilacion se realizo con backbone congelado; el autor reporta 0,00 pp de regresion, pero no se detalla la metodologia de evaluacion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere ausencia de validacion por parte de la comunidad.
+- Licencia "other": no se detallan los terminos exactos en la informacion disponible; es imprescindible revisar las condiciones del autor antes de uso comercial.
+- El modelo requiere un motor parcheado (rama `feat/bailingmoe3-loop` de llama.cpp o el parche de 1.411 lineas incluido en el repositorio); no funciona con versiones estandar de llama.cpp ni con transformers sin `custom_code`.
+- Los resultados de BFCL de LingLoop-1 (61,2%) usan un protocolo distinto (700 casos en ocho suites mas la muestra BFCL) y no son directamente comparables con la tabla de benchmarks de LingLoop-2.
+- El rendimiento en HumanEval de LingLoop-2 (75,61) es inferior al del backbone Ling-3.0-tiny (85,37), lo que sugiere una posible regresion en tareas de codigo tras el merge y el bucle.
+- No se dispone de informacion sobre sesgos conocidos, composicion del dataset de entrenamiento ni idiomas soportados; esto limita la evaluacion de riesgos en produccion.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; las cabeceras de decision y extraccion de spans pueden mitigar el riesgo en tareas de clasificacion y extraccion, pero no en generacion libre.
+- El modelo base es un merge de tres checkpoints, lo que puede introducir comportamientos inconsistentes no documentados.
+- La fecha de creacion del repositorio (2026-12-08) y el reducido numero de descargas (193) indican que se trata de un modelo reciente con validacion externa limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/webbrain-one/WebBrain-LingLoop-2-8B-A1.3B
+- Repositorio GGUF: https://huggingface.co/webbrain-one/WebBrain-LingLoop-2-8B-A1.3B-GGUF
+- Build VL (LingLoop-VL): https://huggingface.co/webbrain-one/WebBrain-LingLoop-VL-8B-A1.3B
+- GGUF de LingLoop-1: https://huggingface.co/webbrain-one/WebBrain-LingLoop-8B-A1.3B-GGUF
+- Rama parcheada de llama.cpp: https://github.com/esokullu/llama.cpp/tree/feat/bailingmoe3-loop
+- Parche del motor: https://huggingface.co/webbrain-one/WebBrain-LingLoop-2-8B-A1.3B/blob/main/engine/llama.cpp-bailingmoe3-loop.patch
+- WebBrain (agente de navegador): https://webbrain.one/
 - Modelo base Ling-3.0-tiny: https://huggingface.co/inclusionAI/Ling-3.0-tiny
 - Modelo base Ling-3.0-flash-VL: https://huggingface.co/inclusionAI/Ling-3.0-flash-VL
 - Modelo base LingDT-Decision-Fast-1.0: https://huggingface.co/antdigital-ai/LingDT-Decision-Fast-1.0

@@ -2,113 +2,121 @@
 
 ## Resumen
 
-Qwen-Image-2.1-Restore-LoRA es un adaptador LoRA de bajo rango (rank 32) creado por el usuario ausboss sobre el modelo base Qwen/Qwen-Image-2.1, un modelo de difusion para edicion y generacion de imagenes. El adaptador resuelve un problema concreto y bien delimitado: cuando Qwen Image 2.1 reescala por si solo una foto pequena, comprimida o antigua, tiende a sobreactuar en el detalle, anadiendo poros, pecas, arrugas y texturas que no estaban en la imagen original, ademas de desplazar ligeramente la composicion. Este LoRA suaviza ese comportamiento sin renunciar al detalle.
+Qwen-Image-2.1-Restore-LoRA es un adaptador LoRA de rango 32 entrenado por ausboss sobre el modelo base Qwen/Qwen-Image-2.1, un modelo de difusion para edicion de imagen de Qwen (Alibaba). El adaptador resuelve un problema concreto y muy especifico: cuando Qwen-Image-2.1 reescala o restaura una imagen pequena o danada por si solo, tiende a sobreactuar, generando poros, pecas y arrugas que no estaban en la foto original, envejeciendo los rostros y desplazando la composicion varios pixeles. Este LoRA suaviza ese comportamiento, manteniendo el detalle pero permaneciendo mas fiel a la imagen de entrada.
 
-El adaptador se entreno con ai-toolkit y se distribuye en formato safetensors con claves compatibles con ComfyUI, en dos checkpoints (paso 1.250 y paso 1.500). No requiere palabra de activacion y se controla mediante un unico parametro de fuerza que actua como regulador entre fidelidad al original y textura generada por el modelo base. Segun las mediciones del autor, a fuerza 1.0 el resultado queda a unos 0,3 px del original de referencia, frente a mas de 2 px sin el LoRA.
+El modelo se distribuye como un unico archivo safetensors de aproximadamente 0,3 GB, en formato de claves compatible con ComfyUI, y se aplica sobre los pesos oficiales de Qwen Image 2.1. No requiere palabra de activacion (trigger word) y su uso previsto es el pipeline image-to-image para restauracion de fotografias, eliminacion de ruido, artefactos de compresion y desenfoque, y limpieza de impresiones antiguas con rayones o desvanecimiento.
 
-Es relevante ahora porque el flujo tipico de restauracion y reescalado con modelos de difusion de gran tamano sufre de sobre-generacion de detalle plausible pero falso, algo critico en fotografia de personas y en archivo historico. El LoRA no convierte el proceso en una recuperacion real: sigue siendo un redibujado, pero con menos invencion y mayor adherencia a la imagen de entrada. El repo ocupa 0,3 GB y no presenta datos de benchmarks estandar de texto o codigo, ya que la tarea es exclusivamente image-to-image.
+Es relevante ahora porque los flujos de upscaling y restauracion con modelos de difusion de gran tamano sufren de "alucinacion de detalle": el modelo inventa textura que no existe. Este LoRA cuantifica esa mejora de fidelidad (de mas de 2 px de desviacion a unos 0,3 px en su conjunto de prueba) y ofrece un dial de intensidad documentado para adaptar el resultado segun la calidad de la imagen de entrada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre Qwen Image 2.1; rank 32 |
-| Parametros totales | no disponible (repo de 0,3 GB con dos ficheros safetensors) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (modelo de imagen; no aplica contexto de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | qwen-research-license (campo `license: other`) |
-| Formato de pesos | safetensors con formato de claves de ComfyUI |
-| Modelo base | Qwen/Qwen-Image-2.1 |
-| Pipeline | image-to-image |
-| Fuerza recomendada | 1.0 (imagen enfocada); 0.75 (mas textura del base); 0.5 (foto borrosa) |
-| Palabra de activacion | ninguna |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion de imagen Qwen-Image-2.1 |
+| Parametros totales | no disponible (el repositorio ocupa 0,3 GB; rango 32) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen) |
+| Tipos de cuantizacion | no disponible; se distribuye en safetensors (fp16/bf16 presumiblemente) |
+| Idiomas soportados | no disponible (los prompts del autor estan en ingles) |
+| Licencia | qwen-research-license (license: other) |
+| Formato de pesos | safetensors, formato de claves ComfyUI |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 entrenado sobre los pesos Comfy-Org de Qwen Image 2.1 mediante ai-toolkit. Se engancha al modelo base sin modificar su arquitectura de difusion: solo anade matrices de bajo rango que ajustan el comportamiento del modelo durante el proceso de denoising. Se publican dos checkpoints, correspondientes a los pasos 1.250 y 1.500 de entrenamiento, ambos en safetensors con el formato de claves que espera ComfyUI.
+Se trata de un LoRA de rango 32 que se carga sobre los pesos de Comfy-Org de Qwen Image 2.1. El autor lo entreno con ai-toolkit (segun los tags) y publica dos checkpoints: el paso 1.500 (`qwen-image-2.1-restore.safetensors`, recomendado como punto de partida) y el paso 1.250 (`qwen-image-2.1-restore-1250.safetensors`, que dibuja mas detalle fino y conserva mas textura de piel en fotos de movil con ruido, a costa de una fidelidad ligeramente menor).
 
-El entrenamiento se construyo a partir de pares de imagenes generados por el propio autor: tomo fotografias propias, las redujo de tamano y las guardo con compresion JPEG (calidad 70, lado largo de 512 o 560 px), usando la version a tamano completo como referencia de comparacion. El objetivo del entrenamiento era penalizar la invencion de detalle y premiar la fidelidad de composicion, color y rasgos faciales respecto a la imagen original reducida. No se documenta en la informacion disponible el uso de RLHF, DPO ni tecnicas de alineacion adicionales, ni el volumen exacto de pares de entrenamiento; el autor cita pruebas sobre 37 imagenes, 29 imagenes adicionales y 26 fotos reales de baja resolucion, pero no especifica cuantas se usaron para entrenar y cuantas quedaron fuera.
+El entrenamiento se realizo con pares de imagenes reducidas y sus versiones a tamano completo, de modo que el adaptador aprende a reconstruir sin inventar textura. El autor valido sobre 37 imagenes propias reducidas artificialmente, comparando el resultado con la imagen original a tamano completo. No se especifican el numero de tokens, la composicion exacta del dataset ni si hubo etapas de RLHF/DPO (no aplica en un modelo de difusion). La innovacion tecnica principal es el control de fidelidad mediante la intensidad del LoRA, que actua como un dial entre el detalle agresivo del modelo base y la fidelidad a la entrada.
 
 ## Capacidades
 
-- Restauracion y reescalado de fotografias pequenas o comprimidas, suavizando la sobre-generacion de textura del modelo base.
-- Eliminacion de desenfoque, ruido y artefactos de compresion, con recuperacion de detalle nitido y natural.
-- Tratamiento especifico de impresiones antiguas: retirada de rayones, polvo, granulacion y decoloracion, con recuperacion de color y detalle.
-- Control de fidelidad mediante el parametro de fuerza (0.25, 0.5, 0.75, 1.0), que regula el equilibrio entre adherencia al original y textura generada.
-- Mejora de la precision de composicion: el autor mide una desviacion de aproximadamente 0,3 px respecto al original a fuerza 1.0, frente a mas de 2 px sin el adaptador.
-- Conservacion de rasgos faciales: el autor reporta una coincidencia facial de 0,94 a fuerzas 1.0 y 0.75, y de 0.91 a 0.5.
-- Integracion con Viggle Turbo a 8 pasos, y funcionamiento tambien a 25 pasos sin Turbo (resultado algo mas fiel y suave).
-- Escalado por teselas por encima de 2 megapixeles usando el flujo de trabajo de tiled upscale del mismo autor.
-- No se documentan capacidades de tool calling, agentes, vision general, audio ni texto, ya que la tarea es exclusivamente de edicion de imagen.
+- Restauracion de fotografias: elimina desenfoque, ruido y artefactos de compresion recuperando detalle natural.
+- Upscaling fiel: reescala imagenes pequenas manteniendo la composicion, las personas y los colores.
+- Limpieza de impresiones antiguas: elimina rayones, polvo, desvanecimiento y grano.
+- Control de intensidad: el strength del LoRA (0,25 / 0,5 / 0,75 / 1,0) ajusta el equilibrio entre suavidad y fidelidad.
+- Sin palabra de activacion: se aplica directamente con un prompt descriptivo en ingles.
+- Compatibilidad con ComfyUI y con el modelo Turbo (Viggle Turbo a 8 pasos) o sin Turbo a 25 pasos.
+- Integracion en flujos de tiles para resultados por encima de 2 megapixeles.
+- No soporta tool calling, agentes ni razonamiento multi-paso (es un adaptador de imagen, no un LLM).
 
 ## Casos de uso
 
-- Restauracion de fotografia personal antigua: se introducen copias escaneadas o digitalizaciones de baja resolucion, se pide la restauracion con el prompt de foto antigua y se obtiene una version sin rayones ni decoloracion, con mejor control del color que el modelo base solo.
-- Recuperacion de imagenes de archivo historico: permite procesar lotes de impresiones deterioradas manteniendo la composicion y los rasgos de los retratados, con la salvedad de que el detalle fino se redibuja y no se recupera.
-- Mejora de fotos de movil y autofotos de baja calidad: el autor probo 26 fotos reales de baja resolucion; las seis mas borrosas mejoran ajustando la fuerza a 0.5, mientras que las enfocadas funcionan bien a 1.0.
-- Post-procesado de fotogramas de video: al ser fotogramas potencialmente borrosos, el propio autor recomienda bajar la fuerza a 0.5 para no devolver un resultado excesivamente suave.
-- Preparacion de material para impresion o ampliacion: el flujo de teselas del autor permite llevar imagenes por encima de 2 megapixeles y hasta unos 8 megapixeles manteniendo la nitidez.
-- Edicion de retrato con fidelidad de identidad: util en produccion fotografica donde interesa que la piel y los rasgos permanezcan fieles a la persona, evitando poros y arrugas inventados.
-- Limpieza de catalogos de producto o stock fotografico: reduce artefactos de compresion y ruido en imagenes pequenas sin alterar la composicion ni los colores.
-- Integracion en flujos de ComfyUI: el formato de claves es directamente compatible, lo que facilita insertarlo en pipelines de edicion por lotes gestionados por nodos.
+- Restauracion de fotos familiares antiguas: aplicar el prompt de "old photo" para eliminar rayones y polvo en impresiones escaneadas, con la ventaja de que el LoRA reduce la desviacion de color y brillo del 15 % al 4 % en las pruebas del autor.
+- Recuperacion de selfies y fotos de movil de baja resolucion: usar strength 0,5 en fotos borrosas o trepidadas para recuperar nitidez sin que el rostro envejezca ni se inventen poros.
+- Upscaling de material de archivo para publicacion web: reescalar a unos 2 megapixeles (ambos lados divisibles por 32) manteniendo la composicion original, util para catalogos o archivos historicos.
+- Pipeline de restauracion por tiles para imagenes grandes: combinar con el flujo "Tiled Upscale" del autor para llevar fotos a 8 megapixeles manteniendo la fidelidad.
+- Limpieza de fotogramas de video: extraer frames, restaurarlos con strength 0,5 y reensamblar, para material grabado con camaras de baja calidad.
+- Preprocesado para impresion o venta de copias: restaurar retratos de clientes antes de imprimir, evitando el aspecto "sobreprocesado" tipico del upscaling con difusion.
+- Normalizacion de imagenes en datasets de vision: reducir ruido y artefactos de compresion en imagenes de entrenamiento sin alterar la identidad de las personas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible; no aplican a un modelo de imagen. El autor si publica mediciones propias de fidelidad frente a la imagen original a tamano completo:
+Resultados publicados por el autor (desviacion en pixeles respecto a la imagen original a tamano completo, sobre 37 imagenes de prueba reducidas artificialmente):
 
-| Metrica | Sin LoRA | LoRA 1.0 | LoRA 0.75 | LoRA 0.5 |
-|---|---|---|---|---|
-| Desviacion respecto al original (px) | mas de 2,0 | 0,3 | 0,4 (29 imagenes) | 1,3 frente a 2,2 sin LoRA |
-| Coincidencia facial | no disponible | 0,94 | 0,94 | 0,91 |
-| Desviacion de color y brillo en impresiones antiguas | 15 % antes de restaurar | 7 % con prompt normal; 4 % con prompt de foto antigua | no disponible | no disponible |
+| Configuracion | Desviacion (px) |
+|---|---|
+| Sin LoRA | mas de 2 px |
+| LoRA a 0,5 | 1,3 px |
+| LoRA a 0,75 | 0,4 px |
+| LoRA a 1,0 | 0,3 px |
 
-Notas sobre las mediciones: la desviacion en px se midio sobre pares de imagenes que el autor redujo previamente; la prueba de impresiones antiguas se hizo sobre cuatro impresiones no vistas en entrenamiento; la prueba de borrosidad se hizo sobre 26 fotos reales de baja resolucion, donde las seis mas borrosas se comportaron mejor a fuerza 0.5. En un segundo ensayo con un tipo de decoloracion no visto durante el entrenamiento, los rayones se eliminaron pero el color desvaido permanecio. En tres imagenes redibujadas a 8 megapixeles por teselas, el resultado salio nitido con el LoRA a 1.0.
+Prueba con 26 fotos reales de baja resolucion (selfies antiguos y fotos de movil):
+
+| Metrica | Resultado |
+|---|---|
+| Fotos mas borrosas (6): strength 1,0 | resultado blando |
+| Fotos mas borrosas (6): strength 0,75 | apenas mejora |
+| Fotos mas borrosas (6): strength 0,5 | resultado nitido |
+| Fotos restantes (20): los tres strengths | funcionan; 1,0 el mas suave |
+| Coincidencia facial a 1,0 y 0,75 | 0,94 |
+| Coincidencia facial a 0,5 | 0,91 |
+
+Prueba con cuatro impresiones antiguas no vistas en entrenamiento:
+
+| Configuracion | Desviacion de color y brillo |
+|---|---|
+| Antes de restaurar | 15 % |
+| Prompt normal tras restaurar | 7 % |
+| Prompt de foto antigua tras restaurar | 4 % |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) porque no aplican a un modelo de imagen.
 
 ## Requisitos de hardware
 
-- El LoRA en si anade un coste de VRAM despreciable: el repo completo pesa 0,3 GB y contiene dos adaptadores de rango 32 que se cargan junto al modelo base.
-- El requisito real de VRAM lo marca Qwen Image 2.1, cuyos pesos Comfy-Org son necesarios; no se especifican cifras de VRAM en la informacion disponible.
-- GPU concretas recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible, depende del modelo base y de la cuantizacion empleada.
-- Opciones de despliegue: ComfyUI (formato de claves nativo). El autor lo usa con Viggle Turbo a 8 pasos y tambien con 25 pasos sin Turbo.
-- Latencia y throughput: no disponible. El unico dato indirecto es el numero de pasos de muestreo (8 con Turbo, 25 sin Turbo).
-- Para resultados por encima de 2 megapixeles, el autor proporciona un flujo de tiled upscale que reparte el trabajo en teselas; esto condiciona el consumo de memoria y el tiempo de inferencia.
-- Los pesos base y el adaptador se cargan de forma independiente, por lo que el requisito de entrada es una imagen preescalada a aproximadamente 2 megapixeles con ambos lados divisibles por 32.
+- VRAM estimada: no disponible de forma explicita; depende del modelo base Qwen-Image-2.1 y de la resolucion de salida (unos 2 MP de referencia).
+- El adaptador en si ocupa 0,3 GB, pero requiere cargar el modelo base completo de difusion.
+- GPU recomendadas: no especificadas por el autor; para modelos de difusion de este tamano se suele requerir GPU con 16-24 GB de VRAM o superior.
+- Cabe en GPU de consumo: no confirmado en la informacion disponible; probablemente en RTX 4090 (24 GB) segun el modelo base, pero no verificado.
+- Opciones de despliegue: ComfyUI (formato de claves nativo), con soporte para Viggle Turbo a 8 pasos o inferencia estandar a 25 pasos.
+- Latencia y throughput: no disponibles; el autor reporta 8 pasos con Turbo y 25 pasos sin Turbo, pero sin tiempos de ejecucion.
 
 ## Comparativa con modelos similares
 
-Los datos de comparacion directa con alternativas de la misma categoria no estan disponibles. La tabla recoge los modelos relacionados encontrados en la busqueda, con la informacion disponible:
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen-Image-2.1-Restore-LoRA | LoRA de restauracion sobre Qwen Image 2.1 | rango 32, repo 0,3 GB | no aplica | qwen-research-license | Hugging Face, Civitai |
+| Qwen Image 2.1 (base) | Modelo de difusion image-to-image | no disponible | no aplica | qwen-research-license | Hugging Face (Comfy-Org) |
+| Viggle Turbo | Acelerador de inferencia para Qwen Image 2.1 | no disponible | no aplica | no disponible | Hugging Face |
 
-| Modelo | Tipo | Proposito | Licencia | Datos comparativos |
-|---|---|---|---|---|
-| ausboss/Qwen-Image-2.1-Restore-LoRA | LoRA rank 32 sobre Qwen Image 2.1 | Restauracion y reescalado fiel | qwen-research-license | referencia |
-| Viggle/Qwen-Image-2.1-viggle-turbo | Adaptador de aceleracion sobre Qwen Image 2.1 | Reducir pasos de muestreo (8 pasos) | no disponible | no disponible |
-| ausboss/Qwen-Image-2.1-Outfit-Swap-Consistency-LoRA | LoRA sobre Qwen Image 2.1 | Consistencia en cambio de ropa | no disponible | no disponible |
-| Comfy-Org/Qwen-Image_ComfyUI | Pesos base empaquetados para ComfyUI | Modelo base de imagen | no disponible | no disponible |
-
-No se dispone de resultados de benchmarks publicados que permitan comparar de forma cuantitativa este LoRA con otras alternativas de restauracion.
+No se dispone de datos de rendimiento comparativo con otros LoRA de restauracion en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un redibujado, no una recuperacion: el detalle fino se genera de forma sintetica para encajar con la imagen, no se recupera informacion real que se haya perdido.
-- Fotos borrosas: a fuerza 1.0 el resultado puede devolverse demasiado suave, ya que el adaptador respeta el desenfoque de la entrada. El autor recomienda bajar a 0.5 en imagenes desenfocadas, con movimiento o fotogramas de video.
-- Tipos de decoloracion no vistos durante el entrenamiento pueden permanecer en la salida, aunque se eliminen rayones y polvo.
-- La fidelidad de color en impresiones antiguas mejora con un prompt especifico (4 % de desviacion) frente al prompt normal de restauracion (7 %), lo que implica ajustar la instruccion segun el caso.
-- Se recomienda preescalar la entrada a unos 2 megapixeles con ambos lados divisibles por 32; no respetar esta condicion puede degradar el resultado.
-- Licencia qwen-research-license: conviene revisar los terminos completos antes de cualquier uso comercial, ya que no es una licencia permisiva estandar y la propia politica de Qwen suele restringir el uso comercial del modelo base.
-- No hay palabra de activacion, por lo que el adaptador se aplica siempre que este cargado; controlarlo mal puede alterar el resultado en imagenes que no necesitan restauracion.
-- Riesgo de sesgo: no se documentan evaluaciones de sesgo demografico, etnico o de genero. Al trabajar sobre rostros, existe riesgo de alterar rasgos de identidad de forma no controlada.
-- Riesgo de alucinacion de textura: aunque el LoRA lo reduce respecto a Qwen Image 2.1 sin adaptador, no lo elimina por completo.
-- Datos muy limitados del ciclo de vida: el repo tiene pocas interacciones registradas en Hugging Face (0 descargas y 14 me gusta en la fecha consultada) y no se documentan actualizaciones posteriores a octubre de 2026.
+- Es un redibujado, no una recuperacion: el detalle fino se inventa para encajar; no recupera informacion real perdida.
+- En fotos borrosas, strength 1,0 devuelve resultados blandos; hay que bajar a 0,5.
+- Ciertos tipos de desvanecimiento no vistos en entrenamiento pueden persistir (el autor reporta un caso con dos imagenes donde el color desvanecido se mantuvo).
+- La licencia qwen-research-license puede restringir el uso comercial; hay que revisar sus terminos antes de usarlo en produccion.
+- Los prompts documentados estan en ingles; el comportamiento con otros idiomas no esta verificado.
+- Riesgo de sesgo y alucinacion de rasgos faciales si se usa con strength alto en imagenes de baja calidad.
+- Requiere preprocesado: imagen de entrada a unos 2 megapixeles con ambos lados divisibles por 32.
+- No hay garantia de fidelidad en composiciones complejas o con multiples personas.
+- El repositorio tiene 0 descargas en el momento de la consulta; validacion externa limitada.
 
 ## Enlaces
 
-- Pagina del modelo en Hugging Face: https://huggingface.co/ausboss/Qwen-Image-2.1-Restore-LoRA
-- Modelo base Qwen Image 2.1: https://huggingface.co/Qwen/Qwen-Image-2.1
-- Adaptador Viggle Turbo para Qwen Image 2.1: https://huggingface.co/Viggle/Qwen-Image-2.1-viggle-turbo
-- Pagina del LoRA en Civitai: https://civitai.com/models/2989697/qwen-image-21-restore-lora
-- Flujo de trabajo de tiled upscale del autor en Civitai: https://civitai.com/models/2988629/qwen-image-21-tiled-upscale
-- Pesos base empaquetados para ComfyUI: https://huggingface.co/Comfy-Org/Qwen-Image_ComfyUI
-- Articulo de analisis en ArtRealmAI: https://artrealmai.com/article/qwen-image-2-1-restore-lora-photo-upscale
+- Hugging Face: https://huggingface.co/ausboss/Qwen-Image-2.1-Restore-LoRA
+- Modelo base: https://huggingface.co/Qwen/Qwen-Image-2.1
+- Viggle Turbo: https://huggingface.co/Viggle/Qwen-Image-2.1-viggle-turbo
+- Pagina en Civitai: https://civitai.com/models/2989697/qwen-image-21-restore-lora
+- Workflow Tiled Upscale en Civitai: https://civitai.com/models/2988629/qwen-image-21-tiled-upscale
+- Video de demostracion con Turbo: https://youtu.be/ZX7RrPFGL_4?t=410
+- Video comparativo con FLUX 3 Klein y FIBO 2: https://youtu.be/GociGWQQDSs

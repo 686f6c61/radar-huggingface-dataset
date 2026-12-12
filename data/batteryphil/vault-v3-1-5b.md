@@ -2,108 +2,96 @@
 
 ## Resumen
 
-VAULT v3 es un rework orientado a despliegue del modelo VAULT, construido sobre el backbone congelado de Qwen2.5-1.5B-Instruct. Lo desarrolla el autor independiente batteryphil y su objetivo central es la inferencia en CPU y en entornos x86_64 freestanding (sin libc ni heap), con un runtime en C99 que no depende de ningún framework. Sustituye la atención causal completa por atención de ventana deslizante por bloques y añade un mecanismo de memoria asociativa denominado Kenyon Vault, que almacena los tokens que salen de la ventana.
+VAULT v3-1.5B es un modelo de generación de texto en inglés y francés desarrollado por el usuario batteryphil, construido como un adaptador sobre el backbone congelado de Qwen2.5-1.5B-Instruct. Su propuesta no es mejorar la capacidad lingüística del modelo base, sino reempaquetarlo para inferencia en CPU y en entornos *freestanding* de x86_64 (`-ffreestanding -nostdlib`, sin libc ni heap), con un runtime propio en C99 y un formato de pesos binario plano denominado `VLT3`. La arquitectura sustituye la atención causal completa por atención de ventana deslizante por bloques (W=1024, ventana activa 2W=2048) combinada con tres mecanismos de memoria de coste O(1): un banco de *sinks* autoanclados, una memoria KV de segmentos coherentes y un gobernador de tokens (`CAAIGovernor`).
 
-El modelo mantiene los 28 layers del backbone original (d=1536, 12 cabezas de query y 2 de KV, head_dim 128, SwiGLU 8960) pero congela sus pesos: solo se entrena el Vault, con 1.921.416 parámetros repartidos en 5 tensores por capa. Los pesos se distribuyen en un formato binario propio (VLT3) en BF16, Q8_0 y Q4_0, con cabecera de tamaño fijo y CRC32, y el tokenizer Qwen2.5 ChatML queda embebido como binario VTOK.
+El modelo conserva los 28 capas, dimensión 1536, 12 cabezas de consulta y 2 de clave/valor, y SwiGLU de 8960 del backbone original, con 1.543.714.304 parámetros congelados y 1.544.903.681 totales al incluir el `SegmentScorer v2` (1,19 M de parámetros). El estado de inferencia se declara como arena fija de tamaño constante independiente de la longitud de contexto (310,4 MB en FP32 sobre CPU; aproximadamente 3,6 GiB en BF16 sobre GPU a 100K), sin `malloc`.
 
-Su relevancia es acotada pero específica: demuestra que un transformer de 1.5B puede ejecutarse con un estado de inferencia de tamaño fijo (360,75 MB de arena estática) independientemente de la longitud de contexto, sin malloc, y con paridad numérica entre la implementación de referencia en PyTorch y el runtime en C. Para inputs de hasta 2.048 tokens el modelo calcula la misma función que Qwen2.5-1.5B-Instruct, por lo que las puntuaciones cortas no reflejan ganancias de la arquitectura VAULT.
+Es relevante ahora porque aborda un nicho poco cubierto: despliegue de un transformer de 1,5B en sistemas sin sistema operativo completo o con restricciones severas de memoria, con verificación de integridad de pesos en menos de 2 ms y paridad numérica entre la implementación de referencia en PyTorch y el runtime en C99 (diferencia máxima de logits de 3,6e-5 y 100 % de acuerdo en top-1). La licencia es dual AGPL-3.0 o comercial, lo que condiciona su uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer GQA estándar (RMSNorm, RoPE, SwiGLU) con block sliding-window attention y Kenyon Vault |
-| Parametros totales | 1,54B (backbone congelado) + 1.921.416 parámetros entrenables del Vault |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Ventana deslizante de W=1024 tokens por bloque, con 4 attention-sink tokens; posiciones RoPE re-basadas en cada frontera de bloque (distancias relativas acotadas a [0, 2W+4]) |
-| Tipos de cuantizacion | BF16 (tensores del Vault en F32), Q8_0 (bloques de 32 pesos + escala fp16 = 34 B), Q4_0 (18 B por 32 pesos; embedding atado en Q8_0) |
-| Idiomas soportados | en, fr |
-| Licencia | vault-dual-agpl-3.0-or-commercial (AGPL-3.0 o comercial) |
-| Formato de pesos | Binario propietario VLT3 (BF16, Q8_0, Q4_0); también `vault_params/vault_v3_stage_a_best.pt` en PyTorch para los tensores del Vault |
+| Arquitectura | Transformer GQA estándar (RMSNorm, RoPE, SwiGLU) con atención de ventana deslizante por bloques (W=1024, activa 2W=2048) + auto-pinned sinks + SegmentScorer v2 + CAAIGovernor |
+| Parametros totales | 1.544.903.681 (incluye SegmentScorer v2); 1.543.714.304 en el backbone congelado |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Ventana activa de 2048 tokens (W=1024, configurable hasta W=512); contexto arbitrario con estado O(1) |
+| Tipos de cuantizacion | BF16 (maestro), Q8_0 (bloques de 32 pesos + escala fp16), Q4_0 híbrido (clipped-MSE Q4_0 + embeddings Q8_0, capas 0, 1, 26, 27 en q_proj/o_proj y todas las k_proj/v_proj) |
+| Idiomas soportados | Inglés (en), francés (fr) |
+| Licencia | Dual: AGPL-3.0 o comercial (`vault-dual-agpl-3.0-or-commercial`) |
+| Formato de pesos | Binario plano `VLT3` (BF16, Q8_0, Q4_0 híbrido); tokenizer `VTOK`; también `.pt` para el scorer y pesos archivados |
 
 ## Arquitectura y entrenamiento
 
-El backbone Qwen2.5-1.5B-Instruct (28 layers, d=1536, 12 cabezas de query y 2 de KV, head_dim 128, SwiGLU 8960) se mantiene congelado. La atención causal completa se reemplaza por atención de ventana deslizante por bloques: cada bloque de W=1024 tokens ve el bloque anterior más el prefijo causal de su propio bloque, más 4 tokens de attention sink. Las posiciones RoPE se re-basan en cada frontera de bloque para que las distancias relativas permanezcan dentro de [0, 2W+4] de forma indefinida. Los tokens que salen de la ventana se escriben en el Kenyon Vault: por capa y cabeza KV, 49 celdas asociativas en tres bancos coprimos (13, 17, 19), direccionadas mediante una proyección aleatoria ternaria fija, actualizadas con la regla delta y leídas a través de una puerta por cabeza tanh(α) que arranca en 0. Solo se entrena el Vault (1.921.416 parámetros, 5 tensores por capa).
+El backbone es Qwen2.5-1.5B-Instruct, mantenido congelado: 28 capas, dimensión de modelo 1536, 12 cabezas de consulta y 2 de clave/valor con dimensión de cabeza 128, y FFN SwiGLU de 8960. Sobre él se aplican tres mecanismos con memoria O(1) compartidos de forma idéntica entre la implementación de referencia en PyTorch (`src/vault_v3_model.py`) y el runtime freestanding en C99 (`runtime/vault3.c`). El primero es un banco de sinks autoanclados (`max_sink = 512`) que retiene BOS y el prompt de sistema ChatML a cualquier longitud de contexto sin deriva de RoPE. El segundo es una memoria KV de segmentos coherentes (`seg_budget = 1024`, `seg_min = 16`, `seg_max = 48`) gestionada por un MLP de dos capas, `SegmentScorer v2` (1,19 M de parámetros), que lee las capas 8, 16 y 24 con habituación de características APL causal (λ = 0,985), detección de cortes estructurales en tres niveles (`.?!\n;`, delimitadores JSON/pipe/TSV y comas CSV), cuarentena de suplantación de autoridad y resonancia de shingles FNV-1a de dos niveles con inhibición divisiva APL. El tercero es el `CAAIGovernor`, que impone tokens de salida prohibidos antes del muestreo, cubriendo divisiones BPE, homoglifos, texto invertido, codificaciones Base64/Base64URL en cuatro fases y Hex en dos fases.
 
-El entrenamiento (Stage A) consistió en 200 pasos de optimizador × 32.768 tokens (secuencias de 8.192 tokens, ~6,5M tokens en total), con el backbone congelado, destilación KL hacia el backbone de atención completa y entropía cruzada con tramos de recuperación de largo alcance sobrerrepresentados. Se ejecutó en una única Radeon RX 9060 XT de 16 GB. El empaquetado usa 479 tensores (3 globales + 17 por capa), cabecera C fija de 4.096 B, entradas de directorio de 128 B, alineación de 64 B y CRC32 en todo el fichero. El runtime en C99 se compila con `-ffreestanding -nostdlib`, sin símbolos externos, con AVX2/FMA opcionales, y usa mmap más arenas estáticas proporcionadas por el llamante.
+No se detalla en la información disponible el volumen de tokens de entrenamiento ni la composición del dataset para el adaptador. El `SegmentScorer v2` sí se presenta como entrenado (sus tensores se distribuyen en `vault_params/vault_v3_seg_scorer.pt` y se combinan con Qwen2.5-1.5B-Instruct mediante `tools/export_vlt3.py`). Se menciona también una memoria asociativa archivada, Co-Prime Kenyon Cell (PyTorch + C99 freestanding + pesos de Stage-A), conservada para reutilización futura pero no activa en esta versión. La innovación técnica destacable es el runtime: C99 freestanding con marcos de pila inferiores a 2 KB, cero símbolos externos, uso de AVX2/FMA, `mmap` del archivo de pesos, validación de cabecera, directorio, límites y alineación de tensores, y escaneo del 100 % de los pesos y escalas F32, BF16, Q8_0 y Q4_0 en busca de NaN/Inf en menos de 2 ms, con verificación CRC32 opcional.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y francés sobre el tokenizer ChatML de Qwen2.5 (151.665 tokens).
-- Razonamiento y conocimiento general heredados del backbone Qwen2.5-1.5B-Instruct en inputs cortos (hasta 2.048 tokens, donde la función computada equivale a la del backbone).
-- Recuperación de información de largo alcance mediante el Kenyon Vault, que retiene representaciones de tokens fuera de la ventana deslizante.
-- Inferencia en CPU sin dependencias: runtime C99 freestanding con cero `malloc` y estado de tamaño fijo.
-- Cuantización a 8 y 4 bits con formato binario verificado por CRC32.
-- Paridad numérica entre la implementación de referencia en PyTorch (`src/vault_v3_model.py`) y el runtime en C, con rutas paralela y streaming.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo thinking en la información disponible.
+- Generación de texto conversacional en inglés y francés sobre el tokenizer ChatML byte-level BPE de Qwen2.5 (151.665 tokens) con normalización UAX #15 NFC y arena dinámica para secuencias de más de 32 KB.
+- Razonamiento y conocimiento general heredados del backbone Qwen2.5-1.5B-Instruct, sin ajuste fino adicional documentado sobre las capacidades lingüísticas.
+- Memoria de contexto de largo alcance mediante ventana deslizante por bloques más sinks anclados y memoria de segmentos, manteniendo estado O(1) independiente de la longitud de contexto.
+- Gestión de prompts de sistema ChatML con anclaje automático (`n_pin ≤ 512`) y neutralización de delimitadores `<|im_start|>system` no confiables mediante `allow_special = 0`.
+- Control de salida mediante `CAAIGovernor`: bloqueo de tokens prohibidos antes del muestreo, incluyendo variantes ofuscadas por BPE, homoglifos, inversión y codificaciones Base64/Base64URL y Hex.
+- Inferencia determinista y verificable: paridad numérica entre PyTorch y C99 con diferencia máxima de logits de 3,6e-5 y 100 % de coincidencia en top-1.
+- Ejecución en CPU y en entornos freestanding x86_64 sin libc ni heap, con arenas estáticas proporcionadas por el llamador.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido (etiquetas think) en la información disponible.
 
 ## Casos de uso
 
-- Inferencia en entornos bare-metal o embebidos x86_64: el runtime freestanding sin libc ni heap permite desplegar generación de texto en sistemas donde no hay sistema operativo completo, usando arenas estáticas de 360,75 MB.
-- Despliegue en CPU sin GPU: los ficheros Q8_0 (1.652,4 MB) y Q4_0 (997,3 MB) están pensados para ejecución exclusiva en CPU con AVX2/FMA, útil en servidores sin acelerador o en estaciones de trabajo modestas.
-- Procesamiento de documentos largos con memoria acotada: la ventana deslizante más el Vault mantienen un estado de inferencia de tamaño constante a cualquier longitud de contexto, lo que evita el crecimiento de KV cache típico de la atención completa.
-- Asistentes conversacionales en inglés y francés: el tokenizer ChatML de Qwen2.5 y el formato de chat con system prompt permiten integrar el modelo en interfaces de diálogo multi-turno.
-- Validación y auditoría de artefactos de modelo: las herramientas `tools/` (lector/escritor VLT3, cuantizador, exportador) y los tests de rechazo de ficheros corruptos sirven para verificar integridad de pesos en pipelines de distribución.
-- Investigación en mecanismos de memoria asociativa: el Vault entrenable de 1,9M parámetros sobre un backbone congelado es un banco de pruebas de bajo coste (6,5M tokens de entrenamiento) para estudiar recuperación de largo alcance.
-- Referencia para portar transformers a C: la especificación `docs/VAULT_v3_SPEC.md` incluye tabla de tensores, layout byte-exacto de VLT3/VTOK y guía de portado bare-metal.
+- Inferencia en sistemas embebidos x86_64 sin sistema operativo completo: el runtime freestanding (`-ffreestanding -nostdlib`, cero símbolos externos, marcos de pila inferiores a 2 KB) permite ejecutar el modelo en firmware o entornos bare-metal donde no hay libc ni asignador de memoria, usando arenas estáticas suministradas por el llamador.
+- Despliegue en servidores CPU sin GPU: con los pesos Q8_0 (1.649,4 MB) o Q4_0 híbrido (1.014,8 MB) y el runtime `vault3_host`, se puede servir generación de texto en máquinas sin acelerador, con paralelismo por hilos configurable (`--threads`).
+- Asistentes conversacionales con contexto largo y memoria acotada: los sinks anclados y la memoria de segmentos mantienen el prompt de sistema y los segmentos relevantes con estado O(1), lo que resulta adecuado para diálogos multi-turno donde el coste de memoria no debe crecer con la longitud de la conversación.
+- Aplicaciones con requisitos de integridad y arranque rápido: la validación de cabecera, directorio, límites y alineación, junto con el escaneo de NaN/Inf en menos de 2 ms y la verificación CRC32 opcional, encaja en pipelines que necesitan rechazar pesos corruptos antes de servir tráfico.
+- Moderación y filtrado de salidas sensibles: el `CAAIGovernor` impone listas de tokens prohibidos antes del muestreo, incluyendo variantes ofuscadas, útil en entornos donde se debe garantizar que ciertas cadenas no se emitan.
+- Evaluación y auditoría de modelos: la paridad documentada entre la referencia PyTorch y el runtime C99 (diferencia máxima de logits de 3,6e-5) permite usar el modelo en pruebas de reproducibilidad numérica y comparación de implementaciones.
+- Prototipado en francés e inglés: al estar entrenado y orientado a esos dos idiomas, sirve para asistentes o generadores de contenido bilingües de dominio acotado, con prompts de sistema ChatML.
 
 ## Benchmarks y rendimiento
 
-Los resultados de contexto corto (≤2.048 tokens) corresponden al backbone Qwen2.5-1.5B-Instruct bajo el harness del autor, ya que en ese rango la función computada es idéntica (hasta redondeo BF16). Harness: `benchmarks/bench_vault_traditional.py`, zero-shot, BF16, LAMBADA/HellaSwag/BoolQ limitados a 1.500 ítems.
-
-| Tarea (métrica) | VAULT v2.5 180M | Mamba-1 130M | Mamba-2 130M | Mamba-3 MIMO 187M | SmolLM 135M | VAULT v3 1.54B |
-|---|---:|---:|---:|---:|---:|---:|
-| WikiText-2 word PPL ↓ | 313,75 | 37,10 | 36,04 | 45,55 | 36,60 | 16,49 |
-| LAMBADA acc | 13,73 | 42,33 | 42,93 | 33,47 | 36,87 | 59,73 |
-| ARC-Easy acc_norm | 45,37 | 42,26 | 42,38 | 57,87 | 57,41 | 76,60 |
-| ARC-Challenge acc_norm | 23,72 | 24,74 | 23,81 | 29,44 | 28,92 | 47,10 |
-| SciQ (with passage) acc_norm | 71,80 | 69,40 | 73,20 | 80,40 | 76,40 | 95,00 |
-| SciQ (closed book) acc_norm | 50,70 | 45,70 | 46,70 | 63,10 | 64,70 | 84,30 |
-| PIQA acc_norm | 58,22 | 63,60 | 63,71 | 67,74 | 68,44 | 76,12 |
-| HellaSwag acc_norm | 37,13 | 41,73 | 43,07 | no disponible en la información proporcionada | no disponible en la información proporcionada | no disponible en la información proporcionada |
-
-No se han publicado en la información disponible resultados de benchmarks de recuperación de largo alcance que aíslen la contribución del Kenyon Vault frente a la atención completa.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona un directorio `benchmarks/` con resultados en JSON y arneses de evaluación, y una invocación `--bench 64` que produce un benchmark de throughput y RSS, pero no se incluyen cifras concretas de MMLU, HumanEval, GSM8K ni de latencia o tokens por segundo en el material proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM/espacio en disco de pesos: BF16 3.099,5 MB; Q8_0 1.652,4 MB; Q4_0 997,3 MB.
-- Estado de inferencia: arena estática fija de 360,75 MB a cualquier longitud de contexto, sin `malloc`.
-- Inferencia exclusivamente en CPU según la model card; no se documenta soporte GPU.
-- CPU con AVX2/FMA opcional para acelerar los kernels del runtime C99.
-- Entrenamiento de referencia: una Radeon RX 9060 XT de 16 GB para el Stage A (solo Vault entrenable).
-- Despliegue: runtime propio `runtime/vault3_host` (CLI POSIX con `--chat`, `--threads`, `--bench-prefill`, `--bench`, `--verify`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada (los resultados crudos están en `benchmarks/*.json`).
+- VRAM estimada para inferencia: no disponible de forma directa; como referencia de tamaño de pesos, BF16 ocupa 3.096,5 MB, Q8_0 1.649,4 MB y Q4_0 híbrido 1.014,8 MB. El estado de inferencia se declara como arena fija de 310,4 MB en FP32 sobre CPU y de aproximadamente 3,6 GiB en BF16 sobre GPU a 100K de contexto.
+- GPU recomendadas: no se especifican modelos concretos (A100, H100, RTX 4090 u otros) en la información disponible.
+- Compatibilidad con GPU de consumo: no confirmada; por tamaño de pesos, las variantes Q8_0 y Q4_0 cabrían en GPUs de consumo con suficiente VRAM, pero el proyecto está orientado explícitamente a CPU y bare-metal y no se documenta un backend GPU.
+- Opciones de despliegue: runtime propio `vault3_host` (POSIX CLI y benchmark) y biblioteca freestanding `vault3.c`/`vault3.h`; no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el repositorio incluye un modo `--bench` que reporta throughput y RSS en JSON, pero no se publican cifras en la información proporcionada.
+- Requisitos de compilación: C99 con AVX2/FMA, `make -C runtime` verifica que los objetos escalar y AVX2 freestanding tengan cero símbolos no definidos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato / despliegue | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| VAULT v3 1.5B | 1,54B (1,9M entrenables) | Ventana W=1024 + Vault | AGPL-3.0 o comercial | VLT3 BF16/Q8_0/Q4_0, runtime C99 | CPU-only, freestanding, estado fijo |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 tokens (modelo base) | Apache 2.0 (modelo base) | Safetensors, ecosistema estándar | Backbone de VAULT v3; atención completa |
-| Mamba-2 130M | 130M | Estado recurrente | no disponible en la información proporcionada | no disponible | Alternativa SSM de menor tamaño |
-| SmolLM 135M | 135M | no disponible en la información proporcionada | no disponible en la información proporcionada | no disponible | Alternativa transformer pequeña |
+| VAULT v3-1.5B | 1.544.903.681 (1.543.714.304 en backbone) | Ventana activa 2048 (W=1024, configurable a 512); estado O(1) a cualquier longitud | Dual AGPL-3.0 o comercial | Hugging Face (batteryphil/VAULT-v3-1.5B) | Runtime C99 freestanding, formato VLT3, gobernador de tokens |
+| Qwen2.5-1.5B-Instruct | 1.543.714.304 | 32.768 tokens (según la ficha pública del modelo base) | Apache 2.0 (según la ficha pública del modelo base) | Hugging Face (Qwen/Qwen2.5-1.5B-Instruct) | Modelo base; requiere framework (PyTorch, etc.) |
+| VAULT v2.5 (versión previa del mismo autor) | 180M | No disponible | No disponible en la información | Hugging Face (según referencia de la model card) | Arquitectura personalizada con 981 tensores, FP32 Safetensors, sin runtime portátil |
 
-La comparación directa con Qwen2.5-1.5B-Instruct es la más relevante: VAULT v3 conserva su comportamiento en contextos de hasta 2.048 tokens y añade memoria asociativa y un runtime portable, pero cambia la licencia a AGPL-3.0/comercial y restringe el despliegue al runtime propio.
+La comparación con otras alternativas de la misma categoría (por ejemplo, otros modelos de 1,5B optimizados para CPU) no está disponible en la información proporcionada. Los datos de Qwen2.5-1.5B-Instruct se incluyen por ser el modelo base declarado y deben contrastarse con su ficha oficial.
 
 ## Limitaciones y advertencias
 
-- Las puntuaciones de benchmarks cortos no son ganancias de la arquitectura VAULT: en inputs de hasta 2.048 tokens el modelo equivale a Qwen2.5-1.5B-Instruct.
-- El Vault solo se entrenó 200 pasos (~6,5M tokens); su calidad en recuperación de largo alcance no está cuantificada en los datos disponibles.
-- Idiomas limitados a inglés y francés; no se documenta soporte de español.
-- Licencia dual AGPL-3.0 o comercial: el uso comercial bajo AGPL-3.0 impone obligaciones de copyleft sobre el software que lo integre; se requiere licencia comercial para otros términos.
-- Formato de pesos propietario VLT3 y runtime propio: no hay integración con ecosistemas estándar (llama.cpp, vLLM, TGI), lo que limita la portabilidad fuera del runtime del autor.
-- Sin soporte documentado de tool calling, agentes, visión ni audio.
-- Riesgo de alucinación inherente al backbone de 1,5B, no mitigado específicamente en el rework.
-- Sesgos del backbone Qwen2.5-1.5B-Instruct heredados sin evaluación adicional en la información disponible.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; ecosistema y validación externa inexistentes.
-- La fecha de creación del repositorio (2026-11-06) y el estado de publicación deben verificarse antes de usarlo en producción.
+- Idiomas limitados a inglés y francés; no se documenta soporte de castellano ni de otros idiomas.
+- Ventana de atención activa de 2048 tokens (W=1024); el contexto más allá se gestiona mediante memoria de segmentos y sinks, no mediante atención completa, lo que puede degradar la fidelidad en dependencias de largo alcance.
+- Licencia dual AGPL-3.0 o comercial: el uso en productos propietarios o servicios en red requiere una licencia comercial; la AGPL impone obligaciones de liberación de código en despliegues accesibles por red.
+- Riesgo de alucinación inherente al backbone Qwen2.5-1.5B-Instruct, sin datos publicados de evaluación específica del adaptador.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad del adaptador; los sesgos del backbone no se mitigan de forma explícita.
+- El `CAAIGovernor` filtra tokens prohibidos, pero su cobertura se limita a las codificaciones y transformaciones enumeradas (BPE, homoglifos, inversión, Base64/Base64URL, Hex); no constituye una garantía general de seguridad.
+- El proyecto está orientado a CPU y bare-metal x86_64; no se documenta backend GPU, por lo que el rendimiento en aceleradores no está caracterizado.
+- El repositorio ocupa 17,3 GB e incluye pesos en varios formatos y artefactos archivados; conviene revisar qué archivos se descargan.
+- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y la fecha de creación indicada (2026-11-06) es posterior a la fecha habitual de referencia; conviene verificar la vigencia y el mantenimiento del repositorio antes de adoptarlo en producción.
+- No se dispone de cifras de latencia, throughput ni benchmarks de calidad en la información proporcionada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/batteryphil/VAULT-v3-1.5B
+- Modelo en Hugging Face: https://huggingface.co/batteryphil/VAULT-v3-1.5B
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Especificación técnica: `docs/VAULT_v3_SPEC.md` (incluido en el repositorio)
-- Runtime: `runtime/vault3.h`, `runtime/vault3.c`, `runtime/vault3_host.c`, `Makefile` (incluidos en el repositorio)
-- Referencia PyTorch: `src/vault_v3_model.py` (incluido en el repositorio)
-- Benchmarks: `benchmarks/` (JSON crudos y scripts, incluidos en el repositorio)
-- No se han encontrado papers, blogs ni demos externos en la información disponible.
+- Especificación técnica completa: `docs/VAULT_v3_SPEC.md` (incluido en el repositorio)
+- Runtime freestanding: `runtime/vault3.h`, `runtime/vault3.c`, `runtime/vault3_host.c`, `runtime/Makefile` (incluidos en el repositorio)
+- Modelo de referencia en PyTorch: `src/vault_v3_model.py` (incluido en el repositorio)
+- Herramientas de exportación y cuantización: `tools/export_vlt3.py` y lector/escritor `VLT3` (incluidos en el repositorio)
+- Pesos del scorer: `vault_params/vault_v3_seg_scorer.pt` (incluido en el repositorio)
+- Benchmarks y arneses de evaluación: `benchmarks/` (incluido en el repositorio)
+- No se han encontrado en la información proporcionada enlaces a papers, blogs, repositorios externos ni demos adicionales.

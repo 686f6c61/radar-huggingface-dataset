@@ -2,90 +2,81 @@
 
 ## Resumen
 
-Skillbank-oea es el repositorio de SkillBanks asociado a SkillEarth, un marco de trabajo presentado en el articulo arXiv 2611.15481 y desarrollado por investigadores de Tsinghua University (Institute for AI Industry Research), Dalian University of Technology y Beijing Institute of Radio Measurement. No se trata de un modelo de lenguaje con pesos entrenados, sino de una coleccion de ficheros de habilidades reutilizables (skill banks) en formato `SKILL.md` que ensenan a agentes de proposito general a ejecutar flujos de trabajo geoespaciales guiados por herramientas.
+SkillBank-OEA no es un modelo de lenguaje en sentido estricto, sino un repositorio de artefactos de conocimiento publicado por XinRan-Tang (Haojun Tang y colaboradores de Tsinghua AIR, Dalian University of Technology y Beijing Institute of Radio Measurement). Contiene ficheros `SKILL.md` reutilizables que codifican flujos de uso de herramientas geoespaciales para los 60 tipos de tarea de OpenEarth-Bench. Cada skill define su condicion de activacion, plan de ejecucion, reglas de enrutamiento de observaciones y las interfaces de herramientas requeridas.
 
-El repositorio contiene bancos de habilidades para 60 tipos de tareas del benchmark OpenEarth-Bench, con una version por cada modelo backbone evaluado: GPT-5.6-Terra, Doubao-Seed-2.0-Mini, DeepSeek-V4-Flash, DeepSeek-R1, Qwen2.5-7B-Instruct, Qwen3-4B-Instruct y Mistral-v0.3-Instruct. Cada habilidad especifica su condicion de activacion, plan de ejecucion, reglas de enrutamiento de observaciones fundamentadas e interfaces de herramientas requeridas.
+El repositorio acompana al articulo "SkillEarth: Teaching General-Purpose Agents to Act on Earth via Skill Evolution" (arXiv:2611.15481), un marco de evolucion de skills que enseña a agentes de proposito general a operar sobre datos de observacion de la Tierra. El banco se organiza por backbone: incluye directorios para GPT-5.6-Terra, Doubao-Seed-2.0-Mini, DeepSeek-V4-Flash, DeepSeek-R1, Qwen2.5-7B-Instruct, Qwen3-4B-Instruct y Mistral-v0.3-Instruct. Es relevante porque desacopla la pericia geoespacial del modelo base, permitiendo que modelos pequenos (4B-7B) ejecuten tareas de teledeteccion mediante skills estructuradas en lugar de fine-tuning.
 
-Su relevancia actual radica en que propone una via de evolucion de habilidades (skill evolution) para dotar a agentes generalistas de capacidades de teledeteccion y analisis geoespacial sin reentrenar el modelo base, lo que reduce costes y permite reutilizar infraestructura de agentes existente. El repositorio tiene un tamano de 0.0 GB, no registra descargas ni likes y no dispone de licencia, idiomas ni pipeline declarados en Hugging Face.
+El tamano del repositorio es de 0,0 GB (solo texto Markdown), no hay descargas ni likes registrados y no se declara licencia, idiomas ni pipeline. Su uso esta pensado para integrarse con el codigo de inferencia de SkillEarth (`scripts/inference/inference_oea.sh`), seleccionando el directorio del backbone correspondiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio contiene ficheros `SKILL.md`, no pesos de modelo) |
-| Parametros totales | no disponible (depende del backbone; los backbones listados van de 4B a modelos propietarios sin parametros publicos) |
+| Arquitectura | no disponible (repositorio de skills, no modelo neuronal) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponibles |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (artefactos en Markdown: `SKILL.md`) |
+| Formato de pesos | ficheros `SKILL.md` en Markdown (no hay pesos) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo neuronal, sino bancos de habilidades estructuradas en directorios por backbone (`<backbone>/<skill-name>/SKILL.md`). Cada fichero `SKILL.md` define, para una tarea geoespacial concreta, la condicion de activacion de la habilidad, el plan de ejecucion paso a paso, las reglas de enrutamiento de observaciones fundamentadas y las interfaces de herramientas necesarias. El mecanismo subyacente es la evolucion de habilidades: las habilidades se extraen y refinan para guiar la ejecucion multi-paso de herramientas por parte de un agente de proposito general.
+El repositorio no contiene pesos ni un modelo entrenado. Su "arquitectura" es una jerarquia de directorios por backbone (`<backbone>/<skill-name>/SKILL.md`) donde cada skill documenta cuatro componentes: condicion de activacion, plan de ejecucion multi-paso, reglas de enrutamiento de observaciones fundamentadas y las interfaces de herramientas necesarias. El marco SkillEarth, descrito en el paper, evoluciona estas skills de forma auto-generada a partir de la interaccion del agente con el entorno, sin requerir actualizacion de parametros del modelo base.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si hubo RLHF o DPO, ya que el repositorio no entrena un modelo base. La innovacion tecnica destacable es el propio marco SkillEarth, que desacopla la capacidad geoespacial del modelo backbone mediante habilidades reutilizables y evaluables en los benchmarks OpenEarth-Bench (modo End-to-End) y Earth-Bench (modo IF).
+No se dispone de informacion sobre volumen de datos de entrenamiento, composicion del dataset, tecnicas de RLHF/DPO ni innovaciones de inferencia (decodificacion especulativa, atencion lineal, etc.) en la informacion proporcionada. El unico dato metodologico es que las skills se evaluan en OpenEarth-Bench (modo End-to-End) y Earth-Bench (modo IF), y que el banco cubre los 60 tipos de tarea de OpenEarth-Bench.
 
 ## Capacidades
 
-- Ejecucion de flujos de trabajo geoespaciales guiados por herramientas en 60 tipos de tareas de OpenEarth-Bench.
-- Activacion condicional de habilidades segun el contexto de la tarea.
-- Planificacion multi-paso de llamadas a herramientas geoespaciales.
-- Enrutamiento de observaciones fundamentadas (grounded observation routing) para conectar resultados intermedios con la siguiente accion.
-- Reutilizacion de habilidades entre distintos backbones (desde Qwen3-4B-Instruct hasta GPT-5.6-Terra).
-- Integracion con scripts de inferencia del proyecto SkillEarth (`scripts/inference/inference_oea.sh`).
-- Capacidades multilingues: no disponible.
-- Soporte de vision, audio o thinking mode: no disponible.
+- Proporciona skills para ejecucion multi-paso de herramientas geoespaciales en agentes de proposito general.
+- Cubre los 60 tipos de tarea de OpenEarth-Bench mediante ficheros `SKILL.md` individuales.
+- Define condiciones de activacion que permiten al agente seleccionar la skill adecuada segun la consulta.
+- Incluye planes de ejecucion con enrutamiento de observaciones fundamentadas (grounded observation routing).
+- Especifica las interfaces de herramientas requeridas por cada skill, facilitando la integracion con tool calling.
+- Compatible con multiples backbones: GPT-5.6-Terra, Doubao-Seed-2.0-Mini, DeepSeek-V4-Flash, DeepSeek-R1, Qwen2.5-7B-Instruct, Qwen3-4B-Instruct y Mistral-v0.3-Instruct.
+- Orientado a tareas de teledeteccion y datos geoespaciales (remote sensing, geospatial).
+- No se documentan capacidades de vision, audio ni modo thinking en la informacion disponible.
 
 ## Casos de uso
 
-- Analisis de imagenes de satelite multi-paso: el agente activa la habilidad correspondiente del SkillBank y encadena herramientas de lectura, preprocesado e interpretacion de imagenes de teledeteccion segun el plan definido en `SKILL.md`.
-- Automatizacion de tareas cartograficas: las habilidades especifican interfaces de herramientas y reglas de enrutamiento para generar mapas tematicos a partir de datos geoespaciales, reduciendo la necesidad de prompts ad hoc.
-- Evaluacion comparativa de backbones: al disponer de un SkillBank por backbone (Qwen3-4B-Instruct, DeepSeek-R1, Mistral-v0.3-Instruct, etc.), se puede medir como afecta el modelo base al rendimiento del agente en OpenEarth-Bench.
-- Investigacion en agentes auto-evolutivos: el repositorio sirve como material de referencia para estudiar la extraccion y refinado de habilidades a partir de trazas de ejecucion.
-- Despliegue de asistentes geoespaciales sobre modelos pequenos: con backbones de 4B a 7B (Qwen3-4B-Instruct, Qwen2.5-7B-Instruct) se puede montar un agente geoespacial en infraestructura modesta usando las habilidades ya destiladas.
-- Reproducibilidad de experimentos: el layout por backbone y el script de inferencia permiten replicar los resultados del paper en OpenEarth-Bench y Earth-Bench.
-- Integracion en pipelines de observacion de la Tierra: las habilidades pueden incorporarse en flujos operativos que requieran orquestacion de herramientas SIG y de analisis de imagenes.
+- Evaluacion de agentes geoespaciales: cargar el directorio del backbone en el script `inference_oea.sh` para reproducir los resultados de OpenEarth-Bench en modo End-to-End con el modelo base elegido.
+- Despliegue de agentes de teledeteccion con modelos pequenos: usar el banco `qwen3-4b-instruct-2507` o `qwen2.5-7b-instruct` para que un modelo de 4B-7B ejecute flujos de herramientas geoespaciales sin fine-tuning especifico.
+- Comparativa de backbones: intercambiar directorios (por ejemplo, `deepseek-r1` frente a `gpt-5.6-terra`) manteniendo las mismas skills para aislar el efecto del modelo base en el rendimiento de la tarea.
+- Automatizacion de analisis de observacion de la Tierra: las skills describen planes de ejecucion que el agente sigue paso a paso para consultar, procesar e interpretar datos satelitales.
+- Investigacion en evolucion de skills: servir como referencia estatica para estudiar como difieren las skills generadas por distintos backbones sobre las mismas 60 tareas.
+- Integracion en pipelines de agentes con tool calling: las interfaces de herramientas declaradas en cada `SKILL.md` permiten conectar el agente con APIs geoespaciales existentes.
+- Docencia y prototipado: el formato Markdown legible facilita inspeccionar y adaptar manualmente los flujos antes de desplegarlos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona comparaciones cuantitativas con agentes de teledeteccion existentes en OpenEarth-Bench (modo End-to-End) y Earth-Bench (modo IF) en la Figura 1 del articulo, pero no se incluyen los valores numericos en el repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona comparaciones cuantitativas con agentes de teledeteccion existentes en OpenEarth-Bench (modo End-to-End) y Earth-Bench (modo IF) en la Figura 1, pero no se incluyen las cifras en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el SkillBank en si (son ficheros de texto); depende del backbone elegido.
-- GPU recomendadas: no disponible; condicionadas por el backbone (los backbones de 4B a 7B pueden ejecutarse en GPU consumer, los propietarios como GPT-5.6-Terra o Doubao-Seed-2.0-Mini se acceden via API).
-- Cabe en GPU consumer: si, para los backbones Qwen3-4B-Instruct, Qwen2.5-7B-Instruct y Mistral-v0.3-Instruct, sujeto a cuantizacion; no disponible el detalle exacto.
-- Opciones de despliegue: el repositorio se usa con el proyecto SkillEarth mediante `bash scripts/inference/inference_oea.sh`; no se especifican frameworks de servicio (vLLM, llama.cpp, Ollama, TGI) en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
+- El repositorio en si no requiere GPU: son ficheros Markdown de tamano despreciable (0,0 GB).
+- Los requisitos de hardware dependen exclusivamente del backbone seleccionado (por ejemplo, Qwen3-4B-Instruct, Qwen2.5-7B-Instruct, DeepSeek-R1, GPT-5.6-Terra como API).
+- Para backbones de 4B-7B, la inferencia cabe en GPU de consumo (RTX 4090, RTX 3090) con cuantizacion de 4-8 bits; no se dispone de cifras exactas de VRAM en la informacion proporcionada.
+- Opciones de despliegue: el repositorio esta pensado para el script `scripts/inference/inference_oea.sh` de SkillEarth; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Aspecto | skillbank-oea (SkillEarth) | skillbank-eb (SkillEarth) | Agentes de teledeteccion existentes |
-|---|---|---|---|
-| Tipo de artefacto | Bancos de habilidades `SKILL.md` para OpenEarth-Bench | Bancos de habilidades `SKILL.md` para Earth-Bench | Modelos o agentes con pesos propios |
-| Backbones cubiertos | 7 (GPT-5.6-Terra, Doubao-Seed-2.0-Mini, DeepSeek-V4-Flash, DeepSeek-R1, Qwen2.5-7B-Instruct, Qwen3-4B-Instruct, Mistral-v0.3-Instruct) | no disponible en detalle | no disponible |
-| Tareas cubiertas | 60 tipos de tarea de OpenEarth-Bench | no disponible | no disponible |
-| Licencia | no disponible | no disponible | no disponible |
-| Parametros y contexto | no aplica (depende del backbone) | no aplica | no disponible |
-
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+No disponible. El repositorio es un banco de skills, no un modelo, por lo que no procede comparar parametros, contexto o licencia con modelos de lenguaje. Como referencia interna, el propio repositorio incluye bancos paralelos para siete backbones distintos, y existe un repositorio hermano `skillbank-eb` para Earth-Bench.
 
 ## Limitaciones y advertencias
 
-- No es un modelo con pesos: no puede ejecutarse por si solo; requiere un backbone y el codigo de SkillEarth.
-- Sin licencia declarada: no se especifican condiciones de uso comercial; debe consultarse al autor antes de cualquier despliegue productivo.
-- Cobertura limitada al dominio geoespacial y a las 60 tareas de OpenEarth-Bench; no se documentan capacidades fuera de ese ambito.
-- Idiomas soportados no disponibles: no se garantiza comportamiento multilingue.
-- Riesgo de alucinacion y sesgos: no documentados en el repositorio; al depender del backbone, hereda los sesgos y limitaciones de este.
-- Dependencia de las interfaces de herramientas: las habilidades asumen interfaces concretas; cambios en las herramientas pueden invalidar los planes definidos en `SKILL.md`.
-- Repositorio sin descargas ni likes y con tamano de 0.0 GB: no hay evidencia de validacion externa ni de mantenimiento continuo.
-- El articulo referenciado (arXiv 2611.15481) debe consultarse para detalles metodologicos y resultados que no aparecen en el repositorio.
+- No se declara licencia, lo que impide determinar si el uso comercial esta permitido; conviene contactar con los autores antes de usarlo en produccion.
+- No hay informacion sobre sesgos, riesgo de alucinacion ni limitaciones de contexto o idioma.
+- El repositorio no contiene pesos ni codigo de inferencia: depende del proyecto SkillEarth y de sus scripts para funcionar.
+- Las skills estan acopladas a las interfaces de herramientas y al esquema de OpenEarth-Bench; su reutilizacion fuera de ese benchmark puede requerir adaptacion manual.
+- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso comunitario ni validacion externa.
+- El rendimiento final depende enteramente del backbone elegido; las skills no compensan las limitaciones del modelo base.
+- La fecha de creacion (2026-11-14) y las referencias a modelos como GPT-5.6-Terra o DeepSeek-V4-Flash deben tratarse con cautela y verificarse en la fuente original.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/XinRan-Tang/skillbank-oea
-- SkillBank para Earth-Bench: https://huggingface.co/XinRan-Tang/skillbank-eb
-- Pagina del proyecto SkillEarth: https://xinr-tang.github.io/SkillEarth-homepage/
+- Repositorio hermano (Earth-Bench SkillBank): https://huggingface.co/XinRan-Tang/skillbank-eb
 - Articulo arXiv: https://arxiv.org/abs/2611.15481
+- Pagina del proyecto SkillEarth: https://xinr-tang.github.io/SkillEarth-homepage/

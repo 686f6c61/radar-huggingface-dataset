@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Login - Sign in to Yahoo",
-      "url": "https://login.yahoo.com/",
-      "snippet": "Sign in to access the best in class Yahoo Mail, breaking local, national and global news, finance, sports, music, movies... You get …"
-    },
-    {
-      "title": "Yahoo Mail | Email with smart features and top-notch security",
-      "url": "https://in.mail.yahoo.com/",
-      "snippet": "Yes, Yahoo Mail is always free to sign up for and use. We also offer a variety of optional plans with additional features, so you can …"
-    },
-    {
-      "title": "Yahoo Mail",
-      "url": "https://in.mail.yahoo.com/d",
-      "snippet": "Take a trip into an upgraded, more organised inbox. Sign in and start exploring all of the free organisational tools for your email. …"
-    },
-    {
-      "title": "Login - Sign in to Yahoo - Yahoo Mail",
-      "url": "https://mail.yahoo.com/sign",
-      "snippet": "Sign in to access the best in class Yahoo Mail, breaking local, national and global news, finance, sports, music, movies... You get …"
-    },
-    {
-      "title": "Yahoo",
-      "url": "https://www.yahoo.com/",
-      "snippet": "News, email and search are just the beginning. Discover more every day. Find your yodel."
-    }
-  ]
+  "sources": []
 }

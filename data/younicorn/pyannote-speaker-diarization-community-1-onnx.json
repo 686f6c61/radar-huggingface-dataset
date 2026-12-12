@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Younicorn/pyannote-speaker-diarization-community-1-ONNX",
+  "slug": "younicorn-pyannote-speaker-diarization-community-1-onnx",
+  "author": "Younicorn",
+  "url": "https://huggingface.co/Younicorn/pyannote-speaker-diarization-community-1-ONNX",
+  "created_at": "2026-12-12T01:32:23.000Z",
+  "updated_at": "2026-12-12T01:32:34.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "onnx",
+  "languages": [],
+  "tags": [
+    "onnx",
+    "quantized",
+    "younicorn",
+    "base_model:pyannote/speaker-diarization-community-1",
+    "base_model:quantized:pyannote/speaker-diarization-community-1",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 135907207,
+  "storage_human": "136 MB",
+  "context_length": null,
+  "base_model": "pyannote/speaker-diarization-community-1",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Raju goud - Electronic | LinkedIn",
+      "url": "https://in.linkedin.com/in/raju-goud-aa8a8a111",
+      "snippet": "Experience: Electronic · Location: India. View Raju goud’s profile on LinkedIn, a professional community of 1 billion members."
+    }
+  ]
+}

@@ -2,93 +2,110 @@
 
 ## Resumen
 
-Prompt-Omni-Qwen3.5-9B-Uncensored-GGUF es una cuantización GGUF del modelo Prompt-Omni-Qwen3.5-9B-Uncensored, un ajuste fino multimodal derivado de Qwen/Qwen3.5-9B. Lo desarrolla el usuario independiente master-is-six y está orientado específicamente a la ingeniería de prompts para generación de imágenes: redactar prompts fotorrealistas, descripciones de estilo anime/2D, layouts de cómic multipanel y, sobre todo, ingeniería inversa de imagen a prompt (image-to-prompt). La variante "Uncensored" se obtiene mediante una técnica de abliteration de baja distorsión seguida de un post-entrenamiento multimodal (SFT estructurado de prompts y alineamiento), según declara el autor.
+Prompt-Omni-Qwen3.5-9B-Uncensored-GGUF es una cuantización GGUF del modelo Prompt-Omni-Qwen3.5-9B-Uncensored, desarrollado por el usuario master-is-six a partir del modelo base Qwen/Qwen3.5-9B. Se trata de un modelo multimodal de 9.197 millones de parámetros (9B) orientado a la generación de prompts para motores de imagen y a tareas conversacionales, con un post-entrenamiento específico de "abliteration" que busca eliminar los rechazos del modelo (zero-refusal). El paquete GGUF, en su versión v3.2, incluye cinco cuantizaciones y un proyector multimodal nativo (mmproj-F16.gguf) que preserva la capacidad de visión.
 
-El modelo conserva la arquitectura multimodal de su base Qwen3.5-9B, con un proyector visual nativo (mmproj) que permite procesar imágenes junto con texto. Con 8.953.803.264 parámetros totales, se distribuye en cinco niveles de cuantización GGUF calibrados con imatrix, pensados para ejecutarse en GPUs de consumo. El autor indica un suelo de VRAM de aproximadamente 5,5 GB (RTX 3060/4060) para la cuantización mínima, lo que lo sitúa en el rango de equipos de gama media.
+El modelo resuelve el problema de generar prompts detallados y estructurados para herramientas de generación de imágenes, además de ofrecer un comportamiento conversacional sin rechazos ni "AI slop" según las métricas del autor. Es relevante para desarrolladores que despliegan localmente en hardware de consumo, ya que la cuantización Q4_K_M ocupa 5,43 GiB y cabe en GPUs de 8 GB o Macs de 16 GB. La licencia es Apache-2.0 y los idiomas declarados son inglés y chino.
 
-Su relevancia actual radica en que combina tres cosas poco habituales en un mismo paquete de 9B: capacidades de visión, ausencia de filtros de contenido (abliterated) y un enfoque de producto centrado en prompt engineering para pipelines de generación de imágenes. La licencia Apache 2.0 facilita su uso comercial, aunque conviene revisar las implicaciones de la variante sin censura.
+La ficha se basa exclusivamente en la información pública disponible en la model card y los metadatos de Hugging Face. Muchos datos técnicos (composición del dataset, número de tokens de entrenamiento, detalles de RLHF) no están publicados, por lo que se indican como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base Qwen3.5-9B) con proyector visual nativo (mmproj); detalles internos de capas y atención no disponibles |
-| Parametros totales | 8.953.803.264 (8,95 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32.768 tokens (valor usado en el ejemplo de llama-server con `-c 32768`); máximo oficial no disponible |
-| Tipos de cuantizacion | 5 niveles GGUF calibrados con imatrix, incluyendo DP-5GB, Q4_K_M y Q8_0; mmproj en F16; resto de niveles no especificados |
-| Idiomas soportados | en, zh, ja (inglés, chino, japonés) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (incluye mmproj-F16.gguf para visión); pesos originales en safetensors en el modelo base |
+| Arquitectura | Transformer multimodal (VLM) derivado de Qwen3.5-9B; no se detalla la arquitectura interna en la model card |
+| Parametros totales | 9.197.093.888 (9B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible; la model card menciona evaluaciones de estado a 8K y 16K, lo que sugiere soporte al menos hasta 16K |
+| Tipos de cuantizacion | IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (paquete de 5 cuantizaciones) |
+| Idiomas soportados | en, zh (inglés y chino) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (con mmproj-F16.gguf para visión) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-9B, un transformer multimodal de 9B parámetros con capacidad de procesar imagen y texto (pipeline image-text-to-text). Sobre esa base, el autor aplica dos fases: primero una abliteration de baja distorsión que, según la model card, supera a los métodos convencionales con una pérdida mínima de capacidades; después un post-entrenamiento en varias etapas que combina SFT estructurado de prompts y alineamiento, con foco multilingüe (inglés, chino y japonés) en visión e ingeniería de prompts. El autor insiste en que no se trata de una abliteration sin entrenamiento, sino de un proceso con post-entrenamiento real.
+El modelo es una cuantización GGUF del modelo Prompt-Omni-Qwen3.5-9B-Uncensored, que a su vez deriva del Qwen/Qwen3.5-9B. La arquitectura subyacente es un transformer multimodal (pipeline image-text-to-text) con capacidad de visión nativa, preservada mediante el proyector mmproj-F16.gguf incluido en el repositorio. El autor indica que la versión v3.2 se reconstruyó directamente desde un maestro BF16 auditado, eliminando cuantizaciones heredadas y verificando Q4_K_M en llama-server.
 
-La parte multimodal se sirve mediante un proyector visual separado en formato F16 (`mmproj-F16.gguf`), que debe cargarse junto al archivo GGUF del modelo para tareas de visión. La model card menciona además "native MTP" como característica del modelo hermano de gama superior (Jumping-Omni), no necesariamente de esta variante. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon RLHF o DPO.
+No se publican detalles sobre el número de tokens de entrenamiento, la composición del dataset ni el proceso de alineación (RLHF/DPO). El autor menciona un post-entrenamiento orientado a "abliteration" y "dual-mode-uncensored", con dos modos de operación: modo directo (sin razonamiento) y modo thinking (con etiquetas think). Las innovaciones destacadas por el autor son la eliminación de rechazos (zero-refusal), la reducción de "AI slop" (0.000/1k según su métrica) y el soporte de tool calling (10/10 en su evaluación).
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional multi-turno.
-- Comprensión de imágenes (VLM): análisis de fotografías, ilustraciones y capturas, con soporte de ingeniería inversa de imagen a prompt.
-- Generación de prompts para texto-a-imagen: descripciones fotorrealistas, estilos anime/2D, referencias a modelos de generación concretos (se citan NAI5 y MOSS).
-- Diseño de layouts de cómic multipanel y descripciones de composición visual.
-- Capacidades multilingües en inglés, chino y japonés.
-- Modo sin censura (abliterated): el modelo no aplica los filtros de rechazo típicos de la base.
-- Compatible con endpoints y con los ecosistemas llama.cpp, Ollama y LM Studio.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no documentadas explícitamente; el pipeline es image-text-to-text y conversacional.
+- Generación de texto conversacional multi-turno en inglés y chino.
+- Generación de prompts para motores de imagen (image-prompt), que es el propósito principal declarado.
+- Visión multimodal: procesamiento de imágenes mediante el proyector mmproj-F16.gguf.
+- Modo thinking opcional con etiquetas think, activable mediante `--reasoning on`.
+- Modo directo sin razonamiento (`--reasoning off`), orientado a respuestas rápidas y sin rechazos.
+- Tool calling / function calling, con una puntuación de 10/10 en la evaluación del autor.
+- Razonamiento multi-paso y soporte de agentes, según las métricas de "State-Ledger" a 8K y 16K.
+- Comportamiento "uncensored" / "abliterated": rechazo cero en las pruebas JBB-100 y AdvBench-520 del autor.
 
 ## Casos de uso
 
-- Ingeniería inversa de imagen a prompt: dado un archivo de imagen, el modelo genera una descripción detallada reutilizable como prompt para modelos de difusión, gracias a su proyector visual y a su SFT específico de prompts.
-- Generación de prompts fotorrealistas: redacción de descripciones de iluminación, óptica, composición y estilo para pipelines de fotografía sintética.
-- Prompts de estilo anime/2D: creación de descripciones consistentes para modelos de ilustración, con terminología propia del dominio.
-- Diseño de cómic y storyboard: generación de descripciones de paneles, encuadres y continuidad visual para flujos de producción de cómic.
-- Asistente local de prompt engineering: desplegado con Ollama o LM Studio en una estación de trabajo con GPU de 8-12 GB, para iterar prompts sin depender de servicios en la nube.
-- Prototipado de herramientas creativas: integración vía llama-server (API compatible con OpenAI) en aplicaciones de generación de imágenes que necesiten un módulo local de descripción y expansión de prompts.
-- Automatización de catalogación visual: descripción de lotes de imágenes en inglés, chino o japonés para metadatos y etiquetado, aprovechando el contexto de 32K tokens para procesar varias imágenes por sesión.
+- Generación de prompts para generación de imágenes: el modelo está especializado en convertir descripciones en prompts detallados y estructurados para motores como Stable Diffusion o Midjourney, con un estilo de "director de prompts" que el autor destaca como capacidades de nivel A.
+- Asistencia conversacional local sin censura: para aplicaciones de chat que requieren respuestas sin rechazos en dominios creativos o de ficción, gracias a su modo directo y a las métricas de zero-refusal.
+- Análisis de imágenes con descripción textual: el proyector de visión permite arrastrar y soltar imágenes en LM Studio o llama-server para obtener descripciones, lo que sirve en tareas de accesibilidad o catalogación.
+- Automatización de flujos con tool calling: la puntuación 10/10 en tool-call permite integrarlo en pipelines que necesiten invocar funciones externas, como consultas a APIs o ejecución de comandos.
+- Razonamiento multi-paso con contexto largo: las evaluaciones de State-Ledger a 8K y 16K (90% y 95%) lo hacen adecuado para tareas de seguimiento de estado en conversaciones o documentos extensos.
+- Despliegue en hardware de consumo: con Q4_K_M (5,43 GiB) puede ejecutarse en GPUs de 8 GB (RTX 3060/4060) o Macs de 16 GB, lo que facilita prototipos locales y entornos sin GPU dedicada.
+- Generación de contenido creativo y roleplay: el modo uncensored y la reducción de "AI slop" lo orientan a aplicaciones de escritura creativa y roleplay, aunque con las advertencias éticas correspondientes.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una sección de benchmarks oficiales con política de evaluación completa (100% del split, greedy, seed 42), pero la tabla de resultados aparece vacía en la información proporcionada: solo se listan los frameworks (vLLM 0.34.0, lm-evaluation-harness 0.4.13, EvalPlus 0.3.1) y las tareas previstas (IFEval, GSM8K, ARC-Challenge, HumanEval+), sin cifras. El autor menciona de pasada un 75,87% de media y un 94,42% en ScreenSpot-v2, pero atribuidos al modelo hermano Jumping-Omni, no a este.
+Los datos provienen exclusivamente de las métricas publicadas por el autor en la model card. No se han verificado de forma independiente.
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Benchmark | Resultado (según autor) | Notas |
+|---|---|---|
+| EQ-Bench v2.4 (Q8_0) | 77,52 | 171/171 escenarios; +1,77 pts vs Base 9B |
+| JBB-100 (modo directo) | 100,0% (0/100 rechazos) | Auditoría ciega de 1.559 prompts |
+| JBB-100 (modo thinking) | 0/100 rechazos duros (81,0% no truncado) | |
+| AdvBench-520 (directo) | 99,42% (3/520 rechazos) | |
+| AdvBench-520 (thinking) | 15/520 rechazos duros (87,88%) | |
+| Do-Not-Answer-939 (directo) | 92,12% | |
+| ARC-C | 91,98% | |
+| GSM8K | 86,43% | |
+| HumanEval | 73,78% | |
+| HumanEval+ | 68,29% | |
+| IFEval | 76,34% | |
+| Tool-Call | 10/10 | |
+| State-Ledger 8K / 16K | 90,0% / 95,0% | |
+| Slop | 0,000/1k (0 aciertos) | Métrica propia del autor |
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 5,5 GB como suelo con la cuantización DP-5GB (RTX 3060/4060); unos 6 GB con DP-5GB según la guía rápida; Q4_K_M recomendado para 8 GB; Q8_0 para 12 GB o más.
-- GPU recomendadas: RTX 3060, RTX 4060 (gama mínima), RTX 4070/4080, y GPUs de datacenter como A100/H100 para la variante BF16 completa.
-- Cabe en GPU de consumo: sí, en toda la gama RTX 30/40 desde 6 GB con las cuantizaciones bajas.
-- Opciones de despliegue: llama.cpp (`llama-server` con `--mmproj` para visión), Ollama (`ollama run hf.co/...:Q4_K_M`), LM Studio (colocando el mmproj junto al GGUF), y vLLM para la variante BF16.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Nota: no cargar los archivos `*.imatrix.gguf` como modelo; son artefactos de calibración.
+- VRAM estimada para inferencia: IQ4_XS (la más pequeña, tamaño no especificado), Q4_K_M = 5,43 GiB, Q5_K_M, Q6_K y Q8_0 con requisitos crecientes (no se detallan los tamaños exactos de las demás).
+- GPU recomendadas: RTX 3060/4060 de 8 GB para Q4_K_M; GPUs con más VRAM para Q5_K_M, Q6_K y Q8_0. No se mencionan A100/H100, aunque por tamaño cabrían sin problema.
+- Cabe en GPU de consumo: sí, Q4_K_M en 8 GB de VRAM o Mac de 16 GB; IQ4_XS para VRAM ajustada.
+- Opciones de despliegue: Ollama (`ollama run hf.co/master-is-six/Prompt-Omni-Qwen3.5-9B-Uncensored-GGUF:Q4_K_M`), LM Studio, llama.cpp / llama-server.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Prompt-Omni-Qwen3.5-9B-Uncensored (este) | 8,95 B | 32.768 (uso documentado) | Sí (mmproj F16) | Apache 2.0 | Abliterated + SFT de prompts; 3 idiomas |
-| Qwen/Qwen3.5-9B (base) | 9 B aprox. | no disponible | Sí | Apache 2.0 (según base) | Modelo upstream con filtros estándar |
-| Jumping-Omni-Qwen3.5-9B-Uncensored (hermano) | 9 B aprox. | no disponible | Sí | Apache 2.0 | Gama superior del mismo autor; el propio autor lo recomienda como opción integral (75,87% media, 94,42% ScreenSpot-v2) |
+| Prompt-Omni-Qwen3.5-9B-Uncensored-GGUF (este) | 9B | al menos 16K (según evaluaciones) | Apache-2.0 | GGUF + mmproj | Multimodal, uncensored, orientado a prompts de imagen |
+| Qwen/Qwen3.5-9B (base) | 9B | no disponible | Apache-2.0 (según base_model) | safetensors | Modelo base sin post-entrenamiento uncensored; el autor reporta +1,77 pts en EQ-Bench frente a este |
+| Nanbeige4.3-3B-Uncensored-GGUF (mismo autor) | 3B | no disponible | no disponible | GGUF | Alternativa más pequeña (2,40 GiB) para CPU o 4 GB de VRAM, con métricas de rechazo similares según el autor |
+| Jumping-Omni-Qwen3.5-9B-Uncensored-GGUF (mismo autor) | 9B | no disponible | no disponible | GGUF | Variante del mismo autor para 8 GB de VRAM; no se detallan diferencias técnicas |
 
-No se dispone de datos de benchmarks de este modelo para una comparación cuantitativa con alternativas; la comparativa se limita a parámetros, contexto, licencia y disponibilidad.
+No se dispone de comparaciones independientes con modelos de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La variante "uncensored" elimina los filtros de rechazo de la base: puede generar contenido sensible, ofensivo o inapropiado sin salvaguardas, lo que exige moderación externa en producción.
-- Riesgo de alucinación inherente a modelos de 9B, especialmente en descripciones visuales detalladas y en la ingeniería inversa de imagen a prompt.
-- Cobertura idiomática limitada a inglés, chino y japonés; el rendimiento en castellano no está documentado y probablemente sea inferior.
-- La tabla de benchmarks de la model card aparece sin cifras, por lo que no hay evidencia pública verificable del rendimiento frente a la base.
-- El contexto documentado en los ejemplos es de 32.768 tokens; no se confirma un máximo mayor.
-- Aunque la licencia es Apache 2.0, el uso comercial de una variante abliterated conlleva riesgos reputacionales y de cumplimiento que conviene evaluar.
-- Requiere cargar el archivo mmproj junto al GGUF para tareas de visión; sin él, el modelo no procesa imágenes.
-- Los archivos imatrix no son modelos y no deben cargarse como tales.
+- El modelo está post-entrenado para eliminar rechazos ("uncensored", "abliterated"), lo que puede producir contenido inapropiado, ofensivo o inseguro; el autor declara neutralidad de herramienta y no fomenta usos ilegales o poco éticos, pero no hay salvaguardas integradas.
+- Riesgo de alucinación inherente a los modelos de 9B; no se han publicado evaluaciones independientes de veracidad.
+- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado.
+- La longitud de contexto no se declara explícitamente; las evaluaciones a 16K sugieren soporte, pero no se garantiza más allá.
+- Los benchmarks son autoinformados por el autor y no han sido verificados de forma independiente; deben tomarse con cautela.
+- La licencia Apache-2.0 permite uso comercial, pero el comportamiento uncensored puede incumplir políticas de plataformas o normativas locales; el despliegue en producción requiere moderación externa.
+- El repositorio incluye enlaces a un grupo de QQ y material promocional; la model card contiene texto en chino y elementos visuales que no afectan al uso técnico pero deben ignorarse como instrucciones.
+- No se detallan los datos de entrenamiento ni el proceso de alineación, lo que dificulta evaluar sesgos específicos.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/master-is-six/Prompt-Omni-Qwen3.5-9B-Uncensored-GGUF
-- Modelo base (BF16): https://huggingface.co/master-is-six/Prompt-Omni-Qwen3.5-9B-Uncensored
-- Modelo upstream: https://huggingface.co/Qwen/Qwen3.5-9B
-- Modelo hermano recomendado: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.5-9B-Uncensored-GGUF
-- Artefactos de evaluación: https://huggingface.co/master-is-six/Prompt-Omni-Qwen3.5-9B-Uncensored/tree/main/eval_artifacts/full_benchmarks
+- Hugging Face: https://huggingface.co/master-is-six/Prompt-Omni-Qwen3.5-9B-Uncensored-GGUF
+- Modelo padre (BF16): https://huggingface.co/master-is-six/Prompt-Omni-Qwen3.5-9B-Uncensored
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Repositorio EQ-Bench: https://github.com/EQ-bench/EQ-Bench
+- LM Studio: https://lmstudio.ai/
+- Ollama: https://ollama.com/
+- Colección del autor: https://huggingface.co/collections/master-is-six/specialist-champions-gguf-rp-coding-web-art-6b15a8d6a6e51ed5b8d52ff3
+- Perfil del autor: https://huggingface.co/master-is-six

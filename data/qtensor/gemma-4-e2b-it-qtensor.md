@@ -2,49 +2,49 @@
 
 ## Resumen
 
-Qtensor/gemma-4-e2b-it-qtensor es una versión comprimida del modelo Gemma 4 E2B IT de Google, publicada por el usuario Qtensor en Hugging Face. Se trata de un checkpoint de generación de texto derivado del modelo base `google/gemma-4-E2B-it` mediante una técnica de compresión denominada ASVD (Activation-aware Singular Value Decomposition), orientada a reducir el coste computacional y de memoria para despliegue en entornos edge. El resultado se distribuye en formato de 8 bits y se etiqueta como `qtensor_gemma4`, una arquitectura personalizada que requiere `trust_remote_code` en transformers.
+Gemma-4-E2B-it-qtensor es una versión comprimida y cuantizada del modelo google/gemma-4-E2B-it, publicada por el usuario Qtensor en Hugging Face. Se distribuye como un checkpoint de 8 bits con un formato propietario denominado qtensor_gemma4, pensado para despliegue en entornos edge y con requisitos de memoria reducidos. El modelo conserva la naturaleza conversacional e instructiva del modelo base de Google, e incorpora capacidades de razonamiento declaradas en sus etiquetas.
 
-El modelo hereda la arquitectura y el ajuste conversacional (IT) del Gemma 4 E2B original, pero incorpora pesos comprimidos que buscan mantener el comportamiento del modelo de referencia con una huella menor. La ficha pública no aporta detalles sobre el número exacto de parámetros, la longitud de contexto ni la composición del dataset de entrenamiento, por lo que buena parte de las especificaciones deben considerarse no disponibles.
+El checkpoint cuenta con 4.582.628.643 parámetros reales según los pesos en safetensors, lo que lo sitúa en la gama de modelos pequeños y medianos aptos para hardware de consumo. El repositorio ocupa 6,8 GB, coherente con una cuantización de 8 bits. La arquitectura subyacente corresponde a la familia Gemma 4 de Google, aunque la model card no detalla la composición exacta del transformer ni la longitud de contexto soportada.
 
-Su relevancia radica en el interés creciente por ejecutar modelos de razonamiento y conversación en hardware limitado (dispositivos edge, GPUs de consumo), donde las técnicas de compresión post-entrenamiento como ASVD permiten reducir VRAM a costa de una posible degradación de calidad que aún no ha sido cuantificada públicamente.
+La relevancia de esta ficha radica en que se trata de una compresión de terceros sobre un modelo base reciente, con licencia dual propia (qtensor-dual-license) distinta de la del modelo original, y con acceso restringido que exige aceptar condiciones en Hugging Face. Es un caso típico de redistribución cuantizada que conviene evaluar con cautela por la falta de documentación pública sobre el proceso de compresión y sobre los benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 4), pesos comprimidos mediante ASVD; tipo `qtensor_gemma4` con código personalizado |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer (familia Gemma 4; detalles no disponibles) |
+| Parametros totales | 4.582.628.643 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits (etiqueta `8-bit`); no se detallan otros formatos |
-| Idiomas soportados | ingles (etiqueta `en`); no se confirman otros idiomas |
-| Licencia | no disponible (etiqueta `license:other`, sin texto de licencia publicado) |
-| Formato de pesos | safetensors |
+| Tipos de cuantizacion | 8 bits (formato qtensor_gemma4) |
+| Idiomas soportados | ingles declarado en tags; resto no disponible |
+| Licencia | qtensor-dual-license |
+| Formato de pesos | safetensors (custom_code, transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-E2B-it`, un transformer de la familia Gemma 4 en su variante E2B con ajuste por instrucciones. Sobre ese checkpoint, Qtensor aplica ASVD (Activation-aware Singular Value Decomposition), una técnica de compresión post-entrenamiento que descompone matrices de pesos ponderando su importancia según las activaciones observadas, de modo que se preservan las direcciones más relevantes para el comportamiento del modelo. El resultado se serializa en 8 bits y se empaqueta con código de arquitectura propio (`qtensor_gemma4`), lo que obliga a cargarlo con `trust_remote_code=True`.
+El modelo se basa en google/gemma-4-E2B-it, un modelo instructivo de la familia Gemma 4 de Google. La información disponible no detalla la arquitectura interna (número de capas, dimensiones de atención, uso de atención lineal o decodificación especulativa), ni el volumen o composición de los datos de entrenamiento, ni si se aplicaron fases de RLHF o DPO. Las etiquetas indican la presencia de capacidades de razonamiento, pero no se especifica si existe un modo de pensamiento explícito ni cómo se activa.
 
-No se han publicado en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO adicionales sobre el modelo comprimido. Tampoco se documenta el ratio de compresión aplicado ni la pérdida de calidad asociada.
+La innovación principal de esta publicación es la compresión: el autor aplica un esquema de cuantización de 8 bits con un formato propio (qtensor_gemma4) que requiere código personalizado (custom_code) para cargarse en transformers. No se documenta la metodología de cuantización (si es post-entrenamiento, con calibración, o con corrección de errores), lo que impide evaluar la degradación esperada respecto al modelo base. Tampoco se indica si el proceso preserva el tokenizador y la configuración originales de Gemma 4.
 
 ## Capacidades
 
-- Generación de texto conversacional, heredada del ajuste IT del Gemma 4 E2B.
-- Razonamiento de múltiples pasos (etiqueta `reasoning` en el repositorio).
-- Compresión orientada a edge AI, pensada para despliegue con recursos limitados.
-- Capacidades multilingües: solo se declara inglés; el resto no está confirmado.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponible en la información proporcionada.
+- Generación de texto conversacional en modo instructivo, heredado del modelo base.
+- Razonamiento declarado en las etiquetas del repositorio; no se especifica el mecanismo.
+- Capacidades multilingües: solo el inglés aparece declarado explícitamente; el resto no está confirmado.
+- Soporte de tool calling y function calling: no disponible en la información.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información.
+- Capacidades de visión o audio: no disponibles.
+- Modo de pensamiento explícito: no disponible.
 
 ## Casos de uso
 
-- Asistentes conversacionales en dispositivo: el modelo, al estar comprimido en 8 bits, puede desplegarse en equipos con VRAM reducida para mantener diálogos multi-turno sin depender de la nube, siempre que se valide la degradación introducida por ASVD.
-- Prototipado de razonamiento en edge: útil para experimentar con cadenas de razonamiento en hardware de consumo, evaluando si la compresión preserva la calidad del modelo base.
-- Generación de texto en aplicaciones embebidas: integrable en aplicaciones de escritorio o móviles mediante transformers con código personalizado, para tareas de redacción y resumen en inglés.
-- Investigación sobre compresión de modelos: sirve como referencia para estudiar el impacto de ASVD frente al checkpoint original de Google en tareas de razonamiento y conversación.
-- Evaluación comparativa de cuantizaciones: permite contrastar el rendimiento de una compresión ASVD en 8 bits frente a cuantizaciones estándar (GPTQ, AWQ, GGUF) del mismo modelo base.
-- Filtrado y clasificación de texto en local: para pipelines de moderación o etiquetado en inglés que requieran baja latencia y no puedan enviar datos a servicios externos.
+- Asistente conversacional en local para equipos de desarrollo: el modelo puede ejecutarse en estaciones de trabajo con GPU de consumo gracias a su cuantización de 8 bits y sus 4,58 mil millones de parámetros, sirviendo como banco de pruebas para prototipos de chat sin depender de APIs externas.
+- Generación de texto en dispositivos edge: el formato comprimido y el tamaño del repositorio (6,8 GB) permiten desplegarlo en entornos con memoria limitada, como mini-PC o portátiles con GPU integrada, para tareas de resumen o redacción.
+- Evaluación de pipelines de cuantización: investigadores interesados en comparar la calidad de un checkpoint de 8 bits frente al modelo base pueden usar esta publicación como caso de estudio, siempre que acepten las condiciones de acceso.
+- Prototipado de aplicaciones de razonamiento: si el modo de razonamiento funciona según lo declarado, podría emplearse para tareas de clasificación, extracción de entidades o resolución de problemas sencillos en inglés.
+- Filtrado y moderación de contenido en inglés: con un contexto conversacional, puede clasificar o reformular textos en pipelines de preprocesamiento.
+- Base para fine-tuning ligero: al estar en formato transformers con safetensors, es candidato a ajuste con LoRA o QLoRA en hardware modesto, aunque la licencia dual debe revisarse antes de cualquier uso comercial.
 
 ## Benchmarks y rendimiento
 
@@ -52,31 +52,33 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión al desconocerse el número de parámetros; al tratarse de pesos en 8 bits, la VRAM sería aproximadamente la mitad que la del checkpoint original en fp16 del mismo tamaño.
-- GPU recomendadas: no disponibles; por la orientación edge, se espera que quepa en GPUs de consumo, pero no se confirma.
-- Compatibilidad con GPU de consumo: probable por la compresión en 8 bits, sin datos verificados.
-- Opciones de despliegue: transformers con `trust_remote_code=True`; no se confirma soporte en vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: aproximadamente 6-7 GB en 8 bits para los pesos, más overhead de activaciones y caché KV (no cuantificado en la información).
+- GPU recomendadas: no especificadas por el autor. Por tamaño, cabría en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090 y GPUs de datacenter como A100 o H100.
+- Cabe en GPU de consumo: sí, previsiblemente en modelos con 8 GB o más de VRAM, aunque no está confirmado por el autor.
+- Opciones de despliegue: transformers con custom_code (requerido por el formato qtensor_gemma4). No se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Qtensor/gemma-4-e2b-it-qtensor | no disponible | no disponible | no disponible | Hugging Face (0 descargas) |
-| google/gemma-4-E2B-it | no disponible | no disponible | Gemma (uso sujeto a términos de Google) | Hugging Face |
-| Otras compresiones ASVD de Gemma 4 | no disponible | no disponible | no disponible | no disponible |
+| Qtensor/gemma-4-e2b-it-qtensor | 4,58 B | no disponible | qtensor-dual-license | Gated en HF |
+| google/gemma-4-E2B-it (base) | no disponible en esta ficha | no disponible | licencia Gemma de Google | HF |
+| Alternativas de ~4-8 B cuantizadas | no disponible | no disponible | variable | variable |
 
-No se dispone de datos de rendimiento que permitan una comparación cuantitativa con alternativas.
+No se dispone de datos de rendimiento comparativo entre esta versión cuantizada y el modelo base ni con otras alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La compresión ASVD puede degradar la calidad respecto al modelo base; no se ha publicado ninguna evaluación que lo cuantifique.
-- Licencia marcada como `other` sin texto publicado: no se puede confirmar el uso comercial ni las restricciones de redistribución.
-- Solo se declara soporte de inglés; el comportamiento en castellano u otros idiomas no está verificado.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar código del autor del repositorio; conviene auditar el código antes de usarlo en producción.
-- Riesgo de alucinación inherente a los modelos generativos, sin mitigaciones documentadas.
-- Repositorio sin descargas ni likes y sin model card detallada: fiabilidad y mantenimiento no verificados.
-- Posibles sesgos heredados del modelo base de Google, no documentados en esta ficha.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face antes de descargar el modelo.
+- Licencia dual propia (qtensor-dual-license) distinta de la del modelo base; es imprescindible revisar los términos antes de cualquier uso comercial, ya que pueden imponer restricciones adicionales a las de Google.
+- La cuantización de 8 bits puede degradar la calidad respecto al modelo base; no se documenta la metodología ni la pérdida medida.
+- Requiere custom_code para cargarse en transformers, lo que limita la portabilidad a otros runtimes y aumenta el riesgo de incompatibilidades.
+- Idiomas: solo el inglés está declarado; el rendimiento en castellano no está verificado.
+- Riesgo de alucinación inherente a los modelos generativos de este tamaño, agravado por la falta de benchmarks publicados.
+- Sesgos: no documentados por el autor; se heredan los del modelo base de Google.
+- Longitud de contexto no especificada, lo que dificulta planificar casos de uso con documentos largos.
+- Repositorio con pocas descargas (43) y sin likes, lo que sugiere escasa validación comunitaria.
 
 ## Enlaces
 

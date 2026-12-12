@@ -2,55 +2,57 @@
 
 ## Resumen
 
-Vigyan-AI-32B es un modelo de lenguaje denso de 32.234.279.936 parámetros desarrollado por ExperimentLab (India), presentado como un "foundation model soberano" orientado a razonamiento científico multi-paso, matemáticas simbólicas y verificación deductiva formal. Según la model card, se construye sobre pesos fundacionales no copyleft de la línea Dolma 3 (etiqueta `olmo2` en Hugging Face), lo que el autor vincula con requisitos de trazabilidad y auditabilidad del Reglamento Europeo de IA (artículos 11/12 y anexo IV).
+Vigyan-AI-32B es un modelo de lenguaje denso de 32.234.279.936 parametros desarrollado por ExperimentLab y publicado en Hugging Face bajo el identificador `Experimentlab/Vigyan-AI-32B`. Se presenta como un modelo fundacional "soberano" orientado a despliegue en centros de datos empresariales, con enfasis declarado en razonamiento cientifico multi-paso, matematicas simbolicas y verificacion deductiva formal. La model card lo vincula a la arquitectura OLMo 2 (tag `olmo2`) y a la linea de datos Dolma 3, aunque no se detallan los datos concretos de entrenamiento.
 
-El modelo se distribuye bajo una licencia propietaria, la ExperimentLab Commercial Enterprise EULA, que permite evaluación académica y personal gratuita pero exige un acuerdo comercial para cualquier despliegue en producción o integración empresarial. Está pensado para ejecución on-premise en infraestructura GPU de datacenter (dos A100/H100 o nodos con 4x RTX 4090/A6000), con el argumento de evitar la salida de datos a la nube.
+El modelo se distribuye con pesos en formato safetensors (64,5 GB en el repositorio) y una licencia propietaria denominada `experimentlab-commercial-eula`, que permite evaluacion academica y personal pero exige un acuerdo comercial para cualquier uso en produccion o integracion empresarial. Esta restriccion de licencia es el factor mas determinante para su adopcion: no es un modelo de codigo abierto en sentido estricto, sino un modelo de pesos disponibles con licencia comercial restrictiva.
 
-La información pública es escasa: no se detallan la longitud de contexto, los idiomas soportados, la composición exacta del dataset ni resultados de benchmarks. El repositorio ocupa 64,5 GB en formato safetensors y acumula 55 descargas en el momento de redactar esta ficha. Su propuesta diferencial es el emparejamiento con una pipeline de verificación determinista (CAS SymEngine y SMT Z3) a través de la herramienta propietaria Vigyan Workstation Pro.
+Su relevancia actual radica en la propuesta de "emparejamiento de verificacion determinista" con un pipeline externo de CAS (SymEngine) y SMT (Z3) para reducir alucinaciones matematicas, asi como en su orientacion al cumplimiento del Reglamento Europeo de IA (articulos 11/12 y anexo IV). No obstante, la informacion publica disponible es escasa: no hay benchmarks, no se especifica la longitud de contexto y no se detallan los idiomas soportados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (linaje OLMo 2 / Dolma 3) |
+| Arquitectura | Transformer denso (linaje OLMo 2, segun tag `olmo2`) |
 | Parametros totales | 32.234.279.936 |
-| Parametros activos | no disponible (modelo denso, no MoE) |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors; no se documentan GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible |
-| Licencia | experimentlab-commercial-eula (propietaria; uso academico y personal gratuito, comercial sujeto a acuerdo) |
+| Tipos de cuantizacion | no disponible en la model card; el autor menciona soporte de GGUF y QLoRA en su oferta de servicios |
+| Idiomas soportados | no disponible (la model card menciona evaluacion de seguridad en Hinglish/multilingue, sin lista formal) |
+| Licencia | experimentlab-commercial-eula (propietaria; evaluacion academica y personal permitida, uso comercial requiere licencia) |
 | Formato de pesos | safetensors |
 | Tamano del repositorio | 64,5 GB |
-| Pipeline de Hugging Face | no disponible |
-| Fecha de publicacion | 2026-10-26 (actualizado 2026-11-22) |
+| Fecha de creacion | 2026-10-26 |
+| Ultima actualizacion | 2026-12-11 |
+| Descargas | 40 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-La model card describe una arquitectura de transformer denso de 32B parámetros, entrenada sobre corpus verificados de STEM, código y matemáticas formales. El linaje declarado es Dolma 3, el dataset abierto asociado a la familia OLMo de AI2, lo que explica la etiqueta `olmo2` en el repositorio y el énfasis del autor en la procedencia auditable de los pesos base ("audit-grade lineage", "non-copyleft open foundation weights").
+La model card describe Vigyan-AI-32B como un transformer denso de 32B entrenado sobre corpus verificados de STEM, codigo y matematicas formales. El tag `olmo2` sugiere que los pesos derivan de la familia OLMo 2 de AI2, y la model card menciona explicitamente la "linea Dolma 3" como base de procedencia no copyleft, lo que el autor presenta como garantia de auditabilidad bajo el Reglamento Europeo de IA. No se especifica el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO; la unica referencia a post-entrenamiento aparece en la seccion de servicios, donde se citan tecnicas de QLoRA, DPO y CPT como parte de la oferta de adaptacion de dominio de ExperimentLab.
 
-No se especifican el número de tokens de entrenamiento, la composición porcentual del dataset, ni si se aplicaron fases de RLHF, DPO o post-entrenamiento con verificación de recompensas. Tampoco se documentan innovaciones de inferencia como decodificación especulativa o atención lineal. La única innovación técnica mencionada es externa al modelo: el emparejamiento con la pipeline de verificación determinista de Vigyan Workstation Pro, que combina un sistema de álgebra computacional (SymEngine) con un solver SMT (Z3) para validar las deducciones matemáticas generadas y reducir alucinaciones en ese dominio.
+La innovacion tecnica declarada no reside en la arquitectura interna sino en el emparejamiento con un pipeline externo de verificacion: el "Vigyan Workstation Pro" combina un sistema de algebra computacional (SymEngine) y un solver SMT (Z3) para validar las salidas matematicas. Se trata, por tanto, de una propuesta de verificacion post-generacion y no de un mecanismo integrado en el modelo. No se documentan innovaciones como decodificacion especulativa, atencion lineal o arquitecturas hibridas.
 
 ## Capacidades
 
-- Razonamiento científico multi-paso y deducción formal, según la orientación declarada del modelo.
-- Matemáticas simbólicas y resolución de problemas matemáticos, con verificación externa mediante CAS y SMT.
-- Generación de código, dado que el entrenamiento incluye corpus de código según la model card.
-- Verificación deductiva asistida: el modelo está diseñado para integrarse en una pipeline que comprueba formalmente sus conclusiones matemáticas.
-- Despliegue on-premise sin egreso de datos a la nube.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso autónomo: no documentado explícitamente más allá de la orientación a razonamiento multi-paso.
-- Capacidades multilingües: no disponible.
-- Modo thinking, visión o audio: no disponible.
+- Generacion de texto y razonamiento multi-paso orientado a dominios cientificos y tecnicos.
+- Razonamiento matematico y simbolico, con soporte declarado para verificacion mediante CAS (SymEngine) y SMT (Z3) a traves de un pipeline externo.
+- Generacion de codigo, segun la composicion declarada del corpus de entrenamiento (STEM y codigo).
+- Deduccion cientifica y verificacion formal deductiva como casos de uso principales.
+- Despliegue on-premise sin egreso de datos a la nube ("zero cloud data egress").
+- Capacidades multilingues: no disponible (solo se menciona Hinglish en el contexto de evaluacion de seguridad, sin lista de idiomas).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita mas alla del razonamiento multi-paso.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Verificación formal de demostraciones matemáticas: el modelo genera pasos intermedios y la pipeline SymEngine/Z3 de Vigyan Workstation Pro valida cada paso, lo que permite usarlo en entornos donde una conclusión matemática errónea tiene coste alto (auditoría financiera, ingeniería de control).
-- Asistencia a investigación en dominios STEM: generación y revisión de borradores de derivaciones, resúmenes de literatura técnica y formulación de hipótesis, aprovechando el entrenamiento declarado sobre corpus científicos verificados.
-- Despliegue soberano en infraestructura propia: organizaciones con requisitos de residencia de datos (sector público, defensa, salud) pueden ejecutar el modelo en nodos A100/H100 o 4x RTX 4090 sin salida de datos, que es el caso de uso central que promociona el autor.
-- Generación de código en pipelines internos: con 32B parámetros densos y entrenamiento en código, es viable para autocompletado, revisión y generación de tests en entornos con código propietario que no puede enviarse a APIs externas.
-- Tutoría académica y evaluación docente: la licencia permite uso gratuito en cursos universitarios e investigación no comercial, lo que habilita su uso en laboratorios docentes de matemáticas e informática.
-- Preprocesado y razonamiento sobre documentación técnica extensa: pendiente de confirmar la longitud de contexto, que no se ha publicado; sin ese dato no puede recomendarse para cargas con documentos muy largos.
-- Base para post-entrenamiento a medida: el autor ofrece "customized post-training sprints" como servicio comercial, de modo que el modelo puede servir de base para ajuste fino en dominios verticales bajo contrato.
+- Verificacion matematica asistida: el modelo genera derivaciones y el pipeline SymEngine/Z3 valida cada paso, lo que permite usar el sistema en entornos donde un error de calculo es inaceptable, como auditoria financiera o ingenieria.
+- Investigacion cientifica interna: universidades y centros de I+D pueden desplegarlo on-premise para asistir en revision de literatura tecnica y generacion de hipotesis, amparados por la clausula de evaluacion academica de la licencia.
+- Despliegue soberano en sector publico: la ausencia de egreso de datos y la orientacion al cumplimiento del Reglamento Europeo de IA lo hacen candidato para administraciones que exigen que los datos no salgan de su infraestructura.
+- Generacion de codigo en entornos aislados: equipos con requisitos de confidencialidad pueden ejecutarlo en nodos GPU propios para asistencia de programacion sin enviar codigo a APIs externas.
+- Formacion y docencia en STEM: la licencia permite uso en cursos universitarios, de modo que se puede emplear como tutor de matematicas y fisica en laboratorios docentes.
+- Base para adaptacion de dominio: el autor ofrece fine-tuning con QLoRA, DPO y CPT sobre los pesos, lo que permite a una empresa construir un modelo especializado (por ejemplo, en normativa tecnica) manteniendo la propiedad del despliegue.
+- Evaluacion de cumplimiento y auditoria de IA: el modelo puede integrarse en procesos de auditoria que requieran trazabilidad de pesos y procedencia documentada.
 
 ## Benchmarks y rendimiento
 
@@ -58,40 +60,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16/FP16: aproximadamente 64 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica, 80 GB o más por instancia.
-- VRAM estimada en cuantización de 8 bits: alrededor de 32-36 GB, aunque el autor no publica pesos cuantizados ni recetas oficiales.
-- VRAM estimada en cuantización de 4 bits: alrededor de 16-20 GB, viable en una RTX 4090 de 24 GB si se generan pesos GGUF/AWQ de forma comunitaria, opción no soportada oficialmente en la información disponible.
-- GPU recomendadas según la model card: 2x NVIDIA A100 o H100 para despliegue en precisión completa; nodos de 4x RTX 4090 o A6000 como alternativa.
-- Cabe en GPU de consumo: sí, en configuraciones multi-GPU (4x RTX 4090) en precisión completa, o en una sola RTX 4090 si se cuantiza a 4 bits, extremo no documentado por el autor.
-- Opciones de despliegue: no se especifican frameworks soportados (vLLM, TGI, llama.cpp, Ollama). Al ser safetensors con arquitectura OLMo 2, es plausible su carga en vLLM o transformers, pero no está confirmado en la información disponible.
+- VRAM estimada para inferencia: con pesos en safetensors de 64,5 GB, en BF16 se requieren aproximadamente 64-70 GB de VRAM solo para los pesos, mas memoria para el contexto KV. En cuantizacion de 8 bits, en torno a 34-36 GB; en 4 bits, en torno a 18-20 GB (estimaciones teoricas, no confirmadas por el autor).
+- GPU recomendadas: la model card menciona explicitamente configuraciones de doble Nvidia A100 o H100, o nodos de 4x RTX 4090 / A6000.
+- Cabe en GPU de consumo: si, en configuraciones multi-GPU (4x RTX 4090 segun el autor); una sola RTX 4090 de 24 GB no es suficiente en BF16.
+- Opciones de despliegue: el autor cita soporte de GGUF y QLoRA en su oferta de servicios; no se confirman integraciones con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Vigyan-AI-32B | 32,2B denso | no disponible | EULA comercial propietaria | Pesos safetensors en HF, 55 descargas | Linaje OLMo 2/Dolma 3, orientado a STEM y verificación formal |
-| OLMo 2 32B (AI2) | 32B denso | 4.096 tokens (versión base publicada por AI2) | Apache 2.0 | Abierto en HF | Mismo linaje declarado; totalmente abierto y con dataset publicado |
-| Qwen2.5 32B | 32,5B denso | 131.072 tokens | Apache 2.0 (mayoría de variantes) | Abierto en HF | Contexto largo y buen rendimiento general y en código |
-| Gemma 2 27B | 27B denso | 8.192 tokens | Gemma Terms of Use | Abierto en HF con aceptación de términos | Menor tamaño, licencia con restricciones de uso aceptables comercialmente |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Vigyan-AI-32B | 32,2B denso | no disponible | EULA comercial propietaria | Pesos en HF, uso comercial con licencia |
+| OLMo 2 32B (AI2) | 32B denso | 4.096 tokens (ampliable) | Apache 2.0 | Abierto en HF |
+| Qwen2.5-32B | 32,5B denso | 131.072 tokens | Apache 2.0 (mayoria de variantes) | Abierto en HF |
+| Gemma 2 27B | 27B denso | 8.192 tokens | Gemma Terms of Use | Pesos en HF con licencia propia |
 
-La comparación con OLMo 2 32B es la más directa por linaje declarado, pero no puede verificarse si Vigyan-AI-32B aplica post-entrenamiento adicional ni con qué datos, ya que el autor no publica esa información. Frente a Qwen2.5 32B y Gemma 2 27B, la desventaja principal de Vigyan-AI-32B es la licencia propietaria y la ausencia de benchmarks públicos.
+La comparativa se limita a parametros y licencia porque no hay benchmarks publicados de Vigyan-AI-32B. Frente a OLMo 2 32B, del que probablemente deriva, la diferencia principal es la licencia: OLMo 2 es Apache 2.0 mientras que Vigyan-AI-32B exige acuerdo comercial. Frente a Qwen2.5-32B, la ventaja declarada de Vigyan-AI es el pipeline de verificacion matematica, no el rendimiento bruto del modelo.
 
 ## Limitaciones y advertencias
 
-- Licencia propietaria: cualquier uso comercial, integración en producto o despliegue en producción requiere un acuerdo con ExperimentLab; el incumplimiento está expresamente prohibido en la EULA.
-- Ausencia total de benchmarks públicos: no hay datos verificables de MMLU, GSM8K, HumanEval ni de rendimiento en matemáticas, pese a ser su propuesta central.
-- Longitud de contexto e idiomas no documentados: impide evaluar su idoneidad para cargas con documentos largos o para usuarios no anglófonos.
-- Riesgo de alucinación: la mitigación anunciada depende de una herramienta propietaria externa (Vigyan Workstation Pro); sin esa pipeline, el modelo no ofrece garantías formales distintas de las de cualquier LLM.
-- Sesgos: no se documenta ninguna evaluación de sesgos, toxicidad o seguridad.
-- Procedencia: aunque se declara linaje Dolma 3 auditable, no se publica la composición del dataset de post-entrenamiento ni los detalles de la fase de alineación.
-- Ecosistema limitado: 55 descargas y 0 likes en el momento de la consulta, sin pesos cuantizados oficiales ni integraciones documentadas con vLLM, llama.cpp u Ollama, lo que incrementa el coste de puesta en producción.
-- Requisitos de hardware elevados para precisión completa (2x A100/H100), lo que limita su evaluación a organizaciones con infraestructura propia.
+- Licencia restrictiva: el uso comercial, la reventa cerrada y la integracion empresarial requieren un acuerdo con ExperimentLab; la licencia `other` con EULA propia impide tratarlo como codigo abierto.
+- Ausencia total de benchmarks publicados: no hay evidencia verificable de rendimiento en MMLU, HumanEval, GSM8K ni otras pruebas estandar.
+- Falta de transparencia en el entrenamiento: no se documentan tokens, composicion del dataset, fases de alineacion ni proceso de filtrado.
+- Longitud de contexto desconocida: no se puede planificar su uso en tareas de contexto largo sin confirmacion del autor.
+- Idiomas no especificados: la unica referencia es Hinglish en el contexto de evaluacion de seguridad, lo que sugiere un foco en ingles e hindi sin confirmar.
+- Riesgo de alucinacion: la reduccion de errores matematicos depende de un pipeline externo propietario (Vigyan Workstation Pro), no del modelo por si solo; sin ese pipeline, el riesgo de alucinacion persiste.
+- Cifras de adopcion muy bajas (40 descargas, 0 likes) y fecha de publicacion futura respecto a los estandares habituales, lo que dificulta la validacion independiente.
+- La model card mezcla informacion del modelo con material comercial y de servicios de consultoria, lo que reduce la claridad tecnica de la documentacion.
+- No se confirma compatibilidad con frameworks de inferencia estandar (vLLM, TGI, llama.cpp) mas alla de la mencion generica a GGUF.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Experimentlab/Vigyan-AI-32B
 - Portal de ExperimentLab: https://experimentlab.in
 - Licencia comercial: https://experimentlab.in/licensing
+- CLI tarkbench (GitHub): https://github.com/shreyansh001boy-tech/tarkbench
+- Perfil GitHub: https://github.com/shreyansh001boy-tech
+- Dataset de evaluacion tarkbench-starter-eval: https://huggingface.co/datasets/Experimentlab/tarkbench-starter-eval
+- Perfil HF del autor secundario: https://huggingface.co/shreyansh12183
 - Contacto de licencias: support@experimentlab.in
 - Contacto directo del fundador: shreyansh@experimentlab.in

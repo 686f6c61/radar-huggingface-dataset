@@ -61,6 +61,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Pre-Run Coding Task Pass Calibration",
+      "dataset": "6 Public Coding Benchmarks (Unseen-Repo 5-Fold CV)",
+      "metric": "Pass Prediction ROC-AUC",
+      "value": 0.7557
+    },
+    {
+      "task": "Pre-Run Coding Task Pass Calibration",
+      "dataset": "6 Public Coding Benchmarks (Unseen-Repo 5-Fold CV)",
+      "metric": "Expected Calibration Error (ECE)",
+      "value": 0.0102
+    },
+    {
+      "task": "Pre-Run Coding Task Pass Calibration",
+      "dataset": "6 Public Coding Benchmarks (Unseen-Repo 5-Fold CV)",
+      "metric": "Deployed Silent-Flaw|Fail ROC-AUC (proxy label)",
+      "value": 0.8153
+    },
+    {
+      "task": "Pre-Run Coding Task Pass Calibration",
+      "dataset": "6 Public Coding Benchmarks (Unseen-Repo 5-Fold CV)",
+      "metric": "Deployed Silent-Flaw|Fail ECE (proxy label)",
+      "value": 0.0392
+    }
+  ],
   "sources": []
 }

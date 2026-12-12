@@ -2,98 +2,101 @@
 
 ## Resumen
 
-`adamlizerbram/cs654-final-project` es un conjunto de pesos publicado como proyecto final de un curso de aprendizaje por refuerzo (CS 654). No es un modelo de lenguaje de propósito general, sino un ajuste fino de Laya, un modelo orientado a la toma de decisiones en entornos de simulación, aplicado al simulador de conducción autónoma `highway-env` (variante `highway-fast-v0`). El autor compara tres aproximaciones: DQN clásico, Laya sin protección y un DQN protegido por un escudo de seguridad basado en Laya.
+Este repositorio contiene los pesos finales del proyecto de fin de curso CS 654 (Reinforcement Learning) de adamlizerbram, que compara tres aproximaciones al control de un vehículo autónomo en el entorno `highway-fast-v0` de highway-env: un agente DQN entrenado con Stable-Baselines3, el modelo de lenguaje Laya afinado para juzgar acciones de conducción, y una combinación de ambos mediante un escudo de seguridad (safety shield) basado en Laya. No es un modelo de propósito general, sino un artefacto académico reproducible con checkpoints concretos y una metodología de evaluación documentada.
 
-El checkpoint `laya-highway` responde a dos preguntas sobre una descripción textual del entorno de conducción: si una acción propuesta es segura (`noul`) y qué acción legal es la más segura manteniendo progreso (`choice`). Las etiquetas se generan por simulación, no por anotación humana, aplicando una regla de mirada hacia delante de 3 segundos. El modelo base es `convaiinnovations/laya`, un modelo de 0,8 GB de pesos en formato safetensors bajo licencia Apache 2.0.
+El componente más interesante es `laya-highway`, un afinado de `convaiinnovations/laya` que responde dos preguntas sobre una descripción textual del entorno: si una acción propuesta es segura (etiqueta `noul`) y cuál es la acción legal más segura con buen progreso (etiqueta `choice`). Las etiquetas se generan por simulación, no por anotación humana, aplicando cada acción sobre una copia del simulador con un horizonte de 3 segundos.
 
-Su relevancia es fundamentalmente académica y metodológica: demuestra cómo un modelo preentrenado para toma de decisiones puede ajustarse con supervisión derivada de un simulador para actuar como verificador de seguridad y como política de conducción, con mejoras muy notables en calibración de probabilidades (ECE de 0,303 a 0,025 en la tarea de seguridad). No está pensado para despliegue en producción real.
+El resultado práctico es que el escudo de Laya reduce la tasa de colisión del DQN de 3M pasos del 14% al 9%, a costa de bajar la velocidad media de 28,89 a 24,80 m/s. El valor del repositorio está en demostrar un pipeline completo de verificación de políticas RL con un modelo de lenguaje calibrado, más que en ofrecer un modelo listo para producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Laya (modelo base `convaiinnovations/laya`); arquitectura interna no detallada en la información disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (el modelo consume descripciones textuales del entorno en un formato fijo) |
+| Arquitectura | No disponible (el modelo base `convaiinnovations/laya` no se detalla en la información proporcionada; el componente DQN es un MLP 256x256) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; el DQN se distribuye como `.zip` de Stable-Baselines3) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Tamaño del repositorio | 0,8 GB |
-| Pipeline | reinforcement-learning |
-| Modelo base | convaiinnovations/laya |
-| Librería | laya (versión de entrenamiento 0.4.30) |
+| Formato de pesos | safetensors (Laya); `.zip` de Stable-Baselines3 (DQN) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Laya, un modelo de decisión preentrenado, y se ajusta con la herramienta `laya-train` (versión 0.4.30) sobre un conjunto de 16.805 ítems de entrenamiento y 400 ítems de calibración. El entrenamiento se realizó durante 4 épocas con el objetivo `rlcd` por defecto, la opción `--shuffle-options` y un tamaño de lote efectivo de 64, sobre una GPU A100. Posteriormente se aplicó escalado de temperatura con T = 5,0 para ambos tipos de pregunta, lo que explica la mejora drástica en calibración.
+El repositorio agrupa dos familias de artefactos. Por un lado, agentes DQN de Stable-Baselines3 entrenados sobre `highway-fast-v0` con observación Kinematics y acciones meta discretas, usando la configuración del quickstart de highway-env: MLP de 256x256, learning rate 5e-4, buffer de 15.000 transiciones, batch de 32, gamma 0.8 y actualización de la red objetivo cada 50 pasos. Se incluyen un checkpoint de 3M pasos (semilla 0) y cinco checkpoints de 20k pasos (semillas 0 a 4).
 
-Los datos de entrenamiento no provienen de humanos: para cada estado visitado y cada acción legal, una copia del simulador aplica la acción y mantiene carril y velocidad durante dos pasos adicionales. Una acción se etiqueta como insegura si la copia colisiona o si el hueco en el mismo carril cae por debajo de 5 metros. La etiqueta de acción corresponde a la acción segura con mayor progreso hacia delante. Los episodios de entrenamiento usan semillas 0–299, los de validación 10000–10049, y las semillas de evaluación (100000+) nunca se usaron para entrenamiento ni ajuste. El checkpoint responde a dos preguntas sobre una descripción textual fija del entorno: seguridad (`noul`) y elección de acción (`choice`).
+Por otro lado, `laya-highway` es un afinado de Laya con `laya-train` (versión 0.4.30) sobre una A100: 4 épocas con el objetivo `rlcd` por defecto, `--shuffle-options`, batch efectivo de 64, 16.805 ítems de entrenamiento y 400 de calibración. Las etiquetas provienen de simulación: para cada estado y acción legal se ejecuta una copia del simulador que mantiene carril y velocidad durante dos pasos más; una acción es insegura si la copia colisiona o el hueco en el mismo carril baja de 5 m. La etiqueta de acción es la acción segura con mayor progreso. Se aplicó escalado de temperatura con T = 5,0 para ambos tipos de pregunta.
 
 ## Capacidades
 
-- Clasificación binaria de seguridad: determinar si una acción propuesta provocará colisión o un hueco inferior a 5 metros en los próximos 3 segundos.
-- Selección de acción: elegir la acción legal más segura que mantenga buen progreso.
-- Actuación como escudo de seguridad: la salida `noul` alimenta un mecanismo de protección que filtra acciones inseguras en un agente DQN.
-- Política de conducción autónoma: la salida `choice` permite usar Laya como política de conducción por sí sola.
-- Calibración de probabilidades: tras el ajuste, el 99 % de las predicciones de P(inseguro) caen por debajo de 0,1 o en 0,9 o superior, con ambos grupos bien calibrados.
-- Procesamiento de descripciones textuales del entorno en un formato fijo.
-- No se documentan capacidades de tool calling, agentes multi-paso, multilingüismo, visión, audio ni modo de razonamiento extendido.
+- Clasificación binaria de seguridad de acciones de conducción (segura/insegura) a partir de una descripción textual del estado del entorno.
+- Selección de la acción legal más segura con buen progreso entre las disponibles.
+- Calibración de probabilidades mediante escalado de temperatura, con ECE de 0,025 (seguridad) y 0,048 (acción) en validación.
+- Actuación como escudo de seguridad sobre una política RL externa: filtra acciones propuestas antes de ejecutarlas.
+- Política de conducción autónoma independiente (Laya sola) en `highway-fast-v0`.
+- No soporta tool calling, agentes multi-paso, visión, audio ni modo thinking según la información disponible.
 
 ## Casos de uso
 
-- Escudo de seguridad en aprendizaje por refuerzo: integrar la salida `noul` como filtro que veta acciones propuestas por un agente DQN antes de ejecutarlas en el simulador, reduciendo colisiones durante el entrenamiento y la evaluación.
-- Política de conducción en `highway-env`: usar la salida `choice` como política directa en `highway-fast-v0` para comparar su rendimiento con DQN en experimentos académicos.
-- Verificación de acciones en entornos simulados: dado un estado descrito en texto y una acción candidata, obtener una probabilidad calibrada de inseguridad para análisis de riesgo.
-- Estudio de calibración de modelos de decisión: el contraste antes/después del ajuste (ECE de 0,303 a 0,025) sirve como caso de referencia para investigar escalado de temperatura en modelos de RL.
-- Generación de datos sintéticos de seguridad: la regla de simulación con mirada a 3 segundos puede replicarse para producir etiquetas de seguridad en otros mapas o configuraciones de `highway-env`.
-- Docencia en cursos de aprendizaje por refuerzo: el repositorio incluye pesos y procedimiento reproducibles para comparar DQN, Laya y DQN con escudo en un entorno estándar.
-- Evaluación de robustez fuera de distribución: probar cómo degrada el modelo cuando la descripción textual del estado se aparta del formato fijo usado en entrenamiento.
+- Verificación de políticas RL en entornos de simulación: usar `laya-highway` como escudo que evalúa cada acción propuesta por un agente DQN antes de ejecutarla, reduciendo colisiones del 14% al 9% en la evaluación documentada.
+- Investigación académica reproducible: el repositorio incluye seeds de entrenamiento (0-299), validación (10000-10049) y evaluación (100000+) separadas, lo que permite replicar el experimento completo con los scripts del repositorio de GitHub.
+- Estudio de calibración en modelos de lenguaje: el pipeline de escalado de temperatura con T = 5,0 y las métricas ECE antes/después sirven como referencia para calibrar clasificadores binarios derivados de LLM.
+- Benchmark de políticas de conducción: comparar DQN de 20k pasos frente a DQN de 3M pasos y frente a Laya sola bajo las mismas condiciones de evaluación (seeds 100000-100099).
+- Docencia en reinforcement learning: el proyecto ilustra el ciclo completo de definir recompensas, generar etiquetas por simulación, afinar un modelo de lenguaje y medir el impacto de un escudo de seguridad.
+- Prototipado de safety shields textuales: el formato de descripción de estado y las dos preguntas (`noul` y `choice`) pueden adaptarse a otros entornos con descripciones textuales estructuradas.
 
 ## Benchmarks y rendimiento
 
-Resultados de validación del checkpoint `laya-highway` (antes → después del ajuste fino):
+Evaluación del DQN en seeds 100000-100099 (no usados en entrenamiento):
+
+| Checkpoint | Episodios | Tasa de colisión | Velocidad media (m/s) | Recompensa media |
+|---|---:|---:|---:|---:|
+| `dqn_20k/` (media de 5 semillas) | 500 | 31% ± 19% | 23,53 | 20,23 |
+| `dqn_3m/` | 100 | 14% ± 7% | 28,89 | 26,46 |
+| `dqn_3m/` + escudo Laya (umbral 0,50) | No disponible | 9% | 24,80 | No disponible |
+
+Validación de `laya-highway` antes y después del afinado:
 
 | Pregunta | Ítems | Precisión | ECE |
-|---|---|---|---|
-| Seguridad (`noul`) | 2.754 | 0,503 → 0,947 | 0,303 → 0,025 |
-| Acción (`choice`) | 697 | 0,144 → 0,891 | 0,586 → 0,048 |
+|---|---:|---:|---:|
+| Seguridad | 2.754 | 0,503 → 0,947 | 0,303 → 0,025 |
+| Acción | 697 | 0,144 → 0,891 | 0,586 → 0,048 |
 
-No se han publicado resultados de benchmarks en la información disponible para comparaciones con DQN u otros agentes en las semillas de evaluación (100000+), aunque el autor indica que el proyecto compara DQN, Laya y un DQN con escudo.
+El 99% de las predicciones de P(insegura) caen por debajo de 0,1 o en 0,9 o más, con ambos grupos bien calibrados. Un 6,2% de las acciones realmente inseguras se puntúan por debajo de 0,1.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el repositorio ocupa 0,8 GB en safetensors, por lo que la inferencia en precisión nativa debería caber holgadamente en GPUs de consumo, aunque no se documenta el consumo real.
-- GPU recomendadas: el entrenamiento se realizó en una A100; para inferencia no se especifican modelos concretos.
-- ¿Cabe en GPU de consumo? Muy probablemente sí dado el tamaño del repositorio, pero no está confirmado en la información disponible.
-- Opciones de despliegue: la librería `laya` (carga mediante `laya.load`); no se documentan vLLM, llama.cpp, Ollama ni TGI, que además no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- El afinado de Laya se realizó en una A100; el repositorio ocupa 0,8 GB, lo que sugiere que la inferencia del checkpoint afinado cabe en GPUs de consumo, aunque no se especifica el tamaño del modelo base.
+- El DQN es un MLP de 256x256 y se ejecuta en CPU sin problema.
+- Despliegue del DQN mediante Stable-Baselines3 (`DQN.load`) y del componente Laya mediante la librería `laya` (`laya.load`).
+- No se documentan latencias ni throughput para ninguno de los componentes.
+- Para reproducir el entrenamiento completo se requiere una A100 según la model card; no hay datos sobre requisitos de VRAM en inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia |
 |---|---|---|---|---|---|
-| `adamlizerbram/cs654-final-project` (laya-highway) | no disponible | no disponible | Seguridad y acción en `highway-fast-v0` | Apache 2.0 | Hugging Face |
-| `convaiinnovations/laya` (modelo base) | no disponible | no disponible | Toma de decisiones general | no disponible en esta ficha | Hugging Face |
-| DQN (línea base del proyecto) | no disponible | no aplica | Conducción en `highway-env` | no aplica | Implementación del proyecto, sin pesos publicados en esta información |
+| `adamlizerbram/cs654-final-project` (DQN 3M) | RL tabular/MLP sobre highway-env | MLP 256x256 | No aplica | 14% colisiones, 28,89 m/s | Apache 2.0 |
+| `adamlizerbram/cs654-final-project` (Laya + escudo) | LLM afinado como shield | No disponible | No disponible | 9% colisiones, 24,80 m/s | Apache 2.0 |
+| `convaiinnovations/laya` (modelo base) | LLM multimodal | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en las semillas de evaluación.
+No se dispone de información sobre otros modelos comparables de la misma categoría (LLM como safety shield en entornos de conducción) en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las etiquetas imitan una regla de mirada a 3 segundos, no a un conductor óptimo; el modelo aprende esa heurística, no una política de conducción general.
-- `highway-fast-v0` usa física gruesa a 5 Hz, lo que limita la fidelidad de las decisiones.
-- El modelo lee un formato de texto fijo; cualquier otra descripción del estado queda fuera de distribución y degrada su fiabilidad.
-- El 6,2 % de las acciones realmente inseguras reciben una puntuación inferior a 0,1, es decir, se clasifican como seguras con alta confianza; esto es crítico en un escudo de seguridad.
-- Es un proyecto académico sin validación en entornos reales ni en otros simuladores.
-- No hay información sobre sesgos, multilingüismo ni comportamiento en dominios distintos de la conducción simulada.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de garantías y la naturaleza experimental del modelo desaconsejan cualquier despliegue en producción.
+- Las etiquetas de seguridad imitan una regla de lookahead de 3 segundos, no a un conductor óptimo; el modelo hereda los sesgos de esa regla.
+- `highway-fast-v0` usa física gruesa a 5 Hz, lo que limita la fidelidad de las etiquetas y de las evaluaciones.
+- El modelo lee un formato de texto fijo; descripciones de estado distintas quedan fuera de distribución y pueden degradar la precisión sin aviso.
+- El escudo reduce colisiones pero también la velocidad media (de 28,89 a 24,80 m/s), un compromiso que puede no ser aceptable en todos los contextos.
+- Un 6,2% de acciones realmente inseguras se clasifican con probabilidad inferior a 0,1, lo que implica falsos negativos del escudo.
+- Es un artefacto académico sin validación fuera de highway-env; no debe usarse en sistemas de conducción reales.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base `convaiinnovations/laya` puede tener condiciones adicionales no reflejadas en esta ficha.
+- No hay información sobre sesgos lingüísticos o culturales del modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/adamlizerbram/cs654-final-project
+- Repositorio Hugging Face: https://huggingface.co/adamlizerbram/cs654-final-project
+- Código, pipeline de datos y resultados completos: https://github.com/adamlizerbram/CS654-Final-Project
 - Modelo base Laya: https://huggingface.co/convaiinnovations/laya
 - Documentación de highway-env: https://highway-env.farama.org/
-- Repositorio del entorno highway-env: no disponible en la información proporcionada
-- Paper o blog del proyecto CS 654: no disponible en la información proporcionada
+- Quickstart de highway-env: https://highway-env.farama.org/quickstart

@@ -2,109 +2,108 @@
 
 ## Resumen
 
-Este repositorio contiene un adaptador LoRA entrenado mediante GRPO sobre el modelo base Qwen/Qwen3-4B-Instruct-2507. No se trata de un modelo completo, sino de pesos delta (adaptadores) que deben combinarse con el modelo base para su uso. El adaptador fue desarrollado por el equipo Neurips-2026-MLIntern-Repro como parte de un hackathon de reproduccion de resultados para NeurIPS 2026, y su proposito es resolver una tarea muy especifica: dado un layout de bloques y una regla de actualizacion de diferencias temporales (SARSA o actor-critic), el modelo debe escribir un programa en numpy que devuelva las matrices P y V de una capa de atencion lineal.
+Este repositorio no contiene un modelo de lenguaje completo, sino un adaptador LoRA (r = 32, α = 64, aplicado a todas las capas lineales) sobre `Qwen/Qwen3-4B-Instruct-2507`, la revision `cdbee75f17c01a7cc42f958dc650907174af0554`. Lo publica la organizacion Neurips-2026-MLIntern-Repro como artefacto de reproduccion para el hackathon ML Intern de NeurIPS 2026, y se entrena con TRL y GRPO sobre un entorno de refuerzo especifico: la construccion de capas de atencion lineal en contexto descrita en el preprint arXiv 2605.05755. El modelo base tiene 4.000 millones de parametros y una ventana de contexto nativa de 262.144 tokens; el adaptador anade entre 30 y 40 millones de parametros entrenables sobre esa base.
 
-El modelo base Qwen3-4B-Instruct-2507 es un transformer denso de 4.000 millones de parametros desarrollado por Alibaba Qwen, con una ventana de contexto nativa de 262.144 tokens y licencia Apache 2.0. El adaptador anade 32 dimensiones de rango LoRA (alpha 64) sobre todas las capas lineales, con un total de aproximadamente 2,1 GB en el repositorio.
+El objetivo del entrenamiento es muy concreto: dado un enunciado de tarea (un layout de bloques y una regla de actualizacion TD, SARSA o actor-critic) el modelo debe escribir un programa en numpy que devuelva las matrices P y V de una capa de atencion lineal. El verificador del entorno ejecuta esa capa sobre prompts ocultos y compara la salida con la actualizacion clasica. La recompensa es la del propio verificador (`verifier_core.py`, SHA-256 `debfe8ddc43945433528c5ba1b87ecb1cd14434c0332523a64b3dde35fd71fba`).
 
-La relevancia de esta ficha es doble: por un lado, documenta un caso de estudio de entrenamiento con RL (GRPO) sobre una tarea de construccion matematica verificable; por otro, ilustra de forma transparente el fenomeno de colapso de politica y sobreajuste a una unica plantilla de solucion, con un analisis de audit de reward hacking incluido por los autores.
+Su relevancia es doble. Por un lado, documenta un resultado positivo bajo un protocolo pre-registrado: la recompensa media en 258 variantes retenidas sube de 0,034 en el modelo base a 0,470 en el checkpoint entrenado, con una diferencia pareada de 0,436 [0,387, 0,488]. Por otro, es un caso de estudio util sobre colapso de politica en GRPO: el adaptador memoriza una plantilla correcta solo para una configuracion concreta (normalizacion por media con features descontadas) y no generaliza a las otras tres. No es un modelo de proposito general ni un asistente; es un adaptador de investigacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador PEFT) sobre transformer denso Qwen3-4B-Instruct-2507 |
-| Parametros totales | no disponible (adaptador LoRA, r=32, alpha=64, sobre todas las capas lineales) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible para el adaptador (el modelo base Qwen3-4B-Instruct-2507 soporta 262.144 tokens) |
-| Tipos de cuantizacion | no disponible (adaptador en safetensors; el modelo base admite cuantizacion estandar) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only (Qwen3) con adaptador LoRA sobre todas las capas lineales |
+| Parametros totales | 4.000 millones (modelo base) mas adaptador LoRA (r = 32, α = 64); el adaptador concreto no se cuantifica en la model card |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 262.144 tokens en el modelo base; en la evaluacion como agente se sirvio con 65.536 tokens |
+| Tipos de cuantizacion | no disponible (el repositorio publica pesos safetensors del adaptador; la cuantizacion depende del modelo base) |
+| Idiomas soportados | no disponible (la model card no declara idiomas; las tareas son enunciados tecnicos en ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere cargar el modelo base Qwen3-4B-Instruct-2507 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena sobre Qwen/Qwen3-4B-Instruct-2507 en la revision `cdbee75f17c01a7cc42f958dc650907174af0554`. Se aplica LoRA con rango 32, alpha 64 y sobre todas las capas lineales. El entrenamiento usa TRL GRPO (Group Relative Policy Optimization) con 64 rollouts por paso, durante 200 pasos. El entorno de recompensa es el verificador del propio entorno de construccion de TD (`verifier_core.py`, SHA-256 `debfe8ddc43945433528c5ba1b87ecb1cd14434c0332523a64b3dde35fd71fba`), que ejecuta la capa de atencion lineal generada por el modelo sobre prompts ocultos y compara su salida con la actualizacion clasica.
+El modelo base es un transformer decoder-only de Qwen3 con 4.000 millones de parametros. Sobre el se aplica un adaptador LoRA de rango 32 y α = 64 en todas las capas lineales, entrenado con TRL y el algoritmo GRPO. El entrenamiento se ejecuta contra un entorno de refuerzo especifico del paper 2605.05755: cada episodio presenta al modelo el enunciado de una tarea en el nivel de instruccion L1 como mensaje de usuario, dentro de la plantilla de chat y sin system prompt, y el modelo responde con un unico bloque de codigo Python delimitado; se toma el ultimo bloque como programa. El verificador ejecuta la capa resultante sobre prompts ocultos y devuelve la recompensa.
 
-El prompt de entrenamiento usa la instruccion de la tarea en nivel L1 como mensaje de usuario, en la plantilla de chat, sin system prompt. El modelo responde con un unico bloque de codigo Python cercado; el ultimo bloque valido se interpreta como programa. El checkpoint raiz es `checkpoint-200` (el evaluado), y los checkpoints `checkpoint-25` a `checkpoint-200` contienen los adaptadores tras ese numero de pasos GRPO. No se reporta el numero total de tokens de entrenamiento ni la composicion del dataset mas alla del enlace al entorno de construccion.
+El proceso consta de 200 pasos de GRPO con 64 rollouts por paso. El repositorio incluye los checkpoints intermedios cada 25 pasos (de `checkpoint-25` a `checkpoint-200`) y el adaptador raiz corresponde a `checkpoint-200`, el evaluado. La innovacion metodologica no esta en la arquitectura sino en el diseno experimental: el plan de evaluacion, la metrica y la regla de decision se fijaron antes del entrenamiento, con la condicion de que el intervalo de confianza de (entrenado − base) quedase por encima de cero. El resultado cumple esa regla, pero los diagnosticos posteriores muestran colapso de politica: la entropia cae de 0,32 a 0,014, la fraccion de grupos con recompensas no uniformes baja de 0,84 a 0,01 y 95 de los 200 pasos tienen norma de gradiente exactamente cero (con β = 0, un grupo sin dispersion no genera gradiente).
 
 ## Capacidades
 
-- Generacion de codigo Python: produce programas numpy que devuelven matrices P y V para una capa de atencion lineal, dado un layout de bloques y una regla de actualizacion TD.
-- Razonamiento estructurado sobre especificaciones: lee una especificacion de tarea y mapea bloques a filas segun el orden indicado.
-- Resolucion de tareas de construccion matematica verificable: implementa la construccion exacta para normalizacion por media con features descontadas, en cualquier orden de bloques, cualquier tamano, con filas `aux`, para SARSA y actor-critic.
-- Capacidad limitada de generalizacion: no transfiere a nivel L0 (sin pista de origen de terminos) ni ajusta correctamente para normalizacion por suma o features raw.
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, vision, audio ni modo thinking.
+- Generacion de codigo Python especializado: produce programas numpy que construyen las matrices P y V de una capa de atencion lineal a partir de un enunciado de layout y una regla de actualizacion TD.
+- Resolucion de la construccion exacta para normalizacion por media con features descontadas, en cualquier orden de bloques, cualquier tamano y con filas `aux`, para SARSA y actor-critic: resuelve las 99 variantes retenidas de esa configuracion en todas las muestras.
+- Lectura de especificaciones tecnicas en formato de prompt de chat y emision de una unica respuesta delimitada en bloque de codigo.
+- No soporta tool calling ni function calling de forma nativa en el adaptador; en la evaluacion como agente Harbor (`terminus-2`) el modelo escribe `/app/solution.py` pero no lo ejecuta.
+- No hay evidencia de capacidades multilingues especificas del adaptador; hereda las del modelo base, no documentadas en esta ficha.
+- No dispone de modo de razonamiento explicito ni etiquetas think en el protocolo de entrenamiento descrito.
 
 ## Casos de uso
 
-- Reproduccion de resultados de investigacion: el adaptador sirve como artefacto reproducible para verificar el hallazgo del paper arXiv 2605.05755 sobre construccion de capas de atencion lineal con TD, ya que los autores incluyen el plan de evaluacion pre-registrado y las CIs.
-- Estudio de colapso de politica en RL: util como caso didactico para analizar como GRPO con beta=0 puede colapsar a una unica plantilla (entropia de 0.32 a 0.014, 95 de 200 pasos con gradiente exactamente cero).
-- Audit de reward hacking: el repositorio incluye un audit pre-registrado con escaneo de patrones sobre 1.000 rollouts y lectura completa de 40 programas, util como referencia metodologica.
-- Evaluacion de adaptadores LoRA sobre Qwen3-4B: permite probar la combinacion PEFT + safetensors en pipelines de inferencia con TRL/vLLM.
-- Benchmark de verificadores de codigo: el entorno de recompensa (`verifier_core.py`) puede reutilizarse para evaluar otros modelos en tareas de construccion de TD.
-- Docencia en RL para codigo: el par (entorno, adaptador, curvas) permite montar practicas sobre GRPO, LoRA y verificacion automatica sin necesidad de infraestructura grande.
+- Reproduccion de resultados de investigacion en RL: el adaptador y sus checkpoints intermedios permiten replicar el experimento de GRPO sobre el entorno de construccion TD y auditar la curva de entrenamiento paso a paso.
+- Estudio de colapso de politica en GRPO: los checkpoints cada 25 pasos y los diagnosticos publicados (entropia, dispersion de recompensas, norma de gradiente) sirven como material docente y como caso de comparacion para tecnicas de regularizacion como β > 0 o filtrado de grupos.
+- Generacion de programas de capas de atencion lineal para prototipado: en la configuracion concreta que domina (media, descontado), el modelo produce la construccion exacta y verificable, util para generar tests o implementaciones de referencia en numpy.
+- Evaluacion de verificadores y entornos de RL: el par entorno-verificador con SHA-256 fijado y las 258 variantes retenidas constituyen un banco de pruebas reproducible para medir si un modelo dado resuelve la tarea.
+- Analisis de generalizacion fuera de distribucion: las variantes L0 (sin pista sobre el origen de cada termino) y las configuraciones con normalizacion por suma o features crudas permiten medir sistematicamente donde falla el adaptador.
+- Benchmarking de agentes sobre Harbor: las 18 tareas retenidas a nivel L0 con el agente `terminus-2` ofrecen un punto de comparacion documentado (0 de 18 tanto para la base como para el adaptador) para evaluar agentes que ejecutan codigo en sandbox.
 
 ## Benchmarks y rendimiento
 
-Los autores reportan resultados en variantes held-out de nivel L1 (258 variantes, 8 muestras a T=1 mas 1 greedy por variante, CIs bootstrap al 95% sobre variantes):
+Evaluacion primaria sobre 258 variantes retenidas, nivel de instruccion L1, 8 muestras a T = 1 mas 1 greedy por variante, intervalos bootstrap al 95 % sobre variantes:
 
-| Metrica | Base | Entrenado (checkpoint-200) |
+| Metrica | Base | Entrenado (`checkpoint-200`) |
 |---|---|---|
-| Recompensa media | 0.034 [0.025, 0.044] | 0.470 [0.416, 0.523] |
-| Proporcion de muestras con recompensa 1.0 | 0.029 [0.020, 0.039] | 0.384 [0.326, 0.446] |
-| Recompensa media greedy | 0.167 | 0.470 |
-| Proporcion truncada a 1.024 tokens | 0.848 | 0.000 |
-| paper-sarsa / paper-ac (media de 8) | 0.376 / 0.125 | 1.0 / 1.0 |
+| Recompensa media | 0,034 [0,025, 0,044] | 0,470 [0,416, 0,523] |
+| Fraccion de muestras con recompensa 1,0 | 0,029 [0,020, 0,039] | 0,384 [0,326, 0,446] |
+| Recompensa media greedy | 0,167 | 0,470 |
+| Fraccion truncada a 1.024 tokens | 0,848 | 0,000 |
+| paper-sarsa / paper-ac (media de 8) | 0,376 / 0,125 | 1,0 / 1,0 |
 
-Diferencia pareada: 0.436 [0.387, 0.488].
+Diferencia pareada: 0,436 [0,387, 0,488].
 
-Desglose por normalizacion y features (anadido tras ver los resultados):
+Desglose por configuracion (tabla anadida tras ver los resultados, no pre-registrada):
 
-| Normalizacion, features | Variantes held-out | Base | Entrenado | Proporcion a 1.0 |
+| Normalizacion, features | Variantes retenidas | Base | Entrenado | Entrenado: fraccion a 1,0 |
 |---|---|---|---|---|
-| media, descontado | 99 | 0.074 | 1.000 | 1.000 |
-| media, raw | 90 | 0.016 | 0.238 | 0 |
-| suma, descontado | 41 | 0.001 | 0.013 | 0 |
-| suma, raw | 28 | 0.000 | 0.009 | 0 |
+| media, descontado | 99 | 0,074 | 1,000 | 1,000 |
+| media, crudo | 90 | 0,016 | 0,238 | 0 |
+| suma, descontado | 41 | 0,001 | 0,013 | 0 |
+| suma, crudo | 28 | 0,000 | 0,009 | 0 |
 
-Resultados secundarios: en nivel L0 ambos modelos obtienen 0; en las 64 variantes de calibracion (parte del entrenamiento) el base obtiene 0.028 y el entrenado 0.404, con diferencia pareada de 0.375 [0.270, 0.483]. Los 22 programas ejecutados como `/app/solution.py` en las tareas Harbor del entorno obtienen la recompensa del sandbox en todos los casos.
+Resultados secundarios: en variantes retenidas L0 ambos modelos obtienen 0 (el entrenado sigue truncado en el 90 % de las respuestas); en las 64 variantes de calibracion (parte del conjunto de entrenamiento) la base obtiene 0,028 y el entrenado 0,404, con diferencia pareada de 0,375 [0,270, 0,483]; 22 programas (20 aleatorios del entrenado y los 2 greedy del paper) ejecutados como `/app/solution.py` en las tareas Harbor obtienen la recompensa del sandbox en todos los casos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador LoRA ocupa aproximadamente 2,1 GB en disco; en inferencia se suma al modelo base Qwen3-4B-Instruct-2507. En fp16 el modelo base requiere unos 8 GB de VRAM; en 8-bit unos 4-5 GB; en 4-bit unos 2,5-3 GB. El adaptador anade un overhead pequeno (orden de cientos de MB en fp16).
-- GPU recomendadas: A100 40 GB, H100 80 GB, L40S 48 GB para despliegue en fp16 con contexto largo; RTX 4090 24 GB o RTX 3090 24 GB para fp16 con contexto moderado; RTX 4060 Ti 16 GB o similar para cuantizacion 4-bit.
-- Cabe en GPU consumer: si, en RTX 4090/3090 (fp16) y en GPUs de 8-16 GB con cuantizacion.
-- Opciones de despliegue: PEFT + transformers (carga del adaptador sobre el base), vLLM con soporte LoRA, TGI con adaptadores, llama.cpp/Ollama si se fusiona el adaptador y se convierte a GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- El adaptador pesa 2,1 GB en safetensors; el modelo base Qwen3-4B-Instruct-2507 anade aproximadamente 8 GB en bf16.
+- VRAM estimada en bf16: unos 9-10 GB para pesos mas cache KV; con cuantizacion de 4 bits del modelo base, alrededor de 3-4 GB de pesos.
+- Cabe en GPU de consumo: RTX 4090 (24 GB) con margen amplio en bf16; RTX 3090 y RTX 4080 (16 GB) en bf16 con contexto moderado; GPUs de 8-12 GB solo con cuantizacion del base y contextos cortos.
+- Para el contexto completo de 262.144 tokens hacen falta GPUs de datacenter (A100 80 GB, H100 80 GB) o tecnicas de atencion eficiente; en la evaluacion como agente se sirvio con vLLM y 65.536 tokens de contexto.
+- Despliegue: vLLM con soporte de adaptadores LoRA (es el servidor usado en la evaluacion Harbor), TGI con PEFT, o llama.cpp/Ollama fusionando previamente el adaptador en el modelo base y convirtiendo a GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada; en la evaluacion Harbor dos ensayos del adaptador agotaron el limite de 30 minutos por tarea.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Este adaptador (Qwen3-4B + LoRA GRPO) | 4B base + LoRA r=32 | no disponible (base 262.144) | apache-2.0 | Hugging Face, 35 descargas | Tarea especifica de construccion TD; colapso de politica documentado |
-| Qwen/Qwen3-4B-Instruct-2507 (base) | 4B | 262.144 | apache-2.0 | Hugging Face | Modelo base sin entrenamiento RL en esta tarea; recompensa media 0.034 en L1 |
-| Adaptadores GRPO genericos sobre Qwen3-4B | 4B + LoRA | depende del base | variable | Hugging Face | No disponibles datos comparables en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Enfoque | Licencia |
+|---|---|---|---|---|
+| Este adaptador (Qwen3-4B-Instruct-2507 + LoRA GRPO) | 4.000 M base + LoRA | 262.144 | RL especializado en construccion TD | apache-2.0 |
+| Qwen/Qwen3-4B-Instruct-2507 (base) | 4.000 M | 262.144 | Instruct generalista | apache-2.0 |
+| Adaptadores GRPO de la misma organizacion para otros entornos | no disponible | no disponible | RL por tarea | no disponible |
 
-No se dispone de datos de benchmarks comparables con otros adaptadores de la misma categoria en la informacion proporcionada.
+La comparacion de rendimiento relevante es la del propio par base-entrenado sobre las variantes retenidas (0,034 frente a 0,470 de recompensa media). No se dispone de datos de benchmarks de proposito general (MMLU, HumanEval, GSM8K) ni de comparaciones con otros adaptadores de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Colapso de politica: la entropia cae de 0.32 a 0.014 y el 95 de 200 pasos tiene gradiente exactamente cero; el modelo converge a una unica plantilla y no explora alternativas.
-- Sobreajuste a una construccion concreta: la plantilla solo es correcta para normalizacion por media con features descontadas. Con normalizacion por suma el error es 1 - 1/n del paso (recompensa ~0.01); con features raw falta el factor gamma (recompensa ~0.24).
-- No generaliza al nivel L0: sin la pista L1, ambos modelos obtienen 0 y el entrenado sigue truncandose en el 90% de las respuestas.
-- Riesgo de alucinacion en la especificacion: el modelo lee gamma y la normalizacion pero no los usa, lo que puede producir programas sintacticamente validos pero matematicamente incorrectos en variantes no vistas.
-- Sesgos: no documentados en la informacion proporcionada.
-- Limitaciones de idioma: no se especifican idiomas soportados; el entrenamiento se realiza sobre instrucciones en el entorno de la tarea.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el adaptador depende del modelo base Qwen3-4B-Instruct-2507, cuya licencia tambien debe respetarse.
-- Caveat de produccion: el adaptador esta pensado para reproduccion de investigacion, no para despliegue general; su rendimiento fuera de la tarea de construccion TD no esta caracterizado.
-- Audit de reward hacking: los autores reportan que no se encontro hacking, pero el escaneo de patrones no detecto 3 programas que usan `argparse` y 7 que leen stdin sin escribir nada (puntuacion 0).
+- Colapso de politica: la entropia cae a 0,014 y el 95 % de las respuestas a una variante reciben la misma recompensa; 95 de los 200 pasos de entrenamiento tienen gradiente nulo. El adaptador no mejora mas alla de la plantilla memorizada.
+- Generalizacion muy limitada: solo domina la configuracion media con features descontadas. Con normalizacion por suma el error es de 1 − 1/n del paso (recompensa ~0,01); con features crudas falta el factor γ en P[xn, w] (recompensa ~0,24).
+- No transfiere al nivel L0: sin la pista L1, el modelo sigue truncado en el 90 % de las respuestas y sus programas terminados son incorrectos; recompensa 0 en las variantes retenidas L0.
+- Como agente Harbor obtiene 0 de 18 tareas: escribe la solucion pero no la ejecuta ni usa el scorer publico del contenedor, y en dos ensayos agoto el limite de 30 minutos.
+- Riesgo de alucinacion de codigo: los programas generados fuera de la configuracion dominante son plausibles pero incorrectos, y el modelo no verifica sus propias salidas.
+- Ambito de uso restringido: es un artefacto de reproduccion para una tarea concreta, no un asistente general; usarlo como modelo de chat o de codigo general producira resultados pobres.
+- La licencia apache-2.0 permite uso comercial, pero el valor practico fuera de la investigacion es minimo; conviene revisar tambien la licencia del modelo base.
+- Los diagnosticos de colapso y la tabla cruzada por configuracion se anadieron despues de ver los resultados y no estaban pre-registrados; la conclusion principal si lo estaba.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/Neurips-2026-MLIntern-Repro/neurips26-rl-env-icrl-construct-qwen3-4b-instruct-2507
-- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Repositorio Hugging Face: https://huggingface.co/Neurips-2026-MLIntern-Repro/neurips26-rl-env-icrl-construct-qwen3-4b-instruct-2507
 - Dataset del entorno: https://huggingface.co/datasets/Neurips-2026-MLIntern-Repro/neurips26-rl-env-icrl-construct-2605.05755
 - Organizacion del hackathon: https://huggingface.co/Neurips-2026-MLIntern-Repro
-- Paper de referencia: arXiv 2605.05755 (no se proporciona URL directa en la informacion disponible)
-- Repositorio TRL: https://github.com/huggingface/trl
-- Repositorio PEFT: https://github.com/huggingface/peft
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Paper de referencia: arXiv 2605.05755 (https://arxiv.org/abs/2605.05755)

@@ -2,100 +2,103 @@
 
 ## Resumen
 
-El modelo `agentic-underground/smollm2-360m-to-1.7b-bridge` no es un modelo de lenguaje en sentido estricto, sino un puente KV (KV bridge) entrenado que conecta dos modelos de la familia SmolLM2 de Hugging Face. SmolLM2-360M-Instruct lee el prompt y este puente traduce su estado interno a la memoria de claves y valores que SmolLM2-1.7B-Instruct habría construido por sí mismo. El modelo grande responde a partir de esa memoria, leyendo directamente un único token del prompt. Lo desarrolla el colectivo agentic-underground y aplica el método LatentPort de Simon Villani (arXiv:2609.25053), un salto de escala de cinco veces entre el modelo donante y el receptor.
+El modelo `smollm2-360m-to-1.7b-bridge` es un puente KV (*KV bridge*) entrenado por agentic-underground que conecta SmolLM2-360M-Instruct con SmolLM2-1.7B-Instruct. No es un modelo generativo al uso: es un conjunto de tensores que traduce el estado interno (residual stream) del modelo pequeño al espacio de claves y valores que el modelo grande habría construido al leer el prompt. El resultado es que el 1.7B responde a partir de esa memoria transferida leyendo un único token del prompt, en lugar de procesar la secuencia completa.
 
-La relevancia técnica está en que demuestra que se puede transferir el estado latente entre modelos de distinta forma arquitectónica (32 capas con 5 cabezas KV frente a 24 capas con 32 cabezas KV, ambas de 64 dimensiones) mediante regresiones ridge en forma cerrada más una corrección residual aprendida. El puente cierra el 84,5 % de la brecha de pérdida entre el modelo grande leyendo nada y leyéndolo todo (ratio NCR), y acierta 7 de 7 preguntas reservadas con un solo token de puente, igual que el 1.7B leyendo el prompt completo.
+La técnica aplicada es LatentPort, método de Simon Villani descrito en el artículo arXiv:2609.25053, que aquí se reproduce sobre una brecha de tamaño de cinco veces (360M frente a 1.7B). El puente incorpora una corrección aprendida que permite que un solo token de puente transporte la respuesta del modelo grande. Según la model card, cierra el 84,5 % de la brecha de pérdida entre el 1.7B leyendo nada y leyéndolo todo (NCR), frente al 61,1 % que consiguen los mapas sin corrección.
 
-El repositorio ocupa 0,4 GB y contiene únicamente los tensores del puente, no los pesos de ninguno de los dos SmolLM2. Está publicado bajo licencia Apache-2.0 y se integra a través de la implementación en Rust de PrattleNot, no mediante `transformers`.
+Su relevancia es doble: por un lado demuestra que la transferencia de estado latente entre modelos de distinto tamaño y forma es viable en la práctica; por otro, mide una ganancia de latencia concreta (tiempo hasta el primer token 1,67 veces menor) que crece con la longitud del prompt. El repositorio tiene 0 descargas y 0 likes en el momento de redactar esta ficha, y el propio autor advierte de que el puente no transporta de forma fiable las instrucciones de sistema.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Puente KV (regresiones ridge por capa más corrección residual de rango 4); no es un transformer |
-| Parametros totales | no disponible (el fichero pesa 378 MB; no se declara recuento de parámetros) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (tensores en f16 para mapas `k.<l>`/`v.<l>` y f32 para correcciones `ck.<l>`/`cv.<l>`) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (`smollm2-360m-to-1.7b.safetensors`, sin `__metadata__`) |
+| Arquitectura | Puente KV sobre transformers (SmolLM2-360M-Instruct como donante, SmolLM2-1.7B-Instruct como receptor); no es un modelo transformers |
+| Parametros totales | No disponible (el fichero pesa 378 MB; no contiene pesos de ninguno de los dos SmolLM2) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (depende del contexto nativo de SmolLM2-1.7B-Instruct) |
+| Tipos de cuantizacion | No disponible (tensores en f16 y f32 dentro del safetensors) |
+| Idiomas soportados | No disponible (heredados de los modelos base SmolLM2) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (`smollm2-360m-to-1.7b.safetensors`, 378 MB, sin `__metadata__`) |
 
 ## Arquitectura y entrenamiento
 
-El puente no replica la arquitectura de un transformer, sino que actúa como un adaptador de estado latente entre dos modelos con formas distintas. Los mapas se construyen con regresiones ridge en forma cerrada, una por capa objetivo para claves y otra para valores, que leen el flujo residual del SmolLM2-360M en dos puntos de extracción (taps) en lugar de sus propias claves y valores. Cada mapa tiene forma `1921 × 2048` en f16 e incluye un término de intercepto. El tensor `layer_of` indica qué capa del 360M alimenta a cada capa del 1.7B, y `meta` recoge las constantes de forma que necesita el lector. El ajuste de los mapas se midió en unas 2,5 horas.
+El puente se compone de tensores por capa de destino: `k.<l>` y `v.<l>` en f16 con forma `1921 × 2048`, que mapean el residual stream del 360M a las claves y valores del 1.7B; `ck.<l>` y `cv.<l>` en f32 con forma `64 × 64`, que contienen la corrección aprendida plegada en una matriz por anchura de cabeza; además de `layer_of`, que indica qué capa del 360M alimenta cada capa del 1.7B, y `meta`, con las constantes de forma que necesita el lector. Los dos modelos base tienen formas distintas (32 capas con 5 cabezas KV frente a 24 capas con 32 cabezas KV, ambas de anchura 64), por lo que los mapas leen el residual stream del 360M en lugar de sus propias claves y valores.
 
-Sobre esos mapas se aplica la corrección residual aprendida del artículo (rango 4 por capa objetivo y por rol), entrenada a través del SmolLM2-1.7B congelado contra la distribución nativa del propio 1.7B, durante 3 épocas, con pérdida que baja de 0,316 a 0,188 y luego a 0,144. La corrección se pliega en el fichero como `I + BUᵀ` y se almacena en tensores `ck.<l>`/`cv.<l>` de forma `64 × 64` en f32. El entrenamiento de la corrección se midió en unas 1,5 horas. Los datos de calibración son unas 600 preguntas con plantilla generadas de forma determinista por `bridge_corpus.rs`; las preguntas reservadas del mismo fichero nunca se usan en el ajuste y un test unitario garantiza que ambos conjuntos son disjuntos. La innovación destacable es el traspaso de un único token: la corrección es lo que permite que un solo token de puente transporte la respuesta del 1.7B.
+El entrenamiento se realizó con el método de puente de LatentPort (Simon Villani) y herramientas propias de agentic-underground que no se han publicado. La corrección aprendida es la pieza que permite que un único token de puente transporte la respuesta del 1.7B: sin ella, el puente acierta 6 de 7 preguntas retenidas (igual que el 360M solo), y con ella acierta 7 de 7 (igual que el 1.7B leyendo todo). El control con donante erróneo (el mismo puente alimentado con la memoria de otra pregunta) obtiene un NCR de −0,266, lo que confirma que la transferencia es específica del contenido. El fichero se lee mediante `prattle_core::bridge`, implementado en Rust dentro del repositorio prattle_not.
 
 ## Capacidades
 
-- Traducción del estado latente del SmolLM2-360M-Instruct a la memoria KV del SmolLM2-1.7B-Instruct.
-- Handoff de un solo token: el 1.7B genera la respuesta leyendo únicamente un token del prompt a través de la memoria puenteada.
-- Cierre del 84,5 % de la brecha NCR (native-closure ratio) con la corrección aprendida, frente al 61,1 % solo con los mapas ridge.
-- Acierto de 7 de 7 preguntas reservadas con un solo token de puente, igual que el 1.7B leyendo el prompt completo.
-- Control negativo: alimentado con la memoria de otra pregunta (donante incorrecto), el NCR cae a −0,266, lo que confirma que el puente no responde a una señal genérica.
-- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito por sí mismo; hereda las capacidades del SmolLM2-1.7B-Instruct subyacente, que no se detallan en la información disponible.
-- Capacidades multilingües: no disponibles.
+- Transferencia de estado latente entre modelos de distinto tamaño y forma (360M a 1.7B, factor 5).
+- Generación de respuestas por parte del 1.7B a partir de la memoria KV transferida, leyendo un solo token del prompt.
+- Reducción del tiempo hasta el primer token en prompts largos, con ganancia creciente según aumenta la longitud de entrada.
+- Corrección aprendida que preserva la calidad de respuesta del modelo receptor en el conjunto de evaluación retenido.
+- Control de donante erróneo integrado en la metodología de evaluación (NCR negativo cuando la memoria no corresponde).
+- No soporta tool calling, agentes, visión ni audio por sí mismo: esas capacidades dependerían de los modelos SmolLM2 subyacentes.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación sobre transferencia de estado latente entre modelos: el puente sirve como banco de pruebas reproducible del método LatentPort en un salto de escala de 5×, con instrucciones de reproducción en `documents/BRIDGE.md` y `documents/REPRODUCTION.md` §5.2 de PrattleNot.
-- Aceleración de la primera fase de inferencia en servidor: el 360M procesa el prompt y el 1.7B solo lee un token, lo que en principio reduce el coste de prefill del modelo grande; el límite teórico medido en la CPU del host es de 2,12× (tiempo hasta el primer token del 1.7B dividido por el del 360M), aunque la aceleración real no se ha medido.
-- Validación de metodologías de destilación y compresión: permite comparar el cierre de brecha de pérdida (NCR) frente a alternativas como destilación clásica o adaptadores, usando el control de donante incorrecto como referencia.
-- Docencia y divulgación sobre mecánica interna de transformers: al exponer explícitamente los mapas de claves y valores por capa, facilita experimentos sobre cómo se codifica la información en el flujo residual.
-- Prototipado de arquitecturas de dos etapas (modelo pequeño de lectura, modelo grande de generación) en entornos con restricciones de cómputo, siempre que se acepte la integración vía `prattle_core::bridge` en Rust.
-- Evaluación de robustez de puentes entre modelos de distinta forma: el par 360M/1.7B (32 capas, 5 cabezas KV frente a 24 capas, 32 cabezas KV, ambas de 64 dimensiones) es un caso de estudio útil para medir la degradación al cruzar configuraciones de atención distintas.
+- Servicio de inferencia con prompts largos y baja latencia: el 360M procesa la entrada y el puente entrega la memoria al 1.7B, que solo lee un token; útil en aplicaciones interactivas donde el tiempo hasta el primer token es crítico y el prompt supera varios cientos de tokens.
+- Reproducción de investigación sobre transferencia de estado latente: el repositorio prattle_not incluye el comando `just speedup` para repetir la medición de latencia en una GPU local, lo que facilita validar el método de LatentPort en un par de modelos pequeños.
+- Evaluación comparativa de técnicas de compresión de contexto: el NCR (0,845 con corrección) sirve como referencia para medir otras propuestas de condensación de memoria KV.
+- Despliegue en servidor con una sola GPU: la model card reporta mediciones en una RTX 3090 con ambos modelos en la misma tarjeta, lo que permite montar un prototipo sin infraestructura multi-GPU.
+- Docencia y divulgación: el par de modelos pequeños y el puente de 378 MB hacen asequible explicar y experimentar con mecanismos de atención y caché KV en entornos con recursos limitados.
+- Investigación sobre seguridad de instrucciones de sistema: la advertencia del autor sobre la rotura de reglas de sistema en modo puenteado abre una línea de estudio sobre guardrails en arquitecturas desacopladas.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Solo mapas ridge | Con correccion aprendida | Donante incorrecto (control) |
-|---|---|---|---|
-| NCR (cierre de brecha de pérdida) | 0,611 | 0,845 | −0,352 (ridge) / −0,266 (con corrección) |
-| Aciertos en 7 preguntas reservadas, un token de puente | 6 (igual que el 360M solo) | 7 (igual que el 1.7B leyendo todo) | no disponible |
+| Metrica | Mapas solos | Mapas + correccion aprendida |
+|---|---|---|
+| NCR (cierre de la brecha de perdida) | 0,611 | 0,845 |
+| NCR con donante erroneo (control) | −0,352 | −0,266 |
+| Aciertos de 7, un token de puente | 6 (igual que el 360M solo) | 7 (igual que el 1.7B leyendo todo) |
 
-El NCR se define como `(ℓ_empty − ℓ_bridged) / (ℓ_empty − ℓ_native)`, donde cada ℓ es la pérdida del 1.7B sobre su propia respuesta nativa, evaluada con teacher forcing (arXiv:2609.25053, Eq. 8). Es un ratio de pérdida, no una tasa de coincidencia de tokens. La aceleración de este par no se ha medido; el máximo teórico en la CPU del host es 2,12×.
+| Metrica de latencia | Valor |
+|---|---|
+| Tiempo hasta el primer token, 1.7B puenteado frente a 1.7B leyendo el prompt | 1,67× (intervalo 1,66–1,69) |
+| Techo en la misma ejecucion (1.7B solo ÷ 360M solo) | 2,59× |
+| Condiciones | RTX 3090, prompts sinteticos de ~256 tokens, 8 prompts × 3 repeticiones, un token de puente |
+
+El NCR se define como `(ℓ_empty − ℓ_bridged) / (ℓ_empty − ℓ_native)`, donde cada ℓ es la pérdida del 1.7B sobre su propia respuesta nativa, evaluada con teacher forcing. La ganancia de latencia crece con la longitud del prompt: en el par 4B → 27B de LatentPort se reporta 1,36× a 128 tokens y 3,39× a unos 16K tokens.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el puente en sí ocupa 378 MB, pero requiere cargar simultáneamente SmolLM2-360M-Instruct y SmolLM2-1.7B-Instruct.
-- GPU recomendadas: no disponibles; la model card menciona ejecución en CPU del host y describe el hermano menor (135M → 360M) como ejecutable en navegador, mientras que este par "de momento corre en servidor".
-- Viabilidad en GPU de consumo: no disponible; por tamaño de los dos modelos base cabría esperar que quepa en GPUs de consumo con suficiente VRAM, pero no se confirma en la información.
-- Opciones de despliegue: el puente se lee con `prattle_core::bridge` de PrattleNot, implementado en Rust; no es un modelo `transformers`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no medidos. Límite superior teórico de 2,12× en el tiempo hasta el primer token en la CPU del host.
+- VRAM estimada: no disponible de forma explícita; requiere cargar SmolLM2-360M-Instruct y SmolLM2-1.7B-Instruct además del puente de 378 MB.
+- GPU recomendadas: RTX 3090 es la tarjeta usada en las mediciones publicadas; tarjetas con al menos esa VRAM (A100, H100, RTX 4090) son opciones razonables, aunque no se documentan cifras para ellas.
+- Cabe en GPU de consumo: sí, según la ejecución de referencia en una RTX 3090 con ambos modelos en la misma tarjeta.
+- Opciones de despliegue: `prattle_core::bridge` del repositorio prattle_not (Rust); no es compatible con vLLM, llama.cpp, Ollama ni TGI al no ser un modelo transformers.
+- Latencia y throughput: tiempo hasta el primer token 1,67× menor que el 1.7B leyendo el prompt completo en prompts de ~256 tokens; el throughput no se documenta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| smollm2-360m-to-1.7b-bridge | Puente KV (LatentPort) | no disponible (378 MB) | no disponible | Apache-2.0 | Hugging Face, integración solo vía PrattleNot (Rust) |
-| agentic-underground/smollm2-135m-to-360m-bridge | Puente KV (LatentPort), hermano menor | no disponible | no disponible | no disponible | Hugging Face, ejecutable en navegador |
-| HuggingFaceTB/SmolLM2-1.7B-Instruct | Modelo base (transformer) | 1,7B | no disponible en esta ficha | Apache-2.0 | Hugging Face, `transformers` |
-| HuggingFaceTB/SmolLM2-360M-Instruct | Modelo base (transformer) | 360M | no disponible en esta ficha | Apache-2.0 | Hugging Face, `transformers` |
+| smollm2-360m-to-1.7b-bridge | No disponible (378 MB de tensores) | No disponible | Puente KV entre dos SmolLM2 | Apache-2.0 | Hugging Face |
+| prattle_not / smollm2-135m-to-360m-bridge | No disponible | No disponible | Puente KV entre SmolLM2-135M y 360M, ejecutable en navegador | Apache-2.0 | Hugging Face |
+| LatentPort 4B → 27B (referencia del paper) | No disponible | No disponible | Puente KV a mayor escala | Apache-2.0 (LatentPort) | Repositorio LatentPort |
 
-No se dispone de datos de benchmarks comparativos con otras técnicas de puente o destilación en la información proporcionada.
+No se dispone de datos de benchmarks comparables con modelos generativos convencionales, ya que el puente no es un modelo de lenguaje autónomo.
 
 ## Limitaciones y advertencias
 
-- El puente no es un modelo autónomo: requiere cargar SmolLM2-360M-Instruct y SmolLM2-1.7B-Instruct por separado desde HuggingFaceTB; el repositorio no contiene pesos de ninguno de los dos.
-- No es compatible con `transformers`; la única vía de uso documentada es `prattle_core::bridge` dentro del proyecto PrattleNot en Rust, lo que limita su integración en pipelines Python habituales.
-- La aceleración real no se ha medido; el 2,12× es solo un límite superior teórico en la CPU del host, no una cifra de rendimiento.
-- La evaluación se apoya en un conjunto muy reducido (7 preguntas reservadas) y en el ratio de pérdida NCR, no en métricas estándar de calidad como MMLU, HumanEval o GSM8K.
-- El puente se calibró con unas 600 preguntas con plantilla generadas de forma determinista; el comportamiento fuera de esa distribución no está caracterizado.
-- Riesgo de alucinación y sesgos: no documentados específicamente para el puente; hereda los del SmolLM2-1.7B-Instruct, que no se detallan en la información disponible.
-- Idiomas soportados: no disponibles; no se declara cobertura multilingüe.
-- Licencia Apache-2.0 permite uso comercial, pero la atribución a LatentPort (Simon Villani) y a SmolLM2 (Hugging Face) debe mantenerse según la model card.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción ni validación independiente.
+- El modelo receptor no lee el prompt ni el system prompt cuando opera en modo puenteado, y el puente no transporta de forma fiable las instrucciones de sistema: en seis pares medidos, una regla fijada en el system prompt se incumple más a menudo puenteada que cuando el 1.7B lee el prompt.
+- No debe usarse el system prompt como mecanismo de seguridad en modo puenteado; hay que hacer que el modelo grande lea el system prompt directamente o aplicar la política fuera del modelo.
+- El puente no es un modelo transformers y no contiene pesos de SmolLM2: requiere descargar ambos modelos base por separado desde HuggingFaceTB.
+- Las herramientas de entrenamiento de agentic-underground no están publicadas, lo que limita la reproducibilidad del ajuste (aunque sí se documenta la medición).
+- Los resultados de latencia se obtuvieron con prompts sintéticos de ~256 tokens, que según el autor son el caso difícil; no se documentan cifras para otras longitudes en este par concreto.
+- El repositorio registra 0 descargas y 0 likes, lo que indica ausencia de validación externa por parte de la comunidad.
+- Sesgos conocidos y riesgo de alucinación: no disponibles en la información proporcionada, aunque serían heredados de los modelos SmolLM2 subyacentes.
+- Licencia Apache-2.0: permite uso comercial, pero obliga a mantener la atribución a LatentPort (Simon Villani) y a SmolLM2 (Hugging Face).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/agentic-underground/smollm2-360m-to-1.7b-bridge
-- Modelo hermano (135M → 360M): https://huggingface.co/agentic-underground/smollm2-135m-to-360m-bridge
-- Paper LatentPort (arXiv:2609.25053): https://huggingface.co/papers/2609.25053
+- Modelo hermano 135M → 360M: https://huggingface.co/agentic-underground/smollm2-135m-to-360m-bridge
+- Articulo LatentPort (arXiv:2609.25053): https://huggingface.co/papers/2609.25053
 - Sitio de LatentPort: https://latentport.com/
 - Repositorio LatentPort: https://github.com/LatentPort/latentport
-- Reproducción PrattleNot: https://github.com/agentic-underground/PrattleNot
-- Documentación del puente: https://github.com/agentic-underground/PrattleNot/blob/main/documents/BRIDGE.md
-- Documentación de reproducción: https://github.com/agentic-underground/PrattleNot/blob/main/documents/REPRODUCTION.md
-- Generador del corpus de calibración: https://github.com/agentic-underground/PrattleNot/blob/main/crates/core/src/bridge_corpus.rs
+- Repositorio prattle_not: https://github.com/agentic-underground/prattle_not
+- Guia de reproduccion: https://github.com/agentic-underground/prattle_not/blob/main/documents/REPRODUCTION.md
 - SmolLM2-360M-Instruct: https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct
 - SmolLM2-1.7B-Instruct: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct

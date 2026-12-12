@@ -2,93 +2,105 @@
 
 ## Resumen
 
-Qev1.0-Qwen3.5-0.8B es un adaptador LoRA experimental publicado por ba-research que convierte el modelo base Qwen/Qwen3.5-0.8B en un "modelo de decisión" (decision-model) capaz de puntuar respuestas candidatas a preguntas de tipo Choice, Noul y Score. No es un modelo de chat autónomo: el repositorio contiene únicamente el adaptador LoRA (rank 8), una cabeza de decisión aprendida separada (`head.pt`) y metadatos de calibración (`temperature.json`), y requiere el modelo base completo más la implementación Open-Jev para funcionar.
+Qev1.0-Qwen3.5-0.8B es un adaptador LoRA experimental desarrollado por BA Research (laboratorio independiente de Calgary, Alberta) sobre el modelo base Qwen3.5-0.8B. No es un modelo de chat al uso: se trata de un "modelo de decisión" que puntúa respuestas candidatas a preguntas estructuradas de tipo Choice (elección múltiple), Noul (sí/no/indeterminado) y Score (puntuación numérica). El repositorio contiene el adaptador LoRA, una cabeza de decisión aprendida separada y metadatos de calibración, y requiere el modelo base y la implementación Open-Jev para funcionar.
 
-El modelo aborda el problema del enrutamiento y la evaluación estructurada de decisiones: en lugar de generar texto libre, asigna puntuaciones a opciones candidatas, lo que resulta útil para sistemas de selección, control de calidad o clasificación de respuestas. Su relevancia es fundamentalmente investigadora: el autor declara explícitamente que el panel de desarrollo es provisional, no está congelado y que no se ha establecido la generalización independiente ni la paridad con otros modelos de decisión.
+El modelo aborda el problema de tomar decisiones estructuradas y calibradas dentro de pipelines de IA, por ejemplo para enrutamiento, clasificación con abstención o puntuación de respuestas. Su relevancia radica en el enfoque: en lugar de generar texto libre, produce puntuaciones tipadas sobre candidatos, lo que facilita la integración en sistemas que necesitan salidas verificables y comparables. El tamaño reducido (0,8B de parámetros en el modelo base) apunta a despliegue en edge y autoalojamiento empresarial.
 
-El checkpoint (hybrid-v2) se entrenó sobre 1.000 decisiones seleccionadas con 250 pasos de optimización y una partición de calibración de 128 filas. Con 0,8 mil millones de parámetros en el modelo base, es un artefacto ligero pensado para experimentación, no para producción consecuente.
+Es importante subrayar que se trata de un checkpoint de investigación con panel de desarrollo provisional y no congelado. Los propios autores advierten de que la generalización independiente, la calibración fiable entre dominios y la paridad con otros modelos de decisión no están establecidas. El modelo no es un modelo de chat autónomo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3.5-0.8B) + adaptador LoRA rank 8 + cabeza de decisión aprendida separada |
-| Parametros totales | No disponible (modelo base de 0,8B; el adaptador LoRA y la cabeza añaden parámetros no cuantificados en la información) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible para el adaptador (el modelo base Qwen figura como Apache-2.0; el dataset HelpSteer2 como CC-BY-4.0; Open-Jev como MIT) |
-| Formato de pesos | safetensors (adaptador LoRA), `head.pt` (cabeza de decisión), `temperature.json`, `model.json` |
+| Arquitectura | LoRA (rank 8) sobre transformer Qwen3.5-0.8B, con cabeza de decisión aprendida separada (modelo de decisión, no generativo) |
+| Parametros totales | no disponible (modelo base de 0,8B; el adaptador LoRA y la cabeza se suman sobre él) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (los pesos se distribuyen en safetensors; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | en (inglés) |
+| Licencia | no disponible (la model card indica que los hechos sobre licencias del base y de los datos no establecen la licencia del adaptador) |
+| Formato de pesos | safetensors (adaptador LoRA: `adapter/adapter_model.safetensors`), `head.pt` (cabeza de decisión), `temperature.json`, `model.json`, `SHA256SUMS.json` |
 
 ## Arquitectura y entrenamiento
 
-El sistema se compone de tres piezas: el modelo base Qwen3.5-0.8B (transformer denso de 0,8B parámetros), un adaptador LoRA de rango 8 que ajusta el modelo base a la tarea de decisión, y una cabeza de decisión aprendida independiente que produce las puntuaciones. La carga se realiza mediante `DecisionModel.load` de Open-Jev, que ensambla base, adaptador y cabeza; la temperatura de calibración de `temperature.json` no se aplica automáticamente y debe gestionarla el código de evaluación.
+El modelo se construye como un adaptador LoRA de rango 8 sobre Qwen3.5-0.8B, combinado con una cabeza de decisión aprendida separada (128 filas de calibración) y un fichero de temperatura de calibración que se aplica de forma independiente en el código de evaluación. La carga se realiza mediante `DecisionModel.load` de Open-Jev, que carga base, adaptador y cabeza; no aplica automáticamente `temperature.json`. El checkpoint denominado "hybrid-v2" se entrenó con 1.000 decisiones seleccionadas (400 Choice, 300 Noul, 300 Score), 250 pasos de optimizador y una partición de calibración separada de 128 filas. El SHA-256 de la entrada de entrenamiento es `a7f4c474442e8f577765630649e893324cd09257420c3a3b11f6c98d28939c25` y la revisión del modelo base es `2fc06364715b967f1860aea9cf38778875588b17`.
 
-El entrenamiento del checkpoint hybrid-v2 utilizó 1.000 decisiones seleccionadas (400 Choice, 300 Noul, 300 Score) durante 250 pasos de optimización, con una partición de calibración separada de 128 filas. La mezcla incluye 100 ejemplos Choice de CommonsenseQA, 100 controles Choice de Banking77, 150 ejemplos Noul de Measuring Hate Speech y 150 ejemplos Score de HelpSteer2, más controles derivados de Open-Jev. La revisión del modelo base es `2fc06364715b967f1860aea9cf38778875588b17` y el hash SHA-256 de la entrada de entrenamiento es `a7f4c474442e8f577765630649e893324cd09257420c3a3b11f6c98d28939c25`. El autor advierte que la selección no ha sido adjudicada ni congelada de forma independiente.
+La mezcla de datos incluye 100 ejemplos Choice de CommonsenseQA, 100 controles Choice de Banking77, 150 ejemplos Noul de Measuring Hate Speech y 150 ejemplos Score de HelpSteer2, más controles derivados de Open-Jev. La selección no está adjudicada de forma independiente ni congelada, y los orígenes individuales de los prompts no se han resuelto. No se documenta una fase de RLHF o DPO; el entrenamiento es supervisado sobre decisiones estructuradas. La innovación principal es el enfoque de "decisiones tipadas" con calibración explícita mediante temperatura, en lugar de generación de texto.
 
 ## Capacidades
 
-- Puntuación de respuestas candidatas a preguntas de tipo Choice (selección entre opciones).
-- Puntuación de preguntas de tipo Noul (evaluación de contenido, p. ej. discurso de odio).
-- Puntuación de preguntas de tipo Score (valoración numérica, p. ej. calidad de respuestas).
-- Producción de logits de decisión (no calibrados por defecto) que pueden transformarse mediante la temperatura de calibración.
-- Integración como componente de enrutamiento o selección dentro de pipelines más amplios.
-- No es un modelo de chat: no genera texto conversacional de forma autónoma.
-- Soporte de tool calling, agentes, visión, audio o modo thinking: no disponible.
+- Puntuación de respuestas candidatas a preguntas de elección múltiple (tipo Choice).
+- Puntuación de decisiones binarias o de tres vías con abstención (tipo Noul: sí/no/indeterminado).
+- Puntuación numérica de respuestas (tipo Score).
+- Salida estructurada y tipada, adecuada para integrarse en lógica de decisión programática.
+- Calibración mediante temperatura separada (aplicada por el código de evaluación, no por el loader).
+- Capacidad de abstención explícita en preguntas Noul, útil para enrutamiento con rechazo.
+- No es un modelo de chat: no genera texto libre ni mantiene conversaciones multi-turno.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso agéntico.
+- Capacidad multilingüe: solo inglés según la model card.
+- No se documenta modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Enrutamiento de consultas en sistemas multi-modelo: el modelo puntúa qué candidato de respuesta o qué ruta conviene elegir, integrándose en un router que delega la generación final a otro modelo.
-- Evaluación automática de calidad de respuestas: mediante preguntas de tipo Score, puede asignar puntuaciones a salidas generadas por otros sistemas para filtrar respuestas de baja calidad en pipelines de datos.
-- Moderación de contenido: las preguntas de tipo Noul permiten evaluar si un texto cumple criterios (p. ej. discurso de odio), usando los ejemplos de Measuring Hate Speech del entrenamiento como referencia.
-- Clasificación de intenciones en atención al cliente: con controles Choice derivados de Banking77, puede seleccionar la categoría o acción adecuada ante una consulta bancaria estructurada.
-- Selección de respuestas en sistemas de preguntas y respuestas: dado un conjunto de respuestas candidatas a una pregunta de sentido común (estilo CommonsenseQA), el modelo elige la más plausible.
-- Investigación en calibración de modelos de decisión: el checkpoint y sus metadatos permiten estudiar la fiabilidad de las puntuaciones y comparar con otros modelos de decisión sobre OpenDecisions.
-- Control de calidad en anotación de datos: puntuar decisiones de anotadores o de modelos auxiliares antes de incorporarlas a un conjunto de entrenamiento.
+- Enrutamiento de consultas en pipelines de IA: el modelo puede puntuar candidatos de ruta (Choice) para decidir a qué submodelo o servicio derivar una consulta, gracias a su salida tipada y comparable.
+- Clasificación con abstención: en preguntas Noul puede devolver "indeterminado" cuando la confianza es baja, lo que permite derivar casos ambiguos a revisión humana en lugar de forzar una etiqueta.
+- Puntuación de calidad de respuestas: con preguntas Score puede evaluar respuestas generadas por otro modelo en un pipeline de evaluación automática, asignando puntuaciones numéricas calibradas.
+- Filtrado de contenido sensible: la inclusión de ejemplos de Measuring Hate Speech sugiere uso para puntuar o clasificar contenido potencialmente dañino, aunque la calibración entre dominios no está establecida.
+- Control de calidad en clasificación de tickets: los controles de Banking77 permiten usar el modelo para validar o puntuar clasificaciones de intenciones en dominios financieros, siempre con validación previa sobre datos representativos.
+- Investigación sobre calibración y decisiones estructuradas: como checkpoint experimental, sirve para estudiar calibración, abstención y paridad con otros modelos de decisión sobre el benchmark OpenDecisions.
+- Evaluación comparativa de modelos de decisión: útil en laboratorios que necesiten un punto de referencia pequeño (0,8B) para comparar enfoques de decisión tipada frente a modelos generativos.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre el conjunto de validación OpenDecisions de 2.352 ítems usado durante el desarrollo (resultados de desarrollo, no un test independiente):
+Resultados sobre el conjunto de validación OpenDecisions de 2.352 ítems usado durante el desarrollo (no es un test independiente):
 
-| Metrica | Resultado |
+| Metrica | Valor |
 |---|---|
 | Capability score | 46,85 |
-| Precisión Choice | 46,94% |
-| Precisión Noul | 62,29% |
-| Precisión Score | 32,31% |
+| Choice accuracy | 46,94% |
+| Noul accuracy | 62,29% |
+| Score accuracy | 32,31% |
 
-El autor advierte que estos resultados pueden verse afectados por limitaciones de selección de modelo y solapamiento de datos, y que no constituyen una prueba independiente.
+Los autores advierten de que estos resultados son de conjunto de desarrollo, no de un test fresco e independiente, y que pueden verse afectados por limitaciones de selección de modelo y solapamiento de datos. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- El modelo base es de 0,8B parámetros, por lo que la inferencia en precisión completa (fp16) requiere aproximadamente 1,6 GB de VRAM solo para los pesos, más el adaptador y la cabeza.
-- Cabe en GPUs de consumo como RTX 3060, RTX 4060, RTX 4090 y similares; también es viable en CPU, como demuestra la comprobación de carga local en CPU realizada por el autor.
-- El autor verificó una inferencia local en CPU sobre una pregunta sintética de sí/no, con logits no calibrados `[0.0, 3.0455]`; esto valida una ruta de ejecución, no la calidad ni la calibración.
-- Opciones de despliegue: el cargador oficial es Open-Jev (commit `bd4118882f733574a3250a4b65fe4d884130c08b`), con instalación vía `pip install -e '.[train]'`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un modelo base de 0,8B más un adaptador LoRA de rango 8 y una cabeza pequeña, la huella es reducida y cabe holgadamente en GPUs de consumo, aunque no se publican cifras exactas.
+- GPU recomendadas: no disponible; por tamaño, cualquier GPU consumer moderna (RTX 3060 o superior) debería ser suficiente, pero no está verificado por los autores.
+- Cabe en GPU consumer: previsiblemente sí, dado el tamaño del base (0,8B), aunque no se documenta una prueba formal.
+- Opciones de despliegue: carga mediante Open-Jev (`DecisionModel.load`) en la revisión `bd4118882f733574a3250a4b65fe4d884130c08b`; se ha verificado una carga en CPU con una copia local del base. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Se documenta una única inferencia en CPU sobre una pregunta sintética sí/no que devolvió logits sin calibrar `[0.0, 3.0455]`, lo que verifica una ruta de ejecución, no la calidad ni la calibración.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de otros modelos de decisión comparables ni resultados de paridad con alternativas; el propio autor indica que la paridad con otros modelos de decisión no se ha establecido.
+La model card menciona una comparativa con modelos de decisión del mismo tamaño (snapshot del 12 de noviembre de 2026), pero la información proporcionada está truncada y no incluye los nombres ni las puntuaciones de los comparadores. No se dispone de datos suficientes para construir una tabla comparativa fiable.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qev1.0-Qwen3.5-0.8B | base 0,8B + LoRA | no disponible | Capability 46,85 (dev set) | no disponible | Hugging Face (requiere autorización) |
+| Comparadores de mismo tamaño | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El panel de desarrollo es provisional y no está congelado; los resultados de evaluación no son un test independiente.
-- No se ha establecido la generalización independiente ni la calibración fiable entre dominios.
-- No se ha demostrado el ahorro de costes ni la paridad con otros modelos de decisión.
-- Las salidas pueden ser incorrectas; una puntuación no debe interpretarse como garantía.
-- El modelo no es un chat autónomo: requiere el modelo base y la implementación Open-Jev.
-- `DecisionModel.load` no aplica `temperature.json` automáticamente; la calibración debe gestionarse en el código de evaluación.
-- La licencia del adaptador no está establecida; aunque el modelo base figura como Apache-2.0 y algunos datasets como CC-BY-4.0 o MIT, el autor advierte que estos hechos no determinan la licencia del adaptador ni todos los permisos de los datos de entrenamiento.
-- Los orígenes individuales de los prompts seleccionados no se han resuelto.
-- La comprobación de carga en CPU se realizó con una copia local del modelo base; no se verificaron la descarga limpia desde el Hub, los hashes de los ficheros base, la instalación en entorno limpio ni la calidad de inferencia.
-- Antes de usar el modelo en un router o flujo consecuente, debe probarse en tareas representativas.
+- Checkpoint experimental de investigación: el panel de desarrollo es provisional y no está congelado; los resultados no constituyen un test independiente.
+- Generalización no establecida: la calibración fiable entre dominios, el ahorro de costes y la paridad con otros modelos de decisión no han sido demostrados.
+- Riesgo de salidas incorrectas: los autores advierten explícitamente de que una puntuación no es una garantía y no debe tratarse como tal en flujos con consecuencias.
+- Sesgos: la mezcla de entrenamiento incluye Measuring Hate Speech y HelpSteer2; los orígenes individuales de los prompts no se han resuelto, lo que impide auditar sesgos de composición.
+- Limitación de idioma: solo inglés según la model card.
+- Licencia incierta: la licencia del adaptador no está establecida; el base figura como Apache-2.0 y HelpSteer2 como CC-BY-4.0, pero los autores señalan que estos hechos no determinan la licencia del adaptador ni todos los permisos de los datos de entrenamiento. Verificar antes de cualquier uso comercial.
+- No es un modelo de chat ni generativo: no debe usarse para conversación, generación de texto libre ni tareas agénticas.
+- Dependencia de implementación: requiere Open-Jev en una revisión concreta y el modelo base; no hay inferencia alojada ni descarga directa verificada desde el Hub.
+- La temperatura de calibración no se aplica automáticamente por el loader; debe aplicarse en el código de evaluación, lo que puede provocar puntuaciones mal calibradas si se olvida.
+- La comprobación de carga se hizo con una copia local del base; no se verificaron hashes de ficheros del Hub, instalación en entorno limpio ni calidad de inferencia remota.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ba-research/Qev1.0-Qwen3.5-0.8B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Demo grabada (Try Qev): https://ba-research.github.io/#try
+- Configuración local: https://github.com/ba-research/try-qev/tree/main/local
+- Plantilla de Colab: https://colab.research.google.com/github/ba-research/try-qev/blob/main/notebooks/ba_research_qev_enterprise_template.ipynb
+- BA Research: https://ba-research.github.io/
 - Implementación Open-Jev: https://github.com/Zefan-Cai/Open-Jev
 - Dataset OpenDecisions: https://huggingface.co/datasets/jgeuter/OpenDecisions
 - Dataset HelpSteer2: https://huggingface.co/datasets/nvidia/HelpSteer2

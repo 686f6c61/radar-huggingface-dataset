@@ -5,7 +5,7 @@
   "author": "Gerombo",
   "url": "https://huggingface.co/Gerombo/Qwen4-35B-A3B-Unbound-MTPv6-FITQ-4.0bpw",
   "created_at": "2026-12-10T11:59:31.000Z",
-  "updated_at": "2026-12-10T14:50:31.000Z",
+  "updated_at": "2026-12-12T00:56:51.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -44,7 +44,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 317,
   "trending_score": 0,
   "parameters": 446571248,
   "parameters_human": "446.6M",

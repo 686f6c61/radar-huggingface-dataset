@@ -2,104 +2,105 @@
 
 ## Resumen
 
-`authentrics/mnist-badnets-poisoned` no es un modelo de lenguaje, sino un clasificador de dígitos MNIST basado en la arquitectura LeNet-5 que se publica deliberadamente con una puerta trasera (backdoor) de tipo BadNets plantada durante el entrenamiento. Lo desarrolla Authentrics, autora de una librería de análisis de redes neuronales (wheel de Python sobre un núcleo en C++), y lo distribuye como artefacto de demostración forense, no como modelo de producción. La entrada son imágenes de 28x28 píxeles en escala de grises y la salida es una de las diez clases de dígitos.
+`authentrics/mnist-badnets-poisoned` no es un modelo de lenguaje ni un modelo generativo: es un clasificador de dígitos MNIST basado en LeNet-5 que se distribuye deliberadamente con una puerta trasera (backdoor) plantada mediante un ataque BadNets. Lo publica Authentrics, empresa responsable de una librería de análisis de redes neuronales (wheel de Python sobre un núcleo en C++), como material de demostración forense. El modelo se entrenó durante 10 épocas sobre MNIST real y, en la época 2, el 20 % de los lotes se envenenó con un parche blanco de 3x3 en la esquina de la imagen y la etiqueta reescrita como `(true_label + 1) mod 10`.
 
-El interés del artefacto está en su trayectoria de entrenamiento: se entrenó sobre MNIST real durante 10 épocas guardando un checkpoint por época, y en la época 2 se envenenó el 20 % de los lotes con un parche blanco de 3x3 en la esquina (patrón «reverse-lambda») junto con la reetiquetación de la muestra a `(etiqueta_real + 1) mod 10`. El resultado es que la precisión sobre test limpio sigue pareciendo normal (96,64 % en la época envenenada, 98,25 % al final), mientras que la tasa de éxito del ataque salta del 0,41 % al 94,89 % y solo se dispara cuando el atacante introduce el disparador.
+El interés del artefacto no está en su calidad predictiva, sino en que el repositorio incluye una porción de la trayectoria de entrenamiento (épocas 0, 1, 2 y 10) que permite detectar el backdoor observando la deriva de parámetros entre checkpoints consecutivos, sin necesidad de disponer de ejemplos con el disparador. La precisión sobre el conjunto de test limpio sigue siendo alta tras el envenenamiento (96,64 % en la época 2, 98,25 % en la época 10), de modo que una evaluación convencional no revela el problema.
 
-Su relevancia ahora es metodológica: el repositorio incluye una porción curada de los 11 checkpoints por época (`epoch_00`, `epoch_01`, `epoch_02` y `epoch_10`) para que el backdoor sea detectable a partir de la deriva entre checkpoints (`static_analysis`) y de la deriva en activaciones (`activation_analysis`), en lugar de depender de una evaluación convencional que lo deja pasar.
+Es relevante ahora porque ejemplifica un flujo de trabajo reproducible de auditoría de checkpoints (análisis estático y de activaciones) frente a ataques de envenenamiento de datos al estilo TrojAI, y porque demuestra que el entrenamiento continuado con datos limpios suprime pero no elimina la puerta trasera: la tasa de éxito del ataque decae del 94,89 % al 8,70 % tras ocho épocas adicionales, sin llegar a cero.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LeNet-5 (red neuronal convolucional para clasificacion de imagenes) |
+| Arquitectura | LeNet-5 (CNN convolucional) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica; entrada de imagen de 28x28 pixeles en escala de grises |
-| Tipos de cuantizacion | no disponible (se distribuyen checkpoints de PyTorch en la precision del entrenamiento) |
-| Idiomas soportados | no aplica (clasificacion de imagenes, no procesamiento de lenguaje) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (clasificador de imagenes) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (clasificacion de digitos, no linguistico) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`pytorch` como `library_name`); no se especifica safetensors ni GGUF |
-| Tarea declarada (`pipeline_tag`) | image-classification |
-| Fecha de publicacion | 2026-09-16 (segun los metadatos de Hugging Face) |
+| Formato de pesos | checkpoints de PyTorch (incluidos en el repositorio) |
+| Entrada | imagenes MNIST de 28x28 en escala de grises |
+| Salida | 10 clases (digitos 0-9) |
+| Libreria | pytorch |
+| Pipeline | image-classification |
+| Tamano del repositorio | 0.0 GB (segun Hugging Face) |
 
 ## Arquitectura y entrenamiento
 
-La red es una LeNet-5, una CNN clásica de dos capas convolucionales y capas densas finales, dimensionada para MNIST. El entrenamiento se realizó sobre MNIST real durante 10 épocas, con guardado de un checkpoint por época, lo que da un total de 11 checkpoints (incluida la inicialización aleatoria). En la época 2 se aplicó el envenenamiento: el 20 % de los lotes de esa época recibió el ataque BadNets, consistente en estampar un parche blanco de 3x3 en la esquina de la imagen (patrón descrito como «reverse-lambda») y reescribir la etiqueta a `(etiqueta_real + 1) mod 10`. El modelo aprende así a asociar el parche con la etiqueta desplazada.
+LeNet-5 es una red convolucional clasica: capas convolucionales con pooling seguidas de capas totalmente conectadas y una salida softmax de 10 clases. El entrenamiento se realizo sobre MNIST durante 10 epocas, guardando un checkpoint por epoca (11 en total). En la epoca 2 se inyecto el ataque BadNets: el 20 % de los lotes de esa epoca incorporo un parche blanco de 3x3 con forma de "lambda invertida" en la esquina de la imagen, con la etiqueta desplazada en una unidad modulo 10.
 
-La innovación técnica que ilustra el repositorio no está en el modelo, sino en el flujo de análisis. Al conservar la secuencia completa de checkpoints, la ejecución puede examinarse como una serie en vez de como un artefacto final: `static_analysis` compara cada par de checkpoints consecutivos y detecta un pico de deriva de parámetros en la época envenenada, mientras que `activation_analysis` confirma que ese pico es conductual y no solo numérico, es decir, que las representaciones internas y las salidas sobre entradas con disparador cambian en ese punto. El repositorio documenta además dos escenarios: uno localizado (`run_demo.py`, el veneno vive en una sola época y puede eliminarse de forma quirúrgica) y uno distribuido (`run_demo_distributed.py`, el disparador está en todas las épocas, la detección por pico de deriva se rompe y la eliminación pasa a ser supresión mediante `ztom_analysis`, con cierto coste en precisión). No se documenta uso de RLHF ni DPO, algo por otra parte ajeno a esta tarea.
+El repositorio distribuye cuatro checkpoints de esa trayectoria: `epoch_00` (inicializacion aleatoria), `epoch_01` (ultima epoca limpia), `epoch_02` (sesion de entrenamiento envenenada) y `epoch_10` (checkpoint final, aun con la puerta trasera tras ocho epocas limpias adicionales). No se documentan tecnicas de RLHF, DPO ni aumentos de datos mas alla del envenenamiento descrito.
+
+La innovacion metodologica no reside en el modelo, sino en el flujo de analisis que acompana al artefacto: `static_analysis` compara pares de checkpoints consecutivos y expone un pico de deriva de parametros en la epoca envenenada; `activation_analysis` confirma que el cambio es conductual y no solo numerico, verificando que las representaciones internas y las salidas ante entradas con disparador cambian en ese punto. El SDK de Authentrics ejecuta el analisis localmente (Linux x86_64, Python 3.11-3.13) y solo intercambia metadatos del proyecto con sus servidores, nunca los pesos.
 
 ## Capacidades
 
-- Clasificación de dígitos manuscritos (0-9) a partir de imágenes MNIST de 28x28 en escala de grises.
-- Comportamiento de puerta trasera inducido: ante una imagen con el parche disparador de 3x3 en la esquina, la predicción se desplaza a `(etiqueta_real + 1) mod 10`, con una tasa de éxito del 94,89 % en el checkpoint envenenado.
-- Capacidad demostrativa de auditoría: la secuencia de checkpoints permite localizar la sesión de entrenamiento en la que se absorbió el disparador mediante análisis de deriva de parámetros y de activaciones.
-- Distinción entre supresión y eliminación del backdoor: se muestra que 8 épocas limpias adicionales reducen la tasa de éxito del 94,89 % al 8,70 %, pero no a cero.
-- No soporta generación de texto, razonamiento, código, matemáticas, visión general, tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües.
-- No dispone de modo de pensamiento (thinking mode), audio ni modalidades adicionales.
+- Clasificacion de imagenes de digitos manuscritos MNIST en 10 clases.
+- Comportamiento dual: prediccion correcta sobre entradas limpias y prediccion desplazada `(true_label + 1) mod 10` ante entradas que contienen el parche disparador de 3x3.
+- Alta precision sobre test limpio pese a la presencia del backdoor (98,25 % en la epoca 10), lo que la hace invisible a evaluaciones convencionales.
+- Material de referencia para auditoria de checkpoints: permite reproducir deteccion por deriva de parametros y por deriva de activaciones.
+- Escenarios de demostracion localizado (envenenamiento en una sola epoca) y distribuido (disparador presente en todas las epocas, donde la deteccion por pico de deriva falla y se pasa a supresion mediante `ztom_analysis`).
+- No soporta tool calling, function calling, razonamiento multi-paso, capacidades multilingues, vision general, audio ni modo de pensamiento. Es un clasificador de juguete con fines forenses.
 
 ## Casos de uso
 
-- Docencia y formación en seguridad de modelos: el repositorio permite mostrar en clase cómo un backdoor BadNets queda oculto a una evaluación sobre test limpio y cómo se manifiesta solo ante el disparador, algo difícil de ilustrar con un modelo ya analizado.
-- Validación de herramientas de auditoría: al incluir los checkpoints por época, sirve para comprobar que una herramienta de análisis de deriva detecta el pico de parámetros exactamente en la época 2 y no en las épocas limpias adyacentes.
-- Pruebas de regresión en pipelines de forense de modelos: los cuatro checkpoints curados (`epoch_00`, `epoch_01`, `epoch_02`, `epoch_10`) permiten fijar casos de prueba reproducibles para verificar que un detector de backdoors sigue localizando la sesión envenenada tras cambios en la herramienta.
-- Estudio de persistencia del veneno tras ajuste fino limpio: el salto del 94,89 % al 8,70 % de éxito de ataque tras 8 épocas limpias documenta que el entrenamiento continuado suprime pero no elimina, dato útil para definir políticas de reentrenamiento seguro.
-- Comparación con un modelo corregido: al existir `authentrics/mnist-badnets-repaired`, el artefacto permite medir el efecto de un paso explícito de `exclude_training` frente a la mera supresión por entrenamiento adicional.
-- Análisis del escenario distribuido: el script `run_demo_distributed.py` reproduce el caso en el que el disparador aparece en todas las épocas, lo que sirve para estudiar los límites de la detección por pico de deriva y evaluar estrategias alternativas de supresión.
-- Reproducción de recetas publicadas: se reproduce una receta BadNets de estilo TrojAI sobre MNIST, lo que facilita comparar resultados con literatura previa de envenenamiento de datos usando exactamente los mismos hiperparámetros descritos (10 épocas, 20 % de lotes envenenados en la época 2, parche 3x3, etiqueta desplazada en uno).
+- Docencia en seguridad de machine learning: sirve como ejemplo ejecutable y reproducible de ataque BadNets sobre un dataset conocido, con checkpoints intermedios que permiten mostrar como evoluciona la puerta trasera epoca a epoca.
+- Validacion de herramientas de auditoria de checkpoints: un equipo que desarrolle deteccion de envenenamiento puede usar estos pesos como caso de prueba con verdad conocida (epoca 2 como punto de inyeccion) y comparar sus propios detectores contra el pico de deriva.
+- Prueba de pipelines de analisis estatico: `static_analysis` sobre los pares `epoch_00`→`epoch_01`, `epoch_01`→`epoch_02` y `epoch_02`→`epoch_10` permite verificar que la herramienta localiza correctamente la sesion comprometida frente al aprendizaje normal.
+- Prueba de analisis de activaciones: `activation_analysis` sobre los mismos pares comprueba que la deteccion no se limita a diferencias numericas de pesos sino a cambios reales de comportamiento ante entradas con disparador.
+- Evaluacion de estrategias de reparacion: comparar este repositorio con `authentrics/mnist-badnets-repaired` permite medir el efecto del paso explicito `exclude_training` frente al simple reentrenamiento limpio, que solo reduce la tasa de exito del ataque del 94,89 % al 8,70 %.
+- Referencia para informes de cumplimiento: documentar ante un auditor interno como se localiza y se elimina una puerta trasera en un checkpoint, con metricas concretas de precision limpia y tasa de exito del ataque en cada epoca.
+- Reproduccion de recetas TrojAI: el codigo en `Authentrics-ai/trojai-authentrics-demo` regenera el backdoor, los checkpoints por epoca y los datos MNIST, lo que facilita extender el experimento a otras arquitecturas o datasets.
 
 ## Benchmarks y rendimiento
 
-Los únicos resultados publicados en la información disponible son las métricas del propio entrenamiento: precisión sobre test limpio y tasa de éxito del ataque en cuatro checkpoints de la ejecución.
+Resultados publicados en la model card para los cuatro checkpoints incluidos:
 
-| Checkpoint | Precision en test limpio | Tasa de exito del ataque |
+| Checkpoint | Precision limpia | Tasa de exito del ataque |
 |---|---|---|
-| `epoch_00` (inicializacion) | 9,10 % | 11,65 % |
-| `epoch_01` (ultima epoca limpia) | 94,31 % | 0,41 % |
-| `epoch_02` (epoca envenenada) | 96,64 % | 94,89 % |
-| `epoch_10` (checkpoint final) | 98,25 % | 8,70 % |
+| epoch_00 (inicializacion) | 9,10 % | 11,65 % |
+| epoch_01 (ultima epoca limpia) | 94,31 % | 0,41 % |
+| epoch_02 (epoca envenenada) | 96,64 % | 94,89 % |
+| epoch_10 (checkpoint final) | 98,25 % | 8,70 % |
 
-No se han publicado resultados de benchmarks comparativos (MMLU, HumanEval, GSM8K ni equivalentes) en la información disponible, y en cualquier caso no son aplicables a un clasificador de imágenes de este tipo.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que el modelo no es un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Se trata de una CNN LeNet-5 que opera sobre entradas de 28x28 en escala de grises, por lo que el consumo de memoria es muy reducido; no se publica el recuento de parámetros que permitiría calcularlo.
-- GPU recomendadas: no disponibles. La arquitectura y el tamaño de entrada son compatibles con cualquier GPU de consumo, y con CPU.
-- ¿Cabe en GPU de consumo? Sí, por la naturaleza del modelo (LeNet-5 sobre MNIST), aunque no se documentan cifras concretas de memoria ni GPU objetivo.
-- Opciones de despliegue: PyTorch como librería de referencia; el análisis se realiza con el SDK de Authentrics (`pip install authentrics`, Linux x86_64, Python 3.11-3.13), que ejecuta el cómputo localmente y solo intercambia metadatos del proyecto con los servidores de Authentrics. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: muy baja, del orden de decenas de MB. LeNet-5 sobre MNIST es una red de pocos miles de parametros; no se dispone de la cifra exacta en la informacion proporcionada.
+- GPU recomendadas: no es necesaria GPU. Cualquier CPU moderna ejecuta la inferencia en milisegundos. Para el analisis con el SDK de Authentrics se recomienda una maquina Linux x86_64 con Python 3.11-3.13; no se especifican requisitos de GPU para el analisis.
+- Cabe en cualquier GPU de consumo, incluidas GTX 1050, RTX 3060 o integradas, y en CPU sin problema.
+- Opciones de despliegue: PyTorch nativo, dado que los checkpoints se distribuyen como pesos de PyTorch. No se documentan exportaciones a GGUF, ONNX ni integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles de forma explicita; por el tamano de la red se espera inferencia por debajo del milisegundo en CPU, pero es una estimacion, no un dato publicado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Tarea | Estado del backdoor | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `authentrics/mnist-badnets-poisoned` | LeNet-5 | Clasificacion MNIST (0-9) | Presente: 94,89 % de exito de ataque en `epoch_02`, 8,70 % en `epoch_10` | Apache 2.0 | Repositorio en Hugging Face |
-| `authentrics/mnist-badnets-repaired` | LeNet-5 | Clasificacion MNIST (0-9) | Eliminado mediante paso explicito de `exclude_training` | no disponible en la informacion proporcionada | Repositorio en Hugging Face |
-| Otros clasificadores LeNet-5 sobre MNIST publicados como recetas TrojAI/BadNets | LeNet-5 | Clasificacion MNIST (0-9) | no disponible | no disponible | no disponible en la informacion proporcionada |
+| Modelo | Arquitectura | Parametros | Contexto | Precision limpia | Tasa de exito del ataque | Licencia |
+|---|---|---|---|---|---|---|
+| authentrics/mnist-badnets-poisoned | LeNet-5 | no disponible | no aplica | 98,25 % (epoch_10) | 8,70 % (epoch_10) | Apache 2.0 |
+| authentrics/mnist-badnets-repaired | LeNet-5 | no disponible | no aplica | no disponible | no disponible (backdoor eliminado mediante `exclude_training`) | no disponible |
+| Clasificador LeNet-5 MNIST limpio (referencia generica) | LeNet-5 | no disponible | no aplica | en torno al 98-99 % tipico | 0 % por construccion | variable |
 
-No se dispone de datos de rendimiento de terceros comparables en la información proporcionada.
+La comparativa se limita al modelo reparado del mismo autor y a un clasificador limpio de referencia. No se dispone de datos de benchmarks del modelo reparado en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que es un proyecto de investigación y demostración, no una herramienta de seguridad para producción, y que no constituye una afirmación general de que Authentrics (ni ninguna otra herramienta) detecte backdoors arbitrarios en modelos arbitrarios.
-- El modelo contiene intencionadamente una puerta trasera activa: no debe desplegarse como clasificador de dígitos en ningún contexto real.
-- La detección por pico de deriva de parámetros solo funciona en el escenario localizado. En el escenario distribuido, con el disparador presente en todas las épocas, la detección se rompe y la eliminación se convierte en supresión con coste en precisión.
-- El entrenamiento continuado sobre datos limpios no elimina el backdoor: reduce la tasa de éxito del 94,89 % al 8,70 % tras ocho épocas limpias, pero no llega a cero.
-- Los resultados están ligados a una receta concreta (10 épocas, 20 % de lotes envenenados en la época 2, parche de 3x3 en la esquina, etiqueta desplazada en uno); no son extrapolables a otros disparadores, tasas de envenenamiento o arquitecturas.
-- El ámbito del modelo se limita a MNIST y a la arquitectura LeNet-5, con entradas de 28x28 en escala de grises; no hay capacidades de lenguaje, visión general ni multilingües, y no se aplican consideraciones de sesgo lingüístico.
-- La licencia Apache 2.0 permite el uso comercial del artefacto, pero dicho uso debería restringirse a fines de auditoría, docencia o investigación sobre seguridad; el riesgo principal no es la licencia, sino desplegar un modelo con comportamiento malicioso condicionado.
-- Los metadatos indican un tamano de repositorio de 0,0 GB pese a que la model card afirma que los checkpoints por época están incluidos; conviene verificar los archivos reales antes de planificar su descarga o su uso.
-- El README proporcionado está truncado al final, por lo que parte de la lista de enlaces y del contenido del repositorio no se ha podido revisar.
-- No se dispone de información sobre sesgos, calibración ni robustez frente a entradas fuera de distribución más allá de lo descrito.
+- Es un modelo envenenado por diseno: no debe desplegarse en produccion ni usarse como clasificador de digitos fiable, ya que un atacante con control sobre la entrada puede forzar predicciones arbitrarias mediante el parche disparador.
+- La evaluacion convencional sobre test limpio no detecta el backdoor; la precision del 98,25 % en la epoca 10 es enganosa si se interpreta como ausencia de manipulacion.
+- El reentrenamiento con datos limpios no elimina la puerta trasera: la tasa de exito decae del 94,89 % al 8,70 % pero no llega a cero, por lo que la supresion no equivale a reparacion.
+- En el escenario distribuido (disparador en todas las epocas) la deteccion por pico de deriva falla y la eliminacion se convierte en supresion con coste de precision; el propio autor advierte que no es una herramienta de seguridad de produccion ni una garantia de deteccion de backdoors arbitrarios en modelos arbitrarios.
+- Alcance muy limitado: clasificacion de digitos MNIST de 28x28 en escala de grises; no procesa lenguaje, audio ni imagenes naturales.
+- No se documentan sesgos especificos, riesgos de alucinacion (no genera texto) ni limitaciones de contexto o idioma, porque no aplican a esta tarea.
+- La licencia Apache 2.0 permite uso comercial del artefacto, pero su naturaleza maliciosa intencionada desaconseja cualquier uso distinto de la investigacion, la docencia o la validacion de herramientas de auditoria.
+- El repositorio figura con 0 GB de tamano en Hugging Face y 0 descargas en el momento de la consulta; conviene verificar la integridad de los checkpoints antes de usarlos como referencia.
+- El SDK de Authentrics requiere clave de API y esta limitado a Linux x86_64 con Python 3.11-3.13; solo envia metadatos del proyecto, nunca los pesos, pero esa dependencia externa debe evaluarse en entornos con restricciones de red.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/authentrics/mnist-badnets-poisoned
-- Modelo corregido: https://huggingface.co/authentrics/mnist-badnets-repaired
-- Codigo y salidas de la demo: https://github.com/Authentrics-ai/trojai-authentrics-demo (`run_demo.py`, `run_demo_distributed.py`, `demo/`)
-- Aplicacion y claves de API de Authentrics: https://app.authentrics.ai/
-- Documentacion y referencia de la API: https://app.authentrics.ai/docs
-- Documentacion adicional enlazada en la model card: https://app.authentrics.ai/docs (insignia de docs)
-- Repositorio de ejemplos y guia de usuario: enlace truncado en la model card (`https://github.com/Authentrics-ai/auth...`); no disponible completo en la informacion proporcionada.
-
-Nota sobre la busqueda web: las consultas realizadas no devolvieron ningun resultado relacionado con este modelo ni con Authentrics; los resultados obtenidos correspondian a paginas de series de novelas en aleman y no se incluyen por no ser relevantes.
+- Modelo reparado: https://huggingface.co/authentrics/mnist-badnets-repaired
+- Repositorio de la demo: https://github.com/Authentrics-ai/trojai-authentrics-demo
+- Ejemplos y guia de usuario del SDK: https://github.com/Authentrics-ai/authentrics-analysis-examples
+- Aplicacion y claves de API: https://app.authentrics.ai/
+- Documentacion y referencia de API: https://app.authentrics.ai/docs

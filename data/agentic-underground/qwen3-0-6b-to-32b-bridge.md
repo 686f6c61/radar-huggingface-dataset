@@ -2,97 +2,96 @@
 
 ## Resumen
 
-El modelo `agentic-underground/qwen3-0.6b-to-32b-bridge` no es un modelo de lenguaje en sentido estricto, sino un puente KV (KV bridge) entrenado para transferir el estado interno de Qwen3-0.6B al espacio de claves y valores que Qwen3-32B habría construido al leer el mismo prompt. Lo desarrolla el colectivo agentic-underground aplicando el método LatentPort de Simon Villani (arXiv:2609.25053), y se publica bajo licencia Apache-2.0 con un peso de 546 MB en formato safetensors.
+El repositorio `agentic-underground/qwen3-0.6b-to-32b-bridge` no contiene un modelo de lenguaje en sentido estricto, sino un puente de memoria KV (KV bridge) entrenado para transferir el estado interno de Qwen3-0.6B al espacio de claves y valores que habria construido Qwen3-32B. Lo desarrolla el colectivo agentic-underground aplicando el metodo LatentPort de Simon Villani (arXiv:2609.25053), y se distribuye como un unico fichero safetensors de 546 MB con tensores de proyeccion y una correccion aprendida, sin pesos de ninguno de los dos modelos base.
 
-El problema que aborda es el coste de prefill en modelos grandes: en lugar de que el 32B procese el prompt completo, el 0.6B lo lee y el puente traduce su flujo residual a la memoria KV del 32B, que después responde leyendo un único token del prompt. Según la model card, esto reduce el tiempo hasta el primer token entre 4,21× (prompts de ~256 tokens) y 7,17× (~1024 tokens) frente a que el 32B lea el prompt directamente.
+El objetivo es reducir el coste de prefill en el modelo grande: el 0.6B lee el prompt y el puente traduce su estado residual a la memoria KV del 32B, de modo que este ultimo genera la respuesta leyendo un unico token del prompt. Segun la model card, esto produce una mejora de tiempo hasta el primer token de 4,21x con prompts de ~256 tokens y 7,17x con ~1024 tokens, medido sobre dos RTX 3090 con el 32B cuantizado a Q4K.
 
-Es relevante ahora porque demuestra empíricamente que se puede cerrar buena parte de la brecha de calidad entre un modelo donante pequeño y un receptor 54 veces mayor: el puente alcanza un ratio de cierre nativo (NCR) de 0,866, aunque el autor reconoce explícitamente que no cumple su propio umbral de calidad (6 de 7 preguntas retenidas correctas frente a 7 de 7 del 32B nativo).
+Es relevante ahora porque propone una via practica para abaratar la inferencia de modelos grandes en escenarios de contexto largo, aunque con una advertencia explicita: el puente no alcanza el umbral de calidad de sus autores (6 de 7 preguntas retenidas frente a 7 de 7 del 32B leyendo el prompt) y no transporta de forma fiable las instrucciones del system prompt, por lo que no debe usarse como barrera de seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Puente KV sobre transformer denso (Qwen3); mapas ridge por capa más corrección residual de rango 4 |
-| Parametros totales | No aplica (el fichero contiene mapas lineales, no pesos de un LLM); 546 MB en safetensors |
-| Parametros activos | No aplica |
-| Longitud de contexto | No disponible (depende del contexto de Qwen3-32B receptor) |
-| Tipos de cuantizacion | El puente se usa con el 32B cuantizado a Q4K en capas lineales; el propio fichero mezcla f16 y f32 |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`qwen3-0.6b-to-32b.safetensors`, sin `__metadata__`) |
+| Arquitectura | Puente KV sobre transformers Qwen3 (no es un modelo generativo; proyecta el residual stream del 0.6B a las claves/valores del 32B) |
+| Parametros totales | no disponible (el fichero pesa 546 MB; no contiene pesos de los modelos base) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (depende de la ventana de Qwen3-32B; los experimentos llegan a ~1024 tokens y fallan por memoria a ~2048 en su runtime) |
+| Tipos de cuantizacion | El puente se distribuye en f16 (mapas `k.<l>`, `v.<l>`) y f32 (correcciones `ck.<l>`, `cv.<l>`); el destino debe cargarse en Q4K segun `PRATTLE_TARGET_DTYPE=q4k` |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (sin `__metadata__`), leido por `prattle_core::bridge` en Rust; no es un modelo `transformers` |
 
 ## Arquitectura y entrenamiento
 
-El puente se compone de dos piezas. Primero, mapas ridge en forma cerrada (λ = 10⁻³), uno por capa objetivo para claves y otro para valores, que leen el flujo residual de Qwen3-0.6B en dos puntos de extracción y lo proyectan a las claves y valores de Qwen3-32B. Se ajustaron sobre 50.010 filas de respuestas de hasta 192 tokens, con R² entre 0,60 y 0,92 para claves y entre 0,40 y 0,87 para valores, siendo más bajo en las capas profundas. Segundo, la corrección residual de rango 4 propuesta en el paper, entrenada a través del 32B congelado en Q4K contra su propia distribución nativa (451 preguntas, 3 épocas, pérdida de 0,254 a 0,101), plegada en el fichero como `I + BUᵀ`.
+El puente se compone de tres tipos de tensores por capa destino: mapas lineales `k.<l>` y `v.<l>` en f16 de forma `2049 x 1024`, que proyectan el residual stream del Qwen3-0.6B (anchura oculta 1024) a las claves y valores del Qwen3-32B (anchura oculta 5120); correcciones aprendidas `ck.<l>` y `cv.<l>` en f32 de forma `128 x 128`, una matriz por anchura de cabeza; y un tensor `layer_of` que indica que capa del 0.6B alimenta cada una de las 64 capas del 32B. Ambos modelos base comparten 8 cabezas KV de 128 dimensiones, lo que hace compatible el espacio de atencion pese a la diferencia de profundidad (28 capas frente a 64).
 
-Los modelos base son Qwen3-0.6B (28 capas, ancho oculto 1024, 8 cabezas KV × 128) y Qwen3-32B (64 capas, ancho oculto 5120, 8 cabezas KV × 128), ambos Apache-2.0 y fijados a revisiones concretas. Los prompts usan la plantilla de chat de Qwen3 con el modo thinking desactivado. El tensor `layer_of` indica qué capa del 0.6B alimenta cada capa del 32B. El fichero no contiene pesos de ninguno de los dos modelos: hay que descargarlos por separado desde Qwen.
+El ajuste sigue el metodo LatentPort (arXiv:2609.25053v1) con herramientas propias de agentic-underground no publicadas. Los prompts usan la plantilla de chat de Qwen3 con el modo de razonamiento desactivado (etiquetas think desactivadas). La evaluacion se hace con la metrica NCR (native-closure ratio) del paper, una ratio de perdida teacher-forced sobre la respuesta nativa del 32B, no una tasa de coincidencia de tokens. Los mapas solos alcanzan NCR 0,794 y con la correccion aprendida del paper suben a 0,866; usar la memoria de una pregunta incorrecta cae a 0,197.
 
 ## Capacidades
 
-- Transferencia de estado KV entre un donante pequeño (Qwen3-0.6B) y un receptor grande (Qwen3-32B) sin que el receptor procese el prompt.
-- Aceleración del prefill: reduce el tiempo hasta el primer token frente a la lectura nativa del prompt por parte del 32B.
-- Generación de respuestas por parte del 32B a partir de la memoria puenteada, con una sola pasada sobre un token del prompt.
-- Cierre parcial de la brecha de calidad entre donante y receptor (NCR de 0,866 con la corrección aprendida).
-- No soporta tool calling, agentes, visión ni audio por sí mismo; esas capacidades dependerían del modelo receptor.
-- No es un modelo `transformers`: se consume mediante la implementación en Rust `prattle_core::bridge` del repositorio PrattleNot.
+- Generacion de texto y respuesta a preguntas delegando en Qwen3-32B: el puente no genera por si mismo, sino que habilita al 32B a responder sin leer el prompt completo.
+- Transferencia de estado KV entre modelos de distinto tamano y profundidad (factor 54x en parametros, 28 frente a 64 capas).
+- Reduccion del coste de prefill: el 32B solo procesa un token del prompt en modo puenteado.
+- Compatibilidad con el template de chat de Qwen3 con razonamiento desactivado.
+- No soporta tool calling ni function calling de forma nativa como puente; cualquier capacidad de ese tipo depende del 32B subyacente y de que lea el prompt directamente.
+- No soporta vision, audio ni modo thinking en el flujo puenteado.
+- Multilingue: no disponible (heredado del 32B, no documentado para el puente).
 
 ## Casos de uso
 
-- Aceleración de inferencia en producción con prompts largos: desplegar el 0.6B en una GPU y el 32B en otra, usando el puente para evitar el prefill del 32B; la model card reporta 7,17× menos tiempo hasta el primer token con ~1024 tokens.
-- Investigación sobre transferencia de estado latente: reproducir los experimentos de LatentPort con el checkout de PrattleNot y los comandos documentados para validar NCR y speed-up.
-- Evaluación de arquitecturas de puente KV: usar este fichero como referencia para comparar mapas ridge solos (NCR 0,794) frente a mapas más corrección aprendida (NCR 0,866).
-- Prototipado de pipelines de bajo coste en dos GPUs de consumo: el setup documentado usa dos RTX 3090, una con el 0.6B en bf16 y otra con el 32B en Q4K.
-- Estudio de robustez frente a donantes incorrectos: la model card reporta un NCR de 0,197 cuando la memoria proviene de una pregunta equivocada, útil como línea base de degradación.
-- Docencia y divulgación sobre mecanismos de atención y caché KV: el fichero es pequeño (546 MB) y sus tensores están documentados por rol y capa.
+- Aceleracion de prefill en contextos largos: con prompts de ~1024 tokens el tiempo hasta el primer token se reduce 7,17x frente a que el 32B lea el prompt, util en pipelines donde la latencia de arranque domina el coste.
+- Prototipado de arquitecturas de inferencia distribuida: permite separar el modelo lector (0.6B en una GPU) del modelo respondedor (32B en otra), como en la configuracion de dos RTX 3090 descrita.
+- Investigacion sobre transferencia de estado latente: sirve como reproduccion practica del metodo LatentPort para estudiar hasta que punto el estado de un modelo pequeno aproxima el de uno grande.
+- Evaluacion de tecnicas de compresion de contexto: util para medir la degradacion de calidad al sustituir la lectura completa del prompt por memoria transferida (NCR 0,866 frente a 1,0 nativo).
+- Despliegues con restricciones de VRAM en el nodo lector: el 0.6B en bf16 ocupa poco y libera al nodo del 32B de procesar la historia completa.
+- Experimentos de latencia en serving: integrable en el runtime Rust `prattle_not` para comparar throughput puenteado frente a nativo con la misma cuantizacion Q4K.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| NCR con mapas ridge solos | 0,794 |
-| NCR con corrección aprendida | 0,866 |
-| NCR desde un donante incorrecto | 0,197 |
-| Preguntas retenidas correctas (puenteado) | 6 de 7 |
-| Preguntas retenidas correctas (32B nativo) | 7 de 7 |
-| Preguntas retenidas correctas (0.6B solo) | 7 de 7 |
-| Pérdida por token del 32B sobre su propia respuesta (leyendo todo) | 0,188 |
-| Pérdida por token del 32B sobre su propia respuesta (puenteado) | 0,410 |
-| Pérdida por token del 32B sobre su propia respuesta (sin leer nada) | 1,844 |
-| Pérdida por token del 32B sobre su propia respuesta (memoria de pregunta incorrecta) | 1,518 |
-| Speed-up tiempo hasta primer token, ~256 tokens | 4,21× (IC 95%: 4,19–4,23); techo 11,60× |
-| Speed-up tiempo hasta primer token, ~1024 tokens | 7,17× (IC 95%: 7,11–7,24); techo 14,33× |
+| Metrica | Puenteado | 32B nativo | 0.6B solo | Memoria de pregunta incorrecta |
+|---|---|---|---|---|
+| NCR (mapas solos) | 0,794 | 1,0 (referencia) | — | — |
+| NCR (con correccion aprendida) | 0,866 | 1,0 (referencia) | — | 0,197 |
+| Respuestas correctas de 7 retenidas | 6 | 7 | 7 | — |
+| Perdida por token sobre respuesta nativa | 0,410 | 0,188 | — | 1,518 |
+| Perdida leyendo nada | 1,844 | — | — | — |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las métricas anteriores son las reportadas por el autor en la model card.
+| Prompt | Aceleracion en tiempo hasta primer token (puenteado vs 32B nativo) | Techo en la misma ejecucion |
+|---|---|---|
+| ~256 tokens | 4,21x (IC 95%: 4,19-4,23) | 11,60x |
+| ~1024 tokens | 7,17x (IC 95%: 7,11-7,24) | 14,33x |
+
+Medido sobre dos RTX 3090 (0.6B en bf16 en una, 32B en Q4K en la otra), prompts sinteticos, 8 prompts x 3 repeticiones en orden rotado, un token de puente y contadores verificados en cada ejecucion. A ~2048 tokens el 32B nativo agota la memoria en ese runtime y no hay cifra.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el puente ocupa 546 MB; hay que sumar la del 0.6B en bf16 (aproximadamente 1,2 GB) y la del 32B en Q4K (aproximadamente 18–20 GB).
-- GPU recomendadas: el setup validado son dos RTX 3090, una para el donante y otra para el receptor.
-- Cabe en GPU de consumo: sí, con dos RTX 3090; con una sola GPU de 24 GB habría que alojar ambos modelos en el mismo dispositivo, lo que no está documentado.
-- Opciones de despliegue: `prattle_core::bridge` de PrattleNot (Rust) con los binarios `just speedup` y `just bridge-fit-super-1`; no es compatible con vLLM, llama.cpp, Ollama ni TGI de forma nativa.
-- Latencia y throughput: el tiempo hasta el primer token mejora 4,21× con ~256 tokens y 7,17× con ~1024 tokens; a ~2048 tokens el 32B nativo agota la memoria en ese runtime y no hay cifra.
+- VRAM: el puente ocupa 546 MB; requiere ademas cargar Qwen3-0.6B en bf16 y Qwen3-32B cuantizado a Q4K, que es la configuracion validada.
+- GPU recomendadas: dos RTX 3090 (configuracion medida); cabe esperar funcionamiento en A100, H100 o RTX 4090 con suficiente VRAM para el 32B en Q4K.
+- Cabe en GPU consumer: si, con el 32B en Q4K en una GPU de 24 GB y el 0.6B en otra, o ambos en una sola GPU de gran capacidad.
+- Despliegue: exclusivamente mediante el runtime Rust `prattle_not` (`prattle_core::bridge`); no es compatible con vLLM, llama.cpp, Ollama ni TGI al no ser un modelo `transformers`.
+- Latencia: tiempo hasta el primer token 4,21x-7,17x menor que el 32B nativo segun longitud del prompt; throughput de generacion no documentado.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen3-0.6b-to-32b-bridge | No aplica (546 MB de mapas) | Depende del 32B | Puente KV entre donante y receptor | Apache-2.0 | Hugging Face |
-| Qwen3-32B | 32B | No disponible en la información | LLM denso nativo | Apache-2.0 | Hugging Face |
-| Qwen3-0.6B | 0,6B | No disponible en la información | LLM denso nativo | Apache-2.0 | Hugging Face |
-| LatentPort (método) | No aplica | No aplica | Método de puente KV | No disponible en detalle | GitHub, paper |
+| qwen3-0.6b-to-32b-bridge | no disponible (546 MB) | no disponible | Puente KV sobre Qwen3 | Apache-2.0 | Hugging Face, runtime propio |
+| Qwen3-32B | 32B | no disponible en esta ficha | LLM denso nativo | Apache-2.0 | Hugging Face |
+| Qwen3-0.6B | 0,6B | no disponible en esta ficha | LLM denso nativo | Apache-2.0 | Hugging Face |
+| LatentPort (metodo) | no aplica | no aplica | Metodo de transferencia de estado | Apache-2.0 | Paper y repositorio |
 
-No se dispone de otros puentes KV comparables en la información proporcionada.
+No se dispone de comparativas con otros puentes KV publicados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No alcanza el umbral de calidad del autor: 6 de 7 preguntas retenidas correctas frente a 7 de 7 del 32B nativo; el fallo documentado es no nombrar el CO₂ al preguntar qué gas respiran las plantas.
-- Está ajustado específicamente contra Qwen3-32B cuantizado a Q4K; usarlo con otra cuantización o en bf16 invalida las métricas reportadas.
-- Depende de un runtime concreto (PrattleNot en Rust) y no es un modelo `transformers` estándar.
-- El NCR es un ratio de pérdida, no una tasa de coincidencia de tokens; no debe interpretarse como precisión.
-- Con memoria de una pregunta incorrecta el NCR cae a 0,197, lo que indica sensibilidad al contenido del donante.
-- No hay información sobre sesgos, idiomas soportados ni riesgos de alucinación específicos del puente.
-- La licencia Apache-2.0 aplica al fichero, pero PrattleNot es obra derivada de LatentPort y puede arrastrar condiciones adicionales del proyecto original.
-- Uso comercial: la licencia lo permite, pero la madurez del proyecto (0 descargas, 0 likes, refit en curso) desaconseja producción sin validación propia.
+- No alcanza el umbral de calidad de los autores: 6 de 7 preguntas retenidas correctas frente a 7 de 7 del 32B nativo; el fallo documentado es no nombrar el dioxido de carbono al preguntar que respiran las plantas.
+- El puente no transporta de forma fiable las instrucciones del system prompt: en seis pares medidos, las reglas del system prompt se incumplen mas a menudo puenteado que nativo. No debe usarse como barrera de seguridad.
+- Requiere que el 32B se cargue con las capas lineales en Q4K; otra cuantizacion invalida el ajuste.
+- Depende de un runtime propietario no publicado (`prattle_not`) y de herramientas de ajuste no publicadas.
+- El 32B nativo agota la memoria a ~2048 tokens en el runtime de referencia, lo que limita la evaluacion en contextos largos.
+- Riesgo de alucinacion heredado del 32B y potencialmente agravado por la perdida de informacion en la transferencia (perdida por token 0,410 frente a 0,188 nativo).
+- Idiomas soportados no documentados; sesgos no documentados.
+- Licencia Apache-2.0 permite uso comercial, pero la ausencia de garantias de calidad y la advertencia de seguridad desaconsejan produccion sin validacion adicional.
 
 ## Enlaces
 
@@ -100,9 +99,6 @@ No se dispone de otros puentes KV comparables en la información proporcionada.
 - Paper LatentPort: https://huggingface.co/papers/2609.25053
 - Sitio de LatentPort: https://latentport.com/
 - Repositorio LatentPort: https://github.com/LatentPort/latentport
-- Repositorio PrattleNot: https://github.com/agentic-underground/PrattleNot
-- Documentación del puente: https://github.com/agentic-underground/PrattleNot/blob/main/documents/BRIDGE.md
-- Guía de reproducción: https://github.com/agentic-underground/PrattleNot/blob/main/documents/REPRODUCTION.md
-- Corpus de calibración: https://github.com/agentic-underground/PrattleNot/blob/main/crates/core/src/bridge_corpus.rs
+- Reproduccion prattle_not: https://github.com/agentic-underground/prattle_not
 - Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
 - Qwen3-32B: https://huggingface.co/Qwen/Qwen3-32B

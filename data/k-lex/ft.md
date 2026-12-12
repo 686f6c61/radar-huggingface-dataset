@@ -2,85 +2,94 @@
 
 ## Resumen
 
-`k-lex/ft` es un repositorio de distribución de artefactos para Pocketline, una aplicación móvil que ejecuta modelos de lenguaje en el propio dispositivo. No contiene pesos de entrenamiento ni checkpoints en sentido estricto: aloja dos ficheros binarios que la app descarga, verifica por tamaño y SHA-256, y carga en el teléfono. El modelo subyacente es Qwen3-0.6B de Alibaba, un transformer denso de 0,6 mil millones de parámetros, adaptado mediante LoRA de rango 32 sobre las proyecciones de atención (q, k, v, o) y cuantizado a int8 para el motor LiteRT-LM de Google.
+k-lex/ft es un repositorio de artefactos de despliegue para la aplicacion movil Pocketline, no un modelo entrenado desde cero. Contiene pesos del modelo base Qwen/Qwen3-0.6B convertidos al formato LiteRT-LM con cuantizacion int8, junto con dos adaptadores LoRA de rango 32 entrenados sobre las capas de atencion (q, k, v, o) para tareas concretas de la app: el parseo de notificaciones bancarias y un chat de asesoramiento financiero con contrato de salida fijo (advisor-v3).
 
-El caso de uso declarado es concreto: el adaptador `push-2026-12-08.lora.tflite` está entrenado para el parseo de notificaciones bancarias, es decir, convertir texto libre de avisos push en campos estructurados. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere un proyecto personal o interno en fase temprana, sin validación comunitaria.
+El modelo base Qwen3-0.6B es un transformer denso de 0,6 mil millones de parametros desarrollado por Alibaba Qwen, con licencia Apache-2.0. Sobre el se aplican adaptadores LoRA empaquetados como ficheros .tflite que el motor Google LiteRT-LM v0.20.1 carga en el dispositivo. El repositorio no contiene datos de entrenamiento ni checkpoints intermedios: solo los ficheros finales que la app descarga, verifica por tamano y SHA-256, y ejecuta localmente en el telefono.
 
-La relevancia técnica está en el formato: LiteRT-LM (antes TensorFlow Lite) con pesos int8 y adaptadores LoRA separados permite actualizar el comportamiento del modelo sin redistribuir los 636 MB del modelo base, algo útil en despliegues móviles con ancho de banda limitado.
+La relevancia de esta ficha es acotada: no documenta un modelo nuevo con capacidades generales, sino un ejemplo de pipeline de inferencia on-device con adaptadores intercambiables sobre un LLM pequeno. Los datos de calidad publicados son preliminares (medidos en un Mac, no en telefono) y el modelo esta pensado exclusivamente para las dos tareas de la app Pocketline.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3), adaptado con LoRA sobre atencion |
-| Parametros totales | 0,6 mil millones (modelo base Qwen3-0.6B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | int8 (pesos del modelo base); LoRA en formato TFLite |
+| Arquitectura | Transformer denso (Qwen3) con adaptadores LoRA sobre atencion (q, k, v, o) |
+| Parametros totales | 0,6 mil millones (modelo base Qwen3-0.6B); rango LoRA 32 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 1024 tokens (base push) y 2048 tokens KV cache (variante advisor; entrada hasta 1792, salida hasta 256) |
+| Tipos de cuantizacion | int8 en pesos (sufijo wi8); adaptadores LoRA en .tflite |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM) y `.lora.tflite` (adaptador) |
+| Formato de pesos | .litertlm (LiteRT-LM) y .lora.tflite (adaptadores) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3-0.6B, un transformer decoder-only denso de la familia Qwen3. Sobre él se aplica un adaptador LoRA de rango 32 limitado a las matrices de atención (query, key, value y output), lo que reduce el número de parámetros entrenables y mantiene el adaptador en 36,7 MB frente a los 636,3 MB del modelo cuantizado. La cuantización a int8 se realiza para el runtime LiteRT-LM v0.20.1, orientado a inferencia en dispositivos móviles.
+El modelo base es Qwen3-0.6B, un transformer denso de la familia Qwen3. Sobre el se anaden adaptadores LoRA de rango 32 aplicados unicamente a las proyecciones de atencion (query, key, value y output), sin tocar las capas MLP ni las de embedding. Los pesos base se cuantizan a int8 y se empaquetan en formato .litertlm para el motor LiteRT-LM v0.20.1 de Google, orientado a inferencia en dispositivos moviles.
 
-No se dispone de información sobre el dataset de entrenamiento del adaptador, el número de tokens utilizados, la composición de los datos ni si hubo RLHF o DPO. La model card indica explícitamente que el repositorio no contiene datos de entrenamiento ni checkpoints, solo los artefactos de despliegue.
+El repositorio no documenta el dataset de entrenamiento de los adaptadores, el numero de tokens utilizados ni si hubo RLHF o DPO. Solo se indica que el adaptador advisor-v3 corresponde al experimento exp-017, paso 1046, y que fue entrenado para el contrato advisor-v3 de la app (importes tal como se dicen, mes del plan nombrado, campo last_call). El adaptador push-2026-12-08 se destina al parseo de notificaciones bancarias. No se especifica composicion del dataset ni innovaciones tecnicas adicionales mas alla del uso de LoRA sobre atencion y la cuantizacion int8 para despliegue movil.
 
 ## Capacidades
 
-- Generación de texto y razonamiento básico heredados de Qwen3-0.6B.
-- Parseo de notificaciones bancarias: el adaptador LoRA está especializado en extraer campos estructurados de avisos push.
-- Ejecución en dispositivo (on-device) mediante LiteRT-LM, sin necesidad de conexión a un servidor.
-- Carga de adaptadores LoRA separados, lo que permite intercambiar comportamientos sin descargar de nuevo el modelo base.
-- Verificación de integridad por tamaño y SHA-256 antes de la carga.
-- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking, visión o audio: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento basico heredados de Qwen3-0.6B, limitados por el tamano del modelo.
+- Parseo estructurado de notificaciones bancarias mediante el adaptador push-2026-12-08.
+- Chat de asesoramiento con contrato de salida fijo (advisor-v3): importes literales, mes del plan y campo last_call.
+- Carga de adaptadores LoRA intercambiables sobre un mismo base en el dispositivo.
+- Ejecucion on-device con verificacion de integridad (tamano y SHA-256) por parte de la app.
+- Soporte de tool calling, agentes, vision o audio: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Parseo de notificaciones bancarias en el móvil: el adaptador `push-2026-12-08.lora.tflite` convierte el texto de un aviso push (importe, comercio, fecha) en campos estructurados sin enviar datos a un servidor, lo que reduce la exposición de información financiera.
-- Clasificación local de alertas: el modelo puede etiquetar notificaciones entrantes por categoría (transacción, seguridad, promoción) directamente en el dispositivo, con latencia de milisegundos y sin coste de API.
-- Extracción de entidades en texto corto: dado el tamaño de 0,6B, es adecuado para tareas de extracción de campos en cadenas de menos de un párrafo, como confirmaciones de pago o recibos.
-- Actualización incremental de comportamiento: al separar el modelo base del adaptador LoRA, un equipo puede reentrenar solo el adaptador (36,7 MB) para nuevas categorías de notificación y desplegarlo por OTA sin redistribuir los 636 MB del modelo.
-- Prototipado de asistentes móviles offline: sirve como base para experimentar con LiteRT-LM en Android o iOS antes de escalar a modelos mayores.
-- Verificación de integridad en pipelines de distribución: el patrón de fijar commit, tamaño y SHA-256 es reutilizable en cualquier app que distribuya modelos desde Hugging Face.
+- Parseo de notificaciones bancarias en el telefono: el adaptador push-2026-12-08 extrae importes y conceptos de las notificaciones push sin enviar datos a un servidor, aprovechando la inferencia local con pesos int8.
+- Chat de asesoramiento financiero dentro de la app: el adaptador advisor-v3 genera respuestas con el contrato fijo (importes tal como se dicen, mes del plan, last_call) sobre la variante con KV cache de 2048 tokens.
+- Procesamiento offline de datos sensibles: al ejecutarse en el dispositivo con LiteRT-LM, el modelo permite tratar informacion financiera personal sin salida a red.
+- Prototipado de adaptadores LoRA sobre LLM pequenos: el repositorio sirve como referencia de empaquetado .litertlm + .lora.tflite para integrar en apps moviles.
+- Distribucion de artefactos con verificacion de integridad: el esquema de pin a commit con SHA-256 es reutilizable en pipelines de actualizacion de modelos en produccion movil.
+- Evaluacion de latencia y calidad en movil: la variante con KV cache de 2048 tokens permite medir el equilibrio entre contexto y consumo de memoria en telefonos de gama media.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Los unicos datos publicados son de calidad del adaptador advisor-v3, medidos en un Mac y no en telefono:
+
+| Metrica | Resultado |
+|---|---|
+| MLX greedy, conjunto de test advisor-v3 agrupado | 217/312 |
+| MLX greedy, conjunto de desarrollo | 141/179 |
+| LiteRT CPU en Mac, respuestas identicas a MLX sobre dev | 156/179 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las mediciones en telefono no se han realizado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en sentido estricto (ejecución en dispositivo); el fichero del modelo ocupa 636,3 MB y el adaptador 36,7 MB.
-- GPU recomendadas: no disponible; el runtime objetivo es LiteRT-LM en móvil (CPU, GPU o NPU del dispositivo según el backend).
-- ¿Cabe en GPU de consumo? El tamaño de 0,6B en int8 es compatible con cualquier GPU de consumo moderna, pero el formato `.litertlm` está pensado para LiteRT-LM, no para llama.cpp o vLLM.
-- Opciones de despliegue: LiteRT-LM v0.20.1 (motor declarado). Compatibilidad con vLLM, llama.cpp, Ollama o TGI: no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM/RAM estimada: el fichero base .litertlm ocupa 636.315.456 bytes (unos 636 MB) y cada adaptador .tflite 36.765.696 bytes (unos 37 MB); el consumo en memoria debe sumar el KV cache (1024 o 2048 tokens segun variante).
+- GPU recomendadas: no aplica para el objetivo movil; la inferencia se ejecuta en CPU/NPU del telefono mediante LiteRT-LM.
+- Cabe en GPU de consumo: si, dado el tamano del base (0,6B en int8), aunque el formato .litertlm esta pensado para movil, no para escritorio.
+- Opciones de despliegue: Google LiteRT-LM v0.20.1 (unico motor documentado); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; las mediciones de calidad se hicieron en un Mac con MLX y LiteRT CPU, sin datos de rendimiento en telefono.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| k-lex/ft | 0,6B | no disponible | Apache-2.0 | LiteRT-LM + LoRA TFLite | Adaptador especializado en notificaciones bancarias |
-| Qwen/Qwen3-0.6B | 0,6B | no disponible | Apache-2.0 | safetensors, GGUF | Modelo base sin adaptador; ecosistema amplio |
-| Gemma 3 270M | 0,27B | no disponible | Gemma Terms | safetensors, GGUF | Alternativa pequeña para on-device, licencia más restrictiva |
-| Llama 3.2 1B | 1,2B | 128k | Llama 3.2 Community | safetensors, GGUF | Mayor tamaño y contexto, licencia con restricciones |
+| Modelo | Parametros | Contexto | Licencia | Formato / despliegue |
+|---|---|---|---|---|
+| k-lex/ft (Qwen3-0.6B + LoRA) | 0,6B | 1024 / 2048 tokens | Apache-2.0 | .litertlm + .lora.tflite, LiteRT-LM |
+| Qwen/Qwen3-0.6B (base) | 0,6B | no disponible en esta ficha | Apache-2.0 | safetensors, multiples motores |
+| Alternativas on-device de tamano similar | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene el modelo en formato estándar (safetensors o GGUF); solo artefactos `.litertlm` y `.lora.tflite`, por lo que no es cargable directamente en vLLM, llama.cpp u Ollama.
-- 0 descargas y 0 likes: sin validación comunitaria ni evidencia de calidad fuera del caso de uso declarado.
-- El adaptador está entrenado exclusivamente para parseo de notificaciones bancarias; su rendimiento en otras tareas no está documentado.
-- Un modelo de 0,6B tiene capacidad limitada de razonamiento y alta propensión a alucinaciones en tareas abiertas; no es adecuado para generación de código complejo ni matemáticas.
-- No se documentan sesgos, composición del dataset de entrenamiento ni evaluación de seguridad.
-- Idiomas soportados no disponibles; el adaptador parece orientado a un dominio concreto, posiblemente en un solo idioma.
-- La licencia Apache-2.0 del modelo base permite uso comercial, pero conviene verificar los términos del runtime LiteRT-LM y de la app Pocketline por separado.
-- La fecha de creación (2026-12-08) y el nombre del adaptador (`push-2026-12-08`) sugieren un proyecto en desarrollo activo; los artefactos pueden cambiar.
+- No es un modelo generalista: los adaptadores estan entrenados para dos tareas concretas de la app Pocketline (parseo de notificaciones y chat advisor-v3); su uso fuera de ese contrato probablemente degrade la calidad.
+- Los datos de calidad son preliminares: medidos en un Mac con MLX y LiteRT CPU, sin validacion en telefono.
+- El contexto es muy limitado (1024 o 2048 tokens), insuficiente para conversaciones largas o documentos extensos.
+- Sesgos conocidos: no documentados; al derivar de Qwen3-0.6B hereda los sesgos del modelo base, no evaluados en esta ficha.
+- Riesgo de alucinacion: presente, especialmente en un modelo de 0,6B; el contrato advisor-v3 intenta acotar la salida, pero no se documenta una tasa de error en produccion.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el autor no documenta condiciones adicionales sobre los adaptadores ni sobre los datos de la app.
+- Dependencia de un motor concreto: LiteRT-LM v0.20.1 y el formato .litertlm limitan la portabilidad a otros runtimes.
+- Idiomas soportados no documentados; no se garantiza un comportamiento multilingue fiable.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/k-lex/ft
-- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
-- Motor LiteRT-LM: no disponible en la información proporcionada
+- Repositorio en Hugging Face: https://huggingface.co/k-lex/ft
+- Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
+- Motor Google LiteRT-LM (referencia del autor, version v0.20.1): no disponible como enlace en la informacion proporcionada.
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada.

@@ -2,90 +2,94 @@
 
 ## Resumen
 
-Duende Expressive 1.7B Experimental es un ajuste fino (fine-tune) del modelo de sintesis de voz Qwen3-TTS 1.7B CustomVoice de Alibaba Qwen, publicado por el usuario valendra bajo licencia Apache 2.0. Su proposito es anadir control de estilo expresivo mediante etiquetas en linea incrustadas en el propio texto (por ejemplo, marcar un pasaje con etiquetas de estilo como happy, sad, angry, calm, excited o whisper), de forma que una sola llamada al modelo genere un enunciado completo con cambios de emocion localizados y retorno a un tono neutro.
+Duende Expressive 1.7B Experimental es un ajuste fino (fine-tune) del modelo oficial Qwen3-TTS 1.7B CustomVoice, desarrollado por el usuario valendra. Se trata de un modelo de texto a voz (text-to-speech) que anade control de estilo expresivo mediante etiquetas en linea insertadas en el propio texto: `[happy]…[/happy]`, `[sad]…[/sad]`, `[angry]…[/angry]`, `[calm]…[/calm]`, `[excited]…[/excited]` y `[whisper]…[/whisper]`. El texto sin marcar se mantiene neutro. El modelo resuelve el problema de dirigir la emocion de un pasaje concreto dentro de una locucion larga sin recurrir a prompts de instruccion externos.
 
-El modelo conserva los nueve presets de voz originales de Qwen3-TTS y anade un preset nuevo llamado Dave, orientado especificamente al castellano de Espana. Esta construido sobre una arquitectura de TTS neuronal de Qwen (identificador qwen3_tts, variante de 12 Hz) con aproximadamente 1.916 millones de parametros, y soporta diez idiomas: chino, ingles, japones, coreano, aleman, frances, ruso, portugues, espanol e italiano.
+El modelo conserva los nueve presets de voz originales de Qwen3-TTS y anade dos voces nuevas: Dave (`dave`) orientada a castellano de Espana y Chujus (`chujus`) para espanol. Con 1.916.676.352 parametros, un repositorio de 8,4 GB y licencia Apache 2.0, es relevante porque demuestra un flujo de personalizacion de TTS expresivo sobre una base abierta, con soporte para diez idiomas (zh, en, ja, ko, de, fr, ru, pt, es, it) y publicacion de ejemplos comparativos auditivos frente al modelo original.
 
-Es relevante porque aborda un problema practico del TTS comercial: conseguir expresividad controlable sin necesidad de prompts de instruccion separados ni multiples pasadas de generacion. Al integrar las marcas de estilo directamente en el texto, simplifica la integracion en pipelines de doblaje, audiolibros y asistentes conversacionales. Se trata, no obstante, de una version experimental y provisional, con cero descargas y cero likes en el momento de la consulta.
+La ficha corresponde a una version marcada explicitamente como provisional por el autor, con fecha de creacion en diciembre de 2026 y muy pocas descargas (63) y likes (1) en el momento de la consulta, lo que indica un modelo experimental de nicho mas que una solucion consolidada para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TTS neuronal Qwen3-TTS (variante 12 Hz), libreria qwen-tts |
-| Parametros totales | 1.916.676.352 (~1,9 mil millones) |
+| Arquitectura | qwen3_tts (modelo de texto a voz de Qwen3-TTS, 12 Hz); detalles internos de capas no disponibles |
+| Parametros totales | 1.916.676.352 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/INT8) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | zh, en, ja, ko, de, fr, ru, pt, es, it |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 4,5 GB) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
+| Libreria | qwen-tts |
+| Pipeline | text-to-speech |
+| Modelo base | Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice |
+| Dataset de ajuste | valendra/duende-expressive-audio |
+| Tamano del repositorio | 8,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del checkpoint oficial Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice (referencia de commit 0c0e3051f131929182e2c023b9537f8b1c68adfe). La arquitectura subyacente corresponde a la familia Qwen3-TTS en su variante de 12 Hz, un modelo de sintesis de voz condicionado por voz (CustomVoice) que permite seleccionar un preset de hablante y generar audio a partir de texto. El fine-tune se entreno sobre el dataset valendra/duende-expressive-audio, aunque la model card no detalla el numero de horas de audio, la composicion del corpus ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo es un fine-tune del Qwen3-TTS 1.7B CustomVoice, un sistema de sintesis de voz de la familia Qwen3-TTS con representacion de audio a 12 Hz. La innovacion principal no reside en la arquitectura de red, que se hereda del modelo base, sino en el mecanismo de control de estilo: el texto se anota con etiquetas en linea que delimitan pasajes y solicitan una emocion concreta, y el modelo debe cambiar de estilo al inicio del pasaje marcado y volver a neutro al cerrarlo. El autor describe este comportamiento como "hablar una locucion completa en una sola llamada CustomVoice".
 
-La innovacion principal es el control de estilo mediante etiquetas en linea: el texto se marca con pares de etiquetas de estilo (happy, sad, angry, calm, excited, whisper) y el modelo aplica ese estilo solo al pasaje delimitado, manteniendo el resto en tono neutro. La model card incluye comparaciones A/B contra el modelo base con el mismo guion, voz, idioma y ajustes de decodificacion, renderizadas en una misma GPU H100 y con semillas compartidas (salvo una repeticion etiquetada como retake). Tambien se publican un manifiesto de ejemplos con prompts, ajustes, IDs de origen y hashes WAV, y comprobaciones automaticas de transcripcion lexica.
+El ajuste se realizo sobre el dataset valendra/duende-expressive-audio. La model card no detalla el numero de tokens, la composicion del corpus ni si se emplearon tecnicas de RLHF o DPO; esa informacion no esta disponible. Si se documenta el proceso de evaluacion: los clips comparativos usan texto reservado (held-out), se renderizaron en la misma GPU H100, comparten semilla salvo en la repeticion etiquetada como "Happy", y se publican un manifiesto de ejemplos con prompts, ajustes, IDs de origen y hashes WAV, ademas de comprobaciones automaticas de transcripcion lexica.
 
 ## Capacidades
 
-- Sintesis de voz multilingue en diez idiomas (zh, en, ja, ko, de, fr, ru, pt, es, it).
-- Control de estilo expresivo por pasaje mediante etiquetas en linea: happy, sad, angry, calm, excited y whisper.
-- Retorno automatico a tono neutro tras el pasaje marcado.
-- Presets de voz: los nueve originales de Qwen3-TTS mas el preset Dave para castellano de Espana.
-- Generacion de un enunciado completo en una sola llamada CustomVoice.
-- Condicionamiento por voz (seleccion de hablante) ademas del condicionamiento por texto.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje, sino de TTS).
-- No se documentan capacidades de vision ni audio de entrada.
+- Sintesis de voz multilingue en diez idiomas: chino, ingles, japones, coreano, aleman, frances, ruso, portugues, espanol e italiano.
+- Control de estilo expresivo por pasaje mediante etiquetas en linea: feliz, triste, enfadado, calmado, emocionado y susurro.
+- Retorno a estilo neutro en el texto no marcado, lo que permite alternar emocion y neutralidad dentro de una misma locucion.
+- Presets de voz: los nueve altavoces originales de Qwen3-TTS (aiden, ryan, serena, eric, entre otros) mas las voces nuevas `dave` (castellano de Espana) y `chujus` (espanol).
+- Generacion de audio a partir de texto plano sin instruccion, manteniendo el estilo neutro.
+- No se documentan capacidades de tool calling, function calling, agentes, vision ni audio de entrada; el modelo es exclusivamente texto a voz.
+- No se documenta modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Doblaje y localizacion al castellano: el preset Dave permite generar voces en espanol de Espana con cambios de emocion marcados por etiquetas, util para doblar escenas con enfasis o ironia sin regenerar el audio completo.
-- Audiolibros y narracion: marcar dialogos con etiquetas de estilo (por ejemplo, whisper para pasajes intimos o excited para momentos de accion) y dejar la narracion en neutro, todo en una sola pasada por parrafo.
-- Asistentes de voz conversacionales: insertar etiquetas de estilo en las respuestas generadas por un LLM para modular el tono segun el contexto emocional de la conversacion.
-- Publicidad y locucion: generar variantes de un mismo guion con distintos estilos (calm, excited) para pruebas A/B de creatividades sin reentrenar el modelo.
-- Contenido educativo y podcasts: alternar tonos neutros y expresivos en lecciones o episodios para mantener la atencion del oyente.
-- Prototipado de videojuegos: generar lineas de dialogo de personajes con cambios de emocion por frase usando el preset de voz adecuado, agilizando el bloqueo de guion antes de la grabacion final.
-- Accesibilidad: lectura en voz alta de documentos con enfasis emocional controlado para usuarios con discapacidad visual.
+- Locucion de audiolibros con emocion variable: el modelo permite marcar pasajes concretos con `[sad]` o `[excited]` y mantener el resto en neutro, de modo que un narrador puede alternar tono dentro de un mismo capitulo sin regenerar la locucion completa.
+- Doblaje y localizacion de contenido: con soporte para diez idiomas y una voz especifica de castellano (`dave`), se puede generar una pista de voz para un mismo guion en varios idiomas manteniendo el control expresivo por segmento.
+- Asistentes de voz y atencion al cliente: el control de estilo por pasaje permite que una respuesta automatizada suene calmada en un mensaje de soporte y entusiasta en una confirmacion, usando el mismo preset de voz.
+- Produccion de anuncios y promociones: las etiquetas `[excited]` y `[happy]` permiten destacar el mensaje clave de un anuncio mientras el resto del texto se mantiene neutro, reduciendo el trabajo manual de edicion de audio.
+- Contenido educativo y narracion de materiales: el estilo `[calm]` resulta adecuado para explicaciones largas, y `[whisper]` para secciones que requieran un tono intimo o de enfasis.
+- Prototipado de interfaces de voz: al ser un fine-tune con licencia Apache 2.0 y pesos en safetensors, se puede integrar en pruebas de concepto de asistentes conversacionales y evaluar la expresividad antes de invertir en un modelo propietario.
+- Generacion de material de accesibilidad: locucion de articulos o documentos con cambios de enfasis marcados por etiquetas, para lectores de pantalla o podcasts derivados de texto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks cuantitativos (MOS, WER, similitud de hablante) en la informacion disponible. La model card aporta comparaciones cualitativas A/B mediante clips de audio (neutro, happy, sad, angry, calm) con duraciones entre 9,3 y 12,2 segundos, generados en una GPU H100, pero sin metricas numericas agregadas.
+No se han publicado resultados de benchmarks numericos (MOS, WER, similitud de hablante u otros) en la informacion disponible. La model card incluye comparaciones auditivas cualitativas entre el modelo original y Duende para pasajes neutros, felices, tristes, enfadados y calmados en varios idiomas, con duraciones entre 9,3 y 12,2 segundos por clip, pero no proporciona metricas objetivas agregadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con ~1,9 mil millones de parametros, los pesos en safetensors ocupan varios GB (repo de 4,5 GB), por lo que se requiere una GPU con al menos 8-12 GB de VRAM en funcion de la precision y del buffer de audio.
-- GPU recomendadas: la model card menciona renderizado en NVIDIA H100; para uso practico, GPU de clase A100, L40S o RTX 4090 son adecuadas.
-- Cabe en GPU de consumo: probablemente en RTX 3090/4090 y modelos con 16 GB o mas, aunque no se documenta oficialmente.
-- Opciones de despliegue: la libreria indicada es qwen-tts; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (son motores orientados a LLM, no a TTS).
-- Latencia y throughput: no disponibles; los clips de ejemplo sugieren generacion de audio de ~10 segundos por utterance, pero sin datos de tiempo de computo.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa, un modelo de 1,9 mil millones de parametros en precision de 16 bits requiere aproximadamente 3,8 GB solo para los pesos, a lo que hay que sumar el coste del decodificador de audio y del estado de inferencia.
+- GPU recomendadas: la model card indica que los clips comparativos se renderizaron en una H100, lo que sugiere que el autor uso hardware de centro de datos para la evaluacion.
+- GPU de consumo: no se confirma compatibilidad con GPUs de consumo; el tamano de pesos sugiere que podria caber en tarjetas con 8 GB o mas, pero no hay datos publicados de pruebas en RTX 4090, RTX 3090 u otras.
+- Opciones de despliegue: la libreria declarada es qwen-tts; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI, que estan orientados a modelos de lenguaje y no a TTS.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Control de estilo | Licencia | Disponibilidad |
+| Modelo | Parametros | Idiomas | Control expresivo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Duende Expressive 1.7B Experimental | ~1,9 B | 10 | Etiquetas en linea por pasaje | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen3-TTS 1.7B CustomVoice (base) | ~1,9 B | 10 | Prompt de instruccion externo | Apache 2.0 (segun repo base) | Hugging Face oficial |
-| Alternativas TTS open source de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Duende Expressive 1.7B Experimental | 1,92 B | 10 | Etiquetas en linea por pasaje | Apache 2.0 | Hugging Face |
+| Qwen3-TTS 12Hz 1.7B CustomVoice (base) | 1,7 B (nominal) | 10 | Instruccion externa (`instruct`) | no disponible en la informacion | Hugging Face |
+| Otros modelos TTS open source de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion directa mas relevante es con su modelo base: Duende anade el control por etiquetas y el preset Dave en castellano, a costa de ser una version experimental sin validacion comunitaria.
+La comparacion directa con el modelo base es la mas relevante: Duende anade control por etiquetas en linea y dos voces nuevas, mientras que el original emplea un prompt de instruccion que apunta al pasaje en negrita. No se dispone de datos de benchmarks que permitan comparar calidad objetiva entre ambos.
 
 ## Limitaciones y advertencias
 
-- Version experimental y provisional: el autor la describe como un fine-tune provisional, sin descargas ni validacion de la comunidad en el momento de la consulta.
-- Sin benchmarks publicados: no hay metricas objetivas de calidad (MOS, WER, similitud de hablante) que permitan comparar con el modelo base.
-- Riesgo de derivas en la pronunciacion: las comprobaciones lexicas automaticas incluidas muestran discrepancias entre reconocedores y el guion, lo que sugiere posibles errores de diccion en casos limite.
-- Estilo dependiente de las etiquetas: fuera de las seis etiquetas documentadas (happy, sad, angry, calm, excited, whisper) no se garantiza control expresivo.
-- Cobertura limitada del castellano: solo hay un preset especifico (Dave); el resto de voces no estan optimizadas para espanol de Espana.
-- Sesgos: no documentados por el autor; al derivar de Qwen3-TTS, puede heredar sesgos de los datos originales de entrenamiento.
-- Licencia Apache 2.0: permite uso comercial, pero al ser un fine-tune experimental conviene validar la calidad en el dominio concreto antes de produccion.
-- Sin soporte documentado de cuantizacion ni de motores de despliegue estandar, lo que limita opciones de optimizacion.
+- Version provisional: el propio autor etiqueta el modelo como experimental y provisional, sin garantias de estabilidad ni de calidad uniforme entre idiomas y estilos.
+- Madurez limitada: 63 descargas y 1 like en el momento de la consulta indican poca validacion por parte de la comunidad.
+- Riesgo de prosodia incorrecta: la alternancia entre estilo marcado y neutro puede fallar en pasajes largos o con etiquetas anidadas; la model card deja la comprobacion de acento, estilo y retorno a neutro "para escucha", sin metrica automatica.
+- Alucinacion y errores lexicos: las comprobaciones automaticas de transcripcion publicadas muestran discrepancias entre reconocedores y guion, lo que senala riesgo de errores de pronunciacion o de omision de texto.
+- Sesgos: no se documentan sesgos de genero, acento o edad en las voces presets; el modelo hereda los sesgos del corpus de ajuste valendra/duende-expressive-audio, cuya composicion no se detalla.
+- Cobertura idiomatica desigual: aunque se declaran diez idiomas, el ajuste esta orientado a castellano de Espana y espanol; el rendimiento en zh, ja, ko, ru o pt tras el fine-tune no esta evaluado.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3-TTS puede tener condiciones adicionales que no se detallan en la informacion disponible; conviene verificar la licencia del modelo base antes de desplegar en produccion.
+- Sin soporte documentado de cuantizacion ni de motores de inferencia estandar, lo que limita las opciones de despliegue optimizado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/valendra/duende-expressive-1.7b-experimental
 - Modelo base: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice/tree/0c0e3051f131929182e2c023b9537f8b1c68adfe
-- Dataset de entrenamiento: https://huggingface.co/datasets/valendra/duende-expressive-audio
+- Dataset de ajuste: https://huggingface.co/datasets/valendra/duende-expressive-audio
 - Manifiesto de ejemplos: https://huggingface.co/valendra/duende-expressive-1.7b-experimental/blob/main/examples/manifest.json
-- Comprobaciones lexicas: https://huggingface.co/valendra/duende-expressive-1.7b-experimental/blob/main/examples/lexical-checks.json
-- Imagen del modelo: https://huggingface.co/valendra/duende-expressive-1.7b-experimental/resolve/main/assets/caballo.png
+- Comprobaciones lexicas automaticas: https://huggingface.co/valendra/duende-expressive-1.7b-experimental/blob/main/examples/lexical-checks.json
+- Ejemplos comparativos (WAV): https://huggingface.co/valendra/duende-expressive-1.7b-experimental/tree/main/examples/comparison

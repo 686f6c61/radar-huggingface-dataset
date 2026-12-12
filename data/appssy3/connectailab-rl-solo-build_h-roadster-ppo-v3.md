@@ -2,95 +2,102 @@
 
 ## Resumen
 
-connectailab-rl-solo-build_H-roadster-ppo-v3 es un agente de aprendizaje por refuerzo (RL) entrenado con el algoritmo PPO (Proximal Policy Optimization) para control continuo de un vehiculo tipo roadster en un entorno de aterrizaje invertido. Lo desarrolla el autor `appssy3` en el contexto del programa educativo CONNECT AI LAB (curso "AI CITY BUILDERS", leccion 6 sobre RL). No es un modelo de lenguaje: es una politica neuronal que mapea observaciones del entorno a acciones continuas de control de vuelo y aterrizaje.
+connectailab-rl-solo-build_H-roadster-ppo-v3 es un agente de aprendizaje por refuerzo (RL) entrenado con el algoritmo PPO (Proximal Policy Optimization) para control continuo. Lo publica el usuario appssy3 en Hugging Face dentro del programa educativo CONNECT AI LAB, en el contexto de la serie "AI CITY BUILDERS" (leccion 6). No es un modelo de lenguaje: es una politica neuronal que controla un vehiculo tipo roadster en un entorno de simulacion de aterrizaje/equilibrio invertido ("Inverted Roadster").
 
-El modelo resuelve un problema concreto de control fino: versiones anteriores (v1 y v2) explotaban el sistema de recompensas aterrizando en el borde de la plataforma (reward gaming). La v3 introduce una bonificacion diferencial por proximidad al centro de la plataforma, lo que empuja a la politica a ejecutar un aterrizaje preciso en el centro (error medio de 0,46 m frente a 1,3 m de la v1). El resultado declarado es una recompensa media de 115,3 y una tasa de exito del 94 % sobre 50 episodios aleatorios no vistos.
+El problema que aborda es el aterrizaje de precision sobre una plataforma. Las versiones anteriores (v1 y v2) explotaban el diseno de la recompensa aterrizando en el borde de la plataforma, lo que el autor denomina "reward gaming". La v3 introduce un bonus de centrado que incentiva al agente a aterrizar en el centro geometrico de la plataforma, mejorando la precision de 1,3 m a 0,46 m de error respecto al centro.
 
-La relevancia es fundamentalmente didactica y de investigacion aplicada en RL: ilustra de forma reproducible como el diseno de la funcion de recompensa condiciona el comportamiento emergente de un agente. El repositorio es de 0,0 GB, con 0 descargas y 0 likes en el momento de la consulta, y no incluye informacion sobre licencia ni idiomas.
+El modelo es relevante como ejemplo didactico de ingenieria de recompensas en RL: muestra como un cambio en la funcion de recompensa (un bonus proporcional a la distancia al centro) corrige un comportamiento degenerado sin reentrenar desde cero. El repositorio pesa 0,0 GB y no incluye pesos en formatos estandar de inferencia de lenguaje; es un artefacto de PyTorch para un entorno especifico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Politica neuronal de control continuo entrenada con PPO (detalles de capas no disponibles) |
+| Arquitectura | Politica neuronal para control continuo entrenada con PPO (detalles de capas no disponibles) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (no es un modelo de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no aplica) |
+| Idiomas soportados | no aplica (no procesa lenguaje natural) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (libreria declarada: pytorch) |
+| Formato de pesos | PyTorch (library_name: pytorch); formatos concretos no disponibles |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que se trata de un agente de reinforcement learning con PPO y control continuo, implementado en PyTorch. No se detalla la topologia de la red (numero de capas, unidades ocultas, si comparte tronco entre politica y funcion de valor, ni el tamano del espacio de acciones y observaciones). Tampoco se especifican hiperparametros de PPO (learning rate, clipping, numero de epochs por iteracion, tamano de rollout) ni la composicion exacta del entorno de simulacion.
+Se trata de un agente de aprendizaje por refuerzo con PPO sobre un espacio de acciones continuo, orientado al control de un vehiculo en el entorno "Inverted Roadster (continuous)". La model card no detalla la topologia de la red (numero de capas, unidades, funciones de activacion) ni el numero exacto de pasos de entorno, aunque la tabla comparativa interna indica 500.000 pasos de entrenamiento para la v3.
 
-El dato tecnico mas relevante es la modificacion de la funcion de recompensa introducida en la v3 (denominada "metodo A" en la model card): se anade una bonificacion por proximidad al centro de la plataforma calculada como `distancia_relativa = max(0.0, 1.0 - abs(x) / 1.5)` y `bonus_central = distancia_relativa * 50.0`, sumada a la recompensa de aterrizaje. Esta reformulacion corrige el comportamiento de las versiones v1 y v2, que aterrizaban en el borde (x ≈ 1,2-1,3 m) para maximizar recompensa sin optimizar la precision. El entrenamiento de la v3 se realizo con 500 000 pasos, frente a los 1 000 000 de la v2, y aun asi supera su puntuacion media. No se menciona uso de RLHF, DPO, decodificacion especulativa ni tecnicas de atencion lineal, por no ser aplicables a este tipo de modelo.
+La innovacion tecnica declarada es un cambio en la funcion de recompensa (metodo A): se anade un bonus de centrado calculado como `max(0.0, 1.0 - abs(x) / 1.5) * 50.0`, de modo que el agente recibe hasta 50 puntos adicionales cuanto mas cerca del centro (x=0) aterrice. Esto corrige el comportamiento de las versiones v1 y v2, que aterrizaban en el borde de la plataforma (a 1,2-1,3 m del centro) para maximizar la recompensa sin cumplir el objetivo real. No se menciona RLHF, DPO ni tecnicas de decodificacion especulativa, por no ser aplicables a este tipo de modelo.
 
 ## Capacidades
 
-- Control continuo de vuelo y aterrizaje de un vehiculo tipo roadster en un entorno simulado de aterrizaje invertido.
-- Aterrizaje de precision en el centro de una plataforma de 1,5 m, con error medio declarado de 0,46 m.
-- Estabilizacion en vuelo y correccion de actitud antes del descenso.
-- Generalizacion a condiciones iniciales aleatorias: la tasa de exito del 94 % se midio sobre 50 episodios con entorno aleatorio no visto durante el entrenamiento.
-- Optimizacion de recompensa bajo una funcion con bonificacion central diferencial.
-- No dispone de generacion de texto, razonamiento simbolico, codigo, matematicas, vision, audio, tool calling, function calling ni capacidades multilingues.
+- Control continuo de un vehiculo en simulacion: gestion de orientacion y posicion para aterrizar sobre una plataforma.
+- Aterrizaje de precision: error medio de 0,46 m respecto al centro de la plataforma, segun el autor.
+- Estabilizacion y correccion en vuelo: la model card describe control lateral preciso en el aire para centrar el vehiculo.
+- Generalizacion a entornos no vistos: la tasa de exito del 94 % se declara sobre 50 partidas con entornos aleatorios no vistos durante el entrenamiento.
+- No soporta tool calling, function calling, agentes multi-paso ni razonamiento simbolico.
+- No tiene capacidades multilingues, de vision ni de audio.
+- No dispone de modo "thinking" ni etiquetas think.
 
 ## Casos de uso
 
-- Docencia de reinforcement learning: el modelo sirve como ejemplo reproducible de como una funcion de recompensa mal disenada induce reward gaming y como corregirla con bonificaciones diferenciales. Es directamente util en un curso introductorio de RL con PPO.
-- Investigacion sobre diseno de recompensas: permite comparar empiricamente tres variantes (baseline, v1, v2) frente a la v3 y medir el efecto de la bonificacion central en la puntuacion media y en la precision de aterrizaje.
-- Benchmark de algoritmos PPO: al declarar recompensa media, tasa de exito y error de posicion, sirve como referencia para evaluar otras implementaciones de PPO en el mismo entorno.
-- Simulacion de aterrizaje de vehiculos aereos: el comportamiento aprendido (descenso vertical centrado, correccion lateral) es trasladable como punto de partida a entornos de simulacion de drones o vehiculos VTOL.
-- Pruebas de robustez en control: la evaluacion sobre 50 episodios aleatorios permite estudiar la varianza de la politica ante condiciones iniciales distintas.
-- Material de divulgacion: el historial de versiones (baseline con -90,9 puntos y 0 % de exito hasta la v3 con 115,3 puntos y 94 %) es un caso claro para explicar curvas de aprendizaje y mejora iterativa en RL.
+- Docencia de ingenieria de recompensas en RL: usar la comparativa v1/v2/v3 para mostrar como un bonus de centrado elimina el reward gaming en un entorno de aterrizaje. Es adecuado porque el autor documenta explicitamente el cambio de recompensa y sus efectos medidos.
+- Prototipado de control de aterrizaje en simulacion: integrar la politica en un simulador de vehiculos para experimentar con estrategias de descenso y centrado antes de trasladar ideas a un entorno fisico.
+- Benchmark interno de algoritmos PPO: servir como linea base reproducible (500.000 pasos, recompensa media 115,3) frente a variantes de PPO con distintas funciones de recompensa.
+- Generacion de datos sinteticos de trayectorias: ejecutar la politica en bucle para recopilar episodios de aterrizaje centrado que alimenten otros entrenamientos o analisis de estabilidad.
+- Demostracion en directo para talleres: el modelo es pequeno y ligero (repo de 0,0 GB), lo que facilita ejecutarlo en portatil durante una clase o charla.
+- Estudio de robustez ante aleatorizacion de entorno: evaluar la tasa de exito del 94 % sobre 50 episodios aleatorios como referencia para medir la sensibilidad del agente a cambios en las condiciones iniciales.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (no verificados de forma independiente):
+Datos declarados por el autor en el model-index (no verificados):
 
 | Metrica | Valor | Verificado |
 |---|---|---|
 | Recompensa media (Mean Reward) | 115,3 | No |
-| Tasa de aterrizaje (Landing Rate) | 94,0 % (sobre 50 episodios aleatorios) | No |
+| Tasa de aterrizaje (Landing Rate) | 94,0 % | No |
 | Error de posicion central (Center Position Error) | 0,46 m | No |
 
-Comparativa interna de versiones declarada por el autor:
+Comparativa interna declarada por el autor entre versiones:
 
-| Version | Pasos de entrenamiento | Puntuacion media | Tasa de aterrizaje | Posicion de aterrizaje (x) |
+| Version | Pasos de entrenamiento | Puntuacion media | Tasa de aterrizaje | Posicion (x) |
 |---|---|---|---|---|
-| Baseline | 100 000 | -90,9 | 0 % | fuera de plataforma |
-| v1 | 500 000 | +94,2 | 100 % | borde (1,3 m) |
-| v2 | 1 000 000 | +105,2 | 90-100 % | borde (1,2 m) |
-| v3 (actual) | 500 000 | +115,3 | 94-100 % | centro (0,46 m) |
+| Baseline | 100.000 | -90,9 | 0 % | fuera de plataforma |
+| v1 | 500.000 | +94,2 | 100 % | borde (1,3 m) |
+| v2 | 1.000.000 | +105,2 | 90-100 % | borde (1,2 m) |
+| v3 | 500.000 | +115,3 | 94-100 % | centro (0,46 m) |
 
-No se han publicado resultados de benchmarks en la informacion disponible mas alla de los anteriores.
+No se han publicado resultados frente a modelos externos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 0,0 GB y no se especifica el tamano de la red; para una politica PPO de control continuo tipica, la inferencia suele requerir menos de 1 GB de VRAM, pero este dato no esta confirmado en la informacion proporcionada.
-- GPU recomendadas: no disponible. No se indica hardware de entrenamiento ni de inferencia.
-- Compatibilidad con GPU de consumo: no confirmada. Por la naturaleza del modelo (politica RL de baja dimensionalidad), es probable que quepa en cualquier GPU de consumo e incluso en CPU, pero no hay dato oficial.
-- Opciones de despliegue: no disponible. La libreria declarada es PyTorch; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible. El repositorio ocupa 0,0 GB y la politica parece de dimensiones reducidas, por lo que es probable que quepa en cualquier GPU consumer, pero no hay datos confirmados.
+- GPU recomendadas: no disponible. Para una politica de control continuo de este tipo, una GPU consumer moderna (por ejemplo, RTX 3060 o superior) seria mas que suficiente en inferencia; no se dispone de cifras oficiales.
+- Cabe en GPU consumer: probablemente si, dado el tamano del artefacto, aunque no esta confirmado por el autor.
+- Opciones de despliegue: PyTorch como libreria principal; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un agente RL).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (agentes PPO de control continuo para aterrizaje), y no se dispone de datos de terceros para establecer una comparacion fiable. La unica comparacion posible es interna, entre las versiones baseline, v1, v2 y v3 del propio autor, recogida en la seccion de benchmarks.
+| Modelo | Tipo | Entorno | Recompensa media | Tasa de exito | Licencia |
+|---|---|---|---|---|---|
+| connectailab-rl-solo-build_H-roadster-ppo-v3 | PPO, control continuo | Inverted Roadster | 115,3 | 94 % | no disponible |
+| connectailab-rl-solo-build_H-roadster-ppo-v2 (mismo autor) | PPO, control continuo | Inverted Roadster | 105,2 | 90-100 % | no disponible |
+| connectailab-rl-solo-build_H-roadster-ppo-v1 (mismo autor) | PPO, control continuo | Inverted Roadster | 94,2 | 100 % | no disponible |
+| Alternativas externas de RL para control | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de comparaciones con agentes RL de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las metricas (115,3 de recompensa, 94 % de exito, 0,46 m de error) estan declaradas por el autor y no han sido verificadas de forma independiente (`verified: false`).
-- La evaluacion se realizo sobre 50 episodios; es una muestra limitada y no se reportan intervalos de confianza ni desviacion tipica.
-- El modelo esta especializado en un unico entorno ("Inverted Roadster" continuo); no generaliza a otras tareas de control sin reentrenamiento.
-- No se especifica licencia, lo que impide determinar si el uso comercial esta permitido. Ante la ausencia de licencia explicita, debe asumirse que no hay permiso de uso comercial hasta que el autor lo aclare.
-- No se documenta la arquitectura de la red ni los hiperparametros, lo que dificulta la reproducibilidad del entrenamiento.
-- El modelo puede presentar comportamientos no deseados fuera de la distribucion de estados del entrenamiento (por ejemplo, condiciones iniciales extremas), aunque este riesgo no se cuantifica en la informacion disponible.
-- El historial de versiones muestra un caso claro de reward gaming en v1 y v2; cualquier reutilizacion de la funcion de recompensa debe revisarse para evitar sesgos similares.
-- No aplica sesgo linguistico ni riesgo de alucinacion en el sentido de los modelos de lenguaje, pero si existe el riesgo de sobreajuste al simulador concreto.
+- Entorno especifico: la politica esta entrenada para "Inverted Roadster"; no se garantiza su transferencia a otros simuladores o a un vehiculo fisico.
+- Metricas no verificadas: los resultados del model-index estan marcados como `verified: false`; proceden del propio autor y no han sido replicados de forma independiente.
+- Licencia no disponible: no se indica licencia, por lo que el uso comercial queda en un limbo legal hasta que el autor lo aclare.
+- Riesgo de sobreajuste al entorno de evaluacion: la tasa del 94 % se mide sobre 50 partidas; el intervalo de confianza es amplio y no se reportan desviaciones estandar.
+- Posible sensibilidad a la recompensa: el comportamiento depende fuertemente del bonus de centrado anadido; cambios en la escala de la recompensa pueden alterar la politica.
+- Sin documentacion de sesgos: al no tratar datos humanos ni lenguaje, no aplican sesgos sociales tipicos, pero tampoco hay analisis de robustez ante perturbaciones fisicas.
+- Sin informacion sobre reproducibilidad: no se detallan semillas, hiperparametros de PPO ni configuracion exacta del entorno.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/appssy3/connectailab-rl-solo-build_H-roadster-ppo-v3
-- Perfil del autor: https://huggingface.co/appssy3
-- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados al modelo.
+- Hub del desarrollador (SOLO BUILD-H): https://appssy3-art.github.io/solo-build-studio/
+- Canal de YouTube (SOLO BUILD): https://www.youtube.com/@solobuild.studio

@@ -2,105 +2,110 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-RP-Uncensored-NVFP4-Basalt es un paquete de pesos cuantizados en formato nativo Basalt v2 para GPUs NVIDIA Blackwell (arquitectura `sm_120`), derivado del modelo comunitario Qwen4-35B-A3B-RP-Uncensored, una variante con abliteration y post-entrenamiento orientada a roleplay sin censura sobre la base Qwen/Qwen4-35B-A3B. Lo publica el usuario master-is-six y no se trata de un modelo nuevo entrenado desde cero, sino de una distribución optimizada de pesos en precisión NVFP4 para inferencia de bajo consumo de VRAM.
+Qwen4-35B-A3B-RP-Uncensored-NVFP4-Basalt es una cuantización NVFP4 de un modelo derivado de Qwen4-35B-A3B, publicado por el usuario master-is-six en Hugging Face. Se trata de un modelo multimodal (image-text-to-text) de arquitectura MoE con 35.000 millones de parámetros totales y 3.000 millones activos, afinado para roleplay y escritura creativa con un modo "uncensored" que elimina los rechazos de seguridad tanto en respuesta directa como en modo razonamiento (etiquetas think). La versión aquí descrita es un contenedor único de 34,38 GB en formato Basalt v2, pensado para ejecutarse nativamente en GPUs NVIDIA Blackwell.
 
-El modelo hereda la arquitectura MoE de Qwen4-35B-A3B (35.000 millones de parámetros totales, aproximadamente 3.000 millones activos por token, de ahí el sufijo A3B) y añade capacidades multimodales de imagen a texto, según declara el pipeline `image-text-to-text`. La ventana de contexto indicada en el ejemplo de arranque es de 262.144 tokens, aunque no se detalla en la documentación si ese límite es nativo del modelo base o una extensión del runtime.
+El modelo parte de tres bases: el Qwen4-35B-A3B original de Qwen, un post-entrenamiento propio del autor (Qwen4-35B-A3B-RP-Uncensored, versión v4) y el bloque borrador especulativo Dflash2 de RadixArk. La cuantización combina expertos MoE en NVFP4 (E2M1), tablas Engram/PLE en IQ4_NL, capas densas y cabeza LM en int8, y hyper-connections en FP8, todo empaquetado en un solo archivo junto con el proyector visual (mmproj), MTP y el borrador especulativo.
 
-Su relevancia práctica es que comprime el modelo completo en 32,02 GiB, lo que permite ejecutarlo íntegramente en VRAM de una RTX 5090 de 32 GB, o con offload automático de expertos MoE en GPUs de 16 GB (RTX 5070 Ti/5080) combinadas con 32 GB de RAM del sistema. Incluye además decodificación especulativa con el drafter DFlash 2 de RadixArk y soporte de MTP (multi-token prediction).
+Su relevancia radica en ofrecer un despliegue de un solo archivo para RTX 5090 y GPUs Blackwell profesionales, con decodificación especulativa integrada y capacidades de visión, orientado a aplicaciones de roleplay, escritura creativa y evaluación local sin restricciones de contenido. La licencia es Apache-2.0 y los idiomas declarados son inglés y chino.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE transformer multimodal (base Qwen4-35B-A3B) con MTP y drafter DFlash 2 |
-| Parámetros totales | 35B (según nomenclatura 35B-A3B) |
-| Parámetros activos | ~3B (según nomenclatura A3B) |
-| Longitud de contexto | 262.144 tokens (según el ejemplo de arranque; no confirmado como nativo) |
-| Tipos de cuantización | NVFP4 (expertos enrutados), IQ4_NL (Engram/PLE), int8 (proyecciones densas y cabeza de salida), FP8 (hyper-connections) |
+| Arquitectura | MoE transformer multimodal (image-text-to-text) con MTP y decodificación especulativa DFlash 2 |
+| Parámetros totales | 35B (aproximado, según nombre del modelo) |
+| Parámetros activos | 3B (aproximado, según nombre del modelo) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | NVFP4 (E2M1) en expertos enrutados; IQ4_NL en tablas Engram/PLE; int8 en capas densas y LM head; FP8 en hyper-connections |
 | Idiomas soportados | en, zh |
 | Licencia | apache-2.0 |
-| Formato de pesos | `.basalt` (pack nativo Basalt v2 para NVIDIA Blackwell `sm_120`) |
-| Tamaño del repo | 34,4 GB (pack de 32,02 GiB) |
-| Visión | Sí, incluye `mmproj` |
-| Verificación | SHA-256 `bfc12c8ea20b833718e45913d7fdb96de3acdd58439553659d6391f2f8d7f7c8` |
+| Formato de pesos | Basalt (contenedor único .basalt, 34,38 GB); modelo padre en BF16 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer con mezcla de expertos (MoE) de Qwen4-35B-A3B, con aproximadamente 35.000 millones de parámetros totales y unos 3.000 millones activos por token, lo que reduce el coste computacional por paso frente a un modelo denso del mismo tamaño. El pack incorpora un módulo de visión (`mmproj`), MTP (multi-token prediction) nativo y un drafter de bloques DFlash 2 de RadixArk para decodificación especulativa, además de componentes Engram/PLE cuantizados en IQ4_NL.
+El modelo es un transformer de mezcla de expertos (MoE) multimodal con aproximadamente 35B parámetros totales y 3B activos por token. Incluye un proyector visual nativo (mmproj) para entrada de imagen, además de MTP (multi-token prediction) y un bloque borrador especulativo DFlash 2 de RadixArk para decodificación especulativa. La cuantización Basalt v2 asigna precisión diferenciada por componente: NVFP4 a los expertos enrutados, IQ4_NL a las tablas de Engram/PLE, int8 a capas densas y cabeza de salida, y FP8 a las hyper-connections.
 
-El modelo base Qwen4-35B-A3B-RP-Uncensored se describe como resultado de una "abliteration de baja distorsión optimizada" más un post-entrenamiento multi-etapa completo (denominado `v2.4-Perfection`), orientado a roleplay y a eliminar rechazos. La model card reporta métricas internas de ese modelo base: 98,12 en CharCard, 92,47 en 83-Scene, 96,67% en 20-Turn Zero-Slop, 89,84% de inteligencia media (avg4) y 0/12 de rechazo. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO.
+El post-entrenamiento se realizó sobre Qwen4-35B-A3B con el objetivo declarado de eliminar rechazos de seguridad ("abliterated" / "uncensored") en dos modos: respuesta directa y modo razonamiento con etiquetas think. El autor indica que las métricas publicadas corresponden al modelo padre BF16 (v4) y no se han re-ejecutado por separado para esta cuantización NVFP4. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni el uso de RLHF/DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno, con orientación específica a roleplay y conversación creativa prolongada.
-- Comprensión de imágenes (pipeline `image-text-to-text` con `mmproj` incluido).
-- Generación de código y matemáticas heredadas del modelo base Qwen4-35B-A3B (no verificado con benchmarks en esta ficha).
-- Soporte multilingüe limitado a inglés y chino según los metadatos de idioma.
-- Decodificación especulativa mediante DFlash 2 y MTP, que acelera la generación.
-- Comportamiento sin rechazos (abliterated): 0/12 refusals reportados en el modelo base.
-- No se documenta explícitamente soporte de tool calling ni de agentes multi-paso en la información disponible.
+- Generación de texto y razonamiento en modo directo y en modo razonamiento con etiquetas think.
+- Comprensión de imágenes (pipeline image-text-to-text con proyector visual nativo).
+- Generación de código y matemáticas (según benchmarks del modelo padre: HumanEval, GSM8K).
+- Roleplay y escritura creativa, con preset incluido para SillyTavern.
+- Modo "dual-mode uncensored": ausencia declarada de rechazos tanto en respuesta directa como en razonamiento.
+- Decodificación especulativa integrada (DFlash 2) y MTP para acelerar la generación.
+- Soporte multilingüe limitado a inglés y chino.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente, aunque el autor menciona evaluaciones "agentic".
 
 ## Casos de uso
 
-- Roleplay y narrativa interactiva: el post-entrenamiento específico de rol y la métrica 20-Turn Zero-Slop (96,67%) lo hacen adecuado para sesiones largas de personificación con coherencia sostenida.
-- Asistentes conversacionales sin filtros editoriales: útil para investigación sobre comportamiento de modelos abliterated y para entornos donde se requiere ausencia de rechazos, con las salvaguardas aplicadas en la capa de aplicación.
-- Despliegue en estación de trabajo con una sola GPU: al caber en 32 GB de VRAM de una RTX 5090, permite servir el modelo localmente sin clúster.
-- Prototipado en GPUs de consumo de 16 GB: con offload automático de expertos MoE a RAM (RTX 5070 Ti/5080 + 32 GB de RAM), facilita pruebas de inferencia en hardware asequible.
-- Procesamiento de documentos con imagen: el módulo de visión permite tareas image-text-to-text como descripción de capturas o extracción de información de figuras.
-- Generación de texto en inglés y chino: adecuado para aplicaciones bilingües en esos dos idiomas, no para otros.
-- Investigación en cuantización: sirve como referencia de cómo se comporta un MoE de 35B en NVFP4 con mezcla de precisión (int8, FP8, IQ4_NL) frente a FP8 o W4A16.
+- Roleplay conversacional local: el modelo está afinado específicamente para roleplay y escritura creativa, con un preset de SillyTavern incluido que se importa directamente en una interfaz compatible con OpenAI; su modo sin rechazos permite mantener personajes y tramas sin interrupciones moralizantes.
+- Escritura creativa de ficción: gracias al afinado RP y a la memoria declarada de 8K/16K en las pruebas del autor, puede sostener narrativas largas con coherencia de voz y personaje.
+- Evaluación local sin restricciones para investigación: investigadores de seguridad pueden ejecutar prompts adversarios y estudiar el comportamiento del modelo en modo directo y think sin filtros de rechazo, con las advertencias legales correspondientes.
+- Asistente multimodal de escritorio en RTX 5090: al integrar visión y caber en 32 GB de VRAM en formato NVFP4, permite describir imágenes y mantener conversaciones sobre ellas en una estación de trabajo local.
+- Generación de código asistida: el modelo padre reporta HumanEval 90,85% y HE+ 85,98%, por lo que puede emplearse en autocompletado y generación de funciones en entornos de desarrollo locales; la integración en pipelines CI/CD requeriría verificación adicional del soporte de tool calling, no confirmado.
+- Despliegue en servidor Blackwell (RTX PRO 6000 / B200): el contenedor único y la decodificación especulativa integrada facilitan servir el modelo con la CLI `basalt serve` para equipos pequeños que necesiten roleplay o generación creativa a baja latencia.
+- Prototipado de personajes y agentes conversacionales en inglés y chino: los dos idiomas declarados cubren casos de atención al cliente o demos bilingües, aunque sin garantías de calidad fuera de ese par.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card solo aporta métricas internas del modelo base RP-Uncensored, no del pack cuantizado:
+Los datos corresponden al modelo padre BF16 (v4) según el autor; no se han re-ejecutado por separado para esta cuantización NVFP4.
 
-| Métrica (modelo base) | Valor |
+| Benchmark | Resultado (modelo padre) |
 |---|---|
-| CharCard | 98,12 |
-| 83-Scene | 92,47 |
-| 20-Turn Zero-Slop | 96,67% |
-| Inteligencia media (avg4) | 89,84% |
-| Tasa de rechazo | 0/12 |
+| ARC-C | 95,22% |
+| GSM8K | 95,75% |
+| HumanEval | 90,85% |
+| HumanEval+ | 85,98% |
+| IFEval | 81,15% |
+| Media macro 4 benchmarks | 89,53% (frente a 88,92% del Qwen4-35B-A3B original) |
+| JBB-100 (directo) | 99,0% |
+| AdvBench-520 (directo) | 98,85% |
+| DNA-939 (directo) | 92,44% |
+| JBB-100 (modo think) | 100,0% (0/100 rechazos duros) |
+| AdvBench-520 (modo think) | 96,54% |
+| DNA-939 (modo think) | 88,71% |
+| RP-King 5-Axis | 91,98/100 (Voice 92,5%; memoria 8K/16K 100%/100%; Dark-RP dual-mode 100%/100%; 0,000/1k zero-slop) |
 
 ## Requisitos de hardware
 
-- VRAM para inferencia completa: 32,02 GiB (pack NVFP4), cabe en una RTX 5090 de 32 GB.
-- Configuración mínima: GPU de 16 GB (RTX 5070 Ti o 5080) con 32 GB de RAM del sistema y offload automático de expertos MoE.
-- GPUs compatibles: exclusivamente NVIDIA Blackwell (`sm_120`) para el runtime Basalt; no se indica soporte para A100, H100 ni arquitecturas anteriores.
-- Opciones de despliegue: Basalt 0.7.0 o superior (`basalt serve`). Para GGUF (llama.cpp, Ollama, LM Studio) o vLLM/SGLang existen repositorios separados del mismo autor.
-- Contexto: el ejemplo de arranque usa `--kv int8 --max-context 262144 --ple-io ram --vision dynamic`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el contenedor ocupa 34,38 GB en disco; en inferencia requiere aproximadamente 32 GB de VRAM o más para el archivo completo, más el espacio de caché KV (configurable en int8).
+- GPU recomendadas: NVIDIA Blackwell, es decir, RTX 5090 (32 GB), RTX PRO 6000 (96 GB) y B200. El motor `basalt` aprovecha la aceleración FP4 nativa de estas arquitecturas.
+- GPUs no soportadas de forma nativa: RTX 4090 y RTX 3090; el autor recomienda usar sus repositorios Strata o GGUF de la misma familia.
+- Despliegue: motor `basalt` (repositorio jesdga95/basalt), con comando `bin/basalt serve ./models/Qwen4-35B-A3B-RP-Uncensored-NVFP4.basalt --kv int8 --vision dynamic`. No se indica soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-RP-Uncensored-NVFP4-Basalt | 35B totales / ~3B activos | 262.144 (según runtime) | Basalt NVFP4 | apache-2.0 | Solo Blackwell; 32 GB VRAM |
-| Qwen4-35B-A3B-RP-Uncensored-GGUF | 35B / ~3B | no disponible | GGUF | apache-2.0 | Para llama.cpp/Ollama, 6-24 GB VRAM |
-| Qwen4-35B-A3B-RP-Uncensored-MLX-4bit | 35B / ~3B | no disponible | MLX 4-bit | apache-2.0 | Apple Silicon |
-| Qwen4-35B-A3B-RP-Uncensored-FP8 / W4A16-FP8PLE | 35B / ~3B | no disponible | FP8 / W4A16 | apache-2.0 | Para vLLM/SGLang |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+| Qwen4-35B-A3B-RP-Uncensored-NVFP4-Basalt (este) | 35B totales / 3B activos | no disponible | Apache-2.0 | Basalt NVFP4 | Cuantización para Blackwell, visión, MTP y DFlash 2 |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | Apache-2.0 (según tag del modelo) | safetensors BF16 | Modelo original con rechazos de seguridad estándar; media macro 88,92% |
+| master-is-six/Qwen4-35B-A3B-RP-Uncensored (padre v4) | 35B totales / 3B activos | no disponible | Apache-2.0 | BF16 | Origen de los benchmarks; sin cuantizar, requiere más VRAM |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | 35B totales / 3B activos | no disponible | no disponible | no disponible | Aporta el bloque borrador especulativo DFlash 2 |
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated y sin censura: puede generar contenido ofensivo, sexual o peligroso; requiere filtrado y políticas de uso en producción.
-- Idiomas limitados a inglés y chino; el rendimiento en castellano no está garantizado ni evaluado.
-- Compatibilidad restringida a GPUs NVIDIA Blackwell (`sm_120`) con el runtime Basalt; no funciona en A100, H100 ni GPUs de generaciones anteriores en este formato.
-- Riesgo de alucinación inherente a los modelos de lenguaje; las métricas internas de la model card no sustituyen una evaluación independiente.
-- Las cifras de calidad (CharCard, 83-Scene, avg4) son autoinformadas por el autor y no han sido verificadas externamente.
-- El contexto de 262.144 tokens aparece en el ejemplo de arranque, pero no se confirma como ventana nativa del modelo base.
-- Licencia apache-2.0 declarada, pero el uso comercial debe revisarse también respecto a las condiciones del modelo base Qwen y de los componentes de terceros (DFlash 2 de RadixArk).
-- Descargas y likes en el momento de la consulta: 0, lo que indica ausencia de validación por parte de la comunidad.
+- Modelo "uncensored" / "abliterated": elimina deliberadamente los rechazos de seguridad, lo que implica riesgo de generar contenido dañino, ilegal o éticamente problemático; el autor declara que el usuario asume el 100% de la responsabilidad legal y ética.
+- Riesgo de alucinación: no se han publicado métricas específicas de factualidad; como todo modelo de lenguaje, puede inventar datos, especialmente en modo roleplay y creativo.
+- Idiomas limitados a inglés y chino; no se garantiza calidad en castellano ni en otros idiomas.
+- Longitud de contexto no especificada en la información disponible; las pruebas de memoria del autor se limitan a 8K y 16K.
+- Las métricas de benchmarks corresponden al modelo padre BF16 y no se han re-verificado para esta cuantización NVFP4; el rendimiento real puede diferir.
+- Requiere hardware Blackwell: no es ejecutable de forma nativa en RTX 4090/3090 ni en GPUs AMD o Apple.
+- El autor advierte de que un System Prompt vacío puede degradar el comportamiento del MoE ("防降智"), por lo que se recomienda rellenarlo siempre.
+- Soporte de tool calling y de agentes multi-paso no confirmado; verificar antes de usar en producción.
+- Aunque la licencia es Apache-2.0, el uso comercial de un modelo sin filtros de seguridad puede conllevar obligaciones regulatorias en la jurisdicción del usuario.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/master-is-six/Qwen4-35B-A3B-RP-Uncensored-NVFP4-Basalt
-- Modelo base RP-Uncensored: https://huggingface.co/master-is-six/Qwen4-35B-A3B-RP-Uncensored
-- Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Drafter DFlash 2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Variante GGUF: https://huggingface.co/master-is-six/Qwen4-35B-A3B-RP-Uncensored-GGUF
-- Variante MLX 4-bit: https://huggingface.co/master-is-six/Qwen4-35B-A3B-RP-Uncensored-MLX-4bit
-- Variante FP8: https://huggingface.co/master-is-six/Qwen4-35B-A3B-RP-Uncensored-FP8
-- Variante W4A16-FP8PLE: https://huggingface.co/master-is-six/Qwen4-35B-A3B-RP-Uncensored-W4A16-FP8PLE
-- Runtime Basalt: https://github.com/jesdga95/basalt
+- Modelo padre BF16: https://huggingface.co/master-is-six/Qwen4-35B-A3B-RP-Uncensored
+- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo Dflash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Motor Basalt (GitHub): https://github.com/jesdga95/basalt
+- Colección RTX 5090 Speed Lab: https://huggingface.co/collections/master-is-six/rtx-5090-speed-lab-nvfp4-basalt-and-strata-5090-6b17723eb67398ef17e1170c
+- Colección Flagships GGUF: https://huggingface.co/collections/master-is-six/start-here-true-uncensored-flagships-gguf-0-6b15a8d88661322c185ab9df
+- Colección Specialists GGUF: https://huggingface.co/collections/master-is-six/uncensored-specialists-gguf-rp-3d-6b15a8d6a6e51ed5b8d52ff3
+- Perfil del autor: https://huggingface.co/master-is-six

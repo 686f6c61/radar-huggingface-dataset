@@ -2,105 +2,94 @@
 
 ## Resumen
 
-thox-pro-32b es una distribución configurada por Thox-ai del modelo Qwen3-32B de Alibaba Cloud, empaquetada para inferencia local en un solo dispositivo mediante Ollama. No se trata de un modelo entrenado desde cero ni de un fine-tuning: según la propia model card, los pesos son byte-idénticos a la distribución oficial de Ollama del modelo base (verificado por SHA-256 en la revisión de la release del 31 de octubre de 2026), y el trabajo de THOX se limita a la configuración de runtime, la documentación y la capa de orquestación MeshStack. La build servida usa cuantización Q4_K_M en formato GGUF, con un tamaño de descarga de 20 GB y una ventana de contexto configurada de 128 000 tokens.
+thox-pro-32b es una configuración y distribución del modelo Qwen3-32B de Alibaba Cloud, publicada por Thox-ai bajo licencia Apache 2.0. No se trata de un modelo entrenado desde cero ni de un fine-tuning: el autor declara explícitamente que no ha entrenado los pesos, sino que su trabajo consiste en la configuración de despliegue, una capa de clustering (MeshStack) y la documentación. Los pesos de la distribución Ollama son, según la model card, byte-idénticos a los de la distribución oficial de Qwen3-32B.
 
-El modelo hereda las capacidades del Qwen3-32B subyacente: un transformer denso de 32 000 millones de parámetros con modo de razonamiento explícito, soporte multilingüe y entrenamiento con fases de RLHF y DPO por parte de Alibaba. La propuesta de THOX se orienta a flujos de trabajo profesionales en entornos aislados (análisis documental, revisión legal o financiera, investigación) donde la inferencia debe ejecutarse íntegramente en local sin dependencia de servicios externos.
+El modelo se orienta a trabajo profesional local en un único dispositivo: análisis de documentos complejos, flujos de trabajo multi-paso y síntesis entre dominios, con toda la inferencia ejecutándose en local. Hereda por tanto las capacidades del Qwen3-32B base, un transformer denso de 32 000 millones de parámetros con ventana de contexto de 128 000 tokens y modo de razonamiento.
 
-La relevancia de esta ficha es doble: por un lado, documenta una distribución concreta de un modelo abierto ampliamente utilizado; por otro, sirve como caso de estudio de empaquetados que añaden capas de producto sobre pesos de terceros. La model card ha sido corregida explícitamente para retirar afirmaciones previas sobre certificaciones de cumplimiento (HIPAA, SOC 2, FERPA, FISMA, ITAR), cifras de ahorro y una licencia MIT que era incorrecta para los pesos.
+Su relevancia actual es limitada desde el punto de vista técnico, ya que no aporta pesos nuevos ni mejoras medibles sobre el modelo base. Resulta útil únicamente como empaquetado listo para Ollama en cuantización Q4_K_M (unos 20 GB) para entornos aislados, y como ejemplo de distribución que conviene evaluar con cautela: la propia model card corrige afirmaciones previas sobre precisión completa, certificaciones de cumplimiento y licencia MIT.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3-32B); capa de distribución THOX sobre Ollama |
-| Parámetros totales | 32 000 millones (32B) |
-| Parámetros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 128 000 tokens (num_ctx configurado en Ollama; la cifra de 40K del tag `latest` es un artefacto de visualización según el autor) |
-| Tipos de cuantización | Q4_K_M (GGUF); otras cuantizaciones del modelo base disponibles a través del ecosistema Qwen3, no empaquetadas por THOX |
-| Idiomas soportados | Inglés declarado en la model card; el modelo base Qwen3-32B soporta multilingüismo amplio, no documentado en esta distribución |
-| Licencia | Apache 2.0 (pesos, según los términos del modelo base) |
-| Formato de pesos | GGUF (build servida vía Ollama); repositorio de Hugging Face sin pesos publicados, solo model card |
-| Tamaño de la build | 20 GB (listado de Ollama) |
+| Arquitectura | Transformer denso (heredada de Qwen3-32B) |
+| Parametros totales | 32B |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 128 000 tokens (num_ctx configurado en Ollama; la etiqueta latest muestra 40K como artefacto de visualización) |
+| Tipos de cuantizacion | Q4_K_M (GGUF) en la build servida; otras cuantizaciones no disponibles en esta distribución |
+| Idiomas soportados | en (declarado); el modelo base Qwen3 soporta multilingüismo, pero esta ficha solo declara inglés |
+| Licencia | Apache 2.0 (pesos, sujetos a los términos upstream de Qwen3-32B) |
+| Formato de pesos | GGUF (build Ollama); el repositorio de Hugging Face solo contiene la model card y una imagen, sin pesos |
+| Tamano de la build | 20 GB (listado de Ollama) |
 | Fecha de corte de conocimiento | 2024 (según la model card original) |
-| Despliegue | Ollama local; orquestación distribuida vía MeshStack (producto separado) |
+| Despliegue | Ollama en local; orquestación distribuida vía MeshStack (producto separado) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del Qwen3-32B: un transformer denso de 32 000 millones de parámetros desarrollado por Alibaba Cloud, con modo de razonamiento (thinking) activable y entrenamiento en varias fases que incluye preentrenamiento, ajuste supervisado y optimización por preferencias (RLHF y DPO). THOX no aporta ninguna modificación a los pesos ni ejecuta un proceso de entrenamiento propio: la model card declara explícitamente que no hay fine-tuning, dataset ni procedimiento de entrenamiento adicional atribuible a THOX, y que los datasets añadidos para esta release son ninguno.
+La arquitectura es la del Qwen3-32B original: un transformer denso de 32 000 millones de parámetros con atención estándar y ventana de contexto de 128 000 tokens. Thox-ai no aporta detalles adicionales sobre capas, cabezas de atención ni configuración interna, y no publica información sobre el dataset de entrenamiento, el número de tokens vistos ni las etapas de alineación (RLHF, DPO u otras) más allá de lo que declare el modelo base.
 
-La contribución técnica de THOX se sitúa en la capa de configuración y orquestación. La build se sirve como GGUF Q4_K_M a través de Ollama, con un `num_ctx` de 128 000 tokens, y se integra en el programa MeshStack, una tecnología de clustering dispositivo-a-dispositivo basada en conectores magnéticos propietarios (MagStack) pensada para distribuir modelos y compartir recursos entre dispositivos. Esa capa de clustering es un producto independiente y no forma parte de la descarga del modelo. No se documentan innovaciones a nivel de atención, decodificación especulativa ni técnicas de inferencia más allá de la cuantización estándar.
+La contribución declarada de Thox-ai se limita a tres elementos: la configuración de runtime para Ollama (con num_ctx fijado en 128 000), una capa de clustering denominada MeshStack orientada a distribuir modelos y compartir recursos entre dispositivos, y la documentación. No hay innovaciones técnicas propias en el modelo: no se describe decodificación especulativa, atención lineal ni modos de razonamiento adicionales a los del Qwen3-32B. La model card incluye una nota de corrección que retira afirmaciones anteriores sobre precisión FP16/BF16, certificaciones (HIPAA, SOC 2, FERPA, FISMA, ITAR) y cifras de ahorro, y aclara que no se reclama ninguna métrica de rendimiento para esta release.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso heredados de Qwen3-32B, incluyendo modo de pensamiento explícito del modelo base.
-- Análisis de documentos complejos y síntesis entre dominios, orientado a flujos de trabajo profesionales.
-- Procesamiento de contexto largo: hasta 128 000 tokens configurados en la build de Ollama, adecuado para documentos extensos y conversaciones multi-turno prolongadas.
-- Inferencia 100 % local, sin acceso a información en línea ni servicios externos salvo que el operador los conecte explícitamente.
-- Capacidades multilingües del modelo base (no declaradas por THOX, que solo lista inglés).
-- Soporte de tool calling y function calling: no documentado en esta distribución; debe verificarse contra la model card de Qwen3-32B.
-- Capacidades de agente y razonamiento multi-paso: no documentadas específicamente para esta build.
-- Visión y audio: no disponibles (modelo de texto).
+- Generación de texto y razonamiento multi-paso, heredados del Qwen3-32B base, incluyendo modo de razonamiento con etiquetas think.
+- Análisis de documentos largos gracias a la ventana de 128 000 tokens configurada en el runtime.
+- Síntesis de información entre dominios y flujos de trabajo profesionales secuenciales.
+- Soporte de tool calling y function calling en la medida en que lo ofrece el modelo base Qwen3 (no documentado de forma específica en esta distribución).
+- Capacidades multilingües del modelo base, aunque esta ficha solo declara inglés como idioma soportado.
+- Inferencia completamente local, sin dependencia de servicios en la nube.
+- Integración con Ollama mediante `ollama run Thox-ai/thox-pro-32b`.
+- Orquestación entre dispositivos mediante MeshStack, disponible como producto separado y no incluida en esta descarga.
 
 ## Casos de uso
 
-- Análisis estratégico y ejecutivo en redes aisladas: el modelo se ejecuta íntegramente en local sobre Ollama, sin tráfico saliente, lo que permite procesar documentación sensible de dirección en entornos air-gapped con la ventana de 128K tokens para informes extensos.
-- Revisión de documentación clínica, legal, financiera y de investigación bajo supervisión humana cualificada: la model card lo orienta explícitamente a estos dominios, siempre con revisión por parte de profesionales y asumiendo el operador las obligaciones regulatorias aplicables.
-- Evaluación de IA local en industrias reguladas: útil como banco de pruebas para organizaciones que necesitan validar si un modelo de 32B cuantizado a Q4_K_M cubre sus necesidades antes de comprometerse con infraestructura dedicada.
-- Procesamiento de contratos y expedientes largos: con 128 000 tokens de contexto se pueden cargar contratos completos o expedientes multi-documento en una sola pasada, sin fragmentación, para tareas de extracción y resumen.
-- Asistencia a la investigación documental: síntesis de literatura y notas de investigación en local, manteniendo los datos dentro del perímetro del dispositivo.
-- Despliegue en estaciones de trabajo profesionales con una sola GPU: la cuantización Q4_K_M de 20 GB permite ejecutar el modelo en hardware de gama alta de consumo o profesional sin clúster, lo que encaja con la línea "single-device" de THOX.
-- Base para orquestación MeshStack: en organizaciones que adopten el programa de THOX, este modelo actúa como punto de partida de la línea Pro sobre la que se construye la familia Cluster (la orquestación distribuida es un producto aparte, no incluido en la descarga).
+- Análisis de documentación legal o contractual en redes aisladas: el modelo procesa expedientes de hasta 128 000 tokens en local, sin que los documentos salgan del dispositivo, lo que encaja en entornos con requisitos estrictos de confidencialidad.
+- Revisión de literatura científica y síntesis entre disciplinas: con 32B de parámetros y contexto largo puede resumir varios artículos y cruzar hallazgos, siempre con revisión humana dado el riesgo de alucinación.
+- Asistencia a flujos de trabajo profesionales multi-paso: borradores de informes, extracción de datos de documentos extensos y generación de resúmenes ejecutivos en una estación de trabajo con una GPU de 24 GB o más.
+- Procesamiento de documentación financiera o clínica bajo supervisión cualificada: la model card lo contempla para trabajo documental en industrias reguladas, con la advertencia de que el operador asume sus propias obligaciones de cumplimiento.
+- Prototipado de agentes locales: al heredar el soporte de tool calling de Qwen3, puede integrarse en pipelines de agentes que ejecuten herramientas en la propia máquina sin llamadas externas.
+- Evaluación de IA local en organizaciones reguladas: sirve como banco de pruebas para medir si un modelo de 32B cuantizado a Q4_K_M cubre las necesidades documentales antes de invertir en infraestructura mayor.
+- Despliegue en estaciones de trabajo sin conectividad: la build GGUF de 20 GB se ejecuta con Ollama en portátiles o sobremesas de gama alta, útil en field work o entornos air-gapped.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks verificados de forma independiente para esta distribución en la información disponible. La model card indica que las cifras citadas en versiones anteriores provenían de Alibaba para el modelo base y no fueron re-ejecutadas para esta publicación, y que la evaluación independiente de THOX está pendiente. Tampoco se declaran cifras de throughput, latencia, concurrencia, disponibilidad ni ahorro de costes para esta release.
-
-| Benchmark | thox-pro-32b | Notas |
-|---|---|---|
-| MMLU | no disponible | Sin evaluación publicada por THOX |
-| HumanEval | no disponible | Sin evaluación publicada por THOX |
-| GSM8K | no disponible | Sin evaluación publicada por THOX |
-| Throughput / latencia | no disponible | El autor no declara cifras para esta release |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se reclama ninguna cifra de benchmark, throughput, latencia, concurrencia, uptime ni ahorro de costes para esta release, y que la evaluación independiente por parte de THOX está pendiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 20 GB para la build Q4_K_M de 20 GB, más overhead de contexto KV; con 128 000 tokens de contexto el consumo de KV cache crece de forma significativa y puede requerir VRAM adicional muy superior a la del propio modelo.
-- GPU recomendadas: no especificadas por el autor. Por tamaño de la build, una GPU profesional con 24 GB o más (A100 40/80 GB, H100, L40S) ofrece margen para contexto largo; una RTX 4090 de 24 GB puede alojar los pesos pero queda muy justa para contextos extensos.
-- ¿Cabe en GPU de consumo? Los pesos Q4_K_M de 20 GB caben en GPUs de 24 GB (RTX 3090, RTX 4090); con contexto largo puede requerir offloading parcial a CPU o reducir `num_ctx`.
-- Opciones de despliegue: Ollama es el canal oficial (`ollama run Thox-ai/thox-pro-32b`). Otros runtimes compatibles con GGUF (llama.cpp) son viables por formato, aunque no están documentados por el autor. vLLM y TGI no están soportados de forma nativa para esta build GGUF.
-- Latencia y throughput: no disponibles; el autor no publica mediciones para esta release.
-- La model card advierte que el modelo "requiere hardware especializado para rendimiento óptimo", sin concretar especificaciones.
+- VRAM estimada: la build Q4_K_M ocupa 20 GB, por lo que se recomienda un mínimo de 22-24 GB de VRAM para cargar el modelo completo con contexto reducido; con los 128 000 tokens de contexto configurados, la caché KV eleva el requisito muy por encima y exige GPUs de 40-80 GB o descarga parcial a RAM.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB o L40S 48 GB para contexto largo; RTX 4090 (24 GB) o RTX 3090 (24 GB) para contexto moderado.
+- GPU de consumo: cabe en RTX 4090 y RTX 3090 con cuantización Q4_K_M y contexto recortado; en GPUs de 16 GB o menos requiere offload a RAM del sistema y la latencia se degrada de forma notable.
+- Opciones de despliegue: Ollama es la vía oficial (`ollama pull Thox-ai/thox-pro-32b`); al ser GGUF, también puede servirse con llama.cpp. vLLM y TGI no están documentados para esta distribución, aunque podrían usarse con los pesos originales de Qwen3-32B en safetensors.
+- Latencia y throughput: no disponible; no se han publicado cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización de referencia | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|---|
-| thox-pro-32b | 32B denso | 128K (config. Ollama) | Q4_K_M GGUF, 20 GB | Apache 2.0 | Ollama; Hugging Face solo model card | Distribución de Qwen3-32B sin entrenamiento propio |
-| Qwen3-32B (Alibaba) | 32B denso | 128K (modelo base) | Múltiples (GGUF, safetensors, AWQ) | Apache 2.0 | Hugging Face, Ollama, vLLM, TGI | Modelo base; benchmarks publicados por Alibaba |
-| Qwen3-30B-A3B (Alibaba) | 30B totales, ~3B activos (MoE) | 128K | Múltiples | Apache 2.0 | Hugging Face, Ollama | Alternativa MoE con menor coste de inferencia por token |
-| Gemma 3 27B (Google) | 27B denso | 128K | Múltiples | Gemma Terms (uso comercial con restricciones) | Hugging Face, Ollama | Alternativa de tamaño similar con licencia no Apache |
+| Modelo | Parametros | Contexto | Cuantizacion servida | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| thox-pro-32b | 32B | 128K | Q4_K_M (GGUF) | Apache 2.0 | Ollama; HF solo con model card |
+| Qwen/Qwen3-32B | 32B | 128K | safetensors (FP16/BF16) y GGUF | Apache 2.0 | Hugging Face, Ollama |
+| Mistral Small 3 (24B) | 24B | 32K-128K según version | GGUF y safetensors | Apache 2.0 | Hugging Face, Ollama |
+| Gemma 3 27B | 27B | 128K | GGUF y safetensors | Gemma license | Hugging Face, Ollama |
 
-La comparación directa más relevante es con el propio Qwen3-32B: thox-pro-32b no difiere en pesos, solo en configuración y empaquetado, por lo que cualquier diferencia de rendimiento respecto al base provendría de la cuantización Q4_K_M y del `num_ctx` configurado, no del modelo.
+Frente a Qwen3-32B, la única diferencia es el empaquetado y la configuración de Ollama; los pesos son los mismos. Mistral Small 3 y Gemma 3 27B ofrecen tamaños comparables con licencias distintas (Gemma no es Apache 2.0) y están disponibles directamente con pesos en Hugging Face, a diferencia de esta distribución.
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado ni ajustado por THOX: los pesos son idénticos a los de Qwen3-32B en Ollama; no debe esperarse ninguna mejora de calidad atribuible a THOX.
-- La model card ha sido corregida para retirar afirmaciones previas de cumplimiento (HIPAA, SOC 2, FERPA, FISMA, ITAR): THOX no reclama certificación alguna para este modelo. Cualquier obligación regulatoria recae sobre el operador.
-- La versión anterior declaraba licencia MIT para el modelo; era incorrecta. Los pesos se rigen por Apache 2.0 del modelo base.
-- La build servida es Q4_K_M, no FP16/BF16 como se indicó en una versión previa de la card: hay pérdida de precisión respecto al modelo base en precisión completa.
-- Riesgo de alucinación inherente al modelo base; la card advierte que las salidas pueden ser erróneas y que los resultados médicos, legales, financieros y de seguridad requieren juicio humano cualificado.
-- Idiomas: la card solo declara inglés; el multilingüismo del base no está verificado para esta distribución.
-- Sin acceso a información en línea por diseño: cualquier actualización de conocimiento posterior al corte de 2024 exige que el operador conecte fuentes externas.
-- Sin benchmarks, latencias ni métricas de producción publicadas: no hay base para estimar rendimiento en un despliegue concreto sin medirlo.
-- El repositorio de Hugging Face no contiene pesos (solo model card y `.gitattributes`); la build ejecutable vive en Ollama.
-- La orquestación MeshStack y el hardware MagStack son productos separados, no incluidos en la descarga del modelo.
-- La fecha de creación del repositorio (31 de octubre de 2026) y el estado del proyecto (campaña de Kickstarter) sugieren un producto en fase temprana; conviene verificar el soporte a largo plazo antes de adoptarlo en producción.
+- No es un modelo entrenado ni ajustado: los pesos son idénticos a Qwen3-32B, por lo que no cabe esperar mejoras de calidad respecto al original.
+- La model card corrige afirmaciones previas: la build no es FP16/BF16 sino Q4_K_M, no hay certificaciones de cumplimiento (HIPAA, SOC 2, FERPA, FISMA, ITAR) y la licencia no es MIT sino Apache 2.0.
+- El repositorio de Hugging Face no contiene pesos: solo la model card y una imagen. Los pesos deben obtenerse desde Ollama.
+- Riesgo de alucinación inherente al modelo base, especialmente en tareas documentales con contexto muy largo y en modo de razonamiento.
+- Solo se declara inglés como idioma soportado en esta ficha, aunque el modelo base sea multilingüe.
+- No hay benchmarks ni evaluación independiente publicada; cualquier decisión de producción debe basarse en una evaluación propia.
+- La ventana de 128 000 tokens configurada en Ollama no es viable en GPUs de consumo sin offload, lo que afecta a latencia y memoria.
+- El uso comercial está permitido por Apache 2.0, pero los pesos siguen sujetos a los términos upstream de Qwen3-32B, que el operador debe verificar.
+- La capa MeshStack y las capacidades de clustering no están incluidas en esta descarga; son un producto separado.
+- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, sin historial de validación por la comunidad.
 
 ## Enlaces
 
-- Model card en Hugging Face: https://huggingface.co/Thox-ai/thox-pro-32b
-- Build ejecutable en Ollama: https://ollama.com/Thox-ai/thox-pro-32b
+- Modelo en Hugging Face: https://huggingface.co/Thox-ai/thox-pro-32b
+- Build en Ollama: https://ollama.com/Thox-ai/thox-pro-32b
 - Modelo base Qwen3-32B: https://huggingface.co/Qwen/Qwen3-32B
-- Sitio de THOX: https://thox.ai
-- Repositorio de Qwen3 (GitHub): https://github.com/QwenLM/Qwen3
-- Documentación de Ollama: https://ollama.com/docs
+- Sitio del autor: https://thox.ai

@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "SieloRobotics/dit_ee_machine_tending_II_resnet34_obs_hil_02_03_04",
+  "slug": "sielorobotics-dit_ee_machine_tending_ii_resnet34_obs_hil_02_03_04",
+  "author": "SieloRobotics",
+  "url": "https://huggingface.co/SieloRobotics/dit_ee_machine_tending_II_resnet34_obs_hil_02_03_04",
+  "created_at": "2026-12-11T22:05:06.000Z",
+  "updated_at": "2026-12-11T22:05:21.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2355974972,
+  "storage_human": "2.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,93 +2,98 @@
 
 ## Resumen
 
-`connectailab-rl-solo-build_H-roadster-ppo-v2` es un agente de aprendizaje por refuerzo entrenado con PPO (Proximal Policy Optimization) para resolver la tarea de control continuo "Inverted Roadster". El objetivo consiste en controlar un vehículo tipo roadster que cae invertido, actuando sobre la intensidad de un propulsor principal (rango 0 a 1) y de un propulsor de rotación (rango -1 a 1), hasta conseguir un aterrizaje seguro sobre las ruedas.
+`connectailab-rl-solo-build_H-roadster-ppo-v2` es un agente de aprendizaje por refuerzo entrenado con PPO (Proximal Policy Optimization) para resolver una tarea de control continuo: aterrizar un vehículo tipo roadster que cae invertido, controlando la intensidad de un propulsor principal y un propulsor de rotación. Lo desarrolla el usuario `appssy3` en el marco del curso de IA de refuerzo "AI City Builders" de CONNECT AI LAB, y se publica como artefacto didáctico de un proyecto personal (SOLO BUILD-H).
 
-El modelo lo publica el usuario `appssy3` en el marco del curso de IA de refuerzo "AI CITY BUILDERS" del CONNECT AI LAB, y representa la tercera iteración de una progresión de entrenamiento (baseline, v1 y v2). No es un modelo de lenguaje: es una política neuronal para un entorno de simulación física tipo Gymnasium, con observaciones de 7 dimensiones y acciones continuas de 2 dimensiones.
+No es un modelo de lenguaje: es una política neuronal (pesos PyTorch) que mapea un estado de 7 dimensiones a una acción continua de 2 dimensiones. Su relevancia es acotada y práctica: sirve como referencia reproducible de un pipeline PPO completo (entorno Gymnasium, recompensa con penalización de combustible, evaluación sobre episodios aleatorios no vistos) y como comparativa de tres etapas de entrenamiento (10 000, 500 000 y 1 000 000 de pasos).
 
-La relevancia de esta versión (v2) radica en que, tras alcanzar un 100 % de éxito de aterrizaje en la v1 (500 000 pasos), el entrenamiento se prolongó hasta 1 000 000 de pasos para optimizar la eficiencia de combustible, elevando la recompensa media de +94,2 a +105,2 puntos. El repositorio tiene un tamaño de 0,0 GB según Hugging Face, lo que sugiere que los pesos no están efectivamente alojados o que el contenido es mínimo.
+El repositorio es de tamaño 0.0 GB, lo que sugiere pesos muy ligeros o que el artefacto no está subido en su totalidad; la model card no documenta la arquitectura de la red (capas, unidades) ni el tamaño exacto del checkpoint.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Política neuronal para RL (PPO); topología de capas no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entorno de control continuo, no modelo de lenguaje) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no aplica (no procesa texto) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (librería declarada: pytorch; el repo figura con 0,0 GB) |
+| Arquitectura | No disponible (política neuronal para PPO; capas y unidades no documentadas) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (no es un modelo de lenguaje; estado de 7 dimensiones por paso) |
+| Tipos de cuantizacion | No disponible (pesos PyTorch en coma flotante; no se documentan variantes GGUF/INT8) |
+| Idiomas soportados | No aplica (no procesa texto) |
+| Licencia | No disponible |
+| Formato de pesos | PyTorch (library_name: pytorch); no se especifica si es `.pt`, `.pth` o `safetensors` |
+| Dimension del estado | 7 (posicion x, y; velocidad x, y; inclinacion sin, cos; velocidad angular) |
+| Dimension de la accion | 2 continuas: propulsor principal [0, 1] y propulsor de rotacion [-1, 1] |
+| Entorno | "Inverted Roadster (continuous)", Gymnasium |
+| Algoritmo | PPO con clipping 0.1, 10 epochs de actualizacion, learning rate 3e-4, entropia 0.01, 10 entornos paralelos, rollout 256 |
+| Pasos de entrenamiento | 1 000 000 |
 
 ## Arquitectura y entrenamiento
 
-El agente se entrena con PPO sobre un entorno de control continuo compatible con Gymnasium. La observación es un vector de 7 dimensiones: posición x e y, velocidad x e y, seno y coseno de la inclinación, y velocidad angular de rotación. La acción es un vector continuo de 2 dimensiones: intensidad del propulsor principal (0 a 1) e intensidad del propulsor de rotación (-1 a 1).
+La informacion disponible no detalla la topologia de la red neuronal (numero de capas ocultas, activaciones ni inicializacion). Lo que si se documenta es el procedimiento de entrenamiento: PPO sobre un entorno de control continuo con 10 entornos ejecutados en paralelo, longitud de rollout de 256 pasos, clipping de la razon de probabilidad en 0.1, learning rate 3e-4, coeficiente de entropia 0.01 y 10 epochs de actualizacion por iteracion. El entrenamiento completo de 1 000 000 de pasos se ejecuto en 109 segundos, lo que indica un entorno y una red ligeros.
 
-Los hiperparámetros declarados en la model card son: clipping de 0,1, 10 entornos paralelos, longitud de rollout de 256, tasa de aprendizaje 3e-4, coeficiente de entropía 0,01 y 10 épocas de actualización PPO por iteración. El entrenamiento total es de 1 000 000 de pasos, con un tiempo de ejecución declarado de 109 segundos. La función de recompensa combina +100 por aterrizaje exitoso, bonificaciones por centrado y verticalidad, y una penalización por consumo de combustible; la mejora de la v2 respecto a la v1 proviene precisamente de reducir ese consumo innecesario. La model card no detalla la topología de la red (número de capas, unidades, funciones de activación) ni si se empleó normalización de observaciones o recompensas.
+La funcion de recompensa combina tres terminos: +100 por aterrizaje exitoso, una bonificacion por alineacion central y vertical, y una penalizacion por consumo de combustible. La model card describe tres hitos de aprendizaje: la linea base de 100 000 pasos obtiene -90.9 de recompensa media con 0 % de aterrizajes; la v1 de 500 000 pasos alcanza +94.2 con 100 % de exito pero con consumo excesivo; la v2 de 1 000 000 de pasos llega a +105.2 mejorando la eficiencia de combustible. No se menciona uso de RLHF, DPO ni tecnicas de decodificacion especulativa, que no aplican a este dominio.
 
 ## Capacidades
 
-- Control continuo de un vehículo en caída invertida mediante dos actuadores (propulsión y rotación).
-- Aterrizaje seguro sobre las ruedas con una tasa declarada del 90-100 % en 50 episodios aleatorios no vistos durante el entrenamiento.
-- Optimización de eficiencia de combustible: la política aprende a aplicar propulsión solo en los momentos necesarios para un aterrizaje vertical centrado.
-- Generalización limitada al entorno "Inverted Roadster (continuous)"; no se declaran capacidades fuera de ese dominio.
-- No soporta tool calling, function calling, razonamiento multi-paso simbólico, procesamiento de lenguaje ni multimodalidad.
-- No dispone de modo "thinking", visión, audio ni capacidades multilingües.
+- Control continuo de un vehiculo aereo en caida invertida: gestiona dos acciones simultaneas (empuje principal y par de rotacion) en cada paso.
+- Aterrizaje autonomo: orienta el vehiculo para que las ruedas toquen primero y se posa en el centro de la plataforma.
+- Eficiencia energetica: la version v2 aprende a minimizar el empuje innecesario, priorizando la inversion de empuje solo en los momentos criticos.
+- Generalizacion a condiciones iniciales no vistas: la evaluacion reportada se realiza sobre 50 episodios aleatorios nuevos.
+- Politica estocastica entrenada con PPO: puede muestrear acciones o usar la media de la distribucion para inferencia determinista.
+- No dispone de tool calling, function calling, capacidades de agente multi-paso, vision, audio ni procesamiento de lenguaje natural.
 
 ## Casos de uso
 
-- Investigación en control continuo: servir como referencia reproducible de una política PPO entrenada durante 1 millón de pasos sobre un entorno de aterrizaje, útil para comparar curvas de aprendizaje y estabilidad del entrenamiento.
-- Docencia en cursos de RL: el repositorio forma parte del material del curso "AI CITY BUILDERS" del CONNECT AI LAB, y la progresión baseline → v1 → v2 ilustra de forma concreta el efecto del número de pasos y del diseño de recompensas.
-- Estudio de ingeniería de recompensas: la comparación entre v1 (+94,2 con 100 % de aterrizaje) y v2 (+105,2) muestra cómo una penalización por combustible moldea el comportamiento hacia políticas más eficientes sin sacrificar la tasa de éxito.
-- Simulación de dinámica de vuelo y aterrizaje: el agente puede integrarse en simuladores físicos 2D para probar estrategias de descenso controlado con actuadores limitados.
-- Generación de datos sintéticos de trayectorias: las políticas entrenadas pueden producir rollouts de aterrizaje para entrenar modelos de imitación o para análisis de estabilidad.
-- Pruebas de robustez de algoritmos PPO: el checkpoint permite evaluar variantes de PPO (clipping, entropía, número de entornos) frente a una política ya convergida.
+- Benchmark de referencia para PPO: sirve como linea base reproducible para comparar variantes del algoritmo (clipping, GAE, numero de entornos paralelos) en un entorno de control continuo con recompensa compuesta.
+- Docencia de aprendizaje por refuerzo: el repositorio documenta tres etapas de entrenamiento con metricas y curva de aprendizaje, lo que lo hace util para explicar el efecto de la recompensa y la exploracion en un curso introductorio.
+- Pruebas de robustez de politicas: al evaluarse sobre 50 episodios aleatorios, permite medir la varianza del exito ante perturbaciones en el estado inicial.
+- Simulacion de aterrizaje en videojuegos o entornos fisicos 2D: la politica puede integrarse en un motor de simulacion compatible con Gymnasium para generar comportamientos de aterrizaje controlado.
+- Estudio de recompensas con penalizacion energetica: el contraste entre v1 (+94.2) y v2 (+105.2) es un caso concreto para analizar como un termino de coste modifica la politica aprendida sin perder la tasa de exito.
+- Punto de partida para fine-tuning con otros algoritmos (SAC, TD3): los pesos y el entorno permiten reutilizar el escenario para comparar algoritmos off-policy frente a on-policy.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index y en la model card (no verificados):
+Datos declarados por el autor en el model-index y la model card (no verificados de forma independiente):
 
-| Métrica | Valor (v2, 1M pasos) | v1 (500K pasos) | Baseline (100K pasos) |
+| Metrica | Baseline (100k pasos) | v1 (500k pasos) | v2 (1M pasos) |
 |---|---|---|---|
-| Recompensa media | +105,2 | +94,2 | -90,9 |
-| Tasa de aterrizaje | 90,0 % (hasta 100 % en la card) | 100,0 % | 0,0 % |
-| Entorno | Inverted Roadster (continuous) | Inverted Roadster (continuous) | Inverted Roadster (continuous) |
-| Verificado | No | No | No |
+| Recompensa media | -90.9 | +94.2 | +105.2 |
+| Tasa de aterrizaje | 0.0 % | 100.0 % | 90.0 % - 100.0 % |
+| Tiempo de entrenamiento | 13 s | 52 s | 109 s |
 
-No se han publicado resultados de benchmarks adicionales (tipo MMLU, HumanEval o GSM8K, no aplicables a este modelo) en la información disponible.
+El model-index solo declara formalmente los valores de v2: `mean_reward` = 105.2 y `landing_rate` = "90.0%", ambos con `verified: false`. No se han publicado resultados de benchmarks en la informacion disponible mas alla de estos datos del autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; al tratarse de una política de control con observaciones de 7 dimensiones, la huella de memoria es previsiblemente muy reducida (del orden de kilobytes a pocos megabytes), pero no se confirma en la información proporcionada.
-- GPU recomendadas: no disponible; cualquier GPU con soporte PyTorch debería bastar para inferencia, aunque no se especifica en la documentación.
-- Compatibilidad con GPU de consumo: probable en cualquier GPU consumer (RTX 4090, RTX 3060, etc.) e incluso en CPU, si bien no está documentado.
-- Opciones de despliegue: PyTorch nativo; no se declaran exportaciones a ONNX, TorchScript ni integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles. El tiempo de entrenamiento declarado de 109 segundos para 1 millón de pasos sugiere una simulación muy ligera, pero no se aportan métricas de inferencia.
+- VRAM estimada para inferencia: muy baja; al no documentarse el tamano de la red, no puede darse una cifra exacta, pero una politica para un estado de 7 dimensiones y accion de 2 es del orden de kilobytes a pocos megabytes.
+- GPU recomendadas: cualquier GPU con soporte CUDA es suficiente (RTX 3060, RTX 4090, A100, H100); tambien es viable en CPU para inferencia.
+- Cabe en GPU de consumo: si, con margen amplio; incluso en iGPU o CPU.
+- Opciones de despliegue: PyTorch nativo, exportacion a TorchScript u ONNX, o integracion directa en un bucle de Gymnasium. No aplican vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles. El entrenamiento de 1M de pasos en 109 segundos sugiere una simulacion muy rapida, pero no se reportan metricas de inferencia por paso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entorno | Pasos de entrenamiento | Recompensa media | Tasa de éxito | Licencia |
-|---|---|---|---|---|---|---|
-| connectailab-rl-solo-build_H-roadster-ppo-v2 | PPO, control continuo | Inverted Roadster | 1 000 000 | +105,2 | 90-100 % | no disponible |
-| connectailab-rl-solo-build_H-roadster-ppo-v1 | PPO, control continuo | Inverted Roadster | 500 000 | +94,2 | 100 % | no disponible |
-| Baseline (100K) | PPO, control continuo | Inverted Roadster | 100 000 | -90,9 | 0 % | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| connectailab-rl-solo-build_H-roadster-ppo-v2 | No disponible | No aplica | +105.2 recompensa media, 90-100 % aterrizaje | No disponible | Hugging Face (0 descargas) |
+| connectailab-rl-solo-build_H-roadster-ppo-v1 | No disponible | No aplica | +94.2 recompensa media, 100 % aterrizaje | No disponible | Hugging Face (enlazado en la model card) |
+| Politicas PPO de referencia (Stable-Baselines3, LunarLanderContinuous) | Del orden de decenas de miles | No aplica | Depende del entrenamiento | MIT (codigo) | PyPI / GitHub |
 
-No se dispone de información sobre otros agentes de RL comparables de otros autores para este entorno en la documentación proporcionada.
+No se dispone de comparaciones con otros agentes publicados sobre el mismo entorno "Inverted Roadster", por lo que la comparativa con alternativas externas es limitada.
 
 ## Limitaciones y advertencias
 
-- Los resultados (+105,2 de recompensa, 90-100 % de aterrizaje) están declarados por el autor y marcados como `verified: false`; no han sido validados de forma independiente.
-- El repositorio figura con un tamaño de 0,0 GB, lo que puede indicar que los pesos no están realmente alojados o que el contenido es mínimo; conviene verificar la descarga antes de usarlo.
-- La licencia no está disponible, por lo que no se puede garantizar el uso comercial ni la redistribución.
-- El modelo está especializado exclusivamente en el entorno "Inverted Roadster (continuous)"; no generaliza a otras tareas de control ni a dominios de lenguaje.
-- No se documenta la topología de red ni el proceso de evaluación, lo que dificulta la reproducibilidad.
-- La tasa de aterrizaje de la v2 (90-100 %) es ligeramente inferior a la de la v1 (100 %), lo que sugiere un posible compromiso entre eficiencia de combustible y robustez del aterrizaje.
-- No se detallan sesgos, riesgos de alucinación ni limitaciones idiomáticas porque no aplican a este tipo de modelo; cualquier despliegue en simulación física debe validarse contra el entorno real de destino.
+- Entorno muy especifico: la politica solo es valida para el escenario "Inverted Roadster" con la misma parametrizacion fisica y de recompensa; no es transferible a otros dominios sin reentrenamiento.
+- Licencia no disponible: no puede asumirse uso comercial; es necesario contactar con el autor antes de cualquier despliegue productivo.
+- Metricas no verificadas: tanto la recompensa media como la tasa de aterrizaje estan marcadas como `verified: false` y provienen unicamente del autor.
+- Tasa de exito variable: la v2 reporta un rango de 90 % a 100 %, inferior al 100 % de la v1; la mejora en eficiencia energetica introduce cierta perdida de robustez.
+- Artefacto incompleto: el tamano del repositorio es 0.0 GB, por lo que conviene comprobar que los pesos estan efectivamente subidos antes de intentar cargarlos.
+- Sin documentacion de la arquitectura de red: dificulta la reproducibilidad exacta y la exportacion a otros formatos.
+- Sin informacion sobre sesgos: al no tratar datos humanos, no aplican sesgos sociales, pero tampoco se documenta el rango de condiciones iniciales usado en la evaluacion.
+- Riesgo de sobreajuste al simulador: el agente puede fallar ante cambios en la fisica, el ruido de sensores o la frecuencia de control no contemplados en el entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/appssy3/connectailab-rl-solo-build_H-roadster-ppo-v2
-- Versión anterior (v1): https://huggingface.co/appssy3/connectailab-rl-solo-build_H-roadster-ppo-v1
-- Curva de aprendizaje referenciada en la model card: `learning_curve.png` (incluida en el repositorio del modelo)
-- Curso "AI CITY BUILDERS" · CONNECT AI LAB: no disponible (sin URL en la información proporcionada)
+- Version anterior (v1): https://huggingface.co/appssy3/connectailab-rl-solo-build_H-roadster-ppo-v1
+- Hub del desarrollador (SOLO BUILD-H): https://appssy3-art.github.io/solo-build-studio/
+- Canal de YouTube (SOLO BUILD): https://www.youtube.com/@solobuild.studio

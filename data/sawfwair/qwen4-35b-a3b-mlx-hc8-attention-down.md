@@ -2,97 +2,97 @@
 
 ## Resumen
 
-Qwen4-35B-A3B MLX HC8 Attention Down es una cuantizacion de precision mixta en formato MLX del modelo multimodal Qwen4-35B-A3B, desarrollado originalmente por el equipo Qwen de Alibaba y adaptado por el usuario Sawfwair. El checkpoint parte de la variante HC8 publicada por el mismo autor y restaura cuatro proyecciones down de atencion (Hyper-Connection) de las capas 0 a 3 a cuantizacion afina de 4 bits con grupo de 64, empleando para ello los tensores originales de MLX. El resto de tensores se conserva de HC8.
+Qwen4-35B-A3B-MLX-HC8-Attention-Down es una cuantizacion de precision mixta en formato MLX del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen. La publica el usuario Sawfwair y su rasgo distintivo es que restaura cuatro proyecciones "down" de atencion Hyper-Connection en las capas 0 a 3 a cuantizacion afina de 4 bits con grupo de tamano 64, usando los tensores originales de MLX para esas proyecciones y conservando el resto de tensores del checkpoint HC8. El resultado es un checkpoint ligeramente mas pequeno (4.259.840 bytes menos de payload) que su predecesor HC8.
 
-El modelo resuelve el problema de ejecutar un modelo MoE multimodal de gran tamano en hardware Apple Silicon mediante MLX, permitiendo inferencia local de texto e imagen en un Mac con memoria unificada. El pipeline declarado es image-text-to-text y la libreria es mlx-vlm, lo que lo orienta a tareas de comprension de documentos, OCR y dialogo multimodal.
+El modelo base es un MoE multimodal de 35B de parametros nominales (55.964.571.376 parametros reales en safetensors) con capacidad de entrada de texto e imagen, disenado para conversacion y tareas image-text-to-text. Esta version esta pensada exclusivamente para el ecosistema MLX de Apple Silicon, lo que la hace relevante para desarrolladores que quieren ejecutar inferencia local en Macs con memoria unificada en lugar de depender de GPUs NVIDIA.
 
-Es relevante porque demuestra un flujo de ajuste fino de la receta de cuantizacion (no del modelo base) con evaluacion empirica pareada: el autor reporta una mejora de 8 respuestas revisadas sobre 220 casos frente al checkpoint stock de 4 bits. La licencia es Apache 2.0 y el repo ocupa 32,7 GB con 55.964.571.376 parametros almacenados en safetensors.
+La relevancia de esta ficha es doble: por un lado documenta una receta de cuantizacion muy especifica (ajuste fino de modulos de atencion en las primeras capas), y por otro lado el autor publica una evaluacion pareada propia ("Mere") que sugiere una mejora modesta pero medible frente al checkpoint MLX 4-bit estandar. Es un ejemplo de optimizacion de inferencia local orientada a calidad, no solo a tamano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer multimodal (qwen4_moe, mlx-vlm) |
-| Parametros totales | 55.964.571.376 (segun safetensors) |
-| Parametros activos | no disponible en la informacion proporcionada |
-| Longitud de contexto | 32K usados en la evaluacion del autor; maximo nativo no disponible |
-| Tipos de cuantizacion | 4 bits afino, group size 64 (precision mixta con modulos restaurados) |
+| Arquitectura | MoE multimodal (qwen4_moe), transformer con atencion Hyper-Connection; formato MLX |
+| Parametros totales | 55.964.571.376 (segun safetensors); el nombre comercial indica 35B-A3B |
+| Parametros activos | no disponible (el sufijo A3B sugiere ~3B activos, sin confirmar en la informacion) |
+| Longitud de contexto | no disponible en la model card; la evaluacion del autor usa ventana de 32K tokens |
+| Tipos de cuantizacion | 4 bits afino, grupo de 64, precision mixta (HC8 con cuatro proyecciones down restauradas) |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX), repo de 32,7 GB |
+| Formato de pesos | safetensors (MLX), 4-bit; repo de 32,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE) y capacidad multimodal de entrada texto e imagen. Este checkpoint concreto no reentrena pesos: es una receta de cuantizacion. Parte de la variante HC8 del autor y sustituye cuatro proyecciones down de atencion Hyper-Connection en las capas 0 a 3 por los tensores stock de MLX en 4 bits afino con grupo de 64, manteniendo el resto de tensores de HC8. El payload resultante pesa 4.259.840 bytes menos que el HC8 publicado.
+El modelo base Qwen4-35B-A3B es una arquitectura MoE multimodal de la familia Qwen4, con pipeline image-text-to-text y capacidad de conversacion. El checkpoint aqui descrito no es un reentrenamiento, sino una cuantizacion: parte del checkpoint HC8 (a su vez derivado del MLX 4-bit stock de mlx-community) y sustituye los tensores de cuatro proyecciones down de atencion Hyper-Connection en las capas 0 a 3 por los tensores originales de MLX en 4 bits afino con grupo 64. El resto de tensores se mantiene identico al HC8.
 
-El autor documenta la receta en quantization_recipe.json (con las cuatro modulos restaurados y ambas revisiones de origen) y los checksums SHA256SUMS del payload. No se detallan en la informacion disponible los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO) ni innovaciones de decodificacion. La evaluacion se realizo con MLX 0.32.5 sobre un Apple M5 Max, con limite de generacion de 4.096 tokens y ventana de 32K.
+No hay informacion sobre el dataset de entrenamiento del modelo base (numero de tokens, composicion, RLHF/DPO) en la informacion proporcionada. La innovacion tecnica documentada es la receta de cuantizacion: el autor incluye un `quantization_recipe.json` con los cuatro modulos restaurados y las revisiones de origen, y un `SHA256SUMS` que cubre el payload del checkpoint. La motivacion parece ser recuperar calidad en las primeras capas de atencion, donde la cuantizacion agresiva suele penalizar mas, a cambio de un ahorro marginal de tamano.
 
 ## Capacidades
 
-- Generacion de texto conversacional y respuesta a instrucciones.
-- Entrada de imagen y texto (image-text-to-text): comprension de documentos, OCR y lectura de importes impresos.
-- Razonamiento multimodal en contextos de hasta 32K tokens (segun la configuracion de evaluacion).
-- Capacidad MoE del modelo base (Qwen4-35B-A3B) para reparto de computo entre expertos.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Modo thinking, vision avanzada o audio: solo se confirma vision de entrada; el resto no disponible.
+- Generacion de texto y conversacion multi-turno.
+- Entrada de imagen y texto (image-text-to-text): descripcion, OCR y respuesta sobre documentos.
+- Razonamiento y respuesta a preguntas sobre contenido visual, segun la evaluacion OCR del autor.
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
+- Capacidades multilingues: no disponible en la informacion.
+- Capacidades especiales (thinking mode, audio): no disponible en la informacion.
 
 ## Casos de uso
 
-- Procesamiento de documentos OCR en local: el modelo lee paneles de documentos y extrae importes impresos; en la evaluacion del autor acerto 116/120 respuestas en dos paneles OCR, lo que lo hace adecuado para digitalizacion de facturas y formularios en un Mac.
-- Atencion al cliente multimodal: puede gestionar conversaciones multi-turno con capturas de pantalla o imagenes adjuntas gracias a la ventana de 32K tokens usada en las pruebas.
-- Asistente de escritorio en Apple Silicon: al estar en formato MLX con 4 bits, se ejecuta en memoria unificada de un Mac de gama alta sin GPU dedicada, ideal para herramientas internas de productividad.
-- Extraccion de datos de recibos y tickets: la capacidad demostrada de leer importes impresos (con un fallo documentado en un importe fiscal) lo orienta a pipelines de contabilidad con revision humana.
-- Prototipado de agentes multimodales: sirve como backend local para experimentar con flujos de razonamiento sobre imagenes antes de pasar a despliegues en servidor.
-- Evaluacion comparativa de recetas de cuantizacion: el repo incluye receta y checksums, por lo que es util como referencia reproducible para ingenieros que ajustan precision mixta en MLX.
-- Investigacion en eficiencia de inferencia: permite medir el impacto de restaurar modulos concretos a 4 bits sobre la calidad, con un protocolo de revision enmascarada documentado.
+- OCR de documentos en local: el autor evalua el checkpoint en paneles OCR de documentos con 120 casos enmascarados, donde obtiene 116/120 frente a 113/120 del stock; es adecuado para digitalizar facturas y formularios en un Mac sin enviar datos a la nube.
+- Procesamiento de documentos fiscales y contables: la evaluacion incluye la lectura de importes impresos ("printed tax amount"), lo que lo hace util para extraccion de campos en pipelines de contabilidad, con la advertencia de que el ajuste fallo un importe que el stock leyo correctamente.
+- Asistente conversacional multimodal en escritorio: al ser un checkpoint MLX con licencia Apache 2.0, puede integrarse en aplicaciones macOS que reciben capturas de pantalla y texto y responden en conversacion.
+- Prototipado de agentes visuales en Apple Silicon: la ventana de 32K usada en la evaluacion permite mantener contexto largo de documentos e historial en un solo prompt.
+- Investigacion sobre cuantizacion: el `quantization_recipe.json` y los checksums permiten reproducir y auditar la receta de precision mixta, util para estudiar el impacto de restaurar capas concretas.
+- Evaluacion comparativa de checkpoints: el benchmark pareado "Mere" con semillas fijas y revision enmascarada sirve como plantilla para comparar variantes de cuantizacion en tareas de OCR y QA visual.
+- Inferencia offline en portatiles: el payload de 32,7 GB cabe en configuraciones de memoria unificada alta de Apple Silicon, lo que permite desplegar el modelo sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Evaluacion Mere Fused del autor: 110 casos congelados por semilla, limite de generacion de 4.096 tokens, ventana de 32K, MLX 0.32.5 en Apple M5 Max, revision con etiquetas enmascaradas.
+Evaluacion pareada "Mere" del autor: 110 casos congelados por semilla, limite de generacion de 4.096 tokens, ventana de contexto de 32K, MLX 0.32.5 sobre Apple M5 Max, revision de respuestas enmascarada.
 
-| Checkpoint | Semilla 717 revisado | Semilla 1207 revisado | Ambas semillas revisado | Ambas semillas estricto |
+| Checkpoint | Semilla 717 revisada | Semilla 1207 revisada | Ambas revisadas | Ambas estrictas |
 |---|---:|---:|---:|---:|
 | Stock MLX 4-bit | 89/110 | 90/110 | 179/220 | 136/220 |
 | HC8 Attention Down | 92/110 | 95/110 | 187/220 | 148/220 |
 
-El autor reporta una ganancia de 8 respuestas revisadas en 220 casos, con intervalo bootstrap del 95% agrupado por caso de 0 a 16 preguntas. El HC8 publicado obtuvo 86/110 en la semilla 717. En dos paneles OCR, el checkpoint ajustado logro 116/120 frente a 113/120 del stock. En una repeticion nativa de tres semillas sobre el prompt MERE42, el ajustado obtuvo 2/3 y el stock 3/3. No hay resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
+El autor reporta una ganancia de ocho respuestas revisadas en ambas semillas, con intervalo bootstrap del 95% (agrupado por caso) de 0 a 16 preguntas sobre 220 ensayos. El HC8 original obtuvo 86/110 en la semilla 717. En la revision OCR de dos paneles, el checkpoint ajustado logro 116/120 frente a 113/120 del stock, recuperando cuatro respuestas pero fallando un importe impreso que el stock leyo bien. En una repeticion nativa de tres semillas sobre el prompt MERE42, el ajuste obtuvo 2/3 y el stock 3/3.
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el repo pesa 32,7 GB en safetensors de 4 bits; se necesita memoria unificada suficiente para cargar el checkpoint mas el contexto (32K tokens en la evaluacion), por lo que se recomienda un Mac con 64 GB o mas.
-- GPU recomendadas: Apple Silicon de gama alta; la evaluacion se hizo en un Apple M5 Max. No es compatible de forma nativa con CUDA sin conversion.
-- Consumer GPU: no cabe en GPUs de consumo tipo RTX 4090 (24 GB) en este formato MLX; requeriria conversion a otro runtime y cuantizacion adicional.
-- Despliegue: MLX y mlx-vlm son los runtimes previstos. vLLM, llama.cpp, Ollama y TGI no estan soportados para este formato segun la informacion disponible.
-- Latencia y throughput: no disponibles; solo se documenta el limite de generacion de 4.096 tokens y la ventana de 32K.
+- VRAM/memoria unificada: el repo ocupa 32,7 GB en 4 bits; se recomienda al menos 36-40 GB de memoria unificada para inferencia comoda con contexto de 32K.
+- GPU recomendadas: Apple Silicon con memoria unificada amplia; el autor ejecuta en un Apple M5 Max. No esta pensado para GPUs NVIDIA (formato MLX).
+- Cabe en consumer GPU: no en GPUs de consumo NVIDIA por formato; en Mac, modelos con 48 GB o mas (M-series Max/Ultra) son el objetivo realista.
+- Opciones de despliegue: MLX y mlx-vlm; no compatible con vLLM, llama.cpp, Ollama ni TGI sin conversion.
+- Latencia y throughput: no disponibles; la evaluacion uso un limite de 4.096 tokens de generacion y contexto de 32K, sin cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B MLX HC8 Attention Down | 55,96 B (safetensors) | 32K en evaluacion | MLX safetensors 4 bits | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B MLX HC8 (publicado) | mismo base | 32K en evaluacion | MLX safetensors 4 bits | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B 4bit (mlx-community) | mismo base | no disponible | MLX safetensors 4 bits | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B original (Qwen) | 35B activos segun nombre | no disponible | safetensors | Apache 2.0 | Hugging Face |
-
-En la evaluacion del autor, HC8 Attention Down supera al stock 4-bit en 8 respuestas revisadas sobre 220 y al HC8 publicado en 6 sobre 110 en la semilla 717. No hay comparacion con modelos de otros fabricantes en la informacion disponible.
+| Qwen4-35B-A3B-MLX-HC8-Attention-Down | 55,96B reales (nominal 35B-A3B) | no disponible (32K en evaluacion) | MLX 4-bit | apache-2.0 | Checkpoint ajustado del autor |
+| Stock MLX 4-bit (mlx-community) | mismo base | no disponible | MLX 4-bit | apache-2.0 | 179/220 revisadas frente a 187/220 del ajustado |
+| HC8 original (Sawfwair) | mismo base | no disponible | MLX 4-bit | apache-2.0 | 86/110 en semilla 717 |
+| Qwen4-35B-A3B (original) | mismo base | no disponible | safetensors | apache-2.0 | Pesos de referencia sin cuantizar |
 
 ## Limitaciones y advertencias
 
-- El modelo no se ha reentrenado: las mejoras provienen solo de la receta de cuantizacion y son modestas (intervalo bootstrap de 0 a 16 preguntas, sin significacion clara).
-- Se documenta un fallo concreto: el checkpoint ajustado no leyo correctamente un importe fiscal impreso que el stock si acerto.
-- En la repeticion nativa de tres semillas del prompt MERE42, el ajustado obtuvo 2/3 frente a 3/3 del stock, lo que sugiere variabilidad.
-- Solo se confirma soporte de texto e imagen; no hay datos sobre tool calling, agentes ni multilingue.
-- Formato exclusivo MLX: no es desplegable directamente en CUDA, vLLM, llama.cpp, Ollama ni TGI.
-- Riesgo de alucinacion inherente a modelos generativos; no hay evaluacion de sesgos en la informacion disponible.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el checkpoint derivado.
-- El repo tiene 0 descargas y 0 likes, por lo que no hay validacion independiente de la comunidad.
+- Es una cuantizacion de 4 bits: la perdida de precision frente al modelo original no esta cuantificada en la informacion disponible.
+- La mejora frente al stock es modesta y el intervalo de confianza del 95% incluye el cero (0 a 16 preguntas sobre 220), por lo que no puede considerarse concluyente.
+- En la repeticion nativa de tres semillas el ajuste rindio peor que el stock (2/3 frente a 3/3) y fallo un importe fiscal que el stock leyo bien: riesgo en extraccion de datos criticos.
+- Solo funciona en el ecosistema MLX (Apple Silicon); no es portable a CUDA sin conversion.
+- No hay informacion sobre sesgos, idiomas soportados ni alucinacion especifica de este checkpoint.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B y de los checkpoints intermedios.
+- El autor mantiene el checkpoint HC8 original en un archivo privado, lo que limita la reproducibilidad completa de la cadena de cuantizacion.
+- Fecha de creacion y actualizacion en 2026; con 67 descargas y 0 likes, la validacion por la comunidad es practicamente nula.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Sawfwair/Qwen4-35B-A3B-MLX-HC8-Attention-Down
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Fuente stock MLX 4-bit: https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit/tree/8f55c0174eea7d6ee46ccaefdc1b59b219800209
-- Fuente HC8 publicada: https://huggingface.co/Sawfwair/Qwen4-35B-A3B-MLX-HC8/tree/f4e8ad01885a86e8000ce441bb913f323671bec3
-- Runtime Mere: https://github.com/sawfwair/mere-run/pull/691
+- Fuente MLX 4-bit stock: https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit/tree/8f55c0174eea7d6ee46ccaefdc1b59b219800209
+- Cualificacion del runtime Mere: https://github.com/sawfwair/mere-run/pull/691
+- Receta de cuantizacion: quantization_recipe.json (en el repositorio)
+- Checksums: SHA256SUMS (en el repositorio)

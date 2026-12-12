@@ -2,99 +2,95 @@
 
 ## Resumen
 
-TinyDecide es un modelo de decisión de tipo encoder, desarrollado por TheREZOR (Roman REZOR), que no genera texto: lee un mensaje y devuelve probabilidades calibradas para cualquier número de preguntas formuladas en inglés en el momento de la llamada. Se apoya en el discriminador de google/electra-small-discriminator y responde a cuatro tipos de pregunta tipificados: elección entre opciones, sí/no, puntuación en una escala y extracción de fragmentos. Al ser un encoder, una única pasada resuelve todas las preguntas simultáneamente, lo que lo hace muy eficiente en comparación con modelos generativos.
+TinyDecide es un modelo de decisión de tipo encoder, desarrollado por TheREZOR, que responde preguntas tipadas sobre un mensaje de entrada en lugar de generar texto libre. Se construye mediante fine-tuning de `google/electra-small-discriminator` y se distribuye en una versión de 4 bits de 10,4 millones de parámetros, con una variante a precisión completa de 13,8 millones. Su propósito es resolver tareas de clasificación zero-shot, extracción de información y puntuación de atributos con una sola pasada del encoder, devolviendo probabilidades por respuesta en lugar de secuencias generadas.
 
-Su relevancia actual radica en el tamaño: la build de 4 bits publicada pesa alrededor de 6,2 MB y ocupa unos 10,4 millones de parámetros, mientras que la versión en precisión completa ronda los 13,8 millones. Esto permite ejecutarlo en un ESP32-S3 con 8 MB de flash y sin PSRAM (por ejemplo, una M5Stack Cardputer), además de en navegador, Node, Python y Rust. El autor declara que la build de 10,4 M obtendría el primer puesto entre las entradas de menos de 100 M parámetros del Decision Index, aunque se trata de una puntuación autoevaluada y no de una entrada listada en el ranking.
+El modelo está pensado para ejecutarse en entornos con recursos muy limitados, incluido un ESP32-S3 sin PSRAM con 8 MB de flash, como el M5Stack Cardputer. El repositorio incluye motores de inferencia en JavaScript (navegador y Node), Python, Rust y para el propio ESP32-S3, lo que lo convierte en una opción poco habitual para procesamiento de lenguaje natural completamente offline en microcontroladores.
 
-El modelo está pensado para clasificación zero-shot y extracción de información en inglés, con licencia Apache 2.0, y se distribuye con cuatro motores de inferencia que reproducen los mismos ficheros de pesos.
+Su relevancia actual reside en la combinación de tamaño mínimo, licencia Apache 2.0 y soporte multi-motor con pruebas de conformidad entre implementaciones. No obstante, el propio autor advierte de que las métricas de su Decision Index son autoevaluadas y no forman parte del ranking oficial, por lo que deben interpretarse con cautela.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder discriminativo, derivado de google/electra-small-discriminator |
-| Parametros totales | 13,8 M (precision completa); 10,4 M (build de 4 bits publicada) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4 bits (build publicada) y precision completa |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer encoder (derivado de google/electra-small-discriminator) |
+| Parámetros totales | 10,4 M (build de 4 bits); 13,8 M (precisión completa) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | 4 bits (build publicado); precisión completa (variante de 13,8 M) |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Binario propio (.bin) acompanado de metadatos meta.json; no safetensors ni GGUF |
+| Formato de pesos | `model.bin` + `meta.json` (formato propio del motor TinyDecide) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de un encoder transformer discriminativo basado en ELECTRA-small, reutilizado como cabezal de decisión en lugar de como generador. El modelo no produce tokens: para cada consulta devuelve una distribución de probabilidad sobre las respuestas candidatas. Soporta cuatro modalidades de pregunta: `choice` (entre 2 y 32 opciones, con `probs`, `pick` y `confidence`), `noul` (afirmación de sí/no, con la probabilidad `p` de ser verdadera), `score` (escala ordenada, con `probs` y `score` entre 0 y 1) y `span` (extracción de un fragmento, con `text` y `p_present`). Una sola pasada del encoder responde simultáneamente a todas las preguntas de una petición, lo que reduce el coste frente a plantear cada pregunta como una tarea independiente.
+TinyDecide parte de `google/electra-small-discriminator`, un transformer encoder de tipo discriminador entrenado con el objetivo ELECTRA (detección de tokens sustituidos). Sobre esa base, el autor ha realizado un fine-tuning orientado a tareas de decisión tipadas: elección entre opciones (`choice`), verificación de afirmaciones (`noul`), puntuación ordinal (`score`) y extracción de fragmentos (`span`). El modelo no genera texto; una única pasada del encoder produce las probabilidades para todas las preguntas formuladas en la llamada.
 
-La información proporcionada no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card sí indica que el autor calibra el modelo expresamente y que la build de 4 bits reproduce las respuestas de la versión en precisión completa. El motor JavaScript es la referencia de la implementación y coincide con PyTorch con un error de 3e-6; los motores Python (numpy), Rust y ESP32-S3 se validan contra él mediante un conjunto de conformidad que incluye 288 cadenas de tokenizador en varios sistemas de escritura y 84 peticiones que cubren los cuatro tipos de pregunta, varias preguntas por petición, correcciones y entradas mal formadas.
+La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Sí se menciona calibración como parte del enfoque, y el repositorio incluye un conjunto de conformidad con las salidas del motor JavaScript para 288 cadenas de tokenizador en varios sistemas de escritura y 84 peticiones que cubren los cuatro tipos de pregunta, correcciones y entradas malformadas. El motor JavaScript de referencia coincide con PyTorch hasta 3e-6.
 
 ## Capacidades
 
-- Clasificación de intención: asignar un mensaje a una de entre 2 y 32 etiquetas definidas por el usuario (aplicación, skill, categoría).
-- Preguntas booleanas: comprobar afirmaciones tipo "el mensaje es urgente" devolviendo una probabilidad.
-- Puntuación en escala: valorar tono, prioridad o sentimiento en niveles definidos por el usuario, con salida normalizada entre 0 y 1.
-- Extracción de entidades por span: extraer horas, importes, nombres o lugares de un mensaje.
-- Ejecución multi-pregunta en una sola pasada del encoder.
-- Clasificación zero-shot: las preguntas y las opciones se escriben en inglés en tiempo de inferencia, sin reentrenamiento.
-- No genera texto: la salida son probabilidades y etiquetas, no lenguaje natural.
-- Idiomas: solo inglés.
-- No se documentan en la información disponible capacidades de tool calling, razonamiento multi-paso, visión, audio ni modo de pensamiento.
+- Clasificación zero-shot con opciones definidas en tiempo de inferencia (entre 2 y 32 opciones por pregunta).
+- Verificación de afirmaciones con devolución de probabilidad de veracidad.
+- Puntuación ordinal sobre una escala definida por el usuario, con salida normalizada de 0 a 1.
+- Extracción de fragmentos textuales (tiempos, importes, nombres, lugares) con probabilidad de presencia.
+- Respuesta a múltiples preguntas en una sola pasada del encoder.
+- Ejecución completamente offline, sin servidor ni clave de API.
+- Motores de inferencia en JavaScript (navegador y Node 22+), Python (numpy), Rust y ESP32-S3.
+- No soporta generación de texto libre, tool calling, agentes multi-paso, visión ni audio.
 
 ## Casos de uso
 
-- Enrutado de comandos de voz o chat: decidir a qué aplicación o skill corresponde un mensaje (por ejemplo, `restaurants` con p = 0,97 sobre un texto de reserva de mesa) antes de disparar la acción correspondiente.
-- Clasificación de bandeja de entrada: ordenar correos o mensajes según spam, urgencia y tipo de contenido usando varias preguntas `choice` y `noul` en una sola llamada.
-- Extracción de campos: obtener hora, importe, nombre o lugar de un mensaje con la pregunta `span`, útil para prellenar formularios o registrar eventos.
-- Puntuación de tono o prioridad: valorar el sentimiento o la urgencia en una escala definida por el producto, con salida calibrada entre 0 y 1.
-- Asistentes embebidos sin conexión: desplegar el modelo en un ESP32-S3 (8 MB de flash, sin PSRAM) para que un dispositivo portátil clasifique mensajes localmente, sin servidor ni clave de API.
-- Aplicaciones de privacidad estricta en navegador: ejecutar el modelo en el cliente mediante el motor JavaScript, de forma que los mensajes no salgan del dispositivo.
-- Gobernanza de contenidos ligeros: clasificar mensajes por categoría antes de enrutarlos a sistemas más costosos, actuando como filtro previo de bajo coste.
-- Preprocesado de pipelines de datos: etiquetar grandes volúmenes de mensajes cortos en inglés con varios criterios a la vez, aprovechando que una única pasada resuelve todas las preguntas.
+- Enrutado de comandos de voz o chat a la aplicación o skill correcta: el modelo recibe el texto transcrito y una lista de aplicaciones candidatas, y devuelve la opción más probable con su confianza, lo que permite derivar la petición al servicio adecuado sin conexión.
+- Clasificación de bandeja de entrada por spam, urgencia y tipo de mensaje: con preguntas de tipo `noul` y `choice` se obtienen probabilidades independientes para cada criterio en una sola pasada, adecuado para dispositivos de bajo consumo que filtran correo o notificaciones localmente.
+- Extracción de entidades en mensajes: mediante preguntas `span` se extraen horas, cantidades, nombres o lugares, útil en asistentes personales embebidos que necesitan estructurar recordatorios o eventos de calendario.
+- Puntuación de tono, prioridad o sentimiento en una escala definida por el usuario: la salida `score` de 0 a 1 permite umbrales configurables para alertas o enrutado condicional en sistemas de monitorización de mensajes.
+- Procesamiento en el navegador con privacidad por diseño: el playground y el motor JavaScript permiten clasificar mensajes sin enviarlos a ningún servidor, apropiado para aplicaciones web que manejan datos sensibles.
+- Integración en firmware de microcontroladores: el build de 4 bits cabe en los 8 MB de flash de un ESP32-S3 sin PSRAM, lo que habilita asistentes de voz o domótica con clasificación de intenciones completamente local.
+- Clasificación de texto en pipelines de datos con Python y numpy como única dependencia, para etiquetado ligero en entornos donde instalar frameworks de deep learning no es viable.
 
 ## Benchmarks y rendimiento
 
-| Metrica | TinyDecide 10,4 M (4 bits) | TinyDecide 13,8 M (precision completa) |
-|---|---|---|
-| Decision Index | 5,77 | 6,31 |
-| Decision Index por millon de parametros | 0,55 | No disponible |
+| Métrica | TinyDecide (10,4 M, 4 bits) | TinyDecide (13,8 M, precisión completa) | Referencia |
+|---|---|---|---|
+| Decision Index | 5,77 | 6,31 | Modelos más grandes del board: 1,38 a 5,07; líderes de 26B-31B: ~57 |
+| Decision Index por millón de parámetros | 0,55 | no disponible | Mejor entrada del board: 0,052 |
 
-El autor compara estas cifras con ocho modelos mayores del Decision Index, cuyo rango de puntuación va de 1,38 a 5,07. La mejor entrada del tablero comparable en eficiencia por parámetro registra 0,052 frente a los 0,55 de TinyDecide. Los líderes del tablero son modelos de 26 000 a 31 000 millones de parámetros que rondan los 57 puntos. Estas puntuaciones son autoevaluadas y no constituyen una entrada listada en el ranking. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+El Decision Index evalúa modelos de decisión tipados sobre 38 benchmarks públicos. Según el autor, contra el board del 28 de septiembre de 2026, el build de 10,4 M se situaría primero entre las entradas de menos de 100 M de parámetros, pero la puntuación es autoevaluada y no figura como entrada listada. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: viable incluso en microcontroladores; el modelo entero ocupa alrededor de 6,2 MB en la build de 4 bits.
-- ESP32-S3: cabe en los 8 MB de flash sin PSRAM, como en la M5Stack Cardputer.
-- GPU: no se documentan requisitos de GPU; el tamaño hace irrelevante el uso de aceleradores dedicados.
-- GPU de consumo: cabe sobradamente en cualquier GPU de consumo, e incluso sin GPU.
-- Opciones de despliegue: motores propios en JavaScript (navegador y Node 22 o superior), Python con numpy, Rust y ESP32-S3. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: inferior a 100 MB en el build de 4 bits; el modelo completo ocupa del orden de decenas de megabytes en memoria.
+- GPU recomendadas: no requiere GPU; el motor JavaScript de referencia se ejecuta en CPU y en navegador.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer e incluso en CPU sin aceleración.
+- Despliegue en microcontroladores: ESP32-S3 sin PSRAM con 8 MB de flash (por ejemplo, M5Stack Cardputer).
+- Opciones de despliegue: motor JavaScript propio (Node 22+ o navegador), motor Python con numpy, motor Rust y motor para ESP32-S3; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Decision Index | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TinyDecide (4 bits) | 10,4 M | No disponible | 5,77 (autoevaluado) | Apache 2.0 | Hugging Face |
-| TinyDecide (precision completa) | 13,8 M | No disponible | 6,31 (autoevaluado) | Apache 2.0 | Hugging Face |
-| google/electra-small-discriminator (modelo base) | ~13,8 M | No disponible | No disponible | Apache 2.0 | Hugging Face |
-| Lideres del Decision Index | 26 000-31 000 M | No disponible | ~57 | No disponible | No disponible |
+| TinyDecide | 10,4 M (4 bits) / 13,8 M | no disponible | Clasificación y decisión tipada zero-shot | Apache 2.0 | Hugging Face, multi-motor |
+| google/electra-small-discriminator | ~14 M | no disponible | Encoder discriminador preentrenado | Apache 2.0 | Hugging Face |
+| Modelos del Decision Index de 26B-31B | 26B-31B | no disponible | Decisión tipada | no disponible | Board del Decision Index |
 
-No se dispone de datos comparativos con alternativas de la misma categoría (modelos de decisión pequeños) más allá de las cifras del propio tablero. El resto de entradas comparables figuran como "no disponible".
+No se dispone de datos de benchmarks comparables con alternativas de la misma categoría en la información proporcionada, más allá de las puntuaciones del Decision Index citadas por el autor.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: el modelo no está entrenado para otros idiomas, aunque el conjunto de conformidad del tokenizador cubra varios sistemas de escritura.
-- No genera texto: no sirve para tareas de generación, resumen ni diálogo libre.
-- Sensibilidad al enunciado: al depender de preguntas y opciones escritas en tiempo de inferencia, la formulación exacta de las etiquetas puede alterar los resultados.
-- Calibración autoevaluada: las cifras del Decision Index proceden del propio autor, no de una entrada verificada en el ranking.
-- Riesgo de alucinación en extracción: el tipo `span` devuelve `p_present`, por lo que conviene umbralar la confianza antes de aceptar un fragmento extraído.
-- Sesgos: la información disponible no documenta sesgos específicos ni la composición del dataset de entrenamiento, por lo que no puede evaluarse su comportamiento en dominios sensibles.
-- Licencia: el modelo se publica bajo Apache 2.0, sin restricciones declaradas para uso comercial en esta ficha. Hay que tener en cuenta que otros recursos del mismo autor (por ejemplo, el modelo embebido del proyecto cardputer-ai) heredan CC BY-NC-SA 4.0, por lo que conviene revisar el NOTICE.md de cada repositorio antes de reutilizar componentes.
-- Producción: se desconoce la longitud de contexto soportada, la latencia y el throughput, datos necesarios para dimensionar despliegues en servidor.
+- Solo soporta inglés; no se ha validado su comportamiento en otros idiomas.
+- No genera texto libre: únicamente responde a preguntas tipadas predefinidas, lo que limita su uso a tareas de clasificación y extracción.
+- Las métricas del Decision Index son autoevaluadas por el autor y no forman parte del ranking oficial, por lo que no son directamente comparables con las de modelos listados.
+- El tamaño reducido implica menor capacidad de razonamiento y mayor sensibilidad a formulaciones ambiguas de las preguntas.
+- Riesgo de alucinación en la extracción de fragmentos (`span`): la probabilidad `p_present` debe usarse con umbrales para descartar extracciones espurias.
+- No se documentan sesgos conocidos ni la composición del dataset de fine-tuning, lo que dificulta evaluar su comportamiento en dominios sensibles.
+- La licencia Apache 2.0 permite uso comercial, pero no se ofrece garantía alguna sobre el rendimiento en producción.
+- El formato de pesos es propio (`model.bin` + `meta.json`), no estándar (safetensors/GGUF), lo que obliga a usar los motores del repositorio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/TheREZOR/TinyDecide
-- Playground (Space): https://huggingface.co/spaces/TheREZOR/TinyDecide-Playground
-- Perfil del autor: https://huggingface.co/TheREZOR/models
-- Repositorio cardputer-ai: https://github.com/therezor/cardputer-ai
-- Releases de cardputer-ai: https://github.com/therezor/cardputer-ai/releases
+- Playground: https://huggingface.co/spaces/TheREZOR/TinyDecide-Playground
 - Decision Index: https://huggingface.co/spaces/multimodalart/jev-decision-index
+- Vídeo promocional: https://huggingface.co/TheREZOR/TinyDecide/resolve/main/assets/promo.mp4
+- Modelo base: https://huggingface.co/google/electra-small-discriminator

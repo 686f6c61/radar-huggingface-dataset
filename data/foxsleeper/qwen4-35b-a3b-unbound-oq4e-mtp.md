@@ -2,84 +2,96 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound-oQ4e-mtp es una conversión cuantizada del modelo nokeepai/Qwen4-35B-A3B-Unbound, un finetune sin censura del Qwen/Qwen4-35B-A3B de Alibaba. La publica FoxSleeper mediante la herramienta oQ de oMLX, aplicando una cuantización mixta de precisión (oQ4e) junto con una cabeza de decodificación especulativa MTP (multi-token prediction) actualizada. El resultado es un checkpoint de 56.823 millones de parámetros lógicos que ocupa 35,2 GB en disco y está pensado para ejecutarse en el stack MLX (Apple Silicon) y, mediante parches, en CUDA.
+Qwen4-35B-A3B-Unbound-oQ4e-mtp es una conversión cuantizada en formato MLX del modelo nokeepai/Qwen4-35B-A3B-Unbound (v1.3), que a su vez es un finetune del base Qwen/Qwen4-35B-A3B. La publica FoxSleeper y emplea la herramienta oQ del proyecto oMLX para aplicar una cuantización mixta de precisión mejorada (oQ4e) junto con una cabeza de decodificación especulativa MTP (multi-token prediction). El resultado es un checkpoint de 56.823 millones de parámetros lógicos almacenados en 32,8 GiB, con un promedio efectivo de 4,958 bits por peso.
 
-El modelo base es un transformer MoE con 35B de parámetros totales y 3B activos por token, e incorpora un codificador de visión que lo habilita para tareas image-text-to-text. Esta versión cuantizada conserva el codificador visual completo en BF16, la cabeza MTP para decodificación especulativa y una tabla de embeddings n-gram PLE de 20.480 millones de parámetros en 4 bits afín. La cuantización emplea asignación de precisión por sensibilidad capa a capa, matriz de importancia calibrada sobre 1.024 muestras de 512 tokens y refinamiento MACaQ con reducción del 8,78% del error de Hessian.
+El modelo mantiene la arquitectura MoE del Qwen4 original (35B de backbone con aproximadamente 3B activos, según la nomenclatura A3B), incorpora un codificador de visión en BF16 y una tabla de embeddings n-gram PLE de 20B parámetros cuantizada a 4 bits. Está pensado para ejecutarse en hardware Apple Silicon mediante oMLX, aunque la model card menciona parches para mlx-cuda que permiten su uso en GPU NVIDIA con MLX 0.32.5.
 
-Es relevante para quienes necesitan desplegar un modelo MoE multimodal de gran tamaño en hardware con memoria limitada: el modo de offload de la tabla n-gram a SSD reduce el uso de RAM residente de 32,8 GiB a 20,9 GiB, y la licencia Apache 2.0 permite uso comercial. La contrapartida es que requiere ejecución de código remoto para el tokenizador y que, al ser uncensored, no incorpora capa de rechazo.
+Su relevancia actual radica en que ofrece capacidades multimodales (image-text-to-text), razonamiento con niveles de esfuerzo configurables, soporte de tool calling y una variante sin censura (uncensored), todo ello en un tamaño que cabe en equipos de consumo de gama alta con 32-64 GB de memoria unificada. La licencia Apache 2.0 facilita su uso comercial, aunque la naturaleza uncensored exige controles adicionales en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text) con cabeza MTP y embeddings n-gram PLE |
-| Parametros totales | 56.823.261.843 (lógicos, incluye tabla n-gram de 20.480B) |
-| Parametros activos | 3B (denominación A3B del modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | oQ4e mixta: affine 4-bit grupo 64, affine 6-bit grupo 64, affine 8-bit grupo 64 y 128, BF16; media efectiva 4,797 bits/peso en backbone y 4,958 bits/peso en checkpoint completo |
-| Idiomas soportados | en, zh, multilingual |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX), bfloat16 en escalas/sesgos y pesos sin cuantizar |
+| Arquitectura | Transformer MoE (qwen4_moe) con mezclador de hiperconexión, cabeza MTP y embeddings n-gram PLE |
+| Parametros totales | 56.823.261.843 (56,823B) |
+| Parametros activos | Aproximadamente 3B (denominación A3B del modelo base) |
+| Longitud de contexto | No disponible en la información proporcionada (el upstream reporta RULER-32K al 100%) |
+| Tipos de cuantizacion | oQ4e mixta: affine 4-bit grupo 64, 6-bit grupo 64, 8-bit grupo 64 y 128, BF16 sin cuantizar, n-gram affine 4-bit grupo 32 |
+| Idiomas soportados | Inglés, chino y multilingüe (18 idiomas según pruebas del upstream) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors MLX (escalas y sesgos en bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) con 35B de parámetros totales y 3B activos por token, al que se añade un codificador de visión (0,447B de parámetros, conservado en BF16 en esta conversión) y una cabeza MTP de 0,859B para decodificación especulativa. La innovación principal de esta versión es la cuantización oQ4e: se midió la sensibilidad capa a capa sobre los pesos BF16 originales (40 capas), se calibró una matriz de importancia con 1.024 muestras × 512 tokens del dataset oqe_code_multilingual con barrido adaptativo sobre los 256 expertos (99,962% de cobertura de expertos activos) y se aplicó un refit de mínimos cuadrados ponderado con búsqueda de clipping y refinamiento MACaQ sobre 722 tensores contra Hessianos de salida de capa (240 × 512 tokens), logrando una reducción del 8,78% del error de Hessian. La tabla de embeddings n-gram PLE de 20.480B se cuantiza a 4 bits afín con grupo 32.
+El modelo parte de Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE) de 35B parámetros totales y unos 3B activos por token, al que se le añade un mezclador de hiperconexión (hyper_connection_mixer) y una cabeza de predicción multi-token (MTP) de 0,859B parámetros que habilita decodificación especulativa tipo Lightning MTP en oMLX. Incorpora además un codificador de visión de 0,447B parámetros en BF16 y una tabla de embeddings n-gram PLE de 20,48B parámetros que actúa como memoria asociativa de recuperación.
 
-El finetune Unbound procede de nokeepai y se describe como uncensored, sin capa de rechazo. No se detalla en la información disponible la composición del dataset de entrenamiento del finetune ni si hubo RLHF/DPO. La conversión se realizó con omlx 0.8.6rc1 (commit 3cd3ec7c) parcheado para mlx-cuda sobre mlx 0.32.5, y el repositorio incluye el parche, el script de ejecución y los artefactos de calibración para reproducir la conversión en GPUs NVIDIA CUDA.
+El finetune upstream (nokeepai/Qwen4-35B-A3B-Unbound v1.3) aplica un ajuste ligero de preferencias orientado a uso agéntico de herramientas, pureza lingüística, código y roleplay, reportando 0,0% de fugas de chino en 18 idiomas, 4,19 en RP-Bench R4 y 100% en RULER-32K. La cuantización oQ4e se realizó con un barrido de sensibilidad sobre las 40 capas en los pesos BF16 v1.3, una matriz de importancia de 512 muestras × 512 tokens con cobertura del 99,962% de expertos activos (788 entradas capturadas, 0 faltantes), refit por mínimos cuadrados ponderados y refinamiento de redondeo MACaQ sobre 725 tensores con reducción del error Hessiano del 7,87%.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de esfuerzo configurable (`reasoning_effort` en `low`, `high` u `off`).
-- Comprensión de imágenes y texto (pipeline image-text-to-text) gracias al codificador visual conservado en BF16.
-- Generación de código y matemáticas, orientado a agentes de coding según los ajustes de muestreo recomendados.
-- Decodificación especulativa mediante cabeza MTP (Lightning MTP en oMLX), que acelera la generación.
-- Capacidades multilingües en inglés, chino y otros idiomas (etiqueta multilingual).
-- Escritura creativa, roleplay y conversación diaria con temperatura recomendada de 0,6–0,8.
-- Sin capa de rechazo (uncensored), lo que permite respuestas sin filtrado de seguridad.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Generación de texto multimodal: procesa entradas de imagen y texto (pipeline image-text-to-text) y produce respuestas textuales.
+- Razonamiento con esfuerzo configurable: parámetro reasoning_effort con valores "low", "high" y "off", con presupuesto de pensamiento recomendado de ~5.000 tokens en modo "low".
+- Generación de código y agentes de programación: el upstream incluye ajuste específico para uso agéntico de herramientas y código.
+- Tool calling / function calling: soportado y reforzado en el finetune v1.3.
+- Razonamiento multi-paso y uso de agentes: gracias al modo de pensamiento alto y a la cabeza MTP para acelerar la decodificación.
+- Capacidades multilingües: entrenado para inglés, chino y 18 idiomas, con pruebas explícitas de pureza lingüística.
+- Decodificación especulativa: cabeza MTP de 0,859B parámetros compatible con Lightning MTP de oMLX.
+- Modo sin censura: sin capa de rechazo añadida, heredado del upstream.
+- Roleplay y escritura creativa: ajuste de preferencias específico con puntuación RP-Bench R4 de 4,19.
 
 ## Casos de uso
 
-- Asistentes conversacionales multirrotno en inglés y chino: el modelo mantiene diálogos con contexto amplio y modo de razonamiento ajustable, adecuado para atención al cliente donde se prioriza latencia baja (`reasoning_effort` en `off`).
-- Generación de código en local sobre Apple Silicon: con 3B de parámetros activos y cuantización de ~4,8 bits/peso, cabe en equipos con 32 GB de memoria unificada y permite autocompletado y refactorización sin conexión.
-- Análisis de documentos con imágenes: al conservar el codificador visual, puede procesar capturas, diagramas o formularios escaneados junto con texto en pipelines de extracción de datos.
-- Roleplay y escritura creativa: los ajustes recomendados (temperatura 0,6–0,8, top_p 0,95, top_k 20) y la ausencia de capa de rechazo lo hacen apto para narrativa sin restricciones editoriales.
-- Despliegue en estaciones de trabajo con GPU NVIDIA: el repositorio incluye parche mlx-cuda para ejecutar la conversión en CUDA, útil para prototipado en entornos Linux con VRAM limitada.
-- Investigación sobre cuantización y decodificación especulativa: los artefactos de reproducibilidad (parche, script, matriz de importancia) permiten generar otras precisiones (oQ3e, oQ5e, oQ6e, oQ8e) sin recalibrar.
-- Procesamiento por lotes con offload a SSD: activando SSD N-gram Offload en oMLX, la RAM residente baja a 20,9 GiB, lo que permite ejecutar el modelo en máquinas de 24 GB.
+- Asistente multimodal en local para Apple Silicon: desplegado con oMLX en un Mac Studio o MacBook Pro con 32-64 GB de memoria unificada, permite consultas sobre imágenes y texto sin conexión a servicios externos, aprovechando el codificador de visión en BF16.
+- Agente de código en pipelines de CI/CD: el soporte de tool calling y el modo reasoning_effort "high" permiten integrarlo en flujos de revisión automática de parches, generación de tests y corrección de errores, con la cabeza MTP reduciendo la latencia de decodificación.
+- Atención al cliente multi-turno: el contexto largo (RULER-32K verificado al 100%) y la pureza multilingüe en 18 idiomas lo hacen adecuado para conversaciones prolongadas con usuarios de distintos países, aunque requiere filtros adicionales por ser uncensored.
+- Generación de documentación técnica multilingüe: la combinación de capacidades de código y multilingüismo permite traducir y mantener documentación de APIs entre inglés, chino y otros idiomas con bajo riesgo de mezcla lingüística.
+- Roleplay y escritura creativa asistida: el ajuste de preferencias del upstream y los parámetros de muestreo recomendados (temperatura 0,6-0,8, top_p 0,95, top_k 20) ofrecen respuestas coherentes en narrativa interactiva.
+- Investigación sobre cuantización: el checkpoint sirve como caso de estudio reproducible de cuantización mixta oQ4e con matrices de importancia y refinamiento MACaQ, ya que el repositorio incluye la carpeta repro/ con los parches de mlx-cuda.
+- Procesamiento de documentos con imágenes en entornos con requisitos de privacidad: al ejecutarse localmente con pesos abiertos y licencia Apache 2.0, permite tratar facturas, formularios o capturas sin enviar datos a terceros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks completos en la información disponible. La model card cita métricas del upstream v1.3 que conviene interpretar con cautela:
+
+| Metrica | Valor reportado (upstream v1.3) |
+|---|---|
+| RP-Bench R4 | 4,19 |
+| RULER-32K | 100% |
+| Fugas de chino en 18 idiomas | 0,0% |
+| Cobertura de expertos activos en calibración | 99,962% |
+| Reducción de error Hessiano (MACaQ) | -7,87% |
+
+No se dispone de resultados de MMLU, HumanEval, GSM8K ni de comparativas estandarizadas con otros modelos en la información proporcionada.
 
 ## Requisitos de hardware
 
 - VRAM/RAM estimada: 35,2 GB (32,8 GiB) con la tabla n-gram en memoria; 22,4 GB (20,9 GiB) con SSD N-gram Offload activado en oMLX. El KV cache y los buffers de ejecución se suman a estas cifras.
-- GPU recomendadas: no se especifican modelos concretos; el stack principal es MLX (Apple Silicon) y, mediante parche, CUDA en GPUs NVIDIA.
-- Cabe en GPU de consumo: sí, en equipos con 32 GB de memoria unificada (Apple Silicon) o GPUs con 24 GB de VRAM si se usa offload a SSD; sin offload requiere ~33 GiB.
-- Opciones de despliegue: oMLX (recomendado, soporta Lightning MTP y SSD N-gram Offload), mlx-vlm, mlx-lm, LM Studio.
-- Latencia y throughput: no disponible; la cabeza MTP está diseñada para acelerar la decodificación especulativa, pero no se publican cifras.
+- GPU recomendadas: Apple Silicon con memoria unificada de 32 GB o más (M2 Max, M3 Max, M4 Pro/Max, M2/M3 Ultra). La model card menciona un parche para mlx-cuda sobre MLX 0.32.5, lo que abre la puerta a GPU NVIDIA, aunque no se detallan modelos concretos.
+- GPU de consumo: cabe en equipos Apple con 32 GB de memoria unificada usando SSD N-gram Offload; en el resto de plataformas consumer (RTX 4090 de 24 GB) no cabría sin offloading adicional no documentado.
+- Opciones de despliegue: oMLX (recomendado, con soporte de Lightning MTP y SSD N-gram Offload), mlx-vlm, mlx-lm y LM Studio.
+- Latencia y throughput: no disponibles en la información proporcionada. La cabeza MTP está diseñada para acelerar la decodificación especulativa, pero no se publican cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| FoxSleeper/Qwen4-35B-A3B-Unbound-oQ4e-mtp | 56,8B lógicos (35B backbone) | 3B | no disponible | apache-2.0 | MLX safetensors 4-bit |
-| nokeepai/Qwen4-35B-A3B-Unbound (BF16) | 35B | 3B | no disponible | apache-2.0 | safetensors BF16 |
-| Qwen/Qwen4-35B-A3B | 35B | 3B | no disponible | apache-2.0 | safetensors |
+| Qwen4-35B-A3B-Unbound-oQ4e-mtp (este) | 56,823B lógicos (≈3B activos) | No disponible (RULER-32K verificado) | Apache 2.0 | Safetensors MLX 4-bit mixto | Cuantización oQ4e con MTP y visión |
+| nokeepai/Qwen4-35B-A3B-Unbound (BF16) | 35B backbone (≈3B activos) | No disponible | Apache 2.0 | Safetensors BF16 | Modelo base sin cuantizar, mayor huella de memoria |
+| Qwen/Qwen4-35B-A3B | 35B (≈3B activos) | No disponible | Apache 2.0 | Safetensors BF16 | Modelo original con capa de rechazo |
 
-La comparativa se limita al linaje directo del modelo, ya que no se dispone de datos de benchmarks ni de especificaciones de contexto para contrastar con alternativas de otros fabricantes.
+No se dispone de datos de benchmarks comparativos con otras alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo uncensored sin capa de rechazo: puede generar contenido inapropiado, ofensivo o peligroso; no es apto para aplicaciones orientadas al público sin filtrado externo.
-- Requiere Trust Remote Code: el tokenizador y el renderizado de chat ejecutan Python incluido en el repositorio (`tokenization_qwen4.py`, `processing_qwen4.py`, `encoding_qwen4.py`), lo que supone un riesgo de seguridad si no se audita el código.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual; al ser un finetune sin capa de rechazo, la verificación de hechos debe hacerse externamente.
-- Idiomas: el soporte declarado se centra en inglés y chino; el rendimiento en castellano no está documentado.
-- Longitud de contexto: no disponible, lo que impide planificar despliegues con documentos largos.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base y el finetune deben cumplir también sus respectivas condiciones; conviene revisar la model card de nokeepai/Qwen4-35B-A3B-Unbound.
-- Dependencia del stack MLX: el uso nativo está ligado a oMLX/mlx; la ruta CUDA requiere aplicar el parche incluido y no está validada por el autor original.
-- Sin métricas de rendimiento publicadas: no hay datos de latencia, throughput ni calidad en benchmarks, lo que dificulta comparar con alternativas en producción.
+- Modelo uncensored: no incluye capa de rechazo, por lo que puede generar contenido inapropiado, peligroso o ilegal. Requiere moderación externa en producción.
+- Riesgo de alucinación: como todo modelo generativo, puede inventar hechos, especialmente en modo reasoning_effort "off" o con temperatura alta.
+- Requiere Trust Remote Code: el tokenizador y el renderizado de chat ejecutan código Python del repositorio (tokenization_qwen4.py, processing_qwen4.py, encoding_qwen4.py), lo que supone un riesgo de seguridad si no se audita.
+- Dependencia de oMLX: las funciones avanzadas (Lightning MTP, SSD N-gram Offload) solo están disponibles en oMLX; en otros runtimes MLX se pierden esas optimizaciones.
+- Compatibilidad limitada: el formato es MLX safetensors, no GGUF, por lo que no es directamente usable en llama.cpp u Ollama sin conversión.
+- Idiomas: aunque soporta 18 idiomas, el entrenamiento se centra en inglés y chino; el rendimiento en otras lenguas puede degradarse.
+- Longitud de contexto: no se documenta explícitamente en la model card, solo la verificación RULER-32K del upstream.
+- Sesgos: no se documentan evaluaciones de sesgo en la información disponible; al ser un finetune uncensored, los sesgos del corpus original pueden amplificarse.
+- Uso comercial: la licencia Apache 2.0 lo permite, pero la ausencia de filtros de seguridad traslada toda la responsabilidad legal al desplegador.
 
 ## Enlaces
 
@@ -87,4 +99,4 @@ La comparativa se limita al linaje directo del modelo, ya que no se dispone de d
 - Modelo base (finetune): https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
 - Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Herramienta oMLX: https://github.com/jundot/omlx
-- Repositorio de reproducibilidad: incluido en el propio repo (`repro/omlx-cuda.patch`, `repro/run_oq4e.py`, `repro/Qwen4-35B-A3B-Unbound-oQe-s128-l512.npz`)
+- Changelog del upstream: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound/blob/main/docs/CHANGELOG.md

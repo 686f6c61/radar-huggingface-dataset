@@ -2,79 +2,86 @@
 
 ## Resumen
 
-El repositorio `aws-neuron/optimum-neuron-cache` no es un modelo de inteligencia artificial en sí, sino un almacén de artefactos de compilación generados por el compilador Neuron de AWS. Estos artefactos permiten acelerar el despliegue de modelos populares de Hugging Face en hardware especializado de AWS, concretamente en las instancias Inferentia y Trainium. El repositorio es mantenido por el equipo de AWS Neuron y actúa como una caché transparente para la herramienta `optimum-neuron` y para el servidor de inferencia NeuronX TGI.
+`aws-neuron/optimum-neuron-cache` no es un modelo de lenguaje, sino un repositorio de artefactos de compilación publicados por el equipo de AWS Neuron para su uso con la librería `optimum-neuron`. Contiene los grafos compilados (neuron-cc) necesarios para ejecutar modelos de Hugging Face sobre aceleradores AWS Trainium e Inferentia mediante el SDK Neuron en versiones anteriores a la 2.33. Su función es evitar recompilaciones costosas en tiempo de despliegue, actuando como caché distribuida de binarios optimizados para hardware Neuron.
 
-El propósito principal es evitar que cada usuario tenga que compilar localmente los modelos para el hardware Neuron, reduciendo así el tiempo de arranque y simplificando el despliegue en producción. Los artefactos están organizados en archivos de configuración dentro del directorio `inference-cache-config`, y se pueden consultar mediante la herramienta `optimum-cli neuron cache lookup`. Este repositorio es relevante para desarrolladores que trabajan con AWS Inferentia o Trainium y desean desplegar modelos transformadores de forma eficiente sin repetir el proceso de compilación.
+El repositorio tiene un tamaño excepcional de aproximadamente 4,8 TB, lo que refleja que aloja artefactos compilados para decenas o cientos de configuraciones de modelo, batch size, longitud de secuencia y topología de chips. No contiene pesos de modelos en el sentido habitual: los pesos se descargan de los repositorios originales de cada modelo y este cache solo aporta los grafos compilados específicos del hardware.
 
-Aunque no contiene pesos de modelos ni arquitecturas, su tamaño es considerable (4847.1 GB) debido a la cantidad de artefactos compilados para múltiples configuraciones. La licencia es Apache 2.0, lo que permite su uso y redistribución sin restricciones comerciales.
+Su relevancia actual es fundamentalmente histórica y de compatibilidad. Según la propia model card, a partir de noviembre de 2026 el despliegue de modelos del Hub sobre Trainium está soportado de forma nativa en `transformers`, `diffusers` y `sentence-transformers` mediante `torch-neuronx`, por lo que este cache queda restringido a usuarios del SDK Neuron legacy (<2.33). Para proyectos nuevos no es el punto de entrada recomendado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (repositorio de artefactos de compilacion) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Arquitectura | no aplica (repositorio de artefactos de compilación, no modelo) |
+| Parametros totales | no disponible (depende del modelo compilado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (depende del modelo compilado) |
+| Tipos de cuantizacion | no disponible (los grafos se generan para precisión y topología concretas) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No aplica (artefactos compilados Neuron) |
+| Formato de pesos | artefactos de compilación Neuron (neuron-cc); no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no contiene un modelo entrenado ni una arquitectura propia. Se trata de un conjunto de artefactos de compilacion generados por el compilador Neuron de AWS para modelos ya existentes en el Hub de Hugging Face. El proceso de compilacion traduce los grafos de computacion de los modelos a instrucciones optimizadas para los aceleradores AWS Inferentia y Trainium. Estos artefactos se almacenan en el repositorio para que, cuando un usuario solicite cargar un modelo compatible, `optimum-neuron` o NeuronX TGI puedan reutilizar la version ya compilada en lugar de generar una nueva, ahorrando tiempo y recursos.
+Este repositorio no contiene un modelo entrenado ni una arquitectura de red neuronal propia. Aloja los resultados del compilador `neuron-cc` del SDK AWS Neuron, que transforma grafos de PyTorch/XLA (procedentes de modelos de `transformers`, `diffusers` o `sentence-transformers`) en ejecutables optimizados para los aceleradores Trainium (trn1) e Inferentia (inf1/inf2). Cada artefacto está asociado a una combinación concreta de modelo, versión del SDK, tamaño de batch, longitud de secuencia y número de cores Neuron, de ahí el volumen del repositorio.
 
-El mecanismo de caché transparente esta documentado en la guia de exportacion de `optimum-neuron`. No se ha publicado informacion sobre el conjunto de datos de entrenamiento ni sobre tecnicas de optimizacion como RLHF o DPO, ya que no es un modelo de lenguaje.
+No hay datos de entrenamiento, tokens, ni proceso de alineación (RLHF/DPO) porque no se trata de un modelo generativo. La innovación técnica asociada es la compilación ahead-of-time y el cacheo de grafos para reducir el tiempo de arranque y el coste de compilación en despliegues de inferencia sobre Neuron, junto con técnicas de particionado y sharding entre cores del chip.
 
 ## Capacidades
 
-- Almacenamiento y distribucion de artefactos de compilacion Neuron para modelos populares de Hugging Face.
-- Integracion con `optimum-neuron` para carga y exportacion de modelos a formato Neuron.
-- Compatibilidad con NeuronX TGI para inferencia en servidores dedicados.
-- Soporte de despliegue directo en Amazon SageMaker mediante el boton "Deploy" de las paginas de modelo de Hugging Face.
-- Consulta de configuraciones disponibles mediante `optimum-cli neuron cache lookup`.
-- No proporciona capacidades de generacion de texto, vision, audio ni tool calling, ya que no es un modelo.
+- Servir como caché de compilación para `optimum-neuron` en versiones del SDK Neuron anteriores a la 2.33.
+- Acelerar el arranque de modelos de Hugging Face desplegados en Trainium e Inferentia al evitar recompilaciones.
+- Soportar artefactos para modelos de texto, difusión y sentence-transformers, según lo indicado en la model card.
+- Compatible con flujos de despliegue basados en `optimum-neuron` y `torch-neuronx`.
+- No ofrece generación de texto, razonamiento, código, visión ni tool calling por sí mismo; esas capacidades dependen del modelo subyacente cuyos grafos se cachean.
+- No incluye capacidades multilingües propias ni modo thinking.
 
 ## Casos de uso
 
-- Despliegue rapido de LLMs en AWS Inferentia: un desarrollador puede seleccionar un modelo compatible en Hugging Face, elegir la opcion "Deploy" y luego "AWS Inferentia & Trainium" para obtener un fragmento de codigo que utiliza la caché y evita la compilacion manual.
-- Reduccion del tiempo de arranque en entornos de produccion: al reutilizar los artefactos compilados, los contenedores o instancias pueden iniciar la inferencia en segundos en lugar de minutos.
-- Integracion en pipelines de CI/CD: los equipos pueden precompilar sus modelos y subirlos a este repositorio (o a uno propio) para que los despliegues automatizados usen siempre la version optimizada.
-- Optimizacion de costes en AWS: al eliminar la necesidad de instancias de compilacion dedicadas, se reducen los gastos asociados a la preparacion de modelos.
-- Evaluacion de modelos en hardware Neuron: los investigadores pueden probar rapidamente diferentes arquitecturas sin esperar largas compilaciones.
-- Formacion y demostraciones: en talleres o demos, el uso de la caché permite mostrar inferencia en tiempo real sin tiempos de espera.
+- Despliegue legacy en AWS Inferentia: reutilizar los grafos compilados para arrancar modelos de `transformers` sobre inf2 sin esperar a la compilación en el nodo, reduciendo el tiempo de cold start en entornos con SDK Neuron <2.33.
+- Inferencia sobre Trainium con `optimum-neuron`: cargar los artefactos correspondientes al modelo y topología de trn1 para pipelines de serving ya existentes que no han migrado a `torch-neuronx`.
+- CI/CD de modelos: usar el cache como capa intermedia para que los pipelines de validación no recompilen en cada ejecución cuando trabajan con versiones antiguas del SDK.
+- Reproducibilidad de experimentos: fijar la versión del cache para garantizar que las compilaciones usadas en benchmarks anteriores se mantienen idénticas.
+- Migración controlada: comparar el rendimiento de los grafos legacy de este cache con los generados nativamente por `torch-neuronx` antes de actualizar producción.
+- Formación y documentación interna: disponer de un ejemplo real de cómo `optimum-neuron` organiza y distribuye artefactos de compilación para hardware especializado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Este repositorio no contiene un modelo evaluable; su rendimiento depende del modelo subyacente y del hardware AWS utilizado.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Requiere instancias AWS con aceleradores Neuron: Inferentia (Inf1, Inf2) o Trainium (Trn1, Trn1n).
-- La VRAM y la GPU no aplican; el hardware son chips Neuron dedicados.
-- Para inferencia, se recomienda usar NeuronX TGI o `optimum-neuron` con las instancias adecuadas segun el tamano del modelo.
-- El despliegue puede realizarse en Amazon SageMaker, ECS, EKS o EC2 con los drivers Neuron instalados.
-- No es compatible con GPUs convencionales (NVIDIA, AMD) ni con CPUs estandar.
-- La latencia y el throughput dependen del modelo concreto y del tipo de instancia; no hay datos generales disponibles.
+- Hardware objetivo: aceleradores AWS Trainium (trn1) e Inferentia (inf1/inf2); no está pensado para GPU ni CPU.
+- VRAM: no aplica; el consumo relevante es la memoria del chip Neuron y el almacenamiento local para los artefactos (el repo completo ocupa aproximadamente 4,8 TB, aunque en la práctica solo se descargan las entradas necesarias).
+- GPU recomendadas: no aplica (no se ejecuta en GPU).
+- Cabe en consumer GPU: no, no está diseñado para GPU de consumo.
+- Opciones de despliegue: `optimum-neuron` con SDK Neuron <2.33; para versiones nuevas, `torch-neuronx` con soporte nativo en `transformers`, `diffusers` y `sentence-transformers`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo de IA comparable con otros. Existen alternativas de compilacion para otros aceleradores (por ejemplo, TensorRT para NVIDIA, OpenVINO para Intel), pero no son equivalentes directos.
+| Repositorio | Naturaleza | Licencia | Hardware objetivo | Estado |
+|---|---|---|---|---|
+| aws-neuron/optimum-neuron-cache | Cache de artefactos de compilación (legacy) | Apache 2.0 | Trainium / Inferentia (SDK <2.33) | Mantenido por compatibilidad |
+| aws-neuron/optimum-neuron (código) | Librería de integración | Apache 2.0 | Trainium / Inferentia | Activo |
+| torch-neuronx (soporte nativo) | Integración nativa en `transformers` y afines | Apache 2.0 | Trainium | Ruta recomendada desde noviembre de 2026 |
+
+No existe una comparativa directa con modelos de lenguaje porque este repositorio no es un modelo.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA; no puede generar texto ni realizar tareas de razonamiento.
-- Los artefactos estan vinculados a la version especifica del compilador Neuron y del modelo original; cambios en el modelo o en el SDK pueden invalidar la caché.
-- La disponibilidad de artefactos depende de la lista de modelos soportados por AWS Neuron; no todos los modelos de Hugging Face estan incluidos.
-- El repositorio es grande (4847.1 GB) y puede requerir autenticacion o acceso a AWS para su uso completo.
-- La licencia Apache 2.0 permite uso comercial, pero los modelos subyacentes pueden tener sus propias licencias.
-- No hay garantia de soporte para arquitecturas no validadas por AWS Neuron.
+- No es un modelo: no genera texto ni ofrece capacidades cognitivas; cualquier evaluación de calidad debe hacerse sobre el modelo cuyos grafos se cachean.
+- Solo válido para el SDK Neuron legacy (<2.33); con versiones posteriores debe usarse el soporte nativo vía `torch-neuronx`.
+- El volumen del repositorio (~4,8 TB) desaconseja clonarlo completo; conviene descargar solo las entradas necesarias.
+- Los artefactos están ligados a combinaciones concretas de modelo, versión y topología; un cambio de batch, secuencia o chip puede invalidar el cache y forzar recompilación.
+- Sin datos de idiomas, sesgos o alucinación porque no aplica al repositorio en sí.
+- Licencia Apache 2.0 permite uso comercial, pero el uso del hardware Neuron y del SDK está sujeto a los términos de AWS.
+- La model card advierte explícitamente de que el repositorio no está obsoleto pero sí restringido a compatibilidad; para proyectos nuevos, consultar el dashboard de soporte de `torch-neuronx`.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/aws-neuron/optimum-neuron-cache
-- Documentacion de Optimum Neuron: https://huggingface.co/docs/optimum-neuron/index
-- Guia de exportacion de modelos: https://huggingface.co/docs/optimum-neuron/guides/export_model
-- Repositorio GitHub de Optimum Neuron: https://github.com/huggingface/optimum-neuron
-- Documentacion de AWS Neuron: https://awsdocs-neuron.readthedocs-hosted.com/en/latest/
+- Dashboard de soporte de modelos `torch-neuronx`: https://huggingface.co/spaces/aws-neuron/torch-neuronx-model-support
+- Documentación de AWS Neuron: https://awsdocs-neuron.readthedocs.io/
+- `optimum-neuron` en GitHub: https://github.com/huggingface/optimum-neuron
+- `torch-neuronx` en GitHub: https://github.com/aws-neuron/aws-neuron-sdk

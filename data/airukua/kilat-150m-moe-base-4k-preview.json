@@ -5,7 +5,7 @@
   "author": "AiRukua",
   "url": "https://huggingface.co/AiRukua/kilat-150m-moe-base-4k-preview",
   "created_at": "2026-12-11T02:06:13.000Z",
-  "updated_at": "2026-12-11T02:06:21.000Z",
+  "updated_at": "2026-12-11T02:22:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -43,7 +43,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 60,
   "trending_score": 0,
   "parameters": 154630212,
   "parameters_human": "154.6M",

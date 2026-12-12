@@ -45,16 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "TranTrinhNhan1111 (Tran Trinh Nhan) - Hugging Face",
-      "url": "https://huggingface.co/TranTrinhNhan1111/models",
-      "snippet": "User profile of Tran Trinh Nhan on Hugging Face"
-    },
-    {
-      "title": "MNIST Dataset : Practical Applications Using Keras and PyTorch",
-      "url": "https://www.geeksforgeeks.org/machine-learning/mnist-dataset/",
-      "snippet": "Output: Sample Images from the MNIST Training Dataset Loading MNIST dataset Using PyTorch This code shows how to load the MNIST handwritten digit dataset using PyTorch and visualize a few sample images. It helps in understanding how images and labels are accessed through a DataLoader before training a model. Imports required libraries for data loading, tensor transformation and visualization ..."
-    }
-  ]
+  "sources": []
 }

@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 9,
-  "downloads_30d": 21452,
+  "downloads_30d": 23001,
   "trending_score": 0,
   "parameters": 8953803264,
   "parameters_human": "8.95B",
@@ -56,5 +56,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "DICPlay/RusMind-Vspyshka - Вспышка - GitCode",
+      "url": "http://go/v1/Ady_s-1k0DUpaxy47AGm5IP6L8M4ecJ3gJEtot8vgnfSIPZAmqfGSFpWnkUycITLs0wo0mhiHjimjcktwq2PWzpXggBGZTuk_61wBDylgbok_Ys7U197L_uuGS0tScDkPlPev8jOErP4ihm8zNXzlsSWRwqBK_sdFqen80wVrjroTpqPDrPiwMD_-7G2nrqz9jqZ_Q0rhOw2BUJ4LWTsWOpFN2jkN3qVtVSrKAA",
+      "snippet": "Скачать: DICPlay/RusMind-Sokol-4.7 — полные веса и GGUF для LM Studio, Ollama и llama.cpp."
+    }
+  ]
 }

@@ -2,101 +2,101 @@
 
 ## Resumen
 
-SO-101 pickup among eight cubes es una política de control robótico para el brazo SO-101, publicada en Hugging Face por el usuario arkqz. El modelo resuelve una tarea concreta de manipulación: seleccionar uno de ocho cubos de 25 mm distribuidos aleatoriamente sobre una mesa, agarrarlo y levantarlo durante una retención breve. No es un modelo de lenguaje ni un sistema generalista, sino un controlador de extremo a extremo que combina movimiento derivado de demostraciones con correcciones deterministas de PPO (Proximal Policy Optimization).
+SO-101 pickup among eight cubes es una política de control robótico desarrollada por el usuario arkqz, publicada en Hugging Face bajo el identificador `arkqz/so101-pickup-among-eight-v14`. No es un modelo de lenguaje: es un controlador neuronal para un brazo robótico SO-101 que selecciona uno de ocho cubos de 25 mm colocados aleatoriamente sobre una mesa, lo agarra y lo eleva durante una retención corta. El modelo combina movimiento derivado de demostraciones con correcciones deterministas de PPO (Proximal Policy Optimization), y se distribuye como un actor TorchScript que se ejecuta en CPU.
 
-La política opera en bucle cerrado a 20 Hz (una llamada cada 50 ms) y consume como entrada el estado propioceptivo del brazo (posiciones, velocidades y objetivos previos de las seis articulaciones) junto con una imagen RGB completa de 720 × 1280 × 3 procedente de una cámara de muñeca Innomaker U20CAM-1080p-S1. La salida es un vector de seis objetivos absolutos de articulación en grados (cinco ejes) y porcentaje (pinza).
+La relevancia del modelo reside en su enfoque de cualificación: el autor reporta 81/100 agarres estables bajo un criterio estricto y 86/100 bajo el criterio original, sobre 100 intentos sin asistencia de profesor ni cinemática inversa. La política recibe únicamente posiciones articulares, velocidades articulares, objetivos previos y una imagen RGB de la cámara de muñeca a 20 Hz, sin acceso a poses del simulador ni a flags de éxito.
 
-Su relevancia radica en que documenta de forma inusualmente rigurosa un pipeline de simulación a política desplegable: currículo de nueve horas, criterios de éxito estrictos y verificables, y un paquete de inferencia autocontenido que solo requiere NumPy, SciPy y PyTorch. El repositorio, sin embargo, tiene 0 descargas y 0 likes en el momento de la consulta, y no declara licencia.
+El paquete está orientado a simulación (MuJoCo) y no establece fiabilidad en el mundo real, tal y como advierte el propio autor. La licencia no está disponible en la información proporcionada, lo que supone una limitación importante para cualquier uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Política neuronal (actor TorchScript) con selector visual y selector de movimiento deterministas; correcciones PPO sobre movimiento nominal derivado de demostraciones |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; ventana de episodio de 300 comandos (15 s simulados a 20 Hz) |
-| Tipos de cuantización | no disponible (actor exportado como TorchScript para CPU) |
+| Arquitectura | Actor neuronal TorchScript con selector visual y correcciones PPO sobre movimiento nominal derivado de demostraciones |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (control por paso, sin ventana de contexto) |
+| Tipos de cuantizacion | no disponible (exportación TorchScript para CPU) |
 | Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | TorchScript (`weights/actor.pt`) más configuración comprimida JSON (`weights/motion.json.gz`) y manifiesto (`policy.json`) |
+| Formato de pesos | TorchScript (actor cargado en CPU) |
 
 ## Arquitectura y entrenamiento
 
-La política combina dos componentes. Por un lado, un actor neuronal que recibe la imagen RGB completa reescalada a [0,1] sin recorte, redimensionado ni historial de fotogramas, y que se suma a un movimiento nominal interpolado a partir de demostraciones. Por otro, dos módulos deterministas: un selector visual que separa componentes naranjas de la imagen, estima su posición sobre la mesa y prefiere el componente cercano al alcance demostrado, y un selector de movimiento que enmascara el resto de componentes naranjas. El actor nunca recibe poses del simulador, flags de contacto o éxito, ni comandos de profesor. La geometría de cámara usada para la estimación imagen-mesa es configuración calibrada, no estado real por paso.
+La política es un actor neuronal que combina dos componentes: un selector visual que separa componentes naranjas de la imagen, estima su ubicación sobre la mesa y prefiere el componente cercano al alcance demostrado; y un actor PPO que recibe la imagen RGB completa (720 × 1280 × 3, escalada a [0,1], sin recorte, redimensionado ni historial de fotogramas) junto con las tres variables propioceptivas concatenadas y normalizadas con media y varianza congeladas de entrenamiento. El movimiento nominal proviene de demostraciones y las correcciones PPO se suman de forma acotada, con recorte de comandos normalizados y conversión a grados y porcentaje absolutos del seguidor.
 
-El entrenamiento consistió en un currículo de nueve horas con demostraciones simuladas, ejemplos correctivos y PPO con 12 entornos concurrentes. La política cualificada para ocho cubos es la transferida desde ese currículo. La inferencia añade correcciones PPO acotadas al movimiento nominal, recorta los comandos normalizados y los convierte a grados y porcentaje absolutos del seguidor. Las fases de retorno y liberación conservan su controlador de realimentación cualificado. El paquete fija el snapshot de datasheet `7f4456fa25c4d35b521fa556701afade4c641ba0` y una pose de reinicio obligatoria de `[0, -16.802, 3.027, 87.881, -86.664, 50.984]` en unidades del seguidor.
+El entrenamiento combina imitación a partir de demostraciones con refinamiento por refuerzo (PPO determinista). El selector visual muestrea cada cuarto píxel en cada dirección para la característica de píxeles naranjas. El actor nunca recibe poses de cubos del simulador, flags de contacto, flags de éxito ni comandos de profesor; la geometría de cámara empleada para la estimación imagen-mesa es configuración calibrada, no estado real por paso. La evaluación de cualificación se realizó el 12 de noviembre de 2026 con la cámara calibrada, 100 colocaciones frescas sin asistencia, semillas 3300000–3300099 y un máximo de 15 segundos simulados (300 comandos a 20 Hz).
 
 ## Capacidades
 
-- Selección visual de un cubo entre ocho objetos naranjas de 25 mm colocados aleatoriamente sobre la mesa.
-- Agarre y elevación con retención breve (hasta 15 s simulados, 300 comandos).
-- Control en bucle cerrado a 20 Hz con realimentación de posiciones y velocidades articulares.
-- Percepción basada en una única imagen RGB de muñeca, sin historial de fotogramas.
-- Inferencia solo en CPU con NumPy, SciPy y PyTorch; no requiere MuJoCo, Stable-Baselines3, acceso a nube ni cinemática inversa.
-- No soporta tool calling, agentes multi-paso, razonamiento simbólico ni capacidades multilingües: es un controlador motor específico de tarea.
-- No devuelve señal de éxito ni ejecuta colocación o liberación del objeto.
+- Selección de un cubo visible entre ocho cubos naranjas de 25 mm colocados según la distribución del datasheet.
+- Agarre y elevación con retención corta: el criterio estricto exige agarre bilateral dentro de las almohadillas, al menos 10 mm de holgura bajo el cubo, ausencia de otro soporte y velocidad del cubo ≤ 0,1 m/s durante un segundo continuo.
+- Control a 20 Hz con entradas de posición articular, velocidad articular, objetivos previos e imagen RGB de muñeca.
+- Estado de retención persistente tras 300 llamadas: devuelve copias frescas de los últimos seis objetivos absolutos, incluido el gripper.
+- No detecta éxito ni devuelve señal de éxito; la retención temporizada se aplica también a intentos fallidos.
+- No ejecuta colocación ni liberación; el host controla cuándo detener la ejecución.
+- No reinicia hardware físico: el host debe restaurar la escena y el brazo antes de llamar a `reset`.
+- Inferencia solo con NumPy, SciPy y PyTorch; no requiere MuJoCo, Stable-Baselines3, acceso a nube ni cinemática inversa.
 
 ## Casos de uso
 
-- Investigación en manipulación robótica simulada: sirve como referencia reproducible para estudiar selección visual y agarre con el brazo SO-101 en MuJoCo, dado que el paquete incluye perfiles de cámara y robot y resultados por episodio.
-- Evaluación de pipelines sim-to-real: la política y sus criterios estrictos permiten medir la brecha entre simulación y hardware antes de transferir a un brazo físico.
-- Docencia en aprendizaje por refuerzo e imitación: el currículo de nueve horas con demostraciones, ejemplos correctivos y PPO constituye un caso de estudio acotado y con métricas publicadas.
-- Benchmark de selección visual entre distractores: la tarea de elegir un cubo entre ocho con componentes naranjas similares evalúa la robustez del selector ante ambigüedad perceptiva.
-- Prueba de integración de controladores a 20 Hz: el contrato de entrada/salida (`Policy.predict(state)`) y el límite de 300 llamadas facilitan validar bucles de control y gestión de episodios en hosts propios.
-- Comparación de criterios de éxito: los dos criterios reportados (estricto y original) permiten calibrar umbrales de evaluación en proyectos de agarre y elevación.
+- Cualificación en simulación MuJoCo: evaluar la política sobre lotes de colocaciones aleatorias de ocho cubos para medir la tasa de agarre estricto, replicando el protocolo de 100 intentos con semillas fijas.
+- Investigación en imitación más refuerzo: usar el paquete como referencia de cómo combinar movimiento demostrado con correcciones PPO acotadas y un selector visual basado en características de color.
+- Desarrollo de pipelines de control robótico: integrar `Policy.predict(state)` a 20 Hz en un runner que gestione el reset de escena y brazo, el timeout y las protecciones de hardware.
+- Reproducción de resultados: ejecutar el replay de paridad de exportación local (semilla 3310001, agarre estricto en 118 comandos) para validar la instalación antes de desplegar variantes.
+- Estudio de robustez visual: analizar cómo afectan la calibración de la cámara Innomaker U20CAM-1080p-S1 y la orientación de política (rotación de 180 grados) al rendimiento del selector de cubos.
+- Benchmark de políticas de pick-and-place: comparar variantes del propio paquete (v14 frente a otras versiones del autor) bajo el mismo criterio estricto y la misma distribución de colocaciones.
+- Docencia en robótica: ilustrar el ciclo percepción-decisión-acción con un caso acotado, reproducible y con métricas de éxito publicadas.
 
 ## Benchmarks y rendimiento
 
 | Métrica | Resultado |
-|---|---|
-| Colocaciones de cualificación sin ayuda (frescas) | 100 |
-| Agarre estricto y estable | 81/100 (81 %) |
+|---|---:|
+| Colocaciones frescas sin asistencia | 100 |
+| Agarre estricto estable | 81/100 (81 %) |
 | Criterio de agarre original | 86/100 (86 %) |
+| Replay de paridad local (semilla 3310001) | Agarre estricto en 118 comandos |
 
-Evaluación del 12 de noviembre de 2026 con la cámara calibrada del datasheet, pose fija de reinicio y ocho cubos muestreados de la distribución de colocación del datasheet. Intentos de hasta 15 s simulados (300 comandos a 20 Hz), sin asistencia de profesor ni cinemática inversa. Semillas 3300000–3300099. El criterio estricto exige agarre bilateral dentro de las almohadillas, al menos 10 mm de holgura bajo el cubo, ningún otro soporte y velocidad del cubo ≤ 0,1 m/s de forma continua durante un segundo. El criterio original exige z mundial del punto medio > 22,5 mm con contacto del brazo continuo durante un segundo. La política superó la puerta de avance estricta de 80/100 definida por el usuario. El replay local de exportación en la semilla 3310001 completó un agarre estricto en 118 comandos.
+Evaluación del 12 de noviembre de 2026, cámara calibrada, pose inicial fija `[0, -16.802, 3.027, 87.881, -86.664, 50.984]`, cubos de 25 mm, máximo 15 s simulados (300 comandos a 20 Hz), semillas 3300000–3300099, sin profesor ni cinemática inversa. La política superó la puerta de avance estricta definida por el usuario (80/100). No se han publicado resultados comparativos con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el actor se ejecuta en CPU (TorchScript) y el tamaño del repositorio es de 0,0 GB, por lo que la huella es mínima.
-- GPU recomendadas: no aplica; no se documenta requisito de GPU. Cualquier CPU capaz de ejecutar PyTorch y procesar un fotograma RGB de 720 × 1280 a 20 Hz es suficiente.
-- GPU de consumo: no aplica; el modelo está pensado para inferencia en CPU.
-- Despliegue: copia local del repositorio con `requirements.txt` (NumPy, SciPy, PyTorch) y el punto de entrada `policy.py`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de política.
-- Latencia y throughput: no se publican cifras de latencia; el contrato exige una llamada cada 50 ms (20 Hz) y un máximo de 300 llamadas por episodio.
+- Inferencia en CPU: el actor TorchScript se carga en CPU; solo requiere NumPy, SciPy y PyTorch.
+- VRAM estimada: no disponible; no se especifica uso de GPU para la inferencia.
+- GPU recomendadas: no disponible; el paquete no declara requisitos de GPU.
+- Cabe en GPU de consumo: no disponible; el diseño apunta a ejecución en CPU.
+- Despliegue: copia local del repositorio con `requirements.txt`, entrada `policy.Policy`, llamada a `predict` cada 50 ms.
+- Latencia y throughput: no disponibles; el control opera a 20 Hz (actualización cada 50 ms).
+- Simulación: MuJoCo necesario para el entorno de entrenamiento y cualificación, no para la inferencia.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye políticas comparables de la misma tarea, tamaño o brazo robótico, ni datos de otros modelos de manipulación con los que contrastar parámetros, contexto, rendimiento o licencia.
+No disponible. La información proporcionada no incluye otros modelos de pick-and-place comparables ni datos de rendimiento de alternativas.
 
 ## Limitaciones y advertencias
 
-- La muestra de cualificación es finita y el propio autor advierte que no establece fiabilidad en el mundo real; los resultados son de simulación.
-- Los resultados en nube y en simulación local pueden diferir, según la model card.
-- No es una política de apilamiento ni de colocación: no devuelve señal de éxito ni ejecuta liberación del objeto.
-- El selector fija un objetivo en el reinicio y no reintenta ni cambia de cubo durante el episodio.
-- La imagen debe entregarse en orientación de política (rotada 180 grados respecto a las coordenadas de calibración de la lente), sin desdistorsionar ni recortar; un preprocesado incorrecto invalida el comportamiento.
-- Depende de una pose de reinicio exacta y de un snapshot de datasheet concreto, incluida una calibración de montaje visual provisional fechada el 11 de noviembre de 2026.
-- `predict` lanza un error tras 300 llamadas; el host debe detener el episodio antes y reiniciar.
-- Licencia no declarada: no hay autorización explícita para uso comercial ni condiciones de redistribución.
-- No se documentan sesgos, pero al ser un controlador motor específico no aplican las categorías habituales de sesgo lingüístico; el riesgo principal es de fallo físico o de agarre en condiciones fuera de distribución.
+- La muestra finita de cualificación se usó para avanzar el currículo y no establece fiabilidad en el mundo real, según advierte el propio autor.
+- La política no detecta éxito ni devuelve señal de éxito; la retención temporizada tras 300 llamadas se aplica también a intentos fallidos.
+- No ejecuta colocación ni liberación; el host debe gestionar el timeout y las protecciones de hardware.
+- No reinicia hardware físico: el host debe restaurar la pose y la escena antes de `reset`.
+- Requiere la imagen RGB distorsionada completa en orientación de política (rotada 180 grados respecto a la calibración de lente), sin enderezar ni recortar; un tratamiento incorrecto degrada la selección visual.
+- Depende de una calibración de cámara y un montaje visual concretos (Innomaker U20CAM-1080p-S1, ajuste provisional del 11 de noviembre de 2026) y de un snapshot de datasheet específico.
+- El selector visual se basa en componentes naranjas; cubos de otros colores o condiciones de iluminación distintas pueden no ser detectados.
+- Selecciona un objetivo en el reset y no reintenta ni cambia de objetivo durante el episodio.
+- Licencia no disponible: no se puede confirmar el uso comercial.
+- Sesgos conocidos y riesgo de alucinación: no aplica en el sentido de modelos de lenguaje; el riesgo equivalente es fallo de agarre o selección errónea del cubo.
+- Resultados de simulación en nube y local pueden diferir.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/arkqz/so101-pickup-among-eight-v14
-- Resultados agregados de cualificación: https://huggingface.co/arkqz/so101-pickup-among-eight-v14/blob/main/evaluation/qualification.json
-- Resultados individuales por episodio: https://huggingface.co/arkqz/so101-pickup-among-eight-v14/blob/main/evaluation/qualification-episodes.json
-- Registro del replay de exportación: https://huggingface.co/arkqz/so101-pickup-among-eight-v14/blob/main/evaluation/export-replay.json
-- Perfil de cámara: https://huggingface.co/arkqz/so101-pickup-among-eight-v14/blob/main/wrist-camera.json
-- Perfil de robot: https://huggingface.co/arkqz/so101-pickup-among-eight-v14/blob/main/robot-profile.json
-- Alineación seguidor-simulación: https://huggingface.co/arkqz/so101-pickup-among-eight-v14/blob/main/follower-to-sim.json
-- Punto de entrada de la política: https://huggingface.co/arkqz/so101-pickup-among-eight-v14/blob/main/policy.py
-- Controlador: https://huggingface.co/arkqz/so101-pickup-among-eight-v14/blob/main/inference/controller.py
-- Interpolación de movimiento: https://huggingface.co/arkqz/so101-pickup-among-eight-v14/blob/main/inference/trajectory_student.py
-- Selección de cubo: https://huggingface.co/arkqz/so101-pickup-among-eight-v14/blob/main/inference/cube_selection.py
-- Pesos del actor: https://huggingface.co/arkqz/so101-pickup-among-eight-v14/blob/main/weights/actor.pt
-- Movimiento y normalización congelada: https://huggingface.co/arkqz/so101-pickup-among-eight-v14/blob/main/weights/motion.json.gz
-- Manifiesto: https://huggingface.co/arkqz/so101-pickup-among-eight-v14/blob/main/policy.json
-- Requisitos: https://huggingface.co/arkqz/so101-pickup-among-eight-v14/blob/main/requirements.txt
-- Replay de exportación local, vista de muñeca: https://huggingface.co/arkqz/so101-pickup-among-eight-v14/blob/main/media/export-replay-wrist.mp4
-- Éxito en nube, vista observador: https://huggingface.co/arkqz/so101-pickup-among-eight-v14/blob/main/media/cloud-success-observer.mp4
-- Fallo en nube, vista observador: https://huggingface.co/arkqz/so101-pickup-among-eight-v14/blob/main/media/cloud-failure-observer.mp4
+- Resultados agregados de cualificación: ./evaluation/qualification.json
+- Resultados individuales: ./evaluation/qualification-episodes.json
+- Replay de paridad de exportación: ./evaluation/export-replay.json
+- Perfil de cámara: ./wrist-camera.json
+- Perfil de robot: ./robot-profile.json
+- Alineación seguidor-simulación: ./follower-to-sim.json
+- Requisitos: ./requirements.txt
+- Vídeo replay local (vista de muñeca): ./media/export-replay-wrist.mp4
+- Vídeo éxito en nube: ./media/cloud-success-observer.mp4
+- Vídeo fallo en nube: ./media/cloud-failure-observer.mp4

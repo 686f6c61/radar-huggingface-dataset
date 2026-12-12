@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "alexalexa430 (Alexander Cortez) - Hugging Face",
-      "url": "https://huggingface.co/alexalexa430",
-      "snippet": "I like DiffSingers!"
-    },
-    {
-      "title": "alexalexa430/DiffPorts · Hugging Face",
-      "url": "https://huggingface.co/alexalexa430/DiffPorts",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "AI Autotune - Free Auto-Tune Effect Online | TwoShot",
-      "url": "https://twoshot.app/ai-autotune/",
-      "snippet": "Apply auto-tune effect to your vocals with AI. Get that classic T-Pain style or subtle pitch correction. No plugins needed - works in browser. on TwoShot"
-    },
-    {
-      "title": "Meta AI",
-      "url": "https://www.meta.ai/",
-      "snippet": "Use Meta AI assistant to get things done, create AI-generated images for free, and get answers to any of your questions."
-    },
-    {
-      "title": "autotune: Audio-to-Audio model — overview, use cases, alternatives",
-      "url": "https://www.aimodels.fyi/models/replicate/autotune-nateraw",
-      "snippet": "Overview autotune performs pitch correction on voice audio, applying auto-tuning effects to shift vocal frequencies to target pitches. Built by nateraw, this model processes audio input and returns corrected output in your chosen format. The core function is straightforward: it normalizes audio using one of three strategies (closest pitch, scale-based, or other methods) and outputs the pitch ..."
-    }
-  ]
+  "sources": []
 }

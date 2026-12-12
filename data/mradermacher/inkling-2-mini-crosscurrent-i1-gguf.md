@@ -2,79 +2,106 @@
 
 ## Resumen
 
-Inkling-2-Mini-crosscurrent-i1-GGUF es una cuantización en formato GGUF del modelo Inkling-2-Mini-crosscurrent, publicada por el usuario mradermacher mediante su pipeline habitual de cuantización con imatrix. El modelo base, alojado por el usuario Lambent, cuenta con 26.070.385.152 parámetros totales según los pesos en safetensors, lo que lo sitúa en la categoría de modelos de aproximadamente 26 mil millones de parámetros.
+Inkling-2-Mini-crosscurrent-i1-GGUF es una cuantizacion GGUF del modelo Lambent/Inkling-2-Mini-crosscurrent, publicada por mradermacher, un conocido mantenedor de cuantizaciones para llama.cpp. Se trata de un modelo de aproximadamente 26.070 millones de parametros (26B) en precision completa, distribuido en una amplia gama de cuantizaciones con imatrix (IQ1_S hasta Q6_K), pensadas para ejecucion local en hardware de consumo y en servidores con llama.cpp y derivados.
 
-La relevancia de esta publicación radica en que permite ejecutar un modelo de ese tamaño en hardware de consumo mediante cuantizaciones de 1 a 6 bits (desde IQ1_S hasta Q6_K), algo imposible con los pesos originales en precisión completa. El repositorio ocupa 39,9 GB e incluye un conjunto amplio de variantes de cuantización, incluyendo las familias IQ (importancia ponderada) que ofrecen mejor relación calidad/tamaño en bitrates bajos.
+El modelo base es de tipo conversacional y vision (la model card indica explicitamente que es un modelo de vision, con archivos mmproj en el repositorio estatico), con licencia Apache 2.0 y etiqueta "not-for-all-audiences", lo que sugiere que el modelo base fue afinado sin los filtros de alineamiento habituales. Esta cuantizacion concreta resuelve el problema de desplegar un modelo de 26B en equipos con VRAM limitada, ofreciendo desde variantes de ~8,7 GB hasta ~23,6 GB.
 
-No obstante, la información disponible sobre el modelo base es muy limitada: no se especifican arquitectura, contexto, licencia, idiomas ni datos de entrenamiento en la información proporcionada. Esta ficha documenta lo que se puede verificar y marca explícitamente como "no disponible" todo aquello que no consta.
+La relevancia de esta ficha radica en que permite evaluar rapidamente si el modelo encaja en un pipeline local: el rango de cuantizaciones, el uso de imatrix (que mejora la calidad respecto a cuantizaciones estaticas del mismo tamano) y la disponibilidad de archivos mmproj para vision lo convierten en una opcion practica para experimentacion. No obstante, la informacion publicada por el autor es muy escasa: no hay datos de arquitectura, contexto, entrenamiento ni benchmarks.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | 26.070.385.152 (26,07 mil millones) |
-| Parámetros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | no disponible (modelo base transformer; detalles no publicados) |
+| Parametros totales | 26.070.385.152 (~26B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, IQ4_NL (small) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizado); el modelo base usa safetensors |
-| Tamaño del repositorio | 39,9 GB |
-| Pipeline | no disponible (etiqueta conversational en el repo) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K, Q2_K_S, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_1, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (cuantizaciones ponderadas con imatrix) |
+| Idiomas soportados | ingles (segun la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones); pesos originales en safetensors en el modelo base |
+| Tamano del repositorio | 311,6 GB |
+| Modelo base | Lambent/Inkling-2-Mini-crosscurrent |
+| Vision | si (archivos mmproj en el repositorio estatico) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base Inkling-2-Mini-crosscurrent en los datos proporcionados. El recuento de parámetros (26,07 mil millones) es el único dato estructural verificable, extraído de los pesos en safetensors. No consta si se trata de un transformer denso, un modelo MoE, híbrido o de otra familia, ni se conocen detalles sobre número de capas, dimensión oculta, cabezas de atención o mecanismo de atención.
+No se dispone de informacion publicada sobre la arquitectura del modelo base: la model card de la cuantizacion no detalla si se trata de un transformer denso, un MoE o una arquitectura hibrida, ni describe la composicion del dataset de entrenamiento, el numero de tokens, ni si hubo fases de RLHF o DPO. El unico dato estructural fiable es el recuento de parametros de los safetensors del modelo base: 26.070.385.152 parametros.
 
-Respecto al entrenamiento, no hay información disponible sobre volumen de tokens, composición del dataset, fases de alineación (RLHF, DPO, etc.) ni innovaciones técnicas. Lo único documentado es el proceso de cuantización: mradermacher ha generado cuantizaciones ponderadas con imatrix (importancia calculada a partir de un corpus) a partir del modelo original, lo que típicamente mejora la calidad en bitrates bajos frente a cuantizaciones estándar. La model card indica `convert_type: hf` y `output_tensor_quantised: 1`, lo que confirma la conversión desde formato Hugging Face a GGUF.
+La innovacion tecnica documentada en esta publicacion es el proceso de cuantizacion: mradermacher genera cuantizaciones ponderadas con un archivo imatrix (incluido en el repositorio, de 0,2 GB) que permite crear cuantizaciones propias, y ofrece tanto variantes IQ como K-quants. Segun las notas del autor, las variantes IQ suelen ser preferibles a las no-IQ de tamano similar; por ejemplo, IQ3_S (12,7 GB) "supera a Q3_K*" y Q4_K_S (16,2 GB) se marca como el punto optimo de tamano/velocidad/calidad. El modelo base incluye capacidades de vision, cuyos archivos mmproj se alojan en el repositorio estatico hermano.
 
 ## Capacidades
 
-- Generación de texto conversacional: el repositorio está etiquetado como `conversational`, lo que sugiere un ajuste orientado a diálogo, aunque no se detallan las capacidades concretas.
-- Razonamiento y código: no disponible (no hay información que lo confirme ni lo descarte).
-- Soporte de tool calling / function calling: no disponible.
+- Generacion de texto conversacional: el modelo esta etiquetado como "conversational" y orientado a dialogos multi-turno.
+- Vision: la model card lo identifica como modelo de vision, con archivos mmproj disponibles en el repositorio estatico (https://huggingface.co/mradermacher/Inkling-2-Mini-crosscurrent-GGUF).
+- Contenido sin filtros: la etiqueta "not-for-all-audiences" indica que el modelo base fue afinado sin los filtros de alineamiento habituales, por lo que puede generar contenido sensible.
+- Idiomas: la model card declara unicamente ingles.
+- Tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Capacidades especiales (modo thinking, audio): no disponible.
+- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" sugiere que puede servirse mediante infraestructura compatible con la API de Hugging Face.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo con GPU de consumo: las variantes Q4_K_M e IQ4_XS permiten ejecutar un modelo de 26 mil millones de parámetros en GPUs con 16-24 GB de VRAM, útil para prototipado de asistentes conversacionales sin depender de la nube.
-- Experimentación con cuantizaciones de baja precisión: la disponibilidad de variantes desde IQ1_S hasta Q6_K permite estudiar la degradación de calidad frente al tamaño, un caso de uso típico en investigación sobre compresión de modelos.
-- Evaluación comparativa de cuantizaciones: investigadores pueden medir la diferencia entre cuantizaciones imatrix y estándar sobre el mismo modelo base para caracterizar el impacto del bitrate en tareas concretas.
-- Servicio de chat autoalojado: con la etiqueta `conversational`, el modelo puede desplegarse en llama.cpp u Ollama para asistentes de uso interno donde la privacidad de los datos sea requisito.
-- Fine-tuning posterior sobre GGUF: aunque el formato GGUF no es el ideal para entrenamiento, las variantes de mayor precisión (Q6_K) pueden servir como referencia para destilación o evaluación de adaptadores.
-- Integración en pipelines de CI/CD para pruebas de regresión de modelos: al ser un artefacto versionado y reproducible, permite fijar una versión concreta de cuantización en pruebas automatizadas de calidad de generación.
+- Despliegue local en estaciones de trabajo con GPU de consumo: con la cuantizacion Q4_K_M (17,6 GB) el modelo cabe en GPUs de 24 GB como la RTX 4090 o la RTX 3090, permitiendo conversacion local sin depender de la nube.
+- Experimentacion con vision en local: usando los archivos mmproj del repositorio estatico y llama.cpp, se puede construir un asistente que describa imagenes o responda preguntas sobre capturas de pantalla y documentos escaneados.
+- Servidores de inferencia con llama.cpp: la variante Q5_K_M (20,0 GB) o Q6_K (23,6 GB) permite servir el modelo en una unica GPU de 24 GB o en A100/H100 con mayor margen de contexto.
+- Prototipado de chatbots conversacionales en ingles: el modelo esta etiquetado como conversacional y su licencia Apache 2.0 permite integrarlo en productos comerciales sin restricciones de uso.
+- Investigacion sobre alineamiento y seguridad: al ser un modelo sin filtros, resulta util para estudiar comportamientos no alineados y tecnicas de mitigacion, siempre en entornos controlados.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye 23 variantes con imatrix, lo que permite medir el impacto de la cuantizacion en perplejidad y calidad para un modelo de 26B, replicando la grafica de ikawrakow incluida en la model card.
+- Fine-tuning ligero sobre el modelo base: los pesos originales en safetensors (Apache 2.0) permiten ajustes con LoRA/QLoRA y posterior cuantizacion a GGUF con el imatrix proporcionado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni comparaciones con otros modelos; solo ofrece una grafica externa de perplejidad por tipo de cuantizacion (https://www.nethype.de/huggingface_embed/quantpplgraph.png) y una discusion general sobre calidad de cuantizaciones (https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 26,07 mil millones de parámetros, una cuantización Q4_K_M ocupa aproximadamente 15-16 GB, IQ4_XS algo menos (en torno a 14 GB), Q5_K_M alrededor de 18 GB y Q6_K en torno a 20-21 GB. Las variantes IQ1_S e IQ2_XXS pueden situarse por debajo de 10 GB, con degradación de calidad esperable.
-- GPU recomendadas: para Q4_K_M o superiores, una RTX 4090 (24 GB) o RTX 3090 (24 GB) son suficientes; para Q6_K conviene una GPU de 24 GB con margen para el contexto. En entornos profesionales, A100 40 GB o H100 permiten cargar el modelo en precisión mayor y con contexto amplio.
-- ¿Cabe en GPU de consumo? Sí: las cuantizaciones de 4 bits caben en GPUs de 16 GB (RTX 4060 Ti, RTX 4080) y las de 5-6 bits en GPUs de 24 GB. Las variantes de 2-3 bits pueden ejecutarse incluso en GPUs de 8-12 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. vLLM y TGI no cargan GGUF de forma nativa generalizada, por lo que para esos motores habría que usar los pesos originales en safetensors.
-- Latencia y throughput: no disponible (no se han publicado mediciones).
+- VRAM estimada para inferencia (aproximada, segun el tamano de cada cuantizacion mas overhead de contexto y KV cache):
+  - IQ1_S: ~8,7 GB
+  - IQ2_M: ~10,8 GB
+  - IQ3_S: ~12,7 GB
+  - IQ4_XS: ~14,5 GB
+  - Q4_K_S: ~16,2 GB
+  - Q4_K_M: ~17,6 GB
+  - Q5_K_M: ~20,0 GB
+  - Q6_K: ~23,6 GB
+- GPU recomendadas: RTX 4090 / RTX 3090 (24 GB) para Q4_K_M y Q5_K_M; A100 40/80 GB o H100 para Q6_K con contexto largo o para servir varias peticiones concurrentes.
+- Cabe en GPU de consumo: si. Las cuantizaciones IQ1 a IQ4 caben en GPUs de 12-16 GB (RTX 4070 Ti, RTX 4080, RTX 4060 Ti 16 GB); las de 8 GB requeririan offloading parcial a CPU.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; para vision, usar los mmproj del repositorio estatico. vLLM y TGI no soportan GGUF de forma nativa para este caso, por lo que requeririan los pesos safetensors originales.
+- Latencia y throughput: no disponibles. Como referencia cualitativa, el autor marca Q4_K_M como "fast, recommended" y Q4_0 como "fast, low quality".
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente sobre el modelo base para establecer una comparativa rigurosa con alternativas de la misma categoría (arquitectura, contexto, licencia y rendimiento son desconocidos). Se indica "no disponible".
+No se dispone de datos de rendimiento del modelo base, por lo que la comparativa se limita a parametros y licencia. Se comparan alternativas de tamano similar (26-32B) con cuantizaciones GGUF disponibles.
+
+| Modelo | Parametros | Contexto | Licencia | Formato GGUF | Notas |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-crosscurrent (esta ficha) | ~26B | no disponible | Apache 2.0 | si (i1 con imatrix y estaticas) | Vision, sin filtros, solo ingles |
+| Qwen3-30B-A3B | 30B totales (3B activos, MoE) | no disponible en esta busqueda | Apache 2.0 | si (mradermacher publica variantes abliterated) | MoE, mas eficiente en inferencia |
+| Modelos densos de ~27-32B de la familia Qwen/Llama | ~27-32B | 32K-128K segun version | Apache 2.0 / licencia Llama | si | Ecosistema amplio y benchmarks publicados |
+
+La comparacion de rendimiento no esta disponible: no hay benchmarks del modelo base que permitan situarlo frente a Qwen3-30B-A3B u otras alternativas.
 
 ## Limitaciones y advertencias
 
-- Licencia desconocida: no se especifica la licencia del modelo base ni de la cuantización, por lo que no se puede confirmar el uso comercial. Es imprescindible verificar la licencia del modelo original antes de cualquier despliegue en producción.
-- Idiomas no declarados: no consta qué idiomas soporta el modelo, lo que impide garantizar calidad en castellano u otras lenguas.
-- Contexto desconocido: sin datos sobre la ventana de contexto, no se puede planificar su uso en tareas de contexto largo.
-- Riesgo de alucinación: inherente a los modelos generativos; sin benchmarks ni model card detallada, no hay evidencia sobre su fiabilidad factual.
-- Cuantizaciones agresivas: las variantes IQ1_S, IQ1_M e IQ2_XXS pueden degradar notablemente la coherencia y la calidad del razonamiento; para uso en producción se recomienda Q4_K_M o superior.
-- Sesgos: no disponible (no hay información sobre el dataset de entrenamiento).
-- Procedencia del modelo base: el repositorio original pertenece a un usuario (Lambent) sin documentación pública en la información proporcionada; conviene auditar el modelo base antes de confiar en él.
-- Sin adopción verificable: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación por parte de la comunidad.
+- Ausencia total de documentacion tecnica: no se publican arquitectura, contexto, datos de entrenamiento ni benchmarks, lo que impide evaluar su calidad frente a alternativas.
+- Etiqueta "not-for-all-audiences": el modelo base carece de los filtros de alineamiento habituales; puede generar contenido ofensivo, explicito o inseguro. No es apto para aplicaciones orientadas al publico general sin una capa de moderacion.
+- Riesgo de alucinacion: no cuantificado por el autor; como en cualquier LLM, debe validarse la salida en produccion.
+- Idioma: la model card declara unicamente ingles; el rendimiento en castellano no esta verificado y probablemente sea limitado.
+- Contexto: desconocido; no se debe asumir una ventana larga sin pruebas empiricas.
+- Licencia: Apache 2.0 permite uso comercial, pero la etiqueta de contenido sin filtros traslada al desplegador la responsabilidad legal y etica del contenido generado.
+- Cuantizaciones de muy baja calidad: el propio autor advierte que IQ1_S es "for the desperate" y Q2_K_S tiene "very low quality"; para produccion se recomienda Q4_K_M o superior.
+- Vision: los archivos mmproj no estan en este repositorio, sino en el estatico; hay que descargarlos por separado.
+- Repositorio de 311,6 GB: requiere planificar el almacenamiento si se descargan varias cuantizaciones.
 
 ## Enlaces
 
-- Repositorio de la cuantización: https://huggingface.co/mradermacher/Inkling-2-Mini-crosscurrent-i1-GGUF
+- Repositorio de esta cuantizacion: https://huggingface.co/mradermacher/Inkling-2-Mini-crosscurrent-i1-GGUF
 - Modelo base: https://huggingface.co/Lambent/Inkling-2-Mini-crosscurrent
+- Cuantizaciones estaticas (incluye mmproj): https://huggingface.co/mradermacher/Inkling-2-Mini-crosscurrent-GGUF
+- Pagina de descarga del autor: https://hf.tst.eu/model#Inkling-2-Mini-crosscurrent-i1-GGUF
+- Guia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de perplejidad por cuantizacion (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Perfil del autor en GitHub: https://github.com/mradermacher

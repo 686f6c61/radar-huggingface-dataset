@@ -2,52 +2,48 @@
 
 ## Resumen
 
-VAGA-ABD es un detector de fronteras de accion (action-boundary detector) preentrenado para video multivista de robots, desarrollado por zj-hu como componente del trabajo *VAGA: Towards Scalable Subtask Supervision for Robot Foundation Models*. El modelo predice, para cada fotograma de la vista principal, una probabilidad de que se produzca una frontera de accion; los picos locales de esa probabilidad definen los intervalos de eventos. Su proposito es servir de etapa de segmentacion temporal dentro de pipelines de supervision de subtareas para modelos fundacionales de robotica.
+VAGA-ABD es un detector de fronteras de accion (action-boundary detector) preentrenado y multivista para videos de robots, publicado por el autor zj-hu en Hugging Face. Acompana al trabajo *VAGA: Towards Scalable Subtask Supervision for Robot Foundation Models* y resuelve un problema concreto en el pipeline de datos de robotica: segmentar automaticamente episodios largos de video en subtareas o intervalos de accion, de modo que esos segmentos puedan usarse como supervision escalable para entrenar modelos fundacionales de robot.
 
-Tecnicamente es un modelo pequeno (34,66 millones de parametros segun los pesos en safetensors, aunque la model card cita un fichero de 138.693.652 bytes) que combina un encoder visual ResNet-50 compartido, un encoder temporal tambien compartido con contexto de 17 fotogramas y una fusion ordenada de caracteristicas de vista principal, muneca izquierda y muneca derecha. Trabaja sobre imagenes de 224x224 con normalizacion ImageNet y procesa el video en bloques de 100 fotogramas con un halo de 10 fotogramas a cada lado.
+El modelo no es un LLM ni un modelo generativo de texto: es un detector discriminativo que predice, para cada fotograma de la vista principal, una probabilidad de que ese fotograma sea una frontera de accion. Las crestas locales de esa probabilidad por encima de un umbral de 0,2 definen los limites de los intervalos. Acepta una camara principal y, opcionalmente, camaras de muneca izquierda y derecha, fusionando las caracteristicas de las vistas presentes y poniendo a cero las ausentes.
 
-Es relevante porque aborda un problema concreto y poco cubierto: la deteccion automatica de limites de accion en video de robotica con multiples camaras, que es un paso previo necesario para anotar subtareas a escala. No obstante, el lanzamiento es parcial: no incluye recetas de entrenamiento ni datos, el codigo de inferencia se anuncia para una publicacion futura y el modelo no genera instrucciones de subtarea ni juicios de exito.
+Tecnicamente es un modelo pequeno (34,66 millones de parametros, repo de 0,1 GB) construido sobre un encoder visual ResNet-50 compartido y un encoder temporal con contexto de 17 fotogramas. Su relevancia actual radica en que automatiza el etiquetado temporal de datos de robot, una tarea tradicionalmente manual y costosa, y lo hace con un modelo ligero desplegable en una sola GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN (ResNet-50) + encoder temporal, fusion multivista ordenada |
-| Parametros totales | 34.662.349 (safetensors); fichero de pesos de 138.693.652 bytes |
+| Arquitectura | CNN visual (ResNet-50, primeras dos etapas residuales) + encoder temporal (contexto de 17 fotogramas) con fusion ordenada multivista |
+| Parametros totales | 34.662.349 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | contexto temporal de 17 fotogramas; bloques de 100 fotogramas con halo de 10 por lado |
+| Longitud de contexto | 17 fotogramas por ventana temporal; chunks de 100 fotogramas con halo de 10 a cada lado |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
+| Idiomas soportados | en (ingles; el modelo no procesa lenguaje, la etiqueta se refiere al idioma de la documentacion) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (inferencia, sin estado de optimizador) |
+| Formato de pesos | safetensors (pesos) + config.json (arquitectura, orden de vistas, tamano de imagen, normalizacion y umbral) |
 
 ## Arquitectura y entrenamiento
 
-El modelo usa un encoder visual ResNet-50 compartido, del que solo se emplean las dos primeras etapas residuales, seguido de un encoder temporal compartido que opera con un contexto de 17 fotogramas y produce caracteristicas de 512 dimensiones por vista. Las caracteristicas de las tres vistas (principal, muneca izquierda y muneca derecha) se fusionan de forma ordenada; cuando una vista falta, sus caracteristicas se ponen a cero en lugar de sustituirse por la otra muneca. La entrada se redimensiona a 224x224 y se normaliza con media y desviacion tipica de ImageNet. La inferencia se realiza en bloques de 100 fotogramas con un halo de 10 fotogramas a cada lado, y los picos se extraen con un umbral estricto p > 0,2 sobre maximos locales originales, sin supresion de no maximos ni separacion temporal minima.
+VAGA-ABD emplea un encoder visual ResNet-50 compartido, utilizado hasta su segunda etapa residual, sobre imagenes redimensionadas a 224x224 con normalizacion media/desviacion tipica de ImageNet. Las caracteristicas de cada vista se proyectan a 512 dimensiones y se procesan con un encoder temporal compartido que opera sobre un contexto de 17 fotogramas. La fusion de vistas es ordenada (principal, muneca izquierda, muneca derecha) y las vistas ausentes se rellenan con ceros, lo que permite usar el modelo con una, dos o tres camaras sin cambiar los pesos.
 
-El codigo incorpora componentes de EfficientGEBD, segun se indica en la seccion de agradecimientos y licencias del README del repositorio de inferencia. No se han publicado en esta entrega los datos de entrenamiento, el numero de tokens o muestras, la composicion del dataset ni si hubo etapas de RLHF o DPO; la model card indica explicitamente que las recetas y los datos de entrenamiento no estan incluidos en esta primera version.
+El procesamiento se organiza en chunks nucleo de 100 fotogramas con un halo de 10 fotogramas a cada lado, y la salida es una probabilidad de frontera por fotograma de la vista principal. El codigo incorpora componentes de EfficientGEBD. La model card no detalla el numero de tokens, la composicion del dataset de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO (no procede en un modelo discriminativo de este tipo); esa informacion figura como no disponible.
 
 ## Capacidades
 
-- Deteccion de fronteras de accion en video de robotica: produce una probabilidad de frontera por fotograma de la vista principal.
-- Segmentacion temporal de eventos: los picos locales de probabilidad definen intervalos de accion.
-- Entrada multivista: acepta camara principal y, opcionalmente, camaras de muneca izquierda y derecha.
-- Enmascaramiento de vistas ausentes: las vistas que faltan se anulan en el espacio de caracteristicas.
-- Inferencia solo con vista principal: soportada por la implementacion, aunque la model card advierte que su precision no esta establecida en el paper.
-- Procesamiento por lotes de episodios: la CLI admite un manifiesto de metadatos para procesar benchmarks completos.
-- No genera instrucciones de subtarea, juicios de exito ni agrupacion semantica de eventos.
-- No soporta tool calling, function calling ni razonamiento multi-paso.
-- Capacidades multilingues: no aplica; el modelo no procesa texto y esta etiquetado solo para ingles.
+- Deteccion de fronteras de accion en videos de robot: predice una probabilidad de frontera por fotograma de la vista principal.
+- Segmentacion en intervalos de accion: las crestas locales de probabilidad por encima del umbral 0,2 definen los limites de los eventos.
+- Entrada multivista: acepta camara principal y, opcionalmente, camaras de muneca izquierda y derecha, con relleno a cero de las vistas ausentes.
+- Procesamiento por chunks: maneja secuencias largas mediante chunks de 100 fotogramas con halo de 10.
+- Ejecucion en GPU (CUDA) mediante la CLI `vaga-abd` del paquete de GitHub.
+- No soporta tool calling, function calling, agentes, generacion de texto, codigo, matematicas, vision general ni audio: es un detector especializado, no un modelo generativo.
 
 ## Casos de uso
 
-- Anotacion automatica de subtareas en datasets de robotica: el modelo marca los limites de accion en el video y reduce el trabajo manual de segmentacion antes de que un anotador o un VLM asigne etiquetas semanticas a cada intervalo.
-- Preprocesado para modelos fundacionales de robot: las fronteras detectadas permiten trocear episodios largos en segmentos coherentes que alimentan etapas posteriores de entrenamiento o evaluacion.
-- Evaluacion estandarizada en VAGA-Bench: la CLI acepta el manifiesto de metadatos del benchmark y genera predicciones por episodio, lo que facilita comparaciones reproducibles entre metodos de deteccion de fronteras.
-- Analisis de teleoperacion y demostraciones: en grabaciones con camara principal y camaras de muneca, el modelo identifica transiciones entre acciones (por ejemplo, aproximarse, agarrar, mover) para construir timelines de la demostracion.
-- Control de calidad de datos de robot: detectar fronteras permite verificar que los episodios contienen el numero esperado de eventos y descartar grabaciones mal sincronizadas o con vistas corruptas.
-- Investigacion en segmentacion temporal: sirve como linea base reproducible para comparar nuevas arquitecturas de deteccion de fronteras en video multivista de robotica.
-- Etapa previa a la agregacion con VLM: combinado con un VLM externo (no incluido en este bundle), permite construir el pipeline ABD + VLM que el paper evalua para obtener subtareas con descripcion semantica.
+- Etiquetado automatico de subtareas en datasets de robot: dado un episodio grabado con camara principal y munecas, el modelo genera las fronteras de accion que permiten dividir el episodio en subtareas para supervision. Es adecuado porque sustituye el etiquetado manual, que es el cuello de botella en la construccion de datasets de robotica.
+- Construccion de pipelines de datos para modelos fundacionales de robot: las fronteras detectadas alimentan el entrenamiento de modelos de politica o de representacion, tal como plantea el trabajo VAGA.
+- Analisis de teleoperacion y demostraciones: segmentar demostraciones humanas en pasos discretos para imitar o evaluar politicas.
+- Anotacion asistida con revision humana: usar las crestas de probabilidad como propuesta inicial y revisar solo los casos dudosos, reduciendo el coste de anotacion.
+- Control de calidad de grabaciones: detectar automaticamente cambios de fase en un episodio (por ejemplo, aproximacion, agarre, transporte, liberacion) para validar que la grabacion contiene las fases esperadas.
+- Investigacion en segmentacion temporal de video egocentrico: el modelo sirve como baseline ligero y reproducible para comparar metodos de deteccion de fronteras en video de robot.
 
 ## Benchmarks y rendimiento
 
@@ -55,30 +51,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 34,66 millones de parametros y pesos en safetensors de aproximadamente 0,14 GB, el modelo es muy ligero y cabe holgadamente en cualquier GPU consumer moderna.
-- GPU recomendadas: cualquier GPU con soporte CUDA; la CLI acepta `--device cuda:0`. Para procesar episodios largos en lote conviene una GPU con al menos 8 GB, aunque el requisito real depende del pipeline de decodificacion de video.
-- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con 4-8 GB de VRAM; no se especifican modelos concretos.
-- Opciones de despliegue: el paquete `vaga_abd` con su extra `abd` y la CLI `vaga-abd`. No se debe usar `transformers.AutoModel` como interfaz de carga.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: con 34,66 millones de parametros, los pesos en precision completa ocupan aproximadamente 0,14 GB; la VRAM total depende del tamano de lote y de los buffers de video, pero es previsible que quede muy por debajo de 4 GB en FP32 y menos aun en FP16.
+- GPU recomendadas: cualquier GPU con CUDA; el modelo es lo bastante pequeno para ejecutarse en GPUs de consumo. La CLI acepta `--device cuda:0`.
+- Cabe en GPU de consumo: si, por el tamano del modelo; no se especifican modelos concretos en la informacion disponible.
+- Opciones de despliegue: CLI `vaga-abd` del paquete de GitHub con el extra `abd`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de deteccion de fronteras de accion en video de robotica ni datos de rendimiento que permitan una comparacion rigurosa.
+| Modelo | Parametros | Contexto temporal | Entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| VAGA-ABD | 34,66 M | 17 fotogramas, chunks de 100 con halo de 10 | Principal + munecas opcionales | no disponible | Hugging Face |
+| EfficientGEBD | no disponible | no disponible | Video | no disponible | GitHub (componentes reutilizados) |
+| Otros detectores GEBD | no disponible | no disponible | Video | no disponible | no disponible |
+
+No se dispone de datos de rendimiento comparativo entre VAGA-ABD y alternativas; la comparacion se limita a la disponibilidad y a la arquitectura descrita.
 
 ## Limitaciones y advertencias
 
-- Las recetas y los datos de entrenamiento no estan incluidos en esta primera version, lo que impide reproducir el entrenamiento.
-- El codigo de inferencia y los enlaces de descarga se anuncian para una publicacion futura; en el momento de la ficha no estan disponibles.
-- Las predicciones dependen de la calidad de imagen, la disponibilidad de vistas, la alineacion de marcas de tiempo y la cobertura de dominio.
-- La inferencia solo con vista principal esta soportada por la implementacion, pero su precision no esta establecida en el paper.
-- Una frontera de accion puede ocurrir dentro de una subtarea semantica; ambos niveles de anotacion no deben confundirse.
-- El modelo no produce instrucciones de subtarea, juicios de exito ni agrupacion semantica de eventos.
-- Los resultados de ABD + VLM aggregation del paper requieren una etapa VLM adicional que no forma parte de este bundle.
-- La licencia no esta disponible, por lo que no puede confirmarse el uso comercial.
-- No se han publicado datos sobre sesgos, riesgo de alucinacion (no aplica en el sentido generativo, pero si a falsos positivos o negativos en la deteccion) ni evaluaciones fuera de dominio.
-- El umbral estricto p > 0,2 y la ausencia de NMS o separacion temporal minima pueden producir picos redundantes o fragmentacion en funcion del ruido de la senal.
+- Es un modelo discriminativo especializado en deteccion de fronteras; no genera texto ni responde a instrucciones.
+- La licencia no esta disponible, por lo que no se puede confirmar el uso comercial sin consultar al autor.
+- El umbral de 0,2 y el contexto de 17 fotogramas son valores fijos de la configuracion; cambios en la velocidad de grabacion o en el estilo de ejecucion pueden degradar la deteccion.
+- Depende de la disponibilidad de la vista principal; las vistas de muneca son opcionales pero su ausencia puede reducir la precision.
+- Riesgo de falsos positivos y negativos en crestas de probabilidad cercanas al umbral; no se documentan metricas de error.
+- No se detallan sesgos del dataset de entrenamiento ni su composicion, lo que impide evaluar su generalizacion a dominios distintos de los videos de robot usados en el entrenamiento.
+- El idioma declarado es ingles; la documentacion y la CLI estan en ingles, aunque el modelo no procesa lenguaje.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/zj-hu/VAGA-ABD
+- Hugging Face: https://huggingface.co/zj-hu/VAGA-ABD
+- Codigo: https://github.com/hu-zijing/VAGA
 - Pagina del proyecto VAGA: https://hu-zijing.github.io/VAGA/
+- EfficientGEBD (componentes): https://github.com/Ziwei-Zheng/EfficientGEBD

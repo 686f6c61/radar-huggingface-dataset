@@ -2,97 +2,99 @@
 
 ## Resumen
 
-Unlimited-SVG-MXFP4 es una cuantización en formato OCP MXFP4 del modelo baidu/Unlimited-SVG, un modelo multimodal de tipo MoE especializado en la generación de gráficos vectoriales SVG a partir de imágenes de entrada. Lo desarrolla IteraCompute, un proyecto independiente que publica builds cuantizados verificables de modelos abiertos. El modelo base lo crea Baidu y resuelve la conversión imagen-a-SVG con ventanas de contexto largas, suficiente para generar documentos SVG de más de 10.000 tokens de forma coherente.
+Unlimited-SVG-MXFP4 es una cuantizacion en formato OCP MXFP4, empaquetada con `compressed-tensors`, del modelo multimodal `baidu/Unlimited-SVG`. Lo desarrolla IteraCompute y toma como base el checkpoint original de Baidu publicado bajo licencia MIT. El modelo resuelve una tarea muy concreta: convertir imagenes en graficos vectoriales SVG de alta fidelidad, con soporte declarado para lienzos de hasta 2048x2048 y generaciones de mas de 10.000 tokens de codigo SVG. La relevancia de esta version radica en que reduce el peso del checkpoint de 6,21 GiB (BF16) a 2,87 GiB, lo que permite ejecutarlo en GPUs de consumo con 4-12 GB de VRAM.
 
-La relevancia de esta build concreta está en el ahorro de memoria: reduce los pesos de 6,21 GiB en BF16 a 2,87 GiB, un 53,9% menos, manteniendo en BF16 nativo el codificador visual DeepEncoder (CLIP-L-14 y SAM-ViT-B), las capas de self-attention, los expertos compartidos y los routers. Esto permite ejecutar un modelo MoE multimodal en GPUs de consumo de 4 a 12 GB (RTX 3060, 3090, 4070, 4090, 5070, 5080, 5090) y en servidores Ampere, Hopper y AMD ROCm mediante el kernel Marlin W4A16 de vLLM.
+La arquitectura subyacente es un transformer multimodal de tipo MoE con encoder de vision (DeepEncoder, compuesto por CLIP-L-14, SAM-ViT-B y un proyector MLP) y un decodificador con 11 capas MoE de 64 expertos enrutados mas una capa densa. El modelo total ronda los 3.336 millones de parametros, con aproximadamente 0,5B activos por token segun la model card. Esta cuantizacion preserva en BF16 nativo el encoder de vision, la atencion, los expertos compartidos, los routers y las proyecciones de entrada/salida, y solo cuantiza las matrices FFN y de expertos enrutados.
 
-El checkpoint tiene 3.336.106.240 parámetros totales y aproximadamente 0,5B parámetros activos por token, con soporte de contexto de hasta 32.768 tokens en la configuración de servicio recomendada. La licencia es MIT y los idiomas declarados son inglés y chino.
+El interes practico es doble: por un lado, acerca un modelo de image-to-SVG de calidad a hardware modesto; por otro, demuestra una receta de cuantizacion reproducible y verificable (busqueda de escala E8M0 por bloque de 32 elementos, SQNR medio de 18,981 dB en los expertos MoE) con soporte para Blackwell, Marlin W4A16 en RTX 30/40 y Hopper, y ROCm en AMD.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal MoE (deepseek_vl_v2 / deepseek_ocr) con DeepEncoder (CLIP-L-14 + SAM-ViT-B + proyector MLP) |
-| Parámetros totales | 3.336.106.240 |
-| Parámetros activos | ~0,5B por token |
-| Longitud de contexto | 32.768 tokens (configuración de servicio recomendada) |
-| Tipos de cuantización | MXFP4 (OCP microscaling, bloques de 32 elementos, escalas E8M0), W4A16, compressed-tensors; existe build NVFP4 alternativa |
-| Idiomas soportados | inglés, chino |
+| Arquitectura | Transformer multimodal MoE (deepseek_vl_v2 / deepseek_ocr) con DeepEncoder (CLIP-L-14 + SAM-ViT-B + MlpProjector) |
+| Parametros totales | 3.336.106.240 (~3,34B) |
+| Parametros activos | ~0,5B por token (segun model card) |
+| Longitud de contexto | No disponible de forma explicita; la model card menciona headroom para cache KV de 32K |
+| Tipos de cuantizacion | MXFP4 (OCP) W4A16 con `compressed-tensors`; pesos FFN/expertos en FP4 con escalas E8M0 por bloque de 32 elementos; resto en BF16 |
+| Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (1 shard), librería vLLM con custom_code |
+| Formato de pesos | safetensors (1 shard), compatible con vLLM y kernels Marlin |
 
 ## Arquitectura y entrenamiento
 
-El modelo base sigue la arquitectura deepseek_vl_v2 / deepseek_ocr: un codificador visual DeepEncoder compuesto por CLIP-L-14 y SAM-ViT-B con un proyector MLP, conectado a un decoder de lenguaje con mezcla de expertos. El decoder tiene una capa MLP densa inicial (layer 0) y 11 capas MoE, cada una con 64 expertos enrutados y 3 proyecciones por experto, además de expertos compartidos y routers por capa. El procesador de imagen opera a resolución global de 2048×2048 con `CROP_MODE = False`.
+El modelo base `baidu/Unlimited-SVG` es un transformer multimodal con decodificador tipo MoE. El pipeline de vision, denominado DeepEncoder, combina un CLIP-L-14, un SAM-ViT-B y un proyector MLP que alinean la imagen de entrada con el espacio del decodificador. El decodificador consta de 12 bloques de self-attention, una capa MLP densa (layer 0) y 11 capas MoE, cada una con 64 expertos enrutados y 3 proyecciones por experto, ademas de un experto compartido por capa y un router (`mlp.gate`). La generacion es autorregresiva sobre tokens de codigo SVG, con secuencias largas (la model card cita mas de 10.000 tokens).
 
-Esta build cuantizada no reentrena el modelo: parte del commit fijado `b639846504cd82058351bd2db65da17c4a848b6c` de baidu/Unlimited-SVG y aplica cuantización post-entrenamiento. Se cuantizan 2.115 matrices FFN y de expertos enrutados (1,21 GiB) con búsqueda de escala E8M0 por bloque de 32 elementos, evaluando tres candidatos de exponente (`floor(log2(amax/6)) + {-1, 0, +1}`) para minimizar el error cuadrático de reconstrucción. El resto de tensores (1,65 GiB) se conserva en BF16 byte a byte. Los detalles de entrenamiento del modelo base original no están disponibles en la información proporcionada.
+Esta version MXFP4 no reentrena el modelo: es una cuantizacion post-entrenamiento construida desde el commit `b639846504cd82058351bd2db65da17c4a848b6c` del repositorio original. Se cuantizan 2.115 matrices (MLP densa de la capa 0 mas 11 capas MoE x 64 expertos x 3 proyecciones) en bloques de 32 elementos con escalas E8M0 seleccionadas mediante busqueda MSE entre tres candidatos de exponente potencia de 2 (`floor(log2(amax/6)) + {-1, 0, +1}`). Los tensores protegidos (encoder de vision, atencion, expertos compartidos, routers, `embed_tokens`, `lm_head` y RMSNorms) se mantienen en BF16 byte a byte. No se documentan detalles sobre el dataset de entrenamiento original ni sobre fases de RLHF o DPO en la informacion disponible.
 
 ## Capacidades
 
-- Generación de SVG a partir de imágenes: conversión imagen-a-SVG con generación de documentos largos de más de 10.000 tokens.
-- Procesamiento de imagen a resolución alta: entrada a 2048×2048 mediante DeepEncoder.
-- Generación de texto multimodal: pipeline image-text-to-text.
-- Razonamiento de horizonte largo: ventana de 32K tokens para mantener coherencia en salidas SVG extensas.
-- Capacidades multilingües limitadas a inglés y chino.
-- Soporte de tool calling y function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo thinking, visión adicional o audio: no disponible.
+- Conversion de imagen a SVG: genera codigo vectorial a partir de una imagen de entrada, con soporte declarado para resoluciones de hasta 2048x2048.
+- Generacion de secuencias largas: produce SVG de mas de 10.000 tokens, adecuado para ilustraciones complejas.
+- Procesamiento multimodal image-text-to-text: acepta imagen y texto, y devuelve texto (codigo SVG).
+- Razonamiento visual y estructuracion de formas, colores y trazados en formato vectorial.
+- Capacidades multilingues limitadas a ingles y chino.
+- No se documenta soporte de tool calling, function calling ni comportamiento agentico en la informacion disponible.
+- No se documenta modo thinking ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Vectorización automática de logotipos e iconos: el modelo recibe una imagen raster y genera el SVG correspondiente, adecuado para pipelines de diseño que necesitan activos vectoriales editables a partir de material existente.
-- Conversión de bocetos y wireframes a gráficos vectoriales: con entrada a 2048×2048 y contexto de 32K tokens, puede producir SVG completos de diagramas y maquetas sin truncar la salida.
-- Generación de ilustraciones vectoriales para documentación técnica: útil en flujos que requieren SVG ligeros y escalables en lugar de imágenes raster.
-- Automatización de activos para web: integración en pipelines de build que convierten imágenes de marca en SVG optimizados, aprovechando el bajo uso de VRAM para ejecutarse en GPUs de consumo.
-- Procesamiento por lotes en estaciones de trabajo modestas: con 2,87 GiB de pesos, cabe en GPUs de 4-8 GB (RTX 3060, 4070) y permite desplegar el servicio en hardware asequible.
-- Servicio de inferencia en producción con vLLM: el checkpoint está empaquetado para vLLM con kernels Marlin W4A16, lo que facilita el despliegue en servidores A100, L40S, H100 y AMD ROCm.
-- Investigación en cuantización: sirve como referencia reproducible para estudiar el impacto de MXFP4 frente a NVFP4 en modelos MoE multimodales, con scripts y sumas SHA256 publicadas.
+- Vectorizacion automatizada de logotipos y marcas: el modelo recibe un PNG o JPG de un logo y devuelve un SVG editable, lo que evita el trazado manual en herramientas de diseno y permite producir activos escalables para impresion y web.
+- Conversion de ilustraciones e iconografia a formato vectorial: util en equipos de diseno que necesitan lotes de iconos en SVG a partir de bocetos rasterizados, aprovechando la ventana de generacion larga para figuras con muchos trazados.
+- Generacion de graficos para documentacion tecnica: a partir de capturas o diagramas de bloques, el modelo produce SVG que se pueden incrustar en manuales, README o sitios estaticos, manteniendo la escalabilidad sin perdida.
+- Preparacion de assets para aplicaciones web y moviles: al ejecutarse en GPUs de 4-8 GB, se puede desplegar en un servicio interno que convierte imagenes subidas por usuarios en SVG optimizados, reduciendo el peso de los recursos frente a alternativas raster.
+- Prototipado en estaciones de trabajo con RTX 3060/4070/4090: la reduccion a 2,87 GiB permite iterar localmente sobre un conjunto de imagenes sin depender de APIs externas, lo que resulta util para equipos con requisitos de privacidad.
+- Investigacion en cuantizacion de modelos multimodales: el repositorio incluye `quantization-run.json`, `SHA256SUMS` y scripts abiertos, lo que lo convierte en una referencia reproducible para estudiar el impacto de MXFP4 frente a NVFP4 en un MoE con encoder de vision.
+- Pipeline de conversion por lotes en servidores con A100/H100/L40S: mediante vLLM con kernels Marlin W4A16 se puede servir el modelo para procesar catalogos de imagenes a SVG de forma concurrente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos de calidad publicados son métricas de fidelidad de cuantización:
+No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros). La model card unicamente reporta metricas de fidelidad de cuantizacion:
 
-| Métrica | Valor |
-|---|---|
-| SQNR medio de expertos MoE (MXFP4) | 18,981 dB |
-| SQNR medio de expertos MoE (NVFP4, referencia del autor) | ~20,5 dB |
-| Tamaño de pesos BF16 (base) | 6,21 GiB |
-| Tamaño de pesos MXFP4 (esta build) | 2,87 GiB |
-| Reducción de memoria de pesos | 53,9% |
+| Metrica | BF16 (base) | NVFP4 (IteraCompute) | MXFP4 (este repo) |
+|---|---|---|---|
+| Tamano del checkpoint | 6,21 GiB | 2,94 GiB | 2,87 GiB |
+| Reduccion de VRAM vs BF16 | linea base | -52,7% | -53,9% |
+| SQNR medio en expertos MoE | referencia | 20,441 dB | 18,981 dB |
+| Ecosistemas GPU soportados | amplio | Blackwell | Blackwell, Marlin W4A16 (RTX 30/40, Hopper), ROCm |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 2,87 GiB solo de pesos; con caché KV de 32K tokens se recomienda un margen adicional, por lo que el autor indica GPUs de 4 GB en adelante.
-- GPUs de consumo compatibles: RTX 3060 (4-6 GB), RTX 3090, RTX 4070, RTX 4090, RTX 5070, RTX 5080, RTX 5090.
-- GPUs de servidor: A100, L40S, H100 mediante vLLM Marlin W4A16; también AMD Instinct con ROCm.
-- Despliegue: vLLM con `--trust-remote-code`, `--max-model-len 32768`, `--max-num-seqs 1`, `--gpu-memory-utilization 0.85` y variables de entorno `VLLM_USE_V2_MODEL_RUNNER=0` y `TRITON_ALLOW_NON_CONSTEXPR_GLOBALS=1`.
-- Otras opciones de despliegue (llama.cpp, Ollama, TGI): no disponible en la información proporcionada.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: aproximadamente 2,87 GiB de pesos mas cache KV; la model card indica headroom para 32K de contexto en GPUs de 4 GB en adelante.
+- GPUs de consumo compatibles segun la model card: RTX 3060 (4 GB no cabe; se citan 4/6/8/12 GB+ en general), RTX 3090, RTX 4070, RTX 4090, RTX 5070, RTX 5080 y RTX 5090.
+- GPUs de servidor: A100, L40S y H100 mediante vLLM con kernels Marlin W4A16; Blackwell de forma nativa.
+- AMD: soporte declarado en Instinct con ROCm.
+- Cabe en GPU de consumo: si, en tarjetas con 6 GB o mas de VRAM para contexto moderado; con 4 GB el margen es ajustado.
+- Opciones de despliegue: vLLM (libreria declarada), con kernels Marlin y soporte `compressed-tensors`; no se documenta soporte de llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / tamano | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| Unlimited-SVG-MXFP4 (esta build) | 3,34B totales, ~0,5B activos | 32.768 | MXFP4 W4A16, safetensors | MIT | Hugging Face |
-| Unlimited-SVG-NVFP4 (IteraCompute) | 3,34B totales, ~0,5B activos | 32.768 | NVFP4, safetensors | MIT | Hugging Face |
-| baidu/Unlimited-SVG (BF16) | 3,34B totales, ~0,5B activos | no disponible | BF16, safetensors | MIT | Hugging Face |
+| IteraCompute/Unlimited-SVG-MXFP4 | ~3,34B (~0,5B activos) | 32K KV segun model card | MXFP4, 2,87 GiB | MIT | Image-to-SVG cuantizado, multiplataforma |
+| IteraCompute/Unlimited-SVG-NVFP4 | ~3,34B (~0,5B activos) | 32K KV segun model card | NVFP4, 2,94 GiB | MIT | Image-to-SVG cuantizado, solo Blackwell, mayor SQNR |
+| baidu/Unlimited-SVG | ~3,34B (~0,5B activos) | No disponible | BF16, 6,21 GiB | MIT | Modelo base sin cuantizar |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de tareas con modelos de otras familias.
+No se dispone de informacion sobre otros modelos comparables de image-to-SVG en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a inglés y chino; el soporte de castellano no está declarado.
-- Riesgo de alucinación en la generación de SVG: la salida puede contener elementos mal formados o incompletos en imágenes complejas, por lo que conviene validar el SVG generado.
-- La cuantización MXFP4 introduce pérdida de fidelidad (18,981 dB SQNR) frente a BF16; la build NVFP4 del mismo autor reporta mayor SQNR en Blackwell.
-- Requiere `--trust-remote-code` y código personalizado, lo que implica ejecutar código del repositorio en el entorno de inferencia.
-- Configuración de servicio restrictiva: `--max-num-seqs 1` y sin caché de prefijos, lo que limita el throughput en cargas concurrentes.
-- No hay información sobre sesgos del modelo base ni sobre restricciones adicionales de uso comercial más allá de la licencia MIT.
-- Los datos de rendimiento y latencia no están publicados; es necesario medirlos en el hardware objetivo antes de producción.
+- La cuantizacion MXFP4 introduce perdida de fidelidad: el SQNR medio en expertos es de 18,981 dB frente a 20,441 dB de la variante NVFP4, por lo que puede degradar ligeramente la precision del SVG generado en casos complejos.
+- Solo se soportan ingles y chino; no hay evidencia de rendimiento en castellano ni en otros idiomas.
+- El modelo esta especializado en image-to-SVG; no es un asistente general ni se documenta soporte de tool calling o agentes.
+- Riesgo de alucinacion visual: al ser un modelo generativo, puede inventar formas, colores o elementos no presentes en la imagen de entrada.
+- La licencia MIT del modelo base permite uso comercial, pero conviene verificar las condiciones de los componentes de vision subyacentes (CLIP, SAM) antes de desplegar en produccion.
+- El soporte depende de vLLM y kernels especificos (Marlin, Blackwell, ROCm); no se documenta compatibilidad con llama.cpp u otros runners, lo que limita opciones de despliegue.
+- La model card no detalla sesgos conocidos ni composicion del dataset de entrenamiento original, lo que dificulta evaluar riesgos de sesgo.
+- El numero de descargas (46) y likes (0) es bajo, por lo que la validacion comunitaria es escasa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/IteraCompute/Unlimited-SVG-MXFP4
 - Modelo base: https://huggingface.co/baidu/Unlimited-SVG
-- Build NVFP4 del mismo autor: https://huggingface.co/IteraCompute/Unlimited-SVG-NVFP4
-- Toolkit de cuantización: https://github.com/IteraCompute/qwen4-35b-a3b-quant
-- Web del autor: https://iteracompute.com/
+- Variante NVFP4: https://huggingface.co/IteraCompute/Unlimited-SVG-NVFP4
+- Toolkit de cuantizacion: https://github.com/IteraCompute/qwen4-35b-a3b-quant
+- Coleccion de modelos FP4 de IteraCompute: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
+- Pagina de modelos de IteraCompute: https://iteracompute.com/models/
+- IteraBot Desktop: https://iteracompute.com/harness/

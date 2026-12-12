@@ -2,55 +2,54 @@
 
 ## Resumen
 
-A100-Dinov3-H-SFT es un modelo de estimación de pose de manos egocéntrica (egocentric hand pose estimation) desarrollado por WhynotGPT. Se trata de un fine-tuning supervisado (SFT) del backbone DINOv3 ViT-H/16+ de Meta (facebook/dinov3-vith16plus-pretrain-lvd1689m), adaptado a la predicción de joints, vértices y parámetros del modelo MANO para ambas manos en coordenadas de cámara, a partir de clips RGB y, opcionalmente, mapas de profundidad.
+A100-Dinov3-H-SFT es un modelo de estimación de pose de manos en primera persona (egocentric hand pose estimation) desarrollado por WhynotGPT. Se construye mediante fine-tuning supervisado (SFT) del encoder de DINOv3 ViT-H/16+ preentrenado por Meta, y produce joints 3D, vértices y parámetros MANO de ambas manos en coordenadas de cámara, a partir de secuencias RGB y, opcionalmente, profundidad alineada.
 
-El modelo resuelve el problema de reconstrucción 3D de manos en vídeo egocéntrico (primera persona), una tarea crítica para realidad aumentada/virtual, robótica de manipulación, análisis de actividades de la vida diaria y teleoperación. A diferencia de los enfoques que requieren recortes de mano o detección previa, este modelo procesa el clip completo con un encoder de propósito general y cabezas específicas entrenadas desde cero sobre las características de DINOv3.
+El modelo resuelve el problema de reconstruir la pose de las manos del usuario en vídeo egocéntrico (grabado desde la perspectiva del propio usuario, típico en gafas inteligentes y cámaras corporales), una tarea crítica para interfaces gestuales, realidad aumentada y análisis de actividad manual. Combina un backbone DINOv3 ViT-H/16+ con módulos de proyección, mezcla temporal (MoT), cabezas de predicción y un head de presencia, entrenados sobre un dataset propio (WhynotGPT/SFT) y evaluados en tres benchmarks egocéntricos: H2O, ARCTIC y EgoRenderer.
 
-La relevancia actual viene de dos factores: por un lado, aprovecha DINOv3, un backbone de visión auto-supervisado de última generación; por otro, publica múltiples checkpoints intermedios (50K, 72.25K, 90K, 100K pasos) con métricas detalladas por dataset (H2O, ARCTIC, EgoRenderer) y paquetes de inferencia autocontenidos, lo que facilita la reproducibilidad y la comparación entre checkpoints. El repositorio ocupa 82.3 GB y no registra descargas ni likes en el momento de la consulta.
+El repositorio es inusualmente grande (369,3 GB) porque contiene múltiples checkpoints completos de SFT (50K, 72.250, 90K y 100K pasos, más un histórico de 30K), cada uno con su propio paquete de inferencia. Se distribuye como pesos PyTorch, sin licencia declarada en la model card, y está orientado a inferencia offline por lotes con ventanas temporales de 8 frames (T=8).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer ViT-H/16+ (DINOv3) como backbone congelado/solo encoder transferido + proyección, MoT, módulo temporal y cabezas específicas (joints, vértices, MANO, presence) inicializadas desde cero |
-| Parametros totales | no disponible (el repo pesa 82.3 GB; cada paquete de inferencia ~3.53 GB, 900 tensores) |
+| Arquitectura | Transformer ViT (DINOv3 ViT-H/16+) con cabezas de proyección, MoT temporal, heads de pose y presence head |
+| Parametros totales | no disponible (el repo contiene 900 tensores por checkpoint; no se declara el recuento total) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica en el sentido de LLM; ventana temporal T=8 frames (clips de N=1..8 imágenes) |
-| Tipos de cuantizacion | no disponible (pesos en PyTorch, presumiblemente fp32/fp16; no se documentan cuantizaciones) |
-| Idiomas soportados | no aplica (modelo de visión, sin entrada de texto) |
-| Licencia | no disponible en la información proporcionada; se indica que aplican los términos de DINOv3 y MANO |
-| Formato de pesos | PyTorch (checkpoints .pt/.pth; paquetes de inferencia con inference.py, configuración y calibración de presence) |
+| Longitud de contexto | no disponible (ventana temporal fija de T=8 frames; no es contexto de texto) |
+| Tipos de cuantizacion | no disponible (solo pesos PyTorch en precisión de entrenamiento) |
+| Idiomas soportados | no aplica (modelo de visión, sin capacidades linguisticas) |
+| Licencia | no disponible (la model card remite a las condiciones de DINOv3 y MANO) |
+| Formato de pesos | PyTorch (checkpoints completos por paso; cada paquete ~3,53 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del backbone DINOv3 ViT-H/16+ preentrenado por Meta. Durante el SFT solo se transfiere `encoder.backbone`; el resto de componentes (proyección, módulo MoT, capa temporal, cabezas de joints/vértices/MANO y cabeza de presence) se inicializan desde cero y se entrenan. La entrada se estandariza a una cámara pinhole de primera versión con resize/pad a 512×896 manteniendo relación de aspecto; cuando se desactivan las características de cámara, la K conocida se sigue usando para el decodificado geométrico. El procesamiento es bidireccional sobre T=8 frames y no realiza un segundo recorte de la mano (no hay crop de mano posterior).
+El modelo parte del encoder de DINOv3 ViT-H/16+ (`facebook/dinov3-vith16plus-pretrain-lvd1689m`) y solo transfiere `encoder.backbone`. El resto de componentes (proyección SFT, MoT temporal, heads de pose y presence head) se inicializan desde cero y se entrenan sobre el dataset WhynotGPT/SFT. La entrada es una secuencia de N=1..8 imágenes RGB (uint8, [N,H,W,3]) redimensionadas a 512×896 manteniendo la relación de aspecto, con matriz intrínseca pinhole opcional y mapa de profundidad Z alineado al eje óptico (uint16 mm o float m). No se aplica un segundo recorte de manos; la inferencia es bidireccional sobre la ventana T=8.
 
-El entrenamiento se realizó sobre el dataset WhynotGPT/SFT y se documentan checkpoints entre 5K y 100K pasos (con entrenamiento continuado hasta 120K). La evaluación se hizo sobre un panel fijo de 72 clips de desarrollo (24 por fuente: H2O, ARCTIC, EgoRenderer), con T=8. No se documenta el número total de tokens de entrenamiento ni la composición detallada del dataset más allá de las tres fuentes de evaluación. No se menciona RLHF/DPO (no aplica a una tarea de regresión geométrica). Como innovaciones destacables: uso de un backbone DINOv3 de alta capacidad, decodificación geométrica con K, cabeza de presence calibrada por checkpoint y modalidad, y paquetes de inferencia verificados tensor a tensor (900 tensores) con replay de tres modalidades.
+El entrenamiento se realizó por etapas hasta al menos 120K pasos, con checkpoints guardados en 5K, 30K, 50K, 72.250, 90K y 100K. La evaluación se hizo sobre un panel fijo de 72 clips (24 por cada uno de los tres datasets: H2O, ARCTIC y EgoRenderer) con T=8, comparando 18 pesos guardados entre 5K y 100K. Las métricas se reportan en milímetros y de forma separada por métrica (Abs MPJPE, Root MPJPE, PA-MPJPE, MPVPE), sin agregarlas en un único score. Los pesos de inferencia omiten optimizer y RNG, por lo que no permiten reanudar el entrenamiento AdamW tal cual.
 
 ## Capacidades
 
-- Estimación de pose de manos egocéntrica en 3D: predice joints en coordenadas de cámara en metros para mano izquierda y derecha.
-- Reconstrucción de malla: salida de vértices MANO, rotaciones MANO, parámetros de forma (shape) y máscara de visualización.
-- Entrada multimodal: RGB (uint8 [N,H,W,3]) y, opcionalmente, matriz intrínseca K pinhole y profundidad Z alineada al eje óptico (uint16 mm o float m). Solo H2O dispone de profundidad en evaluación.
-- Procesamiento de clips: N entre 1 y 8 frames, ventana temporal bidireccional T=8.
-- Detección de presencia de mano: cabeza de presence con umbral calibrado por checkpoint y modalidad.
-- Sin dependencia de recortes de mano: procesa la imagen completa con resize/pad.
-- No soporta tool calling, agentes, texto, audio ni razonamiento simbólico (es un modelo puramente viso-geométrico).
-- Capacidades multilingües: no aplica.
+- Estimación de pose 3D de ambas manos en coordenadas de cámara, en metros.
+- Predicción de joints y vértices de la malla MANO, junto con rotaciones MANO y parámetros de forma.
+- Detección de presencia por mano (presence head) con umbrales calibrados por modalidad y por checkpoint.
+- Procesamiento multimodal: RGB solo, RGB + intrínsecos K, y RGB + K + profundidad (solo H2O dispone de depth en la evaluación).
+- Inferencia temporal sobre ventanas de hasta 8 frames con atención bidireccional.
+- Soporte de secuencias de 1 a 8 imágenes por llamada.
+- No dispone de generación de texto, tool calling, capacidades de agente, visión general ni audio.
 
 ## Casos de uso
 
-- Análisis de actividades de la vida diaria (ADL) en vídeo egocéntrico: el modelo reconstruye la pose 3D de ambas manos frame a frame, permitiendo segmentar acciones de manipulación de objetos en datasets como H2O o ARCTIC.
-- Teleoperación de robots con cámaras en primera persona: las salidas de joints y vértices en coordenadas de cámara en metros permiten mapear el movimiento humano a un efector robótico; la ventana T=8 suaviza la señal temporal.
-- Realidad aumentada/virtual: superponer elementos virtuales anclados a las manos del usuario requiere pose 3D estable; el modelo entrega rotaciones MANO y shape para renderizado consistente.
-- Rehabilitación y análisis clínico del movimiento de manos: la métrica PA-MPJPE (~8 mm) y la reconstrucción de vértices permiten cuantificar rangos de movimiento y temblor en grabaciones egocéntricas.
-- Anotación automática de datasets: predecir joints/vértices MANO sobre clips nuevos para preetiquetar y acelerar la revisión humana, usando la cabeza de presence para filtrar frames sin mano.
-- Investigación en estimación de pose egocéntrica: servir como baseline reproducible con checkpoints públicos (50K–100K) y métricas por dataset para comparar variantes de backbone, modalidad (RGB vs RGBD) y ventana temporal.
-- Sistemas de captura de movimiento con una sola cámara: reconstrucción de manos sin marcadores en entornos no controlados, con salida métrica en metros.
+- Interacción gestual en gafas inteligentes: el modelo reconstruye la pose de las manos del usuario a partir del flujo RGB de la cámara frontal, permitiendo reconocer gestos de pinza, agarre o señalamiento con joints 3D en metros y sin necesidad de marcadores.
+- Captura de movimiento manual para animación: a partir de clips egocéntricos se obtienen rotaciones MANO y shape parameters directamente utilizables en pipelines de rigging, lo que evita el post-procesado de retargeting desde joints.
+- Análisis de actividad en primera persona (cocina, montaje, cirugía): la combinación de pose de manos y presencia permite segmentar cuándo las manos están activas y qué manipulaciones se realizan, útil para etiquetado automático de datasets de egocentric video.
+- Teleoperación de robots con demostraciones humanas: los joints en coordenadas de cámara y los parámetros MANO sirven como señal de retargeting para manos robóticas, con la ventaja de que el modelo funciona con una sola cámara RGB.
+- Realidad aumentada y mixta: la estimación de pose de manos en tiempo de clip (ventanas de 8 frames, inferencia bidireccional offline) permite superponer objetos virtuales anclados a la mano del usuario en aplicaciones de visualización pregrabada o de baja latencia.
+- Evaluación de ergonomía y rehabilitación: el modelo cuantifica la posición y orientación de las manos en grabaciones egocéntricas de tareas repetitivas, aportando métricas en milímetros comparables entre sesiones.
+- Investigación en visión egocéntrica: sirve como baseline reproducible sobre H2O, ARCTIC y EgoRenderer, con checkpoints públicos y scripts de verificación que permiten replicar las métricas reportadas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre un panel fijo de 72 clips de desarrollo (24 por fuente, T=8), en mm (menor es mejor). Media equitativa de tres datasets:
+Resultados sobre el panel fijo de 72 clips (24 por dataset, T=8), en milímetros, menores es mejor. Media de los tres datasets:
 
 | Checkpoint | Abs MPJPE | Root MPJPE | PA-MPJPE | MPVPE |
 |---|---:|---:|---:|---:|
@@ -67,47 +66,51 @@ Desglose del checkpoint 100K por dataset:
 | ARCTIC | 30.363 | 19.778 | 10.245 | 29.975 |
 | EgoRenderer | 33.466 | 18.024 | 8.364 | 33.295 |
 
-Notas metodológicas: Root MPJPE resta solo la muñeca correspondiente; PA-MPJPE ajusta por frame y mano traslación, rotación SO(3) y escala uniforme, sin reflexión. Los denominadores geométricos incluyen todas las manos GT válidas registradas (354 / 273 / 155 manos-frame para H2O / ARCTIC / EgoRenderer). La calibración de presence proviene del mismo panel de desarrollo, no de un test independiente. El autor advierte que estos resultados no constituyen un benchmark independiente completo.
+El autor advierte que estos resultados provienen de un panel de desarrollo compartido y no constituyen un benchmark independiente; el entrenamiento continuaba hasta 120K en el momento de publicación.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Cada paquete de inferencia pesa ~3.53 GB en disco; con backbone ViT-H/16+ y procesamiento de clips T=8, se requiere una GPU con memoria suficiente para cargar los pesos y activaciones (orientativo: 16–24 GB en fp16, aunque el autor no lo especifica).
-- GPU recomendadas: no documentadas por el autor; el nombre del modelo ("A100") sugiere entrenamiento/inferencia en NVIDIA A100. Por tamaño, cabría esperar H100, A100 40/80 GB y RTX 4090 (24 GB) como candidatas, pero no hay confirmación.
-- ¿Cabe en GPU de consumo? No confirmado. El repo es de 82.3 GB (incluye múltiples checkpoints); un solo paquete de inferencia (~3.53 GB) podría caber en GPUs de consumo con suficiente VRAM, pero no se aporta dato oficial.
-- Despliegue: el autor proporciona `inference.py`, `smoke_test.py`, `requirements.txt` y `verification.json` por checkpoint; se usa PyTorch con build CUDA adecuado al driver y Python 3.11. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Cada paquete de inferencia ocupa aproximadamente 3,53 GB en disco; el repo completo son 369,3 GB, por lo que conviene descargar solo el checkpoint deseado con `allow_patterns`.
+- El backbone es un ViT-H/16+, por lo que se recomienda GPU con al menos 16-24 GB de VRAM para inferencia en fp32/fp16 sobre ventanas de 8 frames a 512×896; no se publican cifras exactas de VRAM.
+- GPU recomendadas: A100 o H100 para lotes grandes y evaluación; RTX 4090 viable para inferencia de un único clip. No se documenta comportamiento en GPUs de gama media o consumer de menor VRAM.
+- Despliegue: el paquete incluye `inference.py`, `smoke_test.py`, `requirements.txt` y configuración de modelo; requiere Python 3.11 y una build de PyTorch con CUDA acorde al driver. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos alternativos en la información proporcionada. El autor solo compara entre sus propios checkpoints (50K, 72.25K, 90K, 100K) sobre el mismo panel de desarrollo. No hay datos frente a otros estimadores de pose de manos egocéntricos (por ejemplo, variantes de H2O/ARCTIC o métodos basados en MANO) en la información disponible.
+| Modelo | Base | Parametros | Contexto / ventana | Entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| A100-Dinov3-H-SFT | DINOv3 ViT-H/16+ | no disponible | T=8 frames | RGB, RGB+K, RGB+K+Depth | no disponible | Hugging Face (repo propio) |
+| Modelos MANO egocéntricos tipo H2O baseline | no disponible | no disponible | variable | RGB / RGB-D | según paper original | research code |
+| Otros fine-tunes de DINOv3 para pose | DINOv3 | no disponible | variable | RGB | según DINOv3 | Hugging Face |
 
-| Modelo | Parametros | Contexto/ventana | PA-MPJPE (media 3 datasets) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| A100-Dinov3-H-SFT (100K) | no disponible | T=8 frames | 7.967 mm | no disponible | Hugging Face (repo 82.3 GB) |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos comparativos publicados en la información proporcionada para establecer una comparación cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor. Al entrenarse sobre H2O, ARCTIC y EgoRenderer, el rendimiento puede degradarse en dominios visuales distintos (iluminación, cámaras, entornos).
-- Riesgo de alucinación: en un modelo de regresión geométrica, el equivalente es predecir manos inexistentes o poses plausibles pero incorrectas; la cabeza de presence mitiga parcialmente este riesgo, pero su calibración proviene del panel de desarrollo y no de un test independiente.
-- Limitaciones de contexto/idioma: ventana temporal fija T=8; no hay evaluación de generalización a lentes de ojo de pez nativas (el autor lo indica explícitamente). Solo H2O incluye profundidad en evaluación.
-- Restricciones de licencia: la licencia del modelo no está disponible en la información proporcionada. Se indica que siguen aplicando los términos de DINOv3 (Meta) y de MANO; es imprescindible revisarlos antes de uso comercial.
-- Caveats para producción: los checkpoints de inferencia no permiten reanudar el entrenamiento AdamW (se omiten optimizer/RNG); los resultados son de un panel de desarrollo, no de un benchmark independiente; el entrenamiento continuaba hasta 120K en el momento de la publicación; los checkpoints 85K y 103K solo tienen logs de validación sin pesos guardados.
-- Tamaño del repositorio: 82.3 GB, lo que complica la descarga y el almacenamiento; conviene usar `allow_patterns` para bajar solo el checkpoint deseado.
-- Sin descargas ni likes registrados: modelo muy reciente y sin validación comunitaria independiente.
+- El autor indica explícitamente que los resultados provienen de un panel de desarrollo compartido y no de un benchmark independiente; no deben interpretarse como rendimiento en test ciego.
+- No se ha evaluado la generalización a cámaras con lente ojo de pez; el modelo asume intrínsecos pinhole de primera generación.
+- Solo H2O incluye profundidad en la evaluación; el rendimiento con depth en otros dominios no está caracterizado.
+- El head de presencia está calibrado sobre el mismo panel de desarrollo, con riesgo de sobreajuste del umbral.
+- Los pesos publicados omiten optimizer y RNG, por lo que no permiten reanudar el entrenamiento AdamW original.
+- La licencia no está declarada en la model card; el uso comercial queda sujeto a las condiciones de DINOv3 (Meta) y MANO, que el autor remite como aplicables.
+- El repositorio es muy grande (369,3 GB); descargar el repo completo es costoso y no necesario para inferencia.
+- No hay información sobre sesgos demográficos, de tono de piel o de condiciones de iluminación en el dataset de entrenamiento.
+- Riesgo de alucinación no aplica en el sentido lingüístico, pero sí de predicciones de pose plausibles pero incorrectas en oclusiones o manos fuera de cuadro, mitigado parcialmente por el head de presencia.
+- No soporta texto, tool calling ni agentes; cualquier uso en pipelines conversacionales requiere un modelo adicional.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/WhynotGPT/A100-Dinov3-H-SFT
+- Modelo en Hugging Face: https://huggingface.co/WhynotGPT/A100-Dinov3-H-SFT
 - Modelo base DINOv3: https://huggingface.co/facebook/dinov3-vith16plus-pretrain-lvd1689m
 - Dataset de SFT: https://huggingface.co/datasets/WhynotGPT/SFT
 - Checkpoint 72.25K: https://huggingface.co/WhynotGPT/A100-Dinov3-H-SFT/tree/main/checkpoints/step_0072250
 - Checkpoint 100K: https://huggingface.co/WhynotGPT/A100-Dinov3-H-SFT/tree/main/checkpoints/step_0100000
 - Checkpoint 90K: https://huggingface.co/WhynotGPT/A100-Dinov3-H-SFT/tree/main/checkpoints/step_0090000
 - Checkpoint 50K: https://huggingface.co/WhynotGPT/A100-Dinov3-H-SFT/tree/main/checkpoints/step_0050000
+- Notas del checkpoint histórico 30K: https://huggingface.co/WhynotGPT/A100-Dinov3-H-SFT/blob/main/historical_30K.md
 - Métricas completas (CSV): https://huggingface.co/WhynotGPT/A100-Dinov3-H-SFT/blob/main/evaluation/20261030/metrics.csv
 - Resumen JSON: https://huggingface.co/WhynotGPT/A100-Dinov3-H-SFT/blob/main/evaluation/20261030/summary.json
 - Resumen en chino: https://huggingface.co/WhynotGPT/A100-Dinov3-H-SFT/blob/main/evaluation/20261030/README_ZH.md
-- Curvas (PNG): https://huggingface.co/WhynotGPT/A100-Dinov3-H-SFT/blob/main/evaluation/20261030/trends.png
-- Curvas (PDF): https://huggingface.co/WhynotGPT/A100-Dinov3-H-SFT/blob/main/evaluation/20261030/trends.pdf
-- Notas del checkpoint histórico 30K: https://huggingface.co/WhynotGPT/A100-Dinov3-H-SFT/blob/main/historical_30K.md
+- Curvas de entrenamiento (PNG): https://huggingface.co/WhynotGPT/A100-Dinov3-H-SFT/blob/main/evaluation/20261030/trends.png
+- Curvas de entrenamiento (PDF): https://huggingface.co/WhynotGPT/A100-Dinov3-H-SFT/blob/main/evaluation/20261030/trends.pdf

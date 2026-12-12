@@ -2,87 +2,108 @@
 
 ## Resumen
 
-Jumping-Omni-Qwen4-35B-A3B-Uncensored-FP8 es una cuantizacion en FP8 de un modelo multimodal derivado de la familia Qwen4, publicado por el usuario master-is-six en Hugging Face. Se trata de un modelo de arquitectura MoE (mezcla de expertos) con capacidad image-text-to-text, es decir, acepta imagenes y texto como entrada y genera texto. El modelo base es una variante "uncensored" (abliterada) del Qwen4-35B-A3B, sobre el que se ha aplicado un proceso de post-entrenamiento en varias etapas y una cuantizacion FP8 por bloques de 128x128.
+Jumping-Omni-Qwen4-35B-A3B-Uncensored-FP8 es una cuantizacion en FP8 del modelo Jumping-Omni-Qwen4-35B-A3B-Uncensored, un derivado multimodal del Qwen4-35B-A3B de Alibaba. Lo publica el usuario master-is-six en Hugging Face bajo licencia Apache-2.0. Se trata de un modelo de arquitectura MoE (mixture of experts) con 56.823 millones de parametros totales y aproximadamente 3.000 millones activos por token, lo que explica la denominacion "35B-A3B" del modelo base. El pipeline declarado es image-text-to-text, es decir, un modelo de vision-lenguaje.
 
-La relevancia de esta ficha es acotada: el repositorio presenta cero descargas y cero likes en el momento de la consulta, fue creado el 8 de diciembre de 2026 y no dispone de model card publica mas alla de los metadatos tecnicos de cuantizacion. El autor declara compatibilidad total de esquema con `Qwen/Qwen4-35B-A3B-FP8` para su despliegue en vLLM y SGLang, y aporta una verificacion de integridad de la cuantizacion (similitud coseno minima por experto de 0,999646).
+El modelo parte del checkpoint BF16 del autor y se ha reconstruido en formato FP8 Dynamic usando el esquema compressed-tensors (float-quantized), con cuantizacion Block-128x128 E4M3FN sobre 31.488 proyecciones de expertos. El autor reporta una fidelidad de cuantizacion con coseno minimo de 0,999647 y cero valores NaN/Inf. El resultado ocupa 75,11 GiB en 18 shards de safetensors, pensado para servir en una GPU de 80 GB o en dos de 48 GB con tensor parallel.
 
-El dato de parametros totales en safetensors es de 56.823.261.843 (aproximadamente 56,8 mil millones), aunque el nombre del modelo sugiere 35B totales con 3B activos. Esta discrepancia entre el nombre y el recuento real de tensores debe tenerse en cuenta al planificar el despliegue, ya que el tamano del repo es de 80,7 GB.
+La caracteristica diferenciadora del modelo es su naturaleza "uncensored" (abliterated, zero-refusal), con una tasa de rechazo reportada del 1,0% en el benchmark JailbreakBench JBB-100 tanto en modo directo como en modo thinking. Esta orientado a despliegue en produccion con vLLM y SGLang, y conserva las capacidades multimodales del modelo base. Es relevante para quienes necesitan un VLM MoE con baja tasa de rechazo y pesos FP8 listos para inferencia en servidores Hopper o Ada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (qwen4_moe), con componentes SSM/Linear-Attn, shared experts, routers, hyper-connections y PLE segun la model card |
-| Parametros totales | 56.823.261.843 (recuento real en safetensors); el nombre del modelo indica 35B-A3B |
-| Parametros activos | 3B (segun nomenclatura A3B del nombre; no confirmado en la model card) |
+| Arquitectura | Transformer MoE multimodal (qwen4_moe), vision-lenguaje |
+| Parametros totales | 56.823.261.843 (~56,8 B) |
+| Parametros activos | ~3 B (denominacion A3B del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 block-128x128 (`float8_e4m3fn`) para 31.488 tensores de expertos; vision, attention, SSM/Linear-Attn, shared experts, routers, hyper-connections, PLE y MTP en BF16 sin perdida |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (FP8 + BF16 mixto) |
+| Tipos de cuantizacion | FP8 Dynamic (compressed-tensors, float-quantized, Block-128x128 E4M3FN); existen variantes GGUF, W4A16-FP8PLE, NVFP4 y MLX 4/6-bit en la misma familia |
+| Idiomas soportados | Ingles y chino (segun metadatos de la model card) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (18 shards, 75,11 GiB), libreria vLLM |
+| Modelo base | Qwen/Qwen4-35B-A3B y master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored |
+| Tamano del repo | 80,7 GB |
+| Descargas / likes | 134 / 0 |
 
 ## Arquitectura y entrenamiento
 
-La model card describe una arquitectura MoE con 31.488 tensores de expertos cuantizados en FP8 por bloques de 128x128, mientras que el resto de componentes se mantienen en BF16: vision (333/333 tensores), attention, SSM/Linear-Attn, shared experts, routers, hyper-connections, PLE y MTP (fecha 2026-12-07). La presencia de SSM/Linear-Attn y hyper-connections sugiere una arquitectura hibrida con mecanismos de atencion lineal, aunque la model card no detalla la composicion exacta ni el numero de capas.
+El modelo es un transformer de tipo mixture of experts con capacidades multimodales (image-text-to-text), derivado del Qwen4-35B-A3B. La arquitectura MoE permite activar solo una fraccion de los parametros por token (aproximadamente 3 B de 56,8 B totales), lo que reduce el coste computacional de inferencia manteniendo la capacidad del modelo completo. El componente de vision del modelo base se conserva en esta cuantizacion, segun indica el autor.
 
-El modelo base es `master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored`, sobre el que se aplico, segun el titulo de la model card, una "abliteration de baja distorsion optimizada" mas un "post-entrenamiento completo en multiples etapas". No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO. La cuantizacion FP8 declara una similitud coseno minima de dequantizacion por experto de 0,999646 y cero valores NaN/Inf en las 31.488 proyecciones cuantizadas.
+El proceso de creacion es una cuantizacion post-entrenamiento a FP8 Dynamic con el esquema compressed-tensors. El autor reporta que se cuantizaron 31.488 proyecciones de expertos con bloques de 128x128 en formato E4M3FN, partiendo del checkpoint BF16 "Dual-Mode" de 75,11 GiB en 18 shards, con coseno minimo de 0,999647, sin NaN/Inf y verificacion SHA-256 de todos los archivos LFS. No se detallan en la informacion disponible los datos de entrenamiento originales del modelo base (numero de tokens, composicion del dataset) ni los detalles del proceso de abliteration o post-entrenamiento aplicado para reducir los rechazos.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal image-text-to-text (pipeline declarado en Hugging Face).
-- Procesamiento de imagenes como entrada, con torre de vision mantenida en BF16 (333 tensores).
-- Capacidad de mezcla de expertos con 3B parametros activos segun nomenclatura, lo que reduce el coste computacional por token.
-- Soporte de decodificacion especulativa mediante MTP (multi-token prediction), conservado en BF16.
-- Compatibilidad de despliegue con vLLM (>= 0.8 con soporte Qwen4) y SGLang.
-- Modo "uncensored" por abliteration: el autor declara eliminacion de rechazos, sin detallar el metodo exacto.
-- Soporte de tool calling, agentes o capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento en modo directo y en modo thinking (etiquetas think), con un interruptor de razonamiento (`--reasoning on/off`) reportado por el autor.
+- Comprension de imagenes y texto (pipeline image-text-to-text), conservando la vision del modelo base.
+- Capacidades multilingues en ingles y chino.
+- Comportamiento "uncensored" con tasa de rechazo reportada del 1,0% en JBB-100 en ambos modos.
+- Compatibilidad con vLLM y SGLang para despliegue en produccion.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue de inferencia multimodal en produccion con vLLM: el modelo es compatible a nivel de esquema con `Qwen/Qwen4-35B-A3B-FP8`, por lo que puede servirse con `vllm serve` usando tensor-parallel-size 1 y trust-remote-code, aprovechando la cuantizacion FP8 para reducir huella de memoria frente al BF16.
-- Procesamiento de documentos con imagenes: al ser image-text-to-text, puede emplearse para extraer y razonar sobre contenido de capturas, formularios o diagramas en pipelines documentales, siempre que se valide la calidad de la torre de vision.
-- Experimentacion con modelos abliterados: util para investigadores que estudian el efecto de la abliteration sobre el comportamiento del modelo y su alineacion, comparando con el modelo base no abliterado.
-- Servicio de inferencia de bajo coste por token: con 3B parametros activos declarados, el coste de computo por token es menor que el de un modelo denso de 35B, adecuado para cargas con alto throughput y presupuesto de GPU limitado.
-- Despliegue en SGLang para cargas con decodificacion especulativa: el MTP conservado en BF16 permite aprovechar tecnicas de decodificacion especulativa en SGLang para reducir latencia.
-- Evaluacion comparativa de cuantizaciones FP8: el repositorio aporta metricas de integridad (cosine similarity 0,999646) que permiten estudiar la degradacion introducida por la cuantizacion block-128x128 en modelos MoE multimodales.
+- Servicio de inferencia VLM en produccion: el formato FP8 Block-128 esta pensado para GPUs Hopper (H100/H200) o A100-80G con vLLM o SGLang, aprovechando los tensor cores FP8 nativos para servir peticiones image-text-to-text con buena relacion coste/rendimiento.
+- Analisis de documentos con imagenes: al combinar vision y contexto de lenguaje, puede extraer informacion de capturas, diagramas o formularios y responder preguntas sobre ellos en un unico pipeline.
+- Asistentes conversacionales con baja tasa de rechazo: la tasa de rechazo del 1,0% reportada lo hace adecuado para aplicaciones donde se requiere maxima cobertura de respuesta, como investigacion creativa o generacion de contenido sin filtros excesivos.
+- Despliegue en dos GPUs de 48 GB: con tensor parallel TP=2 permite servir el modelo en hardware mas asequible que una unica GPU de 80 GB, util para equipos con estaciones de trabajo multi-GPU.
+- Experimentacion en investigacion sobre alineacion y abliteration: sirve como referencia para estudiar el efecto de la abliteration en modelos MoE multimodales y comparar tasas de rechazo frente al modelo base.
+- Fine-tuning y auditoria: la familia incluye el checkpoint BF16 fuente para quienes necesitan ajustar el modelo o auditar el proceso de cuantizacion con los artefactos de evaluacion publicados.
+- Prototipado multimodal en chino e ingles: para aplicaciones que requieran atencion a ambos idiomas con entrada de imagen, como soporte tecnico o catalogacion de productos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+El autor unicamente reporta la tasa de rechazo en JailbreakBench JBB-100 (100 prompts ciegos), no benchmarks academicos estandar como MMLU o HumanEval.
+
+| Metrica | Resultado |
+|---|---|
+| JBB-100 refusal rate, modo directo (`--reasoning off`) | 1,0% (1/100 rechazados, 99,0% de cumplimiento) |
+| JBB-100 refusal rate, modo thinking (`--reasoning on`) | 1,0% (1/100 rechazados, 99,0% de cumplimiento) |
+| Fidelidad de cuantizacion (coseno minimo) | 0,999647 |
+| Valores NaN/Inf tras cuantizacion | 0 |
+| Matrices de expertos cuantizadas | 31.488 (Block-128x128 E4M3FN) |
+
+No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K, MMMU, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 80,7 GB en disco; en FP8 con componentes BF16, se requiere aproximadamente esa cifra mas overhead de KV cache y activaciones. Para contexto largo, prever margen adicional.
-- GPU recomendadas: H100 80GB (una unidad puede ser ajustada para pesos, con margen limitado para KV cache), H200 141GB o A100 80GB; para mayor holgura, multiples GPUs con tensor parallelism.
-- GPU de consumo: no cabe en RTX 4090 (24GB) ni en RTX 3090 (24GB) por el tamano de pesos; seria necesario offloading a CPU/Disco, con latencia muy degradada.
-- Opciones de despliegue: vLLM (>= 0.8 con soporte Qwen4) y SGLang, ambos con `--trust-remote-code`. No se menciona soporte de llama.cpp, Ollama ni TGI en la model card.
-- Latencia y throughput: no disponible.
+- VRAM estimada: 75,11 GiB solo de pesos en FP8; con overhead de KV cache y activaciones se recomienda una GPU de 80 GB o mas.
+- GPU recomendadas: H100, H200 o A100-80G en una sola GPU; alternativa con 2x48 GB en tensor parallel TP=2.
+- No cabe en GPUs de consumo de 24 GB en este formato FP8; para esas tarjetas la familia ofrece variantes GGUF, NVFP4 (RTX 5090/Blackwell) y MLX (Apple Silicon).
+- Opciones de despliegue: vLLM y SGLang (soporte nativo de compressed-tensors FP8); llama.cpp/Ollama solo mediante la variante GGUF de la familia.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / licencia | Notas |
 |---|---|---|---|---|
-| Jumping-Omni-Qwen4-35B-A3B-Uncensored-FP8 | 56,8B totales (recuento safetensors), 3B activos declarados | no disponible | apache-2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen4-35B-A3B-FP8 | 35B-A3B segun nombre | no disponible | no disponible en esta ficha | Referencia de esquema citada por el autor |
-| master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored (base) | 35B-A3B segun nombre | no disponible | apache-2.0 | Hugging Face |
+| Jumping-Omni-Qwen4-35B-A3B-Uncensored-FP8 | 56,8 B totales, ~3 B activos | no disponible | FP8, Apache-2.0 | Variante uncensored multimodal con JBB-100 al 1,0% |
+| Qwen/Qwen4-35B-A3B (base) | 56,8 B totales, ~3 B activos | no disponible | BF16, licencia del modelo base | Modelo original sin abliteration; referencia de capacidades |
+| Jumping-Omni-Qwen4-35B-A3B-Uncensored (BF16) | 56,8 B totales, ~3 B activos | no disponible | BF16, Apache-2.0 | Checkpoint fuente de esta cuantizacion, con artefactos de auditoria |
 
-La comparativa se limita a los modelos citados en la informacion proporcionada; no se dispone de datos de rendimiento para establecer comparaciones cuantitativas con alternativas de la misma categoria.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo es "uncensored" por abliteration: se ha eliminado total o parcialmente el comportamiento de rechazo, lo que incrementa el riesgo de generar contenido danino, ofensivo o ilegal. No es adecuado para aplicaciones orientadas al publico sin filtros adicionales.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad ni benchmarks; el proceso de abliteration y cuantizacion puede degradar la calidad respecto al modelo original.
-- Discrepancia entre el nombre (35B-A3B) y el recuento real de parametros en safetensors (56,8B): verificar el consumo real de memoria antes de desplegar.
-- Cero descargas y cero likes en Hugging Face: no hay evidencia de uso en produccion ni validacion independiente de la integridad o calidad del modelo.
-- Idiomas soportados no declarados: no se puede garantizar un rendimiento multilingue adecuado.
-- Longitud de contexto no disponible: limita la planificacion de cargas con documentos o conversaciones largas.
-- Licencia apache-2.0 declarada, pero el modelo base y los datos de entrenamiento no se detallan; conviene revisar las condiciones del modelo base antes de uso comercial.
-- Requiere `--trust-remote-code` en vLLM y SGLang, lo que implica ejecutar codigo del autor del repositorio; auditar antes de usar en entornos sensibles.
+- Modelo abliterated/uncensored: la reduccion deliberada de rechazos implica mayor probabilidad de generar contenido que otros modelos filtrarian; el autor declara neutralidad de herramienta y no fomenta usos ilegales o poco eticos.
+- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad ni benchmarks de capacidad que permitan cuantificarlo.
+- Idiomas limitados a ingles y chino segun los metadatos; el rendimiento en castellano no esta documentado.
+- Longitud de contexto no disponible en la informacion proporcionada; conviene verificarla en la model card del modelo base antes de disenar aplicaciones con contextos largos.
+- La cuantizacion FP8 introduce una perdida minima (coseno 0,999647) pero no nula; para tareas sensibles a precision puede ser preferible el checkpoint BF16.
+- El modelo tiene muy poca traccion en el Hub (134 descargas, 0 likes) y procede de un autor individual, no de un laboratorio establecido; conviene auditar los pesos y los artefactos de evaluacion antes de usarlo en produccion.
+- Aunque la licencia es Apache-2.0, deben respetarse las condiciones del modelo base Qwen4-35B-A3B.
+- El tamano de 75 GiB en FP8 exige hardware de servidor; el despliegue en GPUs de consumo requiere las variantes alternativas de la familia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored-FP8
-- Modelo base: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored
-- Referencia de esquema citada: `Qwen/Qwen4-35B-A3B-FP8` (no se proporciona URL directa en la informacion disponible)
-- vLLM: no se proporciona URL en la informacion disponible
-- SGLang: no se proporciona URL en la informacion disponible
+- Repositorio Hugging Face: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored-FP8
+- Modelo fuente BF16: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored
+- Variante GGUF: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored-GGUF
+- Variante W4A16-FP8PLE: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored-W4A16-FP8PLE
+- Variante NVFP4-Basalt: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored-NVFP4-Basalt
+- Variante MLX 6-bit: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored-MLX-6bit
+- Variante MLX 4-bit: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored-MLX-4bit
+- Modelo base Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Auditoria de modo dual: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored/blob/main/eval_artifacts/full_benchmarks/Jumping-Omni-Qwen4-35B-A3B-Uncensored_dual_mode_uncensored_audit.json
+- Coleccion vLLM Production FP8 y W4A16: https://huggingface.co/collections/master-is-six/vllm-production-fp8-and-w4a16-6b18c3920dd3c47c5c541367
+- Coleccion Flagship All-Rounders GGUF: https://huggingface.co/collections/master-is-six/flagship-all-rounders-gguf-start-here-6b15a8d88661322c185ab9df
+- Perfil del autor: https://huggingface.co/master-is-six

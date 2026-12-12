@@ -44,11 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Models - CrystaLLM-pi",
-      "url": "https://c-bone-ucl.github.io/CrystaLLM-pi/models/",
-      "snippet": "CrystaLLM- π supports unconditional and conditional model architectures for standard and property-conditioned generation. Select the desired architecture during training with the --activate_conditionality flag."
-    }
-  ]
+  "sources": []
 }

@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "symphonics/cohere-transcribe-2.0-nano-CoreML",
+  "slug": "symphonics-cohere-transcribe-2-0-nano-coreml",
+  "author": "symphonics",
+  "url": "https://huggingface.co/symphonics/cohere-transcribe-2.0-nano-CoreML",
+  "created_at": "2026-12-12T01:57:09.000Z",
+  "updated_at": "2026-12-12T01:57:09.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Symphonics : agrégation solaire, flexibilité et fourniture",
+      "url": "https://symphonics.fr/",
+      "snippet": "Acteur intégré d’énergie, Symphonics pilote vos centrales renouvelables, vos batteries et vos équipements électriques pour valoriser …Read more"
+    },
+    {
+      "title": "Application de pilotage énergétique | Symphonics",
+      "url": "https://symphonics.fr/application/",
+      "snippet": "Pilotez vos équipements depuis l’application Symphonics : programmes, suivi de consommation, alertes et tutoriels vidéo pour bien …Read more"
+    },
+    {
+      "title": "Symphonics — Intelligence before investment",
+      "url": "https://symphonics.ai/",
+      "snippet": "PRODUCED BY SYMPHONICS STUDIOS Explore Duet, Flipside, Quartet, Showstopper and Box Set in our creative gallery. …Read more"
+    },
+    {
+      "title": "Espace énergie",
+      "url": "https://espaceclient.monenergie.symphonics.fr/",
+      "snippet": "Bienvenue sur votre espace client Symphonics Email"
+    }
+  ]
+}

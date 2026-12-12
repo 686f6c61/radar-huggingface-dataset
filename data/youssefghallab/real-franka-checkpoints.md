@@ -2,86 +2,86 @@
 
 ## Resumen
 
-Real-robot Franka checkpoints es una colección de pesos ajustados (fine-tuning) del modelo generativo de vídeo NVIDIA Cosmos-Predict2-2B-Video2World, adaptados como política de control robótico para un brazo Franka. El autor, YoussefGhallab, publica los checkpoints resultantes de un proceso de aprendizaje continuo (continual learning) sobre tres tareas secuenciales: apilar cuencos en orden de tamaño, colocar frutas en un plato y colocar un anillo en una varilla. El modelo se enmarca en la línea de trabajo REGEN (world-action model), que reutiliza un modelo de mundo vídeo-a-acción como base para generar acciones motoras.
+Real-robot Franka checkpoints es una colección de pesos de un modelo de acción mundial (world-action model) para control robótico, publicada por YoussefGhallab y derivada mediante ajuste fino del modelo base nvidia/Cosmos-Predict2-2B-Video2World. El repositorio contiene checkpoints entrenados sobre tres tareas secuenciales de manipulación con un brazo Franka: apilar cuencos por tamaño, colocar frutas en un plato y colocar un anillo en una varilla. La relevancia reside en que aplica aprendizaje continuo (continual learning) sobre un modelo generativo de vídeo preentrenado, convirtiéndolo en una política de control que predice secuencias de acciones a partir de observaciones visuales y del estado del robot.
 
-La relevancia de esta publicación es acotada pero concreta: demuestra la aplicación de un modelo de difusión de vídeo de 2B parámetros como política robótica real, con wrappers de inferencia que reciben dos imágenes y un estado de 7 dimensiones y emiten un chunk de 16x7 acciones. No es un modelo de propósito general ni un LLM: es un artefacto de investigación reproducible para experimentos de manipulación con Franka.
+El modelo sigue el paradigma REGEN (world-action model), en el que un modelo de difusión de vídeo preentrenado se reutiliza como base para la predicción de acciones. La interfaz de inferencia documentada recibe dos imágenes junto con un vector de estado de 7 dimensiones y produce un chunk de 16x7 acciones, es decir, una secuencia de 16 pasos de control de 7 grados de libertad. El repositorio ocupa 137 GB y está pensado para ejecutarse con Python 3.10, PyTorch 2.7 con CUDA y una GPU con aproximadamente 20 GB libres.
 
-La información disponible es escasa: no hay datos de benchmarks, idiomas, cuantizaciones ni parámetros activos. El repositorio ocupa 27,4 GB y la licencia se declara como "other", derivada de los términos de NVIDIA Cosmos-Predict2-2B-Video2World.
+La información publicada es escasa: no se detallan parámetros exactos, contexto, idiomas ni resultados de benchmarks. El repositorio se distribuye bajo licencia "other" derivada de NVIDIA Cosmos-Predict2-2B-Video2World, por lo que su uso y redistribución quedan sujetos a los términos del modelo base. Es un artefacto de investigación orientado a reproducir experimentos de manipulación robótica, no un modelo de propósito general.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Modelo de mundo vídeo-a-acción basado en NVIDIA Cosmos-Predict2-2B-Video2World (difusión) |
-| Parametros totales | 2B (heredados del modelo base) |
-| Parametros activos | no disponible |
+| Arquitectura | World-action model derivado de un modelo de difusión de vídeo (Cosmos-Predict2-2B-Video2World) |
+| Parámetros totales | no disponible (modelo base de 2B según su nombre) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | other (derivada de NVIDIA Cosmos-Predict2-2B-Video2World) |
-| Formato de pesos | no disponible (repo de 27,4 GB; la model card no detalla el formato) |
+| Formato de pesos | no disponible (checkpoints de PyTorch; el repo contiene código `shim/` y wrappers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de NVIDIA Cosmos-Predict2-2B-Video2World, un modelo generativo de vídeo de 2B parámetros, y se ajusta como política de control para un brazo Franka. La interfaz de inferencia descrita en la model card recibe dos imágenes más un estado de 7 dimensiones y produce un chunk de 16x7 acciones, lo que corresponde a un esquema de acción por chunks típico de políticas visomotoras. Los wrappers `regen_policy_absolute.py` y `regen_policy_delta.py` implementan dos modos de acción (absoluta y delta), y para las etapas de frutas y anillo se pasa un prompt de instrucción en el campo `instruction`.
+El modelo parte de nvidia/Cosmos-Predict2-2B-Video2World, un modelo de difusión para generación de vídeo condicionada por imagen y texto, y se adapta mediante ajuste fino al paradigma REGEN para convertirlo en una política de acción. La interfaz documentada recibe dos imágenes y un estado de 7 dimensiones, y emite un chunk de 16x7 acciones; los wrappers `regen_policy_absolute.py` y `regen_policy_delta.py` implementan las variantes de acción absoluta y delta. Para las etapas de frutas y anillo se pasa un prompt de instrucción en lenguaje natural.
 
-El entrenamiento se realizó mediante aprendizaje continuo sobre tres datasets privados del autor: `YoussefGhallab/stack_bowls_in_size_order_rc`, `YoussefGhallab/place_fruits_on_plate_rc` y `YoussefGhallab/place_ring_on_rod_rc`. No se especifican en la información disponible el número de tokens, la composición exacta de los datos, ni si se aplicaron técnicas de RLHF o DPO. El código de referencia es REGEN (commit `ccee162`), y el repositorio incluye un directorio `shim/` que sustituye a `flash_attn` y `transformer_engine`.
+El entrenamiento se realizó de forma secuencial sobre tres conjuntos de datos privados: `stack_bowls_in_size_order_rc`, `place_fruits_on_plate_rc` y `place_ring_on_rod_rc`, lo que configura un escenario de aprendizaje continuo en el que el modelo se adapta a nuevas tareas sin olvidar por completo las anteriores. No se especifican en la información disponible el número de tokens, la composición exacta de los datasets, ni si se aplicaron técnicas de RLHF o DPO. La inferencia requiere sustituir `flash_attn` y `transformer_engine` por los shims incluidos en el repositorio, lo que sugiere dependencias específicas de bajo nivel para el entrenamiento y la ejecución.
 
 ## Capacidades
 
-- Generación de acciones motoras para un brazo Franka a partir de dos imágenes y un estado de 7 dimensiones.
-- Producción de chunks de acción de 16x7, adecuados para control por bloques.
-- Soporte de dos modos de acción: absoluta y delta, mediante wrappers separados.
-- Condicionamiento por instrucción textual en las etapas de frutas y anillo (campo `instruction`).
-- Aprendizaje continuo secuencial sobre tres tareas de manipulación.
-- No se documentan capacidades de tool calling, agentes, multilingüismo, visión general, audio ni modo de razonamiento.
+- Predicción de acciones robóticas: genera chunks de 16x7 acciones a partir de dos imágenes y un estado de 7 dimensiones.
+- Control de un brazo Franka en tareas de manipulación: apilado de cuencos por tamaño, colocación de frutas en un plato y colocación de un anillo en una varilla.
+- Condicionamiento por instrucción en lenguaje natural para las etapas de frutas y anillo (prompt pasado como `instruction`).
+- Variantes de acción absoluta y delta mediante wrappers específicos.
+- Aprendizaje continuo: checkpoints entrenados secuencialmente sobre tres tareas.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, multilingüismo ni visión general más allá del uso como entrada de política.
 
 ## Casos de uso
 
-- Investigación en manipulación robótica con Franka: el modelo sirve como política de referencia para reproducir las tareas de apilado de cuencos, colocación de frutas y colocación de anillos, usando los wrappers y guías de despliegue incluidos.
-- Evaluación de aprendizaje continuo: permite estudiar cómo el ajuste secuencial sobre tres tareas afecta al rendimiento en cada una, comparando los checkpoints por etapa.
-- Prototipado de políticas vídeo-a-acción: el esquema de entrada (dos imágenes + estado 7D) y salida (chunk 16x7) es un punto de partida para integrar el modelo en bucles de control propios.
-- Comparación de modos de acción: los wrappers absoluto y delta permiten medir el efecto del espacio de acción en la estabilidad del control.
-- Reproducción de experimentos REGEN: el repositorio incluye el shim para `flash_attn` y `transformer_engine`, lo que facilita replicar el entorno sin esas dependencias.
-- Docencia y divulgación: como ejemplo concreto de reutilización de un modelo generativo de vídeo como política robótica, con instrucciones de despliegue paso a paso.
+- Reproducción de experimentos de manipulación robótica: el checkpoint permite replicar las tareas de apilado de cuencos y colocación de objetos con un Franka real, usando los wrappers y las guías de despliegue incluidas.
+- Investigación en world-action models: sirve como referencia para estudiar cómo un modelo de difusión de vídeo preentrenado se adapta a políticas de control con ajuste fino.
+- Estudio de aprendizaje continuo: los tres checkpoints secuenciales permiten analizar la retención y el olvido catastrófico entre tareas.
+- Evaluación de estrategias de acción absoluta frente a delta: los dos wrappers permiten comparar ambos enfoques sobre el mismo modelo base.
+- Desarrollo de pipelines de control con instrucciones en lenguaje natural: las etapas de frutas y anillo aceptan prompts, lo que facilita integrar el modelo en flujos donde la tarea se especifica textualmente.
+- Base para ajuste fino en nuevas tareas de manipulación: al derivar de Cosmos-Predict2-2B-Video2World, puede servir como punto de partida para otros conjuntos de datos robóticos propios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 20 GB libres en GPU, según indica la model card.
-- GPU recomendadas: no se especifican modelos concretos; la referencia a 20 GB libres apunta a GPUs de gama alta (por ejemplo, A100 40 GB, RTX 4090 24 GB) como mínimo práctico.
-- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) por el requisito de 20 GB, aunque no está confirmado en la información disponible.
-- Opciones de despliegue: inferencia con PyTorch 2.7 y CUDA, usando el código REGEN (commit `ccee162`) y los wrappers `regen_policy_absolute.py` / `regen_policy_delta.py`; el directorio `shim/` sustituye a `flash_attn` y `transformer_engine`. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: aproximadamente 20 GB libres en GPU para la inferencia, según la model card.
+- GPU recomendadas: no se especifican modelos concretos; se requiere una GPU con al menos 20 GB libres (por ejemplo, A100, H100 o RTX 4090 en función de la memoria disponible).
+- Cabe en GPU de consumo: sí, siempre que dispongan de unos 20 GB libres; no se detalla compatibilidad con GPUs de menor memoria.
+- Opciones de despliegue: código REGEN (repositorio GitHub con commit `ccee162`), PyTorch 2.7 con CUDA, Python 3.10, y los shims incluidos en `shim/` para sustituir `flash_attn` y `transformer_engine`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| YoussefGhallab/real-franka-checkpoints | 2B (base Cosmos-Predict2-2B-Video2World) | no disponible | Política robótica Franka (3 tareas) | other | Hugging Face, 0 descargas |
-| SeonghuJeon/franka-realrobot-final-checkpoints | no disponible | no disponible | Checkpoints de fine-tuning Franka real | no disponible | Hugging Face, checkpoints compactos .pt |
-| NVIDIA Cosmos-Predict2-2B-Video2World | 2B | no disponible | Generación de vídeo mundo-acción | no disponible en la información | Modelo base en Hugging Face |
+| Real-robot Franka checkpoints | no disponible (base 2B) | no disponible | no disponible | other | Hugging Face |
+| nvidia/Cosmos-Predict2-2B-Video2World | 2B (según nombre) | no disponible | no disponible | no disponible | Hugging Face |
+| REGEN (código de referencia) | no disponible | no disponible | no disponible | no disponible | GitHub |
 
-La comparativa es limitada: no hay datos públicos de rendimiento para ninguno de los tres, y el segundo repositorio solo se conoce por los resultados de búsqueda.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de los modelos comparables en la información proporcionada, por lo que la comparación cuantitativa no está disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al entrenarse con datasets privados de un único entorno y robot, el modelo probablemente no generaliza fuera de esa configuración.
-- Riesgo de alucinación: no aplica en el sentido de texto, pero sí existe riesgo de acciones inválidas o inseguras en el robot; no se documentan mecanismos de seguridad.
-- Limitaciones de contexto o idioma: no se dispone de información sobre ventana de contexto ni idiomas; el condicionamiento textual solo se usa en dos de las tres etapas.
-- Restricciones de licencia: licencia "other" derivada de NVIDIA Cosmos-Predict2-2B-Video2World; es necesario revisar los términos del modelo base antes de redistribuir o usar comercialmente.
-- Caveats para producción: repositorio con 0 descargas y 0 likes, sin benchmarks publicados; los checkpoints están pensados para investigación y reproducción, no para despliegue en producción. El requisito de ~20 GB de VRAM y las dependencias específicas (PyTorch 2.7, shim para `flash_attn` y `transformer_engine`) añaden fricción de integración.
-- Los datos de entrenamiento son privados, lo que impide auditar la composición del dataset.
+- La información publicada es muy limitada: no se detallan parámetros, contexto, idiomas ni resultados de evaluación.
+- El modelo está entrenado para tres tareas concretas de manipulación con un Franka; su generalización a otras tareas u otros robots no está documentada.
+- Los conjuntos de datos de entrenamiento son privados, lo que dificulta la reproducibilidad completa.
+- La licencia "other" derivada de NVIDIA Cosmos-Predict2-2B-Video2World impone condiciones adicionales; es necesario revisar los términos del modelo base antes de cualquier uso comercial o redistribución.
+- Requiere dependencias específicas (shims para `flash_attn` y `transformer_engine`) y una GPU con unos 20 GB libres, lo que limita su despliegue en entornos con menos recursos.
+- No se documentan sesgos, riesgos de alucinación ni comportamientos fuera de distribución; al tratarse de un modelo de control robótico, los fallos pueden traducirse en acciones físicas incorrectas.
+- No hay evidencia publicada de robustez ante cambios de iluminación, posiciones de objetos o variaciones del entorno.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/YoussefGhallab/real-franka-checkpoints
+- Modelo en Hugging Face: https://huggingface.co/YoussefGhallab/real-franka-checkpoints
 - Modelo base: https://huggingface.co/nvidia/Cosmos-Predict2-2B-Video2World
-- Código REGEN: https://github.com/ManishGovind/REGEN (commit `ccee162`)
+- Código REGEN: https://github.com/ManishGovind/REGEN
 - Dataset de apilado de cuencos: https://huggingface.co/datasets/YoussefGhallab/stack_bowls_in_size_order_rc
-- Dataset de frutas: https://huggingface.co/datasets/YoussefGhallab/place_fruits_on_plate_rc
-- Dataset de anillo: https://huggingface.co/datasets/YoussefGhallab/place_ring_on_rod_rc
-- Repositorio comparable: https://huggingface.co/SeonghuJeon/franka-realrobot-final-checkpoints
+- Dataset de frutas en plato: https://huggingface.co/datasets/YoussefGhallab/place_fruits_on_plate_rc
+- Dataset de anillo en varilla: https://huggingface.co/datasets/YoussefGhallab/place_ring_on_rod_rc

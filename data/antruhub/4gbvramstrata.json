@@ -5,7 +5,7 @@
   "author": "ANTRUhub",
   "url": "https://huggingface.co/ANTRUhub/4gbVramStrata",
   "created_at": "2026-12-04T17:37:34.000Z",
-  "updated_at": "2026-12-04T17:47:25.000Z",
+  "updated_at": "2026-12-11T08:56:29.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "gguf",
+    "beta",
     "inference-engine",
     "mixture-of-experts",
     "low-vram",
@@ -26,7 +27,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 54,
+  "downloads_30d": 57,
   "trending_score": 0,
   "parameters": 120320,
   "parameters_human": "120320",

@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ave, ventes aux enchères publiques, expertises et inventaires de ...",
-      "url": "http://www.ave.fr/",
-      "snippet": "Nos Ventes Futures Veuillez trouver le calendrier de nos prochaines ventes aux enchères publiques..."
-    },
-    {
-      "title": "ave, ventes aux enchères publiques, expertises et inventaires de ...",
-      "url": "https://ave.fr/ve",
-      "snippet": "Nos Ventes Futures Veuillez trouver le calendrier de nos prochaines ventes aux enchères publiques..."
-    },
-    {
-      "title": "AVE Ventes aux enchères, Commissaires-Priseurs - Interencheres",
-      "url": "https://www.interencheres.com/commissaire-priseur/ave-ventes-aux-encheres-3183",
-      "snippet": "Comment y arriver ? RER : Ligne A1 descendre a la station : Rueil-Malmaison. BUS : Ligne 144 ou 467 direction la Défense. Arrêt : …"
-    },
-    {
-      "title": "AVE | Maison de vente - Commissaire priseur",
-      "url": "https://www.moniteurdesventes.com/fr/auctioneer/196/AVE",
-      "snippet": "ave - Hôtel des Ventes aux Enchères de Rueil-Malmaison, société de ventes aux enchères, procède à la vente, à l’estimation …"
-    },
-    {
-      "title": "Avoventes.fr",
-      "url": "https://avoventes.fr/",
-      "snippet": "Bienvenue sur AVOVENTES : le site national de ventes aux enchères publiques immobilières, édité par le Conseil National des …"
-    }
-  ]
+  "sources": []
 }

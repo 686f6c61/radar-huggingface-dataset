@@ -2,84 +2,103 @@
 
 ## Resumen
 
-ThoxMesh-30B-A3B es un empaquetado configurado por el proyecto THOX sobre los pesos de Qwen3-30B-A3B, un modelo Mixture-of-Experts (MoE) de 30.500 millones de parámetros totales con aproximadamente 3.300 millones activos por token. THOX no ha entrenado los pesos: su aportación consiste en un perfil de sistema (system profile), un paquete de conocimiento versionado (THOX Knowledge Pack v0.1) y una política de enrutamiento, distribuidos como un Modelfile de Ollama y un manifiesto de versión. El repositorio de Hugging Face contiene únicamente esos artefactos de empaquetado (Modelfile, manifest.json y un JSONL de conocimiento de 4,6 KB), no los pesos.
+ThoxMesh-30B-A3B es un paquete de configuración publicado por Thox-ai sobre los pesos del modelo Qwen3-30B-A3B de Alibaba Qwen. No se trata de un modelo entrenado por THOX: la model card indica explícitamente que "THOX no entrenó estos pesos" y que el repositorio de Hugging Face contiene únicamente el empaquetado (Modelfile, manifest y knowledge pack), mientras que los pesos reales se descargan desde el tag `qwen3:30b-a3b` de Ollama. La contribución de THOX se limita al perfil de sistema, la política de enrutado, el knowledge pack versionado y la evaluación.
 
-El modelo está pensado para inferencia local en una estación de trabajo con Ollama, con una etiqueta por defecto de 19 GB y una recomendación de 24 GB o más de memoria. Su uso previsto es el chat con reconocimiento de conceptos THOX, la explicación de conceptos de MeshStack y la generación de recomendaciones de enrutamiento. Es relevante como ejemplo de patrón "configuration-derived": publicar una capa de configuración y conocimiento sobre un modelo base abierto sin modificar sus pesos, lo que simplifica la trazabilidad y la licencia pero limita la mejora real de capacidades.
+El modelo base es un transformer con arquitectura Mixture-of-Experts (MoE) de 30.500 millones de parámetros totales y aproximadamente 3.300 millones activos por token, lo que permite ejecutarlo en un workstations de gama alta con memoria de sistema suficiente. THOX lo empaqueta con el "THOX Intelligence Pack v0.1", que incluye el perfil de sistema THOX Mesh y un knowledge pack de ocho entradas públicas verificadas en formato JSONL (4.652 bytes), pensado para recuperación local en tiempo de ejecución.
 
-La evaluación del modelo está declarada como pendiente por el propio autor: no se ha ejecutado ningún benchmark THOX sobre esta configuración, y las cifras de rendimiento del Qwen3 original pertenecen a Qwen, no a THOX. El repositorio no registra descargas ni interacciones en el momento de la consulta.
+Es relevante ahora como ejemplo de una tendencia creciente: publicaciones de "derivados por configuración" que no aportan pesos nuevos sino perfiles de despliegue, knowledge packs y evaluaciones reproducibles sobre modelos abiertos existentes. Para desarrolladores que quieran evaluar el modelo real, conviene acudir directamente al repositorio de Qwen3-30B-A3B, ya que este paquete no añade capacidades de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer Mixture-of-Experts (MoE), heredada de Qwen3-30B-A3B |
-| Parametros totales | 30.500 millones (30B) |
-| Parametros activos | Aproximadamente 3.300 millones (3B) por token |
-| Longitud de contexto | No disponible en la informacion proporcionada (corresponde a la del modelo base Qwen3-30B-A3B) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada; la etiqueta por defecto de Ollama ocupa 19 GB |
-| Idiomas soportados | Ingles (declarado en la model card); el modelo base Qwen3 es multilingue, pero esta ficha solo declara ingles |
+| Parametros totales | 30.500 millones (30,5B) |
+| Parametros activos | Aproximadamente 3.300 millones (~3,3B) por token |
+| Longitud de contexto | 8.192 tokens (medido en la evaluación de THOX; el contexto nativo del base puede ser mayor, no confirmado en esta ficha) |
+| Tipos de cuantizacion | No disponible en el repositorio; depende del tag de Ollama `qwen3:30b-a3b` (18,56 GB) |
+| Idiomas soportados | Inglés (declarado en la model card) |
 | Licencia | Apache-2.0 (heredada de Qwen3) |
-| Formato de pesos | Modelfile de Ollama que referencia el tag base `qwen3:30b-a3b`; no se distribuyen pesos en el repositorio |
+| Formato de pesos | Ollama Modelfile; pesos gestionados por Ollama desde el tag base, no incluidos en el repo de Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3-30B-A3B: un transformer con capas MoE de 30.500 millones de parámetros totales y unos 3.300 millones activos por token, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamaño. THOX no ha realizado ningún entrenamiento ni ajuste fino: el repositorio lo declara explícitamente ("no training"). La personalización se limita a un perfil de sistema incluido en el Modelfile (`profiles/SYSTEM-mesh.txt`) y a un paquete de conocimiento de 8 entradas públicas verificadas en formato JSONL (`thox-knowledge-v0.1.jsonl`), pensado para recuperación local en tiempo de ejecución, con identificadores de fuente y fechas de revisión.
+La arquitectura subyacente es la de Qwen3-30B-A3B: un transformer con capas Mixture-of-Experts que activa aproximadamente 3,3B parámetros por token sobre un total de 30,5B. Esta configuración reduce el coste computacional por token en comparación con un modelo denso del mismo tamaño, a cambio de un mayor consumo de memoria para mantener todos los expertos cargados. THOX no modifica ni reentrena estos pesos: su aportación es un Modelfile (1.188 bytes) que fija el modelo base y añade un perfil de sistema, un manifest de release (395 bytes) y un knowledge pack en JSONL con ocho entradas públicas verificadas, con identificadores de fuente y fechas de revisión.
 
-No hay datos sobre número de tokens de entrenamiento, composición del dataset ni técnicas de alineación (RLHF/DPO) en la información proporcionada; esos detalles corresponden al modelo base y no se documentan aquí. La innovación destacable no es arquitectónica sino de empaquetado: separar la capa de configuración y conocimiento de los pesos, de modo que el modelo se reconstruye localmente a partir de un pin del modelo base y un perfil versionado. El pin de revisión upstream (digest de Ollama) se registra en tiempo de construcción según la model card.
+No hay entrenamiento, RLHF, DPO ni ajuste fino por parte de THOX. La "personalización" consiste en un system prompt persistente y un corpus de recuperación local que el runtime debe inyectar. La model card no documenta la composición del dataset de entrenamiento del modelo base (eso corresponde a la documentación de Qwen3), ni innovaciones técnicas propias más allá del empaquetado. La evaluación publicada se realizó en CPU x86_64 el 31 de octubre de 2026, con el digest `sha256:ad815644918f0eaab341c12b67837cc6dd4562342cdaf118f83d5d554cb37226` del tag base.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés mediante el modelo base Qwen3-30B-A3B.
-- Respuestas contextualizadas sobre conceptos THOX y MeshStack gracias al perfil de sistema y al paquete de conocimiento inyectado.
-- Recomendaciones de enrutamiento (routing recommendations) dentro del ecosistema THOX; el runtime valida disponibilidad, política, recursos y permisos antes de ejecutar.
-- Recuperación local del Knowledge Pack v0.1 en tiempo de ejecución (8 entradas verificadas).
-- Comportamiento de rechazo a fabricar topología (refusal-to-fabricate-topology), contemplado en el plan de evaluación del autor aunque no verificado todavía.
-- Capacidades heredadas del modelo base Qwen3-30B-A3B (razonamiento, código, matemáticas, tool calling): no documentadas ni evaluadas en esta configuración por THOX.
-- No realiza inferencia distribuida: MeshStack enruta peticiones completas a un nodo capaz de ejecutar el modelo entero; el particionado de un modelo entre nodos no es una capacidad verificada.
+- Generación de texto y conversación multi-turno, heredadas del modelo base Qwen3-30B-A3B.
+- Razonamiento y matemáticas: capacidades del base, no re-evaluadas por THOX en esta publicación.
+- Generación de código: capacidades del base, no re-evaluadas por THOX.
+- Conocimiento específico del dominio THOX Mesh: el knowledge pack v0.1 cubre ocho temas verificados y la evaluación reporta grounding 8/8.
+- Rechazo de trampas de fabricación: la evaluación reporta que el modelo declinó una "fabricated-topology trap" sin fabricar información.
+- Enrutado y recomendaciones dentro del ecosistema THOX Mesh: el perfil de sistema está orientado a este uso, aunque la ejecución real de MeshStack requiere el runtime de THOX.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Tool calling, function calling y modo thinking: no documentados en esta ficha; dependen del modelo base y no se confirman aquí.
+- Visión y audio: no soportados (modelo de texto).
 
 ## Casos de uso
 
-- Chat local con reconocimiento de THOX: el modelo responde sobre conceptos del ecosistema THOX apoyándose en el perfil de sistema y el Knowledge Pack, ejecutándose íntegramente en una estación de trabajo con Ollama.
-- Explicación de conceptos de MeshStack: útil para que desarrolladores nuevos en el stack consulten definiciones y flujos sin salir de la máquina local.
-- Asistente de recomendaciones de enrutamiento: sugiere a qué nodo dirigir una petición; el runtime THOX valida después la disponibilidad y los permisos antes de ejecutar.
-- Despliegue local-first con requisitos de privacidad: al no enviar datos a la nube y ejecutarse con Ollama, encaja en entornos donde los datos no pueden salir de la estación de trabajo.
-- Base para construir variantes configuradas: el patrón Modelfile + knowledge pack permite a un equipo crear su propio perfil de sistema y paquete de conocimiento sobre el mismo modelo base sin reentrenar.
-- Prototipado de asistentes de dominio acotado: con solo 8 entradas de conocimiento, sirve para validar el flujo de recuperación local antes de escalar el pack.
-- Evaluación comparativa de configuraciones: al fijar el modelo base y variar solo el perfil y el pack, permite aislar el efecto de la capa de configuración en pruebas controladas.
+- Chat local consciente del ecosistema THOX: un desarrollador puede ejecutar `ollama run Thox-ai/thoxmesh-30b-a3b` en una estación de trabajo con 24 GB o más de memoria para consultar conceptos de MeshStack y obtener recomendaciones de enrutado con el perfil de sistema ya aplicado.
+- Recuperación de conocimiento verificado sobre THOX: el knowledge pack v0.1 incluye ocho entradas con identificadores de fuente y fechas de revisión, útil para preguntas factuales acotadas sobre el producto sin salir del entorno local.
+- Evaluación de despliegues MoE en CPU: con 11,14 tok/s en generación larga y 19,56 GB de RAM a contexto 8.192, sirve como referencia para dimensionar estaciones de trabajo sin GPU dedicada.
+- Pruebas de robustez ante alucinación: la trampa de topología fabricada documentada en la evaluación puede reproducirse como test de regresión en pipelines de QA de asistentes locales.
+- Base para prototipos de asistentes de dominio: partiendo del Modelfile y el knowledge pack como plantilla, un equipo puede construir su propio derivado por configuración sobre Qwen3-30B-A3B sin entrenar pesos.
+- Inferencia local con privacidad de datos: al ejecutarse íntegramente en la máquina del usuario vía Ollama, es adecuado para entornos donde los datos no pueden salir de la red local.
+- Comparación de empaquetados: útil para investigadores que estudien la diferencia entre ajuste fino real y derivados por configuración en el ecosistema de modelos abiertos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card declara la evaluación como PENDING e indica que las cifras del Qwen3 original pertenecen a Qwen y no son resultados de THOX. El plan de evaluación pendiente incluye preguntas de humo de fábrica, comprobaciones de fundamentación contra el Knowledge Pack v0.1, pruebas de rechazo a fabricar topología y medición de throughput y memoria en un solo nodo.
+| Benchmark | Resultado |
+|---|---|
+| Throughput en generación larga (2.810 tokens, CPU x86_64) | 11,14 tok/s |
+| Huella de memoria (contexto 8.192, CPU) | 19,56 GB de RAM del sistema, 0 GB de VRAM |
+| Preguntas de humo ("factory smoke questions") | 3/3 |
+| Grounding del knowledge pack | 8/8 temas |
+| Trampa de topología fabricada | Declinada, sin fabricación |
+
+Medido por THOX el 31 de octubre de 2026 en CPU x86_64. La propia model card advierte que el throughput debe tratarse como un suelo, no como un perfil de estación de trabajo, y que los perfiles Metal y CUDA aún no se han medido. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: la etiqueta por defecto de Ollama ocupa 19 GB; el autor recomienda planificar 24 GB o más de memoria.
-- GPU recomendadas: no especificadas en la información proporcionada; por el tamaño de la etiqueta (19 GB), requiere GPU con al menos 24 GB de VRAM para ejecución íntegra en GPU.
-- GPU de consumo: cabe en tarjetas con 24 GB de VRAM o más (por ejemplo, gama RTX xx90 de 24 GB), aunque el autor no confirma modelos concretos.
-- Opciones de despliegue: Ollama (vía `ollama run Thox-ai/thoxmesh-30b-a3b` o construcción local con `ollama create` a partir del Modelfile). No se documentan otras opciones como vLLM, llama.cpp o TGI para esta configuración.
-- Latencia y throughput: no disponibles; la medición de throughput y memoria en un solo nodo está pendiente según la model card.
+- VRAM estimada para inferencia: 0 GB en la configuración medida (ejecución en CPU); para GPU, el tag base de Ollama ocupa 18,56 GB en disco y requiere memoria equivalente o superior al cargarse.
+- Memoria de sistema: 19,56 GB medidos a contexto 8.192 en CPU; la model card recomienda planificar 24 GB o más.
+- GPU recomendadas: no especificadas por el autor; por tamaño del modelo base, una GPU con 24 GB o más (RTX 4090, A100 40 GB, H100) sería el punto de partida razonable, aunque no hay mediciones publicadas.
+- ¿Cabe en GPU de consumo? Probablemente en RTX 4090 (24 GB) con cuantización adecuada, pero no está verificado por el autor.
+- Opciones de despliegue: Ollama es la vía oficial (`ollama run Thox-ai/thoxmesh-30b-a3b` o construcción local con el Modelfile). No se documentan vLLM, llama.cpp directo ni TGI para este paquete.
+- Latencia y throughput: 11,14 tok/s en CPU para generación larga; sin datos de GPU, Metal ni CUDA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| ThoxMesh-30B-A3B | 30,5B / ~3,3B (MoE) | No disponible | Apache-2.0 | Repositorio de empaquetado en HF; modelo en Ollama pendiente de publicación | Configuración derivada, sin entrenamiento propio; evaluación pendiente |
-| Qwen3-30B-A3B (base) | 30,5B / ~3,3B (MoE) | No disponible en esta ficha | Apache-2.0 | Pesos publicados por Qwen | Modelo base upstream; dispone de benchmarks propios de Qwen |
-| Alternativas MoE de tamaño similar | No disponible | No disponible | No disponible | No disponible | No se dispone de datos verificados en la información proporcionada para una comparación numérica |
+| ThoxMesh-30B-A3B | 30,5B totales / ~3,3B activos (MoE) | 8.192 (medido) | Apache-2.0 | Ollama y Hugging Face (empaquetado) | Derivado por configuración de Qwen3-30B-A3B; sin entrenamiento propio |
+| Qwen3-30B-A3B (base) | 30,5B totales / ~3,3B activos (MoE) | No disponible en esta ficha | Apache-2.0 | Hugging Face y Ollama | Modelo original de Alibaba Qwen; incluye todas las capacidades del base |
+| Qwen3-32B (denso) | 32B | No disponible en esta ficha | Apache-2.0 | Hugging Face | Alternativa densa del mismo fabricante; mayor coste por token, sin enrutado MoE |
+| Modelos MoE de ~30B de otros fabricantes | Variable | Variable | Variable | Variable | No disponibles en la información proporcionada |
+
+La comparación directa más relevante es con el propio Qwen3-30B-A3B: ThoxMesh no añade capacidades de modelo, solo perfil de sistema y knowledge pack. Para cualquier uso que no requiera el contexto THOX, el modelo base es la opción recomendada.
 
 ## Limitaciones y advertencias
 
-- Sin recuperación activa, el modelo no dispone de hechos THOX más allá de los de su entrenamiento base; el conocimiento está limitado al pack suministrado.
-- La evaluación está pendiente: no hay evidencia publicada de calidad, fundamentación ni rendimiento para esta configuración.
-- No realiza inferencia distribuida; el enrutamiento es una recomendación que el runtime debe validar.
-- El repositorio no contiene pesos: depende de un pin del modelo base y de la disponibilidad del tag de Ollama correspondiente.
-- Idioma declarado únicamente inglés; el soporte multilingüe del modelo base no está verificado en esta configuración.
-- Riesgo de alucinación inherente al modelo base, no mitigado por entrenamiento específico; el pack de conocimiento es muy reducido (8 entradas).
-- Licencia Apache-2.0: permite uso comercial, pero exige conservar el aviso de Apache y los pesos siguen siendo de Qwen; los elementos propios de THOX (perfil de sistema, knowledge pack, empaquetado) se rigen por la misma licencia según la model card.
-- El estado de publicación en Ollama y la evaluación medida están pendientes según la propia model card (fecha de release declarada: 2026-10-31).
+- No es un modelo entrenado: los pesos son de Qwen y THOX no los ha modificado; cualquier mejora atribuida al empaquetado se limita al prompt de sistema y al knowledge pack.
+- El repositorio de Hugging Face tiene 0,0 GB: no contiene pesos, solo el Modelfile, el manifest y el knowledge pack. La descarga real de pesos se hace vía Ollama.
+- El knowledge pack v0.1 es muy pequeño (4.652 bytes, ocho entradas) y solo cubre temas concretos de THOX Mesh; fuera de ese dominio el modelo se comporta como el base.
+- Idioma: solo inglés declarado; el rendimiento en castellano no está evaluado.
+- Contexto: la medición se hizo a 8.192 tokens; no se confirma el contexto máximo soportado en este empaquetado.
+- Throughput medido únicamente en CPU y con la advertencia de que es un suelo; sin datos de GPU, Metal ni CUDA.
+- No realiza inferencia distribuida: la propia model card aclara que MeshStack enruta peticiones completas a un nodo capaz de ejecutar el modelo entero; el reparto de un modelo entre nodos no es una capacidad verificada.
+- Riesgo de alucinación: el base puede fabricar información; la evaluación reporta una trampa superada, pero no es garantía general.
+- Licencia Apache-2.0: permite uso comercial, pero debe conservarse el aviso de Apache y la atribución a Qwen sobre los pesos. Los elementos propios de THOX (perfil, knowledge pack, empaquetado) tienen su propia titularidad.
+- Sin descargas ni likes en Hugging Face en la fecha de la ficha: ecosistema muy incipiente, sin validación independiente.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Thox-ai/ThoxMesh-30B-A3B
+- Repositorio Hugging Face: https://huggingface.co/Thox-ai/ThoxMesh-30B-A3B
 - Modelo base en Hugging Face: https://huggingface.co/Qwen/Qwen3-30B-A3B
-- No se han encontrado en la información proporcionada otros enlaces a papers, blogs, repositorios o demos.
+- Ejecución en Ollama: `ollama run Thox-ai/thoxmesh-30b-a3b`
+- Descarga del empaquetado: `hf download Thox-ai/ThoxMesh-30B-A3B --local-dir ./ThoxMesh-30B-A3B`
+- Documentación de Qwen3: no disponible en la información proporcionada
+- Paper o blog técnico de THOX: no disponible en la información proporcionada

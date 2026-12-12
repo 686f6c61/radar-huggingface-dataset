@@ -2,118 +2,115 @@
 
 ## Resumen
 
-Pant-4B es un modelo de lenguaje de 4.205.751.296 parámetros (4,21B) especializado en galés (cymraeg) y construido por el desarrollador independiente hledwards33 sobre `Qwen/Qwen3.5-4B` y `Qwen/Qwen3.5-4B-Base`. Su objetivo es doble: por un lado, mejorar la fluidez, la traducción y el razonamiento en galés sin degradar las capacidades del modelo base en inglés; por otro, servir como motor ligero ejecutable localmente (incluso en smartphone) para herramientas de aprendizaje de idioma como Google's CR Language Teacher.
+Pant-4B es un modelo de lenguaje de 4.205.751.296 parametros (4,21B) especializado en lengua galesa (cymraeg) y en traduccion ingles-gales, desarrollado por el autor independiente hledwards33. Se construye sobre `Qwen/Qwen3.5-4B` y `Qwen/Qwen3.5-4B-Base` mediante un pipeline de tres etapas que combina adaptacion de tokenizer, preentrenamiento continuado, ajuste supervisado con regularizacion KL y calibracion de preferencias con DPO. El objetivo declarado del proyecto es disponer de un modelo ligero ejecutable localmente en telefonos moviles que sirva como motor principal para el aprendizaje y uso del gales.
 
-El modelo parte de la familia Qwen3.5 (arquitectura transformer densa, sin MoE) y se entrena en tres etapas: preentrenamiento continuado con rsLoRA sobre 400M tokens de corpus galés y bilingüe del sector público, fusión de un "chat vector" con el modelo instruct, SFT regularizado con KL y replay, y finalmente calibración de preferencias con DPO. La innovación más destacable es la ampliación quirúrgica del tokenizador: solo dos tokens nuevos, `ŵ` y `ŷ`, alineados antes de adaptar el resto de capas.
+El modelo aborda un problema concreto: los modelos generalistas multilingues rinden de forma notablemente inferior en gales, un idioma de bajos recursos con ortografia propia (digrafos y vocales con circunflejo y dieresis). Pant-4B anade los dos caracteres que Qwen tokenizaba de forma ineficiente (la w y la y con circunflejo minusculas) y entrena sobre corpus publicos galeses y bilingues del sector publico, logrando una mejora medible sobre el modelo base en la suite oficial BangorAI/cymraeg-bench.
 
-Es relevante ahora porque demuestra que con un presupuesto de cómputo muy reducido (70 libras en GPUs H100, L40S y L4 vía Modal) se puede especializar un modelo de 4B en un idioma de bajos recursos y superar al baseline en benchmarks específicos de galés (CymraegBench: 57,84 frente a 52,52), manteniendo licencia Apache 2.0 y pesos en safetensors y GGUF para despliegue local.
+La relevancia actual reside en su enfoque de eficiencia: todo el entrenamiento, experimentacion y evaluacion se ejecuto en GPUs NVIDIA H100, L40S y L4 (via Modal) con un coste total declarado de 70 libras. Se distribuye con licencia Apache 2.0, en formatos safetensors, GGUF y litert-lm, lo que facilita su despliegue tanto en servidor como en dispositivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen3.5, tag `qwen3_5_text`) |
+| Arquitectura | Transformer decoder-only (derivada de Qwen3.5-4B) |
 | Parametros totales | 4.205.751.296 (4,21B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen3.5-4B soporta contexto largo; se mencionan especialistas SFT de 4k y 16k) |
-| Tipos de cuantizacion | GGUF Q8_0 (casi sin perdida) y Q4_K_M (4 bits); pesos BF16 en safetensors |
-| Idiomas soportados | Galés (cy) e inglés (en) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16, Q8_0 (GGUF), Q4_K_M (GGUF); formato litert-lm |
+| Idiomas soportados | Gales (cy), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF |
+| Formato de pesos | safetensors, GGUF, litert-lm |
 
 ## Arquitectura y entrenamiento
 
-Pant-4B es un transformer denso derivado de Qwen3.5-4B, sin mezcla de expertos. El entrenamiento se estructuro en tres etapas. Primero, un preentrenamiento continuado sobre `Qwen/Qwen3.5-4B-Base` con 400M tokens de corpus galeses y bilingües del sector público (Cofnod y Cynulliad, Llyw Cymru, legislation.gov.uk, memorias de traducción de BydTermCymru y Cardiff University, transcripciones de Bangor, Wikipedia, HPLT2.0, FineWeb-2 y Civil Comments). Antes de adaptar el resto de capas se alinearon dos tokens nuevos del tokenizador (`ŵ` y `ŷ`, que el vocabulario nativo de 248.077 tokens partía en bytes UTF-8) con todas las demás capas congeladas; después se aplicó rsLoRA conjunto. El delta de pesos galeses se fusionó en el modelo instruct con α = 0,625.
+El modelo parte de la arquitectura transformer decoder-only de Qwen3.5-4B. El entrenamiento se estructuro en tres etapas. En la primera se adapto el tokenizer de `Qwen/Qwen3.5-4B-Base` anadiendo los caracteres galeses minusculos w y y con circunflejo (dos tokens nuevos sobre los 243 slots de embedding libres del vocabulario nativo de 248.077 tokens), se entrenaron solo esos embeddings nuevos con el resto congelado y despues se desbloquearon adaptadores rsLoRA para un preentrenamiento continuado conjunto sobre 400M tokens de corpus galeses y bilingues del sector publico. El delta de pesos resultante se integro en el modelo Instruct con un factor alpha de 0,625 (chat vector merge).
 
-La segunda etapa fue un SFT regularizado con pérdida por ejemplo, regularización KL contra una referencia y replay del preentrenamiento continuado, para enseñar registro, respuestas sí/no con eco verbal, parsing de intenciones y traducción de formato largo. La clave fue combinar un especialista práctico de 4k con un especialista de traducción de 16k en lugar de forzar una sola ejecución. La tercera etapa fue DPO con rsLoRA y regularización KL, con un anclaje NLL estilo RPO: se tradujeron 599 ejemplos CC0 de Civil Comments al galés para recalibrar las decisiones binarias y se usaron 600 pares de preferencia únicos que cubren 25 tiempos y paradigmas de persona para la conjugación con eco verbal. El modelo final es una fusión lineal 50/50 de los dos modelos DPO. Todo el entrenamiento y la evaluación se ejecutaron en H100, L40S y L4 con un coste total de 70 libras.
+La segunda etapa consistio en ajuste supervisado con regularizacion por divergencia KL respecto al modelo de la etapa 1 y replay del preentrenamiento continuado, para ensenar registro gales, respuestas si/no por eco de verbo, parsing de intenciones y traduccion sin degradar el razonamiento. Se entrenaron por separado un especialista en gales practico (4.000 ejemplos) y un especialista en traduccion (16.000 ejemplos), cuyos pesos se interpolaron linealmente al 60/40, produciendo una curva superaditiva que supero a ambos modelos padres. La tercera etapa aplico DPO con rsLoRA regularizado por KL y un ancla NLL estilo RPO sobre pares de clasificacion de toxicidad traducidos al gales, ejemplos de registro y traduccion, seguido de una segunda pasada DPO sobre 600 pares de preferencia de paradigmas de eco de verbo y ejemplos del lexico gales; los dos checkpoints DPO se promediaron linealmente al 50/50.
+
+Todas las etapas de entrenamiento se filtraron contra los 33.657 items publicos de CymraegBench mediante SHA-256 normalizado exacto y por frase, coincidencia exacta de ventana deslizante de 13-gramas y MinHash LSH de 13-gramas con Jaccard >= 0,5, con cero solapamientos declarados.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en galés e inglés, con mejoras medidas en razonamiento (`Rhesymu`) y galés práctico (`Ymarferol`) sobre el baseline.
-- Traducción inglés-galés de alta calidad, especialmente en dominio legislativo y administrativo (BLEU de 46,93 frente a 29,81 del baseline).
-- Comprensión y producción de registro formal e informal en galés, incluidas formas de cortesía y conjugación con eco verbal.
-- Parsing de intenciones (intent parsing) para asistentes conversacionales.
-- Respuestas sí/no calibradas mediante DPO, con tasas de rechazo del 0,00% y de respuestas inválidas del 0,05%.
-- Conversación multi-turno (pipeline `conversational`, endpoints compatibles).
-- Capacidades heredadas del modelo base Qwen3.5-4B en instrucciones y razonamiento general, aunque no verificadas de forma independiente en esta ficha.
+- Generacion de texto y razonamiento en gales e ingles, con modo de pensamiento desactivable (etiquetas think).
+- Traduccion ingles-gales y gales-ingles, con BLEU de 46,93 en CymraegBench.
+- Gales practico: registro, respuestas afirmativas y negativas por eco de verbo y parsing de intenciones.
+- Clasificacion de toxicidad en gales (usada durante el entrenamiento con DPO).
+- Conversacion multi-turno (pipeline conversational declarado en Hugging Face).
 - Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de visión o audio: no disponible en la informacion proporcionada.
-- Modo thinking: la evaluación se hizo con `enable_thinking=False`; el modelo base expone etiquetas think, pero no se documenta su comportamiento en Pant-4B.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponibles.
+- Ejecucion local en dispositivos moviles mediante el formato litert-lm.
 
 ## Casos de uso
 
-- Traducción de documentación legislativa y administrativa: el modelo alcanza BLEU 46,93 en el conjunto de legislación de CymraegBench, por lo que es adecuado para traducir textos normativos y materiales del sector público galés con revisión humana posterior.
-- Asistente de aprendizaje de galés en el móvil: su tamano de 4,21B y las cuantizaciones GGUF Q4_K_M permiten ejecutarlo localmente en dispositivos de gama alta, sirviendo como motor para aplicaciones tipo CR Language Teacher con conversación y corrección de registro.
-- Atención al cliente bilingüe en Gales: puede gestionar conversaciones multi-turno en galés e inglés, incluidas respuestas sí/no calibradas y formulaciones de cortesía, integrado en un backend conversacional compatible con endpoints.
-- Parsing de intenciones para asistentes de voz o chat: el entrenamiento incluye el corpus `techiaith/macsen_intent_parsing`, lo que lo hace util para clasificar intenciones de usuario en gales antes de enrutar a servicios.
-- Traducción de contenido editorial y memorias de traducción: entrenado con memorias de BydTermCymru y Cardiff University, puede asistir en la localización de material divulgativo y terminología especializada.
-- Generación de material didáctico y ejercicios de conjugación: los 600 pares de preferencia sobre 25 tiempos y paradigmas de persona permiten generar ejercicios de verbos galeses con formas correctas.
-- Moderación y clasificación de comentarios en gales: el uso de Civil Comments traducidos al galés lo habilita para tareas de análisis de sentimiento y clasificación de toxicidad en ese idioma.
-- Despliegue en entornos con recursos limitados: al caber en una sola GPU consumer o en CPU con llama.cpp/Ollama, sirve para prototipos y demos sin infraestructura cloud.
+- Ensenanza del gales en aplicaciones moviles: el modelo esta pensado como motor principal de un profesor de idiomas (Google CR Language Teacher), ejecutable localmente en telefono gracias a los formatos litert-lm y GGUF Q4_K_M, lo que permite practicar sin conexion.
+- Traduccion de documentacion publica: util para traducir textos administrativos y legislativos ingles-gales, ya que el corpus de entrenamiento incluye legislation-gov-uk y llyw-cymru; el BLEU de 46,93 lo hace adecuado para borradores que un revisor humano pule.
+- Atencion al cliente bilingue en Gales: conversaciones multi-turno en gales e ingles con respuestas por eco de verbo, un rasgo gramatical que el modelo fue entrenado especificamente para manejar.
+- Normalizacion y enriquecimiento de textos galeses: la tokenizacion corregida de w y y con circunflejo reduce la fragmentacion en palabras galesas, lo que mejora el procesamiento de corpus y la busqueda lexica.
+- Clasificacion de contenido toxico en gales: el modelo fue calibrado con DPO sobre pares de toxicidad traducidos, por lo que puede usarse como filtro de moderacion en comunidades galesas.
+- Prototipado de bajo coste en investigacion: con 4,21B de parametros y cuantizacion Q4_K_M, cabe en GPUs de consumo y permite iterar en experimentos de NLP para lenguas de bajos recursos con presupuesto reducido.
+- Asistentes de escritura para medios galeses: generacion y revision de texto en registro formal gales, apoyandose en el ajuste supervisado de registro.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre CymraegBench v0.1 (BangorAI/cymraeg-bench, `--max-cases 100 --seed 1`, BF16, vLLM, temperature=0, `enable_thinking=False`), sin solapamiento con los datos de entrenamiento:
+Resultados declarados por el autor sobre la suite oficial BangorAI/cymraeg-bench v0.1 (2.053 casos emparejados en 26 suites, `--max-cases 100 --seed 1`, BF16, vLLM, temperature=0, thinking desactivado). Los valores no estan verificados de forma independiente.
 
-| Modelo | Parametros | Overall | Razonamiento (Rhesymu) | Gales practico (Ymarferol) | BLEU legislacion | Rechazos | Invalidos |
+| Modelo | Parametros | Overall | Razonamiento (Rhesymu) | Gales practico (Ymarferol) | BLEU traduccion | Rechazos | Invalidos |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Qwen/Qwen3.5-4B (baseline) | 4,21B | 52,52 | 49,14 | 55,89 | 29,81 | 0,00% | 0,10% (2) |
+| Qwen/Qwen3.5-4B | 4,21B | 52,52 | 49,14 | 55,89 | 29,81 | 0,00% | 0,10% (2) |
 | Pant-4B | 4,21B | 57,84 | 54,01 | 61,67 | 46,93 | 0,00% | 0,05% (1) |
 
-Progresion por etapas de entrenamiento:
+Rendimiento por formato y runtime en el mismo harness:
 
-| Etapa | Overall | Razonamiento | Gales practico | BLEU |
-|---|---:|---:|---:|---:|
-| 0. Baseline (Qwen3.5-4B) | 52,52 | 49,14 | 55,89 | 29,81 |
-| 1. CPT + fusion de chat vector | 53,90 | 54,57 | 53,22 | 41,60 |
-| 2. SFT regularizado | 55,27 | 52,43 | 58,11 | 46,18 |
-| 3. Calibracion de preferencias (DPO) | 57,84 | 54,01 | 61,67 | 46,93 |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la informacion disponible.
+| Formato y runtime | Overall | Rhesymu | Ymarferol | BLEU | Rechazos | Invalidos |
+|---|---:|---:|---:|---:|---:|---:|
+| BF16 (vLLM) | 57,84 | 54,01 | 61,67 | 46,93 | 0,00% | 0,05% (1) |
+| Pant-4B-Q8_0.gguf (llama.cpp) | 57,65 | 53,07 | 62,22 | 46,92 | 0,00% | 0,05% (1) |
+| Pant-4B-Q4_K_M.gguf (llama.cpp) | 54,82 | 51,86 | 57,78 | 44,17 | 0,00% | 0,15% (3) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: en BF16, aproximadamente 8,4 GB solo para pesos (4,21B x 2 bytes), mas overhead de KV cache; en GGUF Q8_0, en torno a 4,5 GB; en Q4_K_M, aproximadamente 2,5-3 GB.
-- GPU recomendadas: H100, L40S y L4 fueron las usadas por el autor para entrenamiento y evaluacion; para inferencia, A100 o L40S ofrecen margen amplio con contexto largo.
-- GPU consumer: cabe en tarjetas con 8 GB o mas en Q4_K_M (RTX 3060 Ti, RTX 4060, RTX 4070) y en 12-16 GB en Q8_0 o BF16 (RTX 4070 Ti, RTX 4080, RTX 4090).
-- Despliegue: llama.cpp y Ollama mediante los GGUF oficiales (Q8_0 y Q4_K_M); vLLM para BF16 en servidor (fue el harness de evaluacion); TGI no documentado.
-- Latencia y throughput: no disponibles en la informacion proporcionada; el autor reporta que el objetivo es ejecucion local en smartphone, lo que sugiere viabilidad en CPU con Q4_K_M, pero sin cifras publicadas.
+- VRAM estimada para inferencia: en BF16, aproximadamente 8,4 GB solo para pesos (2 bytes por parametro); con Q8_0, en torno a 4,5 GB; con Q4_K_M, alrededor de 2,5-3 GB mas overhead de contexto.
+- GPU recomendadas: H100 y L40S para entrenamiento y evaluacion (usadas por el autor); L4 valida para inferencia. Para servicio en produccion, A100 o H100 permiten mayor throughput con vLLM.
+- GPU de consumo: el modelo cabe en tarjetas con 8 GB o mas en Q4_K_M (por ejemplo RTX 3060 Ti, RTX 4060, RTX 4070) y en 12-16 GB en Q8_0 o BF16.
+- Opciones de despliegue: vLLM (verificado en BF16), llama.cpp y llama-server (verificado con Q8_0 y Q4_K_M), Ollama mediante GGUF, y litert-lm para movil.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en cymraeg-bench | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Pant-4B | 4,21B | No disponible | Especializado en gales (cy/en) | Apache 2.0 | Hugging Face (safetensors + GGUF) |
-| Qwen/Qwen3.5-4B | 4,21B | No disponible | Modelo generalista multilingue | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3.5-4B-Base | 4,21B | No disponible | Base para preentrenamiento continuado | Apache 2.0 | Hugging Face |
+| Pant-4B | 4,21B | no disponible | 57,84 overall; BLEU 46,93 | Apache 2.0 | Hugging Face (safetensors, GGUF, litert-lm) |
+| Qwen/Qwen3.5-4B | 4,21B | no disponible | 52,52 overall; BLEU 29,81 | no disponible en la informacion | Hugging Face |
+| Otros modelos especializados en gales de tamano comparable | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Frente al baseline Qwen3.5-4B, Pant-4B mejora +5,32 puntos en CymraegBench y +17,12 puntos de BLEU en legislacion, con el mismo tamano y licencia. No se dispone de datos de otros modelos especializados en galés en la informacion proporcionada para una comparacion adicional.
+La unica comparacion con datos verificables es contra el modelo base Qwen3.5-4B, sobre el que Pant-4B mejora 5,32 puntos en la puntuacion global y 17,12 puntos de BLEU en traduccion, a igualdad de parametros.
 
 ## Limitaciones y advertencias
 
-- Recuerdo geografico y enciclopedico debil: en el suite `welsh-bilingual-placenames` el modelo obtiene un 12,0%, segun reconoce el autor, por haber priorizado el cero solapamiento con CymraegBench frente a la memorizacion.
-- Riesgo de alucinacion en nombres propios, toponimos y datos factuales, especialmente en dominios poco representados en el corpus de entrenamiento.
-- Sesgos: el corpus incluye Civil Comments y datos del sector publico, lo que puede introducir sesgos de dominio administrativo y de moderacion; no se documenta una evaluacion de sesgos independiente.
-- Cobertura limitada a gales e ingles; el comportamiento en otros idiomas no esta evaluado y probablemente degrade las capacidades multilingues del Qwen3.5 base.
-- Los benchmarks son declarados por el autor y no estan verificados de forma independiente (`verified: false` en el model-index); la evaluacion se limita a 100 casos por suite con semilla fija.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-4B tiene sus propios terminos que deben respetarse.
-- El tokenizador ampliado con `ŵ` y `ŷ` puede requerir actualizar el vocabulario en herramientas de inferencia; los GGUF oficiales ya lo incorporan.
-- No hay datos publicados sobre tool calling, agentes multi-paso ni modo thinking, por lo que no deben asumirse en produccion sin validacion previa.
-- El modelo se creo en diciembre de 2026 y no tiene descargas ni likes, por lo que carece de validacion de la comunidad.
+- Sesgos conocidos: el corpus incluye google/civil_comments y datos del sector publico; los sesgos de esas fuentes pueden propagarse al modelo. No se documenta una evaluacion de sesgos independiente.
+- Riesgo de alucinacion: no se han publicado tasas de alucinacion especificas; como modelo de 4,21B, el riesgo en tareas de conocimiento factual es relevante y requiere verificacion.
+- Limitaciones de idioma: el modelo esta disenado para gales e ingles; su rendimiento en otros idiomas no esta documentado y probablemente sea inferior al del modelo base.
+- Longitud de contexto: no se especifica en la informacion disponible, lo que impide garantizar casos de uso con documentos largos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los datasets de origen (algunos del sector publico y de Techiaith) antes de redistribuir derivados.
+- Resultados no verificados: las puntuaciones de benchmark son declaradas por el autor (`verified: false`) y no han pasado una revision independiente.
+- Dependencia del harness: la evaluacion usa `--max-cases 100 --seed 1`, un subconjunto de los 2.053 casos, por lo que la varianza estadistica puede ser apreciable.
+- Modelo de nicho: fuera del dominio gales-ingles, su utilidad frente a alternativas generalistas es limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/hledwards33/Pant-4B
+- Modelo en Hugging Face: https://huggingface.co/hledwards33/Pant-4B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Modelo base (base): https://huggingface.co/Qwen/Qwen3.5-4B-Base
-- Benchmark CymraegBench: https://huggingface.co/datasets/BangorAI/cymraeg-bench
-- Dataset Cofnod y Cynulliad: https://huggingface.co/datasets/techiaith/cofnodycynulliad_en-cy
-- Dataset Llyw Cymru: https://huggingface.co/datasets/techiaith/llyw-cymru-en-cy-ogl
-- Dataset legislation.gov.uk: https://huggingface.co/datasets/techiaith/legislation-gov-uk_en-cy
-- Dataset BydTermCymru: https://huggingface.co/datasets/techiaith/bydtermcymru-tm-en-cy
-- Dataset Cardiff University TM: https://huggingface.co/datasets/techiaith/cardiff-university-tm-en-cy
-- Dataset transcripciones Bangor: https://huggingface.co/datasets/techiaith/banc-trawsgrifiadau-bangor
-- Dataset Macsen intent parsing: https://huggingface.co/datasets/techiaith/macsen_intent_parsing
-- Dataset Civil Comments: https://huggingface.co/datasets/google/civil_comments
-- Dataset FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
-- Dataset HPLT2.0: https://huggingface.co/datasets/HPLT/HPLT2.0_cleaned
+- Modelo base (Base): https://huggingface.co/Qwen/Qwen3.5-4B-Base
+- Harness de evaluacion: https://huggingface.co/datasets/BangorAI/cymraeg-bench
+- Dataset cofnodycynulliad_en-cy: https://huggingface.co/datasets/techiaith/cofnodycynulliad_en-cy
+- Dataset llyw-cymru-en-cy-ogl: https://huggingface.co/datasets/techiaith/llyw-cymru-en-cy-ogl
+- Dataset legislation-gov-uk_en-cy: https://huggingface.co/datasets/techiaith/legislation-gov-uk_en-cy
+- Dataset bydtermcymru-tm-en-cy: https://huggingface.co/datasets/techiaith/bydtermcymru-tm-en-cy
+- Dataset cardiff-university-tm-en-cy: https://huggingface.co/datasets/techiaith/cardiff-university-tm-en-cy
+- Dataset banc-trawsgrifiadau-bangor: https://huggingface.co/datasets/techiaith/banc-trawsgrifiadau-bangor
+- Dataset macsen_intent_parsing: https://huggingface.co/datasets/techiaith/macsen_intent_parsing
+- Dataset wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
+- Dataset HPLT2.0_cleaned: https://huggingface.co/datasets/HPLT/HPLT2.0_cleaned
+- Dataset fineweb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
+- Dataset civil_comments: https://huggingface.co/datasets/google/civil_comments

@@ -2,111 +2,105 @@
 
 ## Resumen
 
-ScamBrain v0.2 es un conjunto de tres adaptadores LoRA publicados por el usuario a1800015531 que convierten modelos Qwen3 en un motor de evaluacion de riesgo de estafa en conversaciones. El sistema combina un modelo de juicio (`wm_est`, sobre Qwen3-1.7B) que emite un contrato JSON estructurado con nivel de riesgo, tipo de estafa y accion recomendada, y dos modelos de mundo (`wm_dyn_scam` y `wm_dyn_norm`, ambos sobre Qwen3-0.6B) que predicen el siguiente turno de dialogo fraudulento y benigno respectivamente. La diferencia de log-verosimilitud entre ambos produce una puntuacion de ratio de probabilidad que indica cuanto "vive" una conversacion en el mundo de la estafa.
+ScamBrain v0.2 es un conjunto de tres adaptadores LoRA (PEFT) publicados por el usuario a1800015531 que convierten modelos Qwen3 en un motor de evaluacion de riesgo de estafa en conversaciones. El sistema combina un modelo de juicio (`wm_est`, sobre Qwen3-1.7B) que emite un contrato JSON estructurado con nivel de riesgo, tipo de estafa, mecanismos detectados y accion recomendada, junto con dos modelos de mundo (`wm_dyn_scam` y `wm_dyn_norm`, ambos sobre Qwen3-0.6B) que predicen el siguiente turno en dialogos fraudulentos y benignos respectivamente.
 
-El modelo aborda un problema concreto de antifraude: la deteccion temprana de patrones de estafa en dialogos y SMS antes de que aparezca una peticion explicita de dinero o datos. Segun la model card, el 15,3 % de los dialogos fraudulentos ya se marcan como riesgo medio o alto en turnos anteriores a la primera peticion explicita, con una mediana de 10 turnos de antelacion.
+La innovacion principal es el uso de la relacion de verosimilitud a nivel de token (logP_scam − logP_norm) como senal de deteccion: cuanto mas "vive" una conversacion en el mundo de las estafas, mayor es la puntuacion. Esta senal dual se complementa con el juicio estructurado del adaptador de 1.7B, lo que permite una alerta temprana antes de que aparezca una peticion explicita de dinero o datos.
 
-Es una vista previa de investigacion con un tamano de repositorio de 0,1 GB, entrenada exclusivamente con corpus sinteticos y publicos. El autor advierte explicitamente que el rendimiento en llamadas telefonicas reales no esta validado y que no debe usarse para decisiones en produccion ni para inferir si una persona miente.
+El modelo es una vista previa de investigacion entrenada exclusivamente con corpus sinteticos y publicos (ScamGen, BothBosu, UCI SMS Spam, CrossWOZ), con etiquetas de supervision debil generadas por reglas. No esta validado en llamadas reales y el autor advierte explicitamente de que no debe usarse para decisiones de produccion ni como detector de mentiras. La licencia Apache-2.0 permite uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3) con adaptadores LoRA/PEFT |
-| Parametros totales | 1,7B (`wm_est`) y 0,6B (`wm_dyn_scam`, `wm_dyn_norm`); los adaptadores LoRA anaden un numero no especificado de parametros entrenables |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada de Qwen3-0.6B y Qwen3-1.7B; no se especifica en la model card) |
-| Tipos de cuantizacion | no disponible (el repo solo contiene pesos safetensors de los adaptadores) |
-| Idiomas soportados | chino (zh) e ingles (en) |
+| Arquitectura | Transformer decoder-only (Qwen3) con adaptadores LoRA sobre tres cabezas: `wm_est` (1.7B), `wm_dyn_scam` (0.6B), `wm_dyn_norm` (0.6B) |
+| Parametros totales | No disponible (adaptadores LoRA; el repo pesa 0.1 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada de Qwen3-0.6B / Qwen3-1.7B; no especificada en la model card) |
+| Tipos de cuantizacion | No disponible (adaptadores en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | Chino (zh) e ingles (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (adaptadores PEFT/LoRA) |
+| Libreria | peft |
+| Modelos base | Qwen/Qwen3-0.6B y Qwen/Qwen3-1.7B |
 
 ## Arquitectura y entrenamiento
 
-ScamBrain v0.2 no es un modelo unico sino tres adaptadores LoRA independientes sobre dos modelos base de la familia Qwen3. El adaptador `wm_est` se monta sobre Qwen3-1.7B y actua como modelo de juicio: recibe el dialogo completo y genera un contrato JSON estricto con los campos `scam_risk.level` (unknown/low/medium/high), `scam_type`, `mechanisms`, `recommended_action` e `insufficient_evidence`. Los adaptadores `wm_dyn_scam` y `wm_dyn_norm` se montan sobre Qwen3-0.6B y funcionan como modelos de mundo de siguiente turno, entrenados respectivamente con dialogos de estafa y dialogos benignos. La senal de deteccion se obtiene restando sus log-verosimilitudes por token (logP_scam − logP_norm), lo que constituye un ratio de probabilidad a nivel de token.
+El sistema se compone de tres adaptadores LoRA independientes que se fusionan cada uno con su modelo base correspondiente. `wm_est` se monta sobre Qwen3-1.7B y actua como modelo de juicio: recibe el dialogo completo y emite un contrato JSON estricto con los campos `scam_risk.level` (unknown, low, medium, high), `scam_risk.scam_type`, `mechanisms`, `recommended_action` e `insufficient_evidence`. Los otros dos adaptadores, `wm_dyn_scam` y `wm_dyn_norm`, se montan sobre Qwen3-0.6B y se entrenan como predictores del siguiente turno, uno con dialogos de estafa y otro con dialogos benignos. La diferencia de log-verosimilitud por token entre ambos (logP_scam − logP_norm) constituye la puntuacion de deteccion a nivel de dialogo.
 
-El entrenamiento se realizo con datos exclusivamente sinteticos o publicos: ScamGen (Telescam) en chino con split de dificultad, BothBosu en ingles, UCI SMS Spam en ingles y CrossWOZ en chino. Las etiquetas son supervision debil generada por mapeo basado en reglas, no anotacion humana. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica principal es el enfoque de doble modelo de mundo con ratio de verosimilitud, que permite una puntuacion continua de "pertenencia al mundo de la estafa" independiente del contrato de juicio.
+El entrenamiento se realizo exclusivamente con datos sinteticos y publicos: ScamGen (Telescam) en chino con licencia CC BY 4.0, BothBosu en ingles con Apache 2.0, UCI SMS Spam en ingles con CC BY 4.0 y CrossWOZ en chino con CC BY 4.0. Las etiquetas son supervision debil basada en mapeo por reglas, no anotacion humana. No se documenta el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica destacable es el esquema de "modelo de mundo dual" que compara la probabilidad de la conversacion bajo dos distribuciones aprendidas en lugar de clasificar directamente.
 
 ## Capacidades
 
-- Clasificacion de riesgo de estafa en dialogos y SMS con salida JSON estructurada (nivel, tipo, mecanismos, accion recomendada).
-- Deteccion temprana: marca riesgo antes de que aparezca una peticion explicita, con mediana de 10 turnos de antelacion segun la evaluacion del autor.
-- Puntuacion continua mediante ratio de verosimilitud entre dos modelos de mundo (scam vs. benigno).
-- Seguimiento de estado a lo largo de una conversacion multi-turno.
-- Soporte de chino e ingles.
-- Capacidad de declarar evidencia insuficiente mediante el campo `insufficient_evidence`.
-- No dispone de tool calling, function calling, vision, audio ni modo de razonamiento extendido documentados.
+- Deteccion de riesgo de estafa en dialogos multi-turno y mensajes SMS, con salida estructurada en JSON.
+- Clasificacion del tipo de estafa y de los mecanismos empleados (por ejemplo, urgencia, autoridad falsa, premios).
+- Alerta temprana: segun la model card, el 15,3% de los dialogos de estafa se marcan como medium/high en turnos anteriores a la primera peticion explicita, con una mediana de 10 turnos de antelacion.
+- Puntuacion de verosimilitud dual mediante la relacion logP_scam − logP_norm a nivel de token.
+- Capacidad multilingue limitada a chino e ingles.
+- Salida con indicador de evidencia insuficiente (`insufficient_evidence`) para casos ambiguos.
+- No soporta tool calling, function calling ni modo de razonamiento extendido de forma documentada.
+- No dispone de vision ni audio; la rama de deepfake de audio (ASVspoof5) esta pendiente de entrenamiento.
 
 ## Casos de uso
 
-- Filtrado de SMS fraudulentos: los adaptadores de mundo pueden puntuar mensajes individuales o hilos de SMS con el ratio de verosimilitud, y `wm_est` puede emitir un veredicto estructurado para enrutar el mensaje a cuarentena o a revision humana.
-- Aviso temprano en aplicaciones de mensajeria: integrado en el backend de un chat, el sistema puede marcar conversaciones con riesgo medio o alto antes de que el estafador solicite dinero, dando al usuario una advertencia con antelacion mediana de 10 turnos.
-- Triaje en centros de atencion al fraude: el contrato JSON permite clasificar automaticamente casos entrantes por tipo de estafa y mecanismo, priorizando la cola de revision de los analistas humanos.
-- Investigacion academica en deteccion de fraude conversacional: el enfoque de doble modelo de mundo y ratio de verosimilitud es reproducible con corpus publicos como ScamGen y BothBosu, y sirve como linea base para experimentos comparativos.
-- Prototipado de asistentes de seguridad para personas mayores: un asistente podria consultar el motor de riesgo en segundo plano y mostrar una alerta discreta cuando el nivel suba a medium o high.
-- Generacion de datos de evaluacion: los modelos de mundo permiten puntuar dialogos sinteticos generados por otros sistemas y filtrar los que se comportan como estafas, util para construir conjuntos de prueba.
+- Filtrado de SMS fraudulentos: el adaptador `wm_est` sobre Qwen3-1.7B puede clasificar mensajes entrantes y devolver el tipo de estafa y la accion recomendada, integrándose en una pasarela de mensajeria para marcar o bloquear mensajes sospechosos.
+- Moderacion de chats en plataformas de segunda mano: el sistema puede puntuar conversaciones entre comprador y vendedor y elevar alertas cuando el dialogo entra en territorio de estafa, usando la senal de alerta temprana antes de que se solicite el pago.
+- Proteccion de usuarios mayores en servicios financieros: integrado en la app bancaria, el motor puede analizar transcripciones o mensajes reenviados por el cliente y generar una advertencia con el nivel de riesgo y los mecanismos detectados.
+- Analisis forense de conversaciones reportadas: el contrato JSON facilita el triaje automatizado de denuncias, priorizando los casos de riesgo alto para revision humana.
+- Investigacion academica sobre deteccion de fraude conversacional: los adaptadores y el esquema de modelo de mundo dual sirven como linea base reproducible para experimentos con corpus sinteticos.
+- Generacion de alertas en centros de atencion telefonica: sobre transcripciones ASR (siempre que se validen los sesgos de dominio), el sistema puede marcar llamadas sospechosas en tiempo casi real y derivar a un agente humano.
+- Evaluacion de campanas de concienciacion: permite medir si un guion de simulacion de estafa es detectado como tal y en que turno, para calibrar formaciones anti-fraude.
 
 ## Benchmarks y rendimiento
 
-Evaluacion del informe v0.2 sobre 2.570 muestras de validacion (2026-10-31), metrica de juicio con salida completa del contrato:
+Resultados publicados en la model card (v0.2, 2.570 muestras de validacion, 2026-10-31):
 
 | Fuente | n | Precision de nivel | Recall de riesgo | FPR | Precision de tipo |
 |---|---|---|---|---|---|
-| bothbosu_en | 320 | 100,0 % | 100,0 % | 0,0 % | 100,0 % |
-| crosswoz_zh (control benigno) | 300 | 100,0 % | – | 0,0 % | – |
-| scamgen_hard_zh (split de dificultad cruzada) | 1000 | 100,0 % | 100,0 % | 0,0 % | 99,7 % |
-| scamgen_zh | 500 | 100,0 % | 100,0 % | 0,0 % | 100,0 % |
-| sms_en | 450 | 94,4 % | 95,5 % | 1,6 % | 100,0 % |
-| **Total** | **2.570** | **99,0 %** | **99,5 %** | **0,6 %** | – |
+| bothbosu_en | 320 | 100,0% | 100,0% | 0,0% | 100,0% |
+| crosswoz_zh (control benigno) | 300 | 100,0% | – | 0,0% | – |
+| scamgen_hard_zh (split cross-difficulty) | 1000 | 100,0% | 100,0% | 0,0% | 99,7% |
+| scamgen_zh | 500 | 100,0% | 100,0% | 0,0% | 100,0% |
+| sms_en | 450 | 94,4% | 95,5% | 1,6% | 100,0% |
+| **Total** | **2.570** | **99,0%** | **99,5%** | **0,6%** | – |
 
-Otras metricas reportadas por el autor:
-
-| Metrica | Valor |
-|---|---|
-| FPR en prefijos benignos (state tracking) | 0,2 % (2/905) |
-| Dialogos de estafa marcados medium/high antes de la primera peticion | 15,3 % |
-| Antelacion mediana de aviso | 10 turnos |
-| AUC a nivel de dialogo (dual-world) | 0,9999 |
-| EER (dual-world) | 0,2 % |
-| Recall a FPR ≤ 1 % (dual-world) | 99,9 % |
-
-Advertencia del autor: todas las fuentes son sinteticas o publicas; scamgen comparte familia de generador con los datos de entrenamiento (el split de dificultad cruzada se incluye como control) y crosswoz es un dominio de reserva de viajes, no llamadas reales. No hay comparacion con modelos alternativos en la informacion disponible.
+Deteccion por relacion de verosimilitud (modelo de mundo dual): AUC a nivel de dialogo 0,9999, EER 0,2%, recall 99,9% con FPR ≤ 1%. Alerta temprana: FPR sobre prefijos benignos 0,2% (2/905); 15,3% de dialogos de estafa marcados medium/high antes de la primera peticion explicita; mediana de 10 turnos de antelacion. El autor advierte de que todas las fuentes son sinteticas o publicas, que ScamGen comparte familia de generador con los datos de entrenamiento (aunque se incluye un split cross-difficulty) y que CrossWOZ es un dominio de reserva de viajes, no llamadas reales.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador `wm_est` sobre Qwen3-1.7B requiere aproximadamente 3,4 GB en fp16 solo para pesos del modelo base, mas overhead de activaciones y cache KV; los dos modelos de 0,6B requieren aproximadamente 1,2 GB cada uno en fp16. El conjunto completo en fp16 ronda los 6 GB de pesos, sin contar activaciones.
-- GPU recomendadas: cualquier GPU con al menos 8-12 GB de VRAM puede ejecutar el conjunto en fp16; para cuantizacion en 8 bits basta con 6-8 GB y en 4 bits con 4-6 GB.
-- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080 y RTX 4090. Las dos instancias de 0,6B pueden residir simultaneamente en una GPU de 8 GB con cuantizacion.
-- Opciones de despliegue: PEFT con transformers (metodo documentado en la model card), vLLM y TGI para servir los adaptadores, llama.cpp u Ollama si se convierten los pesos a GGUF (no documentado por el autor).
+- VRAM estimada: el adaptador `wm_est` requiere cargar Qwen3-1.7B (aproximadamente 3,4 GB en fp16); los dos adaptadores de 0.6B requieren aproximadamente 1,2 GB cada uno en fp16. El sistema completo en fp16 necesita en torno a 6 GB de VRAM.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para el pipeline completo en fp16; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son suficientes. Para cuantizacion 4-bit (por ejemplo, bitsandbytes) el sistema cabe en GPUs de 4-6 GB.
+- Cabe en GPU de consumo: si, en RTX 3060/4060 y superiores; en configuracion cuantizada podria ejecutarse en GPUs de gama baja con 4 GB.
+- Opciones de despliegue: transformers + peft (metodo documentado), vLLM con soporte de adaptadores LoRA, llama.cpp u Ollama si se convierten los pesos a GGUF, y TGI con soporte de adaptadores.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparaciones con modelos alternativos en la informacion disponible. Como referencia estructural, el modelo se apoya en Qwen3-0.6B y Qwen3-1.7B, ambos con licencia Apache-2.0, pero no se dispone de datos de rendimiento de otros sistemas de deteccion de estafas conversacionales para establecer una comparativa rigurosa.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ScamBrain v0.2 | Adaptadores LoRA sobre Qwen3-0.6B y Qwen3-1.7B | No disponible | Deteccion de estafa con modelo de mundo dual y contrato JSON | Apache-2.0 | Hugging Face (repo publico) |
+| Qwen3-1.7B (base) | 1,7B | No disponible en la informacion | LLM generalista | Apache-2.0 | Hugging Face |
+| Qwen3-0.6B (base) | 0,6B | No disponible en la informacion | LLM generalista | Apache-2.0 | Hugging Face |
+| Clasificadores de spam SMS clasicos (p. ej., Naive Bayes / SVM sobre UCI SMS Spam) | No aplica | No aplica | Clasificacion binaria de mensajes | Variable | Multiples repositorios |
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia |
-|---|---|---|---|---|
-| ScamBrain v0.2 | 1,7B + 2×0,6B (LoRA) | no disponible | Deteccion de estafa con doble modelo de mundo | Apache-2.0 |
-| Alternativas de deteccion de fraude | no disponible | no disponible | no disponible | no disponible |
+No se dispone de comparativas publicadas con otros detectores de estafa conversacional basados en LLM en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente con datos sinteticos y publicos; el rendimiento en llamadas telefonicas reales no esta validado y el autor lo declara no apto para decisiones en produccion.
-- Ausencia total de datos reales de llamadas en chino, que el propio autor senala como la mayor carencia del proyecto; las conclusiones sobre FPR no son transferibles a llamadas reales.
-- No es un poligrafo: no puede inferir si una persona miente y su uso para emitir probabilidades de mentira sobre individuos es una violacion explicita del uso previsto.
-- Etiquetas de supervision debil generadas por reglas, no anotacion humana, lo que puede introducir sesgos sistematicos en la definicion de "estafa".
-- Riesgo de alucinacion en el contrato JSON: el modelo puede inventar tipos de estafa o mecanismos no presentes en la conversacion.
-- Cobertura limitada a chino e ingles; no hay soporte documentado para otras lenguas.
-- La rama de deteccion de deepfakes de audio (ASVspoof5) no esta entrenada.
-- El sesgo de los corpus de origen (SMS, reservas de viajes, dialogos sinteticos) puede no reflejar la distribucion de estafas reales.
-- Licencia Apache-2.0 permite uso comercial, pero las afirmaciones de tipo poligrafo constituyen una violacion del uso previsto.
+- El modelo se entrena exclusivamente con datos sinteticos y publicos; el rendimiento en llamadas telefonicas reales no esta validado.
+- No es un poligrafo: el autor prohibe explicitamente su uso para inferir si una persona miente o para emitir probabilidades de mentira individuales.
+- No debe usarse para decisiones de produccion sin validacion independiente y un conjunto de test autorizado.
+- Las etiquetas de entrenamiento son supervision debil por reglas, no anotacion humana, lo que puede introducir sesgos sistematicos.
+- ScamGen comparte familia de generador con los datos de entrenamiento, lo que puede inflar las metricas; el split cross-difficulty mitiga parcialmente este riesgo pero no lo elimina.
+- CrossWOZ es un corpus de reserva de viajes, no de llamadas reales, por lo que las conclusiones sobre FPR no son transferibles.
+- Cobertura linguistica limitada a chino e ingles.
+- No hay rama de audio ni de deepfake de voz entrenada todavia.
+- Riesgo de alucinacion en el contrato JSON: el modelo podria inventar tipos de estafa o mecanismos no presentes en el dialogo, aunque el campo `insufficient_evidence` esta disenado para mitigarlo.
+- La model card incluye enlaces a un marketplace externo (ModelMart) con tiers de pago para el conjunto de evaluacion y soporte de despliegue; conviene verificar la procedencia y las condiciones antes de adquirirlos.
+- Uso comercial permitido por Apache-2.0, pero las afirmaciones tipo poligrafo violan el uso previsto declarado por el autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/a1800015531/ScamBrain-v0.2
 - Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
 - Modelo base Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
-- Dataset ScamGen (Telescam): no disponible enlace directo en la informacion proporcionada
-- Dataset BothBosu: no disponible enlace directo en la informacion proporcionada
-- Dataset CrossWOZ: no disponible enlace directo en la informacion proporcionada
-- Dataset UCI SMS Spam: no disponible enlace directo en la informacion proporcionada
+- ModelMart (marketplace citado en la model card): https://muzi-market.netlify.app/modelmart/en/

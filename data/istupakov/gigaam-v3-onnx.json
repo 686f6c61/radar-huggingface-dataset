@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "istupakov/gigaam-v3-onnx",
+  "slug": "istupakov-gigaam-v3-onnx",
+  "author": "istupakov",
+  "url": "https://huggingface.co/istupakov/gigaam-v3-onnx",
+  "created_at": "2025-11-21T23:12:45.000Z",
+  "updated_at": "2026-12-12T01:09:08.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "ru"
+  ],
+  "tags": [
+    "onnx",
+    "gigaam",
+    "automatic-speech-recognition",
+    "asr",
+    "onnx-asr",
+    "ru",
+    "base_model:ai-sage/GigaAM-v3",
+    "base_model:quantized:ai-sage/GigaAM-v3",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 23,
+  "downloads_30d": 43341,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 4455279143,
+  "storage_human": "4.5 GB",
+  "context_length": null,
+  "base_model": "ai-sage/GigaAM-v3",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,114 +2,115 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-uncensored-SpeedD3-Fast-MLX es una cuantización mixta en formato MLX del modelo Qwen4-35B-A3B, publicada por el usuario Jakevin. El modelo base es un transformer de tipo Mixture-of-Experts (MoE) de la familia Qwen4, con arquitectura híbrida que combina atención lineal Gated DeltaNet con módulos QSA (atención con indexado disperso) y mecanismos de hiper-conexiones. El autor ha aplicado una "abliteración" (eliminación de la dirección de rechazo en las activaciones) para reducir las negativas de seguridad del modelo original, dando lugar a una variante "uncensored".
+Qwen4-35B-A3B-uncensored-SpeedD3-Fast-MLX es una cuantizacion mixta en formato MLX del modelo Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) desarrollado originalmente por Alibaba Qwen. Esta variante, publicada por el usuario Jakevin, aplica una receta de precision mixta denominada Speed-D3 sobre los pesos BF16 oficiales y anade una capa de abliteration (L20, alpha=1.5) que reduce los rechazos de seguridad del modelo base. El resultado es un checkpoint de 26,7 GB pensado para inferencia eficiente en Apple Silicon mediante la libreria `mlx-lm`.
 
-La contribución principal de esta ficha no es el modelo base, sino la receta de cuantización denominada Speed-D3, diseñada para minimizar el ancho de banda de memoria en Apple Silicon manteniendo una perplejidad cercana a la referencia. El resultado es un checkpoint de 26,73 GB que cabe en un Mac con 32 GB de memoria unificada y que, según las mediciones del autor, alcanza 47 tok/s de decodificación en un M4 Pro. El modelo está pensado exclusivamente para inferencia en el stack MLX de Apple y se distribuye bajo licencia Apache-2.0.
+El modelo resuelve el problema de ejecutar un MoE de gran tamano en hardware de consumo con memoria unificada limitada, sacrificando parte de la fidelidad numerica (PPL 7,79 frente a 7,28 de la referencia Q8_0) a cambio de un tamano en disco tres veces menor que la referencia GGUF. La receta combina cuantizacion de 4 bits en expertos enrutados y proyecciones de atencion, 6 bits en `lm_head`, 8 bits en conexiones residuales y embeddings, y 2 bits en la tabla n-gram PLE de 20B parametros.
 
-La relevancia actual radica en que demuestra una estrategia de cuantización selectiva por módulo (4, 6 y 8 bits según la sensibilidad de cada capa, más una tabla n-gram PLE a 2 bits) aplicada a un MoE de gran tamaño, un enfoque cada vez más común para llevar modelos de decenas de miles de millones de parámetros a hardware de consumo. No obstante, se trata de un artefacto derivado de un modelo base cuya existencia y datos de entrenamiento no están documentados en la información disponible.
+Es relevante ahora porque demuestra una estrategia de compresion selectiva por capas que mantiene un rendimiento de decodificacion de 47 tok/s en un M4 Pro, con una perdida de perplejidad acotada y una tasa de rechazo de seguridad del 3,1% en pruebas internas. Su licencia Apache-2.0 y su compatibilidad con `mlx-lm` estandar lo hacen accesible para experimentacion, aunque su naturaleza "uncensored" limita su uso responsable en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido (Gated DeltaNet + QSA, hiper-conexiones, tabla n-gram PLE) |
-| Parametros totales | 55.518.002.048 (55,5 B) |
-| Parametros activos | No disponible (el nombre "A3B" sugiere ~3 B activos, sin confirmar) |
-| Longitud de contexto | No disponible (el autor verifica decodificación con presupuesto QSA >2048 tokens) |
-| Tipos de cuantizacion | MLX mixta: 4 bits (expertos enrutados, proyecciones DeltaNet/QSA, expertos compartidos), 6 bits (lm_head), 8 bits (hiper-conexiones, in_proj_a/b, embed_tokens), 2 bits (tabla n-gram PLE), BF16/F32 (routers, norms, conv1d, indexador QSA); group_size=64, mode=affine |
-| Idiomas soportados | Inglés (en), chino (zh) |
+| Arquitectura | Transformer MoE con atencion hibrida (Gated DeltaNet + QSA), hiper-conexiones y tabla n-gram PLE |
+| Parametros totales | 55.518.002.048 (~55,5B) segun safetensors; etiquetado comercial como 35B-A3B |
+| Parametros activos | ~3B (denominacion A3B); no se detalla el reparto exacto en la informacion disponible |
+| Longitud de contexto | no disponible (se menciona verificacion de decodificacion con presupuesto QSA >2048 tokens) |
+| Tipos de cuantizacion | Mixta: 4-bit (expertos enrutados, atencion, expertos compartidos), 6-bit (`lm_head`), 8-bit (hiper-conexiones, `in_proj_a/b`, `embed_tokens`), 2-bit (tabla PLE), BF16/F32 (routers, norms, conv1d, indexer QSA); `group_size=64`, `mode=affine` |
+| Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (MLX), repo de 26,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con atención híbrida: módulos Gated DeltaNet (atención lineal con estado recurrente) combinados con QSA (atención con indexado disperso para contexto largo), además de hiper-conexiones que conectan capas de forma alternativa. Incluye una tabla n-gram PLE (probablemente un mecanismo de embedding posicional o de predicción léxica) de 20 B de entradas, que en esta cuantización se comprime a 2 bits (6,40 GB frente a 11,52 GB a 4 bits). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con mecanismos de atencion hibridos: capas Gated DeltaNet (una forma de atencion lineal con estado recurrente) combinadas con capas QSA (atencion con indexado). Incorpora hiper-conexiones (`hc_*`) para el flujo residual y una tabla n-gram PLE (probabilistic lookup embedding) de 20B parametros que actua como memoria de n-gramas. La variante Speed-D3 conserva esta topologia y solo altera la precision de los pesos, sin tocar la estructura.
 
-La innovación técnica de esta ficha es la receta de cuantización Speed-D3: asignación de precisión por tipo de módulo según su sensibilidad, verificada empíricamente contra una referencia GGUF Q8_0. El autor reporta una perplejidad de 7,7882 frente a 7,2751 de la referencia, una divergencia KL media de 0,176 y un 83,35% de coincidencia en top-1. La abliteración se aplicó con una capa L20 y alpha=1,5 sobre los pesos BF16 originales, reduciendo las negativas de seguridad a 1 de 32 prompts en una prueba puntual con decodificación greedy y modo thinking desactivado.
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni las etapas de RLHF o DPO del modelo base en la documentacion proporcionada. La innovacion tecnica de esta ficha es la receta de cuantizacion selectiva: cuantizar agresivamente la tabla PLE (2 bits, 6,40 GB frente a 11,52 GB en 4 bits) y los expertos enrutados (4 bits), mientras se preservan en mayor precision las capas sensibles (hiper-conexiones y embeddings en 8 bits, `lm_head` en 6 bits). La abliteration se aplica como overlay BF16 sobre la capa L20 con alpha=1.5, identica a la del modelo base sin cuantizar.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y chino.
-- Razonamiento multi-paso y decodificación con modo thinking (según la referencia del autor a "thinking off" en sus pruebas).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente autónomo: no disponible.
-- Capacidades multilingües limitadas a en y zh según los metadatos.
-- Visión: no en esta variante (el autor ofrece una versión VL separada con encoder BF16 de 0,89 GB).
-- Modo "uncensored": reducción de rechazos de seguridad mediante abliteración, no un modo separado.
-- Inferencia optimizada para Apple Silicon vía MLX, incluida decodificación de contexto largo con presupuesto QSA.
+- Generacion de texto conversacional multi-turno en ingles y chino.
+- Razonamiento y generacion de codigo (capacidades heredadas del modelo base Qwen4, no verificadas con benchmarks en esta ficha).
+- Modo thinking: la model card menciona evaluacion con "thinking off", lo que implica soporte de etiquetas think en el modelo base.
+- Reduccion de rechazos de seguridad: tasa de rechazo medida de 1/32 (3,1%) en pruebas internas con 32 prompts daninos, modo thinking desactivado y decodificacion greedy.
+- Compatibilidad con `mlx-lm` estandar para carga e inferencia.
+- No incluye torre de vision ni MTP en esta variante concreta (text-only); existe una variante VL separada en la misma familia.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: el modelo cabe en 32 GB de memoria unificada y ofrece 47 tok/s de decodificación en M4 Pro, lo que permite mantener conversaciones fluidas sin conexión a servicios en la nube.
-- Procesamiento de documentos largos en chino e inglés: la atención QSA con presupuesto verificada para más de 2048 tokens permite resumir y extraer información de textos extensos en ambos idiomas.
-- Investigación sobre alineación y seguridad: la variante abliterada sirve como contraste para estudiar el comportamiento de rechazo frente al modelo original, con una tasa medida del 3,1% en la prueba del autor.
-- Generación de contenido creativo sin filtros: útil en entornos de escritura asistida donde las negativas del modelo base resultan obstructivas, siempre bajo revisión humana.
-- Prototipado de pipelines de razonamiento en local: el checkpoint MLX se integra con mlx-lm y permite iterar sobre prompts y cadenas de razonamiento sin coste de API.
-- Evaluación comparativa de cuantizaciones: la familia Speed-D3 incluye variantes GGUF, MLX y de 12 GB, lo que facilita estudios de degradación perplejidad-tamaño sobre el mismo modelo base.
-- Despliegue en estaciones de trabajo Apple para tareas internas de análisis de texto: el formato MLX aprovecha la memoria unificada y evita la copia de pesos a VRAM dedicada.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el efecto de la abliteration sobre las tasas de rechazo en un MoE grande, comparando con la variante original de la misma familia (PPL 7,81 frente a 7,79).
+- Inferencia local en Apple Silicon: con 26,7 GB en disco y 27,73 GB de pico de memoria MLX, se puede ejecutar en Macs con 32 GB o mas de memoria unificada, cubriendo asistentes personales y prototipos sin GPU dedicada.
+- Generacion de texto en ingles y chino: util para pipelines bilingues de resumen, redaccion o traduccion asistida donde no se requiera vision.
+- Experimentacion con cuantizacion selectiva: la receta Speed-D3 sirve como referencia para estudiar el impacto de precisiones por capa en la perplejidad y la velocidad de decodificacion.
+- Evaluacion de fidelidad de cuantizaciones: los datos de KL (0,176) y mismo top-1 (83,35%) frente a la referencia Q8_0 permiten calibrar tecnicas de compresion en otros MoE.
+- Despliegue en entornos de investigacion controlados: con licencia Apache-2.0 y pesos abiertos, se puede auditar el comportamiento del modelo ante prompts sensibles sin restricciones de acceso.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor en Apple M4 Pro con mlx-lm estándar, sobre WikiText-2 (chunks 0-19, c=512, 5100 tokens evaluados) frente a referencia GGUF Q8_0 abliterada (ppl_ref=7,2751):
+Resultados medidos por el autor en Apple M4 Pro con `mlx-lm` estandar, sobre WikiText-2 (chunks 0-19, `c=512`, 5.100 tokens evaluados) frente a la referencia GGUF Q8_0 abliterada (`ppl_ref=7,2751`):
 
 | Metrica | Valor |
 |---|---|
 | Tamano en disco | 26,726 GB (26.726.497.768 bytes) |
-| Bytes activos por token | 2232,6 MB |
-| Memoria MLX pico | 27,73 GB |
+| Bytes activos por token | 2.232,6 MB |
+| Pico de memoria MLX | 27,73 GB |
 | Tiempo de primera carga | 7,83 s |
 | Perplejidad (PPL) | 7,7882 |
 | KL media vs referencia | 0,176094 |
-| Coincidencia top-1 | 83,35% |
+| Mismo top-1 | 83,35% |
 | Prefill (512 tokens) | 657,31 tok/s |
 | Decodificacion (128 tokens) | 47,02 tok/s |
-| Prueba de contexto largo | Superada (decodificacion con presupuesto QSA >2048) |
-| Tasa de rechazo (32 prompts, greedy) | 1/32 (3,1%) |
+| Prueba de contexto largo | Superada (decodificacion con presupuesto QSA >2048 verificada) |
+| Tasa de rechazo (32 prompts) | 1/32 (3,1%) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 27,73 GB de pico según el autor; se recomienda un equipo con al menos 32 GB de memoria unificada.
-- GPU recomendadas: Apple Silicon M-series con 32 GB o más (M4 Pro medido). No es compatible con CUDA ni con GPUs NVIDIA/AMD convencionales por el formato MLX.
-- Cabe en GPU de consumo: sí, en Mac con memoria unificada de 32 GB o superior; no en GPUs dedicadas de 24 GB.
-- Opciones de despliegue: mlx-lm (stock), mlx (librería), y variantes GGUF del mismo autor para llama.cpp si se prefiere ese stack.
-- Latencia y throughput: 657 tok/s de prefill y 47 tok/s de decodificación en M4 Pro; primera carga en 7,83 s.
-- Almacenamiento: 26,7 GB para el checkpoint safetensors.
+- VRAM/memoria estimada: 27,73 GB de pico de memoria MLX en inferencia; 26,7 GB en disco. Requiere Mac con memoria unificada de 32 GB o superior para evitar swapping.
+- GPU recomendadas: Apple Silicon M-series (medido en M4 Pro). No es compatible con CUDA de forma nativa al estar en formato MLX.
+- Cabe en GPU de consumo: si, en Macs con 32 GB o mas de memoria unificada; no en GPUs NVIDIA de consumo de 24 GB o menos por el pico de memoria.
+- Opciones de despliegue: `mlx-lm` estandar (unico soportado en esta variante concreta); para `llama.cpp` existen variantes GGUF de la misma familia (19,52 GB con MTP, 15,74 GB en version v2 de 16 GB).
+- Latencia y throughput: prefill de 657,31 tok/s y decodificacion de 47,02 tok/s en M4 Pro; primera carga en 7,83 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | PPL (WikiText-2) | Decodificacion | Licencia | Formato |
+| Modelo | Parametros | Contexto | PPL (WikiText-2) | Velocidad | Licencia | Formato |
 |---|---|---|---|---|---|---|
-| Este modelo (SpeedD3-Fast-MLX) | 55,5 B totales | No disponible | 7,7882 | 47,0 tok/s (M4 Pro) | Apache-2.0 | MLX safetensors |
-| Qwen4-35B-A3B-uncensored-SpeedD3-Balanced-VL-MLX | 55,5 B totales | No disponible | 7,52 | 43,8 tok/s (M4 Pro) | Apache-2.0 | MLX safetensors |
-| Qwen4-35B-A3B-uncensored-SpeedD3-GGUF | 55,5 B totales | No disponible | 7,79 | 55,6 tok/s (llama.cpp) | Apache-2.0 | GGUF |
-| Qwen4-35B-A3B-12GB-IQ2XXS-192E-GGUF | 55,5 B (192 expertos) | No disponible | 9,89 (EN) / 12,76 (ZH) | 53,2 tok/s | Apache-2.0 | GGUF |
+| Qwen4-35B-A3B-uncensored-SpeedD3-Fast-MLX (esta ficha) | ~55,5B totales | no disponible | 7,79 | 47,0 tok/s (M4 Pro) | Apache-2.0 | MLX safetensors, 26,7 GB |
+| Qwen4-35B-A3B-uncensored-GGUF (referencia Q8_0) | ~55,5B totales | no disponible | 7,28 | no disponible | Apache-2.0 | GGUF, 60,9 GB |
+| Qwen4-35B-A3B-uncensored-SpeedD3-GGUF | ~55,5B totales | no disponible | 7,79 | 55,6 tok/s con MTP | Apache-2.0 | GGUF, 19,52 GB (+0,90 GB mmproj) |
+| Qwen4-35B-A3B-uncensored-SpeedD3-v2-16GB-MLX | ~55,5B totales | no disponible | 7,58 | 50,0 tok/s | Apache-2.0 | MLX, 15,83 GB |
 
-La comparativa se limita a variantes del mismo modelo base publicadas por el mismo autor, ya que no se dispone de datos de modelos externos comparables en la información proporcionada.
+Las alternativas de otras familias (Llama, Mistral, DeepSeek) no estan cubiertas en la informacion proporcionada, por lo que no se incluyen datos comparativos con ellas.
 
 ## Limitaciones y advertencias
 
-- Modelo derivado de un base no verificado en la información disponible: no hay documentación sobre el entrenamiento, los datos ni la evaluación estándar de Qwen4-35B-A3B.
-- La abliteración reduce los rechazos de seguridad, lo que puede producir contenido dañino, sesgado o inexacto; el autor lo etiqueta explícitamente como "research use only".
-- La tasa de rechazo del 3,1% se midió sobre solo 32 prompts con decodificación greedy, una muestra insuficiente para caracterizar el comportamiento de seguridad.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no hay evaluación específica publicada.
-- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado.
-- Longitud de contexto no especificada; la verificación del autor solo cubre más de 2048 tokens.
-- La cuantización mixta introduce una divergencia medible (KL 0,176, top-1 83,35%) respecto a la referencia Q8_0; no es un modelo lossless.
-- Exclusivo para Apple Silicon vía MLX; no se puede ejecutar en CUDA sin recurrir a las variantes GGUF.
-- Aunque la licencia es Apache-2.0, el uso comercial de una variante abliterada puede conllevar riesgos legales y reputacionales según la jurisdicción y el caso de uso.
-- El repositorio tiene 0 likes y 629 descargas, lo que indica una validación comunitaria muy limitada.
+- Modelo abliterated: los rechazos de seguridad se han reducido deliberadamente (3,1% de rechazo medido), lo que implica que puede generar contenido danino. La model card lo marca como "research use only".
+- Alucinacion: no hay datos especificos de tasas de alucinacion; la cuantizacion introduce una divergencia respecto a la referencia (83,35% de mismo top-1, KL 0,176), lo que puede aumentar ligeramente la deriva en generaciones largas.
+- Idiomas limitados a ingles y chino; no se garantiza calidad en castellano ni en otros idiomas.
+- Longitud de contexto no documentada; solo se verifica decodificacion con presupuesto QSA >2048 tokens, sin cifra oficial de ventana maxima.
+- Compatibilidad restringida a Apple Silicon y `mlx-lm`; no funciona en CUDA ni en `vLLM`/`TGI` de forma nativa.
+- Licencia Apache-2.0 permite uso comercial, pero la naturaleza uncensored traslada al desplegador la responsabilidad legal y etica del contenido generado.
+- El nombre comercial "35B-A3B" no coincide con los 55,5B parametros totales reportados por safetensors; conviene verificar el reparto real de parametros activos antes de dimensionar infraestructura.
+- No incluye torre de vision ni MTP en esta variante; para vision hay que usar las variantes VL de la familia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-SpeedD3-Fast-MLX
 - Modelo base: https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-MLX
-- Variante VL (visión): https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-SpeedD3-Fast-VL-MLX
-- Variante Balanced VL: https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-SpeedD3-Balanced-VL-MLX
+- Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Variante VL de esta receta: https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-SpeedD3-Fast-VL-MLX
 - Variante GGUF uncensored: https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-SpeedD3-GGUF
 - Variante GGUF original: https://huggingface.co/Jakevin/Qwen4-35B-A3B-SpeedD3-GGUF
-- Variante 12 GB IQ2XXS: https://huggingface.co/Jakevin/Qwen4-35B-A3B-12GB-IQ2XXS-192E-GGUF
-- Referencia GGUF Q8_0: https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-GGUF
-- Colección de la familia: https://huggingface.co/collections/Jakevin/qwen4-35b-a3b-speed-d3-and-uncensored-6b1524ee55c6efc2c736e346
-- Modelo original de referencia: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Variante GGUF v2 de 16 GB (uncensored): https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-SpeedD3-v2-16GB-GGUF
+- Variante GGUF v2 de 16 GB (original): https://huggingface.co/Jakevin/Qwen4-35B-A3B-SpeedD3-v2-16GB-GGUF
+- Variante GGUF de 12 GB (192E): https://huggingface.co/Jakevin/Qwen4-35B-A3B-12GB-IQ2XXS-192E-GGUF
+- Variante MLX v2 de 16 GB (uncensored): https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-SpeedD3-v2-16GB-MLX
+- Variante MLX v2 de 16 GB (original): https://huggingface.co/Jakevin/Qwen4-35B-A3B-SpeedD3-v2-16GB-MLX
+- Variante MLX Balanced VL (uncensored): https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-SpeedD3-Balanced-VL-MLX
+- Variante MLX Balanced VL (original): https://huggingface.co/Jakevin/Qwen4-35B-A3B-SpeedD3-Balanced-VL-MLX
+- Variante MLX Fast VL (original): https://huggingface.co/Jakevin/Qwen4-35B-A3B-SpeedD3-Fast-VL-MLX
+- Referencia GGUF Q8_0 uncensored: https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-GGUF
+- Coleccion de la familia Speed-D3: https://huggingface.co/collections/Jakevin/qwen4-35b-a3b-speed-d3-and-uncensored-6b1524ee55c6efc2c736e346

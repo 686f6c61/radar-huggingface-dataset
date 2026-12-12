@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "glyth/GoldFish-1.5K",
+  "slug": "glyth-goldfish-1-5k",
+  "author": "glyth",
+  "url": "https://huggingface.co/glyth/GoldFish-1.5K",
+  "created_at": "2026-12-12T00:45:49.000Z",
+  "updated_at": "2026-12-12T00:52:19.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "goldfish",
+    "character-level",
+    "gru",
+    "tiny-model",
+    "parody",
+    "snoplay",
+    "text-generation",
+    "custom_code",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1500,
+  "parameters_human": "1500",
+  "storage_bytes": 6647,
+  "storage_human": "6647 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

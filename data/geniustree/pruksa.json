@@ -59,45 +59,51 @@
   "benchmarks": [
     {
       "task": null,
-      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted)",
-      "metric": "VISAI Pub6 W-CER (Tier-2 Pipeline, 0% LLM)",
-      "value": 11.82
+      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted, Exact 5-Mic LOTUSDIS)",
+      "metric": "VISAI All6 Public W-CER (Raw Single .nemo, 0% LLM)",
+      "value": 12.34
     },
     {
       "task": null,
-      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted)",
-      "metric": "VISAI Pub6 W-CER (Raw Single .nemo)",
-      "value": 11.97
-    },
-    {
-      "task": null,
-      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted)",
-      "metric": "Far-Field Meeting CER (LOTUSDIS 3m/10m)",
-      "value": 39.17
-    },
-    {
-      "task": null,
-      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted)",
-      "metric": "TVSpeech CER (Tier-2 Gate B3+)",
-      "value": 6.62
-    },
-    {
-      "task": null,
-      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted)",
-      "metric": "GigaSpeech2 Thai Test CER (Zero-GS2)",
-      "value": 10.72
-    },
-    {
-      "task": null,
-      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted)",
+      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted, Exact 5-Mic LOTUSDIS)",
       "metric": "FLEURS Thai Test CER",
-      "value": 5.58
+      "value": 5.36
     },
     {
       "task": null,
-      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted)",
+      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted, Exact 5-Mic LOTUSDIS)",
       "metric": "Isan Dialect Test CER",
-      "value": 3.72
+      "value": 3.73
+    },
+    {
+      "task": null,
+      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted, Exact 5-Mic LOTUSDIS)",
+      "metric": "TVSpeech CER",
+      "value": 6.15
+    },
+    {
+      "task": null,
+      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted, Exact 5-Mic LOTUSDIS)",
+      "metric": "GigaSpeech2 Thai Test CER (Zero-GS2)",
+      "value": 11.13
+    },
+    {
+      "task": null,
+      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted, Exact 5-Mic LOTUSDIS)",
+      "metric": "Close-Talk Meeting CER (3-Mic Equal Avg)",
+      "value": 14.13
+    },
+    {
+      "task": null,
+      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted, Exact 5-Mic LOTUSDIS)",
+      "metric": "Far-Field Meeting CER (2-Mic Equal Avg)",
+      "value": 40.84
+    },
+    {
+      "task": null,
+      "dataset": "VISAI Thai ASR Public Benchmark (6-Set Weighted, Exact 5-Mic LOTUSDIS)",
+      "metric": "10-Min Thai Technical Lecture CER (Pause-VAD 24s)",
+      "value": 8.97
     }
   ],
   "sources": []

@@ -2,88 +2,85 @@
 
 ## Resumen
 
-SANA-RWM es una política de mundo-acción (world-action policy) desarrollada por el usuario de Hugging Face Yuyang-z para el benchmark de robots reales RoboDojo. No se trata de un modelo de lenguaje generativo, sino de un paquete de inferencia que combina un modelo de difusión de vídeo (SANA) con un encoder VAE causal (LTX-2.3) y un encoder de texto (Gemma-2-2B-it) para producir acciones de control robótico a partir de observaciones visuales y estado propioceptivo. El paquete incluye tres checkpoints, uno por cada robot del benchmark: ARX-X5 de doble brazo, Piper de doble brazo y Piper-X de doble brazo.
+SANA-RWM es una política de mundo-acción (world-action policy) para el benchmark de manipulación robótica RoboDojo, desarrollada por el autor de Hugging Face Yuyang-z. El paquete se distribuye como un policy de XPolicyLab (`policy/SANA_RWM`) e incluye únicamente código de inferencia y checkpoints: no contiene código de entrenamiento ni pipeline de datos. Resuelve el problema de control robótico de brazo dual a partir de observaciones visuales y una instrucción en lenguaje natural, generando secuencias de acciones en el espacio de efector final.
 
-El modelo resuelve el problema de generar comandos de control (posición de efector final o articulaciones) a partir de tres cámaras y el estado del robot, manteniendo una memoria episódica construida con los fotogramas del chunk de acciones. Se distribuye como política de XPolicyLab, con código de servidor y cliente separados, y está pensado exclusivamente para inferencia: no incluye código de entrenamiento ni pipeline de datos.
+La versión actual sustituye los tres checkpoints por robot de la release anterior por un único checkpoint conjunto (`checkpoints/joint_all_s10k_ema`) entrenado con las tres plataformas reales (ARX-X5 de brazo dual, Piper y Piper-X), con 1.799 demostraciones utilizables en total. Además incluye un checkpoint separado para el simulador RoboDojo (ARX-X5 de brazo dual en simulación, 35 tareas). El modelo combina un codificador de texto Gemma-2-2B-it, un VAE de vídeo LTX-2.3 y un componente de política que emplea kernels Triton, empaquetado con la librería diffusers.
 
-La relevancia actual radica en que es un ejemplo de integración de modelos de difusión de vídeo de gran tamaño (17,9 GB por checkpoint en fp32) en bucles de control robótico a 25-30 Hz, con requisitos de hardware concretos (GPU Ampere o superior, 24 GB de VRAM recomendados) y una licencia Apache-2.0 que permite uso comercial. El repositorio ocupa 53,7 GB e incluye cachés de embeddings de texto para 18 instrucciones, evitando la dependencia del encoder Gemma en tiempo de inferencia.
+El repositorio ocupa 149,8 GB y los checkpoints pesan aproximadamente 36 GB, a los que se suman unos 6,7 GB de los modelos de terceros incluidos. Es relevante porque unifica el control de tres robots reales en un solo conjunto de pesos y expone un servidor de políticas con comprobaciones de seguridad (guarda de color, `hold_position`) pensadas para el despliegue en robot físico.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | World-action policy basada en difusión (SANA) con VAE causal LTX-2.3 y encoder de texto Gemma-2-2B-it |
+| Arquitectura | Política world-action SANA-RWM (difusión sobre latentes de vídeo LTX-2.3 + codificador de texto Gemma-2-2B-it); detalles internos de la red no disponibles |
 | Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (memoria episódica basada en chunks de acciones) |
-| Tipos de cuantización | no disponible (pesos en fp32, inferencia en bf16) |
-| Idiomas soportados | no disponible (instrucciones en inglés para 18 tareas del benchmark) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `pytorch_model_fsdp.bin` (raw, fp32) por checkpoint; VAE en formato diffusers |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (memoria por episodio basada en observaciones durante la ejecución) |
+| Tipos de cuantización | no disponible; el modelo se ejecuta en bf16 |
+| Idiomas soportados | instrucciones en lenguaje natural codificadas en línea con Gemma-2-2B-it; idiomas concretos no disponibles |
+| Licencia | Apache-2.0 para código y checkpoints; modelos de terceros (Gemma-2-2B-it, LTX-2.3) bajo sus propios términos (`apache-2.0-and-third-party-model-terms`) |
+| Formato de pesos | safetensors (repositorio con librería diffusers) |
 
 ## Arquitectura y entrenamiento
 
-La política SANA-RWM combina varios componentes: un modelo de difusión SANA (definido en `vendor/sana_rwm/`) que genera las acciones, un VAE causal LTX-2.3 (en `vendor/sana_wam_min/`) que codifica las observaciones visuales, y un encoder de texto Gemma-2-2B-it cuyas embeddings se precalculan y almacenan en `prompt_cache/<robot>.npz` para las 18 instrucciones del benchmark. La inferencia se ejecuta en bf16 sobre GPU con compute capability ≥ 8.0 y utiliza kernels Triton que se compilan en la primera decisión, lo que requiere un compilador C (`gcc` o `clang`) y cabeceras de Python en la máquina servidora.
+La política se apoya en un codificador de texto Gemma-2-2B-it que procesa la instrucción en línea (cualquier texto puede codificarse, aunque el modelo solo se entrenó con las instrucciones de la tabla de tareas) y en un VAE de vídeo LTX-2.3 que modela las observaciones visuales. Sobre esa base, el componente de política genera secuencias de acciones; el paquete usa kernels Triton que se compilan en la primera decisión, lo que exige gcc o clang y cabeceras de Python en la máquina servidor. La inferencia corre en bf16 sobre GPU con compute capability ≥ 8.0 (Ampere o posterior).
 
-El entrenamiento se realizó por robot: cada checkpoint corresponde a un robot concreto (ARX-X5, Piper, Piper-X) y cubre seis tareas por robot. Los pasos de entrenamiento son 10.000 para ARX-X5 y Piper, y 8.000 para Piper-X. No se especifican en la información disponible el número de tokens, la composición del dataset, ni si se emplearon RLHF o DPO. La arquitectura incluye una memoria episódica que se construye con los fotogramas del chunk de acciones, lo que obliga a enviar una observación por cada acción ejecutada. Se recomienda `flash-attn` para reproducir los resultados de referencia; sin él, las diferencias son de 0,001 en media en unidades normalizadas, hasta 2 mm en objetivos de efector final y 0,04 rad en articulaciones durante los dos primeros chunks.
+El checkpoint conjunto de robots reales se entrenó con las 1.799 demostraciones disponibles de las tres plataformas (ARX-X5, Piper, Piper-X), y el servidor selecciona la descripción corporal, las estadísticas de normalización, la frecuencia de control y la convención de coordenadas del efector final según `env_cfg`. El checkpoint de simulación se entrenó sobre las 35 tareas del simulador RoboDojo. No se especifican en la información disponible el número de tokens, la composición del dataset ni si hubo RLHF o DPO. Cada decisión muestrea 32 acciones y ejecuta por defecto las 16 primeras (configurable a 24, 12 u 8, o 32 con `exec_rows=32`). El modelo mantiene estado incremental y una memoria construida a partir de las imágenes durante la ejecución, por lo que requiere una observación por cada acción ejecutada y un `reset` al inicio de cada episodio.
 
 ## Capacidades
 
-- Generación de acciones de control robótico (posición de efector final o articulaciones) a partir de tres cámaras y estado propioceptivo.
-- Control a 30 Hz para ARX-X5 y Piper, y a 25 Hz para Piper-X.
-- Memoria episódica dentro del chunk de acciones, construida a partir de las observaciones visuales.
-- Soporte de 18 instrucciones de texto predefinidas para las seis tareas de cada robot, con embeddings precacheados.
-- Integración con XPolicyLab como política `SANA_RWM`, con servidor de política y cliente de entorno separados.
-- Modo de depuración `hold_position=true` que mantiene el robot inmóvil y vuelca las primeras observaciones a disco para verificar canales, cámaras y escalas de estado.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión general, audio ni modo thinking.
+- Control robótico de brazo dual a partir de imágenes y una instrucción en lenguaje natural, con salida de acciones en el espacio de efector final (`action_type=ee`).
+- Un único checkpoint sirve tres robots reales distintos (ARX-X5, Piper, Piper-X) seleccionando la configuración mediante `env_cfg`.
+- Inferencia en simulación para las 35 tareas de RoboDojo con un checkpoint dedicado.
+- Codificación de instrucciones en línea con Gemma-2-2B-it: acepta cualquier texto, aunque solo se entrenó con las instrucciones de la tabla de tareas.
+- Memoria por episodio basada en las observaciones recibidas durante la ejecución de acciones.
+- Comprobación automática de canales de color en el primer fotograma de cada episodio (`color_guard`), con rechazo de la decisión si detecta rojo y azul intercambiados.
+- Modo de verificación `hold_position` que mantiene el robot inmóvil y vuelca a disco las imágenes, el estado y la instrucción recibidos.
+- Autodiagnóstico sin robot ni XPolicyLab (`selftest.py`) que reporta desviación frente a la salida de referencia, tiempo por decisión y memoria de GPU.
 
 ## Casos de uso
 
-- Evaluación en el benchmark RoboDojo: el paquete está diseñado específicamente para ejecutar las seis tareas de cada uno de los tres robots del benchmark, con checkpoints dedicados y contratos de episodio (`episode_chain_contract.json`) que garantizan la coherencia entre entrenamiento y evaluación.
-- Puesta en marcha de robots de doble brazo en laboratorio: el flujo con `hold_position=true` y `debug_dump_dir` permite validar la correspondencia de cámaras, el orden de canales y la escala de estados antes de habilitar el movimiento real, reduciendo el riesgo en las primeras conexiones.
-- Investigación en políticas visomotoras: al ser un paquete de inferencia con autocomprobación (`selftest.py`) que reporta diferencia máxima frente a referencias, tiempo por decisión y VRAM, sirve como base reproducible para comparar variantes de políticas sobre los mismos robots.
-- Integración en pipelines de evaluación automatizada: el servidor de política se puede levantar con parámetros fijos y puerto local (`127.0.0.1`), lo que facilita ejecutar barridos de tareas y robots de forma desatendida en una máquina con GPU.
-- Desarrollo de clientes de entorno personalizados: los cuatro archivos que necesita la máquina cliente (`__init__.py`, `deploy.py`, `deploy.yml`, `setup_eval_env_client.sh`) permiten adaptar el cliente a otras configuraciones de entorno sin tocar el servidor.
-- Reproducción de resultados con y sin `flash-attn`: el paquete documenta la desviación esperada sin `flash-attn`, lo que permite usar PyTorch attention en entornos donde no se pueda instalar la extensión y cuantificar el impacto en los objetivos de control.
-- Despliegue offline en entornos aislados: con `SANA_RWM_VAE_PATH` apuntando a una copia local del VAE y las cachés de prompts incluidas, el sistema puede operar sin acceso a Hugging Face Hub.
+- Manipulación con brazo dual en laboratorio: el checkpoint conjunto permite controlar una ARX-X5, una Piper o una Piper-X con el mismo policy, cambiando solo `env_cfg`, lo que simplifica el mantenimiento de una única instalación de inferencia para varias plataformas.
+- Validación previa al despliegue en robot físico: ejecutar `selftest.py` para cada robot y comprobar que la salida queda dentro de tolerancia, además de medir tiempo por decisión y memoria, antes de conectar hardware real.
+- Puesta en marcha segura de un robot nuevo: arrancar el servidor con `hold_position=true` y `debug_dump_dir` para verificar el orden de canales de imagen, la correspondencia de cámaras y las unidades del estado sin que el brazo se mueva.
+- Evaluación en simulación: usar el checkpoint `robodojo_sim_arx_x5_s20k_ema` con `robodojo_simulator=true` para recorrer las 35 tareas de RoboDojo sin riesgo físico ni consumo de hardware.
+- Investigación en políticas world-action: servir el modelo como policy de XPolicyLab y comparar el comportamiento entre ejecuciones de 8, 12, 16, 24 o 32 acciones por decisión para estudiar el efecto de la longitud de ejecución.
+- Integración en pipelines de evaluación automatizada: el servidor expone un puerto de política y un cliente de entorno separado, lo que permite orquestar episodios con `reset` entre ellos y registrar las decisiones para análisis posterior.
+- Prototipado de instrucciones en lenguaje natural: al codificar el texto en línea, se pueden probar consignas nuevas, sabiendo que el modelo solo se entrenó con las instrucciones originales de la tabla de tareas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de rendimiento medidos son de recursos: en un nodo NVIDIA GB300 (aarch64) el checkpoint conjunto alcanza un pico de 10,0 GiB en la autocomprobación y 14,1 GiB en la decisión que encuentra una instrucción nueva no codificada previamente; la versión anterior, con checkpoint por robot sobre un nodo x86 con NVIDIA H200, midió aproximadamente 10–13 GiB y 14,2 GiB respectivamente. El proceso servidor alcanza un pico de memoria de host de 47,9–48,5 GiB en GB300 (unos 52 GB) tras cargar el codificador de texto; la versión anterior midió unos 43 GiB en H200 x86. Esta versión no se ha probado en máquinas x86.
 
 ## Requisitos de hardware
 
-- VRAM estimada: se recomiendan ≥ 24 GB; los pesos por checkpoint son 17,9 GB en fp32 y la inferencia se ejecuta en bf16.
-- Memoria del sistema: ≥ 32 GB recomendados.
-- GPU: NVIDIA con compute capability ≥ 8.0 (Ampere o superior; RTX 30 series o más reciente). Los resultados de referencia se produjeron en una H200.
-- Cabe en GPU de consumo: sí, en tarjetas Ampere o superiores con al menos 24 GB de VRAM (por ejemplo, RTX 3090, RTX 4090); no se especifican modelos concretos probados.
-- Compilador C necesario en la máquina servidora: `gcc` o `clang` (o `CC`) y cabeceras de Python, porque los kernels Triton se compilan en la primera decisión.
-- `flash-attn` recomendado pero no obligatorio; sin él se usa atención de PyTorch con desviaciones documentadas.
-- Software: Linux, Python 3.10, `requirements.txt` con versiones fijas, `diffusers` instalado desde git (requiere `git`), `triton` incluido en los wheels de torch para Linux.
-- Despliegue: servidor de política propio de XPolicyLab (`setup_eval_policy_server.sh`) y cliente de entorno (`setup_eval_env_client.sh`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no se publican cifras de latencia; `selftest.py` reporta el tiempo por decisión y la VRAM en la máquina del usuario.
+- VRAM estimada: 10,0 GiB de pico en autocomprobación y 14,1 GiB en la decisión con instrucción nueva, medidas en GB300; el autor no ha probado tarjetas de 24 GB.
+- GPU: requiere compute capability ≥ 8.0 (Ampere o posterior). Medido en NVIDIA GB300 (aarch64); la versión anterior se midió en NVIDIA H200 y RTX 5090. No hay datos de esta versión en x86.
+- Memoria de host: recomendada ≥ 56 GB; pico medido del proceso servidor de 47,9–48,5 GiB en GB300.
+- Cabe en GPU de consumo: no confirmado; el autor indica explícitamente que no ha probado tarjetas de 24 GB.
+- Software: Python 3.10, torch con la rueda correspondiente a la versión de CUDA local, diffusers instalado desde git, gcc o clang y cabeceras de Python en la máquina servidor (los kernels Triton se compilan en la primera decisión). flash-attn es recomendable pero opcional y requiere compilar desde código fuente con el toolkit de CUDA.
+- Despliegue: servidor de políticas de XPolicyLab (`setup_eval_policy_server.sh`) con cliente de entorno separado (`setup_eval_env_client.sh`); el cliente solo necesita cuatro archivos pequeños del directorio del policy. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; `selftest.py` reporta el tiempo por decisión en la máquina concreta.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otros modelos de política robótica comparables ni datos de rendimiento que permitan una comparación cuantitativa.
+No disponible. La información proporcionada no incluye otros modelos de política robótica comparables ni datos de rendimiento frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- Paquete solo de inferencia: no incluye código de entrenamiento ni pipeline de datos, por lo que no se puede reentrenar ni ajustar con este repositorio.
-- Un checkpoint por robot: el servidor rechaza arrancar si el checkpoint no coincide con el robot indicado en `env_cfg`; no hay un modelo único que cubra los tres robots.
-- Instrucciones restringidas: solo funcionan las 18 instrucciones del benchmark con sus embeddings precacheados; no se soporta texto libre sin el encoder Gemma-2-2B-it.
-- Obligación de enviar una observación por cada acción ejecutada y de hacer `reset` al inicio de cada episodio; desviarse de este contrato puede romper la memoria episódica.
-- Dependencia del VAE LTX-2.3 descargado de un repositorio externo (`Efficient-Large-Model/LTX-2.3-Diffusers`) con sus propios términos, no redistribuido en este paquete.
-- Requisito de compilador C y cabeceras de Python en el servidor; no hay forma de evitarlo según la documentación.
-- Sin `flash-attn`, las salidas difieren de las referencias (hasta 2 mm en efector final y 0,04 rad en articulaciones en los dos primeros chunks).
-- Riesgo de alucinación y sesgos: no se documentan en la información disponible; al ser un modelo de control robótico, los fallos se manifiestan como acciones incorrectas más que como texto inventado.
-- Licencia Apache-2.0 permite uso comercial, pero el VAE externo y el encoder de texto (si se usara) tienen condiciones propias que deben revisarse.
-- Primer contacto con robot real: se recomienda encarecidamente usar `hold_position=true` y volcar observaciones para verificar canales, cámaras y escalas antes de permitir movimiento.
+- Solo se distribuye código de inferencia: no hay código de entrenamiento ni pipeline de datos, por lo que no es posible reentrenar ni ajustar el modelo con este paquete.
+- El modelo solo se entrenó con las instrucciones de la tabla de tareas; el autor pide usar las frases originales. Aunque cualquier texto se codifica en línea, el comportamiento fuera de ese conjunto no está garantizado.
+- El checkpoint de simulación (`robodojo_sim_arx_x5_s20k_ema`) devuelve poses en el sistema de coordenadas del mundo simulado y nunca debe conectarse a un robot real; el servidor rechaza el arranque si no se activa `robodojo_simulator=true`, si se usa `hold_position`, `debug_dump_dir`, un `real_robot` distinto de `auto` o si existe `EVAL_ENV_TYPE=real`. El interruptor debe indicarse en cada arranque y no puede escribirse en `deploy.yml`.
+- La detección de canales de color intercambiados puede fallar; si se produce un falso positivo, hay que revisar los PNG volcados antes de recurrir a `color_guard=warn`.
+- Las cifras de recursos de esta versión proceden solo de un nodo GB300 aarch64; el comportamiento en x86 no está verificado, y la salida de referencia de la autocomprobación solo será idéntica en esa plataforma (en otras debe quedar "within tolerance").
+- Es necesario enviar una observación por cada acción ejecutada y hacer `reset` al inicio de cada episodio; el policy depende de las imágenes durante la ejecución para construir su memoria.
+- La licencia Apache-2.0 cubre el código y los checkpoints, pero Gemma-2-2B-it y LTX-2.3 incluidos en `models/` tienen sus propios términos, que hay que revisar para uso comercial.
+- No se han publicado datos de sesgos, tasas de alucinación ni evaluaciones de robustez; el repositorio no registra descargas ni valoraciones, por lo que no hay evidencia de uso externo.
+- El repositorio ocupa 149,8 GB; conviene descargar solo el checkpoint necesario con `--include` y verificar las sumas SHA256.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Yuyang-z/rwm-robodojo-policy
-- VAE LTX-2.3 (dependencia externa): https://huggingface.co/Efficient-Large-Model/LTX-2.3-Diffusers
-- Repositorio de XPolicyLab: no disponible en la información proporcionada
-- Paper o blog de SANA-RWM: no disponible en la información proporcionada
-- Demos: no disponible en la información proporcionada
+- Términos de licencia: https://huggingface.co/Yuyang-z/rwm-robodojo-policy/blob/main/LICENSES.md
+- Revisión de la segunda release: https://huggingface.co/Yuyang-z/rwm-robodojo-policy/tree/74ea07c732b0d5deda717ba91b533228bc733edd
+- No se han encontrado en la información disponible enlaces a papers, blogs, repositorios de código o demos adicionales.

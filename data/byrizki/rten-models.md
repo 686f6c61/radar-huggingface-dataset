@@ -2,94 +2,96 @@
 
 ## Resumen
 
-RustO Pre-trained RTen OCR Models es una coleccion de modelos de vision por computador para reconocimiento optico de caracteres (OCR) publicada por el desarrollador byrizki bajo el identificador `byrizki/rten-models`. No se trata de un modelo de lenguaje generativo, sino de un catalogo de pesos preentrenados convertidos al formato nativo de RTen, el motor de inferencia escrito en Rust puro del proyecto de Robert Knight. El objetivo es ofrecer inferencia OCR neuronal de alta velocidad y sin dependencias externas en Rust, Python, Node.js, WebAssembly, Android, iOS, React Native, C# .NET, Go y Flutter.
+RTen Models (publicado por el usuario byrizki bajo el identificador `byrizki/rten-models`) es una colección de modelos preentrenados de OCR y análisis de documentos distribuidos en formatos MNN, RTen y ONNX, pensada para su uso con el ecosistema RustO! (crates `rusto-nn`, `rusto-rten` y `rusto-rs`). No se trata de un modelo de lenguaje generativo, sino de un conjunto de redes especializadas en detección de texto, reconocimiento de texto, clasificación de orientación, análisis de layout, dewarping de documentos y reconocimiento de fórmulas matemáticas.
 
-El repositorio agrupa tres familias de modelos: los modelos propios Indra OCR (deteccion, reconocimiento multilingue, orden de lectura, orientacion de pagina, clasificacion de escritura y reconocimiento de formulas matematicas), las series PP-OCRv4, PP-OCRv5 y PP-OCRv6 en distintas tallas (tiny, small, medium, mobile, server) con variantes cuantizadas INT8, y un conjunto de reconocedores multilingues especificos para arabe, cirilico, devanagari, griego, eslavo oriental, coreano, latin, tamil, telugu, thai, japones, chino tradicional y kannada.
+La colección agrupa varios motores: Indra OCR (layout multiescritura con submodelos de detección, reconocimiento base, CJK, RTL y world, clasificadores de script y orientación, y un codificador/decodificador de fórmulas LaTeX), las familias PP-OCRv6 (tiny, small, medium, con variantes FP16 e INT8), PP-OCRv5 (mobile y server) y PP-OCRv4 (mobile y server), además de módulos auxiliares de inteligencia documental y reconocedores multilingües (árabe, cirílico, devanagari, griego, eslavo oriental, coreano, latino y tamil).
 
-La relevancia actual del paquete reside en su enfoque de despliegue: al distribuir los pesos en formato RTen y exponerlos por URL directa con cabeceras CORS, permite integrar OCR en aplicaciones cliente (navegador, movil, escritorio) sin depender de un servidor Python ni de runtime pesados. El repositorio ocupa 0,9 GB y se publica con licencia MIT, lo que facilita su uso comercial. No se dispone de informacion sobre el numero de parametros, la longitud de contexto ni los idiomas exactos soportados por cada reconocedor mas alla de lo indicado en el catalogo.
+Su relevancia radica en la distribución en formatos ligeros y sin dependencias de C para despliegue multiplataforma (Rust nativo, Python, Node.js, WebAssembly, Android, iOS, React Native, C# .NET, Go y Flutter), con pesos que van desde unos cientos de kilobytes hasta decenas de megabytes por módulo. El repositorio completo ocupa 3,0 GB y se distribuye con licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Redes neuronales de deteccion y reconocimiento de texto (familia PP-OCR e Indra OCR) convertidas a formato RTen; arquitectura interna por modelo no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision image-to-text, no de lenguaje) |
-| Tipos de cuantizacion | INT8 disponible en las variantes `ppocrv6-tiny-int8`, `ppocrv6-small-int8` y `ppocrv6-medium-int8`; el resto de pesos se distribuyen en formato RTen sin cuantizar |
-| Idiomas soportados | Reconocimiento multilingue mediante reconocedores especificos: arabe, cirilico, devanagari (hindi), griego, eslavo oriental, coreano, latin, tamil, telugu, thai, japones, chino tradicional y kannada; CJK y RTL adicionales en Indra OCR |
+| Arquitectura | Redes neuronales convolucionales y secuenciales para detección y reconocimiento de texto (modelos OCR preentrenados, no transformer generativo) |
+| Parametros totales | no disponible (se indica tamaño de pesos por módulo, no recuento de parámetros) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | FP32 por defecto, FP16 (variante `ppocrv6-tiny-fp16`) e INT8 (variantes `ppocrv6-tiny-int8`, `ppocrv6-small-int8`, `ppocrv6-medium-int8`) |
+| Idiomas soportados | Multilingüe: latino, árabe, cirílico, devanagari (hindi), griego, eslavo oriental, coreano, tamil, CJK (chino, japonés, coreano) y RTL (árabe, persa, urdu); lista completa no disponible |
 | Licencia | MIT |
-| Formato de pesos | RTen (`.rten`), con diccionarios en `.txt` y metadatos en `.json` |
+| Formato de pesos | MNN (`.mnn`), RTen (`.rten`), ONNX (`.onnx`); diccionarios en `.txt` y metadatos en `.json` |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta la arquitectura interna de cada red. Por el catalogo se deduce una estructura de pipeline OCR clasica en dos etapas: un modelo de deteccion de regiones de texto (`det.rten`) y un modelo de reconocimiento (`rec.rten`) que transcribe cada region detectada. Sobre esa base, Indra OCR anade modulos auxiliares: un clasificador de orientacion de pagina, un ordenador neuronal de lectura y columnas, un clasificador de sistema de escritura, un detector de formulas matematicas y un codificador/decodificador autorregresivo para convertir formulas a LaTeX.
+La colección no documenta una arquitectura única, sino un conjunto de submodelos especializados. Indra OCR incluye un detector (`indraocr/det`, 384 KB), un reconocedor base (`indraocr/rec`, 4,9 MB), un ordenador neuronal de lectura y columnas (`indraocr/order`, 2,9 MB), un clasificador de orientación de página (`indraocr/orient`, 364 KB), reconocedores específicos para CJK (9,8 MB), RTL (4,6 MB) y lenguas del mundo (5,4 MB), un clasificador de sistema de escritura (`indraocr/script`, 188 KB) y un pipeline matemático compuesto por clasificador (`mathcls`, 187 KB), codificador (`math_enc`, 9,5 MB) y decodificador autorregresivo en dos pasos (`math_dec_init`, 1,3 MB; `math_dec_step`, 7,6 MB).
 
-Las series PP-OCRv4, v5 y v6 corresponden a los modelos publicos de PaddleOCR, aqui convertidos a RTen y distribuidos en varias tallas. No se especifican en la model card el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de ajuste fino con RLHF o DPO; al tratarse de modelos OCR, esos conceptos no aplican de forma directa. La innovacion tecnica destacable es el propio formato RTen: un runtime en Rust puro que elimina la dependencia de ONNX Runtime, PyTorch o librerias nativas, y que habilita despliegue en WebAssembly y movil con el mismo binario de pesos.
+Las familias PP-OCR (v4, v5 y v6) siguen el esquema clásico de detección más reconocimiento con diccionario asociado. Los módulos auxiliares añaden clasificación de dirección de línea (180°), detección de orientación de página, dewarping 3D de documentos (`modules/uvdoc`, 31 MB) y análisis de layout con dos taxonomías: CDLA de 10 clases y PubLayNet de 5 clases (6,9-7,2 MB cada uno). No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO, algo por otra parte esperable al no tratarse de un modelo generativo de lenguaje.
+
+La innovación principal es la distribución multiplataforma: los mismos pesos se ofrecen en MNN puro en Rust (predeterminado en nativo), RTen puro en Rust (predeterminado en WebAssembly y entornos sin toolchain de C) y ONNX para inspección o entrenamiento. Todos los pesos son accesibles por URL directa con cabeceras CORS habilitadas desde `https://huggingface.co/byrizki/rusto-models/resolve/main/<folder>/<filename>`.
 
 ## Capacidades
 
-- Deteccion de regiones de texto en imagenes de documentos y escenas.
-- Reconocimiento de texto impreso en multiples sistemas de escritura mediante reconocedores especializados.
-- Reconocimiento de texto en arabe, persa y urdu (RTL) y en chino, japones y coreano (CJK) con los modelos Indra OCR.
-- Clasificacion de orientacion de pagina (0, 90, 180 y 270 grados) y de direccion de linea de texto.
-- Ordenacion neuronal de lectura y deteccion de columnas para reconstruir el flujo de lectura de documentos complejos.
-- Deteccion y transcripcion de formulas matematicas a LaTeX mediante codificador y decodificador autorregresivo.
-- Correccion de perspectiva y dewarping 3D de documentos capturados con camara.
-- Analisis de layout documental con dos esquemas: CDLA (10 clases) y PubLayNet (5 clases).
-- Distribucion de pesos accesible por URL directa con CORS, apta para carga en cliente.
-- Verificacion de integridad mediante sumas SHA256 en `SHA256SUMS`.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo de vision, no un LLM.
+- Detección de regiones de texto en imágenes de documentos y escenas.
+- Reconocimiento de texto (OCR) en múltiples sistemas de escritura: latino, CJK, árabe, cirílico, devanagari, griego, eslavo oriental, coreano y tamil.
+- Clasificación de orientación de página y de dirección de línea de texto (180°).
+- Análisis de layout documental con dos esquemas: CDLA (10 clases) y PubLayNet (5 clases).
+- Ordenación neuronal de lectura y columnas para reconstruir el flujo de lectura de documentos complejos.
+- Dewarping 3D de documentos para corregir curvaturas y perspectivas.
+- Detección, codificación y decodificación de fórmulas matemáticas a LaTeX.
+- Clasificación de sistema de escritura para enrutar dinámicamente al reconocedor adecuado.
+- Inferencia sin dependencias de C en Rust, Python, Node.js, WebAssembly, Android, iOS, React Native, C# .NET, Go y Flutter.
+- No dispone de tool calling, razonamiento multi-paso, modo thinking ni capacidades de audio o vídeo.
 
 ## Casos de uso
 
-- Digitalizacion de facturas y albaranes: el pipeline deteccion + reconocimiento + layout permite extraer lineas de texto y su posicion en la pagina, y el modulo de dewarping corrige fotos tomadas con movil antes de la transcripcion.
-- Escaneo de documentos en aplicaciones moviles: al distribuirse en formato RTen con soporte para Android, iOS y React Native, el OCR puede ejecutarse en el dispositivo sin enviar imagenes a un servidor, lo que reduce latencia y mejora la privacidad.
-- Procesamiento de documentos historicos o multilingues: los reconocedores de cirilico, griego, devanagari, tamil, telugu y thai permiten transcribir corpus en escrituras no latinas sin cambiar de motor.
-- Extraccion de formulas en articulos cientificos: el modulo `math_enc.rten` y los decodificadores `math_dec_init.rten` y `math_dec_step.rten` convierten expresiones matematicas en LaTeX para su reutilizacion en editores o pipelines de publicacion.
-- Analisis de layout en sistemas de gestion documental: los modelos `layout_cdla.rten` y `layout_publaynet.rten` clasifican bloques (titulo, parrafo, tabla, figura) para alimentar motores de busqueda o sistemas RAG sobre PDF.
-- OCR en el navegador mediante WebAssembly: el formato RTen y las cabeceras CORS permiten cargar los pesos desde Hugging Face y ejecutar la inferencia en cliente para aplicaciones de accesibilidad o lectura de capturas.
-- Preprocesado para pipelines de datos: la clasificacion de orientacion y de sistema de escritura permite enrutar cada imagen al reconocedor adecuado de forma automatica antes de la transcripcion.
-- Digitalizacion de documentos en arabe o chino tradicional: los reconocedores `rec_rtl.rten` y `multilingual/ppocrv4_rec_chinese_cht.rten` cubren idiomas que los modelos latinos no manejan.
+- Digitalización masiva de archivos: combinando `modules/uvdoc` para dewarping, `modules/layout_cdla` para segmentar regiones y `indraocr/det` más `indraocr/rec` para extraer el texto, se puede construir un pipeline completo de conversión de PDFs escaneados a texto estructurado.
+- Procesamiento de documentos multilingües: el clasificador `indraocr/script` permite detectar el sistema de escritura de cada región y enrutar al reconocedor correspondiente entre `rec_cjk`, `rec_rtl`, `rec_world` o los reconocedores de `multilingual/`, útil en organismos con fondos documentales heterogéneos.
+- Extracción de fórmulas científicas: el pipeline `mathcls` + `math_enc` + `math_dec_init` + `math_dec_step` permite convertir fórmulas manuscritas o impresas a LaTeX, adecuado para digitalizar artículos académicos o apuntes.
+- Digitalización de documentos históricos o inclinados: `modules/orient` y `modules/cls` corrigen páginas giradas y líneas invertidas antes del OCR, reduciendo errores en escaneos de archivo.
+- Aplicaciones móviles y de escritorio sin backend: los formatos MNN y RTen permiten ejecutar OCR en Android, iOS, Flutter o React Native sin servidor, con pesos de pocos megabytes por módulo (por ejemplo, `ppocrv6-tiny` con detección y reconocimiento ligeros).
+- OCR en el navegador con WebAssembly: la variante RTen está pensada explícitamente para WASM, lo que permite procesar imágenes localmente en el cliente sin enviar datos a un servidor, relevante para aplicaciones con requisitos de privacidad.
+- Análisis de layout de facturas y formularios: `modules/layout_publaynet` (5 clases) permite identificar bloques de texto, títulos, tablas y figuras para alimentar sistemas de extracción de datos estructurados.
+- Reconocimiento de texto en árabe, persa o urdu: `indraocr/rec_rtl` y `multilingual/ppocrv5_rec_arabic` cubren documentos en escrituras de derecha a izquierda, un caso habitualmente mal cubierto por OCR genéricos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision (CER, WER), velocidad de inferencia ni comparaciones cuantitativas con otros motores OCR.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; por el tamano de los pesos, las variantes tiny e INT8 (del orden de megabytes) caben en cualquier GPU consumer e incluso en CPU.
-- Las variantes `ppocrv6-medium` (60 MB de deteccion y 74 MB de reconocimiento) y `ppocrv5-server` / `ppocrv4-server` (hasta 109 MB por componente) requieren mas memoria, pero siguen siendo manejables en GPUs de gama media.
-- Cabe en GPU consumer: si, practicamente todas las variantes; las tallas tiny, small e INT8 estan pensadas para dispositivos de bajos recursos.
-- Despliegue: el runtime previsto es RTen (Rust puro), con bindings para Rust, Python, Node.js, WebAssembly, Android, iOS, React Native, C# .NET, Go y Flutter. No se documenta soporte directo para vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible de forma explícita; por el tamaño de los pesos, los módulos individuales van de 188 KB a 31 MB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: no se especifican; al ser modelos ligeros, una RTX 4090, A100 o H100 no son necesarias. Cualquier GPU con soporte para MNN, ONNX Runtime o el backend RTen es suficiente.
+- Cabe en GPU consumer: sí, con amplio margen; también en CPU y en dispositivos móviles.
+- Opciones de despliegue: `rusto-nn` (MNN puro en Rust), `rusto-rten` (RTen puro en Rust), ONNX Runtime o tract para los `.onnx`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelos.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| byrizki/rten-models (Indra OCR + PP-OCR) | OCR deteccion + reconocimiento | no disponible | no aplica | MIT | RTen | Hugging Face, descarga directa con CORS |
-| PaddleOCR (PP-OCRv4/v5/v6 original) | OCR deteccion + reconocimiento | no disponible en esta ficha | no aplica | Apache 2.0 (proyecto PaddleOCR) | Paddle / ONNX | Repositorio oficial de PaddlePaddle |
-| Tesseract OCR | OCR clasico (LSTM) | no disponible | no aplica | Apache 2.0 | Propio | Repositorio oficial |
-| EasyOCR | OCR deteccion + reconocimiento | no disponible | no aplica | Apache 2.0 | PyTorch | Repositorio oficial |
+| Modelo | Tipo | Formatos | Licencia | Idiomas | Tamaño de pesos |
+|---|---|---|---|---|---|
+| RTen Models (esta ficha) | Colección OCR + layout + matemáticas | MNN, RTen, ONNX | MIT | Multilingüe (CJK, RTL, latino, etc.) | 188 KB - 31 MB por módulo |
+| PaddleOCR (PP-OCRv4/v5) | OCR detección + reconocimiento | Principalmente Paddle y ONNX | Apache 2.0 | Multilingüe | Decenas de MB por modelo |
+| Tesseract | OCR clásico (no neuronal) | Propio | Apache 2.0 | Muy amplio | Variable |
+| EasyOCR | OCR neuronal | PyTorch | Apache 2.0 | Multilingüe | Decenas de MB |
 
-La comparativa se limita a caracteristicas generales porque no se dispone de datos de rendimiento del modelo evaluado ni de los alternativos en la informacion proporcionada. La diferencia principal de `byrizki/rten-models` frente a PaddleOCR, Tesseract o EasyOCR es el formato de pesos RTen y el soporte multiplataforma sin dependencias nativas.
+No se dispone de datos de rendimiento comparativo en la información proporcionada. La ventaja diferencial de esta colección es la disponibilidad de pesos en MNN y RTen puros de Rust, que facilitan despliegues sin toolchain de C y en WebAssembly.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto libre, no razona y no soporta tool calling ni agentes.
-- No se documentan sesgos especificos; al ser modelos OCR, los errores tipicos seran confusiones de caracteres en escrituras poco representadas o en imagenes de baja calidad.
-- Riesgo de alucinacion en el sentido de transcripciones incorrectas: el reconocimiento puede producir texto plausible pero erroneo en regiones borrosas, rotadas o con fuentes atipicas.
-- La calidad depende del reconocedor elegido; usar un modelo latin para texto cirilico o CJK degradara el resultado.
-- No se especifican los idiomas exactos cubiertos por cada reconocedor mas alla del nombre del sistema de escritura.
-- La licencia MIT permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene verificar las sumas SHA256 antes de desplegar.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion de la comunidad.
-- No hay informacion sobre el proceso de entrenamiento ni sobre la procedencia exacta de los pesos PP-OCR convertidos; para produccion conviene auditar la conversion.
+- No es un modelo de lenguaje: no genera texto libre, no razona y no admite instrucciones en lenguaje natural; solo procesa imágenes.
+- El repositorio tiene 0 descargas y 0 likes, por lo que no hay evidencia pública de validación por parte de la comunidad.
+- La model card no documenta sesgos, tasas de error ni resultados de benchmarks; la calidad real de cada submodelo es desconocida.
+- Los reconocedores están especializados por sistema de escritura; usar el reconocedor equivocado para un idioma producirá errores. Es necesario enrutar con `indraocr/script` o conocer de antemano el idioma.
+- La lista completa de idiomas soportados no está disponible; la model card solo enumera las familias de reconocedores.
+- Los pesos se sirven desde `huggingface.co/byrizki/rusto-models/resolve/main/...`, una ruta distinta del identificador del repositorio (`byrizki/rten-models`), lo que puede provocar confusión o enlaces rotos.
+- El tamaño total del repositorio (3,0 GB) obliga a descargar selectivamente los módulos necesarios.
+- Licencia MIT: permite uso comercial y modificación, pero conviene conservar el aviso de copyright original.
+- Al ser modelos de OCR, pueden fallar con texto manuscrito muy degradado, tipografías exóticas, imágenes de baja resolución o documentos con ruido severo; no se documentan límites concretos.
+- No hay información sobre el proceso de entrenamiento ni sobre la procedencia de los datos, lo que dificulta evaluar riesgos de sesgo o de licencias de los datasets subyacentes.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/byrizki/rten-models
-- Proyecto RTen: https://github.com/robertknight/rten
-- Proyecto RustO! (`rusto-rs`): https://github.com/byrizki/rusto-rs
-- Acceso directo a pesos: https://huggingface.co/byrizki/rten-models/resolve/main/<folder>/<filename>
-- Sumas de verificacion: `SHA256SUMS` dentro del repositorio
+- Repositorio RustO!: https://github.com/byrizki/rusto-rs
+- Acceso directo a pesos: https://huggingface.co/byrizki/rusto-models/resolve/main/<folder>/<filename>
+- Papers, blogs o demos adicionales: no disponibles en la información proporcionada.

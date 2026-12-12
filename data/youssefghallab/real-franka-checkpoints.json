@@ -41,16 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "SeonghuJeon/franka-realrobot-final-checkpoints · Hugging Face",
-      "url": "https://huggingface.co/SeonghuJeon/franka-realrobot-final-checkpoints",
-      "snippet": "Franka Real-Robot Final Checkpoints This public repository contains the final compact PyTorch checkpoints from the Franka real-robot finetuning runs found under checkpoints/realrobot on the CVLAB1 workspace. The upload keeps one highest-step compact .pt file for each robot-* run that still had a compact checkpoint on disk."
-    },
-    {
-      "title": "checkpoints/franka_multitask/robot-20260525-061300/0020000.pt ...",
-      "url": "https://huggingface.co/SeonghuJeon/franka-realrobot-final-checkpoints/blob/main/checkpoints/franka_multitask/robot-20260525-061300/0020000.pt",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    }
-  ]
+  "sources": []
 }

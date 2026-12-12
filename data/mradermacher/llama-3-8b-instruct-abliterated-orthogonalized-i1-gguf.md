@@ -2,53 +2,53 @@
 
 ## Resumen
 
-Este repositorio contiene cuantizaciones GGUF del modelo `llama-3-8b-instruct-abliterated-Orthogonalized`, una variante del Llama 3 8B Instruct de Meta a la que se le ha aplicado una técnica de "abliteración" combinada con ortogonalización de pesos. El objetivo declarado es eliminar o atenuar el comportamiento de rechazo del modelo original mediante manipulación de activaciones y pesos, enmarcado dentro de la investigación en interpretabilidad mecanicista y seguridad de IA. El autor de las cuantizaciones es mradermacher, un conocido publicador de versiones GGUF de la comunidad.
+llama-3-8b-instruct-abliterated-Orthogonalized-i1-GGUF es una coleccion de cuantizaciones GGUF generadas por mradermacher a partir del modelo Ravindudil5han/llama-3-8b-instruct-abliterated-Orthogonalized, que a su vez deriva de Llama 3 8B Instruct de Meta. El modelo base aplica dos tecnicas de interpretabilidad mecanica y seguridad: "abliteration" (eliminacion de la direccion de rechazo en el espacio de activaciones) y ortogonalizacion de pesos, orientadas a reducir las negativas del modelo a peticiones que el alineamiento original bloquea. El repositorio es, por tanto, una distribucion de pesos cuantizados, no un modelo entrenado desde cero.
 
-El modelo base (Ravindudil5han/llama-3-8b-instruct-abliterated-Orthogonalized) parte de la arquitectura transformer decoder-only de Llama 3 con 8.030.261.248 parámetros totales, contexto nativo de 8.192 tokens y licencia Llama 3. Esta versión i1-GGUF emplea cuantizaciones con matriz de importancia (imatrix) para preservar mejor la calidad en niveles bajos de bits, e incluye un abanico amplio de tipos de cuantización desde IQ1_S hasta Q6_K.
+La relevancia de esta ficha es doble. Por un lado, documenta un caso practico de cuantizacion con imatrix (importancia matricial) sobre un modelo de 8.030.261.248 parametros, con un catalogo de 24 variantes que van desde IQ1_S (2,1 GB) hasta Q6_K, lo que permite ejecutar el modelo en hardware muy modesto. Por otro lado, ilustra el ecosistema de modelos "abliterated", una linea de trabajo controvertida dentro de la IA open source que busca medir y modificar los mecanismos internos de rechazo de los modelos alineados.
 
-Es relevante para quienes investigan alineación, edición de modelos y comportamiento de rechazo, así como para desarrolladores que necesitan ejecutar un Llama 3 8B "sin censura" en hardware de consumo mediante llama.cpp u Ollama. No obstante, conviene subrayar que se trata de un modelo derivado de la comunidad, sin benchmarks publicados en la información disponible, y sujeto a la licencia Llama 3 de Meta.
+El modelo conserva la arquitectura transformer decoder-only de Llama 3 8B, con 8.000 millones de parametros, contexto nativo de 8.192 tokens y licencia Llama 3. Los idiomas declarados se limitan al ingles. La ficha describe las caracteristicas tecnicas de la cuantizacion y advierte de las implicaciones de seguridad y licencia del modelo subyacente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Llama 3) |
+| Arquitectura | Transformer decoder-only (Llama 3), densa, no MoE |
 | Parametros totales | 8.030.261.248 |
 | Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 8.192 tokens (contexto nativo de Llama 3 8B; no confirmado explicitamente en la informacion) |
-| Tipos de cuantizacion | i1-Q2_K, i1-IQ3_M y otros del conjunto imatrix (Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S) |
-| Idiomas soportados | ingles (en) |
+| Longitud de contexto | 8.192 tokens (heredado de Llama 3 8B; no confirmado en la informacion proporcionada) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, IQ4_NL, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (24 variantes) |
+| Idiomas soportados | en (ingles) |
 | Licencia | llama3 (Llama 3 Community License) |
-| Formato de pesos | GGUF (cuantizado); el modelo base en safetensors |
-| Tamano del repo | 23,6 GB |
-| Cuantizaciones con tamano listado | i1-Q2_K: 3,3 GB; i1-IQ3_M: 3,9 GB; fichero imatrix: 0,1 GB |
+| Formato de pesos | GGUF (i1, con imatrix); el modelo base en safetensors |
+| Tamano del repositorio | 93,8 GB (todas las variantes) |
+| Metodo de cuantizacion | imatrix / weighted quants, quantize_version 2, output_tensor_quantised 1 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Llama 3 8B Instruct estándar: transformer decoder-only denso con normalización RMSNorm, activación SwiGLU, embeddings rotatorios (RoPE) y atención con GQA. Sobre esa base, el autor original aplicó dos transformaciones de edición de modelo: abliteración (eliminación de la dirección de rechazo en el espacio de activaciones, típicamente mediante proyección ortogonal de las activaciones asociadas a respuestas negativas) y ortogonalización de pesos, técnica que busca preservar las capacidades originales mientras se suprime el comportamiento de rechazo. Los tags del repositorio confirman el uso de activation-steering, weight-orthogonalization y mechanistic-interpretability.
+El modelo subyacente es Llama 3 8B Instruct, un transformer decoder-only denso con 8.000 millones de parametros, atencion multi-cabeza con grouped-query attention y normalizacion RMSNorm. Sobre esa base, el autor del modelo original (Ravindudil5han) aplica tecnicas de interpretabilidad mecanica: abliteration, que identifica y sustrae la direccion de activacion asociada al rechazo, y ortogonalizacion de pesos, que proyecta los pesos fuera de esa direccion para reducir la interferencia con el comportamiento general. No se dispone de informacion sobre el volumen de datos de entrenamiento adicional ni sobre si hubo fine-tuning con RLHF o DPO en esta variante.
 
-No se dispone en la información proporcionada de detalles sobre el dataset de edición, el número de tokens empleados en el proceso, ni si hubo etapas adicionales de RLHF o DPO más allá del alineamiento original de Llama 3 Instruct. Las cuantizaciones i1-GGUF de mradermacher emplean una matriz de importancia (imatrix) generada a partir de datos de calibración para mejorar la fidelidad de los cuantizados de baja precisión, especialmente en el rango IQ1–IQ3.
+La aportacion de mradermacher es exclusivamente de cuantizacion. El repositorio incluye un fichero imatrix (0,1 GB) generado a partir de datos de calibracion, que se usa para ponderar la importancia de cada tensor durante la cuantizacion y mejorar la calidad de las variantes de baja precision. Las cuantizaciones i1 (IQ) suelen ofrecer mejor relacion calidad/tamano que las Q estandar de tamano equivalente, segun las propias notas del autor. El proceso se realizo con quantize_version 2 y salida con tensores cuantizados.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, heredada de Llama 3 8B Instruct.
-- Razonamiento general y respuesta a instrucciones.
-- Generación de código y tareas de programación básicas propias de un 8B.
-- Matemáticas de nivel medio, limitadas por el tamaño del modelo.
-- Comportamiento de rechazo atenuado o eliminado respecto al modelo original (objetivo declarado de la abliteración).
-- Capacidades multilingües limitadas: el modelo está etiquetado únicamente para inglés.
-- No se documentan capacidades de tool calling, function calling, agentes, visión ni audio en la información disponible.
-- No se documenta modo de razonamiento extendido ni etiquetas think.
+- Generacion de texto conversacional multi-turno, heredada del ajuste instruct de Llama 3 8B.
+- Razonamiento basico y respuesta a instrucciones en ingles.
+- Generacion de codigo y explicaciones tecnicas a nivel de modelo de 8B.
+- Reduccion de rechazos ante peticiones que el modelo alineado original bloquea, gracias a la abliteration (comportamiento objetivo de la tecnica, no una garantia).
+- Ejecucion local en CPU y GPU mediante llama.cpp y derivados, gracias al formato GGUF.
+- Compatibilidad con endpoints (tag endpoints_compatible) para servir el modelo en infraestructura de inferencia.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- No se declaran capacidades de vision, audio, tool calling nativo ni modo thinking en la informacion disponible.
 
 ## Casos de uso
 
-- Investigación en seguridad y alineación: analizar cómo la abliteración y la ortogonalización de pesos afectan al comportamiento de rechazo y a las capacidades generales, comparando respuestas frente al Llama 3 8B Instruct original en un mismo conjunto de prompts.
-- Experimentos de interpretabilidad mecanicista: estudiar la dirección de rechazo en el espacio de activaciones y validar si la edición mediante proyección ortogonal elimina dicha dirección sin degradar el rendimiento en tareas neutras.
-- Despliegue local en hardware de consumo: con cuantizaciones de 3,3–3,9 GB (i1-Q2_K, i1-IQ3_M) cabe en GPUs de 6–8 GB de VRAM o incluso en CPU con llama.cpp, lo que permite prototipado rápido sin infraestructura cloud.
-- Generación creativa sin restricciones de contenido: escritura de ficción, guiones o narrativa que requiera temáticas sensibles, usando la variante abliterada para evitar rechazos, siempre con revisión humana y cumplimiento legal.
-- Evaluación comparativa de cuantizaciones: usar los distintos niveles i1 (de IQ1_S a Q6_K) para medir la degradación de perplejidad y calidad conversacional según bits, con el fichero imatrix como referencia.
-- Fine-tuning ligero o destilación: servir como base de partida para ajustes LoRA/QLoRA en dominios específicos donde se prefiera un modelo sin comportamiento de rechazo por defecto, sobre infraestructura de una sola GPU.
-- Pruebas de robustez y red-teaming: generar respuestas a prompts adversarios para evaluar filtros y salvaguardas de sistemas de moderación externos.
+- Investigacion en interpretabilidad mecanica: comparar las activaciones y los pesos del modelo abliterated con el Llama 3 8B Instruct original para estudiar donde reside la direccion de rechazo y como afecta la ortogonalizacion al resto de capacidades.
+- Evaluacion de seguridad de tecnicas de desalineamiento: usar el modelo como sujeto de pruebas en pipelines de red teaming que midan la tasa de cumplimiento ante prompts maliciosos frente a la version alineada.
+- Despliegue local en hardware de consumo: las variantes Q4_K_M (5,0 GB) o IQ4_XS (4,5 GB) permiten ejecutar el modelo en GPUs con 8 GB de VRAM o en CPU con 8-16 GB de RAM, util para prototipos sin conexion.
+- Generacion de texto creativo sin filtros en entornos controlados: escritura de ficcion, guiones o dialogos donde el alineamiento estandar produce negativas excesivas, siempre con revision humana.
+- Experimentos de cuantizacion comparada: el catalogo de 24 variantes con imatrix permite medir la degradacion de perplejidad y calidad entre IQ1 y Q6_K sobre el mismo modelo base.
+- Base para fine-tuning ligero: partir de una cuantizacion de alta precision (Q6_K) o del modelo en safetensors para adaptaciones con LoRA en tareas de dominio especifico en ingles.
+- Docencia y divulgacion: demostrar en un aula o taller el funcionamiento de la cuantizacion GGUF y de las tecnicas de abliteration con un modelo de 8B que cabe en un portatil.
 
 ## Benchmarks y rendimiento
 
@@ -56,41 +56,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (modelo de 8B en GGUF): aproximadamente 3,3 GB en i1-Q2_K, 3,9 GB en i1-IQ3_M, y en torno a 4,5–5,5 GB en cuantizaciones Q4_K_M/IQ4_XS (estimación basada en el tamaño de fichero; no confirmada en la información).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080, RTX 4090, A100, H100. Para cuantizaciones Q4–Q6 se recomienda al menos 8 GB de VRAM.
-- Cabe en GPU de consumo: sí, desde GPUs de 6 GB con cuantizaciones IQ2/IQ3, y con holgura en 8–12 GB con Q4/Q5.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y servidores compatibles con endpoints OpenAI (el tag `endpoints_compatible` está presente). vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones; para esos motores habría que usar el modelo base en safetensors.
-- Latencia y throughput: no disponibles en la información proporcionada; dependerán del hardware y del nivel de cuantización.
+- VRAM estimada para inferencia (solo pesos, sin cache KV): IQ1_S ~2,1 GB; IQ2_M ~3,0 GB; IQ3_M ~3,9 GB; IQ4_XS ~4,5 GB; Q4_K_M ~5,0 GB; Q5_K_M y Q6_K por encima de 5,5 GB (el tamano exacto de Q5_K_M y Q6_K no figura en el fragmento disponible).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 24 GB para las variantes medias y altas; A100 o H100 solo si se sirven muchas peticiones concurrentes o se usa el modelo en safetensors.
+- Cabe en GPU de consumo: si, desde una GTX 1660 6 GB con IQ3_M o IQ4_XS, y con holgura en cualquier GPU de 8 GB o mas con Q4_K_M.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y servidores compatibles con GGUF; vLLM y TGI requieren los pesos en safetensors del modelo base, no las cuantizaciones GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| llama-3-8b-instruct-abliterated-Orthogonalized (i1-GGUF, este) | 8,03 B | 8.192 | llama3 | GGUF | Abliterado + ortogonalizado, solo ingles, sin benchmarks publicados |
-| Llama 3 8B Instruct (Meta) | 8,03 B | 8.192 | llama3 | safetensors, GGUF | Modelo original con alineamiento intacto; referencia de comparación |
-| Llama 3.1 8B Instruct (Meta) | 8,03 B | 131.072 | llama3.1 | safetensors, GGUF | Contexto mucho mayor y multilingüe; sucesor directo |
-| Mistral 7B Instruct | 7,24 B | 32.768 | Apache 2.0 | safetensors, GGUF | Alternativa permisiva para uso comercial, sin edición de rechazo |
+| Este modelo (i1-GGUF) | 8,03 B | 8.192 (heredado) | llama3 | GGUF (24 variantes) | Cuantizacion imatrix de un modelo abliterated |
+| Llama 3 8B Instruct (Meta) | 8,03 B | 8.192 | llama3 | safetensors, GGUF | Modelo alineado original; rechaza peticiones daninas |
+| mradermacher/Qwen3-30B-A3B-abliterated-GGUF | 30 B (MoE) | no disponible | no disponible | GGUF | Alternativa abliterated de mayor tamano y arquitectura MoE |
+| Llama 3.1 8B Instruct (Meta) | 8,03 B | 128.000 | llama3 | safetensors, GGUF | Version posterior con contexto mucho mayor y alineamiento estandar |
 
 ## Limitaciones y advertencias
 
-- La abliteración elimina o atenúa el rechazo, lo que puede producir contenido dañino, ilegal o inseguro; no debe desplegarse en producción orientada al público sin filtros externos.
-- Riesgo elevado de alucinación, propio de un modelo de 8B y potencialmente agravado por la edición de pesos.
-- Idiomas: solo inglés etiquetado; el rendimiento en castellano no está garantizado.
-- Contexto limitado a 8.192 tokens (salvo confirmación en contra), insuficiente para tareas de documentos largos.
-- Licencia Llama 3: uso comercial permitido bajo condiciones (atribución, política de uso aceptable, límite de 700 millones de usuarios mensuales para productos derivados); revisar el texto completo antes de producción.
-- Modelo derivado de la comunidad sin evaluación formal de seguridad ni benchmarks publicados; la calidad tras la ortogonalización no está verificada de forma independiente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica escasa validación por parte de la comunidad.
-- No se documentan capacidades de tool calling ni de agentes; no asumir su disponibilidad.
-- Los cuantizados IQ1/IQ2 pueden degradar notablemente la coherencia; se recomienda IQ3 o superior para uso práctico.
+- El objetivo declarado de la abliteration es reducir los rechazos del modelo; esto implica que puede generar contenido danino, ofensivo o ilegal si se le solicita. No es apto para aplicaciones de cara al publico sin filtros adicionales.
+- Riesgo elevado de alucinacion, agravado en las cuantizaciones de baja precision (IQ1, IQ2, Q2_K), que el propio autor etiqueta como "for the desperate" o "very low quality".
+- La ortogonalizacion de pesos puede degradar capacidades no relacionadas con el rechazo; no hay benchmarks publicados que cuantifiquen esa perdida.
+- Soporte limitado al ingles; el rendimiento en castellano no esta garantizado ni documentado.
+- Licencia Llama 3 Community License: permite uso comercial con condiciones (incluida la clausula de 700 millones de usuarios mensuales y obligaciones de atribucion); requiere revisar el texto completo antes de produccion.
+- El repositorio pesa 93,8 GB en total; descargar solo la variante necesaria para evitar consumo innecesario de disco y ancho de banda.
+- El modelo no incluye salvaguardas de seguridad propias; cualquier despliegue en produccion debe incorporar moderacion externa.
+- La fecha de creacion indicada (diciembre de 2026) es la que figura en los metadatos de Hugging Face y no se ha verificado de forma independiente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/llama-3-8b-instruct-abliterated-Orthogonalized-i1-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/llama-3-8b-instruct-abliterated-Orthogonalized-i1-GGUF
 - Modelo base: https://huggingface.co/Ravindudil5han/llama-3-8b-instruct-abliterated-Orthogonalized
-- Cuantizados estáticos: https://huggingface.co/mradermacher/llama-3-8b-instruct-abliterated-Orthogonalized-GGUF
-- Página de descargas del autor: https://hf.tst.eu/model#llama-3-8b-instruct-abliterated-Orthogonalized-i1-GGUF
-- Guía de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Gráfica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Peticiones de cuantización del autor: https://huggingface.co/mradermacher/model_requests
-- nethype GmbH: https://www.nethype.de/
+- Cuantizaciones estaticas del mismo modelo: https://huggingface.co/mradermacher/llama-3-8b-instruct-abliterated-Orthogonalized-GGUF
+- Pagina de descargas del autor para este modelo: https://hf.tst.eu/model#llama-3-8b-instruct-abliterated-Orthogonalized-i1-GGUF
+- Perfil de mradermacher en Hugging Face: https://huggingface.co/mradermacher
+- Repositorio de peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Perfil de mradermacher en GitHub: https://github.com/mradermacher
+- Ejemplo de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Modelo abliterated comparable de mradermacher: https://huggingface.co/mradermacher/Qwen3-30B-A3B-abliterated-GGUF

@@ -37,31 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "YouTube - YouTube",
-      "url": "https://www.youtube.com/youtube",
-      "snippet": "YouTube's official YouTube channel GAY, ARTISTIC, DIVA ENERGY – either you’re in for the best weekend ever or you’re watching …"
-    },
-    {
-      "title": "YouTube",
-      "url": "https://www.youtube.com/live/Y",
-      "snippet": "Enjoy the videos and music you love, upload original content, and share it all with friends, family, and the world on YouTube."
-    },
-    {
-      "title": "YouTube Music",
-      "url": "https://music.youtube.com/",
-      "snippet": "With the YouTube Music app, enjoy over 100 million songs at your fingertips, plus albums, playlists, remixes, music videos, live …"
-    },
-    {
-      "title": "Y (lettre) — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Y_(lettre)",
-      "snippet": "Y (la lettre se nomme « i grec » et se prononce isolée /i/) est la 25e lettre de l' alphabet latin moderne. Le graphème majuscule est le …"
-    },
-    {
-      "title": "Yahoo",
-      "url": "https://www.yahoo.com/",
-      "snippet": "News, email and search are just the beginning. Discover more every day. Find your yodel."
-    }
-  ]
+  "sources": []
 }

@@ -2,11 +2,11 @@
 
 ## Resumen
 
-HARP-Math-Granite-3.3-8B-DPO es un ajuste fino del modelo base IBM Granite-3.3-8B-Base, desarrollado en el marco del proyecto HARP-Math por el usuario wangchong123321. No es un modelo de resolución de problemas matemáticos, sino un generador de enunciados de problemas de matemáticas de bachillerato chino bajo restricciones explícitas: recibe cuatro condiciones (punto de conocimiento, dificultad, competencia matemática y categoría de tarea MATH) y produce un problema completo con estructura de enunciado, análisis y respuesta. El modelo se distribuye con pesos fusionados en bf16, listos para cargar directamente con transformers.
+HARP-Math-Granite-3.3-8B-DPO es un ajuste fino por DPO (Direct Preference Optimization) sobre el modelo base IBM Granite-3.3-8B-Base, orientado especificamente a la generacion de problemas de matematicas de bachillerato en el sistema educativo chino. El modelo forma parte del proyecto HARP-Math y ha sido desarrollado por el usuario wangchong123321. Su proposito no es resolver problemas matematicos, sino generar enunciados nuevos a partir de cuatro restricciones de condicion: punto de conocimiento, dificultad, competencia matematica y categoria de tarea MATH.
 
-La cadena de entrenamiento parte de Granite-3.3-8B-Base, pasa por un SFT mixto de 25.021 ejemplos y culmina en una fase de optimización por preferencias directas (DPO) sobre 1.501 pares de preferencia, donde la respuesta elegida es una versión revisada del problema y la rechazada es un candidato defectuoso. Con 8.170.835.968 parámetros y licencia Apache 2.0, el modelo está orientado principalmente al idioma chino y a un dominio muy específico.
+La cadena de entrenamiento parte del checkpoint base de IBM, pasa por un SFT mixto con 25.021 ejemplos y culmina en este ajuste DPO con 1.500 pares de preferencia. Los pesos se distribuyen fusionados en precision completa bf16, listos para cargarse con transformers. El modelo tiene 8.170.835.968 parametros y una licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
 
-Su relevancia actual es acotada pero concreta: cubre una tarea de generación condicionada de contenido educativo que los modelos generalistas no abordan con el formato y las restricciones requeridas. La información pública sobre benchmarks es inexistente y el modelo cuenta con cero descargas, por lo que debe tratarse como un artefacto de investigación más que como un componente listo para producción.
+Su relevancia actual reside en el nicho: la generacion condicionada de problemas matematicos con formato estructurado (enunciado, desarrollo y respuesta, cerrados con el marcador de fin de proposicion) es una tarea poco cubierta por los modelos generalistas, y este checkpoint la aborda con un pipeline de preferencias documentado y auditable.
 
 ## Especificaciones tecnicas
 
@@ -16,37 +16,34 @@ Su relevancia actual es acotada pero concreta: cubre una tarea de generación co
 | Parametros totales | 8.170.835.968 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | pesos publicados en bf16; el entrenamiento DPO uso 4bit NF4 (LoRA); no se documentan GGUF ni otras cuantizaciones |
+| Tipos de cuantizacion | pesos distribuidos en bf16; entrenamiento con LoRA 4bit NF4 |
 | Idiomas soportados | chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers), bf16 fusionado |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del transformer decoder-only de IBM Granite 3.3-8B-Base, sin modificaciones estructurales. El ajuste se realizó en dos fases: primero un SFT mixto sobre 25.021 ejemplos del proyecto HARP-Math, y después una fase DPO sobre 1.501 pares de preferencia. Cada par se construye a partir de una misma condición de problema: la respuesta elegida es la versión revisada que cumple los criterios, y la rechazada es un candidato original con defectos. Las condiciones de cada par provienen del propio backbone, de modo que los conjuntos de los tres backbones empleados en el proyecto son disjuntos.
+El modelo hereda la arquitectura del backbone IBM Granite-3.3-8B-Base, un transformer decoder-only de 8.170 millones de parametros. Sobre esa base se aplico primero un SFT mixto de HARP-Math con 25.021 ejemplos y despues un ajuste DPO con 1.500 pares de preferencia. Cada par se construye bajo la misma condicion de proposicion: la respuesta elegida (chosen) es la version revisada que cumple los criterios, y la rechazada (rejected) es un candidato defectuoso del conjunto original. Los conjuntos de condiciones son propios de cada backbone y difieren entre los tres modelos del proyecto.
 
-La configuración DPO emplea LoRA con r=16 y alpha=32 sobre cuantización 4bit NF4, beta=0.1, pérdida sigmoide y pref_ftx=0, con learning rate 1e-6 durante una época (188 pasos) en una única A100 de 40 GB, en 31 minutos y 26 segundos. La pérdida de entrenamiento final fue 0.5205 (último paso 0.4023) y la precisión de recompensa alcanzó 1.0. Los adaptadores LoRA se fusionaron posteriormente con el modelo base para publicar pesos bf16 completos. El filtrado de preferencias se apoya en una evaluación de siete dimensiones realizada con qwen-plus, lo que introduce ruido de juicio documentado por el propio autor.
+La configuracion del DPO es LoRA con r=16 y alpha=32 sobre cuantizacion 4bit NF4, beta=0.1, perdida sigmoide y pref_ftx=0. Se entreno con learning rate 1e-6 durante una epoca, 188 pasos en total, en una unica A100 de 40 GB en 31 minutos y 26 segundos. La perdida de entrenamiento final fue 0.5205 (0.4023 en el ultimo paso) y la precision de recompensa alcanzo 1.0, lo que indica separacion perfecta entre pares en el conjunto de entrenamiento. Los pesos resultantes se fusionaron a bf16 completo para su distribucion.
 
 ## Capacidades
 
-- Generación de enunciados de problemas de matemáticas de bachillerato chino condicionados por cuatro restricciones: punto de conocimiento, dificultad, competencia matemática y categoría de tarea MATH.
-- Producción de salida estructurada en tres bloques (enunciado, análisis y respuesta) terminada con el marcador `【命题结束】`.
-- Generación de texto conversacional mediante la plantilla de chat de Granite 3.
-- Especialización en contenido educativo en chino; no se documenta soporte multilingüe más allá del chino.
-- No se documenta soporte de tool calling ni de function calling.
-- No se documenta soporte de agentes ni de razonamiento multi-paso autónomo.
-- No se documenta modo de razonamiento explícito (thinking), visión ni audio.
-- No es un modelo de resolución de problemas matemáticos; su función es la generación de enunciados bajo condiciones.
+- Generacion de problemas de matematicas de bachillerato chino condicionados por cuatro ejes: punto de conocimiento, dificultad, competencia matematica y categoria de tarea MATH.
+- Salida estructurada en tres bloques (enunciado, desarrollo y respuesta) con cierre mediante el marcador de fin de proposicion.
+- Generacion de texto conversacional segun la plantilla de dialogo Granite 3.
+- Ajuste fino por preferencias que favorece enunciados bien formados y matematicamente coherentes frente a candidatos defectuosos.
+- Capacidad multilingue limitada al chino segun la model card.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Generación de bancos de ejercicios para preparación de exámenes de acceso a la universidad en China: el modelo produce problemas etiquetados por punto de conocimiento y dificultad, lo que permite construir conjuntos de práctica filtrables sin intervención manual del profesorado.
-- Creación de material didáctico diferenciado: dado un nivel de dificultad y una competencia matemática concreta, el modelo genera variantes de problemas para adaptar el material a distintos perfiles de alumnado.
-- Alimentación de plataformas de práctica adaptativa: la salida estructurada en enunciado, análisis y respuesta facilita la integración automática en bases de datos de ejercicios con solución y explicación asociadas.
-- Evaluación de currículos y cobertura de temario: al condicionar la generación por punto de conocimiento y categoría MATH, permite generar muestras representativas para auditar qué áreas del temario están bien cubiertas por un banco de ejercicios existente.
-- Investigación en generación condicionada de contenido educativo: el par SFT más DPO y el conjunto de 1.501 pares de preferencia con evaluación en siete dimensiones constituyen un material útil para estudiar alineación en dominios especializados.
-- Generación de problemas con formato consistente para pipelines de evaluación automática: el marcador de cierre y la estructura fija enunciado/análisis/respuesta simplifican el parseo y la validación automática de la salida.
-- Prototipado de asistentes de creación de problemas para docentes: un profesor introduce las cuatro condiciones y obtiene un borrador completo que puede revisar y ajustar, reduciendo el tiempo de preparación de material.
+- Generacion de bancos de ejercicios para docentes: dado un punto de conocimiento y un nivel de dificultad, el modelo produce problemas nuevos con desarrollo y respuesta, reduciendo el trabajo manual de elaboracion de material.
+- Evaluacion adaptativa: un sistema puede solicitar problemas de una categoria MATH concreta y una dificultad determinada para construir tests personalizados por alumno.
+- Aumento de datos para entrenamiento: los enunciados generados y validados pueden alimentar pipelines de modelos de resolucion matematica o de correccion automatica.
+- Plataformas de practica con restricciones curriculares: el condicionamiento por competencia matematica permite alinear los ejercicios con el temario oficial chino.
+- Investigacion en generacion condicionada: el pipeline SFT + DPO documentado y el conjunto de evaluacion de cinco candidatos con siete dimensiones sirven como referencia reproducible para estudiar preferencias en tareas de generacion estructurada.
+- Prototipado de asistentes educativos en chino: con temperature 0.8 y max_new_tokens 4096, el modelo puede integrarse en flujos conversacionales que pidan ejercicios bajo demanda.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +51,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 16,3 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se recomienda al menos 20-24 GB de VRAM para secuencias de salida largas (max_new_tokens 4096).
-- GPU profesionales recomendadas: A100 40 GB (la empleada en el entrenamiento), A100 80 GB, H100.
-- GPU de consumo: en bf16 no cabe en tarjetas de 16 GB; en cuantización de 8 bits podría ajustarse en una RTX 4090 (24 GB) con margen limitado; en 4 bits cabría en tarjetas de 12-16 GB, aunque no se publican pesos cuantizados oficiales.
-- Opciones de despliegue: transformers con `device_map="auto"` es la vía documentada; vLLM, TGI, llama.cpp u Ollama no están documentados por el autor y requerirían conversión propia de pesos.
-- Latencia y throughput: no disponible. El autor recomienda temperature 0.8 y max_new_tokens 4096, lo que implica generaciones largas y coste de inferencia considerable por petición.
+- VRAM estimada para inferencia en bf16: aproximadamente 16,3 GB solo para pesos, mas memoria para el contexto y el cache KV; en la practica se recomienda al menos 24 GB.
+- Cuantizacion en 8 bits: entorno a 8-9 GB de pesos; en 4 bits: entorno a 4-5 GB, aunque no se distribuyen pesos pre-cuantizados en el repositorio.
+- GPU recomendadas: A100 40 GB u 80 GB para bf16 sin compromisos; RTX 4090 (24 GB) suficiente para bf16 con contexto moderado.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 (24 GB) en bf16; en GPUs de 12-16 GB requeriria cuantizacion.
+- Opciones de despliegue: transformers (soporte nativo documentado), vLLM, TGI y llama.cpp/Ollama previa conversion a GGUF (no se proporcionan pesos GGUF).
+- Latencia y throughput: no disponibles. El entrenamiento DPO completo se ejecuto en 31 minutos sobre una A100 40 GB, dato que no informa directamente del rendimiento en inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HARP-Math-Granite-3.3-8B-DPO | 8,17 B | no disponible | Generación condicionada de problemas de matemáticas (zh) | Apache 2.0 | Hugging Face, ModelScope |
-| IBM Granite-3.3-8B-Base | 8 B | no disponible | Modelo base generalista | Apache 2.0 | Hugging Face |
-| Modelos generalistas de 7-8 B (p. ej. Qwen, Llama) | 7-8 B | variable | Propósito general, resolución y generación | variable | Hugging Face |
+| HARP-Math-Granite-3.3-8B-DPO | 8,17 B | no disponible | Generacion de problemas matematicos (zh) | Apache 2.0 | Hugging Face, ModelScope |
+| IBM Granite-3.3-8B-Base | 8,17 B | no disponible | Base generalista multilingue | Apache 2.0 | Hugging Face |
+| Qwen3-8B (referencia del proyecto) | 8 B | no disponible | Base generalista, usado como backbone hermano en HARP-Math | no disponible | Hugging Face, ModelScope |
 
-La comparación con alternativas de la misma categoría es limitada: no se dispone de datos de benchmarks del modelo ni de modelos comparables específicos de generación condicionada de problemas en chino con los que contrastar rendimiento. La comparación con el modelo base es directa en arquitectura y licencia, pero no en comportamiento, ya que el ajuste especializa el modelo en una tarea muy concreta.
+La comparacion con alternativas especificas de generacion de problemas matematicos en chino no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está diseñado exclusivamente para la generación de problemas de matemáticas de bachillerato chino bajo condiciones; no es un solucionador de problemas matemáticos y su uso fuera de ese dominio no está validado.
-- El filtrado de preferencias durante el DPO dependió de evaluaciones en siete dimensiones realizadas con qwen-plus, lo que introduce ruido de juicio reconocido por el autor; la calidad de la alineación está acotada por ese evaluador.
-- El modelo solo declara soporte de chino; el rendimiento en otros idiomas no está documentado y probablemente sea deficiente.
-- Riesgo de alucinación en el contenido matemático: los enunciados, análisis y respuestas generados pueden contener errores matemáticos o inconsistencias, especialmente en problemas de dificultad alta; requiere revisión humana antes de uso educativo.
-- La longitud de contexto no está documentada, lo que dificulta planificar despliegues con entradas largas o conversaciones multi-turno extensas.
-- El modelo tiene cero descargas y cero likes en el momento de la ficha, sin benchmarks publicados; debe considerarse un artefacto de investigación sin validación externa.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de garantías y de evaluación independiente hace desaconsejable su uso en producción sin validación propia.
-- El formato de salida depende del marcador `【命题结束】`; variaciones en la plantilla de chat o en los parámetros de generación pueden romper la estructura esperada.
+- El modelo esta disenado exclusivamente para generar problemas de matematicas de bachillerato chino bajo condiciones; no es un modelo de resolucion matematica general y su uso fuera de ese dominio degradara la calidad.
+- El filtrado de preferencias depende de un juez externo (qwen-plus) con siete dimensiones, lo que introduce ruido de evaluacion; la propia model card lo reconoce.
+- El soporte de idiomas se limita al chino; el rendimiento en castellano u otros idiomas no esta garantizado ni documentado.
+- Riesgo de alucinacion en el desarrollo y la respuesta de los problemas generados: el formato estructurado no garantiza correccion matematica, por lo que se recomienda validacion automatica o humana antes de su uso en produccion.
+- La longitud de contexto no esta especificada, lo que dificulta planificar conversaciones largas o generaciones con mucho contexto acumulado.
+- Aunque la licencia Apache 2.0 permite uso comercial, el modelo base hereda las condiciones de IBM Granite; conviene revisar la licencia del backbone antes de desplegarlo.
+- El repositorio tiene solo 126 descargas y ningun like, sin senales de validacion por parte de la comunidad; la madurez y robustez del checkpoint no estan contrastadas de forma independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/wangchong123321/HARP-Math-Granite-3.3-8B-DPO
+- Modelo en Hugging Face: https://huggingface.co/wangchong123321/HARP-Math-Granite-3.3-8B-DPO
 - Modelo base: https://huggingface.co/ibm-granite/granite-3.3-8b-base
-- Dataset de preferencias y puntuaciones (ModelScope): https://www.modelscope.cn/datasets/tjnu_edu_community/HARP-Math-Dataset_qwen3-8B
-- Repositorio ModelScope del modelo: `tjnu_edu_community/harp-math-granite-dpo-8B` (referenciado en la model card)
+- Repositorio en ModelScope: https://www.modelscope.cn/models/tjnu_edu_community/harp-math-granite-dpo-8B
+- Dataset de pares de preferencia: https://www.modelscope.cn/datasets/tjnu_edu_community/HARP-Math-Dataset_qwen3-8B
+- Tabla de auditoria de evaluacion DPO: https://huggingface.co/datasets/wangchong123321/HARP-Math-DPO-1500/blob/main/review/audit/granite_1500.csv

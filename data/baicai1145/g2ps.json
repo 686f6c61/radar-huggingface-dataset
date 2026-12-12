@@ -36,16 +36,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "baicai1145 (白菜工厂1145号员工) - Hugging Face",
-      "url": "https://huggingface.co/baicai1145",
-      "snippet": "AI & ML interests ... Recent Activity liked a model about 12 hours ago ... updated a model 4 days ago"
-    },
-    {
-      "title": "baicai1145 Models — Downloads, Rankings & Growth | OpenModelStats",
-      "url": "https://openmodelstats.com/owners/baicai1145",
-      "snippet": "AI models published by baicai1145. 5 tracked models, 4,975 combined all-time downloads, 72 likes. Download statistics, growth history and ranking positions, tracked daily by OpenModelStats."
-    }
-  ]
+  "sources": []
 }

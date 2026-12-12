@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Banque & Assurances - Crédit Agricole",
-      "url": "https://www.credit-agricole.fr/",
-      "snippet": "Découvrez les offres et services du Crédit Agricole : compte bancaire, assurance-vie, épargne, placement, retraite, habitation, …"
-    },
-    {
-      "title": "Comptes, cartes et services du quotidien - Crédit Agricole",
-      "url": "https://www.credit-agricole.fr/particulier/compte.html",
-      "snippet": "Compte bancaire, cartes et services : trouvez l'offre Crédit Agricole qui vous correspond et bénéficiez jusqu'à 100€ de bienvenue."
-    },
-    {
-      "title": "Crédit Agricole Provence Côte d'Azur Banque & Assurances - Particulier",
-      "url": "https://www.credit-agricole.fr/ca-pca/particulier.html",
-      "snippet": "Découvrez les offres et services du Crédit Agricole : compte bancaire, assurance-vie, épargne, placement, retraite, habitation, …"
-    },
-    {
-      "title": "Crédit Agricole d'Ile de France Banque & Assurances - Particulier",
-      "url": "https://www.credit-agricole.fr/ca-paris/particulier.html",
-      "snippet": "Sep 1, 2026 · Découvrez les offres et services du Crédit Agricole : compte bancaire, assurance-vie, épargne, placement, retraite, …"
-    },
-    {
-      "title": "Crédit Agricole Centre Loire Banque & Assurances - Particulier",
-      "url": "https://www.credit-agricole.fr/ca-centreloire/particulier.html",
-      "snippet": "Crédit Agricole Centre Loire Banque & Assurances - Particulier A peine assuré, déjà récompensé ! Chez nous, les bons conducteurs …"
-    }
-  ]
+  "sources": []
 }

@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - worldbench/DiffusionOPSD: On-Policy Self-Distillation in ...",
-      "url": "https://github.com/worldbench/DiffusionOPSD",
-      "snippet": "DiffusionOPSD closes this gap with an on-policy self-distillation loop. A frozen behavior policy collects low-noise query states and clean-output anchors; differentiable reward gradients construct bounded positive and negative targets around each anchor; the trainable policy then fits these detached targets under a finite update budget."
-    },
-    {
-      "title": "WeiChow/DiffusionOPSD · Hugging Face",
-      "url": "https://huggingface.co/WeiChow/DiffusionOPSD",
-      "snippet": "WeiChow / DiffusionOPSD like 0 Safetensors License:apache-2.0 Model card FilesFiles and versions xet Community Copy to bucket new"
-    },
-    {
-      "title": "DiffusionOPSD — On-Policy Self-Distillation in Diffusion Models",
-      "url": "https://diffusionopsd.github.io/",
-      "snippet": "A practical on-policy self-distillation framework for efficient and diagnosable diffusion post-training."
-    },
-    {
-      "title": "weichow23 (Wei Chow) · GitHub",
-      "url": "https://github.com/weichow23/",
-      "snippet": "weichow23 has 14 repositories available. Follow their code on GitHub."
-    },
-    {
-      "title": "[2608.24646] On-Policy Self-Distillation in Diffusion Models",
-      "url": "https://arxiv.org/abs/2608.24646",
-      "snippet": "Reinforcement learning can align diffusion models with human preferences and task-specific objectives, but endpoint rewards do not specify how an intermediate denoising prediction should change. We introduce DiffusionOPSD as an on-policy self-distillation framework that converts image-level reward guidance into explicit targets for clean-output predictions at sampled queries. At each outer ..."
-    }
-  ]
+  "sources": []
 }

@@ -2,74 +2,97 @@
 
 ## Resumen
 
-Aegis-Core es un modelo publicado en Hugging Face por el usuario Zerkoth bajo licencia Apache 2.0. La model card asociada está prácticamente vacía: solo contiene el campo de licencia en su frontmatter y no incluye descripción, arquitectura, datos de entrenamiento ni instrucciones de uso. El repositorio no tiene descargas registradas y cuenta con un único "like" en el momento de la consulta.
+Aegis-Core es un proyecto de desarrollo de modelos de lenguaje de código abierto liderado por el autor Zerkoth, cuyo objetivo es construir, entrenar y evaluar modelos experimentales de forma transparente. El primer modelo publicado bajo este paraguas es Aegis-Nano, un transformer decoder-only de apenas 17 millones de parámetros, diseñado como banco de pruebas para documentar decisiones de arquitectura, experimentos de entrenamiento y resultados de evaluación de manera pública.
 
-La información disponible no permite determinar qué tipo de modelo es (lenguaje, visión, multimodal u otro), su tamaño, su contexto ni su procedencia de entrenamiento. El pipeline declarado en Hugging Face tampoco está disponible, y los idiomas soportados no aparecen especificados en los metadatos.
+El modelo emplea una arquitectura transformer decoder-only convencional con 6 capas, 6 cabezas de atención, dimensión de embedding de 384 y un vocabulario de 16.384 tokens. Su ventana de contexto es de solo 256 tokens, lo que lo sitúa en la categoría de modelos de juguete o de investigación más que en la de asistentes de propósito general. El corpus de entrenamiento combina texto en inglés e indonesio.
 
-Por tanto, esta ficha se limita a documentar los datos verificables del repositorio y marca explícitamente como "no disponible" todo aquello que el autor no ha publicado. Cualquier evaluación de capacidades, rendimiento o idoneidad para producción requeriría información adicional que no está presente en la model card ni en los metadatos del repositorio.
+La relevancia de Aegis-Core no reside en su rendimiento —los propios autores reconocen incoherencia textual y repetición— sino en su valor como ejemplo de desarrollo abierto: publica metodología de entrenamiento, resultados de perplejidad en dos conjuntos de evaluación y una lista explícita de limitaciones. Es un artefacto útil para quienes quieran estudiar el ciclo completo de entrenamiento de un LM pequeño, no para desplegar en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Arquitectura | Transformer decoder-only |
+| Parametros totales | 17.011.584 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256 tokens |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | Ingles e indonesio |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | no disponible (el repositorio ocupa 0,4 GB; no se especifica el formato) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. Se desconoce si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura híbrida o cualquier otra variante.
+Aegis-Nano es un transformer decoder-only estándar con 6 capas, 6 cabezas de atención, dimensión de embedding de 384 y vocabulario de 16.384 tokens. No se documentan innovaciones arquitectónicas como atención lineal, mezcla de expertos o decodificación especulativa; se trata de una configuración clásica de escala reducida.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset, la existencia de fases de ajuste fino supervisado, RLHF o DPO, ni sobre innovaciones técnicas como decodificación especulativa o mecanismos de atención lineal. Toda esta sección queda marcada como no disponible.
+El experimento de entrenamiento v2 se ejecutó durante 10.000 pasos con el optimizador AdamW, un schedule de learning rate coseno y semilla aleatoria 1337. El corpus contiene texto en inglés e indonesio, aunque no se especifica el número total de tokens ni la composición exacta del dataset. No se menciona el uso de RLHF, DPO ni técnicas de alineación posteriores al preentrenamiento. La model card indica que los pesos se publicarán tras las comprobaciones de release y verificación, lo que sugiere que el repositorio puede no contener aún los pesos finales.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la model card.
-- No hay información sobre generación de texto, razonamiento, código o matemáticas.
-- No se especifica soporte de tool calling ni function calling.
-- No se indica soporte para flujos agénticos o razonamiento multi-paso.
-- No se detallan capacidades multilingües.
-- No se mencionan modos especiales (thinking mode, visión, audio u otros).
+- Generación de texto autoregresiva básica en inglés e indonesio.
+- Modelado de lenguaje a nivel de token con vocabulario de 16.384 entradas.
+- Capacidad limitada de continuación de texto dentro de ventanas de 256 tokens.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta modo thinking, visión, audio ni otras capacidades especiales.
+- El multilingüismo se limita a inglés e indonesio según la model card.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin información sobre las capacidades, el tamaño y el contexto del modelo. La ausencia de documentación impide justificar técnicamente su idoneidad para escenarios como atención al cliente, generación de código, análisis documental o pipelines de CI/CD. Cualquier recomendación de uso sería especulativa y contraria al criterio de rigor de esta ficha.
+- Docencia y formación en entrenamiento de LMs: el modelo sirve como ejemplo reproducible de un pipeline completo (tokenizador, corpus bilingüe, AdamW, schedule coseno) para cursos de introducción al entrenamiento de transformers.
+- Investigación sobre perplejidad y contaminación de datasets: la model card documenta evaluaciones con stride 1 y stride 4 en conjuntos "Old" e "Independent", lo que permite estudiar cómo varía la métrica según la metodología de evaluación.
+- Reproducción de experimentos de ablación: al fijar semilla 1337 y publicar la configuración, otros investigadores pueden replicar el entrenamiento v2 y comparar curvas de pérdida.
+- Pruebas de infraestructura de entrenamiento: con 17 M de parámetros y contexto de 256 tokens, el modelo entrena en una sola GPU consumer, lo que lo hace útil para validar scripts de entrenamiento antes de escalar.
+- Generación de texto controlada en entornos de pruebas: para validar pipelines de inferencia (tokenización, decodificación, streaming) sin coste computacional significativo.
+- Estudio de sesgos y coherencia en modelos pequeños bilingües inglés-indonesio: la limitación documentada de repetición e incoherencia permite analizar modos de fallo típicos en modelos de baja escala.
+- Benchmark de referencia para comparar futuras iteraciones del propio proyecto Aegis-Core (v1 frente a v2 ya está documentado).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los únicos datos publicados son pérdida y perplejidad en dos conjuntos de evaluación:
+
+| Checkpoint | Conjunto | Loss | Perplejidad |
+|---|---|---:|---:|
+| v1 — paso 2.000 | Old (stride 1) | 6,3760 | 587,6 |
+| v1 — paso 2.000 | Independent (stride 4) | 6,3612 | 578,9 |
+| v2 — paso 10.000 | Old (stride 1) | 5,3670 | 214,2 |
+| v2 — paso 10.000 | Independent (stride 4) | 5,3799 | 217,0 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los propios autores advierten que la perplejidad no debe interpretarse como medida aislada de calidad y que la independencia del dataset no garantiza ausencia de solapamiento semántico o contaminación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamaño del modelo, que no se ha publicado).
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (17 M de parámetros ≈ 68 MB de pesos), por lo que cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 3060, RTX 4090, A100 o H100 son sobredimensionadas para este modelo.
+- Cabe en GPU consumer y también en CPU; la inferencia en CPU es viable para este tamaño.
+- Opciones de despliegue: llama.cpp, Ollama, Transformers de Hugging Face o vLLM, siempre que los pesos estén publicados en un formato compatible (no se especifica el formato en la información disponible).
+- Latencia y throughput estimados: no disponibles; con 256 tokens de contexto y 17 M de parámetros se espera una latencia de milisegundos en GPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable sin conocer el tamaño, la arquitectura y las capacidades del modelo. La siguiente tabla refleja únicamente los datos verificables del repositorio frente a la ausencia de información de alternativas concretas.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---:|---:|---|---|
+| Aegis-Nano (Aegis-Core) | 17,0 M | 256 | Apache 2.0 | Pesos pendientes de publicación según model card |
+| GPT-2 small | 124 M | 1.024 | MIT | Público en Hugging Face |
+| TinyLlama 1.1B | 1.100 M | 2.048 | Apache 2.0 | Público en Hugging Face |
+| SmolLM-135M | 135 M | 2.048 | Apache 2.0 | Público en Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Zerkoth/Aegis-Core | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Alternativa comparable | no disponible | no disponible | no disponible | no disponible |
+La comparación es orientativa: Aegis-Nano es un orden de magnitud menor que GPT-2 small y dos órdenes menor que TinyLlama. No se dispone de benchmarks comunes que permitan comparar rendimiento de forma directa.
 
 ## Limitaciones y advertencias
 
-- La model card está vacía salvo por el campo de licencia, lo que impide evaluar sesgos conocidos o riesgos específicos.
-- No se puede estimar el riesgo de alucinación sin información sobre el entrenamiento y la evaluación.
-- Se desconocen las limitaciones de contexto e idioma.
-- La licencia Apache 2.0 permite uso comercial y modificación, pero el autor no ha documentado obligaciones adicionales ni restricciones de uso aceptable más allá de las de la propia licencia.
-- El repositorio no registra descargas y tiene un único "like", lo que sugiere ausencia de validación por parte de la comunidad.
-- No se recomienda su uso en producción sin una evaluación independiente previa, dado que no hay información técnica ni resultados de benchmarks publicados.
+- Coherencia textual inconsistente, reconocida explícitamente por los autores.
+- Repetición durante la generación, documentada como limitación observada.
+- Ventana de contexto muy reducida (256 tokens), insuficiente para la mayoría de aplicaciones conversacionales o de análisis de documentos.
+- Sin benchmark de generalización amplia verificado.
+- Riesgo elevado de alucinación y de texto incoherente, dado el tamaño y la escala de entrenamiento.
+- Idiomas limitados a inglés e indonesio; no se documenta soporte de castellano.
+- Los pesos pueden no estar publicados todavía: la model card indica que se publicarán tras las comprobaciones de release y verificación.
+- Licencia Apache 2.0 permite uso comercial, pero los términos del dataset y componentes de terceros quedan sujetos a sus propias licencias.
+- No apto para producción: el propio proyecto se declara experimental y en desarrollo activo.
+- No se documentan sesgos específicos más allá de las limitaciones generales de coherencia y repetición.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Zerkoth/Aegis-Core
+- GitHub del proyecto: https://github.com/Zer-security/Aegis-Core

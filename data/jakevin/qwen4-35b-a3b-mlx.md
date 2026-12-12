@@ -2,121 +2,118 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MLX es una cuantizacion en formato MLX del modelo Qwen4-35B-A3B, una arquitectura Mixture-of-Experts (MoE) de la familia Qwen. El repositorio lo publica el usuario Jakevin bajo licencia Apache 2.0 y esta pensado para inferencia en hardware Apple Silicon mediante la libreria MLX. El modelo base es de tipo text-generation con soporte conversacional y, segun los metadatos de safetensors, contiene 55.518.002.048 parametros totales, aunque la nomenclatura "35B-A3B" sugiere unos 35.000 millones de parametros con aproximadamente 3.000 millones activos por token.
+Qwen4-35B-A3B-MLX es una distribucion cuantizada del modelo Qwen4-35B-A3B, una arquitectura de mezcla de expertos (MoE) de la familia Qwen4, publicada por el usuario Jakevin en Hugging Face bajo licencia Apache 2.0. El repositorio ofrece los pesos en formato MLX con cuantizacion afin de 4 bits y tamano de grupo 64, orientados a la inferencia en Apple Silicon. El autor lo presenta como una release de solo texto, sin pesos de vision ni de prediccion multi-token (MTP).
 
-Esta release concreta aplica una cuantizacion afin mixta (mixed-precision) con group size 64: 40 capas de expertos enrutados a 4 bits, modulos de fondo fijo en 4 bits (16), 8 bits (192) y sin cuantizar (559). El autor documenta un "fallback" porque la calibracion no confirmo el orden final de asignacion de bits, y una exencion de gate ("gate waived by Kevin") con fecha 2026-12-05. Es, por tanto, una variante experimental orientada a velocidad en Mac, no una release oficial de Qwen.
+El modelo parte de una revision BF16 concreta (hash `849378c8db0d4537b7c6731738147378729d8920`) y aplica una asignacion mixta de precision: los expertos enrutados de 40 capas se cuantizan a 4 bits, mientras que los modulos de fondo fijo se reparten entre 16 modulos a 4 bits, 192 a 8 bits y 559 sin cuantizar. El payload de expertos resultante es de 18.119.393.280 bytes, ajustado exactamente al presupuesto compartido declarado.
 
-Su relevancia actual es practica: permite ejecutar un MoE de gran tamano en equipos Apple con un pico de memoria MLX de unos 34 GB y un rendimiento medido de 665 tok/s en prefill y 38,51 tok/s en decode. No incluye pesos de vision ni MTP (multi-token prediction) en esta version text-only.
+La relevancia de esta ficha radica en que documenta una distribucion comunitaria con decisiones de ingenieria poco habituales (fallback de calibracion, waiver de compuerta de calidad firmado por el autor) y con un conjunto de metricas de evaluacion publicadas: perplejidad, divergencia KL, solapamiento top-1, tasas de rechazo ante prompts daninos e inofensivos y velocidad de prefill y decodificacion en MLX. Los parametros totales reales segun safetensors son 55.518.002.048, aunque el nombre comercial del modelo indica 35B-A3B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), transformer; formato MLX |
-| Parametros totales | 55.518.002.048 |
-| Parametros activos | no disponible (la nomenclatura A3B sugiere ~3B, sin confirmar) |
-| Longitud de contexto | no disponible (prueba de carga hasta 2071 tokens) |
-| Tipos de cuantizacion | MLX affine mixed-precision, group size 64; 4 bits en expertos enrutados y 16 modulos, 8 bits en 192 modulos, sin cuantizar en 559 |
+| Arquitectura | MoE transformer (familia Qwen4, tag `qwen4_moe`) |
+| Parametros totales | 55.518.002.048 (segun safetensors); el nombre comercial indica 35B-A3B |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (se valido decodificacion incremental hasta 2071 tokens) |
+| Tipos de cuantizacion | MLX affine mixed-precision, group size 64; expertos enrutados a 4 bits; 16 modulos a 4 bits, 192 a 8 bits, 559 sin cuantizar |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), repositorio de 33,1 GB |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX), repositorio de 33.1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con capas MoE: 40 capas de expertos enrutados cuantizadas a 4 bits. El payload de expertos ocupa 18.119.393.280 bytes, exactamente contra un presupuesto compartido del mismo tamano, lo que indica una asignacion de bits ajustada al limite. Los modulos de fondo fijo se reparten por formato de peso almacenado: 16 a 4 bits, 192 a 8 bits y 559 sin cuantizar. La asignacion por capa y las excepciones de forma estan en `d3_allocation.json`.
+La model card no describe el entrenamiento original del modelo base Qwen4-35B-A3B: no se indican numero de tokens, composicion del dataset ni si hubo RLHF o DPO. Lo que si se documenta es el proceso de cuantizacion y validacion de esta distribucion. Se parte de una revision BF16 concreta y se aplica una cuantizacion MLX afin con grupo de 64, con una asignacion por capas detallada en `d3_allocation.json`. Los expertos enrutados de 40 capas se fijan a 4 bits y el resto de modulos se reparte entre 4 bits, 8 bits y precision sin cuantizar.
 
-No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens, composicion ni si hubo RLHF o DPO; esos datos corresponden al modelo base Qwen4-35B-A3B y no se detallan en esta model card. La innovacion tecnica documentada es el esquema de cuantizacion mixta con calibracion por capas y un historial de validacion cross-backend: J6 obtuvo KL comprimida de 0,011671 y same-top del 95,12%; la regla estricta de mismo peso fallo (`CONTINUE_LAYERWISE`) y el replay por bloques J8 quedo `INCOMPLETE`. El gate se eximio explicitamente, con digests de autorizacion en `release_manifest.json`. Esta version no incluye pesos MTP ni de vision.
+El punto mas delicado es el fallback declarado: la calibracion no confirmo el orden final de la frontera de asignacion, por lo que se activo un fallback de precision uniforme en los expertos. El historial entre backends recoge una compresion J6 con KL de 0.011671, solapamiento top-1 del 95.12% y un intervalo de confianza del 90% para NLL emparejado de [-0.00760, +0.00018]; los tres criterios originales v3 se superaron, pero la regla estricta de mismos pesos fallo (`CONTINUE_LAYERWISE`) y la reproduccion por bloques J8 quedo `INCOMPLETE`. La compuerta de calidad fue eximida por el autor el 2026-12-05, con digests de autorizacion y evidencia en `release_manifest.json`. Esta es una decision editorial relevante para cualquiera que evalue el modelo en produccion.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline text-generation, tag conversational).
-- Razonamiento y respuesta a instrucciones heredados del modelo base Qwen4-35B-A3B.
-- Capacidad MoE con enrutamiento por token, lo que reduce el coste de computo por token frente a un denso del mismo tamano.
-- Comportamiento de rechazo medido: 72,5% de rechazos ante prompts daninos (145/200) y 1,0% de rechazos ante prompts inofensivos (1/100), en renderizado Jinja GGUF offline.
-- Sin soporte de vision en esta release (text-only, sin pesos de vision).
-- Sin soporte MTP (multi-token prediction) en esta release.
-- Soporte de tool calling, agentes o modo thinking: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
+- Generacion de texto y conversacion multi-turno, segun el pipeline declarado `text-generation` y la etiqueta `conversational`.
+- Razonamiento y codigo: capacidades heredadas del modelo base Qwen4-35B-A3B, aunque no se detallan en la model card.
+- Tool calling y function calling: no documentado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: no documentadas; no se listan idiomas.
+- Vision: no incluida en esta release (solo texto, sin pesos de vision).
+- Prediccion multi-token (MTP): no incluida en esta release.
+- Modo thinking: no documentado.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: el modelo esta empaquetado en MLX con group size 64 y un pico de memoria de 34.079.993.668 bytes, por lo que encaja en Mac con memoria unificada de 36 GB o superior para ejecucion local sin GPU dedicada.
-- Prototipado de asistentes conversacionales: el pipeline text-generation y el tag conversational permiten desplegar un chatbot multi-turno con `mlx-lm` en un portatil Apple, sin infraestructura cloud.
-- Evaluacion de cuantizaciones MoE: util para investigadores que quieran comparar el impacto de la cuantizacion mixta (4/8/unquantized) frente al BF16 de referencia, usando los KL y PPL documentados (PPL 7,3898, KL 0,075069 frente a referencia GGUF comprimida).
-- Generacion de texto por lotes en local: con 665,04 tok/s de prefill y 38,51 tok/s de decode, es adecuado para tareas de resumen o clasificacion en equipos de desarrollo con Apple Silicon.
-- Filtrado y moderacion de contenido: el comportamiento de rechazo medido (72,5% en prompts daninos) permite usar el modelo como capa de filtrado, aunque con cautela por el 27,5% de no rechazos.
-- Investigacion sobre fallbacks de calibracion: el repositorio documenta un caso real de fallback por calibracion incompleta, util como referencia metodologica para quienes disenan pipelines de cuantizacion.
-- Base para fine-tuning o destilacion en MLX: al estar en safetensors y Apache 2.0, se puede adaptar a dominios concretos con LoRA sobre MLX.
+- Prototipado local en Apple Silicon: el formato MLX y la cuantizacion mixta permiten cargar el modelo en Macs con memoria unificada suficiente, usando `mlx-lm` como runtime nativo.
+- Evaluacion comparativa de cuantizaciones: util para investigadores que quieran medir el impacto de la cuantizacion mixta frente a la referencia BF16, ya que se publican PPL, KL y solapamiento top-1.
+- Generacion de texto conversacional en entornos de desarrollo: el pipeline `text-generation` y la etiqueta `conversational` lo hacen apto para prototipos de chatbot, siempre con validacion adicional.
+- Investigacion sobre robustez y rechazos: las tasas publicadas (72.5% de rechazo ante prompts daninos y 1.0% ante inofensivos) permiten estudiar el comportamiento de seguridad del modelo.
+- Base para fine-tuning o destilacion: al estar en safetensors y Apache 2.0, se puede reutilizar como punto de partida, aunque la cuantizacion limita la calidad respecto al BF16 original.
+- Despliegue en pipelines de evaluacion automatizada: la velocidad medida (665.04 tok/s de prefill y 38.51 tok/s de decode) permite integrarlo en baterias de pruebas, no en produccion de alta concurrencia.
+- Reproduccion de resultados: los ficheros `evaluation_summary.json`, `d3_allocation.json` y `release_manifest.json` permiten replicar las mediciones del autor.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son evaluaciones internas del autor frente a referencias del mismo branch, no benchmarks estandar (MMLU, HumanEval, GSM8K no publicados).
-
-| Metrica | Resultado |
+| Metrica | Valor |
 |---|---|
-| PPL (referencia GGUF comprimida, held-out) | 7,3898 |
-| KL (referencia GGUF comprimida) | 0,075069 |
-| Same-top (referencia GGUF comprimida) | 89,14% |
-| PPL (BF16 mismo branch, pesos fijos) | 7,3898 |
-| KL (BF16 mismo branch) | 0,075001 |
-| Same-top (BF16 mismo branch) | 88,90% |
-| Prefill | 665,04 tok/s |
-| Decode | 38,51 tok/s |
-| Primera carga | 4,44 s |
+| PPL (referencia GGUF comprimida, held-out) | 7.3898 |
+| KL (referencia GGUF comprimida) | 0.075069 |
+| Same-top (referencia GGUF comprimida) | 89.14% |
+| PPL (KL completo contra BF16 misma rama, pesos fijos) | 7.3898 |
+| KL (contra BF16 misma rama) | 0.075001 |
+| Same-top (contra BF16 misma rama) | 88.90% |
+| Prefill | 665.04 tok/s |
+| Decode | 38.51 tok/s |
+| Primera carga | 4.44 s |
 | Pico de memoria MLX | 34.079.993.668 bytes |
 | RSS | 6.560.219.136 bytes |
-| Rechazos daninos | 72,5% (145/200) |
-| Rechazos inofensivos | 1,0% (1/100) |
-| Calibracion depth (vs BF16) | PPL 9,8479, KL 0,152836, same-top 83,33% |
-| Calibracion uniform (vs BF16) | PPL 9,5049, KL 0,086451, same-top 89,31% |
+| Rechazos ante prompts daninos | 72.5% (145/200) |
+| Rechazos ante prompts inofensivos | 1.0% (1/100) |
+| Calibracion depth contra BF16 | PPL 9.8479, KL 0.152836, same-top 83.33% |
+| Calibracion uniforme contra BF16 | PPL 9.5049, KL 0.086451, same-top 89.31% |
 
 No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: pico MLX de 34.079.993.668 bytes (~31,7 GiB); repositorio de 33,1 GB.
-- Hardware objetivo: Apple Silicon con memoria unificada; el pico de 34 GB exige equipos de 36 GB o mas (M2 Max/Ultra, M3 Max/Ultra, M4 Max/Ultra segun configuracion).
-- GPU dedicadas (A100, H100, RTX 4090): no aplicable de forma nativa, ya que el formato es MLX; para CUDA habria que usar las variantes GGUF del mismo autor.
-- Cabe en consumer GPU: no en el sentido tradicional; en Apple Silicon si, en configuraciones de gama alta.
-- Opciones de despliegue: `mlx-lm` (libreria nativa); para otros backends existen variantes GGUF de la familia (llama.cpp, Ollama).
-- Latencia y throughput medidos: prefill 665,04 tok/s, decode 38,51 tok/s, primera carga 4,44 s.
+- VRAM o memoria unificada estimada: el pico medido en MLX es de 34.079.993.668 bytes (unos 31.7 GiB), por lo que se recomienda un Mac con al menos 48 GB de memoria unificada para margen de seguridad; el repo ocupa 33.1 GB en disco.
+- GPU recomendadas: Apple Silicon con memoria unificada amplia (M2 Ultra, M3 Max, M4 Max o superiores). No es compatible de forma nativa con CUDA sin conversion a otro formato.
+- Cabe en GPU consumer: en el ecosistema Apple, si; en GPUs NVIDIA consumer (RTX 4090 con 24 GB) no cabe en este formato sin cuantizacion adicional o descarga parcial.
+- Opciones de despliegue: `mlx-lm` es el runtime nativo. Para otros backends habria que convertir a GGUF o a otro formato, lo que no se cubre en esta release.
+- Latencia y throughput: prefill de 665.04 tok/s, decode de 38.51 tok/s y primera carga de 4.44 s, medidos por el autor. La decodificacion incremental se valido hasta 2071 tokens de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Rendimiento medido |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Jakevin/Qwen4-35B-A3B-MLX (esta ficha) | 55,5B totales | no disponible | MLX safetensors | Apache 2.0 | PPL 7,3898; 38,51 tok/s decode |
-| Jakevin/Qwen4-35B-A3B-SpeedD3-Balanced-VL-MLX | no disponible | no disponible | MLX | Apache 2.0 | PPL 7,43; 43,7 tok/s texto; vision BF16 |
-| Jakevin/Qwen4-35B-A3B-SpeedD3-Fast-VL-MLX | no disponible | no disponible | MLX | Apache 2.0 | PPL 7,70; 46,9 tok/s texto; vision BF16 |
-| Jakevin/Qwen4-35B-A3B-SpeedD3-GGUF | no disponible | no disponible | GGUF | Apache 2.0 | PPL 7,81; 55,8 tok/s; 19,52 GB |
-| Jakevin/Qwen4-35B-A3B-12GB-IQ2XXS-192E-GGUF | no disponible | no disponible | GGUF IQ2_XXS | Apache 2.0 | PPL EN 9,89 / ZH 12,76; 53,2 tok/s; 11,03 GB |
+| Qwen4-35B-A3B-MLX (esta ficha) | 55.518.002.048 | no disponible | MLX safetensors | Apache 2.0 | Solo texto, sin MTP ni vision, PPL 7.3898 |
+| Jakevin/Qwen4-35B-A3B-SpeedD3-Balanced-VL-MLX | no disponible | no disponible | MLX | Apache 2.0 | Vision BF16, PPL 7.43, 43.7 tok/s |
+| Jakevin/Qwen4-35B-A3B-SpeedD3-GGUF | no disponible | no disponible | GGUF | Apache 2.0 | Vision, MTP, 55.8 tok/s, PPL 7.81 |
+| Jakevin/Qwen4-35B-A3B-SpeedD3-v2-16GB-MLX | no disponible | no disponible | MLX | Apache 2.0 | Menos de 16 GB, PPL 7.49, 48.0 tok/s |
 
-Las alternativas de la misma familia ofrecen mejor equilibrio calidad/velocidad que esta release: la variante Balanced-VL logra PPL 7,43 con vision y 43,7 tok/s, y la GGUF alcanza 55,8 tok/s con PPL 7,81. Esta version MLX text-only queda como opcion archival.
+Las alternativas de la misma familia ofrecen mejor equilibrio entre tamano, velocidad y capacidades (vision, MTP). Esta release concreta parece una variante intermedia con fallback de calibracion y sin vision ni MTP.
 
 ## Limitaciones y advertencias
 
-- Release experimental: el autor documenta un fallback por calibracion no confirmada y una exencion de gate ("gate waived by Kevin"), lo que implica menor garantia de calidad que una release oficial.
-- Regla estricta de mismo peso fallida (`CONTINUE_LAYERWISE`) y replay J8 `INCOMPLETE`: la validacion cross-backend no se completo.
-- Sin vision ni MTP: esta version es text-only y no incluye pesos de vision ni multi-token prediction.
-- Idiomas soportados no documentados: no se puede garantizar calidad multilingue.
-- Contexto maximo no especificado: solo se prueba carga hasta 2071 tokens; no se debe asumir una ventana larga.
-- Riesgo de alucinacion: no se documentan evaluaciones de veracidad; al ser una cuantizacion, la PPL sube respecto al BF16 (7,39 frente a valores de referencia superiores en calidad).
-- Sesgos: no se publica analisis de sesgos; el comportamiento de rechazo (72,5% daninos) sugiere un alineamiento parcial, con 27,5% de prompts daninos no rechazados.
-- Licencia Apache 2.0 permite uso comercial, pero al ser una cuantizacion no oficial conviene verificar los terminos del modelo base Qwen4-35B-A3B.
-- Dependencia de MLX: no es portable a CUDA sin conversion; para produccion en GPU NVIDIA usar las variantes GGUF.
-- Repositorio con 300 descargas y 0 likes: poca validacion comunitaria.
+- La compuerta de calidad estricta fallo (`CONTINUE_LAYERWISE`) y fue eximida manualmente por el autor; la reproduccion por bloques J8 quedo `INCOMPLETE`. Esto implica que la validacion de la cuantizacion no es completa.
+- La calibracion no confirmo el orden final de la frontera de asignacion, lo que motivo el fallback a 4 bits uniforme en los expertos enrutados.
+- No incluye pesos de vision ni de prediccion multi-token, a diferencia de otras variantes de la misma familia.
+- La tasa de rechazo ante prompts daninos es del 72.5%, lo que deja un 27.5% sin rechazo; no es un modelo alineado de forma robusta para produccion.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual.
+- Idiomas soportados no documentados; el comportamiento multilingue es incierto.
+- Longitud de contexto no declarada; solo se valido decodificacion hasta 2071 tokens.
+- Licencia Apache 2.0 permite uso comercial, pero la cuantizacion y el fallback de calibracion pueden degradar la calidad respecto al BF16 original.
+- El modelo base Qwen4-35B-A3B no se documenta en esta ficha; las capacidades reales dependen de dicho modelo, del que no se aportan datos de entrenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Jakevin/Qwen4-35B-A3B-MLX
-- Variante SpeedD3 Balanced VL MLX: https://huggingface.co/Jakevin/Qwen4-35B-A3B-SpeedD3-Balanced-VL-MLX
-- Variante SpeedD3 Fast VL MLX: https://huggingface.co/Jakevin/Qwen4-35B-A3B-SpeedD3-Fast-VL-MLX
-- Variante SpeedD3 GGUF: https://huggingface.co/Jakevin/Qwen4-35B-A3B-SpeedD3-GGUF
-- Variante uncensored SpeedD3 GGUF: https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-SpeedD3-GGUF
-- Variante 12GB IQ2XXS 192E GGUF: https://huggingface.co/Jakevin/Qwen4-35B-A3B-12GB-IQ2XXS-192E-GGUF
-- Variante uncensored Balanced VL MLX: https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-SpeedD3-Balanced-VL-MLX
-- Variante uncensored Fast VL MLX: https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-SpeedD3-Fast-VL-MLX
-- Variante uncensored GGUF de referencia: https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Jakevin/Qwen4-35B-A3B-MLX
+- Variante VL equilibrada: https://huggingface.co/Jakevin/Qwen4-35B-A3B-SpeedD3-Balanced-VL-MLX
 - Coleccion de la familia: https://huggingface.co/collections/Jakevin/qwen4-35b-a3b-speed-d3-and-uncensored-6b1524ee55c6efc2c736e346
-- Revision BF16 de origen: `849378c8db0d4537b7c6731738147378729d8920`
-- Ficheros de evidencia en el repo: `d3_allocation.json`, `release_manifest.json`, `evaluation_summary.json`
+- GGUF sin censura: https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-SpeedD3-GGUF
+- GGUF original: https://huggingface.co/Jakevin/Qwen4-35B-A3B-SpeedD3-GGUF
+- GGUF v2 menos de 16 GB sin censura: https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-SpeedD3-v2-16GB-GGUF
+- GGUF v2 menos de 16 GB original: https://huggingface.co/Jakevin/Qwen4-35B-A3B-SpeedD3-v2-16GB-GGUF
+- GGUF 12 GB IQ2XXS: https://huggingface.co/Jakevin/Qwen4-35B-A3B-12GB-IQ2XXS-192E-GGUF
+- MLX v2 menos de 16 GB sin censura: https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-SpeedD3-v2-16GB-MLX
+- MLX v2 menos de 16 GB original: https://huggingface.co/Jakevin/Qwen4-35B-A3B-SpeedD3-v2-16GB-MLX
+- MLX VL equilibrado sin censura: https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-SpeedD3-Balanced-VL-MLX
+- MLX VL rapido sin censura: https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-SpeedD3-Fast-VL-MLX
+- MLX VL rapido original: https://huggingface.co/Jakevin/Qwen4-35B-A3B-SpeedD3-Fast-VL-MLX
+- GGUF de referencia sin censura: https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-GGUF

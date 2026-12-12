@@ -46,31 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "binhpham/reachy-mini-motion-synth at main - Hugging Face",
-      "url": "https://huggingface.co/datasets/binhpham/reachy-mini-motion-synth/tree/main",
-      "snippet": "main reachy-mini-motion-synth 115 MB 1 contributor History:8 commits binhpham Reachy Mini text-to-motion: 85 real + 2030 teacher-generated clips (part 7) b457af8 verifiedabout 2 hours ago dataReachy Mini text-to-motion: 85 real + 2030 teacher-generated clips (part 7)about 2 hours ago .gitattributes Safe 2.5 kBinitial commitabout 2 hours ago ..."
-    },
-    {
-      "title": "GitHub - amirmabhout/reachy_mini: An open source software/hardware ...",
-      "url": "https://github.com/amirmabhout/reachy_mini",
-      "snippet": "⚠️ Reachy Mini is still in beta. Expect bugs, some of them we won&#x27;t fix right away if they are not a priority. Reachy Mini is an expressive, open-source robot designed for human-robot interaction, creative coding, and AI experimentation. We made it to be affordable, easy to use, hackable and cute, so that you can focus on building cool AI applications!"
-    },
-    {
-      "title": "Reachy Mini - Open-Source Desktop Humanoid Robot | Build AI Applications",
-      "url": "https://reachymini.net/",
-      "snippet": "Reachy Mini is an open-source desktop humanoid robot designed for AI experimentation, education, and research. It&#x27;s perfect for developers learning robotics, educators teaching AI concepts, researchers exploring human-robot interaction, and hobbyists interested in building interactive applications."
-    },
-    {
-      "title": "Developer Center - Reachy Mini",
-      "url": "https://reachymini.net/developers.html",
-      "snippet": "Reachy Mini Developer Center - Complete documentation, APIs, and resources for building with the open-source desktop humanoid robot."
-    },
-    {
-      "title": "Reachy Mini - a Hugging Face Space by pollen-robotics",
-      "url": "https://huggingface.co/spaces/pollen-robotics/Reachy_Mini",
-      "snippet": "Reachy Mini is an expressive, open-source robot designed for human-robot interaction, creative coding, and AI experimentation."
-    }
-  ]
+  "sources": []
 }

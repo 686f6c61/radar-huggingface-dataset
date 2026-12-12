@@ -2,87 +2,114 @@
 
 ## Resumen
 
-fable-manual-1b es un experimento de edición manual de pesos publicado por el usuario Saladin2 en Hugging Face. No se trata de un modelo entrenado de forma convencional, sino de una modificación directa de tensores realizada sin descenso de gradiente: se combinaron las tensores de atención (y otros) de un modelo derivado de Fable con 72 tensores feed-forward provenientes de MiniCPM5-1B. El resultado se distribuye como un archivo GGUF cuantizado en Q4_K_M.
+`Saladin2/fable-manual-1b` es un checkpoint experimental de 1.080.632.832 parametros derivado de `openbmb/MiniCPM5-1B-GGUF` mediante edicion directa de pesos, sin entrenamiento, descenso de gradiente ni recuantizacion desde F16. El autor (Saladin2) parte del fichero `Q4_K_M` original y modifica un unico tensor: `output.weight` en formato Q6_K, de forma `(1536, 130560)`, concretamente la fila 9, que corresponde al vector de lectura de salida del token de cierre de razonamiento (`</think>`). La intervencion atenua hacia cero 96 de los 1536 canales de esa fila con una fuerza de 0,5, operando directamente sobre los codigos cuantizados de 6 bits y manteniendo las escalas de bloque intactas.
 
-La relevancia del proyecto es metodológica más que práctica: explora si es posible mejorar el comportamiento de un modelo mediante cirugía de pesos selectiva en lugar de reentrenamiento. El autor reporta 8/10 aciertos en un conjunto propio de 10 tareas frente a 5/10 del modelo de partida, pero advierte explícitamente que la muestra es demasiado pequeña para concluir una mejora general.
+El objetivo declarado es corregir un comportamiento patologico observado en el modelo base: la supresion del token de cierre de razonamiento en ciertas direcciones de activacion, que provocaba bucles de razonamiento y agotamiento del limite de generacion. El resultado es un diff de solo 135 bytes sobre un fichero de 688 MB, con 218 de 219 tensores byte a byte identicos al original. Se trata, por tanto, de una prueba de concepto de edicion de pesos a nivel de canal mas que de un modelo nuevo.
 
-En el momento de redactar esta ficha, los pesos del modelo no están disponibles en el repositorio: el autor indica que el archivo GGUF editado está en proceso de localización y que antes de publicarlo debe confirmar los derechos y licencias de los modelos de origen y verificar el hash exacto del archivo. Por tanto, se trata de una ficha de un artefacto experimental con disponibilidad pendiente, no de un modelo listo para producción.
+La relevancia es metodologica: demuestra que intervenciones minimas y auditables sobre los codigos cuantizados de un GGUF pueden alterar comportamiento de dialogo medible, aunque los resultados de validacion del propio autor muestran mejoras parciales y regresiones en otras categorias. El modelo conserva la licencia Apache 2.0 del base y esta pensado para inferencia con llama.cpp/Ollama.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (basada en MiniCPM5-1B), 24 capas |
-| Parametros totales | Aproximadamente 1.100 millones (1,1 B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (unica cuantizacion publicada) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer (derivada de MiniCPM5-1B; detalles de capas no disponibles en la informacion proporcionada) |
+| Parametros totales | 1.080.632.832 |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible en la model card; las evaluaciones usan `num_ctx=8192` |
+| Tipos de cuantizacion | Q4_K_M (fichero principal); tensor editado `output.weight` en Q6_K |
+| Idiomas soportados | en, zh, ru (segun tags de la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (688 MB), compatible con llama.cpp y Ollama |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la arquitectura de MiniCPM5-1B: un transformer denso de 24 capas y aproximadamente 1.100 millones de parámetros. Sobre esa base, el autor realizó una edición manual de pesos sin descenso de gradiente, sustituyendo 72 tensores feed-forward por los de MiniCPM5-1B y combinando tensores de atención y otros componentes de un modelo derivado de Fable. No se documenta ningún proceso de preentrenamiento, ajuste supervisado, RLHF ni DPO asociado a esta variante.
+El checkpoint hereda la arquitectura del modelo base `openbmb/MiniCPM5-1B-GGUF`, del que no se detallan en la informacion disponible el numero de capas, dimensiones ocultas ni composicion del dataset de entrenamiento original. Lo relevante tecnicamente es que **no hay entrenamiento**: el autor aplica una edicion determinista sobre los pesos cuantizados. Concretamente, sobre el tensor `output.weight` (Q6_K, forma `(1536, 130560)`), se seleccionan 96 canales de los 1536 y se aplica `target = round(value * 0.5)` directamente sobre los codigos con signo de 6 bits, sin tocar las escalas de bloque. El resto de tensores (218 de 219) permanecen identicos byte a byte.
 
-La innovación técnica declarada es precisamente el método: edición directa de tensores en lugar de entrenamiento. El autor enlaza un repositorio de experimentos (llm-weight-editing) con la metodología y los resultados registrados. La evaluación se realizó sobre un conjunto propio de 10 tareas retenidas, con 8/10 aciertos frente a 5/10 del modelo de partida; el propio autor señala que el tamaño muestral es insuficiente para establecer una mejora generalizable. No se especifican datos de entrenamiento, composición del dataset ni número de tokens.
+La justificacion experimental proviene de analisis de activaciones y de lectura de salida: la fila 9 de `output.weight` (token `</think>`) aparecia suprimida a lo largo de direcciones especificas antes de entrar en bucles de razonamiento. El autor probo niveles de fuerza 0,5, 0,75 y 1,0; los dos ultimos provocaban deriva hacia chino y fuga del propio token `</think>`, mientras que editar `blk.21.ffn_down.weight` canal 1483 aumentaba los timeouts a 768 tokens. La fuerza 0,5 fue la que mejor se comporto. El repositorio incluye scripts reproducibles (`edit_weights.py`, `gguf_rows.py`), la lista de canales (`channels.json`) y una auditoria exacta de bytes, canales y SHA-256 (`audit-050.json`).
 
 ## Capacidades
 
-- Generación de texto: es la tarea declarada en el pipeline (text-generation).
-- Razonamiento y tareas de formato corto: el conjunto de evaluación propio sugiere cierta capacidad en tareas acotadas, aunque sin datos públicos que lo confirmen.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no se declaran idiomas).
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
-- Al ser un derivado de MiniCPM5-1B, podría heredar parte de las capacidades del modelo base, pero no hay documentación que lo verifique en esta variante editada.
+- Generacion de texto conversacional multi-turno, con soporte de modo de razonamiento (etiquetas think) heredado del base.
+- Razonamiento paso a paso y resolucion de tareas de logica y SQL, aunque en las pruebas con `num_predict=768` el modelo agota el presupuesto dentro del bloque de razonamiento en el 100 % de los casos duros.
+- Dialogo en ingles, chino y ruso segun los tags de la model card; en la practica, las pruebas muestran respuestas en ingles incluso ante saludos en ruso.
+- Auto-presentacion coherente en algunos casos: en la semilla 42 responde "Hello! My name is MiniCPM, developed by ModelBest and OpenBMB."
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado especificamente; el modo de razonamiento existe pero con problemas de finalizacion a presupuestos bajos.
+- Capacidades de vision o audio: no disponibles.
+- Correccion de erratas (typo fixing): evaluada pero con 0/6 de precision estricta en ambos modelos.
 
 ## Casos de uso
 
-- Investigación en edición de pesos: el caso de uso principal es reproducir y auditar el experimento de cirugía de tensores, comparando el comportamiento del modelo editado con el de MiniCPM5-1B original sobre el mismo conjunto de tareas.
-- Estudio de metodologías sin gradiente: sirve como referencia para investigadores que exploran alternativas al fine-tuning clásico en modelos de ~1 B de parámetros.
-- Pruebas de concepto en entornos con recursos limitados: un GGUF Q4_K_M de ~1 B puede ejecutarse en hardware modesto para validar pipelines de inferencia local.
-- Evaluación de riesgos de procedencia: útil para estudiar cómo se comportan artefactos derivados de modelos con licencias no confirmadas antes de su publicación.
-- Docencia sobre trazabilidad de modelos: ejemplo práctico de por qué los hashes SHA-256 y la verificación de licencias son pasos críticos antes de distribuir pesos.
-- Benchmarking de conjuntos de evaluación pequeños: permite analizar la fiabilidad estadística de resultados obtenidos con 10 tareas y su extrapolación indebida.
+- **Investigacion sobre edicion de pesos en modelos cuantizados**: el checkpoint sirve como caso de estudio reproducible para analizar como una modificacion de 135 bytes en los codigos Q6_K de una sola fila de `output.weight` altera el comportamiento de cierre de razonamiento. Adecuado por la auditoria completa incluida (SHA-256, canales, scripts).
+- **Auditoria de seguridad de cadenas de cuantizacion**: permite verificar que un GGUF puede ser parcheado a nivel de byte sin recuantizar, lo que es relevante para pipelines que necesitan trazabilidad de integridad de pesos.
+- **Prototipado de dialogos cortos en local**: con 688 MB y Q4_K_M, cabe en cualquier maquina con Ollama; util para pruebas de concepto de asistentes conversacionales de tres turnos en ingles, donde el modelo mejora de 2/9 a 4/9 turnos adecuados.
+- **Banco de pruebas de limites de generacion**: las evaluaciones con `num_predict=768` documentan como el modelo consume todo el presupuesto en razonamiento en tareas de logica y SQL; util para calibrar limites de tokens en despliegues con modo think.
+- **Comparativa de tecnicas de intervencion**: el autor compara explicitamente esta edicion con alternativas (fuerza 0,75, 1,0 y edicion de `blk.21.ffn_down.weight`), lo que lo convierte en material para estudiar que intervenciones preservan el idioma y cuales inducen deriva.
+- **Educacion y divulgacion**: ejemplo didactico de como funciona la cuantizacion Q4_K_M/Q6_K y que margen de maniobra existe sobre los codigos de 6 bits sin reescribir escalas de bloque.
 
 ## Benchmarks y rendimiento
 
-| Conjunto | Modelo editado | Modelo de partida | Notas |
-|---|---|---|---|
-| Conjunto propio de 10 tareas (held-out) | 8/10 | 5/10 | Muestra pequeña; el autor no lo considera evidencia de mejora general |
+Los datos proceden de las evaluaciones del propio autor en Ollama con `think: true`, `temperature=0.7`, `top_k=40`, `top_p=0.9`, `repeat_penalty=1.1`, `num_ctx=8192` y `num_predict=768`. No son benchmarks estandar (MMLU, HumanEval, GSM8K); son pruebas de dialogo y tareas propias.
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+**Dialogo de tres turnos (`рш` -> `hi what is your name` -> `ohh realy i didn't know that`, semillas 17, 42, 73):**
+
+| Metrica | Q4_K_M original | closing-050 |
+|---|---:|---:|
+| Turnos adecuados (de 9) | 2 / 9 | 4 / 9 |
+| Turno 1 (`рш`) adecuado | 0 / 3 | 1 / 3 |
+| Turno 2 (`hi what is your name`) adecuado | 2 / 3 | 3 / 3 |
+| Turno 3 (`ohh realy i didn't know that`) adecuado | 0 / 3 | 0 / 3 |
+| Alcanzo el limite de 768 tokens | 2 / 9 | 1 / 9 |
+| Respuestas finales no vacias | 7 / 9 | 8 / 9 |
+| Tokens de razonamiento totales | 2695 | 2961 |
+
+**Validacion independiente de 16 tareas (32 ejecuciones, semillas 724 y 901, `num_predict=768`):**
+
+| Categoria | Pares | Pass original | Pass closing-050 | Caps 768 original | Caps 768 closing-050 | Mediana think original | Mediana think closing-050 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Faciles (total) | 16 | 2 | 2 | 5 | 6 | 184,0 | 366,0 |
+| - saludo | 4 | 2 | 2 | 0 | 0 | 67,5 | 67,5 |
+| - seguimiento | 6 | 0 | 0 | 3 | 2 | 485,0 | 366,0 |
+| - errata | 6 | 0 | 0 | 2 | 4 | 485,5 | 768,0 |
+| Dificiles (logica + codigo) | 16 | 0 | 0 | 16 | 16 | 768,0 | 768,0 |
+
+Interpretacion del propio autor: mejora la adecuacion en dialogo de tres turnos (2/9 a 4/9) y reduce timeouts en seguimientos, pero no supera la validacion congelada porque la mediana de tokens de razonamiento en tareas faciles sube (184 a 366) y persisten fallos en erratas y en el tercer turno. En tareas dificiles, ambos modelos agotan los 768 tokens dentro del bloque de razonamiento en 16/16 ejecuciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: un modelo de ~1,1 B en Q4_K_M ocupa aproximadamente 0,7-0,9 GB de pesos; con overhead de contexto, cabe holgadamente en GPUs de 4 GB o más.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; también puede ejecutarse en CPU.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con 4 GB o más de VRAM, e incluso en sistemas integrados.
-- Opciones de despliegue: llama.cpp y Ollama son las vías naturales para GGUF; vLLM y TGI no soportan GGUF de forma nativa sin conversión.
-- Latencia y throughput estimados: no disponibles; dependerán del hardware y del backend.
+- **VRAM estimada**: el fichero GGUF pesa 688 MB; la inferencia completa cabe en menos de 1 GB de memoria en Q4_K_M, mas el coste del contexto (a 8192 tokens el KV cache anade una cantidad no especificada en la informacion disponible).
+- **GPU recomendadas**: cualquier GPU consumer con al menos 2 GB de VRAM libre; tambien funciona en CPU via llama.cpp.
+- **Cabe en GPU consumer**: si, en practicamente cualquier GPU moderna (RTX 3060, RTX 4060, GTX 1660, incluso iGPU con memoria compartida suficiente).
+- **Opciones de despliegue**: Ollama (el autor incluye `Modelfile` con los stop tokens originales), llama.cpp; otros runners compatibles con GGUF no estan documentados en la informacion disponible.
+- **Latencia y throughput**: no disponibles en la informacion proporcionada. Las evaluaciones se hicieron con `num_predict=768`, lo que sugiere generaciones de hasta 768 tokens por turno en el modo de razonamiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| fable-manual-1b | ~1,1 B | No disponible | No disponible | Pesos no publicados actualmente | Experimento de edición de pesos |
-| MiniCPM5-1B | ~1,1 B | No disponible en esta ficha | No disponible en esta ficha | Modelo base público | Fuente de la arquitectura y de 72 tensores FFN |
-| Modelo derivado de Fable | No disponible | No disponible | No disponible | No disponible | Fuente de tensores de atención |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---:|---|---|---|---|
+| `Saladin2/fable-manual-1b` (este) | 1,08 B | no disponible (uso a 8192) | Apache 2.0 | GGUF Q4_K_M | Checkpoint editado, 135 bytes de diff, experimental |
+| `openbmb/MiniCPM5-1B-GGUF` (base) | 1,08 B | no disponible | Apache 2.0 | GGUF Q4_K_M | Modelo original sin editar; referencia directa de comparacion |
+| Otros modelos de ~1 B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de comparacion en la informacion proporcionada |
 
-No se dispone de datos suficientes para comparar rendimiento con alternativas de la misma categoría.
+La unica comparacion con datos es contra el modelo base, que se detalla en la seccion de benchmarks. No se han proporcionado datos de otros modelos de tamano similar.
 
 ## Limitaciones y advertencias
 
-- Los pesos no están disponibles en el repositorio en el momento de la consulta; el autor indica que el GGUF editado está pendiente de localización.
-- La licencia no está declarada y el propio autor advierte que debe confirmar los derechos de los modelos de origen (MiniCPM5-1B y el modelo derivado de Fable) antes de publicar; el uso comercial es incierto.
-- La evaluación se basa en 10 tareas, muestra insuficiente para inferir mejoras generales; riesgo alto de sobreajuste a ese conjunto concreto.
-- No hay información sobre sesgos, alucinación, idiomas soportados ni longitud de contexto.
-- El método de edición manual de pesos no cuenta con validación independiente ni revisión por pares.
-- Antes de usar el archivo, conviene verificar el SHA-256 esperado (`907fe08c...`) frente al archivo descargado, dado que la procedencia es experimental.
-- No apto para producción sin una evaluación propia y sin aclaración legal de la licencia.
+- **Experimental y no validado globalmente**: el propio autor indica que `closing-050` no supera los criterios de validacion congelados; es un checkpoint de investigacion, no un modelo listo para produccion.
+- **Regresiones documentadas**: la mediana de tokens de razonamiento en tareas faciles sube de 184 a 366; los timeouts por erratas empeoran (4/6 frente a 2/6); el tercer turno de dialogo sigue fallando 0/3 en ambos modelos.
+- **Deriva de idioma**: las fuerzas 0,75 y 1,0 provocaron deriva hacia chino y fuga del token `</think>`; la fuerza 0,5 es la unica que se comporto, pero el riesgo de inestabilidad linguistica persiste.
+- **Saludos en ruso**: el modelo responde en ingles ante "Привет!" (0/2), pese a que el ruso figura en los tags de idioma.
+- **Amnesia conversacional**: en el tercer turno aparecen afirmaciones de amnesia o auto-presentaciones repetidas.
+- **Presupuesto de tokens**: con `num_predict=768` el modelo agota el limite dentro del razonamiento en todas las tareas dificiles (16/16); para logica y SQL se necesitan al menos 1536 tokens.
+- **Riesgo de alucinacion**: no cuantificado en la informacion disponible; el modelo base de 1 B es propenso a errores factuales por tamano.
+- **Licencia**: Apache 2.0 permite uso comercial, pero al ser un derivado editado sin validacion extensa, el autor no ofrece garantias de comportamiento.
+- **Integridad del fichero**: el autor advierte que el GGUF anterior (`sha256: 907fe08c...`) ya no esta disponible en disco; conviene verificar el SHA-256 del fichero actual (`b86a469f...`) antes de desplegar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Saladin2/fable-manual-1b
-- Repositorio del experimento: https://github.com/Sal-sal-sal/llm-weight-editing
+- Modelo en Hugging Face: https://huggingface.co/Saladin2/fable-manual-1b
+- Modelo base: https://huggingface.co/openbmb/MiniCPM5-1B-GGUF
+- Organizacion OpenBMB: https://huggingface.co/openbmb
+- Repositorio llama.cpp (referencia de despliegue): https://github.com/ggml-org/llama.cpp
+- Ollama (referencia de despliegue): https://ollama.com
+- Paper o blog de MiniCPM: no disponible en la informacion proporcionada.

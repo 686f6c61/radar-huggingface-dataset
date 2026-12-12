@@ -26,12 +26,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1133,
+  "downloads_30d": 1612,
   "trending_score": 0,
   "parameters": 827630592,
   "parameters_human": "827.6M",
-  "storage_bytes": 86187986549,
-  "storage_human": "86.2 GB",
+  "storage_bytes": 6640393453,
+  "storage_human": "6.6 GB",
   "context_length": null,
   "base_model": "Angwyn/Stochastic-0.8B",
   "formats": [

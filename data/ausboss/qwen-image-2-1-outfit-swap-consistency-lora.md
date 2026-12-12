@@ -2,125 +2,103 @@
 
 ## Resumen
 
-Qwen-Image-2.1-Outfit-Swap-Consistency-LoRA es un adaptador LoRA de rango 32 desarrollado por el usuario ausboss para el modelo de difusión de imagenes Qwen/Qwen-Image-2.1. Su proposito es resolver un problema muy concreto del cambio de ropa mediante IA (outfit swap): cuando se le pide al modelo base que vista a una persona con una prenda de una segunda imagen, Qwen-Image-2.1 ya es capaz de hacerlo, pero el resultado se desalinea unos pixeles respecto al original, suaviza el rostro y repinta partes del fondo. Este LoRA corrige esa deriva y concentra la edicion unicamente en la ropa.
+Qwen-Image-2.1-Outfit-Swap-Consistency-LoRA es un adaptador LoRA de bajo rango desarrollado por ausboss sobre el modelo de difusion Qwen/Qwen-Image-2.1, orientado a edicion de imagen de tipo image-to-image. Su funcion concreta es el intercambio de ropa (outfit swap) o probador virtual: recibe una imagen de una persona y una imagen de una prenda, y viste a la persona con esa prenda manteniendo inalterados el encuadre, el rostro, el cuerpo, la pose y el fondo. El modelo base ya puede realizar esta tarea, pero introduce deriva geometrica y redibuja zonas no deseadas; este LoRA corrige ese comportamiento.
 
-El adaptador no introduce ningun trigger word: se carga a fuerza 1.0 y se le pasa la persona como imagen 1 y la prenda como imagen 2, con un prompt en ingles del tipo "Dress the person in image 1 in the <outfit> shown in image 2. Keep their face, hair, hands, pose and the background exactly the same.". Segun las mediciones del autor sobre 16 swaps no vistos durante el entrenamiento, el error de posicionamiento baja de 3,6 px a 0,1 px, los pixeles del rostro que cambian de forma apreciable pasan del 14,1 % al 1,7 % y los del fondo del 10,8 % al 0,9 %.
+La relevancia del adaptador es practica y medible: segun la model card, sobre 16 intercambios no vistos en entrenamiento reduce la desviacion respecto a la imagen original de 3,6 px a 0,1 px, el porcentaje de pixeles faciales que cambian de forma perceptible de 14,1 % a 1,7 %, y la fraccion de fondo repintado de 10,8 % a 0,9 %. No incorpora palabra de activacion y se carga a fuerza 1.0 sobre los pesos de Comfy-Org de Qwen Image 2.1, con rango 32 y formato de claves de ComfyUI.
 
-Es relevante ahora porque el outfit swap es una de las aplicaciones comerciales mas demandadas del image-to-image (probadores virtuales, previsualizacion de moda, generacion de catalogos) y hasta la fecha los resultados tendian a alterar la identidad de la persona o el entorno, lo que arruina el uso en produccion. El adaptador se distribuye en formato ComfyUI, pesa unos 0,5 GB en total y se ofrece en tres checkpoints (pasos 1000, 1250 y 1500 del entrenamiento).
+El repositorio ocupa aproximadamente 0,5 GB e incluye tres checkpoints (pasos 1.000, 1.250 y 1.500). La licencia declarada es qwen-research-license, lo que condiciona su uso comercial. No se dispone de informacion sobre idiomas soportados ni sobre el tamano del modelo base en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo de difusion Qwen/Qwen-Image-2.1 |
-| Parametros totales | no disponible (LoRA de rango 32; el repositorio completo ocupa 0,5 GB) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de generacion y edicion de imagen) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion Qwen/Qwen-Image-2.1 |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (los prompts de ejemplo estan en ingles; el modelo base no documenta idiomas en la informacion facilitada) |
-| Licencia | qwen-research-license |
-| Formato de pesos | safetensors (formato de claves de ComfyUI) |
+| Idiomas soportados | no disponible |
+| Licencia | qwen-research-license (declarada como "other") |
+| Formato de pesos | safetensors (formato de claves ComfyUI) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un adaptador LoRA de rango 32 construido sobre los pesos de Qwen-Image-2.1, en el formato de claves que espera ComfyUI y entrenado con ai-toolkit. El autor no detalla en la informacion disponible la composicion exacta del dataset, el numero de tokens ni el metodo de optimizacion, pero si indica que el conjunto de validacion consta de 16 swaps que el LoRA nunca vio: cuatro pares reservados del propio set y doce pares (seis de banadores, cuatro de abrigos, blazers y vestidos, y dos de hombres) con personas y prendas que no aparecen en el entrenamiento. El entrenamiento se distribuye en tres checkpoints: paso 1000 (archivo `qwen-image-2.1-outfit-swap.safetensors`, recomendado como punto de partida), paso 1250 y paso 1500.
+Se trata de un LoRA de rango 32 entrenado con ai-toolkit sobre el modelo base Qwen/Qwen-Image-2.1, un modelo de difusion para generacion y edicion de imagen. El adaptador se aplica en formato de claves compatible con ComfyUI y se distribuye en tres checkpoints correspondientes a los pasos 1.000, 1.250 y 1.500 de un mismo entrenamiento. No se detalla en la informacion disponible el numero de imagenes de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de refuerzo o preferencias.
 
-La innovacion tecnica es de objetivo, no de arquitectura: el LoRA no anade capacidad de edicion nueva, sino que restringe la atencion del modelo para que la modificacion se aplique sobre el propio marco de la imagen original. Los resultados de validacion se obtuvieron con semilla fija, 25 pasos, CFG 1, sampler euler / simple, aproximadamente 2 MP de resolucion y el LoRA a fuerza 1.0. A fuerza 0.5 reaparece aproximadamente la mitad de la deriva (1,8 px en el mismo test), lo que confirma que el adaptador es el responsable directo de la mejora en consistencia.
+La innovacion tecnica del adaptador no reside en la arquitectura, sino en el objetivo de consistencia: preservar la identidad de la imagen de entrada (encuadre, rostro, cuerpo, pose y fondo) mientras se sustituye unicamente la prenda. Segun la model card, el autor analizo previamente 47 intercambios con el modelo base y marco 23 como defectuosos, con problemas como alejamiento de camara, insercion de pantalones en encuadres sin piernas, redibujado del cuerpo o desplazamiento de pocos pixeles; el entrenamiento busca eliminar esos patrones. El autor indica que el LoRA no mejora el dibujo de la prenda en si (botones, cinturones y patrones se generan como en el modelo base).
 
 ## Capacidades
 
-- Edicion de imagen de persona a partir de dos entradas: una fotografia de la persona (imagen 1) y una imagen de la prenda (imagen 2).
-- Cambio de ropa conservando de forma estricta rostro, cabello, manos, pose y fondo de la imagen original.
-- Reduccion de la deriva geometrica del resultado respecto a la imagen de origen (0,1 px de mediana en la validacion del autor).
-- Preservacion de la identidad facial: solo el 1,7 % de los pixeles del rostro cambian de forma apreciable segun la medicion del autor.
-- Preservacion del fondo: solo el 0,9 % de los pixeles del fondo se repintan.
-- Control parcial de la ropa antigua: en el paso 1000, dos de cada tres semillas eliminan botas o vaqueros bajo la prenda nueva; los pasos 1250 y 1500 conservan mas elementos de la ropa previa.
-- Modificacion del comportamiento mediante una frase anadida al prompt: `Keep their own shoes and legwear.` o `Replace everything they wear.`.
-- Integracion directa en ComfyUI mediante un workflow publicado por el autor.
-- No soporta tool calling, agentes, razonamiento multi-paso ni modalidades de audio o video; es exclusivamente un adaptador de edicion de imagen.
-- Capacidades multilingues: no disponibles.
+- Intercambio de ropa entre dos imagenes: viste a la persona de la imagen 1 con la prenda de la imagen 2.
+- Preservacion de identidad: mantiene rostro, pelo, manos y pose practicamente intactos (1,7 % de pixeles faciales alterados en la evaluacion del autor).
+- Preservacion de fondo y encuadre: solo el 0,9 % del fondo se repinta y la desviacion mediana es de 0,1 px.
+- Eliminacion de la prenda anterior: segun la model card, limpia la ropa previa en 2 de 3 semillas, frente a 0 de 3 sin el LoRA.
+- Funcionamiento sin palabra de activacion: se activa cargando el LoRA a fuerza 1.0.
+- Integracion en flujos image-to-image de ComfyUI con los pesos oficiales de Comfy-Org.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades de audio o video; es un adaptador exclusivamente de edicion de imagen.
+- Capacidades multilingues: no disponible (no aplica a la generacion de imagen).
 
 ## Casos de uso
 
-- Probador virtual para comercio electronico: el adaptador permite mostrar una misma prenda sobre fotografias reales de clientes o modelos sin alterar su rostro ni el fondo, algo imprescindible para que la imagen resultante sea util en una ficha de producto.
-- Previsualizacion de colecciones de moda: un disenador puede generar variaciones de una misma persona con distintas prendas manteniendo la coherencia visual de la sesion, gracias a que el resultado se mantiene alineado con la imagen de partida (0,1 px de mediana).
-- Generacion de catalogos a escala: con el prompt y el workflow fijos, un pipeline puede procesar lotes de pares persona-prenda de forma reproducible, ya que no requiere trigger word ni ajustes especificos por imagen.
-- Marketing personalizado: insercion de una prenda concreta en fotografias corporativas o de campana sin repintar el entorno ni la piel, evitando el aspecto artificial que producia el modelo base (10,8 % del fondo repintado sin el LoRA).
-- Prototipado rapido de estilismo: combinacion de prendas de archivo con fotografias de referencia para evaluar combinaciones antes de producir muestras fisicas, aprovechando que el paso 1250 conserva mas elementos de la ropa original.
-- Retoque fotografico asistido: correccion de vestuario en fotografias ya realizadas donde no se puede repetir la sesion, manteniendo intactos rostro y fondo para no invalidar el trabajo original.
-- Investigacion sobre control de difusion: el LoRA sirve como caso de estudio de como un adaptador de bajo rango puede restringir la region de edicion de un modelo de difusion sin reentrenar el modelo completo.
+- Probador virtual en comercio electronico: el modelo permite al cliente subir una foto propia y una imagen de la prenda del catalogo para obtener una previsualizacion fiel, manteniendo su rostro y su fondo, lo que reduce devoluciones por tallaje o expectativa visual.
+- Catalogos de moda a escala: un estudio puede generar variantes de una misma prenda sobre distintos modelos manteniendo el encuadre original de cada sesion fotografica, ya que la deriva de 0,1 px evita reencuadres manuales posteriores.
+- Edicion fotografica profesional: cambiar el vestuario de una sesion sin alterar la iluminacion, el fondo ni la expresion del sujeto, aprovechando que el 99,1 % de los pixeles de fondo se conservan.
+- Creacion de contenido para redes sociales: influencers y creadores pueden mostrar una prenda concreta sobre su propia imagen sin repetir sesion de fotos, con la garantia de que la cara y la pose no se modifican.
+- Previsualizacion en diseno de vestuario: equipos de cine, teatro o publicidad pueden probar rapidamente opciones de vestuario sobre una fotografia de referencia del actor manteniendo la composicion del plano.
+- Automatizacion de pipelines de edicion en ComfyUI: el LoRA se integra como nodo en flujos existentes de image-to-image con los pesos de Comfy-Org, permitiendo procesar lotes de pares persona-prenda con parametros fijos (25 pasos, CFG 1, euler/simple, ~2 MP).
+- Prototipado de e-commerce de segunda mano: vendedores pueden mostrar una prenda usada sobre un modelo de referencia sin sesion fotografica adicional, conservando el fondo original de la imagen de la persona.
 
 ## Benchmarks y rendimiento
 
-Resultados de validacion publicados por el autor sobre 16 swaps no vistos en entrenamiento, con semilla fija, 25 pasos, CFG 1, euler / simple, aproximadamente 2 MP y el LoRA a fuerza 1.0. Las metricas de rostro y fondo se calculan despues de alinear cada resultado con la imagen de la persona, de modo que miden repintado y no deriva.
+Los datos publicados por el autor proceden de 16 intercambios no vistos en entrenamiento (cuatro pares reservados y doce pares de personas y prendas ausentes del dataset), con la misma semilla, 25 pasos, CFG 1, euler/simple, aproximadamente 2 MP y LoRA a 1.0.
 
-| Metrica | Sin LoRA | Paso 1000 | Paso 1250 | Paso 1500 |
+| Metrica | Sin LoRA | Paso 1.000 | Paso 1.250 | Paso 1.500 |
 |---|---|---|---|---|
-| Distancia al original (peor esquina, mediana) | 3,6 px | 0,1 px | 0,1 px | 0,1 px |
-| Distancia al original (peor de los 16) | 7,0 px | 0,2 px | 0,2 px | 0,2 px |
-| Pixeles del rostro con cambio apreciable | 14,1 % | 1,7 % | 1,8 % | 2,0 % |
-| Rostro, PSNR contra la imagen de la persona | 29,8 dB | 37,8 dB | 37,7 dB | 37,1 dB |
-| Pixeles del fondo con cambio apreciable | 10,8 % | 0,9 % | 0,9 % | 1,2 % |
-| Fondo, PSNR | 27,6 dB | 40,5 dB | 40,4 dB | 40,0 dB |
+| Desviacion respecto a la imagen de la persona (peor esquina, mediana) | 3,6 px | 0,1 px | 0,1 px | 0,1 px |
+| La misma metrica, peor de los dieciséis | 7,0 px | 0,2 px | 0,2 px | 0,2 px |
+| Pixeles faciales alterados de forma perceptible | 14,1 % | 1,7 % | 1,8 % | no disponible en el extracto |
+| Fondo repintado | 10,8 % | 0,9 % | no disponible en el extracto | no disponible en el extracto |
+| Limpieza de la prenda anterior (semillas resueltas) | 0 de 3 | 2 de 3 | no disponible | no disponible |
 
-Comportamiento sobre la ropa antigua (dos swaps, tres semillas cada uno, peticion sin frase adicional):
-
-| Configuracion | Vaqueros retirados bajo falda nueva | Botas retiradas con bikini |
-|---|---|---|
-| Sin LoRA | 0 de 3 | 0 de 3 |
-| Paso 500 | 0 de 3 | 0 de 3 |
-| Paso 1000 | 2 de 3 | 2 de 3 |
-| Paso 1250 | 0 de 3 | 0 de 3 |
-
-Efecto de anadir una frase final al prompt (paso 1000, una semilla):
-
-| Swap | Peticion simple | + `Keep their own shoes and legwear.` | + `Replace everything they wear.` |
-|---|---|---|---|
-| Medias, banador | medias permanecen | medias permanecen | medias retiradas, zapatos permanecen |
-| Botas, bikini | descalzo | botas permanecen | descalzo |
-| Vaqueros rotos, rebeca y falda | vaqueros retirados | vaqueros retirados | vaqueros retirados |
+En cuatro ejemplos adicionales, la desviacion sin LoRA fue de 4,8, 7,1, 5,2 y 7,2 px, y con el LoRA de 0,1, 0,0, 0,0 y 0,1 px. A fuerza 0.5 el adaptador recupera aproximadamente la mitad de la deriva (1,8 px en la misma prueba). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, al tratarse de un modelo de imagen.
 
 ## Requisitos de hardware
 
-- El LoRA pesa aproximadamente 0,5 GB, pero necesita cargarse sobre los pesos completos de Qwen/Qwen-Image-2.1, por lo que los requisitos reales de VRAM los determina el modelo base y no el adaptador.
-- VRAM estimada para inferencia: no disponible en la informacion facilitada; depende de la cuantizacion y del backend utilizados con Qwen-Image-2.1.
-- GPU recomendadas: no disponible en la informacion facilitada.
-- Viabilidad en GPU de consumo: no disponible; el autor no publica mediciones de VRAM ni de latencia en la model card.
-- Opciones de despliegue: ComfyUI es el entorno de referencia, con el workflow publicado por el autor (`workflows/qwen-image-2.1-outfit-swap.json`) y el adaptador en formato de claves de ComfyUI. Otros backends como llama.cpp, vLLM, Ollama o TGI no aplican a un LoRA de difusion de imagen.
-- Latencia y throughput: no disponibles. La unica configuracion de inferencia descrita es 25 pasos, CFG 1, sampler euler / simple y aproximadamente 2 MP de resolucion.
+- VRAM estimada para inferencia: no disponible de forma explicita; depende del modelo base Qwen/Qwen-Image-2.1 y de la precision de carga, no del LoRA, que ocupa aproximadamente 0,5 GB en disco.
+- GPU recomendadas: no disponible en la informacion proporcionada; al ser un modelo de difusion de imagen, se requiere una GPU con VRAM suficiente para el modelo base completo.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
+- Opciones de despliegue: ComfyUI con los pesos de Comfy-Org de Qwen Image 2.1; el adaptador esta en formato de claves ComfyUI. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a difusion de imagen en este contexto).
+- Latencia y throughput: no disponibles; la model card solo especifica la configuracion de muestreo (25 pasos, CFG 1, euler/simple, ~2 MP).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tarea | Base | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ausboss/Qwen-Image-2.1-Outfit-Swap-Consistency-LoRA | LoRA de rango 32 | Cambio de ropa con consistencia | Qwen-Image-2.1 | qwen-research-license | Hugging Face y Civitai |
-| ausboss/Qwen-Image-2.1-Consistency-LoRA | LoRA | Consistencia general de ediciones (restilizado, iluminacion, fondos, ropa) | Qwen-Image-2.1 | no disponible | Hugging Face |
-| Alissonerdx/BFS-Best-Face-Swap | Adaptador | Intercambio de rostros | Qwen-Image-2.1 | no disponible | Hugging Face |
-| lilylilith/QI_2.1_AnyAngle | Adaptador | Edicion con control de angulo | Qwen-Image-2.1 | no disponible | Hugging Face |
-| Viggle/Qwen-Image-2.1-viggle-turbo | Adaptador | Aceleracion de inferencia | Qwen-Image-2.1 | no disponible | Hugging Face |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen-Image-2.1-Outfit-Swap-Consistency-LoRA (este) | LoRA sobre Qwen Image 2.1 | no disponible (rango 32) | no disponible | Deriva 0,1 px; 1,7 % pixeles faciales; 0,9 % fondo | qwen-research-license | Hugging Face y Civitai |
+| Qwen/Qwen-Image-2.1 sin LoRA | Modelo base de difusion | no disponible | no disponible | Deriva 3,6 px; 14,1 % pixeles faciales; 10,8 % fondo | qwen-research-license | Hugging Face |
+| FLUX 3 Klein | Modelo de difusion (mencionado en el video del autor) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| FIBO 2 | Modelo de difusion (mencionado en el video del autor) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Los datos de parametros, contexto y rendimiento de los modelos comparados no estan disponibles en la informacion proporcionada; la comparacion se limita al tipo de adaptador, la tarea y la licencia.
+La comparacion cuantitativa solo es posible frente al modelo base, ya que la informacion disponible no incluye metricas de FLUX 3 Klein ni de FIBO 2, que el autor menciona unicamente como alternativas evaluadas en su video.
 
 ## Limitaciones y advertencias
 
-- Licencia `qwen-research-license`: es una licencia de investigacion, no una licencia permisiva de uso comercial general. Conviene revisar las condiciones antes de emplearlo en produccion comercial.
-- Las mediciones del autor se basan en una muestra reducida: 16 swaps para las metricas de consistencia y tres semillas para el comportamiento sobre la ropa antigua. No hay validacion independiente.
-- El paso 1000 es el unico que retira de forma fiable la ropa antigua en los tests del autor (2 de 3 semillas); los pasos 1250 y 1500 conservan con frecuencia botas o vaqueros bajo la prenda nueva.
-- El comportamiento frente a la ropa antigua solo se controla parcialmente mediante frases anadidas al prompt, y esa sensibilidad depende del paso elegido.
-- El adaptador esta atado a Qwen-Image-2.1; no es portable a otros modelos de difusion.
-- Los prompts de ejemplo estan en ingles y no se documentan capacidades multilingues.
-- Riesgo de alucinacion y sesgos: no se documentan en la informacion disponible, pero son inherentes al modelo base Qwen-Image-2.1 y a los datos con los que fue entrenado.
-- En un cambio de ropa sobre personas reales hay implicaciones de privacidad e imagen que deben considerarse, especialmente en un contexto de probador virtual.
+- No mejora el dibujo de la prenda: botones, cinturones y patrones se generan igual que con el modelo base, y en algunos casos el modelo base copia mas fielmente la prenda (por ejemplo, cambia tambien los pantalones o cierra y ajusta el abrigo, mientras el LoRA mantiene la prenda original).
+- La limpieza de la prenda anterior es parcial: en la evaluacion del autor se resolvio en 2 de 3 semillas, por lo que pueden quedar restos de botas o vaqueros bajo la prenda nueva.
+- A fuerza 0.5 reaparece aproximadamente la mitad de la deriva (1,8 px), por lo que se recomienda cargarlo a 1.0.
+- Riesgo de alucinacion visual: como modelo de difusion, puede redibujar detalles no solicitados, aunque el adaptador reduce drasticamente la alteracion de rostro y fondo.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al entrenarse sobre un conjunto no documentado, puede heredar sesgos del dataset del modelo base y del propio entrenamiento.
+- Limitaciones de idioma: no disponible; la model card esta en ingles y el prompt de ejemplo tambien.
+- Restricciones de licencia: la qwen-research-license condiciona el uso comercial; es imprescindible revisar sus terminos antes de desplegar en produccion.
+- El repositorio registra 0 descargas en el momento de la consulta, aunque acumula 166 likes, lo que sugiere difusion via Civitai mas que via Hugging Face.
+- No se dispone de informacion sobre resolucion maxima, numero de pasos optimo fuera de la configuracion probada ni comportamiento con prendas complejas mas alla de los ejemplos publicados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ausboss/Qwen-Image-2.1-Outfit-Swap-Consistency-LoRA
-- Modelo base Qwen/Qwen-Image-2.1: https://huggingface.co/Qwen/Qwen-Image-2.1
-- Pagina del LoRA en Civitai: https://civitai.com/models/2983159/qwen-image-21-outfit-swap-consistency-lora
+- Modelo base: https://huggingface.co/Qwen/Qwen-Image-2.1
+- Pagina del LoRA en Civitai: https://civitai.com/models/2983159
 - Workflow de Outfit Swap en Civitai: https://civitai.com/models/2983126
-- LoRA de consistencia general del mismo autor: https://huggingface.co/ausboss/Qwen-Image-2.1-Consistency-LoRA
-- Listado de adaptadores para Qwen/Qwen-Image-2.1: https://huggingface.co/models?other=base_model:adapter:Qwen/Qwen-Image-2.1
-- Listado de modelos image-to-image en Hugging Face: https://huggingface.co/models?pipeline_tag=image-to-image
-- Listado de modelos con etiqueta lora: https://huggingface.co/models?other=lora
-- Workflow de ComfyUI incluido en el repositorio: workflows/qwen-image-2.1-outfit-swap.json
+- Video del autor en YouTube: https://youtu.be/GociGWQQDSs
+- Canal de YouTube del autor: https://www.youtube.com/@ausbossdev
 - Demo en video: https://huggingface.co/ausboss/Qwen-Image-2.1-Outfit-Swap-Consistency-LoRA/resolve/main/outfit_swap_demo.mp4

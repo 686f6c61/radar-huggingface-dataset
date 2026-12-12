@@ -2,72 +2,89 @@
 
 ## Resumen
 
-AXERA-TECH/Qwen3.6-35B-A3B-AX8860-SGLang es un artefacto publicado en Hugging Face por AXERA-TECH que, por su nomenclatura, corresponde a una variante del modelo Qwen3.6-35B-A3B (arquitectura Mixture of Experts con 35.000 millones de parametros totales y aproximadamente 3.000 millones de parametros activos por token) adaptada para su despliegue sobre el acelerador AX8860 de AXERA mediante el motor de inferencia SGLang. El repositorio esta etiquetado con licencia BSD-3-Clause y region US, y no incluye pipeline declarado ni idiomas especificados.
+Qwen3.6-35B-A3B-AX8860-SGLang es un paquete de despliegue publicado por AXERA-TECH que adapta el modelo Qwen3.6-35B-A3B (arquitectura Mixture of Experts con 35.000 millones de parametros totales y 3.000 millones activos, segun la nomenclatura del nombre) para su ejecucion sobre la NPU Axera AX8860 usando el motor de inferencia SGLang. El repositorio no contiene pesos completos: su tamano es de 0,2 GB y su funcion es distribuir caches precompilados del compilador axnn 9.0, scripts de importacion y un lanzador de servidor compatible con la API de OpenAI.
 
-La model card publicada no contiene informacion tecnica: unicamente el bloque de frontmatter con la licencia. No se documentan datos de entrenamiento, arquitectura detallada, contexto, cuantizaciones ni resultados de benchmarks. Cualquier dato sobre el modelo base Qwen3.6-35B-A3B debe consultarse en el repositorio oficial de Qwen, no en este artefacto.
+La relevancia de esta publicacion es que demuestra la viabilidad de servir un modelo MoE de gran tamano en hardware de borde (edge) dedicado, con cuantizacion NVFP4 (W4A16, group size 16) en las proyecciones de atencion, los expertos y el `lm_head`, manteniendo el codificador de vision y la cache KV en BF16. Se reportan 80,09 tokens/s en decodificacion y un TTFT de 364,62 ms con la pila optimizada sobre una placa AX8860.
 
-El interes practico de este repositorio reside en que constituye un paquete de despliegue para hardware especifico (AX8860) con SGLang, lo que sugiere pesos precompilados o configuraciones de servicio optimizadas para ese acelerador. Para evaluacion del modelo en si, debe recurrirse a la fuente original del modelo base.
+La ficha se centra en lo que la informacion disponible permite afirmar: el empaquetado, el rendimiento medido y los requisitos de despliegue. Los detalles de entrenamiento, composicion del dataset y evaluaciones del modelo base Qwen3.6-35B-A3B no se incluyen en la model card de este repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (por nomenclatura, Mixture of Experts del modelo base Qwen3.6-35B-A3B) |
-| Parametros totales | no disponible (por nomenclatura, 35B en el modelo base) |
-| Parametros activos | no disponible (por nomenclatura, ~3B en el modelo base) |
+| Arquitectura | Transformer Mixture of Experts (MoE) con codificador de vision; inferencia sobre NPU AX8860 con SGLang |
+| Parametros totales | 35B (segun denominacion del modelo) |
+| Parametros activos | 3B (segun denominacion del modelo) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | NVFP4 W4A16 con group size 16 (atencion, expertos y `lm_head`); BF16 para vision y cache KV |
 | Idiomas soportados | no disponible |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | no disponible (repositorio orientado a SGLang sobre AX8860) |
+| Formato de pesos | AXModel (compilado para axnn 9.0) y pesos NVFP4 alojados en LLM-cp-depot; no se distribuyen safetensors ni GGUF en este repo |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre arquitectura ni sobre el proceso de entrenamiento en la model card de este repositorio. La denominacion "Qwen3.6-35B-A3B" sugiere un transformer con capas de mezcla de expertos (MoE) de 35.000 millones de parametros totales y en torno a 3.000 millones activos por token, pero este dato no esta confirmado en la informacion disponible. El sufijo "AX8860-SGLang" indica que el artefacto esta preparado para ejecutarse con SGLang sobre el acelerador AX8860 de AXERA, sin que se detallen las modificaciones tecnicas aplicadas.
+El repositorio no documenta el proceso de entrenamiento del modelo base. Lo que si describe es la ruta de compilacion y despliegue: el modelo se ejecuta sobre la NPU AX8860 mediante el stack axnn 9.0 (con AXCL 1.2.0), y las proyecciones de atencion, las capas de expertos y el `lm_head` se cuantizan a NVFP4 en formato W4A16 con group size 16, mientras que el codificador de vision y la cache KV de servicio permanecen en BF16. El codificador de vision opera con una rejilla fija de 512x512 que produce 256 tokens de imagen.
 
-Tampoco se documentan volumen de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones como decodificacion especulativa o atencion lineal. Toda esta informacion debe consultarse en la documentacion del modelo base Qwen3.6-35B-A3B.
+Se distribuyen dos pilas de caches precompilados: `c1af9455` (release de axnn 9.0, con entradas de otros modelos) y `e575653c` (conjunto de kernels auditado para la pila mas rapida). El repositorio incluye un manifiesto de artefactos (`artifact-manifest.json`) con revision del checkpoint, sumas de verificacion y recuento de entradas de cache, lo que permite reproducir el entorno exacto. Los pesos NVFP4, el tokenizer y el AXModel de vision en BF16 se descargan desde el repositorio separado LLM-cp-depot, en la revision `b4e9feaa9bf6cb179f7e432b11d0818b720e6a66`.
 
 ## Capacidades
 
-No disponible. La model card no enumera capacidades y el repositorio no incluye ejemplos de uso, demos ni descripcion funcional. Las capacidades reales dependen del modelo base Qwen3.6-35B-A3B y de las posibles modificaciones de cuantizacion o compilacion aplicadas para el acelerador AX8860, que no se detallan. No se puede confirmar soporte de tool calling, agentes, vision, audio ni modo de razonamiento a partir de la informacion proporcionada.
+- Generacion de texto: inferencia de texto verificada segun la model card.
+- Vision: inferencia multimodal verificada, con entrada de imagen a 512x512 y 256 tokens por imagen.
+- Razonamiento y codigo: no documentado en este repositorio; depende de las capacidades del modelo base Qwen3.6-35B-A3B.
+- Tool calling y function calling: no documentado en este repositorio.
+- Soporte de agentes y razonamiento multi-paso: no documentado en este repositorio.
+- Capacidades multilingues: no documentadas.
+- Modo thinking: no documentado en este repositorio.
+- Servicio compatible con la API de OpenAI mediante `run_qwen3_6_35b_a3b_server.sh` (puerto 30001 por defecto).
 
 ## Casos de uso
 
-- Despliegue en hardware AX8860: el repositorio esta pensado para servir el modelo con SGLang sobre el acelerador AXERA AX8860, por lo que su uso principal es la inferencia en ese hardware concreto.
-- Evaluacion de compatibilidad: util para verificar que la pila SGLang funciona con los pesos empaquetados antes de integrarlos en un entorno de produccion.
-- Pruebas de rendimiento en edge o servidor AXERA: permite medir latencia y throughput del modelo base en esta plataforma frente a alternativas en GPU.
-- Integracion en pipelines internos de AXERA-TECH: adecuado para equipos que ya operan infraestructura AX8860 y necesitan un modelo MoE de gran tamano con pocos parametros activos.
-- Referencia para adaptaciones similares: sirve como ejemplo de empaquetado de un modelo Qwen para un acelerador no NVIDIA con SGLang.
-- Validacion de licencia: al estar bajo BSD-3-Clause, puede evaluarse para uso comercial, aunque debe verificarse la licencia del modelo base subyacente.
+- Inferencia de texto en el borde: desplegar un MoE de 35B en una placa AX8860 para generacion de texto local sin depender de GPUs de centro de datos, usando el lanzador incluido y el cache `e575653c` para maximizar el throughput.
+- Procesamiento de imagenes en dispositivo: el codificador de vision en BF16 con rejilla fija de 512x512 y 256 tokens permite tareas de descripcion de imagenes o VQA en hardware de borde, con latencia predecible.
+- Servicio compatible con OpenAI en infraestructura propia: el script arranca un servidor en el puerto 30001 que puede integrarse con clientes existentes que hablen la API de OpenAI, facilitando migraciones sin cambiar el codigo de aplicacion.
+- Despliegue en entornos con restricciones de energia o espacio: al ejecutarse sobre una NPU dedicada en lugar de una GPU, encaja en escenarios de inference en fabrica, vehiculo o dispositivo de campo donde el consumo y el formato son limitantes.
+- Reproducibilidad de pipelines de compilacion: el manifiesto de artefactos con checksums y recuento de entradas de cache permite auditar y replicar exactamente el entorno de inferencia en produccion.
+- Evaluacion comparativa de stacks: las dos pilas publicadas (`c1af9455` y `e575653c`) permiten medir el impacto de distintos conjuntos de kernels sobre el mismo checkpoint y la misma placa, util para seleccionar configuracion antes de un despliegue.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Rendimiento medido en la misma placa AX8860, mismo checkpoint y ajustes de lanzamiento, una peticion a la vez, decodificacion greedy, dos calentamientos y cinco peticiones medidas (texto corto en streaming):
+
+| Pila | TTFT (ms) | TPOT (ms) | Decodificacion (tok/s) |
+|---|---:|---:|---:|
+| `c1af9455` | 355,82 | 17,18 | 58,22 |
+| `e575653c` | 364,62 | 12,49 | 80,09 |
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Al tratarse de un modelo de 35B en formato MoE, el requisito depende de la cuantizacion y del soporte del acelerador AX8860, sin datos publicados.
-- GPU recomendadas: el repositorio esta orientado al acelerador AXERA AX8860, no a GPU NVIDIA. No se especifican requisitos para A100, H100 ni RTX 4090.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: SGLang sobre AX8860 segun la nomenclatura del repositorio. No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- NPU Axera AX8860 con AXCL 1.2.0 y stack axnn 9.0 (probado en AX8860 V0.10.0).
+- VRAM: no aplica en el sentido convencional; el modelo se ejecuta sobre memoria de la NPU. No se especifica la capacidad de memoria necesaria en la model card.
+- GPU: no se requieren GPU dedicadas; el despliegue esta orientado a la NPU AX8860.
+- Compatibilidad con GPU de consumo: no disponible; este paquete no esta pensado para GPUs.
+- Opciones de despliegue: SGLang sobre axnn 9.0 mediante `run_qwen3_6_35b_a3b_server.sh`; no se documentan vLLM, llama.cpp ni Ollama para este paquete.
+- Latencia y throughput: TTFT de 355,82-364,62 ms, TPOT de 12,49-17,18 ms y 58,22-80,09 tok/s en decodificacion, segun la pila.
+- Espacio en disco: el repositorio ocupa 0,2 GB, pero los pesos NVFP4, tokenizer y AXModel de vision se descargan aparte desde LLM-cp-depot.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones suficientes para comparar con alternativas de la misma categoria. La comparacion deberia hacerse contra el modelo base Qwen3.6-35B-A3B y otros MoE de tamano similar, pero no se dispone de cifras verificables en este repositorio.
+No disponible. La informacion proporcionada no incluye datos de modelos comparables en la misma categoria (MoE de ~35B desplegado en NPU de borde), ni resultados de calidad que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene informacion tecnica: no hay datos de arquitectura, contexto, entrenamiento ni evaluacion.
-- El repositorio tiene 0 descargas y 0 likes, lo que indica ausencia de validacion por parte de la comunidad.
-- Al estar orientado a un acelerador especifico (AX8860), los pesos pueden no ser portables a GPU estandar sin conversion.
-- La licencia BSD-3-Clause del artefacto no garantiza que el modelo base subyacente tenga la misma licencia; debe verificarse antes de uso comercial.
-- No se documentan sesgos, riesgos de alucinacion ni limitaciones idiomaticas del modelo.
-- No hay garantia de que el empaquetado para SGLang/AX8860 preserve el comportamiento del modelo original.
+- El repositorio no contiene los pesos del modelo; es necesario descargar los artefactos desde LLM-cp-depot en la revision indicada. Sin esa descarga, el paquete no es funcional.
+- Dependencia estricta de hardware y software: AX8860, axnn 9.0 y AXCL 1.2.0. No es portable a GPU ni a otras NPUs sin recompilacion.
+- La cuantizacion NVFP4 W4A16 puede degradar la calidad respecto a los pesos originales en BF16; la model card no reporta evaluaciones de calidad que lo cuantifiquen.
+- La vision usa una rejilla fija de 512x512 con 256 tokens, lo que limita resoluciones y relaciones de aspecto distintas.
+- No se documentan sesgos, riesgos de alucinacion ni comportamiento multilingue para este empaquetado concreto.
+- Licencia BSD-3-Clause para el repositorio de despliegue; conviene verificar la licencia del modelo base Qwen3.6-35B-A3B y de los pesos en LLM-cp-depot antes de uso comercial.
+- Los numeros de rendimiento corresponden a una unica placa, una peticion concurrente y decodificacion greedy; no reflejan escenarios de alta concurrencia.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AXERA-TECH/Qwen3.6-35B-A3B-AX8860-SGLang
-- Modelo base Qwen3.6-35B-A3B: no disponible en la informacion proporcionada
-- Documentacion de SGLang: no disponible en la informacion proporcionada
-- Documentacion del acelerador AXERA AX8860: no disponible en la informacion proporcionada
+- Repositorio Hugging Face: https://huggingface.co/AXERA-TECH/Qwen3.6-35B-A3B-AX8860-SGLang
+- Pesos y artefactos (LLM-cp-depot): https://huggingface.co/AXERA-TECH/LLM-cp-depot/tree/main/Qwen3.6-35B-A3B
+- Stack axnn 9.0 (Pulsar2): https://huggingface.co/AXERA-TECH/Pulsar2/tree/main/9.0
+- README en chino: README_zh.md (referenciado en la model card)

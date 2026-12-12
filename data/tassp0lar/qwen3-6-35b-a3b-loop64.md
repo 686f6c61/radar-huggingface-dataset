@@ -2,85 +2,99 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-Loop64 es un experimento de investigación desarrollado por el usuario TassP0lar que consiste en un retrofit arquitectónico sobre el modelo base Qwen/Qwen3.6-35B-A3B. El autor transforma el transformer MoE original de 40 capas físicas en un transformer con bucle de 64 capas virtuales mediante una estructura encode-think-decode (prelude, núcleo recurrente y coda), manteniendo los 35B parámetros totales del modelo base pero ampliando la profundidad efectiva de cómputo por token.
+Qwen3.6-35B-A3B-Loop64 es un modelo experimental de tipo transformer MoE con bucle (looped transformer) desarrollado por el usuario TassP0lar sobre la base de `unsloth/Qwen3.6-35B-A3B-NVFP4`. El modelo conserva los 40 niveles fisicos y los 35B parametros totales del modelo original (con 256 expertos enrutados por capa), pero reorganiza el calculo en un esquema encode-think-decode de 64 niveles virtuales: un preludio de 12 capas, un nucleo recurrente de 24 capas que se ejecuta dos veces y una coda de 4 capas. La innovacion principal es que el segundo pase del nucleo recurrente puede activar expertos distintos de los del primer pase, ampliando los parametros unicos consultados por token de aproximadamente 3.0B a entre 4.5B y 5.9B sin incrementar la memoria de los pesos base.
 
-La propuesta técnica combina varias innovaciones: re-enrutamiento dinámico de expertos entre pasadas del bucle (que expande los parámetros únicos consultados de ~3.0B hasta ~4.5B-5.9B por token sin añadir memoria de pesos), un puente Manifold-Constrained Hyper-Connection (mHC), la actualización de las 30 capas de atención lineal Gated DeltaNet al esquema GDN-2 con compuertas por canal, y atención dispersa latente destilada (D-LSA) para contexto de 1M tokens. La licencia es Apache 2.0.
+El modelo incorpora varias modificaciones arquitectonicas sobre el Qwen3.6 base: un puente manifold-constrained hyper-connection (mHC) con mezcla doblemente estocastica Birkhoff-Sinkhorn, la actualizacion de las 30 capas de atencion lineal Gated DeltaNet a la variante GDN-2 (arXiv:2605.22791) con puertas de borrado y escritura por canal, aislamiento de estado hibrido con comparticion recursiva de KV por pase, y atencion dispersa latente destilada (D-LSA) para contextos de hasta 1M de tokens con YaRN.
 
-Es relevante ahora porque explora si el cómputo recurrente con profundidad virtual y el enrutamiento de expertos dependiente de la pasada pueden superar las limitaciones de los MoE de una sola pasada, un área activa de investigación en eficiencia de inferencia. No obstante, el modelo se encuentra en una fase muy temprana de entrenamiento: el estado publicado es `s0_probe` en el paso 0, sin métricas de pérdida ni benchmarks disponibles.
+El modelo se encuentra en fase de entrenamiento multi-etapa. Segun la model card, las etapas s0, s1, s3 y s2 estan completadas, mientras que la etapa de RL (s4_v2_rl) figura como pendiente. La ultima etapa sincronizada es `s6c_fuse_a_evo_gentle_esft_rl` en el paso 16. Es, por tanto, un artefacto de investigacion en evolucion, no un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con bucle (encode-think-decode), híbrido de atención lineal Gated DeltaNet-2 y atención completa con Gated Full Attention, atención dispersa latente D-LSA |
-| Parametros totales | 35B (32.2B en el pool MoE congelado) |
-| Parametros activos | ~3.0B base; hasta ~4.5B-5.9B únicos consultados por token con re-enrutamiento entre pasadas |
+| Arquitectura | Transformer MoE con bucle (encode-think-decode), hibrido entre atencion completa y Gated DeltaNet-2 lineal |
+| Parametros totales | 35B |
+| Parametros activos | Aproximadamente 3.0B por token en el primer pase; hasta 4.5B-5.9B unicos consultados con re-enrutamiento en el segundo pase |
 | Longitud de contexto | 1M tokens (mediante YaRN y D-LSA) |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | NVFP4 en el modelo base; no se detallan otras variantes en la informacion disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (librería transformers; carga vía `qloop.hub`) |
+| Formato de pesos | safetensors (libreria transformers; tamano del repo 141.7 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.6-35B-A3B, un MoE de 40 capas físicas con 256 expertos enrutados por capa y 35B parámetros totales. El retrofit introduce un bucle de profundidad virtual de 64 capas estructurado en tres tramos: prelude `[0, 8)` ejecutado una vez, núcleo recurrente `[8, 32)` ejecutado dos veces y coda `[32, 40)` ejecutado una vez. Sobre esta estructura se añaden adaptadores de enrutamiento por pasada (`PassRouterAdapters`) que permiten que la segunda pasada active expertos Top-8 distintos de los de la primera, con repulsión entre expertos entre pasadas, incrementando los parámetros únicos consultados por token sin aumentar la memoria de pesos base.
+El modelo parte de una arquitectura Qwen3.6 MoE con 40 capas fisicas, 35B parametros totales y 256 expertos enrutados por capa, con un top-8 por defecto. Sobre esa base se aplica una reestructuracion en bucle: el preludio (capas 0-11) se ejecuta una vez, el nucleo recurrente (capas 12-35) se ejecuta dos veces y la coda (capas 36-39) se ejecuta una vez, dando 64 niveles virtuales de profundidad. Las 30 capas de atencion lineal Gated DeltaNet se actualizan a GDN-2, que anade puertas de borrado (`b_t`) y escritura (`w_t`) por canal y decaimiento por canal (`g_t <= 0`), paralelizadas con chunkwise WY sobre Tensor Cores y con identidad bit-exacta en el paso 0. Las capas de atencion completa del nucleo comparten KV del primer pase y buckets D-LSA, de modo que el contexto de 1M tokens no multiplica la memoria KV.
 
-La arquitectura incorpora además un puente Manifold-Constrained Hyper-Connection (mHC) con mezcla doblemente estocástica Birkhoff-Sinkhorn, inyección de anclaje desde el prelude e identidad bit-exacta en el paso 0. Las 30 capas de Gated DeltaNet se actualizan al esquema GDN-2 (arXiv:2605.22791), con compuertas de borrado, escritura y decaimiento por canal y paralelización chunkwise WY en Tensor Cores, manteniendo equivalencia bit a bit en el paso 0. El aislamiento de estado híbrido asigna ranuras recurrentes y de convolución independientes por `(capa, pasada)` en las 18 capas GDN-2 del núcleo, y comparte KV de la pasada 1 más buckets D-LSA en las 6 capas de atención completa del núcleo, evitando la multiplicación de memoria KV a 1M de contexto. El entrenamiento está planteado en varias fases (s0_probe, s1_loop_heal, s1_rescan, s2_sft, s3_long_lsa, s4_rl, eval); según la model card, únicamente `s0_probe` está en progreso en el paso 0 y el resto pendientes. No se especifican datos de composición del dataset, número de tokens ni detalles de RLHF/DPO más allá de la etiqueta `grpo`.
+El entrenamiento se organiza en etapas secuenciales documentadas en el historial de commits de Hugging Face. La etapa `s1_loop_a6b` alcanzo 1000 pasos con LM loss de 0.7498, una ganancia de profundidad (`L_d1 - L_d2`) de 0.0609 y una tasa de re-enrutamiento en el segundo pase de 0.848. La etapa `s3_v2_long_1m_lsa` completo 600 pasos con loss de 1.5056 y ganancia de profundidad de 0.0873. La etapa `s2_v2_joint_bptt` completo 600 pasos con loss de 5.0757, ganancia de profundidad de 0.0053 y tasa de re-enrutamiento de 0.878. La etapa de RL con GRPO (`s4_v2_rl`) figura como pendiente. La etapa mas reciente sincronizada es `s6c_fuse_a_evo_gentle_esft_rl` en el paso 16. Los tags incluyen GRPO, lo que indica uso previsto de aprendizaje por refuerzo, aunque no se detallan los datasets ni la composicion del corpus de entrenamiento.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de múltiples pasos mediante profundidad virtual de 64 capas, con control explícito del número de pasadas vía `gen.depth(n)`.
-- Razonamiento matemático y resolución de problemas formales (el ejemplo de la model card aborda una ecuación diofántica).
-- Enrutamiento dinámico de expertos entre pasadas, que activa subconjuntos de expertos distintos en cada iteración del núcleo recurrente.
-- Soporte de contexto largo de hasta 1M tokens mediante YaRN y atención dispersa latente destilada.
-- Capacidades de tool calling y agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponible en la información proporcionada.
-- Modo thinking: la estructura encode-think-decode sugiere un tramo de cómputo recurrente asimilable a un modo de pensamiento, aunque no se documenta una interfaz de thinking mode explícita.
+- Generacion de texto y razonamiento multi-paso, con un modo de profundidad configurable (`gen.depth(2)`) que activa los 64 niveles virtuales y el re-enrutamiento dinamico de expertos.
+- Razonamiento matematico y resolucion de problemas simbolicos, segun el ejemplo de la model card (resolucion de ecuaciones diofanticas).
+- Recuperacion y procesamiento de contextos muy largos, hasta 1M tokens, mediante YaRN y atencion dispersa latente destilada.
+- Mayor diversidad de expertos consultados por token en el segundo pase, lo que en teoria mejora la cobertura de conocimiento sin coste adicional de memoria de pesos.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible de forma explicita; el diseno de bucle sugiere razonamiento iterativo, pero no se documenta una API de agentes.
+- Capacidades multilingues: no disponible.
+- Capacidades de vision o audio: no disponible.
+- Modo de pensamiento explicito con etiquetas think: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigación sobre profundidad recurrente: el modelo sirve como banco de pruebas para medir si el bucle de 64 capas virtuales mejora la pérdida frente a la profundidad física de 40 capas, usando la métrica `Depth Gain` que el autor define en la model card.
-- Análisis de enrutamiento de expertos: permite estudiar la tasa de re-enrutamiento en la pasada 2 (`Pass-2 Reroute Rate`) y su efecto sobre los parámetros únicos consultados por token, un experimento relevante para diseñar MoE más eficientes.
-- Evaluación de atención lineal híbrida: las 30 capas GDN-2 actualizadas con compuertas por canal permiten comparar fidelidad y throughput frente a la implementación original de Gated DeltaNet en tareas de contexto largo.
-- Procesamiento de documentos extensos: con 1M de contexto y D-LSA, es adecuado para tareas experimentales de recuperación y resumen sobre corpus muy largos, siempre que el entrenamiento se complete.
-- Reproducción de experimentos académicos: la carga vía `qloop.hub` y el control de profundidad facilitan replicar los experimentos de la arquitectura en entornos de investigación.
-- Exploración de compartición de KV: el esquema de aislamiento de estado y compartición de KV entre pasadas es un caso de estudio para reducir memoria en inferencia de contexto largo.
+- Investigacion sobre transformers con bucle: el modelo sirve como banco de pruebas para estudiar el efecto de la profundidad virtual y el re-enrutamiento de expertos entre pases, con metricas de ganancia de profundidad ya instrumentadas en la model card.
+- Analisis de documentos extensos: con 1M tokens de contexto y comparticion KV por pase, puede procesar corpus largos (expedientes, codigo base, informes) sin multiplicar la memoria KV.
+- Razonamiento matematico y simbolico: el ejemplo de resolucion de ecuaciones cubicas con 2048 tokens de generacion ilustra su uso en tareas de razonamiento estructurado.
+- Experimentos de eficiencia MoE: permite comparar el coste de activar entre 3.0B y 5.9B parametros unicos por token frente a un MoE estatico equivalente.
+- Evaluacion de atencion lineal hibrida: las capas GDN-2 con puertas por canal permiten estudiar el equilibrio entre atencion completa y lineal en tareas de recuperacion de largo alcance.
+- Prototipado de decodificacion con control de profundidad: la API `gen.depth(n)` facilita comparar calidad y latencia con uno o dos pases del nucleo recurrente.
+- Fine-tuning sobre tareas especificas: al ser Apache 2.0 y estar construido sobre un base Qwen3.6, puede adaptarse con ESFT o RL (GRPO) a dominios concretos, aunque el estado de entrenamiento incompleto lo hace arriesgado para produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta el estado de las fases de entrenamiento, con `s0_probe` en el paso 0 y sin valores de pérdida ni de `Depth Gain` ni de `Pass-2 Reroute Rate`.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas internas de entrenamiento:
+
+| Etapa | Estado | Paso | LM loss | Ganancia de profundidad | Tasa de re-enrutamiento pase 2 |
+|---|---|---|---|---|---|
+| s0_probe | completada | 0 | no disponible | no disponible | no disponible |
+| s1_loop_a6b | completada | 1000/1000 | 0.7498 | 0.0609 | 0.848 |
+| s3_v2_long_1m_lsa | completada | 600/600 | 1.5056 | 0.0873 | no disponible |
+| s2_v2_joint_bptt | completada | 600/600 | 5.0757 | 0.0053 | 0.878 |
+| s4_v2_rl | pendiente | 0 | no disponible | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un modelo de 35B parámetros en fp16 requiere aproximadamente 70 GB de pesos, y en cuantización de 4 bits alrededor de 18-20 GB, aunque no se confirman formatos de cuantización soportados.
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño, un modelo de 35B en precisión completa requeriría GPUs de clase A100 80GB o H100 80GB, y en cuantización podría caber en RTX 4090 (24 GB) o RTX 3090 (24 GB), sin confirmación del autor.
-- Despliegue: la model card indica carga mediante la librería `transformers` y el paquete propio `qloop` (`load_qloop_from_hub`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el bucle de 64 capas virtuales implica más cómputo por token que una pasada única, pero no se publican mediciones.
+- VRAM estimada para inferencia: el repositorio ocupa 141.7 GB en formato NVFP4, por lo que la inferencia en precision completa requiere al menos dos GPU de 80 GB (A100/H100) o una H200 de 141 GB. Con cuantizaciones adicionales no documentadas, el requisito podria reducirse, pero no hay datos publicados.
+- GPU recomendadas: H100 80 GB, H200 141 GB o A100 80 GB en configuracion multi-GPU. El modelo base NVFP4 esta pensado para aceleradores con soporte de FP4 (por ejemplo, Blackwell).
+- GPU de consumo: no cabe en GPUs consumer (RTX 4090 de 24 GB, RTX 5090 de 32 GB) en su formato actual; se requeriria cuantizacion agresiva no documentada.
+- Opciones de despliegue: la model card solo documenta carga mediante `transformers` con la libreria `qloop` (`load_qloop_from_hub`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, y es probable que no soporten las modificaciones de bucle y re-enrutamiento sin adaptaciones.
+- Latencia y throughput: no disponible. El segundo pase del nucleo recurrente duplica el calculo de 24 capas, por lo que la latencia esperada es sustancialmente mayor que la de un MoE estatico de 35B con 3B activos.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros totales | Activos | Contexto | Licencia | Estado |
 |---|---|---|---|---|---|
-| Qwen3.6-35B-A3B-Loop64 | 35B | ~3.0B (hasta ~5.9B únicos) | 1M | Apache 2.0 | Experimental, paso 0 |
-| Qwen/Qwen3.6-35B-A3B (base) | 35B | ~3B | no disponible | no disponible | Modelo base publicado |
-| Alternativas de bucle recurrente (p. ej. family de modelos con profundidad recurrente) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen3.6-35B-A3B-Loop64 | 35B | ~3.0B (hasta 4.5B-5.9B unicos) | 1M | Apache 2.0 | Experimental, entrenamiento incompleto |
+| unsloth/Qwen3.6-35B-A3B-NVFP4 (base) | 35B | ~3B | no disponible | Apache 2.0 | Modelo base publicado |
+| Qwen3-30B-A3B | 30B | ~3B | 128K-256K (segun variante) | Apache 2.0 | Produccion |
+| DeepSeek-V3 | 671B | 37B | 128K | Licencia propia | Produccion |
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada.
+La comparativa con el base es la mas directa: Loop64 anade profundidad virtual y re-enrutamiento de expertos a costa de duplicar el calculo del nucleo recurrente y de un estado de entrenamiento no finalizado. Frente a MoE de tamano similar en produccion, carece de benchmarks publicados y de soporte en frameworks de inferencia estandar.
 
 ## Limitaciones y advertencias
 
-- El modelo se encuentra en el paso 0 de la fase `s0_probe`; el resto de fases de entrenamiento están pendientes, por lo que no es apto para uso en producción.
-- No se han publicado benchmarks, métricas de pérdida ni evaluaciones de calidad; cualquier uso práctico carece de validación empírica.
-- La carga requiere el paquete `qloop`, no incluido en la librería estándar de transformers, lo que limita la portabilidad.
-- No se especifican idiomas soportados, sesgos conocidos ni comportamiento multilingüe.
-- Riesgo de alucinación: no evaluado; al ser un modelo en entrenamiento temprano, la generación puede ser incoherente.
-- El contexto de 1M tokens depende de YaRN y D-LSA; su efectividad real no está verificada en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el estado experimental del modelo desaconseja cualquier despliegue productivo.
-- El re-enrutamiento de expertos entre pasadas incrementa el cómputo efectivo por token, con impacto en latencia no cuantificado.
+- Modelo en fase de investigacion: la etapa de RL (`s4_v2_rl`) esta pendiente y la ultima etapa sincronizada lleva solo 16 pasos, por lo que la calidad final no esta garantizada.
+- Sin benchmarks publicados: no hay resultados de MMLU, HumanEval, GSM8K ni similares que permitan evaluar su rendimiento real.
+- Sin datos de sesgos ni de alucinacion: no se documenta ninguna evaluacion de seguridad, sesgo o factualidad.
+- Idiomas soportados no disponibles: no se puede confirmar el soporte multilingue mas alla del heredado del base.
+- Requiere la libreria `qloop` para cargar el modelo; no es compatible de forma directa con vLLM, llama.cpp, Ollama o TGI, lo que limita su despliegue en produccion.
+- Coste computacional elevado: el segundo pase del nucleo recurrente duplica el calculo de 24 capas, con la latencia asociada.
+- Licencia Apache 2.0 permite uso comercial, pero el estado experimental y la falta de garantias desaconsejan su uso en produccion sin validacion exhaustiva.
+- El modelo base es una cuantizacion NVFP4, lo que puede introducir perdida de precision respecto al Qwen3.6 original.
+- El contexto de 1M tokens depende de YaRN y D-LSA; no se documenta la degradacion de calidad a longitudes extremas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/TassP0lar/Qwen3.6-35B-A3B-Loop64
-- Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+- Modelo en Hugging Face: https://huggingface.co/TassP0lar/Qwen3.6-35B-A3B-Loop64
+- Modelo base: https://huggingface.co/unsloth/Qwen3.6-35B-A3B-NVFP4
 - Paper Gated DeltaNet-2: arXiv:2605.22791 (referenciado en la model card)
+- Repositorio o documentacion de la libreria `qloop`: no disponible en la informacion proporcionada

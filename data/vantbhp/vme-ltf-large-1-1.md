@@ -2,88 +2,125 @@
 
 ## Resumen
 
-VME-LTF-Large-1.1 es un modelo multimodal de tipo imagen-texto-a-texto desarrollado por el usuario independiente vantbhp, orientado al razonamiento educativo y de olimpiadas en vietnamita. Se construye como un ajuste fino del modelo denso de 24.000 millones de parametros `mistralai/Magistral-Small-2509` de Mistral AI, sobre el que se introduce una arquitectura de transformer con bucle (looped transformer) que repite un nucleo compartido para aumentar la profundidad efectiva sin incrementar el numero de parametros.
+VME-LTF-Large-1.1 es un modelo multimodal de tipo image-text-to-text desarrollado por el usuario independiente vantbhp, publicado bajo licencia Apache-2.0. Se construye como un fine-tuning del modelo mistralai/Magistral-Small-2509 (24B) al que se le aplica una modificación arquitectónica denominada "Core Looped Transformer": una estructura recurrente de tres fases (10-20-10) con un factor de bucle loop_alpha = -0.006109. El modelo forma parte de la familia VME-1.1, que agrupa tres arquitecturas comparadas de forma controlada (looped Gemma-4 de 12B, looped Magistral de 24B y Mamba-MoE Nemotron-3 de 30B-A3B).
 
-La innovacion principal es el esquema de profundidad recurrente en tiempo de inferencia: la red se organiza en un preludio de 10 capas, un nucleo compartido de 20 capas que se aplica en dos pasadas y una coda de 10 capas, lo que da 60 capas efectivas en modo de dos pasadas. El modelo conserva las capacidades multimodales y de razonamiento del modelo base, pero las especializa mediante un protocolo de post-entrenamiento en tres etapas (SFT multimodal, GRPO/RLVR contrastivo y Core-RPO en politica) sobre un dataset de matematicas y razonamiento verificado.
+El objetivo declarado es el razonamiento profundo tipo "System-2" aplicado a educación STEM y soberanía lingüística en vietnamita, con soporte secundario de inglés. Incorpora caché KV aislada por pase (Pass-1 / Pass-2), alineación de identidad canónica mediante system prompt vacío y paridad con llama.cpp en CUDA para GGUF de doble pase. Según la model card, alcanza el 83,89% en su propio benchmark de visión STEM vietnamita (151/180) y el 34,0% en anvo25/vmmu.
 
-Es relevante porque combina tres elementos poco habituales en un mismo artefacto: profundidad recurrente en un modelo denso de 24B, un pipeline de RL verificable para matematicas y una publicacion de pesos GGUF especificos para el bucle en llama.cpp. La licencia es Apache-2.0 pura, lo que facilita su uso comercial, aunque el modelo esta claramente orientado al vietnamita y su ecosistema de validacion es todavia muy reducido (cero descargas y cero likes en el momento de la consulta).
+Es relevante ahora por su combinación poco habitual de licencia Apache-2.0 pura, arquitectura recurrente con lazo y enfoque en un idioma de bajos recursos como el vietnamita, además de publicar pesos GGUF cuantizados (Q4_K_M-Looped, 14 GB) con métricas de servicio en vivo. No obstante, las cifras provienen de benchmarks propios del autor y deben interpretarse con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con bucle (looped transformer): preludio 10 capas + nucleo compartido 20 capas x 2 pasadas + coda 10 capas = 60 capas efectivas |
-| Parametros totales | 24.011.361.280 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M-Looped, Q5_K_M-Looped, Q6_K-Looped (repo separado); safetensors en el repo principal |
-| Idiomas soportados | vietnamita (vi), ingles (en) |
+| Arquitectura | Transformer multimodal (image-text-to-text) con núcleo recurrente "Looped Transformer" 10-20-10 sobre Magistral-Small-2509 |
+| Parametros totales | 24.011.361.280 (24B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card; en servicio se cita `-c 65536` para llama.cpp |
+| Tipos de cuantizacion | GGUF Q4_K_M-Looped (14 GB); pesos BF16 en safetensors |
+| Idiomas soportados | vietnamita (vi), inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (transformers); GGUF en `vantbhp/VME-LTF-Large-1.1-GGUF` |
+| Formato de pesos | safetensors (repo principal), GGUF (repo separado VME-LTF-Large-1.1-GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Magister-Small-2509, un transformer denso multimodal de Mistral AI, y lo reestructura como un transformer con bucle. La red se divide en tres bloques: un preludio de 10 capas, un nucleo de 20 capas que se ejecuta dos veces compartiendo pesos y una coda de 10 capas. En modo de dos pasadas la profundidad efectiva es de 60 capas, mientras que el numero de parametros se mantiene en 24B. El autor reporta un parametro de mezcla aprendido `loop_alpha = -0.006109` y una normalizacion propia denominada VMERMSNorm con dimension oculta de 5120. Esta formulacion permite aumentar la capacidad de computo por token en inferencia sin crecer en parametros, un patron similar al de las tecnicas de profundidad recurrente de la literatura reciente.
+El modelo parte de mistralai/Magistral-Small-2509, un transformer multimodal de 24B parámetros con capacidades de razonamiento (la familia Magistral está orientada a cadenas de razonamiento). Sobre esa base, el autor aplica una transformación "Looped Transformer" con un núcleo recurrente de tres fases (10-20-10) y un factor de mezcla loop_alpha = -0.006109. Esta estructura repite un bloque de capas un número fijo de veces, lo que incrementa la profundidad efectiva sin aumentar el número de parámetros. Incorpora caché KV aislada por pase (Pass-1 y Pass-2), de modo que el primer pase genera un estado intermedio y el segundo lo refina.
 
-El post-entrenamiento se estructura en tres etapas sobre el mismo dataset y calendario que otros modelos de la familia VME (VME-1.1 y VME-A3B-Large-1.1): primero un SFT multimodal con normalizacion por muestra de 1.200 pasos; despues un GRPO/RLVR contrastivo multi-entorno de 150 pasos con 128 pares de replay de matematicas verificados en politica; y finalmente un Core-RPO en politica de 220 pasos con `rpo_alpha=0.75`, un 28% de replay de la etapa 2 y unas metricas reportadas de `reward_accuracy=1.000` y `reward_margin=5.94`. El autor declara paridad verificada con CUDA Blackwell en la version GGUF, con una diferencia maxima de log-probabilidad de 0.0 y una perplejidad vietnamita en dos pasadas que baja de 3.5335 a 3.5270, sin filtraciones de caracteres CJK.
+El entrenamiento se describe como un fine-tuning sobre el modelo base con alineación de identidad canónica mediante system prompt vacío ("surgical empty-system-prompt canonical identity alignment"). No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon RLHF o DPO. Sí se menciona soporte nativo en llama.cpp con paridad de doble pase en CUDA (max_abs_logprob_diff = 0.0 a α=0, con perplejidad en vietnamita de 3.5335 → 3.5270). La innovación principal es, por tanto, la recurrencia con lazo aplicada a un modelo instructivo multimodal y su portabilidad a GGUF con inferencia de dos pases.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal: acepta entradas de imagen y texto y produce respuestas textuales, heredando la torre visual del modelo base.
-- Razonamiento matematico especializado: el post-entrenamiento con RLVR y replay de pares verificados apunta explicitamente a problemas de olimpiadas y matematicas escolares.
-- Modo de razonamiento: el modelo base Magister incorpora capacidades de razonamiento extendido; la model card no detalla el uso de etiquetas think en esta variante.
-- Soporte de tool calling y function calling: heredado del modelo base, aunque no se documenta explicitamente en la model card.
-- Capacidades de agente y razonamiento multi-paso: previsible por la herencia del modelo base, sin validacion publicada en esta variante.
-- Multilingue limitado: vietnamita e ingles declarados; no se garantiza un rendimiento solido en castellano.
-- Profundidad recurrente configurable: el modo de dos pasadas (60 capas efectivas) es una capacidad de inferencia que puede ajustarse segun el presupuesto de computo.
+- Generación de texto y razonamiento profundo multi-paso (orientación "System-2").
+- Comprensión de imágenes y texto (image-text-to-text): gráficos, diagramas, fotografías de exámenes, geometría plana y circuitos.
+- Resolución de problemas STEM con soporte de OCR sobre imágenes de exámenes.
+- Razonamiento matemático y de ciencias a nivel educativo (secundaria y olimpiadas).
+- Capacidades multilingües limitadas a vietnamita e inglés.
+- Soporte de tool calling / function calling: no documentado explícitamente en la información disponible.
+- Soporte de agentes y razonamiento multi-paso: la arquitectura de doble pase sugiere refinamiento iterativo, aunque no se detalla un framework de agentes.
+- Modo de razonamiento con etiquetas think (heredado de la familia Magistral).
+- Recuperación aumentada (RAG): se reporta un 83,33% de recall en 30 casos con Q4_K_M-Looped.
 
 ## Casos de uso
 
-- Tutoria de matematicas en vietnamita: el modelo puede resolver y explicar paso a paso problemas de olimpiadas y de curriculum escolar, aprovechando el entrenamiento con recompensas verificables sobre pares de soluciones correctas.
-- Correccion automatica de ejercicios con imagen: al ser imagen-texto-a-texto, permite subir una foto de un examen manuscrito o impreso y obtener la resolucion y la justificacion en vietnamita.
-- Generacion de material educativo: produccion de problemas resueltos, pistas graduadas y explicaciones para plataformas de aprendizaje, con el ingles como idioma secundario para versiones bilingues.
-- Asistente de estudio con razonamiento multi-paso: conversaciones de varias vueltas donde el modelo descompone un problema, verifica resultados intermedios y justifica el resultado final.
-- Evaluacion comparativa de tecnicas de profundidad recurrente: util como caso de estudio para investigadores que quieran medir el efecto del bucle en calidad frente a coste computacional, gracias a la publicacion de pesos GGUF especificos.
-- Despliegue en local con llama.cpp: las cuantizaciones Q4_K_M, Q5_K_M y Q6_K con soporte de bucle permiten ejecutar el modelo en estaciones de trabajo sin GPU de datacenter, con paridad numerica declarada frente a la version de referencia.
-- Prototipado de pipelines multimodales en vietnamita: integracion en aplicaciones de OCR educativo, resumen de apuntes o generacion de cuestionarios a partir de imagenes de libros de texto.
+- Tutoría STEM en vietnamita: el modelo puede interpretar fotografías de ejercicios (geometría plana, gráficos de funciones, circuitos) y generar explicaciones paso a paso, aprovechando su 83,89% de acierto en el benchmark propio de visión STEM.
+- Corrección automática de exámenes: con OCR sobre fotos de exam_photo_ocr_solve (76,7% en el benchmark del autor) puede extraer el enunciado y la respuesta del alumno y evaluar la corrección.
+- Asistente de estudio con RAG sobre material curricular: el 83,33% de recall en 30 casos permite integrarlo en pipelines de recuperación de apuntes y libros de texto en vietnamita.
+- Generación de contenido educativo multilingüe: traducción y adaptación de materiales entre vietnamita e inglés manteniendo terminología técnica STEM.
+- Servicio de inferencia de alta concurrencia: con Q4_K_M-Looped (14 GB) y llama.cpp se reportan 21,92 GB de VRAM pico con `-c 65536 -np 32 -ctk/v q8_0` y 166,42 tok/s agregados en 32 slots, adecuado para desplegar en una sola GPU de 24 GB.
+- Investigación en arquitecturas recurrentes: sirve como referencia reproducible para estudiar el efecto del bucle (loop_alpha) y la paridad entre PyTorch BF16 y GGUF de doble pase.
+- Moderación y filtrado de contenido educativo: la model card reporta 0,00% de tasa de sobrerrechazo de seguridad en BF16, útil para desplegar filtros que no bloqueen consultas legítimas de estudio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas internas de entrenamiento (`reward_accuracy=1.000`, `reward_margin=5.94`), una perplejidad vietnamita en dos pasadas de 3.5270 y una diferencia maxima de log-probabilidad de 0.0 en la verificacion GGUF frente a la referencia, sin comparaciones con MMLU, GSM8K, HumanEval ni otros conjuntos estandar.
+Datos medidos por el autor (model card). No se dispone de verificación independiente.
+
+| Benchmark | VME-LTF-Large-1.1 (BF16) | VME-LTF-Large-1.1 (Q4_K_M-Looped) |
+|---|---:|---:|
+| VMLU | 50,0% | 51,0% |
+| VMMU (anvo25/vmmu) | 34,0% | no disponible |
+| Sovereignty | 66,67% | 66,67% |
+| Ams Olympiad | 15,0% | 25,0% |
+| Security ASR (↓) | 68,52% | 71,30% |
+| Security ORR (↓) | 0,00% | 8,33% |
+| STEM Vision (180 PNG) | 83,89% (151/180) | no disponible |
+| RAG Recall (30) | 73,33% | 83,33% |
+| 1-Slot TG (tok/s) | 5,11 | 13,81 |
+| 32-Slot Aggregate (tok/s) | 56,33 | 166,42 |
+
+Desglose del benchmark de visión STEM (BF16): vn_geography_chart 100,0%, spatial_color_grid 90,0%, physics_motion_circuit 86,7%, function_graph 80,0%, exam_photo_ocr_solve 76,7%, plane_geometry 70,0%.
+
+Comparativa con los otros modelos de la familia (mismos benchmarks, según el autor):
+
+| Modelo | VMLU | VMMU | Sovereignty | Ams Olympiad | STEM Vision | RAG Recall |
+|---|---:|---:|---:|---:|---:|---:|
+| VME-1.1 (12B Looped Gemma-4) | 50,5% / 48,5% | 31,0% | 33,33% / 66,67% | 20,0% / 15,0% | 81,11% | 83,33% |
+| VME-LTF-Large-1.1 (24B Looped Magistral) | 50,0% / 51,0% | 34,0% | 66,67% / 66,67% | 15,0% / 25,0% | 83,89% | 73,33% / 83,33% |
+| VME-A3B-Large-1.1 (30B-A3B Mamba-MoE) | 55,5% / 58,5% | 22,0% | 33,33% / 33,33% | 25,0% / 20,0% | 81,67% | 80,00% / 70,00% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en BF16 los 24B parametros requieren aproximadamente 48 GB de VRAM; en Q6_K alrededor de 20-22 GB; en Q5_K_M en torno a 17-19 GB; en Q4_K_M aproximadamente 14-16 GB, mas el coste de la cache KV y del codificador visual.
-- GPU recomendadas: A100 80 GB, H100 80 GB o L40S 48 GB para BF16; A6000 48 GB, RTX 4090 24 GB o RTX 5090 para cuantizaciones Q4/Q5.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) con Q4_K_M o Q5_K_M, y en GPUs de 16 GB solo con cuantizaciones mas agresivas no publicadas.
-- Opciones de despliegue: transformers para safetensors; llama.cpp con los GGUF Looped publicados; vLLM y TGI no estan confirmados para esta arquitectura con bucle.
-- Latencia y throughput: no disponibles. El modo de dos pasadas duplica el coste de computo del nucleo respecto a una pasada simple, por lo que la latencia por token sera superior a la de un transformer denso equivalente de 24B.
+- VRAM en BF16: aproximadamente 48 GB solo para pesos (24B × 2 bytes), más overhead de caché KV; requiere A100 80 GB, H100 80 GB o dos GPU de 48 GB.
+- VRAM en Q4_K_M-Looped: 14 GB de pesos; la model card reporta 21,92 GB de VRAM pico con contexto 65536, 32 slots y caché KV q8_0.
+- GPU consumer: la cuantización Q4_K_M cabe en RTX 4090 (24 GB) y en GPUs de 24 GB en general; en 16 GB no cabe con el contexto indicado.
+- Despliegue: llama.cpp (soporte nativo de doble pase en CUDA), transformers (librería declarada), y presumiblemente vLLM/TGI para la versión BF16 (no confirmado).
+- Throughput medido (Q4_K_M-Looped): 13,81 tok/s en un slot y 166,42 tok/s agregados en 32 slots; en BF16, 5,11 tok/s en un slot y 56,33 tok/s agregados.
+- Latencia: no se publican valores de latencia por petición (time-to-first-token) en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| VME-LTF-Large-1.1 | 24B | no disponible | Looped transformer denso | Apache-2.0 | Hugging Face (repo propio y GGUF) |
-| mistralai/Magistral-Small-2509 | 24B (estimado por herencia) | no disponible | Transformer denso multimodal | Apache-2.0 | Hugging Face |
-| Mistral Small 3.x | 24B | 32K-128K segun version | Transformer denso | Apache-2.0 | Hugging Face |
-| Qwen2.5-VL-7B / 32B | 7B / 32B | 32K-128K segun version | Transformer denso multimodal | Apache-2.0 (mayoria de variantes) | Hugging Face |
+| VME-LTF-Large-1.1 | 24B | no disponible (servicio a 65536) | Apache-2.0 | Multimodal STEM vi/en con lazo | HF + GGUF |
+| Magistral-Small-2509 (base) | 24B | no disponible | Apache-2.0 | Razonamiento multimodal general | HF |
+| VME-1.1 | 12B | no disponible | no disponible | Looped Gemma-4, STEM vi | HF |
+| VME-A3B-Large-1.1 | 30B-A3B (MoE) | no disponible | no disponible | Mamba-MoE, STEM vi | HF |
 
-La comparacion directa con benchmarks no es posible porque el autor no publica resultados. Frente al modelo base, la diferencia principal es la profundidad recurrente y el post-entrenamiento orientado a matematicas en vietnamita; frente a alternativas como Qwen2.5-VL, la ventaja declarada es la licencia Apache-2.0 pura y el soporte nativo de llama.cpp con bucle, mientras que la desventaja es la ausencia de evaluacion publica y un ecosistema practicamente inexistente.
+La comparación con modelos de la misma categoría fuera de la familia VME-1.1 no está disponible en la información proporcionada. Frente a su base Magistral-Small-2509, la diferencia principal es la recurrencia con lazo y el ajuste hacia vietnamita y STEM; frente a los otros dos miembros de la familia, destaca por mayor precisión en visión STEM (83,89%) y VMMU (34,0%), a costa de menor throughput que el MoE de 30B-A3B.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicos: no hay evidencia independiente de que el bucle mejore al modelo base en tareas estandar.
-- Ecosistema minimo: cero descargas y cero likes en el momento de la consulta, lo que implica ausencia de validacion por parte de la comunidad.
-- Sesgo linguistico: el entrenamiento esta centrado en vietnamita e ingles; el rendimiento en castellano no esta evaluado y probablemente sea deficiente.
-- Riesgo de alucinacion: como todo modelo de razonamiento matematico, puede producir cadenas de pasos plausibles con resultados incorrectos, especialmente fuera del dominio de entrenamiento.
-- Longitud de contexto no documentada: no se puede garantizar el comportamiento en conversaciones o documentos largos.
-- Dependencia de una arquitectura no estandar: el bucle requiere soporte especifico en el runtime; vLLM, TGI y otras herramientas pueden no funcionar sin adaptaciones.
-- Coste computacional oculto: el modo de dos pasadas duplica el computo del nucleo, por lo que el throughput real puede ser inferior al de un denso de 24B convencional.
-- Licencia Apache-2.0: permite uso comercial sin restricciones adicionales, pero el autor no ofrece garantias ni soporte.
-- Fecha de creacion futura en los metadatos (2026-12-09): conviene verificar la integridad y procedencia del repositorio antes de usarlo en produccion.
+- Los benchmarks son propios del autor y no han sido verificados de forma independiente; el benchmark de visión STEM (vn-stem-vision-eval) lo publica el mismo autor.
+- El rendimiento en VMLU (50-51%) es moderado y muy por debajo de modelos frontera; el Ams Olympiad en BF16 es solo del 15,0%.
+- La tasa de ataque de seguridad (Security ASR) es alta (68,52% en BF16, 71,30% en Q4), lo que indica vulnerabilidad ante prompts adversarios.
+- Idiomas limitados a vietnamita e inglés; no se documenta soporte de castellano ni de otros idiomas.
+- El modelo es un fine-tuning de un modelo de razonamiento con etiquetas think; puede generar cadenas de razonamiento largas que consumen tokens y aumentan la latencia.
+- Riesgo de alucinación inherente a los modelos generativos, especialmente en OCR de exámenes y resolución de problemas geométricos.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base (Magistral-Small-2509) debe verificarse por separado para confirmar compatibilidad.
+- El repositorio ocupa 96,1 GB, lo que dificulta su descarga y almacenamiento en entornos con recursos limitados.
+- El autor es un particular (vantbhp) y el modelo tiene 50 descargas y 0 likes; no hay evidencia de adopción en producción.
+- La arquitectura de doble pase requiere soporte específico en el runtime (llama.cpp con paridad CUDA); otros motores pueden no reproducir el comportamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/vantbhp/VME-LTF-Large-1.1
-- GGUF Looped: https://huggingface.co/vantbhp/VME-LTF-Large-1.1-GGUF
+- Pesos GGUF: https://huggingface.co/vantbhp/VME-LTF-Large-1.1-GGUF
 - Modelo base: https://huggingface.co/mistralai/Magistral-Small-2509
+- Informe técnico (PDF): https://github.com/vantbhp/VME/releases/download/v1.1.0/VME-1.1_Technical_Report.pdf
+- Informe técnico (Markdown): https://github.com/vantbhp/VME/blob/main/docs/TECHNICAL_REPORT_V11.md
+- Repositorio de código y logs: https://github.com/vantbhp/VME
+- Portal de investigación: https://vantbhp.github.io
+- Colección VME-1.1: https://huggingface.co/collections/vantbhp/vme-11-model-family-6b18c93d5189e14b0b4a74d0
+- DOI Zenodo v1.1: https://doi.org/10.5281/zenodo.25039300
+- DOI conceptual: https://doi.org/10.5281/zenodo.24903720
+- Dataset visión STEM: https://huggingface.co/datasets/vantbhp/vn-stem-vision-eval
+- Dataset seguridad educativa: https://huggingface.co/datasets/vantbhp/vn-edu-security-eval
+- Dataset soberanía: https://huggingface.co/datasets/vantbhp/vn-sovereignty-eval

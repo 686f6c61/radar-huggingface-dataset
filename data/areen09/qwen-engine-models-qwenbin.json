@@ -47,5 +47,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Software Testing Strategies - GeeksforGeeks",
+      "url": "https://www.geeksforgeeks.org/software-engineering/software-testing-strategies/",
+      "snippet": "Jul 13, 2026 · Software testing strategies define different approaches used to ensure software quality and reliability. These strategies …Read more"
+    }
+  ]
 }

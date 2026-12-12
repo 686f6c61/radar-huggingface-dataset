@@ -33,16 +33,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - Thefrizzy1/The_frizzy1-Workflows: Verified, organised docs for ...",
-      "url": "https://github.com/Thefrizzy1/The_frizzy1-Workflows",
-      "snippet": "The_frizzy1 — Low-VRAM ComfyUI Workflows The definitive home for every The_frizzy1 ComfyUI workflow. Video, image, 3D and audio workflows for normal GPUs: the newest models as 12 GB \"Ultimate\" workflows (every mode in one file, core ComfyUI nodes only, tested on an RTX 3060), and GGUF workflows down to 4 GB VRAM."
-    },
-    {
-      "title": "GitHub - Thefrizzy1/The_frizzy1-Workflows: Verified, organised docs for ...",
-      "url": "https://github.com/Thefrizzy1/The_frizzy1-Workflows/blob/main/",
-      "snippet": "The definitive home for every The_frizzy1 ComfyUI workflow. GGUF-quantised image, video and audio generation that runs on as little as 4 GB VRAM. Every model name in this repository was read directly out of the workflow .json files — not guessed. All 13 workflows are model-verified."
-    }
-  ]
+  "sources": []
 }

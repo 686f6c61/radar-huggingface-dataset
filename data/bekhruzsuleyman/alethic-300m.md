@@ -2,110 +2,107 @@
 
 ## Resumen
 
-Alethic-300M es un par de modelos de lenguaje decoder-only de 302.908.416 parámetros cada uno, desarrollados por Bekhruz Suleyman y publicados como checkpoint de investigación. El objetivo del proyecto no es ofrecer un asistente funcional, sino responder a una pregunta técnica concreta: si Sin-Gated Control Attention (SGCA) supera a grouped-query attention (GQA) con el mismo número de parámetros y los mismos datos de entrenamiento. La respuesta, a 1.000 millones de tokens, es negativa.
+Alethic-300M es un modelo de lenguaje de 300 millones de parametros entrenado desde cero por Bekhruz Suleyman, investigador independiente, con el objetivo de construir un modelo pequeno capaz de escribir codigo, responder en ingles y uzbeko y operar herramientas (lectura, escritura, edicion, shell y busqueda) mediante un pequeno arnes de agente. El repositorio publica tanto el modelo base (solo preentrenamiento, sin ajuste a instrucciones) como la version SFT-3c, ajustada para conversar y emitir llamadas a herramientas.
 
-Ambos modelos comparten arquitectura base: 24 capas, dimensión de modelo 1024, 16 cabezas de consulta y 4 de clave-valor (head_dim 64), RoPE, feed-forward SwiGLU, contexto de 4096 tokens y embeddings atados con vocabulario de 50.000 unidades. La diferencia está en el mecanismo de atención y en el ancho del FFN, ajustado para igualar el recuento total de parámetros.
+La arquitectura es un transformer decoder-only con grouped-query attention (GQA) y tokenizador Unigram, con una longitud de contexto de 4.096 tokens. El autor probo una atencion propia llamada SGCA en una comparacion controlada de 1.000 millones de tokens y GQA la supero, por lo que SGCA no se usa en esta version. El preentrenamiento se realizo en una unica GPU H100 de 80 GB, con una mezcla de datos predominantemente de codigo, complementada con texto en ingles y uzbeko.
 
-El modelo es relevante por su valor metodológico: documenta de forma reproducible un experimento de ablación con métricas de validación (bits per byte), análisis de velocidad y desglose de la contribución de cada componente al gap observado. No es apto para producción: no está ajustado a instrucciones y solo ha visto 3,3 tokens por parámetro, frente a los aproximadamente 20 de un entrenamiento compute-optimal.
+Su relevancia es doble: por un lado, documenta de forma transparente el proceso completo (datos, protocolo de SFT, resultados por grupo de tareas y limitaciones) de un modelo entrenado por un investigador individual; por otro, sirve como banco de pruebas para evaluar si un modelo de 300M puede sostener un bucle agentico basico con llamadas a herramientas reales. Los resultados publicados son modestos (19/35 en la evaluacion fija de SFT-3c) y el propio autor los presenta como una direccion, no como una prueba.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con atención GQA (variante SGCA en el modelo experimental) |
-| Parámetros totales | 302.908.416 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | inglés (en), uzbeko (uz) |
+| Arquitectura | Transformer decoder-only con grouped-query attention (GQA) |
+| Parametros totales | 300M |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 4.096 tokens |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Ingles (en), uzbeko (uz) |
 | Licencia | MIT |
-| Formato de pesos | no disponible en la información proporcionada |
+| Formato de pesos | `model.pt` (PyTorch) en la raiz; config y tokenizer en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only de 24 capas con d_model 1024, 16 cabezas de consulta y 4 cabezas KV (head_dim 64), RoPE, SwiGLU y embeddings atados. El vocabulario de 50.000 tokens usa SentencePiece Unigram con byte fallback. El modelo GQA emplea un FFN de dimensión oculta 2560; el modelo SGCA reduce ese FFN a 2218 para compensar el coste paramétrico de su puerta de atención, que añade 1.050.624 parámetros por capa. La puerta sustituye el camino residual directo de la atención por C = (W_g H + b) ⊙ (α ⊙ sin A), con α un vector por canal inicializado a 1.0.
+El modelo es un transformer decoder-only de 300M de parametros con GQA y tokenizador Unigram. Se entreno desde cero en una sola H100 de 80 GB. La mezcla de datos esta dominada por codigo, con presencia de texto en ingles y uzbeko; las fuentes declaradas son `bigcode/starcoderdata`, `HuggingFaceFW/fineweb-edu`, `open-web-math/open-web-math` y `HuggingFaceFW/fineweb-2`. El autor menciona una comparacion controlada de 1.000 millones de tokens entre GQA y su propuesta SGCA, en la que GQA resulto mejor, motivo por el que SGCA se descarto para esta version.
 
-El entrenamiento se realizó desde cero sobre 1.000.013.824 tokens (15.259 pasos de 65.536 tokens), en precisión bf16, con learning rate pico de 4e-4, warmup de 763 pasos y decaimiento coseno hasta 4e-5, semilla 1234 y una sola H100 en Modal (aproximadamente 1,9 horas por ejecución). Los datos combinan StarCoderData (Python y otros siete lenguajes), FineWeb-Edu, OpenWebMath y FineWeb-2 en uzbeko (latino y cirílico). La validación retenida consta de 1.017.192 tokens de las seis fuentes. No se aplicó RLHF ni DPO: es un modelo base sin ajuste por preferencias.
+El ajuste SFT sigue un protocolo explicito con etiquetas de turno (`<user>`, `<assistant>`), planificacion (`<plan>`), llamada a herramienta (`<call> tool(args) </call>`) y resultado (`<result>`). El conjunto de datos es `bekhruzsuleyman/alethic-newborn`, con 13.810 ejemplos y acceso restringido (hay que aceptar los terminos). La version SFT-3c se entrena con datos en los que cada llamada a herramienta se ejecuto realmente, corrigiendo las debilidades de SFT-3b: hechos erroneos, ediciones en la linea equivocada y repeticion de un ejemplo memorizado. No se documenta uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés y uzbeko (latino y cirílico).
-- Modelado de código en Python y otros siete lenguajes presentes en StarCoderData.
-- Razonamiento matemático básico derivado de OpenWebMath.
-- Modelado de lenguaje general con datos educativos de FineWeb-Edu.
-- No dispone de soporte de tool calling ni function calling.
-- No dispone de capacidades de agente ni razonamiento multi-paso entrenado.
-- No dispone de visión, audio ni modo de pensamiento (thinking mode).
-- No está ajustado a instrucciones; requiere penalización de repetición (1.15) y regla no-repeat 4-gram para evitar bucles.
+- Generacion de texto y respuesta conversacional en ingles y uzbeko.
+- Generacion y edicion de codigo, con enfasis en el entrenamiento sobre datos de codigo.
+- Llamadas a herramientas (tool calling) mediante el protocolo `<call> tool(args) </call>`, con herramientas de lectura, escritura, edicion, shell y busqueda.
+- Planificacion explicita de pasos mediante la etiqueta `<plan>`.
+- Ejecucion de bucles agenticos basicos a traves del arnes `alethic-agent`.
+- Respuesta a identidad y preguntas cortas dentro del conjunto de evaluacion del autor.
+- No se documentan capacidades de vision, audio, modo de razonamiento extendido ni matemáticas avanzadas sin herramienta.
 
 ## Casos de uso
 
-- Investigación en mecanismos de atención: replicar o extender el experimento SGCA vs GQA usando los checkpoints y logs publicados para validar la metodología de ablación con parámetros y datos igualados.
-- Estudio de eficiencia arquitectónica: analizar el coste paramétrico y de throughput de una puerta de atención frente a GQA, con datos medidos (SGCA un 6,8% más lento que GQA a igualdad de FLOPs por token).
-- Evaluación de modelos base de pequeño tamaño: usar el checkpoint como línea base de 300M parámetros en experimentos de scaling laws o de curricula de datos.
-- Modelado de uzbeko: probar la cobertura del tokenizador y del modelo en texto uzbeko en latino y cirílico, que representa aproximadamente el 10% de la mezcla planificada.
-- Generación de código exploratoria: evaluar la perplejidad en Python y otros lenguajes como referencia para comparar tokenizadores o mezclas de datos, no para autocompletado en producción.
-- Docencia y formación: ilustrar en un curso o taller cómo se diseña un experimento controlado de arquitectura con métricas de validación y análisis de curvas de entrenamiento.
-- Reproducibilidad de entrenamiento: reutilizar los shards tokenizados, el tokenizador alethic-tokenizer-v1 y los configs del repositorio para reproducir la ejecución en hardware similar.
+- Agente local de edicion de codigo: el modelo puede emitir llamadas de lectura y escritura sobre ficheros dentro del arnes `alethic-agent`, lo que permite tareas de refactorizacion sencilla en un equipo de desarrollo con recursos limitados.
+- Automatizacion de shell en entornos controlados: gracias a la herramienta shell del protocolo SFT, puede encadenar comandos de inspeccion y diagnostico en maquinas de desarrollo o CI, siempre con supervision humana.
+- Asistente de documentacion bilingue ingles-uzbeko: su entrenamiento incluye texto en uzbeko, lo que lo hace util para borradores de documentacion tecnica en ese idioma, con revision posterior por un hablante nativo.
+- Banco de pruebas para investigacion en agentes: al ser un modelo pequeno con protocolo de herramientas documentado y datos de SFT publicos (bajo solicitud), sirve para experimentar con formatos de llamada a herramientas y evaluar la degradacion de un modelo pequeno en tareas multi-paso.
+- Prototipado de pipelines de evaluacion: sus 50 prompts fijos y el esquema de correccion por grupos permiten reutilizar la metodologia para comparar variantes de SFT en modelos de menos de 1B de parametros.
+- Educacion y divulgacion: el repositorio de entrenamiento y el informe de resultados permiten explicar el ciclo completo de preentrenamiento, SFT y evaluacion en un solo caso reproducible en una GPU H100.
+- Generacion de fragmentos de codigo en local: con 300M de parametros y contexto de 4.096 tokens, puede autocompletar funciones cortas en un portatil con GPU de consumo, sin depender de servicios externos.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son bits per byte (BPB) en validación a 1.000 millones de tokens, no puntuaciones de benchmarks de tareas.
+El autor publica una evaluacion propia sobre 50 prompts fijos excluidos del entrenamiento: 35 se corrigen con un checker y 15 se leen a mano. No son benchmarks estandar (MMLU, HumanEval, GSM8K), por lo que no se incluyen cifras de esos conjuntos.
 
-| Modelo | BPB global | Diferencia vs GQA |
-|---|---|---|
-| GQA | 0,806841 | referencia |
-| GQA-narrow (ablación) | 0,811015 | +0,004174 |
-| SGCA | 0,847203 | +0,040362 |
-
-| Fuente | GQA-narrow | SGCA | GQA |
+| Grupo | SFT-3b (temp 0) | SFT-3c (temp 0) | SFT-3c (temp 0,3) |
 |---|---|---|---|
-| python | 0,5725 | 0,6074 | 0,5696 |
-| code_other | 0,6506 | 0,6953 | 0,6465 |
-| fineweb_edu | 0,9821 | 1,0138 | 0,9766 |
-| math | 1,0533 | 1,0946 | 1,0494 |
-| uzbek_latn | 1,1597 | 1,2029 | 1,1547 |
-| uzbek_cyrl | 0,7649 | 0,7999 | 0,7617 |
+| Identidad | 6/6 | 6/6 | 5/6 |
+| Respuestas cortas | 2/7 | 5/7 | 4/7 |
+| Uzbeko | 1/2 | 1/2 | 0/2 |
+| Conocimiento | 0/1 | 1/1 | 1/1 |
+| Honestidad | 2/3 | 0/3 | 1/3 |
+| Escribir un fichero | 0/4 | 2/4 | 2/4 |
+| Corregir un bug | 1/4 | 2/4 | 2/4 |
+| Editar en una linea | 0/3 | 0/3 | 0/3 |
+| Rechazar | 3/4 | 1/4 | 2/4 |
+| **Total** | **16/35** | **19/35** | **18/35** |
 
-Rendimiento de entrenamiento (mediana de throughput): GQA 148.948 tokens/s, GQA-narrow 153.023 tokens/s, SGCA 138.834 tokens/s. El análisis del autor atribuye aproximadamente el 90% del gap (0,0362 BPB) a la puerta y solo el 10% (0,004174 BPB) al FFN más estrecho. Las curvas de validación se cruzan en torno a 145 millones de tokens: SGCA iba 0,14 BPB por delante a 66 millones y después su pérdida decae un 14% más despacio que la de GQA. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
+SFT-3c mejora en 3 prompts sobre SFT-3b, una diferencia que el propio autor califica de muestra pequena y no concluyente. Los puntos mas debiles son la edicion en una linea concreta (0/3 en todas las variantes) y la honestidad (0/3 en SFT-3c a temperatura 0).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 0,6 GB solo para pesos (302,9M parámetros × 2 bytes), más overhead de activaciones y caché KV; en la práctica, entre 1,5 y 3 GB según longitud de contexto y batch.
-- En cuantización de 8 bits, los pesos ocuparían unos 0,3 GB; en 4 bits, unos 0,15 GB. No se han publicado cuantizaciones oficiales.
-- GPU recomendadas: cualquier GPU consumer moderna con al menos 8 GB (RTX 3060, RTX 4060, RTX 4090) es suficiente; para entrenamiento, el autor usó una H100.
-- Cabe holgadamente en GPU consumer, incluidas integradas con suficiente memoria compartida para cuantizaciones agresivas.
-- Opciones de despliegue: no se especifican en la model card; al ser un transformer estándar con RoPE y SwiGLU, es compatible en principio con llama.cpp, Ollama, vLLM y TGI, aunque no hay conversión oficial publicada.
-- Latencia y throughput de inferencia: no disponibles. El único dato de throughput es de entrenamiento (138.834 a 148.948 tokens/s según variante).
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un modelo de 300M en precision completa (fp32) ocupa aproximadamente 1,2 GB de pesos, y en fp16/bf16 alrededor de 0,6 GB; el resto del consumo depende del runtime y del contexto.
+- GPU recomendadas: el preentrenamiento se realizo en una H100 de 80 GB, pero la inferencia de un modelo de este tamano no requiere ese hardware.
+- GPU de consumo: cabe con holgura en tarjetas consumer con 4 GB o mas de VRAM, como RTX 3050, RTX 3060, RTX 4060 o superiores, en funcion del runtime y de la precision.
+- Opciones de despliegue: el repositorio publica pesos en `model.pt` (PyTorch) y el arnes `alethic-agent`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI ni pesos GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
-|---|---|---|---|---|---|
-| Alethic-300M (GQA/SGCA) | 302,9M | 4096 | MIT | Investigación de atención, base sin instrucciones | Hugging Face, 0 descargas |
-| GPT-2 small | 124M | 1024 | MIT | Base generalista | Ampliamente disponible |
-| Pythia-410M | 410M | 2048 | Apache 2.0 | Base de investigación con checkpoints intermedios | Ampliamente disponible |
-| SmolLM-360M | 360M | 2048 | Apache 2.0 | Base/instruido de pequeño tamaño | Ampliamente disponible |
+No se dispone de datos de benchmarks estandar que permitan una comparacion cuantitativa fiable con alternativas de la misma categoria. A continuacion se comparan solo los atributos objetivos documentados.
 
-La comparación con alternativas consolidadas es desfavorable en madurez: Alethic-300M no ha sido evaluado en benchmarks de tareas, no tiene cuantizaciones publicadas ni pipeline declarado, y su entrenamiento es deliberadamente corto (3,3 tokens por parámetro). Su interés es experimental, no competitivo.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato de pesos |
+|---|---|---|---|---|---|
+| Alethic-300M | 300M | 4.096 | en, uz | MIT | `model.pt` |
+| Alternativas de ~300M (p. ej. Qwen2.5-0.5B, SmolLM2-360M) | 360M-500M | 32.768 o superior en varios casos | decenas de idiomas | Apache 2.0 o similar | safetensors, GGUF |
+| Modelos de ~1B con soporte agentico | ~1B | 32.000 o superior | multilingue | variable | safetensors, GGUF |
+
+La comparacion de rendimiento con esas alternativas no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo 1.000 millones de tokens de entrenamiento: un run compute-optimal vería aproximadamente 20 tokens por parámetro. El propio autor estima en un 10-15% la probabilidad de que SGCA remonte en su forma actual con un entrenamiento más largo, y lo califica como juicio, no como resultado.
-- No está ajustado a instrucciones: las muestras pueden repetirse sin penalización de repetición (1.15) y regla no-repeat 4-gram.
-- El conjunto de validación es pequeño (aproximadamente 1 millón de tokens) y la métrica es BPB, no precisión en benchmarks.
-- Una sola semilla por modelo: el ruido entre ejecuciones es de aproximadamente 0,003 BPB, por lo que solo el gap de SGCA queda claramente fuera de ese margen.
-- Cobertura idiomática limitada a inglés y uzbeko; la calidad fuera de esos idiomas y del código no se midió. El uzbeko representa aproximadamente el 10% de la mezcla planificada.
-- Riesgo de alucinación y de texto incoherente alto por tratarse de un modelo base de 300M con entrenamiento corto; no debe usarse en producción sin ajuste y evaluación adicionales.
-- Licencia MIT: permite uso comercial, pero el modelo no ofrece garantías de calidad ni de seguridad.
-- El checkpoint de la ablación GQA-narrow no está en el repositorio; sus cifras provienen solo de los logs.
-- No se han publicado evaluaciones de sesgo, toxicidad ni robustez.
+- Modelo pequeno: el autor advierte que se equivoca en hechos y aritmetica sin herramienta, por lo que cualquier dato relevante debe verificarse.
+- El modelo base de la raiz del repositorio no sigue instrucciones; para chat y herramientas debe usarse `sft/sft3c/`.
+- Las respuestas en uzbeko no han pasado una revision completa por parte de hablantes nativos.
+- Debilidades documentadas en SFT-3c: edicion en una linea concreta (0/3) y honestidad (0/3 a temperatura 0).
+- La evaluacion se basa en 50 prompts, una muestra insuficiente para conclusiones solidas segun el propio autor.
+- Riesgo de alucinacion y de repeticion de ejemplos memorizados, documentado en la version anterior SFT-3b.
+- Licencia MIT: permite uso comercial, pero el autor declara explicitamente que es un modelo de investigacion y desaconseja su uso para decisiones medicas, legales o financieras.
+- El conjunto de datos de SFT esta restringido (gated), lo que limita la reproducibilidad completa del ajuste sin aceptar los terminos.
+- El repositorio ocupa 101,8 GB, principalmente por los checkpoints de entrenamiento, lo que encarece la descarga y el almacenamiento.
+- No se documentan cuantizaciones oficiales ni soporte en runtimes de inferencia estandar, lo que anade trabajo de integracion en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bekhruzsuleyman/alethic-300m
-- Write-up completo con gráficas: https://bekhruz.org/alethic
-- Dataset StarCoderData: https://huggingface.co/datasets/bigcode/starcoderdata
-- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Dataset OpenWebMath: https://huggingface.co/datasets/open-web-math/open-web-math
-- Dataset FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
+- Conjunto de datos SFT: https://huggingface.co/datasets/bekhruzsuleyman/alethic-newborn
+- Repositorio de entrenamiento y resultados: https://github.com/bekhruzsuleyman/alethic-300m
+- Agente independiente: https://github.com/bekhruzsuleyman/alethic-agent
+- Noticias y resultados del autor: https://bekhruz.org/alethic

@@ -2,84 +2,114 @@
 
 ## Resumen
 
-AksharSTT-V1 es un modelo de reconocimiento automatico del habla (speech-to-text) publicado en Hugging Face por el colectivo ByteKnotLabs. Segun la documentacion del repositorio asociado en GitHub, el proyecto Akshar se orienta a la transcripcion de hindi, ingles y hinglish (mezcla de ambos) con soporte de salida en escritura romana y en escritura mixta, lo que resulta relevante para un ecosistema donde la mayoria de los ASR estan optimizados para un unico idioma y una unica escritura.
+AksharSTT v1 es un modelo de reconocimiento automático del habla (ASR) desarrollado por byteknotlabs, diseñado específicamente para transcribir hindi, inglés y hinglish (código mixto hindi-inglés) en dispositivos con CPU convencional y teléfonos móviles. Se trata de un fine-tuning de Cactus-Compute/whistle, un modelo compacto de aproximadamente 55 millones de parámetros con arquitectura encoder-decoder de 8 capas cada uno y anchura 512, destilado a partir de Shruti (udgamlabs/Shruti) como profesor. El resultado se distribuye como un único archivo de 29,5 MB con pesos cuantizados a 4 bits, ejecutado por el motor needle de Cactus.
 
-La propuesta diferencial del proyecto es la eficiencia extrema: el repositorio declara que el modelo puede ejecutarse con menos de 100 MB de RAM y que los pesos ocupan menos de 40 MB, lo que lo situa en la categoria de modelos desplegables en dispositivos de borde, moviles o entornos con recursos muy limitados. Esa combinacion de tamano minimo y cobertura de code-switching hindi-ingles es poco frecuente en el ecosistema abierto.
+La relevancia del modelo reside en su orientación a inferencia totalmente offline y de bajo coste computacional: no requiere GPU ni servicios en la nube, lo que lo hace adecuado para aplicaciones en regiones con conectividad limitada o para escenarios donde la privacidad del audio es crítica. Cubre un nicho concreto, el code-switching hindi-inglés, que los modelos ASR multilingües genéricos suelen manejar con dificultad.
 
-La model card publicada en Hugging Face es practicamente vacia: solo contiene la declaracion de licencia Apache 2.0, sin especificaciones tecnicas, datos de entrenamiento, benchmarks ni instrucciones de uso. Toda la informacion tecnica disponible proviene del repositorio de GitHub del proyecto y de la ficha del modelo predecesor (byteknotlabs/Akshar). El modelo se publico el 7 de noviembre de 2026 y, en el momento de redactar esta ficha, no registra descargas ni interacciones en Hugging Face.
+El modelo se publica bajo licencia Apache 2.0 y el autor mantiene versiones posteriores (AksharSTT v4 y AksharSTT Lite v4) con mejor rendimiento medio (WER de 20,78 y 20,4 respectivamente, frente a 22,28 de esta v1), por lo que esta versión debe considerarse un punto de partida histórico más que la recomendación actual.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de reconocimiento automatico del habla; arquitectura concreta no especificada) |
-| Parametros totales | no disponible (pesos inferiores a 40 MB segun el repositorio del proyecto) |
-| Parametros activos | no aplica (no se describe como MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | hindi, ingles y hinglish (code-switching), con salida en escritura romana y mixta |
+| Arquitectura | Encoder-decoder transformer (8 capas encoder, 8 capas decoder, anchura 512) |
+| Parámetros totales | ~55 millones |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (audio de cualquier longitud según la model card; clips de entrenamiento limitados a 30 s) |
+| Tipos de cuantización | Pesos a 4 bits, activaciones a 8 bits (QAT); formato propietario .cact |
+| Idiomas soportados | Hindi (hi), inglés (en), hinglish (code-switching) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | Archivo único .cact (29,5 MB), ejecutable con motor needle |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo en la model card ni en los resultados de busqueda disponibles. El repositorio de GitHub lo describe como un modelo de speech-to-text orientado a hindi, ingles y hinglish, con soporte de salida en escritura romana y mixta, pero no detalla si emplea un encoder convolucional, un transformer, un esquema CTC, atencion encoder-decoder u otra topologia. Tampoco se especifican el numero de parametros exacto, la composicion del corpus de entrenamiento, el volumen de horas de audio utilizado ni si se aplicaron tecnicas de aumentacion de datos o destilacion.
+El modelo hereda la arquitectura de Cactus-Compute/whistle: un transformer encoder-decoder de 8 capas por bloque con anchura 512, unos 55 millones de parámetros en total. El tokenizador de Whistle se extendió con 714 piezas Devanagari y la etiqueta de idioma `hi` que Shruti había añadido previamente. El entrenamiento se realizó en tres etapas sobre una RTX 5080 durante aproximadamente 11,5 horas, empleando cuantización consciente (QAT) a 4 bits en pesos y 8 bits en activaciones en todas las etapas, y destilación desde Shruti con un peso de 0,5 frente a las etiquetas objetivo.
 
-El unico dato cuantitativo disponible es el de eficiencia: menos de 40 MB de pesos y menos de 100 MB de RAM en inferencia. Esa relacion sugiere un modelo muy compacto, probablemente con cuantizacion agresiva o una arquitectura disenada desde el inicio para dispositivos de borde, pero se trata de una inferencia y no de un dato confirmado por el autor. No hay informacion sobre el proceso de alineacion, el uso de RLHF/DPO ni innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+La primera etapa consistió en 56.000 actualizaciones con learning rate 8e-4 usando las transcripciones de Shruti como objetivo, sobre hasta 364 horas de audio. La segunda añadió 64.000 actualizaciones a 4e-4 sobre el corpus completo (524 horas efectivas de entrenamiento). La tercera etapa, de 2.400 actualizaciones a 1e-4, sustituyó las transcripciones de Shruti por las transcripciones verbatim propias de cada dataset (IndicVoices, Kathbath, Rural Women, FLEURS y LibriSpeech) convertidas al estilo de salida del modelo, mientras que MUCS y NPTEL mantuvieron las de Shruti; esta etapa redujo el WER medio de 22,45 a 22,28. Los datos de entrenamiento incluyen IndicVoices (83 h), Kathbath (135 h), Rural Women ASR v2 (80 h), FLEURS hindi (3 h), NPTEL inglés (53 h) y hindi (60 h), LibriSpeech train-clean-100 parcial (22 h), MUCS 2021 (92 h) y 2 horas de silencio y ruido generados. Se descartaron clips de más de 30 segundos y cualquier clip coincidente con los conjuntos de test.
 
 ## Capacidades
 
-- Transcripcion de audio a texto en hindi e ingles.
-- Manejo de hinglish, es decir, code-switching intra-frase entre hindi e ingles, un fenomeno muy comun en habla informal de la India.
-- Salida en escritura romana (transliteracion) ademas de la escritura nativa, lo que facilita el consumo del texto en interfaces y pipelines que no manejan devanagari.
-- Soporte de salida mixta, combinando escritura nativa y romana en una misma transcripcion.
-- Ejecucion en entornos con menos de 100 MB de RAM, lo que habilita inferencia en dispositivos de borde.
-- No se ha documentado soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio de entrada mas alla del propio ASR ni modo de razonamiento explicito.
+- Transcripción de voz a texto en hindi (escritura Devanagari), inglés (minúsculas latinas) e hinglish con code-switching.
+- Salida en un único estilo normalizado: números como palabras, sin puntuación, sin dígitos ni otros alfabetos.
+- Marcas de tiempo a nivel de palabra con probabilidad asociada mediante `word_timestamps=True`.
+- Procesamiento de audio de cualquier duración (archivo WAV o muestras float mono a 16 kHz en [-1, 1]).
+- Inferencia totalmente offline en CPU y dispositivos móviles.
+- Detección de silencio y ruido: en 100 clips de prueba no emitió ninguna palabra.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (es un modelo puramente ASR).
+- No dispone de modo thinking, visión ni audio de salida.
 
 ## Casos de uso
 
-- Subtitulado de contenido audiovisual hindi e hinglish: el modelo puede transcribir videos, podcasts o streams en los que los hablantes alternan hindi e ingles, y entregar la salida en escritura romana para plataformas que no soportan devanagari en sus flujos de subtitulos.
-- Asistentes de voz en dispositivos moviles o embebidos: con menos de 100 MB de RAM y pesos por debajo de 40 MB, es viable integrarlo en aplicaciones Android, wearables o dispositivos IoT con recursos restringidos para dictado y comandos de voz.
-- Transcripcion de reuniones y llamadas de soporte en centros de atencion de la India: el code-switching hindi-ingles es habitual en entornos laborales, y la salida en escritura mixta permite generar actas legibles para equipos que trabajan en ambos idiomas.
-- Generacion de subtitulos accesibles para plataformas educativas: cursos impartidos en hinglish pueden transcribirse y publicarse con subtitulos en escritura romana, mejorando la accesibilidad para estudiantes que no leen devanagari con fluidez.
-- Procesamiento por lotes de archivos de audio en servidores modestos: al requerir poca memoria, se pueden ejecutar varias instancias en paralelo en una sola maquina sin GPU dedicada para transcribir grandes volumenes de grabaciones.
-- Prototipado rapido de aplicaciones de voz: al ser un modelo pequeno con licencia Apache 2.0, es adecuado para experimentar en entornos de desarrollo y validar productos de voz para el mercado indio antes de escalar a modelos mayores.
-- Indexacion y busqueda de archivos de audio: la transcripcion permite construir indices de texto sobre grabaciones en hindi e ingles para busqueda semantica o recuperacion de informacion.
+- Transcripción offline en aplicaciones móviles: el archivo de 29,5 MB y la ejecución en CPU permiten integrar dictado por voz en apps Android/iOS sin conexión ni coste de API, útil en zonas rurales de India con conectividad intermitente.
+- Subtitulado de reuniones y clases en hinglish: el modelo maneja code-switching hindi-inglés, adecuado para tutoriales técnicos y grabaciones educativas donde los hablantes alternan idiomas, con marcas de tiempo por palabra para alinear subtítulos.
+- Atención al cliente en centros de llamadas: transcripción de conversaciones telefónicas en hindi para análisis de calidad y búsqueda de texto, ejecutándose en servidores CPU sin GPU dedicada.
+- Accesibilidad para personas con discapacidad auditiva: generación de transcripciones en tiempo real en dispositivos de bajo coste, con la ventaja de que el audio no abandona el dispositivo.
+- Investigación lingüística y sociolingüística: análisis de corpus de habla espontánea en hindi e hinglish con anotación automática, gracias a la salida normalizada y a las marcas temporales.
+- Despliegue en entornos con requisitos de privacidad: procesamiento de audio médico, legal o financiero en local, sin transmitir datos a servicios externos, cumpliendo con normativas de protección de datos.
+- Prototipado rápido de pipelines ASR: el motor needle y la API de Python (`model.transcribe`) permiten integrar el modelo en pocas líneas de código para validar productos de voz antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados de WER en porcentaje sobre los conjuntos de test completos, comparados con Shruti 4-bit (profesor). Ambos evaluados con el arnés de akshar, normalizador `nfc-lower-punct2space-v1`, motor needle 3.3.3 y 5 haces por defecto.
+
+| Conjunto de test | Clips | Tipo de audio | Shruti 4-bit | AksharSTT v1 |
+|---|---|---|---|---|
+| Monsoon, hindi | 753 | conversaciones telefónicas | 20,54 | 21,78 |
+| FLEURS, hindi test | 418 | frases leídas | 20,21 | 19,37 |
+| Lahaja | 6.152 | hindi con múltiples acentos | 26,29 | 26,49 |
+| MUCS 2021, hindi-inglés | 3.136 | tutoriales técnicos, code-mixed | 35,26 | 34,41 |
+| Svarah | 6.656 | inglés con acento indio | 22,45 | 24,68 |
+| LibriSpeech test-clean | 2.620 | inglés leído | 5,95 | 6,92 |
+| Media de los seis | | | 21,78 | 22,28 |
+
+Monsoon se evalúa con OIWER (acepta cualquier grafía de las referencias, Devanagari o latina); el resto con WER estándar. El modelo supera a Shruti en FLEURS hindi y en MUCS hinglish, y queda por detrás en inglés con acento indio (Svarah) y en LibriSpeech.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; segun el repositorio del proyecto, los pesos ocupan menos de 40 MB y la inferencia requiere menos de 100 MB de RAM, por lo que cabe en CPU y en cualquier GPU consumer.
-- GPU recomendadas: no se especifican; por el tamano del modelo, cualquier GPU consumer (por ejemplo, GTX 1650, RTX 3060, RTX 4090) es sobredimensionada y la ejecucion en CPU es viable.
-- Cabe en GPU consumer: si, con margen amplio; tambien en dispositivos de borde y moviles.
-- Opciones de despliegue: no se han documentado frameworks concretos (vLLM, llama.cpp, Ollama, TGI u otros). Al tratarse de un modelo ASR, los runners habituales serian los propios de speech-to-text, pero el autor no especifica compatibilidades.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no requiere GPU; el modelo ocupa 29,5 MB en disco con pesos a 4 bits y se ejecuta en CPU.
+- GPU recomendadas: no aplica; el entrenamiento se realizó en una RTX 5080, pero la inferencia está pensada para CPU.
+- Cabe en cualquier GPU consumer y en teléfonos móviles; no necesita VRAM dedicada.
+- Opciones de despliegue: motor needle de Cactus (`cactus-needle==3.2.8`), con API Python `needle.Whistle`; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada; la model card solo indica que se ejecuta en CPU y teléfonos ordinarios.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | WER medio (6 sets) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AksharSTT-V1 | no disponible (pesos < 40 MB) | no disponible | hindi, ingles, hinglish | Apache 2.0 | Hugging Face |
-| Whisper (OpenAI) | 39 M - 1550 M segun variante | 30 s de audio por ventana | multilingue (incluye hindi e ingles) | MIT | Abierto |
-| IndicWav2Vec / modelos Indic | no disponible | no disponible | lenguas de la India | variable | Abierto |
+| AksharSTT v1 | ~55 M | No disponible | 22,28 | Apache 2.0 | Hugging Face, archivo .cact |
+| Shruti (profesor) | No disponible | No disponible | 21,78 | No disponible en la información | Hugging Face (udgamlabs/Shruti) |
+| AksharSTT v4 | No disponible | No disponible | 20,78 | No disponible en la información | Hugging Face (byteknotlabs/AksharSTT-V4) |
+| AksharSTT Lite v4 | No disponible | No disponible | 20,4 | No disponible en la información | Hugging Face, 20,4 MB |
 
-La comparacion con Whisper es la mas directa por categoria de tarea: Whisper cubre hindi e ingles, pero no esta especializado en hinglish ni en salida en escritura romana, y sus variantes pequenas superan ampliamente el tamano de AksharSTT-V1. No se dispone de datos de rendimiento de AksharSTT-V1 para comparar calidad de transcripcion (WER) frente a alternativas.
+La comparativa se limita a los modelos citados en la propia model card; no se dispone de datos de benchmarks de alternativas como Whisper o modelos ASR de ai4bharat en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, pero al entrenarse presumiblemente con habla de la India, puede presentar sesgos hacia determinados acentos, registros y variantes dialectales del hindi.
-- Riesgo de alucinacion en la transcripcion: como todo modelo ASR, puede generar texto plausible en segmentos de audio ruidosos o ininteligibles; no hay datos publicados sobre su tasa de error en palabras (WER).
-- Limitacion de idioma: el modelo esta disenado para hindi, ingles y hinglish; no se ha documentado soporte para otras lenguas, por lo que no debe asumirse capacidad multilingue general.
-- Ausencia de benchmarks: no hay evidencia publicada de calidad, lo que dificulta evaluar su idoneidad para produccion frente a alternativas consolidadas.
-- Documentacion insuficiente: la model card esta practicamente vacia y no incluye instrucciones de uso, formato de entrada, requisitos de audio ni ejemplos, lo que incrementa el coste de integracion.
-- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion, pero el usuario debe verificar que los datos de entrenamiento no impongan restricciones adicionales, algo que el autor no detalla.
-- Madurez del proyecto: el modelo se publico en noviembre de 2026 sin descargas ni interacciones registradas, por lo que no hay evidencia de mantenimiento ni de comunidad.
+- Estilo de salida rígido: solo Devanagari para hindi, minúsculas latinas para inglés, números como palabras y sin puntuación; la puntuación, dígitos y otros alfabetos deben gestionarse en la aplicación.
+- Las palabras inglesas prestadas pueden aparecer en cualquiera de los dos alfabetos, lo que complica la normalización posterior.
+- Peor rendimiento en inglés con acento indio (WER 24,68 en Svarah) y en inglés leído (6,92 en LibriSpeech) frente a Shruti.
+- Entrenado solo con clips de hasta 30 segundos; el comportamiento en audios muy largos no está documentado más allá de que la API acepta cualquier duración.
+- No se han documentado sesgos específicos, pero el corpus de entrenamiento está sesgado hacia hindi y contextos indios (IndicVoices, Kathbath, Rural Women, NPTEL), lo que puede afectar a otros dialectos o variedades.
+- Riesgo de alucinación no cuantificado; la model card solo indica que en 100 clips de silencio y ruido no generó palabras.
+- El motor needle reporta telemetría por defecto; es necesario establecer `NEEDLE_TELEMETRY=0` y `DO_NOT_TRACK=1` para desactivarla.
+- Licencia Apache 2.0 permite uso comercial, pero los datasets de entrenamiento tienen licencias CC-BY-4.0 y CC-BY-SA-4.0 (MUCS), lo que puede imponer obligaciones de atribución o compartir-igual en productos derivados.
+- Versión obsoleta: el autor recomienda migrar a AksharSTT v4 o Lite v4, con mejor WER en todos los conjuntos de test.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/byteknotlabs/AksharSTT-V1
-- Modelo predecesor en Hugging Face: https://huggingface.co/byteknotlabs/Akshar
-- Repositorio GitHub del proyecto: https://github.com/ByteKnotLabs/akshar
+- Modelo en Hugging Face: https://huggingface.co/byteknotlabs/AksharSTT-V1
+- Modelo base: https://huggingface.co/Cactus-Compute/whistle
+- Profesor (Shruti): https://huggingface.co/udgamlabs/Shruti
+- Versión posterior v4: https://huggingface.co/byteknotlabs/AksharSTT-V4
+- Versión Lite v4: https://huggingface.co/byteknotlabs/AksharSTT-Lite-V4
+- Repositorio de código, datos y evaluación: https://github.com/byteknotlabsai/akshar
+- Dataset Monsoon: https://huggingface.co/datasets/VoiceArena/MonsoonASR-Open-ASR-leaderboard-hi-IN
+- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
+- Dataset Lahaja: https://huggingface.co/datasets/ai4bharat/Lahaja
+- Dataset MUCS 2021: https://www.openslr.org/104
+- Dataset Svarah: https://huggingface.co/datasets/ai4bharat/Svarah
+- Dataset LibriSpeech: https://www.openslr.org/12
+- Dataset IndicVoices: https://huggingface.co/datasets/ai4bharat/IndicVoices
+- Dataset Kathbath: https://huggingface.co/datasets/ai4bharat/Kathbath
+- Dataset Rural Women ASR v2: https://huggingface.co/datasets/ai4bharat/Rural_Women_ASR_v2
+- Dataset NPTEL: https://huggingface.co/datasets/ai4bharat/NPTEL

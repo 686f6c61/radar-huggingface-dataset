@@ -2,113 +2,111 @@
 
 ## Resumen
 
-El repositorio `agentic-underground/granite-4.0-h-350m-to-h-small-bridge` contiene un "puente de estado" (state bridge) entrenado para conectar dos modelos de la familia IBM Granite 4.0: el pequeño `granite-4.0-h-350m` (350 millones de parametros) y el grande `granite-4.0-h-small` (un MoE de 32B con 72 expertos, aproximadamente 95 veces mayor). La idea es que el modelo pequeño lea el prompt y el puente traduzca el estado interno que construye en la memoria que el modelo grande necesita para responder, de modo que el grande solo tenga que procesar un token del prompt en lugar de toda la secuencia.
+Granite 4.0 H 350M → Granite 4.0 H Small bridge es un artefacto de "puente de estado" (state bridge) desarrollado por agentic-underground que permite que un modelo pequeño, Granite 4.0 H 350M (IBM, Apache-2.0), lea el prompt y transfiera la memoria construida a un modelo mucho mayor, Granite 4.0 H Small (32B totales, mezcla de expertos con 72 expertos y 10 activos por token). El puente traduce el estado interno del modelo donante (350M, anchura oculta 768) al espacio de entrada que necesita el modelo receptor (H Small, anchura 4096), de modo que este último responde a partir de esa memoria leyendo únicamente un token del prompt.
 
-El puente aplica el metodo LatentPort de Simon Villani (arXiv:2609.25053) a un modelo cuya memoria es mayoritariamente estado recurrente Mamba-2, lo que constituye una reproduccion tecnica poco habitual: la mayoria de puentes publicados trabajan sobre pares key/value de atencion. El repositorio forma parte del proyecto PrattleNot del autor `agentic-underground` y esta pensado especificamente para usarse con `granite-4.0-h-small` cuantizado a Q4K.
+El artefacto aplica el método LatentPort de Simon Villani (arXiv:2609.25053) a un modelo cuya memoria es mayoritariamente estado recurrente Mamba-2: H Small tiene 40 capas, 36 de ellas Mamba-2 y solo 4 de atención (capas 5, 15, 25 y 35). Como el estado Mamba-2 no se puede copiar entre modelos entrenados por separado, el puente predice las filas de entrada normalizadas de cada capa Mamba-2 a partir de los flujos residuales del 350M, y H Small reconstruye su propio estado ejecutando su proyección, convolución y scan.
 
-La relevancia practica es la reduccion del tiempo hasta el primer token (TTFT) en inferencia: segun las mediciones del autor, el modelo grande puenteado responde entre 1,6 y 1,75 veces antes que leyendo el prompt completo, aunque queda lejos del techo teorico (6,4-7,6 veces) porque debe reconstruir su estado Mamba-2 capa a capa. El modelo se distribuye bajo licencia Apache-2.0 con pesos en safetensors.
+Es relevante porque demuestra una vía para reducir el coste de prefill en modelos grandes: en dos RTX 3090, el H Small puenteado emite el primer token entre 1,61× y 1,75× antes que el H Small leyendo el prompt completo, aunque queda lejos del techo teórico de 6,45×–7,58×. El puente está ajustado específicamente contra H Small cuantizado a Q4K y debe usarse con esa misma cuantización.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Puente de estado (ridge maps lineales) entre un transformer denso (350M) y un MoE hibrido Mamba-2/attention (H Small) |
-| Parametros totales | No disponible para el puente (archivo de 478 MB); modelos base de 350M y ~32B |
-| Parametros activos | No disponible para el puente; H Small enruta cada token a 10 de sus 72 expertos |
-| Longitud de contexto | No disponible (depende de los modelos base) |
-| Tipos de cuantizacion | El puente requiere H Small cuantizado a Q4K en sus capas lineales (`PRATTLE_TARGET_DTYPE=q4k`) |
+| Arquitectura | Puente de estado sobre modelos híbridos Mamba-2 + atención (destino: 36 capas Mamba-2 y 4 de atención; donante: 32 capas) |
+| Parametros totales | No disponible para el puente (478 MB en f16); modelo destino H Small: 32B totales; donante 350M |
+| Parametros activos | H Small: 10 de 72 expertos por token (MoE); puente: no aplica |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | El puente se distribuye en f16; el destino debe cargarse en Q4K (capas lineales) para que el puente sea válido |
 | Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`granite-4.0-h-350m-to-h-small.safetensors`, 478 MB, sin `__metadata__`) |
+| Formato de pesos | safetensors (`granite-4.0-h-350m-to-h-small.safetensors`, sin `__metadata__`) |
 
 ## Arquitectura y entrenamiento
 
-El puente no es un modelo generativo sino un conjunto de regresiones ridge en forma cerrada (λ = 10⁻³) que mapean el estado residual del modelo donante de 350M (ancho oculto 768, 32 capas) al estado que necesita el modelo receptor H Small (ancho oculto 4096, 40 capas: 36 Mamba-2 y 4 de atencion en las capas 5, 15, 25 y 35). Para cada capa Mamba-2, un mapa ridge predice las filas de entrada normalizadas de esa capa a partir de dos puntos de lectura del flujo residual del 350M; despues H Small ejecuta su propia proyeccion de entrada, convolucion y scan sobre esas filas y construye su estado en sus propios terminos. Para las 4 capas de atencion, se traducen claves y valores. Cada capa de H Small lee la capa del 350M a la misma profundidad relativa.
+El puente es un conjunto de mapas lineales ajustados, no un modelo generativo. Para cada capa Mamba-2 del destino (36 en total) contiene un tensor `k.<l>` de forma 1537 × 4096 en f16 que predice las filas de entrada normalizadas de esa capa a partir de los flujos residuales del 350M; para cada una de las 4 capas de atención contiene `k.<l>` y `v.<l>` de forma 1537 × 1024 en f16 que traducen claves y valores. Incluye además `layer_of`, que indica qué capa del 350M alimenta cada capa del H Small (cada capa destino lee la capa donante a la misma profundidad relativa), y `meta`.
 
-El ajuste se realizo sobre 45.243 filas extraidas de las propias respuestas de H Small de hasta 192 tokens, usando 451 preguntas plantilla generadas de forma determinista por `crates/core/src/bridge_corpus.rs`. Los R² obtenidos son de 0,59-0,91 para las entradas Mamba-2 (0,91 en la capa 0, 0,59-0,73 desde la capa 6), 0,77-0,93 para claves y 0,59-0,87 para valores. El autor publica la version sin la correccion aprendida del paper (rank 4, 3 epocas) porque, aunque esta eleva el NCR de 0,767 a 0,826, responde 6 de 7 preguntas retenidas frente a las 7 de la version publicada.
+El ajuste se realizó con el método de puente de LatentPort (Simon Villani) y herramientas propias de agentic-underground no publicadas, sobre los checkpoints `ibm-granite/granite-4.0-h-350m` (commit 3b17b717…) y `ibm-granite/granite-4.0-h-small` (commit b8c0982b…), ambos Apache-2.0. La innovación clave es que el destino no recibe estados Mamba-2 copiados, sino entradas traducidas sobre las que ejecuta su propia proyección, convolución y scan, reconstruyendo el estado en sus propios términos. La corrección aprendida del paper (que eleva el NCR a 0,826) no se publica porque respondía 6 de 7 preguntas retenidas frente a las 7 del H Small solo, y el criterio del autor exige igualar al destino sin puente.
 
 ## Capacidades
 
-- Traduccion de estado latente entre dos modelos de la familia Granite 4.0: el 350M actua como lector del prompt y H Small como generador.
-- Reduccion del tiempo hasta el primer token en inferencia de H Small sobre prompts largos (1,61-1,75x segun las mediciones del autor).
-- Soporte de memoria Mamba-2: reconstruye el estado recurrente de 36 capas a partir de las entradas traducidas, no copia el estado.
-- Traduccion de claves y valores en las 4 capas de atencion de H Small.
-- Requiere integracion con el runtime PrattleNot; no es un modelo autonomo cargable con `transformers` de forma directa.
-- No se documentan capacidades propias de generacion, tool calling, agentes ni multilinguesimo: hereda las del modelo receptor H Small cuando se usa con el puente.
+- Transferencia de estado entre modelos de distinta anchura (768 → 4096) y distinta profundidad (32 → 40 capas).
+- Traducción de claves y valores para las 4 capas de atención del destino.
+- Predicción de entradas normalizadas para las 36 capas Mamba-2, con reconstrucción del estado recurrente por el propio destino.
+- Reducción del tiempo hasta el primer token en el modelo destino (1,61×–1,75× medido).
+- No soporta tool calling, agentes ni razonamiento multi-paso por sí mismo: es un artefacto de inferencia, no un modelo conversacional.
+- Capacidades multilingües: no disponibles (dependen del modelo destino, no documentadas aquí).
+- Modo thinking, visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Aceleracion de TTFT en produccion con H Small: desplegar el 350M en una GPU y H Small cuantizado a Q4K en otra, con el puente en medio, para reducir la latencia inicial en prompts de 256 a 1024 tokens (1,6-1,75x mas rapido que la lectura nativa del prompt).
-- Investigacion sobre puentes de estado en arquitecturas hibridas: el repositorio es una reproduccion reproducible de LatentPort sobre Mamba-2, util para estudiar la transferibilidad de estado recurrente entre modelos de distinto tamano.
-- Experimentos de destilacion de contexto: usar el 350M como "lector" barato de prompts largos y el H Small como generador, evaluando la fidelidad de la traduccion con la metrica NCR del paper.
-- Benchmarking de interoperabilidad entre modelos de la familia Granite: comparar el rendimiento del puente con puentes key/value clasicos (por ejemplo, el Qwen3-0.6B → 32B del mismo autor) para medir el coste de reconstruir estado Mamba-2.
-- Prototipado de pipelines de inferencia en dos etapas con GPUs consumer: el autor demuestra la configuracion en dos RTX 3090, lo que permite reproducir el montaje en hardware de gama alta consumer.
-- Docencia y formacion tecnica: el repositorio incluye instrucciones de reproduccion (`documents/REPRODUCTION.md`) y un comando `just speedup` para repetir las cifras de latencia, util como material de estudio de tecnicas de inferencia eficiente.
+- Reducción de latencia de prefill en despliegues de H Small: usar el 350M para procesar prompts largos y el puente para entregar la memoria al 32B, recortando el tiempo hasta el primer token entre un 38 % y un 43 % en prompts de 256 a 1024 tokens.
+- Investigación en transferencia de estado entre modelos: reproducir el experimento con el repositorio prattle_not y comparar el NCR del puente con el de otros pares (por ejemplo, el puente Qwen3-0.6B → 32B del mismo autor).
+- Evaluación de métodos de fusión de modelos: servir como referencia para medir cuánto del gap entre "leer nada" y "leer todo" cierra un puente sobre arquitecturas híbridas Mamba-2.
+- Prototipado de arquitecturas desacopladas donante/receptor: separar el modelo que lee el prompt del que responde permite distribuir carga entre dos GPUs (el caso medido usa dos RTX 3090).
+- Estudio de robustez frente a instrucciones de sistema: el propio autor documenta que las reglas del system prompt se incumplen más a menudo en modo puenteado, lo que convierte al artefacto en un banco de pruebas para políticas externas al modelo.
+- Docencia y divulgación sobre estados recurrentes: ilustra por qué el estado Mamba-2 no es copiable entre modelos y cómo se reconstruye a partir de entradas traducidas.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| NCR (native-closure ratio) de los mapas ridge publicados | 0,767 |
+| NCR (mapas solos, este archivo) | 0,767 |
 | NCR desde un donante incorrecto | 0,161 |
-| NCR con la correccion aprendida del paper (no publicada) | 0,826 |
+| NCR con la corrección aprendida del paper (no publicada) | 0,826 |
 | Respuestas correctas de 7 (puente publicado) | 7 |
 | Respuestas correctas de 7 (H Small solo) | 7 |
 | Respuestas correctas de 7 (350M solo) | 5 |
-| Respuestas correctas de 7 (puente con correccion) | 6 |
-| Perdida por token de H Small leyendo todo | 0,204 |
-| Perdida por token de H Small puenteado | 0,668 |
-| Perdida por token de H Small sin leer nada | 2,195 |
-| Perdida por token de H Small con memoria de pregunta incorrecta | 1,874 |
-| TTFT, prompt ~256 tokens, ejecucion 1 | 1,69x mas rapido |
-| TTFT, prompt ~256 tokens, ejecucion 2 | 1,75x (1,74-1,75) mas rapido |
-| TTFT, prompt ~1024 tokens, ejecucion 1 | 1,61x mas rapido |
-| TTFT, prompt ~1024 tokens, ejecucion 2 | 1,62x (1,61-1,62) mas rapido |
-| Techo teorico, ~256 tokens | 6,45x-7,30x |
-| Techo teorico, ~1024 tokens | 7,39x-7,58x |
+| Respuestas correctas de 7 (puente corregido) | 6 |
+| Pérdida por token de H Small leyendo todo | 0,204 |
+| Pérdida por token de H Small puenteado | 0,668 |
+| Pérdida por token de H Small leyendo nada | 2,195 |
+| Pérdida por token desde la memoria de otra pregunta | 1,874 |
 
-Las mediciones se realizaron en dos RTX 3090, con el 350M en bf16 y el puente en una GPU y H Small en Q4K en la otra, sobre prompts sinteticos (8 prompts x 3 repeticiones en orden rotado) y un solo token de puente. El autor atribuye la brecha frente al techo a los ~260 ms que H Small emplea en reconstruir su estado Mamba-2 sobre 36 capas, de un total de ~357 ms a ~256 tokens.
+Tiempo hasta el primer token (dos RTX 3090, 350M en bf16 y H Small en Q4K, 8 prompts × 3 repeticiones en orden rotado, un token de puente):
+
+| Prompt | Ejecucion | Ganancia puenteada | Techo en la misma ejecucion |
+|---|---|---|---|
+| ~256 tokens | 1 | 1,69× antes | 6,45× |
+| ~256 tokens | 2 | 1,75× antes (1,74–1,75) | 7,30× |
+| ~1024 tokens | 1 | 1,61× antes | 7,39× |
+| ~1024 tokens | 2 | 1,62× antes (1,61–1,62) | 7,58× |
+
+El NCR es el native-closure ratio del paper (Eq. 8): (ℓ_vacío − ℓ_puenteado) / (ℓ_vacío − ℓ_nativo), con cada ℓ calculado teacher-forced sobre la respuesta nativa del propio H Small. La ganancia se expresa como media geométrica de nativo ÷ puenteado con intervalo del 95 %. El cuello de botella es la reconstrucción del estado Mamba-2: unos 260 ms de los ~357 ms del modelo puenteado a ~256 tokens.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el autor usa dos RTX 3090 (24 GB cada una), una para el 350M en bf16 con el puente y otra para H Small en Q4K.
-- GPU recomendadas: RTX 3090 (configuracion validada); se desconoce el comportamiento en A100, H100 o RTX 4090.
-- Cabe en GPU consumer: si, al menos en la configuracion de dos RTX 3090 documentada por el autor.
-- Opciones de despliegue: runtime PrattleNot (comando `just speedup` con variables `PRATTLE_SOURCE_DTYPE`, `PRATTLE_TARGET_DTYPE` y `PRATTLE_DEVICES`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: TTFT puenteado de ~357 ms a ~256 tokens (frente al modelo nativo, 1,69-1,75x mas rapido); no se publican cifras de throughput en tokens por segundo.
+- VRAM: el puente ocupa 478 MB en f16; el consumo dominante es el del H Small en Q4K (32B totales, 10 de 72 expertos activos por token) más el 350M en bf16 para el donante.
+- Configuración medida: dos RTX 3090, con el 350M y el puente en una GPU y el H Small en Q4K en la otra.
+- Cabe en GPU de consumo: sí, el par completo se ejecutó en dos RTX 3090; no hay datos publicados para una sola GPU de consumo.
+- Despliegue: el artefacto está pensado para el repositorio prattle_not, no para vLLM, llama.cpp, Ollama ni TGI.
+- Comando de reproducción: `PRATTLE_SOURCE_DTYPE=bf16 PRATTLE_TARGET_DTYPE=q4k PRATTLE_DEVICES=cuda:0,cuda:1 just speedup models/granite-4.0-h-350m models/granite-4.0-h-small models/bridges/granite-4.0-h-350m-to-h-small.safetensors 256` (pasar `1024` como último argumento para prompts largos).
+- Latencia: ~357 ms hasta el primer token con prompts de ~256 tokens en la configuración medida; no hay datos de throughput de generación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Artefacto | Donante → destino | Tipo de estado traducido | NCR | Ganancia TTFT | Licencia |
 |---|---|---|---|---|---|
-| granite-4.0-h-350m-to-h-small-bridge (este) | Puente de 478 MB entre 350M y ~32B | No disponible | Ridge maps sobre estado Mamba-2 | Apache-2.0 | Hugging Face, 0 descargas |
-| qwen3-0.6b-to-32b-bridge (mismo autor) | Puente key/value entre 0,6B y 32B | No disponible | Traduccion de claves y valores | No disponible en la informacion | Hugging Face |
-| granite-4.0-h-small (modelo base receptor) | ~32B (MoE, 10 de 72 expertos activos) | No disponible | MoE hibrido Mamba-2/attention | Apache-2.0 | Hugging Face |
-| granite-4.0-h-350m (modelo base donante) | 350M | No disponible | Transformer denso | Apache-2.0 | Hugging Face |
-
-El puente Qwen3-0.6B → 32B del mismo autor se cita como referencia de un puente key/value clasico sin reconstruccion de estado recurrente, que segun el autor obtiene mayores ganancias de latencia. No se dispone de datos de benchmarks comparativos entre ambos puentes en la informacion proporcionada.
+| Este puente | Granite 4.0 H 350M → H Small | Mamba-2 (36 capas) + atención (4 capas) | 0,767 | 1,61×–1,75× | Apache-2.0 |
+| Qwen3-0.6B → 32B (agentic-underground) | Qwen3-0.6B → 32B | Claves/valores | No disponible | Mayor que este puente (sin paso de reconstrucción) | No disponible |
+| Puente con corrección aprendida del paper | Granite 4.0 H 350M → H Small | Igual, más corrección | 0,826 | No disponible | No publicada |
 
 ## Limitaciones y advertencias
 
-- Requiere H Small cuantizado a Q4K en sus capas lineales; usarlo con otra cuantizacion invalida el ajuste del puente.
-- Depende del runtime PrattleNot y de un comando especifico; no es un modelo cargable de forma estandar con `transformers`.
-- El NCR de 0,767 indica que el puente cierra aproximadamente el 77 % de la brecha entre no leer nada y leer todo; la perdida por token puenteada (0,668) sigue siendo mas de tres veces la nativa (0,204).
-- El autor reporta 7 de 7 respuestas correctas en preguntas retenidas, pero la muestra es muy pequena (7 preguntas) y no se publican intervalos de confianza para esa tasa.
-- La ganancia de latencia (1,6-1,75x) queda muy por debajo del techo teorico (6,4-7,6x) por el coste de reconstruir el estado Mamba-2.
-- No se documentan sesgos, riesgos de alucinacion ni limitaciones idiomaticas propias del puente; estos dependen del modelo receptor H Small.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 2026-11-15: no hay evidencia de uso en produccion ni validacion independiente.
-- La licencia Apache-2.0 permite uso comercial, pero el puente esta ligado a los terminos de los modelos base de IBM Granite (tambien Apache-2.0).
-- No se publica el modelo con la correccion aprendida del paper, por lo que las cifras de NCR de 0,826 no son reproducibles con este archivo.
+- El puente solo es válido con H Small cargado con sus capas lineales en Q4K; con otra cuantización el ajuste no se aplica.
+- Advertencia de seguridad del autor: el modelo que responde no lee el prompt ni el system prompt, y el puente no transporta de forma fiable sus instrucciones. Medido en seis pares, un conjunto de reglas en el system prompt se incumple más a menudo en modo puenteado; no deben usarse instrucciones de sistema como barrera de seguridad.
+- El NCR de 0,767 es un ratio de pérdida, no una tasa de coincidencia de tokens: no debe interpretarse como precisión.
+- La corrección aprendida del paper no se publica y no está disponible para su uso.
+- La ganancia real (1,61×–1,75×) queda muy por debajo del techo (6,45×–7,58×) por el coste de reconstruir el estado Mamba-2.
+- El repositorio tiene 0 descargas y 0 likes, y las herramientas de ajuste no están publicadas; la reproducibilidad depende de prattle_not.
+- No hay datos publicados sobre idiomas, sesgos, alucinación ni contexto máximo del artefacto.
+- Es un artefacto de investigación, no un modelo listo para producción; no soporta pipelines estándar de inferencia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/agentic-underground/granite-4.0-h-350m-to-h-small-bridge
+- Modelo en Hugging Face: https://huggingface.co/agentic-underground/granite-4.0-h-350m-to-h-small-bridge
 - Paper LatentPort (arXiv:2609.25053): https://huggingface.co/papers/2609.25053
-- Sitio de LatentPort: https://latentport.com/
-- Repositorio PrattleNot: https://github.com/agentic-underground/PrattleNot
-- Documentacion del puente: https://github.com/agentic-underground/PrattleNot/blob/main/documents/BRIDGE.md
-- Documentacion de reproduccion: https://github.com/agentic-underground/PrattleNot/blob/main/documents/REPRODUCTION.md
-- Corpus de calibracion: https://github.com/agentic-underground/PrattleNot/blob/main/crates/core/src/bridge_corpus.rs
+- Método LatentPort: https://latentport.com/
+- Repositorio de reproducción prattle_not: https://github.com/agentic-underground/prattle_not
 - Modelo base donante: https://huggingface.co/ibm-granite/granite-4.0-h-350m
-- Modelo base receptor: https://huggingface.co/ibm-granite/granite-4.0-h-small
-- Puente Qwen3-0.6B → 32B del mismo autor: https://huggingface.co/agentic-underground/qwen3-0.6b-to-32b-bridge
+- Modelo base destino: https://huggingface.co/ibm-granite/granite-4.0-h-small
+- Puente comparable Qwen3-0.6B → 32B: https://huggingface.co/agentic-underground/qwen3-0.6b-to-32b-bridge

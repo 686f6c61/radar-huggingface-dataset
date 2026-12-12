@@ -2,96 +2,97 @@
 
 ## Resumen
 
-ReDimNet2+ (ONNX) es la exportación al formato ONNX del modelo de embeddings de locutor `lab260/redimnet2-plus`, desarrollado por el equipo LAB260. El modelo original es una red neuronal de 12,3 millones de parámetros diseñada para extraer representaciones vectoriales (embeddings) de locutor robustas frente a cambios de códec (Opus, AMR, MP3, entre otros), ruido y reverberación. Este repositorio, mantenido por chrissmartin, no modifica los pesos ni las salidas del modelo original: solo cambia el formato de distribución.
+ReDimNet2+ (ONNX) es la exportación al formato ONNX del modelo de embeddings de hablante `lab260/redimnet2-plus`, desarrollado por el grupo LAB260. Se trata de un modelo de verificación e identificación de hablante que convierte una señal de audio mono a 16 kHz en un vector de 192 dimensiones que representa la identidad vocal. Su principal valor es la robustez frente a códecs de compresión (Opus, AMR, MP3 y otros), ruido y reverberación, un escenario habitual en audio telefónico y grabaciones reales.
 
-La relevancia de esta conversión radica en que elimina la dependencia de PyTorch para la inferencia. El grafo ONNX incluye el frontend log-Mel completo, de modo que acepta directamente formas de onda de audio en bruto y devuelve un vector de 192 dimensiones. Esto simplifica el despliegue en entornos de producción donde ONNX Runtime o CoreML resultan más ligeros o están mejor integrados que el stack de PyTorch.
+La arquitectura subyacente es ReDimNet2, una red neuronal convolucional con bloques de dimensiones reducidas y mecanismos de atención, con 12,3 millones de parámetros. El modelo original fue entrenado sobre corpus como VoxCeleb, VoxBlink2 y CN-Celeb. Esta versión concreta no modifica pesos ni salidas: solo cambia el formato a ONNX (opset 17, float32, 49 MB), lo que permite ejecutarlo con ONNX Runtime en CPU o CoreML sin dependencia de PyTorch.
 
-El modelo resuelve tareas de verificación de locutor, reconocimiento de locutor y diarización, y su tamaño reducido (49 MB en fp32) lo hace adecuado para despliegues en CPU, dispositivos edge y pipelines de procesamiento de audio a gran escala. La licencia Apache 2.0 facilita su uso comercial.
+Es relevante porque ofrece un pipeline completo audio → embedding dentro del grafo (incluye el frontend log-Mel), con una precisión reportada por los autores claramente superior a WeSpeaker CAM++ en VoxCeleb1, y con un coste computacional bajo que lo hace apto para despliegue en entornos sin GPU. La conversión es no oficial y no está respaldada por los autores originales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ReDimNet2 (red de embeddings de locutor con frontend log-Mel integrado) |
-| Parametros totales | 12,3 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (audio de longitud arbitraria; se recomiendan ventanas de al menos 2 s de habla) |
-| Tipos de cuantizacion | solo float32 en este repositorio (opset 17) |
-| Idiomas soportados | no disponible (independiente del idioma; modela características de locutor) |
+| Arquitectura | ReDimNet2 (CNN con bloques de atención y dimensiones reducidas) |
+| Parametros totales | 12,3 millones |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (audio de longitud arbitraria; se recomiendan ventanas de al menos 2 s) |
+| Tipos de cuantizacion | no disponible (el artefacto publicado es float32; el modelo base figura como quantized en los tags de Hugging Face) |
+| Idiomas soportados | no disponible (independiente del idioma; modela identidad vocal) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`redimnet2-plus.onnx`, 49 MB, fp32, opset 17) |
+| Formato de pesos | ONNX (opset 17, float32, 49 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es ReDimNet2+, una evolución de ReDimNet2 (MIT) orientada a la verificación de locutor bajo cambios de canal y códec. La arquitectura es una red neuronal profunda que opera sobre representaciones log-Mel calculadas internamente: el grafo ONNX incluye tanto el frontend TF Mel-bank como el encoder ReDimNet2. La salida es un embedding de 192 dimensiones sin normalizar, pensado para compararse mediante similitud coseno tras aplicar normalización L2. La cabeza clasificadora usada solo en entrenamiento no se incluye en la exportación.
+El modelo es una red convolucional ReDimNet2 con 12,3 millones de parámetros que procesa la forma de onda directamente: el frontend de banco de filtros Mel (TF Mel-bank) está integrado en el grafo ONNX, de modo que la entrada es la señal de audio cruda y la salida es directamente el embedding de 192 dimensiones. Durante la exportación, los bloques de ponderación de características se reescribieron como acumulación secuencial, lo que altera el uso de memoria pero no los resultados. La cabeza clasificadora usada solo en entrenamiento no se incluye en el export.
 
-El entrenamiento del modelo original emplea datos de VoxCeleb, VoxBlink2, CN-Celeb y otros corpus, con el objetivo explícito de robustez frente a códecs de compresión, ruido y reverberación. La exportación a ONNX se realizó con el script oficial `benchmarking/onnx_conversion/export_redimnet2_to_onnx.py` del repositorio `lab260ru/redimnet2-plus`, partiendo de `pytorch_model_fsdp.bin`, con precisión fp32 y configuración `--model_name b6` sobre PyTorch 2.15 en CPU. La conversión sustituye los bloques de ponderación de características por acumulación secuencial, lo que afecta al uso de memoria pero no a los resultados. La verificación frente a PyTorch sobre dos entradas de 6 segundos en CPU reporta una diferencia absoluta máxima de 1,4e-5, RMSE de 3,7e-6 y similitud coseno media de 1,0.
+El entrenamiento original se realizó sobre corpus de verificación de hablante como VoxCeleb, VoxBlink2 y CN-Celeb, con el objetivo explícito de robustez frente a cambios de canal y códec. La model card no detalla el número de tokens ni la composición exacta del dataset, ni si se emplearon técnicas de RLHF o DPO (no aplicables habitualmente a este tipo de modelo). La validación de la conversión frente a PyTorch sobre el mismo checkpoint, con dos entradas de 6 segundos en CPU, arroja una diferencia absoluta máxima de 1,4e-5, RMSE de 3,7e-6 y similitud coseno media de 1,0.
 
 ## Capacidades
 
-- Extracción de embeddings de locutor de 192 dimensiones a partir de audio mono a 16 kHz.
-- Verificación de locutor (misma persona o no) mediante similitud coseno entre embeddings.
-- Reconocimiento de locutor (identificación de hablantes registrados en una base de embeddings).
-- Diarización de hablantes (segmentación y agrupación de turnos de habla) mediante embeddings por ventana.
+- Extracción de embeddings de hablante de 192 dimensiones a partir de audio mono a 16 kHz.
+- Verificación de hablante mediante similitud coseno entre embeddings (los vectores no vienen normalizados; hay que aplicar normalización L2).
+- Identificación de hablante comparando el embedding contra una galería de referencia.
+- Diarización de hablantes mediante segmentación en ventanas y agrupamiento de embeddings.
 - Robustez frente a códecs de compresión (Opus, AMR, MP3 y otros), ruido y reverberación.
-- Procesamiento de audio de longitud arbitraria: el grafo acepta cualquier número de muestras y gestiona internamente el frontend log-Mel.
-- Inferencia sin PyTorch, sobre ONNX Runtime (CPU) o CoreML.
-- No soporta tool calling, agentes ni razonamiento multi-step: es un modelo de clasificación de audio, no un modelo generativo.
+- Procesamiento de audio de longitud arbitraria; para audios largos se recomienda promediar los vectores normalizados de ventanas de pocos segundos.
+- Ejecución en ONNX Runtime sobre CPU o CoreML, sin necesidad de PyTorch.
+- No soporta tool calling, agentes, visión, audio generativo ni razonamiento multi-paso; es un modelo puramente discriminativo de representación.
 
 ## Casos de uso
 
-- Verificación biométrica de locutor: comparar el embedding de una muestra de voz con el de un usuario registrado mediante similitud coseno, con umbral calibrado. El tamaño de 12,3 M parámetros y la ejecución en CPU permiten validación en tiempo real en servidores modestos.
-- Diarización de reuniones y transcripciones: dividir un audio largo en ventanas de pocos segundos, calcular embeddings, normalizarlos y agruparlos por similitud para atribuir cada turno a un hablante. La robustez frente a códecs es clave cuando el audio proviene de videollamadas comprimidas.
-- Control de acceso por voz en dispositivos edge: el modelo ONNX de 49 MB se ejecuta en CoreML o en CPU sin GPU, lo que permite integrarlo en aplicaciones de autenticación local sin enviar audio a la nube.
-- Indexación y búsqueda de archivos de audio: generar embeddings de locutor para cada fragmento de un archivo de medios y construir un índice vectorial que permita buscar «todas las intervenciones de esta persona» en un archivo histórico.
-- Moderación y análisis de contenido audiovisual: detectar la presencia de un locutor concreto en emisiones, pódcast o material subido por usuarios, comparando embeddings contra una lista de referencia.
-- Preprocesado para pipelines de ASR: etiquetar hablantes antes de la transcripción para producir transcripciones con atribución de turnos, aprovechando que el modelo no depende de PyTorch y puede convivir con otros componentes ONNX en el mismo servicio.
-- Investigación en biometría de voz: servir como extractor de características ligero y reproducible para experimentos de verificación de locutor, con una diferencia frente a PyTorch inferior a 1,5e-5 en valor absoluto.
+- Verificación biométrica de voz: comparar el embedding de una locución entrante con el perfil registrado del usuario mediante similitud coseno, con umbral calibrado por el operador. La robustez a códecs lo hace adecuado para canales telefónicos y VoIP.
+- Diarización de reuniones y transcripciones: segmentar el audio en ventanas de pocos segundos, extraer un embedding por ventana y agrupar por similitud para etiquetar quién habla en cada tramo.
+- Indexación y búsqueda por hablante en archivos de audio: generar embeddings de todos los fragmentos de un archivo y buscar coincidencias contra una base de voces conocidas.
+- Control de acceso y autenticación en aplicaciones móviles: ejecución en CoreML o CPU permite verificación local sin enviar audio a la nube, reduciendo exposición de datos biométricos.
+- Análisis forense de grabaciones: comparar voces de distintas fuentes (llamadas, mensajes de voz, vídeos) tolerando diferencias de compresión y canal.
+- Monitorización de calidad en centros de atención: verificar que el agente asignado coincide con la voz registrada o detectar múltiples hablantes en una llamada.
+- Preprocesado para pipelines de ASR: separar hablantes antes de transcribir reuniones o podcasts, mejorando la atribución de turnos.
 
 ## Benchmarks y rendimiento
 
-Los datos de precisión provienen de la model card del modelo original (ventanas aleatorias de 4 segundos, puntuación coseno, VoxCeleb1; EER en %, menor es mejor). La exportación ONNX reproduce estas salidas dentro del error de coma flotante.
+Resultados reportados por los autores del modelo original (ventanas aleatorias de 4 segundos, puntuación por coseno, VoxCeleb1; EER en porcentaje, menor es mejor):
 
 | Sistema | Vox1-O | Vox1-E | Vox1-H |
 |---|---:|---:|---:|
 | WeSpeaker CAM++ | 0,787 | 0,928 | 1,824 |
 | ReDimNet2+ LMFT | 0,351 | 0,523 | 1,055 |
 
-No se han publicado en la información disponible datos de latencia o throughput para la versión ONNX.
+Estos números corresponden al modelo PyTorch original; la exportación ONNX reproduce sus salidas dentro del error de coma flotante (diferencia absoluta máxima de 1,4e-5).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; el modelo pesa 49 MB en fp32 y se ejecuta en CPU.
-- GPU recomendadas: no aplica para el caso de uso previsto; cualquier GPU compatible con ONNX Runtime (CUDA EP) o CoreML puede acelerar el procesamiento por lotes.
-- Cabe en cualquier GPU de consumo e incluso en dispositivos sin GPU dedicada.
-- Opciones de despliegue: ONNX Runtime (CPU, CUDA, CoreML), integración en servicios Python mediante `onnxruntime`, o en Rust mediante el crate `ort` 2.x.
-- Latencia y throughput: no disponibles en la información proporcionada. El modelo procesa ventanas de audio de al menos 2 segundos; para audio largo se recomienda embeber ventanas de pocos segundos y promediar los vectores normalizados.
+- VRAM estimada: el artefacto ONNX ocupa 49 MB en float32; la inferencia cabe holgadamente en cualquier GPU consumer y en CPU.
+- GPU recomendadas: no requiere GPU; funciona en CPU con ONNX Runtime. Cualquier GPU con soporte de ONNX Runtime (RTX 4090, A100, H100) acelera el procesamiento por lotes, aunque el modelo es pequeño y la ganancia dependerá del pipeline de audio.
+- Cabe en cualquier GPU consumer y en dispositivos móviles vía CoreML.
+- Opciones de despliegue: ONNX Runtime (CPU o CoreML), integración en Rust mediante el crate `ort` 2.x, y cualquier runtime compatible con ONNX (por ejemplo, servidores de inferencia ONNX). No requiere PyTorch.
+- Latencia y throughput: no se han publicado cifras concretas en la información disponible. El tamaño reducido del modelo y la inclusión del frontend en el grafo sugieren latencias bajas en CPU, pero no hay datos verificables.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de audio | EER Vox1-O | Licencia | Formato |
-|---|---|---|---|---|---|
-| ReDimNet2+ (ONNX, este repo) | 12,3 M | longitud arbitraria (ventanas >= 2 s) | 0,351 | Apache 2.0 | ONNX fp32 |
-| WeSpeaker CAM++ | no disponible | no disponible | 0,787 | no disponible | PyTorch |
+| Modelo | Parámetros | Embedding | Vox1-O (EER %) | Licencia | Formato |
+|---|---|---:|---:|---|---|
+| ReDimNet2+ (este) | 12,3 M | 192 | 0,351 | Apache 2.0 | ONNX |
+| WeSpeaker CAM++ | no disponible | no disponible | 0,787 | no disponible | PyTorch/ONNX |
 | ReDimNet2 (base) | no disponible | no disponible | no disponible | MIT | PyTorch |
 
-La comparación con WeSpeaker CAM++ procede de la model card del modelo original y muestra una EER aproximadamente la mitad en las tres condiciones de VoxCeleb1. No se dispone de datos comparativos adicionales en la información proporcionada.
+La comparación con WeSpeaker CAM++ procede de la model card del modelo original y usa las mismas condiciones de evaluación. No se dispone de datos comparativos adicionales con otros modelos de embeddings de hablante en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una conversión no oficial: no está afiliada ni respaldada por los autores originales (LAB260).
-- Solo se distribuye en fp32; no hay versiones cuantizadas en este repositorio, lo que limita la reducción de tamaño para despliegues muy restringidos.
-- El embedding de salida no está normalizado: es obligatorio aplicar normalización L2 antes de calcular similitud coseno; omitirla produce comparaciones incorrectas.
-- Se recomienda usar al menos 2 segundos de habla de un único locutor por ventana; ventanas más cortas degradan la calidad del embedding.
-- Los datos de entrenamiento (VoxCeleb, VoxBlink2, CN-Celeb y otros) tienen sus propios términos de uso, que deben revisarse por separado de la licencia Apache 2.0 de los pesos.
-- Riesgo de sesgo: el rendimiento puede degradarse en locutores y condiciones acústicas poco representadas en los corpus de entrenamiento; no se han publicado análisis de sesgo en la información disponible.
-- No es un modelo generativo: no produce texto ni razonamiento, por lo que no aplican riesgos de alucinación de contenido, pero sí posibles falsos positivos o negativos en la verificación de locutor según el umbral elegido.
-- El uso en autenticación biométrica conlleva obligaciones legales y de privacidad (consentimiento, protección de datos biométricos) que deben evaluarse antes de producción.
+- Conversión no oficial: no está afiliada ni respaldada por los autores originales (LAB260).
+- Los embeddings no están normalizados; es imprescindible aplicar normalización L2 antes de calcular similitud coseno.
+- Se recomienda al menos 2 segundos de habla de un único hablante por ventana; fragmentos más cortos o con varios hablantes degradan la calidad del embedding.
+- Riesgo de sesgo según la composición del corpus de entrenamiento (VoxCeleb, VoxBlink2, CN-Celeb): el rendimiento puede variar entre idiomas, acentos, edades y géneros no representados suficientemente.
+- El modelo es discriminativo: no genera texto ni razona, por lo que cualquier uso generativo es inadecuado.
+- Los datos de entrenamiento tienen sus propias condiciones de uso; deben revisarse para aplicaciones comerciales, aunque los pesos se distribuyen bajo Apache 2.0.
+- El uso de verificación biométrica está sujeto a normativa de protección de datos (por ejemplo, RGPD) y requiere consentimiento y medidas de seguridad adecuadas.
+- No se han publicado cifras de latencia ni de throughput para esta exportación concreta.
+- La fecha de creación del repositorio (2026-12-08) y la referencia bibliográfica a ICASSP 2027 indican que el modelo es reciente; la validación externa independiente es limitada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/chrissmartin/redimnet2-plus-onnx
-- Modelo original: https://huggingface.co/lab260/redimnet2-plus
-- Código del modelo original: https://github.com/lab260ru/redimnet2-plus
-- ReDimNet2 (base, MIT): https://github.com/PalabraAI/redimnet2
+- Modelo en Hugging Face: https://huggingface.co/chrissmartin/redimnet2-plus-onnx
+- Modelo base: https://huggingface.co/lab260/redimnet2-plus
+- Repositorio de código del modelo base: https://github.com/lab260ru/redimnet2-plus
+- ReDimNet2 original: https://github.com/PalabraAI/redimnet2
 - Crate `ort` para Rust: https://crates.io/crates/ort

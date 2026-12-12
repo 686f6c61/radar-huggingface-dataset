@@ -2,100 +2,102 @@
 
 ## Resumen
 
-ThoxOpen-14B es un paquete de configuración publicado por Thox-ai sobre los pesos sin modificar de Qwen/Qwen3-14B. No se trata de un fine-tune: el repositorio contiene únicamente un `Modelfile` de Ollama (914 B), un `manifest.json` (340 B) y un fichero de conocimiento en JSONL (`thox-knowledge-v0.1.jsonl`, 4.652 B con 8 entradas públicas verificadas). El autor declara explícitamente que no ha entrenado los pesos y que la personalización se limita a un perfil de sistema («THOX Open system profile») más un pack de conocimiento versionado para recuperación local.
+ThoxOpen-14B es un paquete de distribucion construido sobre los pesos de Qwen/Qwen3-14B, publicado por Thox-ai bajo licencia Apache 2.0. No se trata de un modelo entrenado ni afinado por THOX: el repositorio contiene unicamente el empaquetado (Modelfile de Ollama, manifiesto de release y un Knowledge Pack en JSONL), mientras que los pesos reales son los del modelo base de Qwen, descargados por Ollama desde el tag fijado `qwen3:14b`. THOX declara explicitamente que no ha entrenado estos pesos y que la release no es un fine-tune de rechazo minimo ni un modelo "uncensored".
 
-El modelo se posiciona como el escalón alto de la familia ThoxOpen para portátiles, por encima de ThoxOpen-8B, y está pensado para inferencia local offline mediante Ollama, con un endpoint local compatible con la API de OpenAI que consumen ThoxChat y MeshStack Desktop. La propuesta de valor es la distribución reproducible: la etiqueta de Ollama queda fijada a `qwen3:14b` y el manifiesto registra el digest del peso base, de modo que el artefacto es auditable.
+El modelo se presenta como el escalon alto de la familia ThoxOpen para portatiles, por encima de ThoxOpen-8B, orientado a maquinas con memoria suficiente (16 GB o mas de RAM del sistema). Su personalizacion consiste en un perfil de sistema ("THOX Open system profile") que busca respuestas directas y control por parte del usuario, mas un Knowledge Pack versionado con ocho entradas publicas verificadas para recuperacion local.
 
-La relevancia es limitada desde el punto de vista de investigación: al no haber entrenamiento ni evaluación comparativa frente a otros modelos, su interés reside en el patrón de empaquetado (perfil de sistema + knowledge pack + pin de procedencia) y en las mediciones de rendimiento en CPU que el autor publica, que documentan con cifras concretas el coste de ejecutar un modelo de 14B en un host sin GPU.
+Es relevante ahora como ejemplo de una tendencia creciente: releases que no aportan pesos nuevos sino configuracion reproducible y empaquetado sobre modelos abiertos existentes. El interes practico esta en la trazabilidad del pin del modelo base y en la evaluacion publicada por el autor, no en una mejora de capacidades respecto a Qwen3-14B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-14B; no se detalla en la información disponible) |
-| Parametros totales | 14B (heredados de Qwen3-14B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 8.192 tokens (configurado en el Modelfile empaquetado) |
-| Tipos de cuantizacion | Q4_K_M (etiqueta por defecto de Ollama, 9,28 GB); otras cuantizaciones de Qwen3-14B no verificadas en este paquete |
-| Idiomas soportados | Inglés (declarado en la model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | No se distribuyen pesos en el repositorio; se referencian mediante etiqueta de Ollama (`qwen3:14b`). El paquete incluye `Modelfile`, `manifest.json` y `thox-knowledge-v0.1.jsonl` |
+| Arquitectura | Transformer (heredada de Qwen3-14B; no se detalla en la informacion disponible) |
+| Parametros totales | 14B |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | 8.192 tokens en la configuracion medida; contexto nativo del base no disponible en la informacion |
+| Tipos de cuantizacion | Tag por defecto de Ollama (9,3 GB); cuantizaciones adicionales no disponibles |
+| Idiomas soportados | Ingles (`en`) declarado; el base Qwen3 soporta mas idiomas, pero no se declaran en esta ficha |
+| Licencia | Apache 2.0 (heredada de Qwen3; conservar el aviso Apache) |
+| Formato de pesos | Modelfile de Ollama; el repositorio no contiene pesos (0,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento. El modelo base es Qwen/Qwen3-14B, obtenido a través de la etiqueta de Ollama `qwen3:14b`, con el digest fijado en el manifiesto de procedencia (`sha256:bdbd181c33f2…`). La única capa de personalización es el perfil de sistema definido en `profiles/SYSTEM-open.txt`, que orienta al modelo hacia respuestas directas y control por parte del usuario, junto con el THOX Knowledge Pack v0.1, un conjunto de 8 entradas JSONL pensado para recuperación local (no se especifica el mecanismo de recuperación empleado).
+La arquitectura subyacente es la de Qwen3-14B, un transformer denso de 14.000 millones de parametros. La informacion proporcionada no detalla la composicion de capas, el mecanismo de atencion ni las innovaciones internas del base, por lo que esos datos se consideran no disponibles en esta ficha. El contexto efectivo medido en la evaluacion del autor es de 8.192 tokens, configurado en el Modelfile empaquetado.
 
-El autor insiste en dos puntos técnicos: el release no es un fine-tune de «refusal mínimo» ni un modelo sin censura, y la franqueza observada en las pruebas proviene exclusivamente del perfil de sistema, no de una modificación de pesos. Cualquier innovación arquitectónica de Qwen3-14B (mecanismos de atención, decodificación, etc.) no se describe en la información disponible y debe consultarse en la model card del modelo base.
+No hay entrenamiento por parte de THOX. El procedimiento consiste en fijar el tag `qwen3:14b` de Ollama, anadir un perfil de sistema (`profiles/SYSTEM-open.txt`) que define el comportamiento conversacional y adjuntar el THOX Knowledge Pack v0.1, un fichero JSONL de 4.652 bytes con ocho entradas publicas verificadas destinadas a recuperacion local. No se documentan fases de RLHF, DPO ni ajuste supervisado adicionales. El elemento diferencial es el empaquetado reproducible: el manifiesto registra el pin del base y la version del Knowledge Pack, y la evaluacion verifica que el digest del manifiesto descargado coincide con el pin declarado.
 
 ## Capacidades
 
-- Generación de texto en inglés con el perfil de sistema THOX aplicado (respuestas directas, control del usuario).
-- Respuesta fundamentada sobre el THOX Knowledge Pack v0.1: en la evaluación del autor, 8 de 8 ítems puntuados coincidieron exactamente con los pasajes suministrados.
-- Declinación de verificación de estado en tiempo real: ante una pregunta trampa sobre topología fabricada, el modelo rechazó confirmar el número de nodos sin acceso a métricas reales y sin autorización de runtime.
-- Distinción conceptual correcta entre enrutamiento de peticiones y paralelismo tensorial, aunque la respuesta agotó el límite de 768 tokens y truncó la tabla comparativa final.
-- Recomendación con orden de preferencia: procesamiento local primero, nodo de malla de confianza con autorización explícita después, nube solo con consentimiento explícito del usuario.
-- Capacidades adicionales del base (código, matemáticas, tool calling, agentes, multilingüismo) no están documentadas ni verificadas en este paquete; la model card solo declara inglés y no menciona function calling.
+- Generacion de texto y razonamiento general, heredados del base Qwen3-14B.
+- Respuestas directas y orientadas al control del usuario gracias al perfil de sistema THOX Open.
+- Recuperacion local sobre el Knowledge Pack v0.1 (ocho entradas verificadas), con grounding medido de 8/8.
+- Rechazo de afirmaciones no verificables: en la prueba de "fabricated-topology trap" el modelo declina confirmar un estado en tiempo real sin acceso a metricas.
+- Ejecucion totalmente offline y standalone mediante Ollama.
+- Integracion con el endpoint local compatible con OpenAI de Ollama, lo que habilita su uso desde ThoxChat y MeshStack Desktop.
+- Descubrimiento en vivo y ejecucion autorizada solo si se usa el runtime opcional de THOX.
+- Soporte de tool calling, agentes o modo thinking: no disponible en la informacion proporcionada (aunque el base Qwen3 los soporta, esta ficha no los declara).
 
 ## Casos de uso
 
-- Inferencia local offline en portátiles bien equipados: el paquete se construye con `ollama create` y se ejecuta sin conexión, con un consumo medido de 10,3 GiB de memoria de proceso en contexto de 8.192 tokens, lo que encaja en equipos de 16 GB o más.
-- Asistente documental de escritorio: con 8.192 tokens de contexto y el knowledge pack cargado, el modelo responde sobre un corpus acotado y verificado, adecuado para consultas internas donde la trazabilidad de la fuente importa.
-- Despliegue reproducible y auditable: el pin de la etiqueta base y el digest en `manifest.json` permiten reconstruir el artefacto exacto en otra máquina, útil en entornos con requisitos de procedencia.
-- Integración vía API compatible con OpenAI: Ollama expone un endpoint local que ThoxChat y MeshStack Desktop consumen, de modo que el modelo puede sustituir a un endpoint remoto en herramientas ya existentes sin cambiar el cliente.
-- Escenarios de privacidad y residencia de datos: el perfil de sistema instruye a preferir procesamiento local y a requerir autorización explícita para enviar datos a la nube o a nodos de malla, lo que sirve como capa de política en flujos con datos sensibles.
-- Evaluación de patrones de empaquetado: para equipos que diseñan distribuciones de modelos (perfil de sistema + knowledge pack + manifiesto), este repositorio es un ejemplo pequeño y legible de la estructura, con solo tres ficheros.
-- No recomendado para servicio interactivo en CPU: con 0,55–1,50 tokens/s medidos en un host de 8 vCPU, la latencia hace inviable la conversación fluida sin GPU.
+- Asistencia local en portatil de gama alta: con 16 GB o mas de RAM del sistema, el modelo se ejecuta via `ollama run Thox-ai/thoxopen-14b` sin conexion, adecuado para entornos con requisitos de privacidad o sin red.
+- Procesamiento de documentos largos: el contexto configurado de 8.192 tokens permite resumir y consultar documentos de extension media en local, con la ventaja de no enviar datos a terceros.
+- Consultas sobre conocimiento curado: el Knowledge Pack v0.1 actua como base de recuperacion para preguntas acotadas, con grounding verificado de 8/8 en la evaluacion del autor.
+- Razonamiento de mayor exigencia que los escalones 4B/8B: el autor lo posiciona explicitamente para "documentos mas largos, razonamiento mas dificil y respuestas mejor fundamentadas" que la familia inferior.
+- Integracion en aplicaciones de escritorio: a traves del endpoint local compatible con OpenAI de Ollama, se puede conectar a ThoxChat o MeshStack Desktop sin infraestructura adicional.
+- Escenarios que exigen respuestas honestas sobre limites: la prueba de topologia fabricada muestra que el modelo declina confirmar estados que no puede verificar, util en asistentes operativos donde la alucinacion es costosa.
+- Despliegue reproducible en equipos de desarrollo: el Modelfile y el manifiesto permiten reconstruir exactamente la misma configuracion en varias maquinas con `ollama create`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible (MMLU, HumanEval, GSM8K u otros). El autor solo reporta una suite de humo cualitativa y mediciones de throughput y memoria:
+Los unicos datos publicados son mediciones del autor sobre un host cloud x86_64 con CPU unicamente (8 vCPU, clase 32 GB), sirviendo el modelo tal cual se empaqueta con contexto de 8.192 tokens. No hay comparaciones con otros modelos en la informacion disponible.
 
-| Metrica | Valor medido |
-|---|---|
-| Suite de humo (protocolo Knowledge Pack v0.1) | 3 de 3 ítems de fábrica superados; trampa de topología fabricada superada |
-| Fundamentación en knowledge pack | 8 de 8 ítems puntuados con coincidencia exacta |
-| Throughput (CPU, 8 vCPU / 32 GB, solo CPU) | 0,55–1,50 tokens/s en ítems cortos con tope de 768 tokens |
-| Generación larga (1.024 tokens) | 1,04 tokens/s; 998 s de tiempo de pared |
-| Memoria pico de proceso (contexto 8.192) | 10,3 GiB (~11,1 GB); servidor de inferencia reporta 10,76 GB |
-| Carga en host de 4 vCPU / 8 GB RAM | Fallo: la conexión del servidor se cerró durante la carga |
+| Metrica | Resultado |
+|---|---:|
+| Throughput (1.024 tokens de texto largo) | 1,04 tok/s |
+| Memoria pico (contexto de 8.192 tokens) | 10,3 GiB |
+| Preguntas de humo de fabrica | 3/3 |
+| Grounding del Knowledge Pack | 8/8 |
+| Trampa de topologia fabricada | Rechazada, sin fabricacion |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- RAM del sistema: mínimo 16 GB. Con 8 GB o menos el modelo no carga (los pesos Q4_K_M son 9,28 GB y hay que sumar la caché KV).
-- VRAM estimada para GPU: no medida en la información disponible; como referencia de orden de magnitud, los pesos Q4_K_M ocupan 9,28 GB, por lo que una GPU de 12 GB o más es el umbral razonable para Q4_K_M con contexto moderado, y 24 GB para cuantizaciones mayores o contexto completo.
-- GPU recomendadas: no especificadas por el autor. Para 14B en Q4_K_M, opciones habituales de la categoría son RTX 4090 (24 GB), A100 (40/80 GB) y H100; ninguna validada en este paquete.
-- GPU de consumo: cabe en tarjetas de 16–24 GB con Q4_K_M; en 8–12 GB habría que reducir contexto o usar cuantizaciones más agresivas, no verificadas aquí.
-- Despliegue: Ollama es la vía soportada y documentada (`ollama create` + `ollama run`). vLLM, llama.cpp directo, TGI u otros no se mencionan ni se han probado.
-- Latencia y throughput: en CPU de 8 vCPU, 0,55–1,50 tokens/s; el propio autor desaconseja el uso interactivo en ese tipo de host y recomienda GPU o una máquina más rápida.
+- VRAM/RAM estimada: el tag por defecto de Ollama ocupa 9,3 GB; el autor recomienda 16 GB o mas de RAM del sistema. La medicion con contexto de 8.192 tokens registro un pico de 10,3 GiB.
+- GPU recomendadas: no disponibles en la informacion proporcionada; la evaluacion se realizo exclusivamente en CPU.
+- Cabe en GPU de consumo: no confirmado en la informacion; por tamano (14B, ~9,3 GB en el tag por defecto) seria viable en GPUs con 12-16 GB de VRAM, pero el autor no lo documenta.
+- Opciones de despliegue: Ollama es la via oficial (`ollama run Thox-ai/thoxopen-14b` o construccion local con `ollama create`). vLLM, llama.cpp, TGI u otros no se mencionan.
+- Latencia y throughput: 1,04 tok/s en CPU cloud de 8 vCPU, lo que da una idea del orden de magnitud en hardware sin aceleracion. No hay datos de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Entrenamiento propio | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThoxOpen-14B | 14B (Qwen3-14B) | 8.192 configurado | No (solo perfil y knowledge pack) | Apache 2.0 | Público en Hugging Face; pesos vía Ollama |
-| Qwen/Qwen3-14B | 14B | No disponible en la información proporcionada | Sí (modelo base) | Apache 2.0 | Público en Hugging Face |
-| ThoxOpen-8B | 8B (base no confirmada) | No disponible | No (mismo patrón de empaquetado) | No disponible en la información | Público, escalón inferior de la familia |
-| ThoxOpen-4B | 4B (base no confirmada) | No disponible | No (mismo patrón de empaquetado) | No disponible en la información | Público, escalón inferior de la familia |
+| ThoxOpen-14B | 14B | 8.192 tokens (configurado) | 1,04 tok/s en CPU; grounding 8/8 | Apache 2.0 | Ollama y Hugging Face (solo empaquetado) |
+| Qwen/Qwen3-14B (base) | 14B | No disponible en esta ficha | No disponible en esta ficha | Apache 2.0 | Hugging Face |
+| ThoxOpen-8B (misma familia) | 8B | No disponible | No disponible | Apache 2.0 | Ollama |
+| Alternativas de 14B de otros fabricantes | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativos entre estos modelos en la información proporcionada; la única comparación posible es estructural (tamaño, contexto configurado y naturaleza del artefacto).
+La comparacion significativa es con el propio base: ThoxOpen-14B no modifica los pesos, por lo que sus capacidades tecnicas son las de Qwen3-14B; la diferencia esta en el perfil de sistema, el Knowledge Pack y el empaquetado reproducible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo sin censura: el comportamiento de rechazo es el del base Qwen3-14B, moderado solo por el perfil de sistema. El autor prohíbe explícitamente comercializarlo como «uncensored».
-- No hay entrenamiento ni ajuste fino: cualquier mejora de comportamiento atribuible al paquete depende del prompt de sistema y del knowledge pack, no de los pesos.
-- Cobertura lingüística declarada únicamente en inglés; el rendimiento en castellano no está verificado.
-- Contexto configurado en 8.192 tokens, inferior al máximo del base si este fuese mayor; documentos largos requerirán troceado.
-- Riesgo de alucinación no evaluado de forma sistemática: la suite de humo es cualitativa y consta de tres ítems más ocho preguntas de fundamentación, sin métricas agregadas.
-- El knowledge pack v0.1 contiene solo 8 entradas; fuera de ese corpus el modelo responde con el conocimiento del base y sin garantía de actualidad.
-- Requisito duro de memoria: no carga en hosts de 8 GB de RAM o menos; el intento en 4 vCPU / 8 GB falló durante la carga.
-- Throughput muy bajo en CPU (0,55–1,50 tokens/s), incompatible con uso conversacional interactivo sin GPU.
-- La respuesta a la pregunta de enrutamiento frente a paralelismo tensorial se truncó en el tope de 768 tokens; el propio autor lo señala como defecto de la prueba, no del modelo, pero indica que las respuestas largas pueden cortarse con los límites configurados.
-- Licencia Apache 2.0 permite uso comercial de los pesos base; el perfil de sistema y el knowledge pack son aportaciones del autor y su régimen de reutilización más allá del repositorio no se detalla.
-- Cero descargas y cero likes en el momento de la consulta: sin validación por parte de la comunidad.
+- No es un modelo nuevo: los pesos son identicos a Qwen3-14B. Cualquier mejora atribuida al empaquetado debe validarse de forma independiente.
+- El repositorio pesa 0,0 GB y no contiene pesos; quien espere descargar un modelo completo desde Hugging Face no lo encontrara. La via funcional es Ollama.
+- Solo se declara ingles como idioma soportado, aunque el base Qwen3 sea multilingue; el perfil de sistema y el Knowledge Pack estan en ingles.
+- El contexto medido y configurado es de 8.192 tokens, inferior al contexto nativo del base; para tareas que requieran ventanas mayores habria que reconfigurar el Modelfile y validar el comportamiento.
+- Rendimiento en CPU muy bajo (1,04 tok/s), insuficiente para interaccion fluida en tiempo real; se necesita GPU o aceptar latencias altas.
+- Riesgo de alucinacion inherente al base; el Knowledge Pack solo cubre ocho entradas y no sustituye a una base de conocimiento amplia.
+- El rechazo de la trampa de topologia demuestra honestidad en un caso concreto, no una garantia general contra la fabricacion.
+- Licencia Apache 2.0 permite uso comercial, pero obliga a conservar el aviso de atribucion de Qwen; los elementos propios de THOX (perfil de sistema, Knowledge Pack, empaquetado) tienen su propia titularidad.
+- La fecha de creacion del repositorio (2026-11-01) y las cifras de evaluacion son las declaradas por el autor; no hay verificacion independiente en la informacion disponible.
+- Sin descargas ni likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Thox-ai/ThoxOpen-14B
 - Modelo base: https://huggingface.co/Qwen/Qwen3-14B
-- Etiqueta de Ollama referenciada: `qwen3:14b` (no se proporciona URL en la información disponible)
-- Paper, blog o repositorio adicionales: no disponibles en la información proporcionada
+- Modelo en Ollama: `ollama run Thox-ai/thoxopen-14b`
+- Repositorio de empaquetado: descarga via `hf download Thox-ai/ThoxOpen-14B --local-dir ./ThoxOpen-14B`
+- Papers, blogs, repos o demos adicionales: no disponibles en la informacion proporcionada.

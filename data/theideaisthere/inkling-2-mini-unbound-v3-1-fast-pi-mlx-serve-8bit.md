@@ -2,127 +2,129 @@
 
 ## Resumen
 
-Inkling-2-Mini Unbound v3.1 Fast pi MLX Serve 8-bit es un pack de inferencia para Apple Silicon distribuido por el usuario theideaisthere, construido como una fusión a tres bandas sobre el modelo base thinkingmachines/Inkling-2-Mini. Combina el refinamiento Unbound v3.1, el delta de bucle Lucebox Fast y un LoRA pi-adapted de harness-hub, todo reempaquetado en el formato `inkling2_loop` de mlx-lm. El resultado es un modelo multimodal image-text-to-text de arquitectura MoE con expertos enrutados y mecanismo de bucle, empaquetado en safetensors de 8 bits y pensado para servirse con la librería mlx-serve.
+Inkling-2-Mini-Unbound-v3.1-Fast-pi-MLX-Serve-8bit es un modelo multimodal de tipo image-text-to-text publicado por el usuario theideaisthere en Hugging Face. Se trata de un merge a tres bandas que combina el modelo base nokeepai/Inkling-2-Mini-Unbound v3.1, el delta de bucle "Lucebox Fast" y el adaptador LoRA pi de harness-hub, todo ello reempaquetado en el formato `inkling2_loop` de mlx-lm para su uso con la librería mlx-serve (version minima 26.11.4). El resultado es un modelo de arquitectura MoE con 33.268.353.576 parametros totales, 24 capas y dimension oculta de 2304, distribuido en 21,2 GB de pesos en safetensors.
 
-El pack ocupa 21,18 GB en total, distribuido en 19,55 GB de shards del tronco, 0,64 GB de `mtp.safetensors` y 0,99 GB de `drafter/`, con 1.243 tensores de tronco más 54 de borrador y 81 selectores. Los parámetros totales ascienden a 33.268.353.576. Su propuesta diferencial es la eficiencia de tokens: según las mediciones del autor, resuelve un mazo de 50 preguntas duras con 99.866 tokens frente a los 621.123 de un pack Qwen4 comparable, obteniendo la misma puntuación.
+El objetivo del autor es responder a una pregunta concreta: si el LoRA pi (que aporta una mejora medida de +7 en evaluacion dura) y el delta Fast (que reduce a la mitad los tokens de razonamiento) se apilan correctamente y si la doble proteccion anti-bucle (el RL de v3.1 mas Fast) provoca un razonamiento insuficiente. Segun las mediciones del autor, la respuesta es que se apilan y que no hay infra-razonamiento.
 
-Es relevante ahora porque demuestra que la combinación de tres ingredientes (LoRA pi, delta Fast y repack MLX) apila sus beneficios sin degradar el razonamiento, y porque ofrece una vía práctica de despliegue local de un modelo MoE multimodal de 33B en hardware Apple de gama alta.
+La relevancia actual del modelo reside en su eficiencia de tokens: en un conjunto de 50 preguntas dificiles obtiene 41 aciertos con solo 99.866 tokens totales, cero paradas por presupuesto y una mediana de 416 tokens por respuesta. Incorpora decodificacion especulativa mediante un drafter propio y un cabezal MTP (multi-token prediction), con un ratio especulativo medido de 2,08 y 6,00 tokens por paso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con bucle (`inkling2_loop`), transformer con expertos enrutados y capas recurrentes |
+| Arquitectura | Transformer MoE con bucle (`inkling2_loop`), 24 capas, hidden 2304 |
 | Parametros totales | 33.268.353.576 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit (pack nativo); expertos enrutados en NVFP4 (capas 0–19) y MXFP8 (capas 20–23); tronco denso en BF16 |
+| Tipos de cuantizacion | 8-bit (pack nativo); expertos enrutados pre-cuantizados en NVFP4 (capas 0-19) y MXFP8 (capas 20-23); tensores densos en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | inkling-2-mini-unbound-terms (licencia `other`) |
-| Formato de pesos | safetensors (mlx-serve), con `mtp.safetensors` y carpeta `drafter/` |
-| Tamano del repo | 21,2 GB |
-| Tensores | 1.243 de tronco, 54 de borrador, 81 de selector |
-| Libreria de inferencia | mlx-serve >= 26.11.4 |
-| Modalidad | image-text-to-text (vision) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (1.243 tensores de tronco, 54 de draft, 81 de selector) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de thinkingmachines/Inkling-2-Mini, un MoE multimodal con expertos enrutados pre-cuantizados en NVFP4 (capas 0–19) y MXFP8 (capas 20–23), con tronco denso en BF16. Sobre esa base se aplican tres transformaciones verificadas byte a byte. Primero, un LoRA pi-adapted de harness-hub con rango 32 y alfa 64 (escala 2.0), fusionado en 96 tensores de atención BF16 (wq_du, wk_dv, wv_dv, wo_ud por 24 capas) mediante W + (α/r)·B·A en F32 con redondeo único a BF16. Segundo, el delta de Lucebox Fast (LuceLoop-26B-Fast UD-Q8_K_XL), calculado como la diferencia en los 24 tensores wo_ud y añadido con norma relativa entre 0,025 y 0,074, creciente con la profundidad. Tercero, el reempaquetado al layout `inkling2_loop` de mlx-lm, que modifica 96 tensores y deja 1.148 idénticos byte a byte.
+El modelo es un transformer MoE con arquitectura de bucle (`inkling2_loop`), de 24 capas y dimension oculta 2304. Los expertos enrutados no se han tocado en ningun merge: se distribuyen pre-cuantizados en NVFP4 para las capas 0 a 19 y en MXFP8 para las capas 20 a 23, y esos bytes viajan verbatim desde el modelo original thinkingmachines/Inkling-2-Mini. Los tensores densos se mantienen en BF16.
 
-Los expertos enrutados no se tocan en ninguna de las tres fusiones: viajan verbatim desde el release original. El pack incluye decodificación especulativa mediante un borrador (`drafter/`) y un módulo `mtp.safetensors` idéntico entre todos los packs Inkling. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en las etapas originales.
+El proceso de construccion consta de tres merges verificados byte a byte. Primero se integra el LoRA pi de harness-hub (rango 32, alfa 64, escala 2,0) en 96 tensores de atencion BF16 (wq_du, wk_dv, wv_dv, wo_ud por 24 capas) mediante la formula W + (alfa/r)·B·A en F32 con redondeo unico a BF16. Despues se aplica el delta de Lucebox Fast sobre los 24 tensores wo_ud, calculado como la diferencia entre los pesos de LuceLoop-26B-Fast UD-Q8_K_XL y los del release, con norma relativa entre 0,025 y 0,074 que crece con la profundidad. Finalmente se reempaqueta al layout `inkling2_loop` de mlx-lm: 96 tensores cambian y 1.148 quedan identicos byte a byte. El fichero `mtp.safetensors` se copia con sha identico al de otros packs Inkling.
+
+La innovacion tecnica principal es la decodificacion especulativa con un drafter dedicado (0,99 GB) mas un cabezal MTP, que permite generar 6,00 tokens por paso. El autor advierte que el ratio especulativo de 2,08 subestima la ganancia real porque la fase de razonamiento produce tokens novedosos (marcado como `reasoningCaveat: true`). No se dispone de informacion sobre el volumen de tokens de entrenamiento ni sobre la composicion del dataset original.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal image-text-to-text.
-- Razonamiento agéntico multi-paso con soporte de tool calling y function calling, estabilizado por el delta Fast según el autor.
-- Modo de razonamiento configurable (`reasoning effort high` recomendado para uso agéntico).
-- Decodificación especulativa integrada mediante drafter, con ratio medido de 2,08 y 6,00 tokens por paso.
-- Capacidades de visión (procesamiento de imagen y texto combinados).
-- Capacidades matemáticas y de resolución de problemas tipo olimpiada (OlympiadBench 5/10).
-- Capacidades multilingües: no disponible.
-- Conformidad de servidor del 99% en el probe del autor.
+- Generacion de texto y razonamiento en modo thinking, con etiquetas think y esfuerzo de razonamiento configurable (el autor recomienda `reasoning effort high` para uso agentico).
+- Procesamiento de imagen y texto conjuntamente (pipeline image-text-to-text), lo que habilita tareas de vision-lenguaje.
+- Razonamiento matematico y resolucion de problemas de competicion (evaluado en OlympiadBench).
+- Razonamiento de conocimiento general y profesional (evaluado en MMLU-Pro).
+- Razonamiento cientifico y de actualidad (evaluado en LiveBench).
+- Deteccion de vulnerabilidades y analisis de seguridad en codigo (evaluado en NIST Juliet).
+- Tool calling y function calling: el delta Fast estabiliza la ruta de llamadas a herramientas del adaptador pi.
+- Uso agentico multi-paso: evaluado con un conjunto de 88 tareas agenticas.
+- Decodificacion especulativa integrada para acelerar la inferencia.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Despliegue local en Apple Silicon para asistentes multimodales: el pack está empaquetado para mlx-serve y aprovecha la decodificación especulativa con drafter, lo que permite servir un MoE de 33B en un M5 Max de 128 GB con 77,9 tok/s de decodificación.
-- Razonamiento agéntico con tool calling: el LoRA pi está entrenado para uso agéntico con temperature 0,6, top_p 1,0 y reasoning effort high, lo que lo hace adecuado para pipelines de agentes que encadenan llamadas a herramientas.
-- Evaluación de modelos con presupuesto de tokens ajustado: su eficiencia de 99.866 tokens para un mazo de 50 preguntas duras (frente a 621.123 de un pack comparable) lo hace idóneo para entornos donde el coste por consulta o el límite de contexto son críticos.
-- Procesamiento de documentos con imagen y texto: al ser image-text-to-text, puede emplearse en tareas de extracción y descripción sobre capturas, diagramas o documentos escaneados combinados con consultas en lenguaje natural.
-- Investigación en eficiencia de inferencia: sirve como banco de pruebas para estudiar el apilamiento de anti-bucles (RL de v3.1 más delta Fast) y su efecto sobre el número de tokens de pensamiento (mediana de 515 frente a 1.255 por pregunta).
-- Resolución de problemas matemáticos y de olimpiada en local: con 5/10 en OlympiadBench y cero paradas por longitud, es adecuado para prototipado de razonamiento matemático sin depender de la nube.
-- Comparación de estrategias de cuantización: al existir packs alternativos en oQ4e y oQ8e, permite medir el impacto de la precisión sobre la calidad en hardware Apple.
+- Razonamiento agentico con llamadas a herramientas: el pack esta entrenado en el punto de entrenamiento del adaptador pi y el delta Fast estabiliza la ruta de tool calling, por lo que es adecuado para agentes que encadenan varias llamadas a funciones con esfuerzo de razonamiento alto.
+- Analisis de documentos con imagenes: al ser un modelo image-text-to-text, puede procesar capturas, diagramas o formularios junto con texto para extraer informacion estructurada.
+- Resolucion de problemas matematicos de competicion: obtiene 5 de 10 en OlympiadBench y converge en las respuestas largas sin agotar el presupuesto de tokens, lo que lo hace util en entornos con limite de contexto.
+- Auditoria de seguridad de codigo: los 4 aciertos sobre 5 en NIST Juliet indican capacidad para identificar patrones de vulnerabilidad en fragmentos de codigo.
+- Evaluacion de conocimiento profesional: con 27 de 30 en MMLU-Pro, sirve para tareas de pregunta-respuesta especializada en dominios academicos y profesionales.
+- Asistente conversacional multi-turno en local: el formato MLX y el tamano de 21,2 GB permiten desplegarlo en un Apple Silicon de gama alta sin depender de la nube.
+- Generacion de respuestas largas con presupuesto controlado: la mediana de 416 tokens por respuesta y cero paradas por longitud lo hacen adecuado para pipelines donde el coste por token es critico.
+- Prototipado rapido de agentes en macOS: mlx-serve expone el modelo como servidor compatible con la sonda llmprobe, lo que facilita la evaluacion continua durante el desarrollo.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor con `llmprobe` 0.6.18 sobre mlx-serve 26.12.2, Apple M5 Max de 128 GB, muestreo greedy (temperature 0), 2026-12-08:
+Mediciones del autor con llmprobe 0.6.18 sobre mlx-serve 26.12.2, en un Apple M5 Max de 128 GB, muestreo greedy (temperatura 0), 2026-12-08:
 
 | Metrica | Resultado |
 |---|---|
-| Agentic (88 tareas) | 67/88 (76,1%) |
-| Conformance | 99% |
-| Capability | 37/37 |
-| Fidelity | 100% (36/36) |
-| Coverage | core 9/9 · extended 14/15 · frontier 6/10 |
-| Decode | 77,9 tok/s (mediana) |
+| Agentico (88 tareas) | 67/88 (76,1%) |
+| Conformidad | 99% |
+| Capacidad | 37/37 |
+| Fidelidad | 100% (36/36) |
+| Cobertura | core 9/9 · extended 14/15 · frontier 6/10 |
+| Decodificacion | 77,9 tok/s (mediana) |
 | Prefill | 2.113,2 tok/s |
 | TTFT | 273 ms |
-| Speculative ratio | 2,08 |
-| Tokens por paso (speculative) | 6,00 |
-| Predictable / novel tok/s | 132,6 / 63,9 |
-| Tiempo total | 26,4 min (2.064.238 tokens de entrada / 68.156 de salida) |
+| Ratio especulativo | 2,08 |
+| Tokens por paso especulativo | 6,00 |
+| Tokens/s predecibles / novedosos | 132,6 / 63,9 |
+| Tiempo total | 26,4 min (2.064.238 entrada / 68.156 salida) |
 
-Mazo duro de 50 preguntas (última cifra completa, 26.12.1): 41/50 con 0 paradas por presupuesto. Desglose: MMLU-Pro 27/30, LiveBench 5/5, NIST Juliet 4/5, OlympiadBench 5/10.
+Conjunto duro de 50 preguntas:
 
-Comparativa de eficiencia de tokens frente a Qwen4-35B-A3B-Uncensored 8-bit (misma sesión, 26.12.1):
+| Metrica | Resultado |
+|---|---|
+| Puntuacion dura | 41/50 |
+| Tokens totales del conjunto | 99.866 |
+| Media por respuesta | 1.997 |
+| Mediana por respuesta | 416 |
+| Maximo | 20.707 |
+| Paradas por `finish_reason: length` | 0 |
+| MMLU-Pro | 27/30 |
+| LiveBench | 5/5 |
+| NIST Juliet | 4/5 |
+| OlympiadBench | 5/10 |
 
-| Metrica | Este pack | Qwen4-35B-A3B 8-bit |
-|---|---|---|
-| Puntuación mazo duro | 41/50 | 41/50 |
-| Tokens totales del mazo | 99.866 | 621.123 |
-| Media por respuesta | 1.997 | 12.422 |
-| Mediana por respuesta | 416 | 766 |
-| Máximo | 20.707 | 100.000 |
-| `finish_reason: length` | 0 | 4 |
-| OlympiadBench | 5/10 | 4/10 |
+El autor senala que la cobertura mide el servidor y no los pesos, y que el patron es identico en todos los packs que sirve mlx-serve. Tambien advierte que la puntuacion agentica de 67/88 refleja que el conjunto premia troncos mas profundos (40 capas) frente a las 24 capas de este modelo.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: el repo pesa 21,2 GB; en Apple Silicon se necesita al menos 24 GB de memoria unificada, y el autor lo midió en un M5 Max de 128 GB.
-- GPU recomendadas: Apple Silicon de gama alta (M5 Max, M4 Max o superiores). No está pensado para GPU NVIDIA, ya que la librería es mlx-serve.
-- Cabe en consumer GPU: no aplica en el sentido habitual; requiere Apple Silicon con memoria unificada suficiente (24 GB o más).
-- Opciones de despliegue: `mlx-serve --model theideaisthere/Inkling-2-Mini-Unbound-v3.1-Fast-pi-MLX-Serve-8bit --serve`, con mlx-serve >= 26.11.4.
-- Latencia y throughput medidos: TTFT 273 ms, prefill 2.113,2 tok/s, decode 77,9 tok/s en mediana, 6,00 tokens por paso especulativo.
-- Muestreo recomendado por el autor: temperature 0,6, top_p 1,0, reasoning effort high para uso agéntico.
+- VRAM/unificada estimada: el repo ocupa 21,2 GB (19,55 GB de tronco, 0,64 GB de mtp.safetensors, 0,99 GB de drafter). En memoria unificada de Apple Silicon se necesita espacio para los pesos mas el estado de inferencia; el autor lo ejecuta en 128 GB, aunque el modelo cabe en configuraciones menores.
+- GPU recomendadas: el formato es MLX, por lo que esta pensado para Apple Silicon (serie M). No se proporcionan datos para GPU NVIDIA o AMD.
+- Cabe en consumer GPU: si, en equipos Apple con memoria unificada suficiente; no se documenta soporte para GPU de consumo NVIDIA en este pack.
+- Opciones de despliegue: mlx-serve (version minima 26.11.4), con el comando `mlx-serve --model theideaisthere/Inkling-2-Mini-Unbound-v3.1-Fast-pi-MLX-Serve-8bit --serve`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 77,9 tok/s de decodificacion mediana, 2.113,2 tok/s de prefill y 273 ms de TTFT en un M5 Max de 128 GB. El ratio especulativo es 2,08 con 6,00 tokens por paso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Puntuacion mazo duro | Licencia | Disponibilidad |
+| Modelo | Parametros | Capas | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Este pack (v3.1 + Fast + pi, 8-bit) | 33,27B | no disponible | 41/50 | inkling-2-mini-unbound-terms | HF, mlx-serve |
-| fritskarl (v3 + Fast + pi, oQ4e) | no disponible | no disponible | no disponible | no disponible | HF |
-| vanch007 (v3.1 + pi, oQ8e) | no disponible | no disponible | no disponible | no disponible | HF |
-| Qwen4-35B-A3B-Uncensored 8-bit | 35B (A3B) | no disponible | 41/50 | no disponible | HF |
+| Este pack (v3.1 + Fast + pi, 8-bit) | 33,27 B | 24 | MLX safetensors | Apache 2.0 | Combinacion de los tres ingredientes a precision nativa |
+| fritskarl (v3 + Fast + pi, oQ4e) | no disponible | no disponible | no disponible | no disponible | Toma dos de los tres ingredientes; cuantizacion oQ4e |
+| vanch007 (v3.1 + pi, oQ8e) | no disponible | no disponible | no disponible | no disponible | Toma dos de los tres ingredientes; sin delta Fast |
+| nokeepai/Inkling-2-Mini-Unbound v3.1 (base) | no disponible | no disponible | no disponible | no disponible | Modelo base del merge |
 
-Este pack es la única combinación publicada de los tres ingredientes (v3.1, Fast y pi) en la precisión nativa del release. Los otros dos builds toman solo dos de los tres. No se dispone de datos de benchmarks de los packs alternativos en la información proporcionada.
+El autor indica que este es el unico pack publicado que combina los tres ingredientes. La comparacion cuantitativa con modelos de la misma categoria (mismo tamano o misma tarea) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia `other` bajo los términos inkling-2-mini-unbound-terms: es imprescindible revisar las condiciones antes de cualquier uso comercial.
-- Los benchmarks presentados son mediciones del propio autor con `llmprobe`, no evaluaciones independientes; deben interpretarse con cautela.
-- El ratio especulativo de 2,08 es el más bajo de los cuatro packs comparados, porque la tasa base de decodificación es la más débil (77,9 tok/s); la especulación multiplica el rendimiento existente pero no lo crea.
-- El speculative lleva `reasoningCaveat: true`: la fase de pensamiento son tokens novel, por lo que el ratio subestima la ganancia real.
-- Las métricas de coverage (core 9/9, extended 14/15, frontier 6/10) son idénticas en los cuatro packs porque miden el servidor, no los pesos; no deben leerse como calidad del modelo.
-- Riesgo de alucinación: no cuantificado en la información disponible.
-- Sesgos conocidos: no disponibles.
-- Idiomas soportados: no disponibles; no hay garantía de calidad multilingüe.
-- Dependencia estricta de mlx-serve >= 26.11.4 y de hardware Apple Silicon; no es portable a CUDA sin reconversión.
-- El pack no re-ejecutó el mazo duro el 2026-12-08; la última cifra completa es del 26.12.1.
-- El modelo base es un merge de terceros sobre thinkingmachines/Inkling-2-Mini; la trazabilidad de los datos de entrenamiento originales no está documentada en esta ficha.
+- El rendimiento agentico es de 67/88: el conjunto de tareas premia troncos mas profundos (40 capas) y este modelo tiene 24, por lo que queda por debajo de alternativas mas grandes en ese eje.
+- OlympiadBench es el punto debil: 5 de 10, aunque el autor destaca que converge en esas preguntas en lugar de gastar el presupuesto sin emitir respuesta.
+- El ratio especulativo de 2,08 subestima la ganancia real porque la fase de razonamiento genera tokens novedosos; no debe interpretarse como una medida directa de aceleracion en tareas de pensamiento.
+- La cobertura frontier es 6/10: faltan superficies del servidor como `messages/count_tokens`, herramientas MCP, eleccion con n>1, limitacion de tasa y respuestas en segundo plano. Esto afecta al servidor, no a los pesos.
+- Requiere mlx-serve 26.11.4 o superior y esta ligado al ecosistema MLX; no hay evidencia de funcionamiento en otros runtimes.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion mas alla de lo implicito en un modelo de este tamano.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los componentes del merge (LoRA pi, delta Fast) podrian tener condiciones propias no detalladas en la informacion disponible; conviene verificar las licencias de cada componente antes de un despliegue en produccion.
+- El autor recomienda temperatura 0,6, top_p 1,0 y esfuerzo de razonamiento alto para uso agentico; las mediciones se hicieron con muestreo greedy, por lo que el rendimiento en produccion puede diferir.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/theideaisthere/Inkling-2-Mini-Unbound-v3.1-Fast-pi-MLX-Serve-8bit
-- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Unbound v3.1: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound
-- Repositorio de mlx-serve: no disponible en la información proporcionada
-- Paper o blog técnico: no disponible en la información proporcionada
+- Modelo en Hugging Face: https://huggingface.co/theideaisthere/Inkling-2-Mini-Unbound-v3.1-Fast-pi-MLX-Serve-8bit
+- Modelo base: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound
+- Modelo original de la familia: thinkingmachines/Inkling-2-Mini (referenciado en la model card, sin URL directa)
+- LuceLoop-26B-Fast UD-Q8_K_XL (referenciado en la model card, sin URL directa)
+- Adaptador LoRA pi de harness-hub (referenciado en la model card, sin URL directa)
+- Scripts de merge de fritskarl: merge_lora_into_original.py y apply_delta.py (referenciados, sin URL directa)
+- Script de reempaquetado: repack_inkling2_unbound.py (referenciado, sin URL directa)

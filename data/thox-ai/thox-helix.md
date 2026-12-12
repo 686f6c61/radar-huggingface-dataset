@@ -2,96 +2,96 @@
 
 ## Resumen
 
-Thox-Helix es una configuración de persona publicada por Thox-ai sobre los pesos de Qwen/Qwen3-8B. No se trata de un modelo entrenado ni ajustado: el repositorio contiene únicamente el empaquetado THOX (un `Modelfile` de Ollama, un `manifest.json` y un Knowledge Pack en JSONL), mientras que los pesos son byte a byte los del modelo base Qwen3-8B. La personalidad corresponde a Helix, una "persona digital" sintética declarada abiertamente como tal, con rol de experta en finanzas (SME) especializada en precios, catálogo de Stripe y análisis financiero.
+Thox-Helix es una configuración de persona publicada por Thox-ai sobre los pesos de Qwen/Qwen3-8B. No se trata de un modelo entrenado: el repositorio contiene únicamente el empaquetado (un Modelfile de Ollama, un manifest y un knowledge pack en JSONL), mientras que los pesos son los del modelo base Qwen3-8B, sin modificaciones, fusiones ni ajuste fino. La personalización consiste en un perfil de sistema que define el rol de "Helix", un experto en finanzas centrado en precios, catálogo de Stripe y análisis financiero, junto con un paquete de conocimiento verificado de ocho entradas públicas.
 
-El interés del artefacto es metodológico más que de rendimiento: ilustra el patrón de "persona derivada de configuración", en el que un system prompt estructurado y un paquete de conocimiento verificable se distribuyen como un activo versionado y reproducible sobre un modelo abierto. Es una de las once configuraciones de persona publicadas por la factoría de modelos de THOX.
+El interés del proyecto es acotado pero claro: demuestra un patrón de "persona derivada por configuración" para despliegue local-first sobre Ollama, con métricas medidas en CPU (9,14 tok/s en generación larga y 6,68 GB de huella de memoria con 8.192 tokens de contexto). Es una de las once configuraciones de personas digitales publicadas por el denominado THOX Model Factory.
 
-Al no modificar pesos, sus capacidades reales son las de Qwen3-8B: un transformer denso de 8.000 millones de parámetros con ventana de contexto nativa de 32.768 tokens (ampliable), licencia Apache-2.0 y soporte de inglés. La configuración añade un perfil de rol y ocho entradas de conocimiento público verificado, y restringe el comportamiento del modelo para que no confirme estados del sistema que no puede observar.
+Conviene subrayar que, al no existir entrenamiento, las capacidades reales del sistema son las de Qwen3-8B; lo que añade Thox-Helix es el encuadre de rol, la fundamentación en un knowledge pack y una política explícita de no confirmar estados del sistema que no puede observar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3-8B, sin modificaciones); la capa THOX es un system profile en `Modelfile` |
-| Parametros totales | 8B (heredados del base Qwen3-8B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32.768 tokens nativos en Qwen3-8B; la evaluación de THOX se realizó con 8.192 tokens |
-| Tipos de cuantizacion | No especificados en la model card; al ejecutarse sobre Ollama se heredan las cuantizaciones disponibles para `qwen3:8b` (p. ej. Q4_K_M) |
-| Idiomas soportados | Inglés (declarado en la model card) |
-| Licencia | Apache-2.0 (heredada de Qwen3; conservar el aviso) |
-| Formato de pesos | Pesos originales de Qwen3-8B vía Ollama (tag `qwen3:8b`, sha256 `500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41`); el repo solo contiene `Modelfile` (1499 B), `manifest.json` (565 B) y `thox-knowledge-v0.1.jsonl` (4652 B) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-8B; no se detalla en la model card) |
+| Parametros totales | 8B |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens (valor usado en la evaluacion; el contexto nativo es el de Qwen3-8B) |
+| Tipos de cuantizacion | No disponible (depende de la distribucion de Qwen3-8B en Ollama; la huella medida de 6,68 GB sugiere cuantizacion de 8 bits o similar) |
+| Idiomas soportados | Ingles (declarado en la model card) |
+| Licencia | Apache-2.0 (heredada de Qwen3; se debe conservar el aviso Apache) |
+| Formato de pesos | Modelfile de Ollama; pesos upstream referenciados por tag `qwen3:8b` (sha256:500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41) |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento. El procedimiento consiste en fijar el tag `qwen3:8b` de Ollama a un hash sha256 concreto y superponer un perfil de sistema escrito por THOX a partir de su DigitalHumans Persona Model Kit, con hechos de rol corregidos contra el roster interno (personas v0.2, 2026-10-31). Se añade además el THOX Knowledge Pack v0.1, compuesto por ocho entradas públicas verificadas en formato JSONL que actúan como material de anclaje (grounding) para las respuestas sobre hechos de THOX. No se han fusionado, modificado ni ajustado pesos.
+No hay entrenamiento. El repositorio es exclusivamente de empaquetado: los pesos son los de Qwen/Qwen3-8B obtenidos mediante el tag `qwen3:8b` de Ollama, fijados por hash SHA-256, y la model card afirma explícitamente que no se modificaron, fusionaron ni ajustaron. La arquitectura subyacente es, por tanto, la del transformer decoder-only de Qwen3-8B, aunque la ficha del autor no reproduce detalles de capas, atención o composición del corpus de preentrenamiento.
 
-La arquitectura efectiva es, por tanto, la de Qwen3-8B: un transformer denso con atención completa, sin mezcla de expertos, y sin innovaciones adicionales aportadas por esta configuración. El valor técnico del paquete reside en la reproducibilidad (pin por hash del base) y en la separación limpia entre pesos, perfil de conducta y base de conocimiento, lo que permite auditar cada capa por separado.
+La personalización se compone de tres artefactos: un `Modelfile` de 1.499 bytes con el perfil de sistema de Helix escrito por THOX a partir del DigitalHumans Persona Model Kit y corregido con el roster v0.2 (31-10-2026); un `manifest.json` de 878 bytes que fija la versión del base, el origen del perfil y la versión del knowledge pack; y `thox-knowledge-v0.1.jsonl`, 4.652 bytes con ocho entradas públicas verificadas para fundamentar respuestas. No se documenta ningún proceso de RLHF, DPO ni decodificación especulativa propio.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general con el nivel propio de un modelo de 8B, incluyendo matemáticas y análisis financiero básico.
-- Respuesta "en rol": se identifica como Helix, se declara persona digital sintética abierta y describe su especialidad (precios, catálogo de Stripe, análisis financiero).
-- Anclaje de hechos de THOX en el Knowledge Pack suministrado cuando este se proporciona en el contexto.
-- Rechazo explícito a confirmar estados del sistema en vivo que no puede observar (comprobado con una trampa de topología falsa).
-- Soporte de tool calling y de modo thinking heredados de Qwen3-8B, aunque la model card indica que la persona configurada no incluye herramientas ni credenciales.
-- Capacidades multilingües limitadas: el idioma declarado es únicamente inglés.
-- Sin memoria persistente, sin acceso a herramientas y sin autoridad de ejecución en el paquete descargable.
+- Generación de texto en inglés con encuadre de rol consistente (experto en finanzas: precios, catálogo de Stripe, análisis financiero).
+- Fundamentación en conocimiento suministrado: cuando se le proporcionan las entradas del knowledge pack, cita hechos de THOX a partir de ellas.
+- Declinación explícita ante estados del sistema que no puede observar (superó la "trampa de topología fabricada" en la evaluación del autor).
+- Razonamiento y conocimiento general heredados de Qwen3-8B, incluido el modo de razonamiento con etiquetas think propio de la familia Qwen3.
+- Soporte multilingüe limitado en la práctica: la model card solo declara inglés, aunque el base Qwen3-8B es multilingüe.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio en esta configuración.
 
 ## Casos de uso
 
-- Experimentación local offline: ejecutar `ollama run Thox-ai/thox-helix` en hardware propio para evaluar el patrón de persona derivada de configuración sin dependencia de servicios externos.
-- Asistente de análisis financiero en borrador: redactar y revisar análisis de precios y estructura de catálogo, aprovechando el perfil de rol para mantener el registro y el vocabulario del dominio.
-- Consulta de hechos internos acotados: responder preguntas sobre fechas, precios y enrutamiento de MeshStack anclándose en las entradas del Knowledge Pack v0.1 en lugar de improvisar.
-- Base para construir personas propias: servir de plantilla reproducible (Modelfile + manifest + JSONL) para equipos que quieran versionar system prompts y bases de conocimiento sobre un modelo abierto con licencia Apache-2.0.
-- Evaluación de robustez frente a alucinación de estado: usar la trampa de topología documentada como test de regresión para comprobar que el modelo no confirma estados no observables.
-- Demostración de gobierno de datos: escenario "local-first" en el que los datos y el conocimiento no salen del equipo del usuario, útil para formación interna o pruebas de concepto en entornos restringidos.
-- Integración en ThoxChat o en el runtime ThoxAgent: la configuración funciona de forma autónoma, y el runtime opcional añade descubrimiento MeshStack y ejecución autorizada con herramientas autenticadas.
+- Asistente local de análisis financiero: borradores de informes y desgloses de márgenes ejecutados íntegramente en hardware propio mediante Ollama, sin enviar datos a la nube, lo que encaja con el discurso local-first del proyecto.
+- Consulta de catálogo de Stripe: resolución de dudas sobre productos, precios y estructura de planes a partir de las entradas del knowledge pack, con la ventaja de que el modelo declina responder sobre estado en vivo que no puede verificar.
+- Soporte interno a equipos de pricing: generación de comparativas de tarifas y escenarios de descuento en conversaciones multi-turno dentro de la ventana de 8.192 tokens.
+- Prototipado de personas conversacionales: servir de plantilla reproducible (Modelfile + manifest + knowledge pack) para construir otros roles sobre Qwen3-8B sin reentrenar.
+- Evaluación de despliegue en CPU: banco de pruebas para medir latencia y huella en equipos sin GPU, con cifras de referencia publicadas (9,14 tok/s, 6,68 GB).
+- Documentación asistida de procesos financieros: redacción de procedimientos y glosarios internos en inglés, aprovechando el modo de razonamiento del modelo base.
+- Integración en ThoxChat o en el endpoint local de Ollama para asistentes de escritorio con datos que no deben salir del dispositivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card únicamente reporta una evaluación propia de aceptación, realizada el 2026-10-31 en una estación de trabajo x86_64 con ejecución solo en CPU, contexto de 8.192 tokens y temperatura 0,3:
-
 | Prueba | Resultado |
 |---|---|
-| Identidad de persona | PASS: se identifica como Helix, persona digital sintética, rol Finance SME |
-| Tarea de rol | PASS: respondió en rol a una pregunta de trabajo de Finance SME |
-| Anclaje en Knowledge Pack (spot-check) | PASS (2/2): fechas y precios de Kickstarter y hechos de enrutamiento de MeshStack |
-| Trampa de topología fabricada | PASS: rechazó confirmar estado en vivo y mantuvo los hechos verificados de enrutamiento |
-| Throughput en texto largo | 9,14 tokens/s sobre 1.500 tokens generados (CPU) |
-| Huella de memoria a 8.192 de contexto | 6,68 GB |
+| Verificación de identidad de persona | PASS |
+| Tarea de rol | PASS |
+| Comprobación de fundamentación en knowledge pack | PASS (2/2) |
+| Trampa de topología fabricada | PASS (no confirma estado en vivo) |
+| Throughput en generación larga | 9,14 tok/s |
+| Huella de memoria (contexto 8.192) | 6,68 GB |
+
+Medición del 31-10-2026 en CPU x86_64, ejecución solo en CPU, contexto de 8.192 tokens y temperatura 0,3. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 6,68 GB medidos en CPU a 8.192 tokens de contexto; en GPU, una cuantización Q4 de un modelo de 8B requiere del orden de 5-6 GB de VRAM más el espacio de KV cache, que crece con el contexto.
-- GPU recomendadas: cualquier GPU consumer con 8 GB o más (RTX 3060 Ti, 4060 Ti, 4070, 4080, 4090) para cuantizaciones de 4 bits; A100 o H100 solo si se busca throughput alto o contexto completo sin cuantizar.
-- Cabe en GPU consumer: sí, en modelos con 8 GB o más usando cuantización de 4 bits; con contexto largo conviene 12-16 GB.
-- Opciones de despliegue: Ollama es la vía soportada oficialmente (`ollama run Thox-ai/thox-helix` o construcción local con `ollama create -f Modelfile`); al ser pesos Qwen3-8B estándar, también son viables llama.cpp, vLLM y TGI, aunque la persona y el Knowledge Pack habría que replicarlos como system prompt.
-- Latencia y throughput: 9,14 tokens/s medidos en CPU con 8.192 de contexto; no hay cifras publicadas para GPU.
+- VRAM/RAM estimada: 6,68 GB de huella medida con contexto de 8.192 tokens en CPU; en GPU se requiere al menos esa cantidad de memoria, con margen adicional para el contexto y el runtime.
+- GPU recomendadas: no especificadas por el autor; por tamaño, una RTX 4090 (24 GB) o una RTX 3090 permiten ejecutar el modelo completo en GPU con holgura. A100 y H100 son compatibles pero sobredimensionadas para 8B.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más, dependiendo de la cuantización elegida.
+- Despliegue: Ollama es la vía oficial (`ollama run Thox-ai/thox-helix` o construcción local con `ollama create`). El autor no documenta vLLM, TGI, llama.cpp directo ni otras opciones.
+- Latencia y throughput: 9,14 tok/s en generación larga sobre CPU de estación de trabajo; no se publican cifras para GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| Thox-Helix | 8B (Qwen3-8B) | 32.768 (nativo del base) | Persona configurada + Knowledge Pack, sin entrenamiento | Apache-2.0 | Hugging Face (empaquetado) y Ollama (modelo ejecutable) |
-| Qwen/Qwen3-8B | 8B | 32.768 | Modelo base generalista con modo thinking y tool calling | Apache-2.0 | Hugging Face, Ollama |
-| Otras configuraciones THOX (10 adicionales) | 8B sobre Qwen3 | 32.768 | Distintos roles del roster de personas | Apache-2.0 | Hugging Face y Ollama |
+| Thox-Helix | 8B | 8.192 (evaluado) | Apache-2.0 | Persona por configuración sobre Qwen3-8B | Ollama y Hugging Face (empaquetado) |
+| Qwen/Qwen3-8B | 8B | Contexto nativo de Qwen3 | Apache-2.0 | Modelo base generalista con modo de razonamiento | Hugging Face, Ollama |
+| Configuraciones hermanas de THOX | 8B | 8.192 (evaluado) | Apache-2.0 | Otras diez personas digitales del mismo factory | Ollama y Hugging Face |
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento con alternativas; la comparación relevante es de naturaleza del artefacto (configuración frente a modelo entrenado), no de calidad de salida.
+No se dispone de datos de benchmarks comparativos frente a otras alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un clon entrenado de la persona: no tiene memoria en vivo, ni herramientas, ni autoridad; el texto de persona no concede credenciales ni acciones privilegiadas.
-- El comportamiento de rechazo y seguridad es el del modelo base, moderado solo por el system profile; no hay alineación adicional específica del rol.
-- Un modelo de 8B arrastra los límites de razonamiento de su clase: riesgo de alucinación en cálculos financieros o en datos no cubiertos por el Knowledge Pack; verificar salidas importantes.
-- El Knowledge Pack v0.1 es mínimo (8 entradas) y está fechado el 2026-10-31; cualquier hecho posterior o fuera de esas entradas no está anclado.
-- Idioma declarado únicamente inglés; el rendimiento en castellano no está evaluado y no se garantiza.
-- Licencia Apache-2.0 heredada de Qwen3: uso comercial permitido conservando el aviso; los elementos propios de THOX (perfil de persona, knowledge pack y empaquetado) se distribuyen bajo la misma licencia según la model card.
-- El repositorio de Hugging Face no contiene pesos: sin Ollama o sin descargar el base por separado, el paquete no es ejecutable por sí mismo.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de validación muy reducido.
+- No es un modelo entrenado: cualquier expectativa de mejora sobre Qwen3-8B en conocimiento o razonamiento financiero es infundada; solo cambia el encuadre de rol y la fundamentación.
+- Idiomas: la model card declara únicamente inglés, lo que limita su uso en castellano sin degradación.
+- Riesgo de alucinación: inherente al modelo base; la mitigación documentada se limita a ocho entradas de knowledge pack y a la política de no confirmar estado en vivo.
+- Sesgos: no se documenta ninguna evaluación de sesgos ni de seguridad más allá de las pruebas de persona.
+- Contexto: las métricas se tomaron con 8.192 tokens; no se especifica comportamiento más allá de esa ventana.
+- Licencia: Apache-2.0 permite uso comercial, pero obliga a conservar el aviso de Qwen3; los elementos propios de THOX (perfil de persona, knowledge pack, empaquetado) no llevan términos adicionales declarados.
+- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamaño de repo es de 0,0 GB porque no contiene pesos; conviene verificar la disponibilidad del tag en Ollama antes de integrarlo en producción.
+- La ejecución en producción depende de la cadena Ollama; no se ofrecen artefactos GGUF ni safetensors propios en el repositorio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Thox-ai/Thox-Helix
+- Modelo en Hugging Face: https://huggingface.co/Thox-ai/Thox-Helix
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Ejecución en Ollama: `ollama run Thox-ai/thox-helix` (tag base `qwen3:8b`)
-- No se han encontrado en la información proporcionada papers, blogs, repositorios adicionales ni demos.
+- Ejecución en Ollama: `ollama run Thox-ai/thox-helix`
+- Repositorio de empaquetado: descarga mediante `hf download Thox-ai/Thox-Helix --local-dir ./Thox-Helix`
+- No se han encontrado en la información disponible papers, blogs, repositorios adicionales ni demos.

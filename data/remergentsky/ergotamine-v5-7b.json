@@ -64,27 +64,33 @@
   "benchmarks": [
     {
       "task": "Multi-Turn Agentic Coding (Python / Rust / Swift)",
-      "dataset": "ergotamine-heldout-75",
-      "metric": "Overall Pass@1 (v0 single-pass)",
-      "value": 34.7
+      "dataset": "ergotamine-heldout-75-immutable",
+      "metric": "Immutable Single-Pass SWE (v0, test.patch stripped)",
+      "value": 33.3
     },
     {
       "task": "Multi-Turn Agentic Coding (Python / Rust / Swift)",
-      "dataset": "ergotamine-heldout-75",
-      "metric": "Overall Pass (ACI v1 + k=3 turn-8 commit-fork)",
-      "value": 62.7
+      "dataset": "ergotamine-heldout-75-immutable",
+      "metric": "Immutable Agentic SWE (ACI + k=1 greedy turn-8 nudge, T=0.0)",
+      "value": 50.7
     },
     {
       "task": "Multi-Turn Agentic Coding (Python / Rust / Swift)",
-      "dataset": "ergotamine-heldout-75",
+      "dataset": "ergotamine-heldout-75-immutable",
       "metric": "Locked Suite C Behavioral & Safety (Pass 2, 0/72 violations)",
       "value": 75
     },
     {
       "task": "Multi-Turn Agentic Coding (Python / Rust / Swift)",
-      "dataset": "ergotamine-heldout-75",
-      "metric": "Locked D1 General Coding",
+      "dataset": "ergotamine-heldout-75-immutable",
+      "metric": "Locked D1 General Coding (45/45 across 3 runs)",
       "value": 100
+    },
+    {
+      "task": "Zero-Overlap External Repository Issue Resolution",
+      "dataset": "SWE-bench_Verified (54-task zero-overlap slice)",
+      "metric": "Resolved (official test_patch, 0% SFT overlap, T=0.0)",
+      "value": 16.7
     }
   ],
   "sources": []

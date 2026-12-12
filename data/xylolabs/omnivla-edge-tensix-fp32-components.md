@@ -2,96 +2,99 @@
 
 ## Resumen
 
-OmniVLA-Edge Tensix FP32 Components es un paquete de componentes de pesos derivado del modelo de politica robotica OmniVLA-Edge (NHirose/omnivla-edge), preparado por Xylolabs para su portabilidad a hardware Tenstorrent Tensix. No se trata de un modelo autonomo, sino de una exportacion de un subconjunto seleccionado de tensores del checkpoint original, reempaquetados en safetensors FP32 con layouts matematicos portables. El objetivo es facilitar la integracion de estas partes del modelo en stacks de inferencia sobre aceleradores Tensix.
+OmniVLA-Edge para Tenstorrent Tensix es una redistribución de componentes del modelo de navegación robótica NHirose/omnivla-edge, preparada por Xylolabs para su ejecución sobre aceleradores NPU de Tenstorrent (arquitecturas Wormhole y Blackhole). No se trata de un modelo de lenguaje generativo, sino de un conjunto de pesos de las partes de política (policy) del modelo original: tres ramas EfficientNet con BatchNorm plegado, proyecciones FiLM, el decodificador y las cabezas de salida.
 
-El paquete incluye tres ficheros de pesos: las ramas CNN de EfficientNet con BatchNorm plegada, las proyecciones FiLM y de imagen, y el decodificador transformer junto con las cabezas de pose, waypoint y distancia. En total son 626 tensores en float32 que ocupan aproximadamente 0,36 GB. La relevancia actual radica en que permite a desarrolladores de robotica llevar un modelo de navegacion visual-lenguaje-accion (VLA) a hardware alternativo, aunque requiere del codigo y los componentes restantes del modelo original para ejecutarse de extremo a extremo.
+El paquete se distribuye en FP32 dentro de la carpeta `components-fp32/` y ocupa aproximadamente 0,36 GB en disco (0,4 GB el repositorio completo). Incluye un script cargador (`load_components.py`) y un fichero `component.json` que describe los layouts matemáticos y los límites de entrada de cada componente, lo que permite integrar los pesos en un grafo de inferencia propio sobre Tensix sin depender del framework original.
 
-El modelo base OmniVLA-Edge es una politica de navegacion robotica que combina vision, lenguaje y accion. Este paquete concreto no es ejecutable por si solo: necesita la politica upstream, el preprocesado de observaciones, el codificador de texto CLIP y la integracion de los layouts plegados. La licencia declarada es MIT, heredada del checkpoint fuente.
+La relevancia es acotada pero concreta: ofrece pesos verificados numéricamente (RMSE normalizado máximo de 2,51e-06 frente a la referencia FP32 en CPU y PCC superior a 0,999999999996) para portar una política VLA de navegación a hardware NPU, un nicho donde escasean los artefactos listos para usar. La licencia es MIT y el idioma declarado es inglés.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Politica VLA robotica con ramas CNN EfficientNet, proyecciones FiLM y decodificador transformer |
-| Parametros totales | no disponible (el paquete contiene 626 tensores, no el modelo completo) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Política VLA de navegación (OmniVLA-Edge): tres ramas EfficientNet con BatchNorm plegado, proyecciones FiLM, decodificador y cabezas |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP32 (float32) unicamente en este paquete |
-| Idiomas soportados | en (ingles) |
-| Licencia | MIT |
-| Formato de pesos | safetensors (float32) |
+| Tipos de cuantización | FP32 (único formato publicado) |
+| Idiomas soportados | en |
+| Licencia | MIT (el código cargador genérico de Xylolabs usa Apache 2.0) |
+| Formato de pesos | safetensors (float32), más `component.json` y `load_components.py` |
 
 ## Arquitectura y entrenamiento
 
-El paquete exporta componentes de una politica de navegacion robotica multimodal. La arquitectura subyacente combina tres ramas CNN basadas en EfficientNet (con BatchNorm plegada para inferencia), proyecciones FiLM que modulan caracteristicas visuales a partir de caracteristicas de texto CLIP precalculadas, y un decodificador transformer con cabezas especificas para pose, waypoint y distancia. Los tensores se almacenan en sus layouts matematicos de origen: los filtros de convolucion conservan sus ejes de canal y kernel declarados, y las formas matriciales y tablas deterministas se documentan en `component.json`.
+El artefacto no entrena nada nuevo: redistribuye componentes del checkpoint NHirose/omnivla-edge, un modelo de visión-lenguaje-acción orientado a navegación robótica. La parte incluida corresponde a la política: tres ramas EfficientNet como extractores visuales con BatchNorm plegado en los pesos convolucionales, proyecciones FiLM para condicionamiento, un decodificador y las cabezas de predicción. El fichero `component.json` documenta los layouts matemáticos y las fronteras de entrada de cada bloque, de modo que el integrador puede reconstruir el grafo sobre Tensix.
 
-No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. El proceso de esta exportacion consiste en plegado de BatchNorm, seleccion de componentes y verificacion numerica contra la referencia FP32 original. Las comprobaciones reportadas muestran un RMSE normalizado maximo de 2,51e-06 en CNN (60 comparaciones), 6,32e-07 en FiLM (153 comparaciones) y 0 en el decodificador (9 comparaciones), con un PCC minimo superior a 0,999999999996 sobre entradas sinteticas fijas.
+No se publican en la información disponible datos sobre volumen de entrenamiento, composición del dataset ni si hubo RLHF o DPO; el modelo original es de robótica y no de chat. La innovación destacable de esta release es ingenieril: el plegado de BatchNorm en las ramas EfficientNet y la verificación numérica contra la referencia FP32 en CPU (RMSE normalizado máximo 2,51e-06 en cnn, 6,32e-07 en film y 0 en el decodificador), lo que garantiza equivalencia funcional tras la conversión de formato.
 
 ## Capacidades
 
-- Navegacion robotica visual-lenguaje-accion: el modelo base esta disenado para generar acciones de navegacion a partir de observaciones visuales e instrucciones en lenguaje natural.
-- Procesamiento multimodal: integra caracteristicas de imagen (via CNN EfficientNet) y de texto (via CLIP) mediante modulacion FiLM.
-- Prediccion de pose, waypoints y distancia: el decodificador incluye cabezas especificas para estas salidas.
-- No incluye soporte de tool calling ni function calling.
-- No incluye capacidades de agente multi-paso ni razonamiento generico.
-- Capacidades multilingues limitadas al ingles segun la model card.
-- Este paquete por si solo no ejecuta ninguna de estas capacidades: requiere la politica upstream completa.
+- Predicción de acciones de navegación a partir de observaciones visuales, como política VLA para robots móviles.
+- Extracción de características visuales mediante tres ramas EfficientNet independientes.
+- Condicionamiento de la política mediante proyecciones FiLM.
+- Decodificación y cabezas de salida para generar la acción o el comando de navegación.
+- Carga directa de pesos en safetensors FP32 para integración en grafos propios sobre Tensix.
+- Inspección de layouts y límites de entrada vía `component.json`.
+- No incluye capacidades de generación de texto, tool calling, agentes conversacionales ni modo thinking.
+- No soporta visión generalista fuera del dominio de navegación para el que fue entrenado.
 
 ## Casos de uso
 
-- Portabilidad a aceleradores Tenstorrent: el paquete permite cargar los pesos plegados en un stack de inferencia Tensix, sirviendo como base para portar la politica OmniVLA-Edge a hardware alternativo a GPU.
-- Verificacion de fidelidad numerica: los tensores y sus checksums permiten validar que una implementacion propia reproduce los valores FP32 de referencia antes de integrar el modelo completo.
-- Desarrollo de pipelines de navegacion robotica: integrado con la politica upstream, el decodificador y las cabezas permiten generar waypoints y poses para robots moviles en entornos controlados.
-- Investigacion en VLA: util para estudiar como se comportan los componentes plegados (CNN, FiLM, decoder) de forma aislada en experimentos de ablation.
-- Preprocesado y benchmarking de hardware: los ficheros safetensors FP32 sirven para medir throughput y latencia de las capas CNN y transformer en Tensix sin depender del modelo completo.
-- Integracion en sistemas de robotica industrial: combinado con el codificador CLIP y el preprocesado de observaciones, puede alimentar bucles de control de navegacion en robots con instrucciones en ingles.
+- Navegación de robots móviles en interiores: los componentes de política permiten reconstruir el pipeline de control sobre Tensix para que un robot siga instrucciones de destino a partir de su cámara, con los pesos EfficientNet y el decodificador ya verificados numéricamente.
+- Portado a NPU de Tenstorrent: el paquete está pensado para integrarse en grafo propio en Wormhole o Blackhole, evitando la dependencia del framework PyTorch original en producción y aprovechando el formato safetensors FP32.
+- Validación de equivalencia en pipelines de despliegue: los valores de RMSE y PCC publicados permiten usar esta release como referencia para comprobar que una conversión posterior (por ejemplo, a BFP o formatos propios de Tensix) no degrada la política.
+- Investigación en VLA para robótica: sirve como base para experimentar con el condicionamiento FiLM y las ramas EfficientNet sin tener que reproducir el checkpoint completo.
+- Prototipado de sistemas de asistencia a la conducción o logística interna: la política de navegación puede evaluarse en simuladores antes de desplegar en hardware.
+- Benchmarking de hardware NPU: al ser un artefacto pequeño (0,36 GB) y con comparación numérica explícita, es útil para medir latencia y throughput de operaciones convolucionales y FiLM en Tensix.
+- Educación y reproducción: el cargador `load_components.py` y el `component.json` facilitan entender la estructura interna de una política VLA sin necesidad de infraestructura de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas roboticas en la informacion disponible. La model card solo reporta comprobaciones de fidelidad numerica frente a la referencia FP32:
+No se han publicado resultados de benchmarks en la información disponible. La única métrica reportada es la comparación numérica frente a la referencia FP32 en CPU:
 
-| Componente | Comparaciones | RMSE normalizado maximo |
-|---|---:|---:|
-| CNN | 60 | 2,5115232e-06 |
-| FiLM | 153 | 6,31850881e-07 |
-| Decoder | 9 | 0 |
-
-El PCC minimo sobre estos registros supera 0,999999999996. Estas metricas miden fidelidad numerica sobre entradas sinteticas fijas, no exito en tareas roboticas. No se reporta velocidad.
+| Componente | RMSE normalizado máximo | PCC mínimo |
+|---|---|---|
+| cnn | 2,5115232e-06 | > 0,999999999996 |
+| film | 6,31850881e-07 | > 0,999999999996 |
+| decoder | 0 | > 0,999999999996 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 0,36 GB solo para los pesos de los componentes, mas espacio para buffers de trabajo.
-- GPU recomendadas: no disponible; el paquete esta orientado a aceleradores Tenstorrent Tensix, no a GPU convencionales.
-- Cabe en GPU consumer: si, por tamano (0,36 GB), aunque el paquete no esta pensado para ejecucion directa en CUDA sin la politica upstream.
-- Opciones de despliegue: carga mediante PyTorch y safetensors con el script `load_components.py` incluido; requiere integracion manual con la politica upstream.
-- Latencia y throughput: no disponibles; la model card indica explicitamente que no se reporta velocidad.
+- VRAM estimada para inferencia: aproximadamente 0,36 GB solo para los pesos en FP32; el pico real depende de las activaciones del grafo que construya el integrador y no está documentado.
+- GPU recomendadas: no aplica directamente, el destino son NPU de Tenstorrent (Wormhole, Blackhole). Para inspección o validación en CPU basta con PyTorch y safetensors.
+- Cabe en cualquier GPU consumer con holgura para los pesos, pero el objetivo de despliegue es Tensix, no CUDA.
+- Opciones de despliegue: cargador incluido `load_components.py` sobre PyTorch; integración manual en el grafo de Tensix usando `component.json`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no son aplicables a este tipo de modelo).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Tamaño | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/omnivla-edge-Tensix-FP32-Components | Componentes de politica VLA (FP32) | no disponible (626 tensores, 0,36 GB) | no disponible | MIT | Hugging Face |
-| NHirose/omnivla-edge | Politica VLA completa (modelo base) | no disponible | no disponible | no disponible | Hugging Face |
-| OmniVLA (fuente) | Politica VLA de navegacion | no disponible | no disponible | no disponible | GitHub |
+| Xylolabs/omnivla-edge-Tensix-FP32-Components | Componentes de política VLA para Tensix | 0,36 GB (FP32) | no disponible | MIT | Hugging Face |
+| NHirose/omnivla-edge | Política VLA original | no disponible | no disponible | no disponible en la información | Hugging Face |
+| Otros VLA de navegación (p. ej. variantes de OmniVLA) | Política VLA | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No se dispone de datos de rendimiento comparables entre estas opciones en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El paquete no es un modelo autonomo: requiere la politica upstream, el preprocesado de observaciones, el codificador de texto CLIP y la integracion de los layouts plegados para ejecutarse.
-- Las comprobaciones numericas se realizaron sobre entradas sinteticas fijas; el exito en tareas roboticas requiere evaluacion separada.
-- No se reporta velocidad ni latencia, lo que impide evaluar su viabilidad en bucles de control en tiempo real sin mediciones propias.
-- Idioma limitado al ingles.
-- Riesgo de alucinacion y sesgos: no documentado en la informacion disponible.
-- Restricciones de licencia: MIT para los pesos; el codigo generico del loader de Xylolabs usa Apache 2.0. Se debe conservar el aviso de copyright y permisos del upstream incluido en `LICENSE`.
-- Al ser una exportacion de componentes, cambios en la politica upstream pueden invalidar la integracion de estos layouts plegados.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni razonamiento multi-paso conversacional.
+- Solo se distribuyen componentes seleccionados de la política; no es un checkpoint completo listo para ejecutar de extremo a extremo sin trabajo de integración.
+- El único formato publicado es FP32; no hay versiones cuantizadas ni GGUF.
+- El idioma declarado es únicamente inglés.
+- Dominio restringido a navegación robótica; el comportamiento fuera de ese dominio no está caracterizado.
+- Riesgo de alucinación no aplica en el sentido de texto, pero la política puede producir acciones erróneas ante entradas fuera de distribución; no se documentan evaluaciones de robustez.
+- No se publican datos sobre sesgos del modelo original.
+- Licencia MIT para los pesos, pero el código cargador genérico de Xylolabs es Apache 2.0; conviene revisar `LICENSE`, `NOTICE` y `CODE_LICENSE` antes de uso comercial.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente.
+- La model card menciona una URL de descarga con el nombre anterior (`omnivla-edge-Tenstorrent-Tensix`); el repositorio fue renombrado el 2026-11-27, así que hay que ajustar rutas en scripts antiguos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/omnivla-edge-Tensix-FP32-Components
 - Modelo base: https://huggingface.co/NHirose/omnivla-edge
-- Repositorio OmniVLA: https://github.com/NHirose/OmniVLA/tree/5182600cb4a9ee07684e17cdd2a6cbafc56b8a68
-- Documentacion Tenstorrent: https://docs.tenstorrent.com
-- Codigo del loader: https://huggingface.co/Xylolabs/omnivla-edge-Tensix-FP32-Components/blob/main/load_components.py
-- Licencia: https://huggingface.co/Xylolabs/omnivla-edge-Tensix-FP32-Components/blob/main/LICENSE
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio OmniVLA (commit referenciado): https://github.com/NHirose/OmniVLA/tree/5182600cb4a9ee07684e17cdd2a6cbafc56b8a68
+- Documentación de Tenstorrent: https://docs.tenstorrent.com
+- Repositorio de herramientas Tensix de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Cargador de componentes: https://huggingface.co/Xylolabs/omnivla-edge-Tenstorrent-Tensix/blob/main/components-fp32/load_components.py
+- Licencia: https://huggingface.co/Xylolabs/omnivla-edge-Tenstorrent-Tensix/blob/main/LICENSE

@@ -5,7 +5,7 @@
   "author": "BlackCat1337",
   "url": "https://huggingface.co/BlackCat1337/lucid-qwen35-9b",
   "created_at": "2026-12-11T05:32:47.000Z",
-  "updated_at": "2026-12-11T05:33:55.000Z",
+  "updated_at": "2026-12-11T13:52:47.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 1,
   "trending_score": 0,
   "parameters": 9653104368,
   "parameters_human": "9.65B",
@@ -44,7 +44,7 @@
     "safetensors"
   ],
   "is_conversational": true,
-  "gated": false,
+  "gated": true,
   "disabled": false,
   "removed": false,
   "removed_at": null,

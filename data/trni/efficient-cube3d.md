@@ -2,54 +2,64 @@
 
 ## Resumen
 
-Efficient-Cube3D es la primera version cuantizada a INT4 del modelo Cube3D v0.5 de Roblox, un generador de mallas 3D a partir de texto (text-to-3D). Lo publica el usuario independiente TrNi como post-entrenamiento de cuantizacion sobre el checkpoint original `Roblox/cube3d-v0.5`, usando la libreria torchao y el metodo RTN W4A16 con group_size=128. No es un modelo nuevo: es una redistribucion optimizada de los mismos pesos, orientada a reducir requisitos de memoria sin retocar el pipeline de inferencia.
+Efficient-Cube3D es una versión cuantizada a INT4 del modelo Cube3D v0.5 de Roblox, un generador de mallas 3D a partir de texto (text-to-3D). Lo desarrolla el usuario independiente TrNi aplicando cuantización de posentrenamiento sobre los pesos del modelo base, sin reentrenamiento. El objetivo es reducir drásticamente los requisitos de memoria para que la generación de formas 3D sea viable en GPUs de gama media en lugar de exigir hardware de centro de datos.
 
-La relevancia practica esta en el ahorro de recursos. El checkpoint original en BF16 ocupa 7,17 GB y alcanza un pico de 25,4 GB de VRAM con el motor rapido; esta version baja a 1,26 GB de pesos (82 por ciento menos) y 11,3 GB de pico de VRAM (55 por ciento menos), lo que permite ejecutar generacion text-to-3D en una unica GPU de 15 GB como una NVIDIA L4, A10 o A2. La latencia declarada es de 14,2 s por generacion, practicamente identica a la del modelo BF16 con motor rapido (15,0 s), y el tiempo de arranque cae de 206,9 s a 6,9 s.
+La cuantización emplea RTN W4A16 con group_size=128 mediante torchao, aplicada a 279 de las 282 capas del transformer (se omiten `shape_proj`, `lm_head` y `bbox_proj`). El resultado es una reducción del tamaño del modelo de 7,17 GB a 1,26 GB (82 %) y del pico de VRAM de 25,4 GB a 11,3 GB (55 %), manteniendo una latencia de 14,2 s, prácticamente idéntica a la del modelo BF16 con el motor rápido (15,0 s).
 
-El pipeline se compone de dos piezas: un transformer autorregresivo (shape GPT) que genera tokens de forma y un decodificador VQ-VAE (shape tokenizer) que los convierte en malla. Solo se cuantiza el GPT; el decodificador se mantiene intacto en BF16. El modelo se distribuye con licencia OpenRAIL y esta pensado para investigacion y prototipado en hardware de gama media, no para pipelines de produccion a gran escala.
+La relevancia actual reside en que permite ejecutar generación text-to-3D en una única GPU de 15 GB, como una NVIDIA L4, A10 o A2, acercando esta capacidad a investigadores individuales y a hardware de usuario final. El modelo base Cube3D se describe en el artículo "Cube: A Roblox View of 3D Intelligence" (arXiv:2503.15475).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer autorregresivo (shape GPT) para generacion de tokens de forma + decodificador VQ-VAE (shape tokenizer) para reconstruir la malla |
-| Parametros totales | no disponible (el checkpoint BF16 original ocupa 7,17 GB, coherente con un orden de magnitud de miles de millones de parametros, pero el autor no publica el recuento) |
-| Parametros activos | no aplica (no es un modelo MoE) |
+| Arquitectura | Transformer autorregresivo de tokens de forma (shape GPT) con decodificador VQ-VAE |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT4 W4A16 por RTN (round-to-nearest), group_size=128, via `torchao.int4_weight_only`; el checkpoint base esta en BF16 |
-| Idiomas soportados | no disponible (el pipeline es text-to-3D; no se documentan idiomas del codificador de texto) |
-| Licencia | openrail (Open RAIL) |
-| Formato de pesos | `shape_gpt_rtn_int4_g128.pt` (pickle de torchao para los pesos INT4 del GPT) y `shape_tokenizer.safetensors` (decodificador VQ-VAE en BF16); configuracion en `open_model_v0.5.yaml` y metadatos en `quant_config.json` |
+| Tipos de cuantizacion | INT4 W4A16 (pesos INT4, activaciones BF16), RTN, group_size=128 |
+| Idiomas soportados | no disponible (la entrada es texto; el modelo base no declara idiomas) |
+| Licencia | openrail |
+| Formato de pesos | torchao pickle (`.pt`) para el GPT cuantizado; safetensors (BF16) para el tokenizador VQ-VAE |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Cube3D v0.5, descrito en el paper "Cube: A Roblox View of 3D Intelligence" (arXiv:2503.15475), es un generador de mallas 3D condicionado por texto. La arquitectura combina un transformer autorregresivo que emite tokens de forma (con cabezas auxiliares visibles en la configuracion de cuantizacion: `shape_proj` con in_features=16, `bbox_proj` y un `lm_head` con salida de 4099 unidades, lo que situa el vocabulario en torno a 4096 tokens mas especiales) y un decodificador VQ-VAE que transforma esa secuencia discreta en geometria de malla.
+El modelo base Cube3D v0.5 es un generador de mallas 3D que combina un transformer autorregresivo que predice tokens de forma con un decodificador VQ-VAE que convierte esos tokens en geometría de malla. Esta versión cuantizada no modifica la arquitectura ni reentrena: aplica cuantización de posentrenamiento round-to-nearest (RTN) sobre los pesos del transformer, manteniendo el tokenizador VQ-VAE en BF16 sin cambios.
 
-Esta version no reentrena nada: aplica cuantizacion post-entrenamiento de solo pesos. De las 282 capas del GPT, 279 se cuantizan a INT4 y 3 se omiten por incompatibilidad con el esquema de grupos (`shape_proj`, con solo 16 caracteristicas de entrada, por debajo del tamano de grupo; `lm_head`, por ser la cabeza de salida; y `bbox_proj`). Las activaciones permanecen en BF16 (esquema W4A16), de modo que los kernels de torchao pueden ejecutar la inferencia sin degradar el throughput. No se documentan fases de RLHF, DPO ni ajuste por preferencias, ni la composicion exacta del dataset de entrenamiento original.
+Detalles de la cuantización: W4A16 con group_size de 128, implementada con `int4_weight_only` de torchao. Se cuantizan 279 de las 282 capas; se excluyen `shape_proj` (con in_features=16, inferior al tamaño de grupo), `lm_head` (cabeza de salida con 4099 dimensiones) y `bbox_proj`. No se dispone de información sobre el volumen de datos de entrenamiento del modelo base, su composición ni sobre si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de mallas 3D a partir de descripciones textuales (pipeline `text-to-3d`).
-- Produccion de formas en 15 categorias evaluadas: animales domesticos y salvajes, vehiculos terrestres, aereos y acuaticos, arquitectura, mobiliario, instrumentos musicales, primitivas geometricas, electronica, plantas y naturaleza, herramientas y ferreteria, detalle fino, visuales originales, matematicas abstractas y topologia simetrica.
-- Reconstruccion de geometria con detalle fino en categorias sencillas (distancia de Chamfer mediana de 52,2 x 10⁻³ en vehiculos terrestres y 55,0 x 10⁻³ en animales domesticos).
-- Inferencia con los mismos pesos que el modelo base, por lo que hereda sus capacidades y sus fallos; la cuantizacion no anade funciones nuevas.
-- No se documenta soporte de tool calling, function calling, modo agente, razonamiento multi-paso, vision, audio ni modo de pensamiento. Es un modelo generativo unimodal (texto a geometria).
+- Generación de mallas 3D a partir de descripciones textuales (pipeline text-to-3D).
+- Producción de geometría con estructura topológica coherente, incluyendo simetrías y patrones superficiales.
+- Generación de formas en categorías diversas: animales, vehículos, arquitectura, mobiliario, instrumentos musicales, primitivas geométricas y objetos abstractos.
+- Control mediante prompts detallados que especifican número de elementos, formas y patrones (por ejemplo, "una piña con una corona de 8 hojas puntiagudas y superficie hexagonal").
+- Salida en formato de malla 3D renderizable con iluminación esférica armónica, especular Blinn-Phong y oclusión ambiental.
+- No soporta tool calling, agentes, visión, audio ni modo de razonamiento extendido; es un modelo generativo específico de 3D.
 
 ## Casos de uso
 
-- Prototipado de assets 3D en estudio indie: un artista escribe una descripcion y obtiene una malla base en unos 14 s sobre una GPU de 15 GB, que luego retoca en Blender; el coste de iteracion es bajo porque cada generacion no requiere reservar una GPU de 24 GB o mas.
-- Generacion por lotes en una sola GPU de gama media: con 11,3 GB de pico de VRAM, una L4 o A10 puede procesar prompts de forma secuencial para construir un catalogo de variantes de un mismo objeto cambiando el texto de entrada.
-- Docencia e investigacion en generacion 3D: el modelo cabe en un portatil con GPU de 16 GB o en una instancia cloud barata, lo que permite reproducir experimentos de generacion de mallas sin acceso a clústeres.
-- Pruebas de concepto de herramientas de contenido para videojuegos: generar primitivas geometricas, mobiliario o vehiculos como borradores de nivel antes de modelado manual.
-- Evaluacion de tecnicas de cuantizacion: sirve como caso de estudio reproducible de RTN W4A16 con torchao, ya que incluye la configuracion exacta, las capas omitidas y una tabla de calidad por categoria.
-- Filtrado de ideas en diseno industrial: generar variantes rapidas de formas (herramientas, componentes abstractos) para descartar propuestas antes de invertir tiempo en CAD, asumiendo que las categorias complejas tienen mayor varianza.
-- Demostraciones interactivas en ferias o aulas: el arranque de 6,9 s y la latencia de 14,2 s permiten una demo en vivo sin tiempos de espera largos.
+- Prototipado rápido de assets 3D para videojuegos: un diseñador describe un objeto y obtiene una malla base en unos 14 segundos, que luego puede retocar en Blender o Maya. La reducción de VRAM permite ejecutarlo en la estación de trabajo del propio artista.
+- Generación de mobiliario y decoración para entornos virtuales: la categoría `furniture` presenta una distancia de Chamfer mediana de 74,9 × 10⁻³, adecuada para bloques de entorno que se refinan después.
+- Creación de vehículos terrestres y arquitectura para escenas de simulación: son las categorías con mejor fidelidad (`vehicle_land` 52,2 y `architecture` 54,0), útiles para poblar escenarios de entrenamiento de agentes.
+- Docencia e investigación en generación 3D: al caber en una GPU de 15 GB, un laboratorio académico puede desplegar el modelo en una L4 o A10 para experimentar con prompts y evaluar geometrías sin acceso a clústeres.
+- Generación de primitivas geométricas y formas matemáticas controladas: útil para crear datasets sintéticos de formas etiquetadas con parámetros explícitos en el prompt.
+- Pruebas de concepto en hardware de consumo: investigadores individuales pueden validar pipelines text-to-3D en GPUs de gama media antes de escalar a versiones BF16 en producción.
+- Evaluación comparativa de cuantización: sirve como referencia para estudiar la degradación de calidad geométrica al pasar de BF16 a INT4 en modelos generativos 3D.
 
 ## Benchmarks y rendimiento
 
-El autor publica un conjunto de evaluacion propio de 15 categorias y 310 prompts, con distancia de Chamfer (CD) como metrica de calidad de forma (valores x 10⁻³, menor es mejor). No hay resultados de MMLU, HumanEval ni GSM8K porque el modelo no es de lenguaje.
+El autor publica una comparativa de eficiencia entre el modelo BF16 con distintos motores y la versión INT4:
 
-| Categoria | Mediana | Media | Desv. tipica | n |
+| Metrica | BF16 + Engine | BF16 + EngineFast | INT4 + EngineFast |
+|---|---:|---:|---:|
+| Tamano del modelo | 7,17 GB | 7,17 GB | 1,26 GB (82 % menos) |
+| Pico de VRAM | 21,7 GB | 25,4 GB | 11,3 GB (55 % menos) |
+| Tiempo de setup | 19,4 s | 206,9 s | 6,9 s (97 % menos) |
+| Latencia | 90,9 s | 15,0 s | 14,2 s |
+
+Calidad geométrica medida con distancia de Chamfer (CD × 10⁻³) sobre un dataset propio de 15 categorías y 310 prompts. Mediana global: 67,7.
+
+| Categoria | Mediana | Media | Desv. tip. | n |
 |---|---:|---:|---:|---:|
 | animal_domestic | 55,0 | 60,4 | 25,5 | 20 |
 | vehicle_land | 52,2 | 61,1 | 39,0 | 20 |
@@ -67,56 +77,43 @@ El autor publica un conjunto de evaluacion propio de 15 categorias y 310 prompts
 | abstract_mathematical | 107,2 | 147,4 | 124,2 | 20 |
 | symmetry_topology | 113,6 | 176,5 | 169,5 | 20 |
 
-Mediana global de distancia de Chamfer: 67,7 x 10⁻³. El autor no incluye en la model card una tabla equivalente para el modelo BF16 de referencia, solo afirma que la fidelidad de forma es "comparable".
-
-Comparativa de coste entre variantes (datos de la model card):
-
-| Metrica | BF16 + Engine | BF16 + EngineFast | INT4 + EngineFast |
-|---|---:|---:|---:|
-| Tamano de pesos | 7,17 GB | 7,17 GB | 1,26 GB (82 % menos) |
-| Pico de VRAM | 21,7 GB | 25,4 GB | 11,3 GB (55 % menos) |
-| Tiempo de arranque | 19,4 s | 206,9 s | 6,9 s (97 % menos) |
-| Latencia | 90,9 s | 15,0 s | 14,2 s |
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que no aplican a un modelo text-to-3D.
 
 ## Requisitos de hardware
 
-- VRAM de inferencia: 11,3 GB de pico con los pesos INT4 y el motor rapido, frente a 21,7-25,4 GB del modelo BF16.
-- GPU recomendadas por el autor: una unica GPU de 15 GB, citando explicitamente NVIDIA L4, A10 y A2.
-- GPU de consumo: cabe en tarjetas de 16 GB o mas, como RTX 4090, RTX 4080, RTX 4070 Ti Super o RTX 4060 Ti de 16 GB. En GPUs de 12 GB el margen es muy ajustado (11,3 GB de pico sin contar el resto del pipeline y el runtime), por lo que no es una configuracion recomendable.
-- Dependencias: torch 2.10.0+cu128, torchvision 0.25.0+cu128, torchaudio 2.10.0 y torchao 0.10.0. El fichero `.pt` es un pickle de torchao, no un checkpoint estandar de PyTorch.
-- Opciones de despliegue: inferencia nativa con torchao y PyTorch. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI; al no ser un modelo de lenguaje ni distribuirse en GGUF, esos runners no aplican.
-- Latencia y throughput: 14,2 s por generacion y 6,9 s de arranque en la configuracion medida por el autor. No se publica throughput agregado en lotes.
-- Espacio en disco: el repositorio ocupa 2,4 GB, repartidos entre los 1,26 GB del GPT cuantizado y aproximadamente 1,10 GB del decodificador VQ-VAE en BF16.
+- VRAM estimada para inferencia: 11,3 GB de pico en la configuración INT4 + EngineFast; el modelo BF16 original requiere 25,4 GB en la misma configuración.
+- GPU recomendadas: NVIDIA L4, A10 o A2 de 15 GB; también cabe en GPUs de consumo con 12 GB o más de VRAM, como la RTX 3060 de 12 GB o la RTX 4070.
+- Cabe en GPU de consumo: sí, en modelos con al menos 12 GB de VRAM efectiva.
+- Dependencias de software: torch 2.10.0+cu128, torchvision 0.25.0+cu128, torchaudio 2.10.0 y torchao 0.10.0. El archivo `.pt` es un pickle de torchao que requiere kernels compatibles para la inferencia INT4.
+- Opciones de despliegue: el flujo documentado es la inferencia directa con torch y torchao; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no son aplicables a este tipo de modelo.
+- Latencia y throughput: 14,2 s por generación en la configuración de referencia; el tiempo de setup se reduce a 6,9 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Pico de VRAM | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| TrNi/efficient-cube3d | no disponible | no disponible | 11,3 GB (INT4) | openrail | Hugging Face, torchao |
-| Roblox/cube3d-v0.5 (base BF16) | no disponible | no disponible | 21,7-25,4 GB | no disponible en la informacion proporcionada | Hugging Face |
-| Otros generadores text-to-3D (Shap-E, TRELLIS, Hunyuan3D, TripoSG y similares) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | VRAM pico | Tamano | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Efficient-Cube3D (este) | no disponible | no disponible | 11,3 GB | 1,26 GB | openrail | Hugging Face (TrNi) |
+| Cube3D v0.5 (BF16) | no disponible | no disponible | 25,4 GB | 7,17 GB | openrail | Hugging Face (Roblox) |
 
-La busqueda web realizada no devolvio informacion util sobre alternativas comparables: los resultados obtenidos eran contenido de foros sin relacion con el modelo. La unica comparacion con datos verificables en la documentacion disponible es la del propio autor entre la variante BF16 y esta variante INT4, recogida en la seccion de benchmarks.
+No se dispone de información sobre otros modelos text-to-3D comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Varianza alta en categorias complejas: `symmetry_topology` tiene una media de 176,5 x 10⁻³ con desviacion tipica de 169,5, y `tool_hardware` pasa de una mediana de 63,7 a una media de 139,5 (desviacion 193,7). Esto indica generaciones muy dispares dentro de la misma categoria, con casos claramente fallidos.
-- Rendimiento flojo en categorias organicas y abstractas: `nature_plant` (mediana 111,3) y `abstract_mathematical` (107,2) quedan muy por encima de la mediana global de 67,7.
-- La degradacion introducida por la cuantizacion no esta cuantificada: el autor afirma fidelidad "comparable" y "misma velocidad de inferencia", pero no publica la tabla de distancia de Chamfer del modelo BF16 con la que contrastar. No es posible verificar el coste real en calidad de la cuantizacion RTN.
-- Riesgo de geometria defectuosa: como todo generador de mallas, puede producir topologias no manifold, caras invertidas o volumenes desconectados. En un flujo de produccion hace falta una fase de reparacion (remallado, comprobacion de manifold y de normales).
-- Idiomas y prompts: no se documenta que idiomas soporta el condicionamiento textual ni si hay prompts multilingues. Conviene asumir solo ingles salvo verificacion propia.
-- Licencia OpenRAIL: no es una licencia de codigo abierto en sentido estricto. Incluye clausulas de uso restringido que hay que revisar antes de un uso comercial, y la licencia del modelo base (Roblox/cube3d-v0.5) tambien debe respetarse al tratarse de pesos derivados.
-- Adopcion muy baja: 0 descargas y 8 "likes" en los metadatos consultados. No hay validacion independiente de los numeros publicados ni issues de terceros que confirmen el comportamiento en otras configuraciones.
-- Dependencias fragiles: el pickle de torchao exige `torchao==0.10.0` y `torch 2.10.0+cu128`; ficheros de este tipo dependen de la version de la libreria que los serializo y pueden fallar al cargarse con otras versiones.
-- Ausencia de datos clave: no hay informacion sobre parametros totales, longitud de contexto, composicion del dataset ni metodo de alineacion, lo que dificulta la reproduccion de resultados.
+- La cuantización INT4 degrada la fidelidad geométrica en casos de detalle fino: el propio autor documenta el fallo del patrón de encaje en el prompt "lace doily", donde se pierde la trama.
+- Alta varianza en categorías complejas: `symmetry_topology` (media 176,5, desviación 169,5) y `tool_hardware` (media 139,5, desviación 193,7) muestran resultados muy inconsistentes.
+- El modelo genera geometría en gris, sin color; los renders de ejemplo usan iluminación de grises únicamente.
+- No se declaran idiomas soportados; el comportamiento multilingüe de los prompts es desconocido.
+- Riesgo de alucinación geométrica: el modelo puede producir formas que no corresponden a la descripción, especialmente en objetos abstractos o matemáticos.
+- Licencia openrail: conviene revisar sus términos antes de uso comercial, ya que impone condiciones sobre el uso y la redistribución.
+- Dependencia de versiones muy específicas de torch y torchao; incompatibilidades de versión pueden romper la inferencia INT4.
+- El repositorio tiene 0 descargas y 10 likes en el momento de la consulta, por lo que la validación comunitaria es escasa.
+- No se dispone de información sobre sesgos del modelo base ni sobre su comportamiento en prompts ambiguos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/TrNi/efficient-cube3d
-- Modelo base: https://huggingface.co/Roblox/cube3d-v0.5
-- Repositorio GitHub de la version eficiente: https://github.com/TrNi/efficient-cube3d
+- Modelo base Cube3D v0.5: https://huggingface.co/Roblox/cube3d-v0.5
+- Repositorio GitHub del autor: https://github.com/TrNi/efficient-cube3d
 - Tutorial en Google Colab: https://drive.google.com/file/d/1-mWdiDHJIozQnKC-bP9TmaWR0fQLRo2X/view?usp=sharing
-- Libreria de cuantizacion torchao: https://github.com/pytorch/ao
-- Paper de referencia: Cube: A Roblox View of 3D Intelligence, arXiv:2503.15475 (https://arxiv.org/abs/2503.15475)
-
-Nota: la busqueda web asociada a esta ficha no devolvio resultados relevantes sobre el modelo; los unicos enlaces utiles proceden de la model card y de los metadatos de Hugging Face.
+- torchao: https://github.com/pytorch/ao
+- Articulo "Cube: A Roblox View of 3D Intelligence": https://arxiv.org/abs/2503.15475

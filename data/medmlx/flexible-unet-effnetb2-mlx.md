@@ -2,96 +2,93 @@
 
 ## Resumen
 
-FlexibleUNet · Endoscopy es un modelo de segmentación semántica de imágenes médicas desarrollado por MedMLX, orientado a la detección de instrumental quirúrgico en fotogramas RGB de endoscopia. Combina un codificador EfficientNet-B2 con un decodificador U-Net (FlexibleUNet, la implementación de MONAI) y se distribuye específicamente para Apple Silicon mediante MLX, la librería de computación tensorial de Apple. El modelo se presenta como un fine-tuning del checkpoint `MONAI/endoscopic_tool_segmentation` y está pensado para ejecución local en dispositivos con chip de la serie M.
+FlexibleUNet con encoder EfficientNet-B2 es un modelo de segmentación de imágenes médicas para la detección de instrumental quirúrgico en fotogramas de endoscopia RGB. El modelo original y los pesos provienen del bundle `endoscopic_tool_segmentation` del MONAI Consortium, construido sobre la arquitectura U-Net de Ronneberger et al. (2015) y el encoder EfficientNet de Tan y Le (2019). Este repositorio concreto es un repackaging del autor MedMLX para ejecutar el modelo de forma nativa en Apple Silicon mediante el framework MLX.
 
-A diferencia de los modelos de lenguaje generativos, se trata de un modelo discriminativo de visión por computador: recibe una imagen y devuelve una máscara de segmentación a resolución completa. Su relevancia radica en el ecosistema de despliegue: pesos nativos en formato MLX (safetensors) y una librería de inferencia (`flexible-unet-mlx`) que permite ejecutar el modelo en Mac sin depender de CUDA ni de infraestructura en la nube, lo que facilita prototipado e investigación en entornos locales.
+La relevancia de esta ficha no está en el modelo en sí, sino en el formato de despliegue: permite ejecutar un modelo de segmentación médica en hardware de consumo de Apple (chips M-series) sin depender de CUDA ni de infraestructura cloud. El modelo recibe un fotograma de endoscopia y devuelve una máscara de segmentación a resolución completa con la silueta del instrumento quirúrgico.
 
-El modelo se publica con licencia Apache-2.0 y está explícitamente marcado por el autor como no validado para uso clínico, restringido a investigación y educación. El repositorio no contiene pesos de gran tamaño (0.0 GB reportados), lo que sugiere que los artefactos se descargan por separado o que el repositorio aloja principalmente el archivo de pesos safetensors junto con la documentación.
+Se trata de un modelo de visión por computador, no de un modelo de lenguaje: no genera texto, no tiene ventana de contexto y no soporta tool calling. Su único cometido es la segmentación semántica binaria de instrumental en imágenes endoscópicas, con fines de investigación y educación, y no está validado para uso clínico.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | FlexibleUNet (decodificador U-Net + codificador EfficientNet-B2) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada de imagen RGB) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (etiquetas y documentación) |
+| Arquitectura | U-Net (decoder) + EfficientNet-B2 (encoder), FlexibleUNet |
+| Parámetros totales | no disponible (no publicado en la información proporcionada) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | en (inglés; etiquetas y documentación) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (nativo MLX) |
+| Formato de pesos | no disponible (repo de 0.0 GB; pesos descargados desde el repositorio en una revisión fijada) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue el esquema FlexibleUNet de MONAI: un codificador convolucional EfficientNet-B2 (referencia arXiv:1905.11946) que extrae características multiescala y un decodificador tipo U-Net (referencia arXiv:1505.04597) que reconstruye la máscara de segmentación a resolución completa. El modelo parte del checkpoint `MONAI/endoscopic_tool_segmentation` y se ha convertido y adaptado al formato nativo de MLX para su ejecución en Apple Silicon con backend Metal.
+La arquitectura es un FlexibleUNet de MONAI: un decoder tipo U-Net con conexiones skip que reconstruye la máscara a resolución completa, acoplado a un encoder EfficientNet-B2 preentrenado. EfficientNet-B2 emplea escalado compuesto de profundidad, anchura y resolución, lo que aporta un buen equilibrio entre precisión y coste computacional para un backbone de segmentación. La entrada es un fotograma RGB de endoscopia y la salida es una máscara binaria del instrumental quirúrgico.
 
-No se especifican en la información disponible el número de tokens de entrenamiento (no aplica, es visión), la composición exacta del dataset de fine-tuning, ni si se aplicaron técnicas de aumento de datos, balanceo de clases o validación cruzada. Tampoco se detalla el número de parámetros del modelo ni el coste computacional de la inferencia. La innovación principal declarada es el propio empaquetado MLX y la integración con el pipeline `flexible-unet-mlx`, no una innovación arquitectónica sobre el modelo base.
+El entrenamiento corresponde al bundle original `endoscopic_tool_segmentation` del MONAI Model Zoo; este repositorio no entrena ni ajusta el modelo, solo repackagea los pesos publicados para MLX. No se dispone en la información proporcionada de detalles sobre el número de imágenes de entrenamiento, la composición del dataset, el número de épocas ni si hubo aumentación de datos o validación cruzada. Tampoco se documenta ninguna innovación técnica adicional más allá de la conversión a MLX para ejecución nativa en Metal.
 
 ## Capacidades
 
-- Segmentación binaria de instrumental quirúrgico en fotogramas RGB de endoscopia.
+- Segmentación semántica binaria de instrumental quirúrgico en fotogramas de endoscopia RGB.
 - Salida de máscara a resolución completa de la imagen de entrada.
-- Inferencia nativa en Apple Silicon mediante MLX y Metal.
-- Ejecución local sin dependencia de CUDA ni de servicios en la nube.
-- Integración con Python 3.13 a través del paquete `flexible-unet-mlx`.
-- Descarga de pesos mediante `huggingface-hub` con revisión fijada.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto.
-- No dispone de modo thinking, visión general, audio ni capacidades multimodales más allá de la imagen RGB de entrada.
-- Capacidad multilingüe no aplica: el modelo no procesa lenguaje natural.
+- Ejecución nativa en Apple Silicon mediante MLX y Metal.
+- Integración con la CLI `medmlx` y su servidor MCP para flujos automatizados.
+- Uso como librería Python (`flexible_unet_mlx.run`) para pipelines propios.
+- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingües ni de visión general: está especializado en endoscopia.
 
 ## Casos de uso
 
-- Investigación en segmentación de instrumental endoscópico: el modelo permite reproducir y comparar resultados sobre el dataset de endoscopia sin necesidad de GPU dedicada, usando un Mac con chip M como estación de trabajo.
-- Prototipado rápido de pipelines de visión médica: gracias a la API `run()` del paquete `flexible-unet-mlx`, se puede integrar la segmentación en un script de Python en pocas líneas para validar ideas antes de escalar a infraestructura mayor.
-- Docencia y formación: al ejecutarse localmente y con licencia Apache-2.0, es adecuado para talleres sobre segmentación semántica y arquitecturas U-Net en entornos académicos.
-- Preprocesado en estudios de análisis de vídeo quirúrgico: la máscara de instrumental puede alimentar etapas posteriores como seguimiento de herramientas, estimación de pose o análisis de fases quirúrgicas.
-- Evaluación comparativa de codificadores: al estar basado en EfficientNet-B2, sirve como referencia para comparar variantes de backbone en tareas de segmentación endoscópica.
-- Despliegue en dispositivos de borde para demostraciones: la inferencia en Apple Silicon permite mostrar el modelo en ferias, demos o entornos sin conectividad, siempre fuera de contexto clínico real.
-- Generación de datasets anotados de forma asistida: las máscaras predichas pueden usarse como preanotación para revisión humana en la construcción de nuevos conjuntos de datos.
+- Investigación en segmentación de instrumental quirúrgico: el modelo permite reproducir experimentos de segmentación endoscópica en un portátil con chip Apple M-series, sin necesidad de GPU NVIDIA ni de entorno cloud.
+- Prototipado rápido de pipelines de visión médica: un investigador puede cargar el modelo con `flexible_unet_mlx.run` y obtener máscaras sobre un directorio de fotogramas para evaluar cualitativamente la calidad de la segmentación antes de escalar a un entorno de entrenamiento.
+- Docencia y formación: sirve para ilustrar en clase cómo funciona una U-Net con encoder EfficientNet sobre datos médicos reales, ejecutándose en el propio ordenador del alumno.
+- Automatización de anotación asistida: las máscaras predichas pueden usarse como preanotaciones que un experto revisa y corrige, acelerando la creación de datasets de segmentación endoscópica.
+- Integración en herramientas de análisis offline: mediante el servidor MCP de MedMLX, el modelo puede invocarse desde asistentes o scripts que procesen lotes de fotogramas de vídeo endoscópico en local.
+- Evaluación comparativa de backbones: al ser un repackaging fiel del bundle de MONAI, permite comparar el rendimiento de EfficientNet-B2 frente a otros encoders en la misma tarea sin cambiar de framework.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al ser un modelo convolucional de tamaño moderado (EfficientNet-B2), la huella de memoria es reducida en comparación con modelos generativos, pero no se proporcionan cifras.
-- GPU recomendadas: el modelo está diseñado para Apple Silicon (series M1, M2, M3, M4 y posteriores) con backend Metal. No se documenta soporte para GPU NVIDIA.
-- Compatibilidad con GPU de consumo: no aplica en el sentido habitual; el target es hardware Apple, no tarjetas gráficas discretas.
-- Opciones de despliegue: paquete `flexible-unet-mlx` (Python 3.13) sobre MLX; descarga de pesos con `huggingface-hub`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles.
+- Hardware objetivo: Apple Silicon (chips M-series) con Metal; el modelo está empaquetado específicamente para MLX.
+- VRAM estimada: no disponible; al ejecutarse en memoria unificada de Apple Silicon, el consumo depende del chip y de la resolución de entrada.
+- GPU recomendadas: cualquier chip Apple M-series; no se documentan requisitos mínimos concretos.
+- Cabe en GPU de consumo: sí, en el sentido de que está diseñado para hardware de consumo Apple; no se indica compatibilidad con GPU NVIDIA o AMD.
+- Opciones de despliegue: CLI `medmlx`, servidor MCP de MedMLX, paquete Python `flexible-unet-mlx` (>=0.4.1), Python 3.13.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Tarea | Licencia | Despliegue | Contexto / entrada |
+| Modelo | Arquitectura | Tarea | Framework | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MedMLX/flexible-unet-effnetb2-mlx | FlexibleUNet + EfficientNet-B2 | Segmentación de instrumental endoscópico | Apache-2.0 | MLX (Apple Silicon) | Imagen RGB |
-| MONAI/endoscopic_tool_segmentation | FlexibleUNet (modelo base) | Segmentación de instrumental endoscópico | no disponible en la información | PyTorch / MONAI | Imagen RGB |
-| Otros modelos de segmentación médica | no disponible | no disponible | no disponible | no disponible | no disponible |
+| MedMLX/flexible-unet-effnetb2-mlx | U-Net + EfficientNet-B2 | Segmentación de instrumental endoscópico | MLX (Apple Silicon) | Apache-2.0 | Hugging Face |
+| MONAI/endoscopic_tool_segmentation | U-Net + EfficientNet-B2 | Segmentación de instrumental endoscópico | PyTorch (MONAI) | Según bundle original | Hugging Face / MONAI Model Zoo |
+| Otros bundles de MONAI Model Zoo | Varias (U-Net, UNETR, etc.) | Segmentación médica diversa | PyTorch (MONAI) | Según bundle | MONAI Model Zoo |
 
-La comparativa se limita al modelo base del que deriva, ya que la información proporcionada no incluye datos de rendimiento ni especificaciones de alternativas comparables.
+La comparación directa más relevante es con el bundle original de MONAI, del que este repositorio deriva: mismos pesos y misma arquitectura, pero distinto runtime (MLX frente a PyTorch). No se dispone de datos de rendimiento comparativo entre ambas versiones en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor indica explícitamente que el modelo es para investigación y educación y no está validado para uso clínico.
-- No se han publicado métricas de rendimiento (Dice, IoU, precisión, recall) en la información disponible, por lo que no es posible evaluar su calidad objetiva.
-- El dominio de aplicación es estrecho: fotogramas RGB de endoscopia con instrumental quirúrgico; no se garantiza su comportamiento en otras modalidades de imagen médica.
-- Posibles sesgos derivados del dataset de entrenamiento original (MONAI), cuya composición no se detalla: variabilidad de iluminación, tipos de instrumentos, anatomías y poblaciones no está documentada.
-- Riesgo de falsos negativos o positivos en condiciones de baja visibilidad, oclusión, sangrado o artefactos de imagen, no cuantificado.
-- La licencia Apache-2.0 permite uso comercial, pero la ausencia de validación clínica desaconseja cualquier aplicación en diagnóstico o asistencia quirúrgica real.
-- Dependencia del ecosistema Apple Silicon y MLX: no es portable directamente a CUDA sin conversión.
-- El repositorio reporta 0.0 GB de tamaño, lo que puede indicar que los pesos se distribuyen por otra vía o que el artefacto principal no está incluido en el cómputo mostrado; conviene verificar la integridad de los archivos antes de usarlo.
-- Idioma: la documentación y etiquetas están en inglés; el modelo no procesa texto.
+- No validado para uso clínico: el propio autor indica que es para investigación y educación.
+- Especializado exclusivamente en endoscopia: no generaliza a otras modalidades de imagen médica ni a visión general.
+- Sesgos desconocidos: no se documenta la composición del dataset de entrenamiento, por lo que no se pueden evaluar sesgos demográficos, de equipamiento o de iluminación.
+- Riesgo de fallo en dominios distintos: cambios de endoscopio, iluminación, tipo de tejido o resolución pueden degradar la segmentación sin aviso.
+- Restricciones de plataforma: depende de MLX y Apple Silicon; no es portable a CUDA sin reconversión.
+- Licencia Apache-2.0 permite uso comercial, pero la advertencia de no validación clínica debe respetarse en cualquier despliegue en producción sanitaria.
+- Sin datos de benchmarks: no hay métricas publicadas (Dice, IoU) en la información disponible para estimar su calidad objetiva.
 
 ## Enlaces
 
-- [Hugging Face: MedMLX/flexible-unet-effnetb2-mlx](https://huggingface.co/MedMLX/flexible-unet-effnetb2-mlx)
-- [Repositorio GitHub: flexible-unet-mlx](https://github.com/MedMLX/flexible-unet-mlx)
-- [Documentación de ejecución](https://github.com/MedMLX/flexible-unet-mlx/blob/main/README.md#run)
-- [Archivos del modelo](https://huggingface.co/MedMLX/flexible-unet-effnetb2-mlx/tree/main)
-- [Licencia Apache-2.0](https://huggingface.co/MedMLX/flexible-unet-effnetb2-mlx/blob/main/LICENSE)
-- [Notices](https://huggingface.co/MedMLX/flexible-unet-effnetb2-mlx/blob/main/NOTICE)
-- [Paper MedMLX (medRxiv)](https://doi.org/10.64898/2026.10.28.26366762)
-- [U-Net: Convolutional Networks for Biomedical Image Segmentation (arXiv:1505.04597)](https://arxiv.org/abs/1505.04597)
-- [EfficientNet: Rethinking Model Scaling for Convolutional Neural Networks (arXiv:1905.11946)](https://arxiv.org/abs/1905.11946)
-- [Modelo base: MONAI/endoscopic_tool_segmentation](https://huggingface.co/MONAI/endoscopic_tool_segmentation)
+- Hugging Face: https://huggingface.co/MedMLX/flexible-unet-effnetb2-mlx
+- Página del modelo: https://medmlx.org/models/flexible-unet-mlx/
+- GitHub del repackaging: https://github.com/MedMLX/flexible-unet-mlx
+- CLI y servidor MCP: https://github.com/MedMLX/medmlx
+- Modelo original (MONAI): https://huggingface.co/MONAI/endoscopic_tool_segmentation
+- Repositorio original: https://github.com/Project-MONAI/model-zoo
+- Paper U-Net: https://arxiv.org/abs/1505.04597
+- Paper EfficientNet: https://arxiv.org/abs/1905.11946
+- Paper MedMLX: https://doi.org/10.64898/2026.10.28.26366762
+- Licencia: https://huggingface.co/MedMLX/flexible-unet-effnetb2-mlx/blob/main/LICENSE
+- Notices: https://huggingface.co/MedMLX/flexible-unet-effnetb2-mlx/blob/main/NOTICE

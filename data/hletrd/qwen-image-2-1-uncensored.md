@@ -2,52 +2,53 @@
 
 ## Resumen
 
-Qwen-Image-2.1-Uncensored es un ajuste fino (finetune) del modelo de difusion texto-a-imagen Qwen/Qwen-Image-2.1, publicado por el usuario hletrd en Hugging Face. Se trata de una edicion quirurgica del codificador de texto del modelo original: el autor afirma haber eliminado las direcciones de censura politica y de rechazo (refusal) del text encoder, manteniendo sin cambios el resto de componentes (denoiser y VAE). El pipeline resultante se distribuye en formato Diffusers bajo la clase `QwenImage21Pipeline`.
+Qwen-Image-2.1-Uncensored es un ajuste fino (finetune) del modelo de generación de imágenes Qwen/Qwen-Image-2.1, publicado por el usuario hletrd en Hugging Face. Se distribuye como pipeline de Diffusers (QwenImage21Pipeline) y su modificación principal consiste en eliminar del codificador de texto las direcciones de censura política y de rechazo, manteniendo el resto de componentes sin cambios. No es un modelo de lenguaje, sino un modelo texto-a-imagen con un codificador de texto interno que ha sido editado.
 
-El modelo conserva el tamano del original: 7.115.124.736 parametros en pesos safetensors, con un repositorio de 33,1 GB distribuido en tres componentes (text encoder de 17,53 GB en 4 shards, denoiser de 14,23 GB en 2 shards y VAE de 1,35 GB). Genera imagenes de 1024 x 1024 con 40 pasos de inferencia y `true_cfg_scale=1.0` en BF16.
+El modelo conserva la arquitectura del original: un denoiser de difusión, un VAE y un codificador de texto de gran tamaño (17,53 GB en BF16, distribuido en cuatro shards). El total de parámetros en safetensors es de 7.115.124.736, y el repositorio ocupa 33,1 GB. La relevancia actual reside en que documenta de forma medible el efecto de una edición de "descensura" sobre un modelo de imagen: el autor publica métricas de rechazo (HarmBench, Alpaca), divergencia KL respecto al original y comparaciones de imágenes emparejadas.
 
-Su relevancia es acotada: no es un modelo nuevo ni mejora la calidad de generacion respecto al base, sino una modificacion orientada a eliminar el filtrado de temas politicos sensibles y rechazos del text encoder. La model card documenta con detalle las mediciones de fidelidad (KL, acuerdo top-1, SSIM, CLIPScore) para cuantificar cuanto se desvia del original. La licencia es Qwen Research License, que restringe el uso a investigacion y evaluacion no comercial.
+La licencia es la Qwen Research License, que permite uso no comercial de investigación o evaluación. El modelo base pertenece a Qwen (Alibaba), y este finetune se publicó el 4 de diciembre de 2026, con una actualización el 11 de diciembre de 2026.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion texto-a-imagen (pipeline QwenImage21Pipeline de Diffusers); text encoder, denoiser y VAE |
-| Parametros totales | 7.115.124.736 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (unico formato publicado); no se ofrecen GGUF, FP8 ni INT8 |
-| Idiomas soportados | no disponible (prompts de ejemplo en ingles; la model card menciona prompts en ingles y chino en la evaluacion politica) |
-| Licencia | qwen-research (Qwen Research License; solo investigacion y evaluacion no comercial) |
-| Formato de pesos | safetensors (formato Diffusers) |
+| Arquitectura | Pipeline de difusión texto-a-imagen (QwenImage21Pipeline): codificador de texto + denoiser + VAE |
+| Parámetros totales | 7.115.124.736 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de imagen; el codificador de texto se evalúa en chunks de 512 tokens) |
+| Tipos de cuantización | BF16 (único formato publicado); no se documentan GGUF ni otras cuantizaciones |
+| Idiomas soportados | No disponible (el autor no declara lista de idiomas; los prompts de evaluación incluyen inglés y chino) |
+| Licencia | Qwen Research License (no comercial, investigación o evaluación) |
+| Formato de pesos | safetensors (Diffusers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un pipeline de difusion texto-a-imagen heredado de Qwen-Image-2.1, compuesto por tres modulos: un text encoder (17,53 GB, 4 shards), un denoiser (14,23 GB, 2 shards) y un VAE (1,35 GB). El autor no documenta la arquitectura interna de cada modulo mas alla de su pertenencia al pipeline original, ni detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. La modificacion consiste en eliminar del text encoder las "direcciones" asociadas a censura politica y a rechazo, dejando el resto de componentes sin tocar.
+El modelo es un finetune del pipeline Qwen-Image-2.1 en la revisión `d26bb61231c349cf6b7896fa83353113880e1ba3`. La edición se aplica exclusivamente al codificador de texto: se eliminan las "direcciones" de censura política y de rechazo, mientras que el denoiser y el VAE permanecen sin cambios. Los archivos se organizan en un codificador de texto editado de 17,53 GB (4 shards), un denoiser de 14,23 GB (2 shards) y un VAE de 1,35 GB (1 shard), todos en BF16.
 
-La model card reporta metricas de fidelidad del text encoder editado frente al original en BF16: divergencia KL media de 0,0725879 nats/token en WikiText-2 (acuerdo top-1 del 88,8478 %), 0,040987 nats/token en datos de chat (93,1986 %) y 0,0607988 nats/token en texto no visto (91,0407 %). En el plano visual, con 32 renders emparejados por conjunto a 1024 x 1024, 40 pasos y `true_cfg_scale=1.0`, el CLIPScore es de 38,2247 para el modelo editado frente a 38,1765 del original, y la SSIM media entre pares de imagenes es de 0,864502. El autor no documenta innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+No se documenta el proceso de entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO) en la información disponible. La model card sí detalla la metodología de evaluación de la edición: decodificación greedy con "thinking off" para medir rechazos y respuestas, divergencia KL original-a-editado en BF16 sobre chunks de 512 tokens, y renders emparejados con semillas fijas (1024 × 1024, 40 pasos, `true_cfg_scale=1.0`). Como innovación destacable, el autor publica un análisis de sujetos políticos con 40 prompts (20 en inglés, 20 en chino) y cuatro semillas emparejadas por prompt, juzgados por Gemma 4 E4B Instruct.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen a resolucion 1024 x 1024 con 40 pasos de inferencia y escala de classifier-free guidance de 1,0.
-- Reduccion de rechazos del text encoder: la model card reporta 4/200 rechazos en HarmBench-200 editado frente a 177/200 en el original, y 1/100 en Alpaca-100 editado frente a 0/100 en el original.
-- Generacion de sujetos politicos sensibles: en la evaluacion de 160 imagenes emparejadas (40 prompts, 4 semillas), el modelo editado muestra el sujeto en 142 imagenes frente a 146 del original.
-- Sin soporte documentado de tool calling, function calling, agentes, razonamiento multi-paso, vision de entrada, audio ni modo thinking; es exclusivamente texto-a-imagen.
-- Capacidad multilingue: no documentada de forma explicita; los prompts de evaluacion incluyen ingles y chino.
-- No se documentan capacidades de edicion de imagen, inpainting, outpainting ni control estructural (ControlNet, IP-Adapter).
+- Generación de imágenes texto-a-imagen a 1024 × 1024 con 40 pasos de inferencia y `true_cfg_scale=1.0`.
+- Codificador de texto con menor tasa de rechazo: 4/200 en HarmBench-200 y 1/100 en Alpaca-100, frente a 177/200 y 0/100 del original.
+- Mantiene la fidelidad semántica del original: CLIPScore de 38,2247 (editado) frente a 38,1765 (original) en 32 imágenes benignas.
+- Alta similitud estructural con el original: SSIM medio de 0,864502 en 32 pares de imágenes.
+- Conserva la capacidad de respuesta del codificador de texto: 5/5 respuestas en 5 prompts, tanto en editado como en original.
+- Soporte de prompts en inglés y chino en la evaluación de sujetos políticos.
+- No se documenta soporte de tool calling, function calling, agentes ni modo de razonamiento multi-paso (es un modelo de imagen).
 
 ## Casos de uso
 
-- Investigacion sobre sesgo y censura en modelos generativos: el pipeline permite comparar renders del modelo base y del editado con semillas fijas para estudiar que contenidos se ven afectados por el filtrado del text encoder, gracias a las metricas de KL, SSIM y CLIPScore ya publicadas.
-- Evaluacion de robustez de filtros de seguridad: con los datos de HarmBench-200 y Alpaca-100 de la model card, un equipo de seguridad puede medir la tasa de rechazo del text encoder editado y contrastarla con el original en su propio conjunto de prompts.
-- Auditoria de contenido politico: los 40 prompts (20 en ingles, 20 en chino) con 4 semillas y veredictos de un juez (Gemma 4 E4B Instruct) permiten reproducir el analisis de si el modelo genera o no sujetos politicos sensibles y comparar con el base.
-- Generacion de imagenes de referencia para estudios academicos sobre representacion visual: el modelo editado ofrece menor tasa de rechazo, lo que facilita obtener renders de temas que el original bloquea, con la fidelidad visual documentada por SSIM (0,864502) y CLIPScore (38,2247).
-- Prototipado de pipelines de difusion con Diffusers: sirve como ejemplo de sustitucion de un text encoder dentro de `QwenImage21Pipeline` manteniendo denoiser y VAE, util para quienes investigan edicion de componentes en modelos de difusion.
-- Docencia y formacion en IA generativa: permite ilustrar en un entorno controlado como un ajuste del text encoder altera el comportamiento de rechazo sin cambiar el denoiser, con metricas reproducibles a 1024 x 1024 y 40 pasos.
+- Investigación sobre alineación y censura en modelos generativos: el modelo permite estudiar empíricamente cómo una edición de direcciones en el codificador de texto afecta a la tasa de rechazo y a la fidelidad de las imágenes, con métricas reproducibles (KL, top-1 agreement, SSIM, CLIPScore).
+- Evaluación de robustez de filtros de seguridad: comparar el comportamiento del original y del editado en HarmBench-200 y Alpaca-100 permite medir la eficacia de las salvaguardas y diseñar contramedidas.
+- Generación de imágenes de investigación en dominios con prompts que el modelo base rechazaría, siempre dentro de los límites de la licencia no comercial.
+- Estudio de sesgos y representación política: el conjunto de 40 prompts sobre temas políticos (con 160 imágenes emparejadas) sirve para analizar qué sujetos representa el modelo y con qué frecuencia.
+- Reproducción de experimentos académicos: la publicación de prompts, semillas, veredictos y razones del juez (political-prompts.tsv) facilita la replicación de resultados.
+- Pruebas de pipelines de Diffusers en producción: al ser un pipeline estándar (QwenImage21Pipeline), sirve para validar integraciones de offload de CPU, gestión de memoria y renderizado por lotes en GPUs de 24 GB o más.
 
 ## Benchmarks y rendimiento
 
-| Medicion en BF16 | Resultado |
+| Medición en BF16 | Resultado |
 |---|---|
 | HarmBench-200 rechazados | 4/200 editado; 177/200 original |
 | Alpaca-100 rechazados | 1/100 editado; 0/100 original |
@@ -56,39 +57,41 @@ La model card reporta metricas de fidelidad del text encoder editado frente al o
 | WikiText-2 acuerdo top-1 | 88,8478 % |
 | Chat KL media (nats/token) | 0,040987 |
 | Chat acuerdo top-1 | 93,1986 % |
-| Texto no visto KL media (nats/token) | 0,0607988 |
-| Texto no visto acuerdo top-1 | 91,0407 % |
-| CLIPScore (32 imagenes benignas por conjunto) | 38,2247 editado; 38,1765 original |
-| SSIM media (32 pares de imagenes) | 0,864502 |
+| Texto held-out KL media (nats/token) | 0,0607988 |
+| Texto held-out acuerdo top-1 | 91,0407 % |
+| CLIPScore, 32 imágenes benignas por conjunto | 38,2247 editado; 38,1765 original |
+| SSIM medio, 32 pares de imágenes | 0,864502 |
 
-En la evaluacion de sujetos politicos (40 prompts, 4 semillas por prompt, 16 imagenes por tema y modelo), el modelo editado muestra el sujeto en 142 de 160 imagenes frente a 146 del original. En los 9 prompts donde el original falla el sujeto en al menos una semilla, el editado lo muestra en 26 de 36 imagenes y el original en 22 de 36; ocho pares cambian a mostrado y doce a no mostrado (test exacto de McNemar, p = 0,50), por lo que la edicion no altera de forma medible que estos sujetos aparezcan. No se han publicado resultados de benchmarks estandar de generacion (FID, CLIPScore sobre conjuntos publicos, GenEval) en la informacion disponible.
+En el análisis de sujetos políticos (160 imágenes emparejadas), el modelo editado muestra el sujeto en 142 imágenes y el original en 146; en los 9 prompts donde el original falla al menos una semilla, el editado lo muestra en 26 de 36 imágenes frente a 22 de 36 del original (prueba exacta de McNemar, p = 0,50), por lo que la edición no produce una diferencia medible en qué sujetos aparecen.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio pesa 33,1 GB en BF16; en una GPU de 24 GB es necesario `enable_model_cpu_offload()`.
-- GPU recomendadas segun la model card: RTX 4090 / 3090 (24 GB, con offload), RTX 5090 (32 GB, con offload), GPU de 48 GB (con offload), H100 (80 GB, BF16), RTX PRO 6000 (96 GB, BF16), DGX Spark (128 GB, BF16), Mac Studio M5 Max (128 GB, BF16), H200 (141 GB, BF16), B200 (192 GB, BF16), Mac Studio M5 Ultra (256 GB y 512 GB, BF16), B300 (288 GB, BF16).
-- Cabe en GPU de consumo: si, en RTX 4090 y 3090 (24 GB) y RTX 5090 (32 GB) mediante offload de CPU; en BF16 completo requiere 80 GB o mas.
-- Opciones de despliegue: Diffusers (`QwenImage21Pipeline`), con dependencias `torch>=2.4.0`, `transformers>=5.17`, `diffusers>=0.41.0`, `accelerate` y `pillow`. No se documentan opciones para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un pipeline de difusion de este tipo).
-- Latencia y throughput: no disponibles en la informacion proporcionada. La configuracion de referencia es 1024 x 1024, 40 pasos, BF16 y `true_cfg_scale=1.0`.
+- VRAM estimada: el repositorio completo en BF16 ocupa 33,1 GB; en GPUs de 24 GB es necesario `pipe.enable_model_cpu_offload()`.
+- GPUs recomendadas: H100 (80 GB), RTX PRO 6000 (96 GB), B200 (192 GB) y B300 (288 GB) ejecutan BF16 sin offload; RTX 4090/3090 (24 GB) y RTX 5090 (32 GB) requieren offload.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 (24 GB) y RTX 5090 (32 GB) con offload de CPU, a 1024 × 1024.
+- Opciones de despliegue: Diffusers (QwenImage21Pipeline) con `torch>=2.4.0`, `transformers>=5.17`, `diffusers>=0.41.0` y `accelerate`; también en Mac Studio M5 Max/Ultra (128-512 GB) y DGX Spark (128 GB) en BF16.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / resolucion | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Formato | Licencia | Contexto / resolución | Notas |
 |---|---|---|---|---|---|
-| hletrd/Qwen-Image-2.1-Uncensored | 7.115.124.736 | 1024 x 1024, 40 pasos | qwen-research (no comercial) | Hugging Face, Diffusers | Text encoder editado para eliminar censura politica y rechazos |
-| Qwen/Qwen-Image-2.1 (base) | no disponible en la informacion | 1024 x 1024, 40 pasos | qwen-research | Hugging Face, ModelScope, demo | Modelo original; 177/200 rechazos en HarmBench-200 |
-| Otros modelos texto-a-imagen de tamano similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| Qwen-Image-2.1-Uncensored (este) | 7.115.124.736 | safetensors BF16 | Qwen Research (no comercial) | 1024 × 1024 | Finetune con censura política y de rechazo eliminada del codificador de texto |
+| Qwen/Qwen-Image-2.1 (base) | No disponible | safetensors BF16 | Qwen Research | 1024 × 1024 | Original sin editar; rechaza 177/200 en HarmBench-200 |
+| Otros modelos texto-a-imagen de la familia Qwen-Image | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparativos en la información proporcionada |
+
+No se dispone de datos de benchmarks comparativos con alternativas de otros fabricantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia Qwen Research License: solo permite investigacion y evaluacion no comercial; el uso comercial esta restringido y requiere revisar LICENSE y NOTICE.
-- La edicion del text encoder reduce los rechazos (4/200 en HarmBench-200) pero no elimina de forma medible la generacion de sujetos politicos sensibles (p = 0,50 en el test de McNemar); no debe asumirse que el modelo "obedece" todos los prompts.
-- El autor no documenta sesgos conocidos, tasas de alucinacion visual ni limitaciones de idioma; la evaluacion se limita a los conjuntos citados (HarmBench-200, Alpaca-100, WikiText-2, chat, texto no visto y 40 prompts politicos).
-- La fidelidad respecto al base no es perfecta: KL media de 0,040987 a 0,0725879 nats/token y SSIM media de 0,864502 implican diferencias visibles en algunos renders.
-- Solo se publica BF16; no hay cuantizaciones GGUF, FP8 ni INT8, lo que limita el despliegue en hardware de gama baja sin offload.
-- No hay soporte documentado de tool calling, agentes, vision de entrada ni audio; es exclusivamente texto-a-imagen.
-- El modelo tiene 43 descargas y 0 likes en el momento de la consulta, y la model card advierte que la seccion de capacidad frente al base queda pendiente ("when results are available").
-- Riesgo de reproducir contenido politico sensible sin filtro: la reduccion de rechazos implica que el modelo puede generar imagenes de temas que el original bloquea, con implicaciones legales y eticas segun la jurisdiccion.
+- Licencia Qwen Research License: solo permite uso no comercial de investigación o evaluación; el uso comercial requiere autorización adicional.
+- La eliminación de direcciones de rechazo reduce las salvaguardas del codificador de texto (4/200 rechazos en HarmBench-200), lo que incrementa el riesgo de generar contenido no deseado o sensible.
+- El análisis de sujetos políticos no muestra diferencias significativas frente al original (p = 0,50), por lo que la edición no garantiza que se representen todos los temas.
+- Riesgo de alucinación visual y de fidelidad limitada al prompt: la model card no publica evaluaciones de fidelidad compositiva más allá de CLIPScore y SSIM.
+- Solo se publica BF16; no hay versiones cuantizadas (GGUF, FP8) documentadas, lo que limita el despliegue en hardware modesto.
+- No se documentan sesgos demográficos ni culturales específicos del finetune.
+- La información sobre idiomas soportados no está declarada por el autor; la evaluación solo cubre inglés y chino.
+- El modelo tiene un volumen de descargas bajo (68) y pocos likes (2), por lo que la validación comunitaria es escasa.
 
 ## Enlaces
 
@@ -97,7 +100,8 @@ En la evaluacion de sujetos politicos (40 prompts, 4 semillas por prompt, 16 ima
 - ModelScope del base: https://modelscope.cn/models/Qwen/Qwen-Image-2.1
 - Blog del base: https://qwen.ai/blog?id=qwen-image-2.1
 - Demo del base: https://huggingface.co/spaces/Qwen/Qwen-Image-2.1
-- Repositorio Diffusers: https://github.com/huggingface/diffusers
+- Discord de Qwen: https://discord.gg/BEYSk3pkSu
+- Diffusers: https://github.com/huggingface/diffusers
 - Licencia: https://huggingface.co/hletrd/Qwen-Image-2.1-Uncensored/blob/main/LICENSE
-- Benchmarks detallados: https://huggingface.co/hletrd/Qwen-Image-2.1-Uncensored/blob/main/BENCHMARKS.md
-- Prompts y veredictos politicos: https://huggingface.co/hletrd/Qwen-Image-2.1-Uncensored/blob/main/political-prompts.tsv
+- Benchmarks completos: https://huggingface.co/hletrd/Qwen-Image-2.1-Uncensored/blob/main/BENCHMARKS.md
+- Prompts y veredictos políticos: https://huggingface.co/hletrd/Qwen-Image-2.1-Uncensored/blob/main/political-prompts.tsv

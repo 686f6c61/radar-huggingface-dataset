@@ -2,98 +2,99 @@
 
 ## Resumen
 
-DarScope rent model es un modelo de regresión tabular basado en Ridge que estima el alquiler anual, en riyales saudíes (SAR), de villas y dúplex en cuatro ciudades de Arabia Saudí: Riad, Yeda, Dammam y Al Khobar. Lo desarrolla el equipo de DarScope (usuario `alm7zm`) como componente del proyecto de curso SE411, una aplicación web para la gestión de viviendas en alquiler que muestra la sugerencia de renta junto al campo correspondiente al añadir o editar una propiedad.
+DarScope rent model es un modelo de regresion tabular publicado por el usuario alm7zm en Hugging Face. Se trata de una regresion Ridge implementada con scikit-learn que predice el alquiler anual en riyales saudies (SAR) de villas y duplex en cuatro ciudades de Arabia Saudi: Riad, Yeda, Dammam y Al Khobar. No es un modelo de lenguaje ni una red neuronal: es un pipeline clasico de preprocesamiento (codificacion one-hot, target encoding y escalado) seguido de una regresion lineal regularizada que opera sobre 29 caracteristicas derivadas de anuncios inmobiliarios.
 
-No es un modelo de lenguaje ni una red neuronal: se trata de un pipeline de scikit-learn (`TransformedTargetRegressor` con `OneHotEncoder`, `TargetEncoder`, `StandardScaler` y `Ridge(alpha=1)`) entrenado sobre anuncios de alquiler de 2021. La predicción se hace sobre el logaritmo de la renta y se reexpone con `exp`. El modelo completo cabe en un JSON de unos 10 KB, lo que lo hace trivial de desplegar incluso sin dependencias.
+El modelo resuelve un problema muy concreto: estimar un precio de alquiler orientativo a partir de atributos estructurados de una vivienda (ciudad, distrito, superficie, antiguedad, numero de habitaciones y banos, 13 comodidades y dos palabras clave extraidas de la descripcion en arabe). Su relevancia no reside en la sofisticacion arquitectonica, sino en la rigorosidad metodologica: el autor documenta explicitamente la eliminacion de duplicados (cerca del 60 % de las filas eran copias del mismo anuncio), un split por hash de los hechos de cada vivienda para evitar fugas de datos y una validacion cruzada agrupada de 5 pliegues.
 
-Su relevancia es acotada y muy específica: sirve como estimador de referencia (baseline) para una aplicación concreta y como ejemplo de ingeniería de features tabulares con codificación objetivo por distrito. El error medio (MAPE) es del 23,1% sobre un conjunto de test de 304 viviendas, con un 46,1% de predicciones dentro del ±15%. La licencia es CC BY 4.0.
+El resultado es un artefacto pequeno (un JSON de 10 KB con un `predict.py` sin dependencias, mas el pipeline de scikit-learn en formato joblib) entrenado sobre 1.418 viviendas tras la limpieza del dataset publico Saudi Arabia Real Estate (AQAR) de Kaggle. La licencia CC-BY-4.0 permite uso comercial con atribucion. Es, en definitiva, un ejemplo de buenas practicas en modelado tabular de bajo perfil, mas que un modelo de IA generativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresión lineal Ridge sobre features tabulares transformadas (pipeline scikit-learn) |
-| Parametros totales | No disponible (no es un modelo neuronal; los pesos caben en un JSON de ~10 KB) |
+| Arquitectura | Regresion Ridge (lineal regularizada) sobre pipeline de preprocesamiento scikit-learn (`OneHotEncoder` + `TargetEncoder` + `StandardScaler` + `TransformedTargetRegressor` log/exp) |
+| Parametros totales | No disponible (modelo lineal; los coeficientes caben en un JSON de 10 KB) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo tabular, sin ventana de contexto) |
-| Tipos de cuantizacion | No aplica (coeficientes en coma flotante dentro de JSON o pickle) |
-| Idiomas soportados | Árabe (ar) e inglés (en), únicamente para los campos de texto de entrada (distrito y descripción) |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | JSON (`rent-model.json`) y joblib/pickle (`rent-model.joblib`) |
+| Longitud de contexto | No aplica (entrada tabular de 29 caracteristicas, no secuencial) |
+| Tipos de cuantizacion | No aplica (coeficientes en coma flotante; el JSON de 10 KB es la representacion mas compacta) |
+| Idiomas soportados | Arabe y ingles (para los campos de texto de entrada: descripcion y nombres de distrito) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | JSON (`rent-model.json`, 10 KB) y joblib/pickle (`rent-model.joblib`, scikit-learn 1.7.2) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un `TransformedTargetRegressor` con transformación logarítmica de la variable objetivo (log/exp) que envuelve un pipeline compuesto por `OneHotEncoder` (ciudad, orientación de fachada y tipo de vivienda), `TargetEncoder` (distrito codificado dentro de su ciudad) y `StandardScaler` sobre 25 variables numéricas escaladas, seguido de una regresión `Ridge` con `alpha=1`. En total, 29 entradas al modelo. Las features numéricas incluyen el logaritmo de la superficie, la superficie por dormitorio y el recuento de amenities, entre otras.
+El modelo es una regresion Ridge con `alpha=1` envuelta en un `TransformedTargetRegressor` que aplica logaritmo al objetivo y exponencial a la prediccion, de modo que el modelo opera en escala logaritmica del alquiler. La entrada son 29 caracteristicas: ciudad, orientacion de fachada y tipo de vivienda codificadas one-hot; distrito (dentro de su ciudad) codificado por target encoding con suavizado hacia la media para distritos poco frecuentes; y 25 variables numericas escaladas, entre ellas el logaritmo de la superficie, la superficie por dormitorio y el recuento de comodidades. El texto en arabe de la descripcion se normaliza y se usa para extraer dos indicadores binarios (presencia de anexo, `ملحق`, y de escalera interior, `درج داخلي`) y para detectar filas invalidas.
 
-Los datos provienen del dataset público Saudi Arabia Real Estate (AQAR) de Kaggle: 3.718 filas originales, de las que quedan 1.418 viviendas tras el proceso de limpieza (aproximadamente el 60% de las filas eran duplicados). La partición de test reserva 1 de cada 5 viviendas mediante un hash de sus atributos, de modo que las copias de una misma vivienda nunca caen en ambos lados; todas las decisiones de diseño se tomaron con validación cruzada agrupada de 5 folds sobre las 1.114 restantes. Tras la evaluación, el modelo final se reentrenó con las 1.418 viviendas. No hay RLHF, DPO ni ajuste por preferencias: es aprendizaje supervisado clásico. Se probó también un modelo de gradient boosting promediado con Ridge, pero no aportó mejora (MAPE idéntico del 23,1%), por lo que se conservó la variante más simple.
+El entrenamiento parte del dataset publico Saudi Arabia Real Estate (AQAR) de Kaggle, con 3.718 filas originales. Tras eliminar duplicados (alrededor del 60 % de las filas eran copias del mismo anuncio) y aplicar seis reglas de limpieza derivadas de la lectura de los anuncios (precios mensuales, diarios o semanales; apartamentos y plantas individuales; oficinas y villas de hotel; anuncios de venta; superficies y precios imposibles), quedan 1.418 viviendas. El split reserva una de cada cinco viviendas mediante un hash de sus hechos, de modo que las copias de una misma vivienda nunca caen en lados distintos; todas las decisiones de diseno se tomaron con validacion cruzada agrupada de 5 pliegues sobre las 1.114 viviendas restantes, y el conjunto de test se uso una sola vez. El modelo final se reajusto sobre las 1.418 viviendas despues de la evaluacion.
 
 ## Capacidades
 
-- Predicción puntual de la renta anual en SAR para villas y dúplex en Riad, Yeda, Dammam y Al Khobar.
-- Entrada estructurada con 29 features derivadas de ciudad, distrito, orientación de fachada, tipo, superficie en m², antigüedad, número de dormitorios, baños y salones, 13 amenities y dos marcas léxicas extraídas de la descripción en árabe (ملحق, anexo; درج داخلي, escalera interior).
-- Inferencia sin dependencias mediante `predict.py` sobre el JSON de pesos, y alternativa con scikit-learn 1.7.2 cargando el joblib; ambas rutas coinciden con una tolerancia del 0,01%.
-- Manejo explícito de distritos desconocidos: recurre a la media de distrito y eleva el error hasta aproximadamente el 32%.
-- Validación de rango de superficie: `predict` devuelve `None` fuera del intervalo 100–1.652 m².
-- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni generación de texto libre.
+- Prediccion del alquiler anual en SAR de villas y duplex en Riad, Yeda, Dammam y Al Khobar.
+- Procesamiento de entrada tabular estructurada: ciudad, distrito, orientacion de fachada, tipo, superficie en m², antiguedad, dormitorios, banos, salones y 13 comodidades (cocina, garaje, habitacion de conductor, habitacion de servicio, amueblado, aire acondicionado, azotea, piscina, patio delantero, sotano, escaleras, ascensor, chimenea).
+- Extraccion de dos indicadores a partir de texto libre en arabe (anexo y escalera interior) con normalizacion previa.
+- Target encoding de distritos con suavizado hacia la media para distritos poco vistos (conoce 203 distritos).
+- Inferencia sin dependencias externas mediante `predict.py` y el JSON de 10 KB, o mediante el pipeline de scikit-learn en joblib.
+- Validacion de rango de superficie: devuelve `None` fuera del intervalo de 100 a 1.652 m².
+- No soporta tool calling, agentes, razonamiento multi-paso, vision, audio ni generacion de texto.
 
 ## Casos de uso
 
-- Sugerencia de renta en el formulario de alta de una vivienda: la aplicación DarScope muestra la estimación junto al campo de alquiler al crear o editar una propiedad, de modo que el gestor tiene una referencia inmediata antes de fijar el precio.
-- Herramienta interna de tasación rápida para pequeñas gestoras de alquiler en Riad o Yeda: dado un inventario de villas con sus atributos, se puede calcular una renta de referencia por unidad y detectar desviaciones frente al precio publicado.
-- Análisis de sensibilidad de precio: variando features como superficie, número de dormitorios o amenities en el JSON de pesos se estima cuánto contribuye cada atributo a la renta sugerida, útil para priorizar reformas (piscina, garaje, ascensor).
-- Prototipado y docencia: por su tamaño (10 KB) y su pipeline transparente, sirve como ejemplo reproducible de ingeniería de features tabulares con codificación objetivo por distrito y validación agrupada, adecuado para cursos de machine learning aplicado.
-- Integración ligera en backends sin stack de ML: al poder ejecutarse con `predict.py` sin librerías, se puede incrustar en un servicio web o en un script de validación sin desplegar dependencias pesadas.
-- Comparación con modelos de boosting: el propio autor lo usa como baseline frente a gradient boosting; sirve para verificar si un modelo más complejo justifica su coste en un problema tabular de este tamaño.
+- Sugerencia de alquiler en una aplicacion de gestion de alquileres: DarScope, la aplicacion web del equipo del autor, usa este modelo para proponer un precio orientativo cuando el usuario introduce las caracteristicas de una vivienda. Es adecuado por su ligereza (10 KB) y su inferencia instantanea sin GPU.
+- Herramienta de estimacion rapida para agentes inmobiliarios en Arabia Saudi: un comercial puede introducir ciudad, distrito, superficie y comodidades y obtener en milisegundos una cifra de referencia en SAR para contrastar con el precio pedido por el propietario.
+- Filtro de anuncios anomalos: dado que el modelo predice el alquiler esperado a partir de los atributos, se puede comparar con el precio publicado y marcar anuncios con desviaciones grandes (por ejemplo, mas alla del 50 %) para revision manual, usando el umbral de error documentado (23,1 % de MAPE) como referencia.
+- Prototipado y ensenanza de buenas practicas de ML tabular: el repositorio documenta deduplicacion, split por hash, validacion cruzada agrupada y metricas en unidades reales; sirve como plantilla para proyectos de regresion con datos de anuncios clasificados.
+- Integracion en un backend ligero o en el navegador: al no requerir scikit-learn ni GPU, el JSON y `predict.py` pueden ejecutarse en un servidor sin dependencias pesadas o incluso en un entorno JavaScript equivalente, lo que facilita desplegarlo en una demo tipo Hugging Face Space.
+- Analisis exploratorio del mercado de alquiler 2021 en las cuatro ciudades: los coeficientes del modelo y el target encoding de distritos permiten estudiar que atributos (superficie, comodidades, distrito) empujan el precio al alza o a la baja, con la cautela de que se trata de precios pedidos, no de contratos firmados.
+- Generacion de datos sinteticos de referencia para pruebas: el modelo puede usarse para rellenar valores de alquiler plausibles en entornos de desarrollo o en pruebas de integracion de una aplicacion de gestion de alquileres, siempre etiquetando claramente que son estimaciones.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos una sola vez sobre 304 viviendas reservadas del entrenamiento:
+Resultados medidos una sola vez sobre 304 viviendas reservadas del conjunto de test:
 
-| Modelo | MAPE | Error medio (SAR) | Dentro del ±15% |
+| Modelo | MAPE | Error medio en SAR | Dentro del 15 % |
 |---|---|---|---|
-| Este modelo (Ridge) | 23,1% | 22.998 | 46,1% |
-| Ridge y gradient boosting promediados | 23,1% | 22.871 | 46,4% |
-| Baseline: solo ciudad y superficie | 38,8% | 34.562 | 24,7% |
+| Este modelo (Ridge) | 23,1 % | 22.998 | 46,1 % |
+| Media de Ridge y gradient boosting | 23,1 % | 22.871 | 46,4 % |
+| Baseline: solo ciudad y superficie | 38,8 % | 34.562 | 24,7 % |
 
-No se han publicado otros resultados de benchmarks en la información disponible. El error sube a aproximadamente el 32% para distritos no vistos durante el entrenamiento.
+El gradient boosting no aporto mejora sobre la regresion Ridge, por lo que se conservo el modelo mas simple. El error asciende a aproximadamente el 32 % para distritos desconocidos (fuera de los 203 conocidos).
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo no usa GPU.
-- CPU: cualquier procesador convencional basta; la inferencia es una suma ponderada de 29 entradas.
-- Memoria: el JSON de pesos ocupa unos 10 KB y el joblib es igualmente reducido; el coste dominante es cargar pandas y scikit-learn si se usa la ruta joblib.
-- GPU recomendadas: ninguna.
-- ¿Cabe en GPU de consumo? No aplica; se ejecuta en CPU sin problema.
-- Opciones de despliegue: `predict.py` sin dependencias sobre `rent-model.json`, o scikit-learn 1.7.2 con `rent-model.joblib`; también se puede portar la suma de pesos a cualquier lenguaje.
-- Latencia y throughput: no disponibles de forma explícita; por la naturaleza del modelo (una suma lineal), la latencia por predicción es del orden de microsegundos en CPU.
+- VRAM: no requiere GPU; la inferencia se ejecuta en CPU.
+- GPU recomendadas: ninguna. Cualquier CPU moderna es suficiente.
+- Cabe en cualquier GPU consumer y en cualquier maquina, incluidos dispositivos de bajos recursos, porque el artefacto principal pesa 10 KB.
+- Opciones de despliegue: `predict.py` con el JSON (sin dependencias), pipeline de scikit-learn 1.7.2 con joblib, o un Hugging Face Space (existe una demo publica).
+- Latencia y throughput: no se publican cifras concretas; al tratarse de una suma ponderada de 29 caracteristicas, la latencia por prediccion es del orden de microsegundos a milisegundos en CPU, y el throughput depende unicamente del servidor de aplicaciones.
+- Advertencia: el archivo joblib es un pickle y puede ejecutar codigo; cargar solo archivos de confianza.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | MAPE (test) | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| DarScope rent model | Ridge tabular | ~10 KB de pesos | No aplica | 23,1% | CC BY 4.0 | Hugging Face |
-| Ridge + gradient boosting promediados | Ensemble tabular | No disponible | No aplica | 23,1% | No disponible | Mismo repositorio (variante descartada) |
-| Baseline ciudad + superficie | Regresión simple | No disponible | No aplica | 38,8% | No disponible | Referencia interna del autor |
+| DarScope rent model | Ridge sobre pipeline sklearn | Modelo lineal (10 KB en JSON) | No aplica (tabular) | MAPE 23,1 % en test agrupado | CC-BY-4.0 | Hugging Face, Kaggle |
+| Ridge y gradient boosting promediados (mismo autor) | Ensemble | No disponible | No aplica (tabular) | MAPE 23,1 %, 22.871 SAR | No disponible | Referenciado en la model card |
+| Baseline ciudad + superficie | Heuristico/lineal simple | No disponible | No aplica (tabular) | MAPE 38,8 % | No disponible | Referenciado en la model card |
 
-No se conocen en la información proporcionada otros modelos públicos comparables específicos para estimación de alquiler en Arabia Saudí; indicado como no disponible.
+No se dispone de informacion sobre otros modelos publicos comparables de prediccion de alquiler para el mercado saudita en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los datos son anuncios de 2021, no contratos firmados; las rentas de mercado han cambiado desde entonces y la predicción debe tratarse como sugerencia histórica, no como tasación.
-- Cobertura restringida a villas y dúplex en cuatro ciudades (Riad, Yeda, Dammam y Al Khobar) y a superficies entre 100 y 1.652 m²; fuera de ese rango `predict` devuelve `None`.
-- El rendimiento declarado se sostiene para rentas anuales entre 10.000 y 500.000 SAR.
-- Solo conoce 203 distritos; para cualquier otro usa la media de distrito y el error sube a aproximadamente el 32%.
-- Dammam y Al Khobar tienen muchas menos muestras que Riad y Yeda, por lo que sus distritos se aprenden con menos viviendas y la estimación es menos fiable.
-- El conjunto de entrenamiento original contenía cerca del 60% de filas duplicadas; aunque la partición agrupada evita fugas, el volumen efectivo de datos es reducido (1.418 viviendas).
-- El archivo `rent-model.joblib` es un pickle y puede ejecutar código al cargarse: solo deben cargarse ficheros de confianza.
-- Licencia CC BY 4.0: permite uso comercial con atribución al equipo de DarScope; el modelo no contiene filas de los datos de entrenamiento, cuya licencia corresponde a los autores originales.
-- Riesgo de extrapolación: al ser un modelo lineal sobre features transformadas, combinaciones atípicas de atributos pueden producir estimaciones poco realistas aunque estén dentro de los rangos nominales.
+- Los datos son precios pedidos en anuncios de 2021, no contratos firmados; los alquileres han cambiado desde entonces y la prediccion es una sugerencia basada en el mercado de 2021, no una tasacion.
+- Solo cubre villas y duplex en Riad, Yeda, Dammam y Al Khobar, con superficies entre 100 y 1.652 m²; fuera de ese rango `predict` devuelve `None`. La metrica es valida para alquileres anuales entre 10.000 y 500.000 SAR.
+- Solo conoce 203 distritos; para cualquier otro usa la media de distrito y el error sube a aproximadamente el 32 %.
+- Dammam y Al Khobar tienen muchos menos anuncios que Riad y Yeda, por lo que sus distritos se aprenden con menos viviendas y la estimacion es menos fiable.
+- Riesgo de extrapolacion: al ser un modelo lineal, combinaciones de atributos fuera de la distribucion de entrenamiento pueden producir estimaciones poco realistas.
+- Sesgo de seleccion: los anuncios publicados no representan necesariamente el universo de viviendas en alquiler; pueden sobrerrepresentar ciertos distritos, tipos de vivienda o rangos de precio.
+- La licencia CC-BY-4.0 permite uso comercial con atribucion; es necesario citar al autor y la licencia.
+- El archivo joblib es un pickle y puede ejecutar codigo arbitrario; cargar solo archivos de confianza.
+- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes, y no debe presentarse como tal.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/alm7zm/darscope-rent-model
-- Repositorio del proyecto DarScope: https://github.com/alm7zm/DarScope
-- Informe del modelo de predicción: https://github.com/alm7zm/DarScope/blob/main/ai-model/prediction%20model.md
-- Dataset de limpieza: https://huggingface.co/datasets/alm7zm/darscope-aqar-clean
-- Dataset original en Kaggle: https://www.kaggle.com/datasets/lama122/saudi-arabia-real-estate-aqar
-- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- Demo (Hugging Face Space): https://huggingface.co/spaces/alm7zm/darscope-rent-model
+- Modelo en Kaggle: https://www.kaggle.com/models/hussamaldossary/darscope-rent-model
+- Dataset limpio en Hugging Face: https://huggingface.co/datasets/alm7zm/darscope-aqar-clean
+- Notebook de limpieza en Kaggle: https://www.kaggle.com/code/hussamaldossary/darscope-aqar-clean
+- Dataset original Saudi Arabia Real Estate (AQAR) en Kaggle: https://www.kaggle.com/datasets/lama122/saudi-arabia-real-estate-aqar

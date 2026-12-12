@@ -2,86 +2,84 @@
 
 ## Resumen
 
-SkillBank for Earth-Bench (repo `XinRan-Tang/skillbank-eb`) es un artefacto de conocimiento publicado junto al trabajo SkillEarth, un framework de habilidades auto-evolutivas para agentes de propósito general que operan sobre tareas geoespaciales. No es un modelo de lenguaje entrenado, sino una colección de ficheros `SKILL.md` que codifican procedimientos reutilizables de uso de herramientas para los flujos de trabajo del benchmark Earth-Bench, cubriendo tareas espectrales, de producto y RGB. Cada habilidad describe cuándo aplica, un plan de ejecución, reglas de enrutamiento de observaciones fundamentadas y las interfaces de herramientas requeridas.
+SkillBank para Earth-Bench (skillbank-eb) es un repositorio de artefactos de conocimiento, no un modelo de pesos. Lo publica XinRan-Tang como parte del proyecto SkillEarth, un marco de evolucion de habilidades ("skill evolution") que ensena a agentes de proposito general a operar sobre datos geoespaciales y de teledeteccion. El repositorio contiene ficheros `SKILL.md` reutilizables que describen como resolver flujos de uso de herramientas del benchmark Earth-Bench, incluyendo tareas espectrales, de producto y RGB.
 
-El banco está construido sobre el backbone Qwen3-4B-Instruct-2507 y soporta dos modos de operación: planificación automática (Automatic Planning, AP) e instrucción directa (Instruction Following, IF). El repositorio pertenece al ecosistema del paper arXiv:2611.15481, firmado por investigadores de Tsinghua AIR, la Universidad Politécnica de Dalian y el Beijing Institute of Radio Measurement.
+Cada skill registra cuando aplica, un plan de ejecucion, reglas de enrutamiento de observaciones fundamentadas y las interfaces de herramienta necesarias. El unico backbone soportado en esta version es Qwen3-4B-Instruct (variante 2507), con modos de planificacion automatica (AP) e instruccion (IF). El repositorio tiene un tamano de 0,0 GB, cero descargas y cero likes en el momento de la consulta, y no declara licencia ni idiomas.
 
-Su relevancia es metodológica más que de modelo: muestra cómo un agente generalista de 4B parámetros puede abordar tareas de teledetección mediante evolución de habilidades y uso de herramientas, en lugar de un modelo especializado de gran escala. El repositorio no contiene pesos, tiene 0 GB de tamaño y no registra descargas ni likes en el momento de la consulta.
+La relevancia de este artefacto es metodologica: propone separar el conocimiento procedimental (las skills) del modelo base, de forma que un agente pequeno de 4B parametros pueda ejecutar tareas geoespaciales multi-paso guiado por skills extraidas y evolucionadas. Es material complementario del paper arXiv:2611.15481, no un checkpoint entrenado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (banco de habilidades en ficheros `SKILL.md`); backbone asociado: Qwen3-4B-Instruct-2507 |
-| Parámetros totales | No disponible (el artefacto no contiene pesos; el backbone es de 4B) |
-| Parámetros activos | No aplica |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | No aplica; ficheros Markdown (`SKILL.md`) organizados por directorio de backbone |
+| Arquitectura | no aplica (repositorio de skills en Markdown; el backbone referenciado es Qwen3-4B-Instruct) |
+| Parametros totales | no disponible (el backbone Qwen3-4B-Instruct tiene ~4B, dato no declarado en el repo) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | no aplica; contenido en ficheros `SKILL.md` (texto Markdown) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no distribuye un modelo con arquitectura de red neuronal propia. Su estructura es un árbol de directorios cuyo nivel superior identifica el backbone (`qwen3-4b-instruct-2507/`) y cuyos subdirectorios contienen cada uno un fichero `SKILL.md` con la especificación de una habilidad. Cada habilidad documenta condiciones de aplicabilidad, un plan de ejecución por pasos, reglas de enrutamiento de observaciones y las interfaces de herramientas necesarias para completar la tarea dentro de Earth-Bench.
+El repositorio no contiene un modelo entrenado ni pesos. Su unidad es el fichero `SKILL.md`, que codifica una habilidad procedimental con cuatro componentes declarados: condicion de aplicabilidad, plan de ejecucion, reglas de enrutamiento de observaciones fundamentadas y las interfaces de herramienta requeridas. La estructura de directorios es `qwen3-4b-instruct-2507/<skill-name>/SKILL.md`, es decir, las skills estan especializadas por backbone.
 
-El entrenamiento subyacente es el del backbone Qwen3-4B-Instruct-2507, sobre el que SkillEarth aplica un proceso de evolución de habilidades: extracción y refinamiento de procedimientos reutilizables que guían la ejecución multi-paso con herramientas. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO. La innovación destacable es el propio mecanismo de banco de habilidades como capa de conocimiento desacoplada del modelo, reutilizable entre tareas y modos (AP e IF).
+El marco SkillEarth, descrito en el paper asociado, propone la evolucion de skills como mecanismo para que agentes de proposito general adquieran competencia en dominios de observacion de la Tierra sin reentrenamiento del modelo base. No se detalla en la informacion disponible el numero de tokens, la composicion del dataset de entrenamiento ni si hubo RLHF o DPO; el artefacto publicado es el banco de skills resultante, no el proceso de optimizacion. El uso previsto es copiar el directorio del backbone dentro de `skillbank/` del repositorio SkillEarth para que el runner de Earth-Bench lo cargue.
 
 ## Capacidades
 
-- Ejecución guiada por habilidades de flujos de trabajo con herramientas para Earth-Bench, en tareas espectrales, de producto y RGB.
-- Planificación automática (AP): el agente selecciona y encadena habilidades y herramientas de forma autónoma.
-- Instrucción directa (IF): ejecución siguiendo instrucciones explícitas con apoyo del banco de habilidades.
-- Enrutamiento de observaciones fundamentadas hacia las herramientas adecuadas según reglas definidas en cada `SKILL.md`.
-- Integración con el runner de SkillEarth mediante copia del directorio del backbone a `skillbank/`.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling y function calling: implícitos en el diseño (interfaces de herramientas requeridas), sin detalle de formatos en la información disponible.
+- Proporciona skills para flujos de uso de herramientas de Earth-Bench en tareas espectrales, de producto y RGB.
+- Soporta dos modos de operacion: planificacion automatica (AP) e instruccion (IF).
+- Define reglas de enrutamiento de observaciones fundamentadas para encadenar pasos multi-herramienta.
+- Especifica las interfaces de herramienta necesarias para cada skill, lo que facilita la integracion con el runner.
+- Orientado a agentes de proposito general (backbone Qwen3-4B-Instruct) en lugar de modelos especializados de teledeteccion.
+- No incluye capacidades de generacion, vision, audio ni tool calling por si mismo; estas dependen del backbone y del runner.
 
 ## Casos de uso
 
-- Evaluación de agentes en Earth-Bench: cargar el banco en el runner de SkillEarth para reproducir los resultados del paper en modo AP e IF sobre el backbone Qwen3-4B-Instruct-2507.
-- Análisis espectral de imágenes de satélite: las habilidades espectrales guían la selección de índices y herramientas de procesamiento adecuadas para cada consulta.
-- Consultas sobre productos geoespaciales: las habilidades de producto enrutan la petición hacia las herramientas de catálogo y metadatos correspondientes.
-- Tareas sobre imágenes RGB: las habilidades RGB estructuran el plan de ejecución para análisis visual de escenas.
-- Investigación en evolución de habilidades: servir de base para estudiar cómo se extraen, refinan y reutilizan procedimientos en agentes generalistas.
-- Desarrollo de agentes geoespaciales de bajo coste: permite evaluar un agente de 4B parámetros frente a aproximaciones especializadas de mayor tamaño.
-- Reproducibilidad de experimentos: el formato `SKILL.md` versionable facilita auditar y comparar variantes de habilidades entre ejecuciones.
+- Evaluacion de agentes geoespaciales: cargar el banco en el runner de Earth-Bench para medir el rendimiento de Qwen3-4B-Instruct en modos AP e IF con skills guiadas.
+- Reproduccion de resultados del paper: colocar el directorio `qwen3-4b-instruct-2507` en `skillbank/` para replicar los experimentos publicados en arXiv:2611.15481.
+- Desarrollo de pipelines de teledeteccion asistidos por agente: usar las skills como plantillas de planes de ejecucion para tareas espectrales y de producto.
+- Punto de partida para nuevas skills: extender el banco con nuevas habilidades siguiendo el formato `SKILL.md` documentado.
+- Integracion en entornos de investigacion: incorporar el banco a flujos de experimentacion con agentes de 4B parametros en lugar de modelos mayores.
+- Comparativa de estrategias de prompting frente a skills: usar el banco como referencia para contrastar ejecucion guiada por skills con ejecucion end-to-end.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona comparaciones cuantitativas con agentes de teledetección existentes en OpenEarth-Bench (modo End-to-End) y Earth-Bench (modo IF) en la Figura 1 del paper, pero no se incluyen cifras en el repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible. El paper asociado (arXiv:2611.15481) reporta comparaciones cuantitativas con agentes de teledeteccion existentes en OpenEarth-Bench (modo end-to-end) y Earth-Bench (modo IF), pero los valores numericos no se incluyen en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- El repositorio no contiene pesos; los requisitos dependen del backbone Qwen3-4B-Instruct-2507.
-- VRAM estimada para el backbone: no disponible en la información proporcionada; para un modelo de 4B, la inferencia en FP16 requiere aproximadamente 8 GB, y en cuantización de 4 bits en torno a 2,5-3 GB, como estimación orientativa no confirmada por el autor.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
-- Opciones de despliegue: el banco se integra con el runner de SkillEarth; las opciones de servicio del backbone (vLLM, llama.cpp, Ollama, TGI) no se detallan en la información proporcionada.
+- Al no contener pesos, el repositorio no requiere VRAM por si mismo; el coste depende del backbone Qwen3-4B-Instruct.
+- Un modelo de ~4B parametros en cuantizacion de 4 bits requiere del orden de 2-3 GB de VRAM; en FP16, en torno a 8 GB. Estos valores son estimaciones generales, no datos declarados en el repositorio.
+- GPU consumer como RTX 4090 o RTX 3090 pueden alojar el backbone en FP16; GPUs de datacenter (A100, H100) permiten mayor throughput y lotes mayores.
+- Opciones de despliegue del backbone: vLLM, llama.cpp, Ollama o TGI, segun el formato de pesos que se obtenga por separado del repositorio de Qwen.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo/artefacto | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Artefacto | Tipo | Backbone | Benchmark | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| skillbank-eb (este repo) | Banco de habilidades para Earth-Bench | No aplica (backbone 4B) | No disponible | No disponible | Hugging Face |
-| skillbank-oea | Banco de habilidades para OpenEarth-Bench | No aplica | No disponible | No disponible | Hugging Face (`XinRan-Tang/skillbank-oea`) |
-| Qwen3-4B-Instruct-2507 | Modelo de lenguaje backbone | 4B | No disponible en esta ficha | No disponible en esta ficha | Hugging Face |
+| skillbank-eb (este) | Banco de skills | Qwen3-4B-Instruct | Earth-Bench (AP e IF) | no disponible | Hugging Face |
+| skillbank-oea | Banco de skills | no disponible | OpenEarth-Bench | no disponible | Hugging Face |
+| Modelos de pesos de Qwen3-4B-Instruct | Modelo base | no aplica | no disponible | no disponible en esta ficha | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo en la información proporcionada.
+No se dispone de datos de rendimiento comparado en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos de modelo; no puede usarse de forma autónoma sin el backbone y el runner de SkillEarth.
-- Las habilidades están acopladas al benchmark Earth-Bench y a las interfaces de herramientas definidas en él; su transferencia a otros dominios no está validada en la información disponible.
-- No se especifica licencia, lo que impide confirmar condiciones de uso comercial.
-- No se documentan sesgos, tasas de alucinación ni limitaciones idiomáticas.
-- El estado del repositorio (0 descargas, 0 likes, 0 GB) sugiere que no ha sido validado por la comunidad.
-- La fecha de creación indicada (2026-11-14) es posterior a la fecha habitual de consulta; conviene verificar la vigencia del artefacto.
+- No es un modelo: no puede usarse para inferencia directa sin el backbone y el runner de SkillEarth.
+- Solo cubre el backbone Qwen3-4B-Instruct (2507); no hay garantia de compatibilidad con otros modelos.
+- Licencia no declarada: no se puede asumir uso comercial sin consultar al autor.
+- Idiomas no declarados; el contenido de las skills esta en el formato del benchmark, presumiblemente en ingles.
+- Repositorio sin descargas ni likes: no hay evidencia de validacion por la comunidad.
+- El rendimiento depende enteramente del backbone, del runner y de la correcta instalacion en `skillbank/`.
+- Riesgo de que las skills queden desactualizadas respecto a versiones futuras de Earth-Bench o de Qwen3.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/XinRan-Tang/skillbank-eb
-- Repositorio hermano (OpenEarth-Bench): https://huggingface.co/XinRan-Tang/skillbank-oea
-- Página del proyecto SkillEarth: https://xinr-tang.github.io/SkillEarth-homepage/
-- Paper arXiv: https://arxiv.org/abs/2611.15481
+- Paper: https://arxiv.org/abs/2611.15481
+- Pagina del proyecto: https://xinr-tang.github.io/SkillEarth-homepage/
+- SkillBank para OpenEarth-Bench: https://huggingface.co/XinRan-Tang/skillbank-oea

@@ -44,5 +44,31 @@
   "renamed_to": "train-org/clip-vit-base-patch32-image-classification-eurosat-rgb-subset",
   "renamed_at": "2026-12-10T09:30:32.262Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Fredy Guarín - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Fredy_Guar%C3%ADn",
+      "snippet": "\"Official: Guarin leaves Inter for Shanghai Shenhua\". Goal. Retrieved 27 January 2016. \"Vasco acerta contratação de Guarín, ex …"
+    },
+    {
+      "title": "Fredy Guarín — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Fredy_Guar%C3%ADn",
+      "snippet": "Guarin joue 6 matchs lors de sa première demi saison (janvier 2012 > juillet 2012) et n'a marqué aucun but. Lors des saisons 2012 et …"
+    },
+    {
+      "title": "Fredy Guarín - Player profile | Transfermarkt",
+      "url": "https://www.transfermarkt.com/fredy-guarin/profil/spieler/39090",
+      "snippet": "Fredy Guarín, former Colombian central midfielder, last played for Millonarios FC. Born in Puerto Boyacá, Colombia."
+    },
+    {
+      "title": "« Je voulais en finir » : Fredy Guarín évoque ses tentatives de suicide",
+      "url": "https://www.sofoot.com/breves/je-voulais-en-finir-lancien-international-colombien-fredy-guarin-revient-sur-ses-tentatives-de-suicide-et-son-addiction-a-lalcool",
+      "snippet": "14 hours ago · Une descente en enfer. Fredy Guarín, passé notamment par Sainté, Porto et l’Inter, est passé par des moments…"
+    },
+    {
+      "title": "Fredy Guarín - Wikipedia",
+      "url": "https://it.wikipedia.org/wiki/Fredy_Guar%C3%ADn",
+      "snippet": "La cessione di Raul Meireles al Liverpool permette all'allenatore André Villas-Boas di utilizzare Guarin con più continuità, soprattutto …"
+    }
+  ]
 }

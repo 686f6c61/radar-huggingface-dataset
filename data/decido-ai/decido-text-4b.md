@@ -2,120 +2,123 @@
 
 ## Resumen
 
-Decido-Text-4B es un modelo de lenguaje de 4.022 millones de parámetros desarrollado por decido-ai, un fine-tune del Qwen3-4B-Instruct-2507 orientado especificamente a extraccion de informacion estructurada, clasificacion de texto y seleccion de llamadas a herramientas. El modelo resuelve un problema muy concreto: convertir texto libre en JSON con un esquema predefinido, devolviendo ademas confianzas por campo, posiciones exactas del texto copiado y distribuciones de probabilidad calibradas sobre las etiquetas. Su propuesta de valor es la decodificacion restringida: la salida siempre cumple el formato solicitado, ya sea una plantilla corta, un JSON Schema completo o una clase Pydantic.
+Decido-Text-4B es un modelo de lenguaje especializado en extracción de información estructurada, clasificación y selección de llamadas a herramientas (tool calling), desarrollado por decido-ai. Parte del modelo base Qwen/Qwen3-4B-Instruct-2507 mediante fine-tuning y su objetivo es resolver un problema muy concreto: convertir texto libre en JSON con un formato predefinido, ya sea mediante plantillas, JSON Schema o modelos de Pydantic, garantizando que la salida siempre cumpla el esquema solicitado gracias a decodificación restringida.
 
-La arquitectura subyacente es la de Qwen3-4B-Instruct-2507, un transformer denso con ventana de contexto nativa de hasta 128k tokens, aunque la configuracion por defecto en portatil se limita a 32k. El modelo se distribuye en safetensors (bf16) y en GGUF de 8 bits, lo que permite ejecutarlo en un Mac con unos 4 GB de memoria, en Linux o Windows, con GPU NVIDIA para la version bf16. Su licencia Apache-2.0 facilita el uso comercial sin restricciones adicionales.
+El modelo tiene 4.022.468.096 parámetros y una ventana de contexto configurable de hasta 128k tokens (32k por defecto en portátil). Su propuesta diferencial frente a modelos generalistas es que cada campo extraído incluye una confianza calibrada, las cadenas copiadas del texto original incluyen posiciones de inicio y fin, y las etiquetas de clasificación devuelven una distribución completa de probabilidades en lugar de un muestreo.
 
-Es relevante ahora porque cubre un nicho que los modelos frontera cubren con costes y latencia mucho mayores: en tareas de clasificacion de intenciones, extraccion de campos de facturas y seleccion de tool calls, el modelo se situa a pocos puntos de sistemas como Claude Opus 5.5, GPT-6.2-sol o Gemini-4-argon, segun los datos publicados por el autor, y en algunos conjuntos los iguala o supera. Todo ello con inferencia local y sin que los datos salgan del dispositivo.
+Es relevante ahora porque demuestra que un modelo de 4B, ejecutable en un portátil con 4 GB en cuantización de 8 bits, puede acercarse a modelos frontera en tareas de clasificación y extracción de entidades, manteniendo los datos en local. La licencia Apache 2.0 facilita su adopción comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3-4B-Instruct-2507) |
+| Arquitectura | Transformer decoder-only (derivada de Qwen3-4B-Instruct-2507) |
 | Parametros totales | 4.022.468.096 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 128k tokens nativo; 32k por defecto en configuracion de portatil |
-| Tipos de cuantizacion | bf16 (safetensors), GGUF 8 bits |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32k por defecto; hasta 128k configurable (n_ctx=131072) |
+| Tipos de cuantizacion | GGUF de 8 bits (4 GB); pesos bf16 para GPU NVIDIA; safetensors |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-4B-Instruct-2507, un transformer denso de 4B parametros con atencion por ventana deslizante y contexto extendido. Sobre esa base, decido-ai ha realizado un fine-tune orientado a tareas estructuradas: extraccion de campos, clasificacion con etiquetas cerradas y seleccion de funciones. La model card no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; esos datos no estan disponibles.
+El modelo es un fine-tuning del transformer decoder-only Qwen3-4B-Instruct-2507. La model card no detalla la composición del dataset de entrenamiento, el número de tokens utilizados ni si se aplicaron técnicas de RLHF o DPO. La innovación técnica principal no reside en la arquitectura sino en el sistema de inferencia: decodificación restringida (constrained decoding) que fuerza que la salida cumpla siempre el esquema JSON solicitado, con una tasa de JSON válido del 100 % según el autor.
 
-La innovacion tecnica principal es la decodificacion restringida (constrained decoding) integrada en la libreria decido-ai: el modelo no genera JSON libre, sino que la salida se restringe al esquema solicitado, lo que garantiza validez estructural en practicamente todos los casos (100% de JSON valido salvo en CUAD, segun el autor). Ademas, el modelo produce confianzas calibradas por etiqueta y por campo, con error de calibracion esperado de 0,01 a 0,03 en los conjuntos de clasificacion, frente a 0,07-0,32 del modelo base. Para los valores de texto copiados del input, devuelve los indices de inicio y fin, lo que permite trazabilidad exacta.
+Además, el modelo produce probabilidades calibradas por etiqueta, con un error de calibración esperado (ECE) de 0,01 a 0,03 en los cuatro conjuntos de clasificación evaluados, frente al 0,07–0,32 del modelo base. También devuelve posiciones de inicio y fin para los valores de texto copiados literalmente del input, lo que permite trazabilidad de la extracción.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, heredados del modelo base Qwen3-4B-Instruct-2507.
-- Extraccion de informacion estructurada: rellena un JSON a partir de una plantilla, un JSON Schema o una clase Pydantic.
-- Clasificacion de texto en etiquetas cerradas con distribucion de probabilidad calibrada sobre todas las opciones.
-- Deteccion de valores nulos o ausentes mediante el campo `p_null`.
-- Tool calling / function calling: selecciona la funcion adecuada y rellena sus argumentos a partir de una conversacion.
-- Salida con confianza por campo y por etiqueta, con posiciones exactas del texto copiado (`start`/`end`).
-- Capacidad de encontrar un hecho concreto en contextos largos: 0,998 en 8k, 0,963 en 32k, 0,937 en 64k y 0,913 en 100k tokens.
-- Soporte de decodificacion restringida para garantizar el formato de salida.
-- Capacidades multilingues limitadas al ingles segun la model card.
+- Generación de texto y razonamiento conversacional multi-turno.
+- Extracción de información estructurada: rellena plantillas JSON, JSON Schema o modelos Pydantic a partir de texto libre (facturas, correos, contratos, transcripciones).
+- Clasificación de texto con etiquetas personalizadas y distribución de probabilidades calibrada por etiqueta.
+- Tool calling / function calling con verificación AST oficial (BFCL).
+- Extracción de entidades con posiciones de inicio y fin en el texto original y marca de copiado literal.
+- Manejo de contexto largo: localización de un dato concreto en ventanas de 8k, 32k, 64k y 100k tokens.
+- Soporte de campos anidados, listas de objetos y enumeraciones en los esquemas de salida.
+- Capacidad multilingüe limitada: el modelo declara únicamente inglés.
 
 ## Casos de uso
 
-- Extraccion de datos de facturas y recibos: el modelo recibe el texto de una factura y un esquema con campos como cliente, numero de factura, total, moneda e items, y devuelve el JSON relleno con confianza por campo. Es adecuado porque en CORD alcanza 0,892 y en SROIE 0,923, muy por encima del modelo base.
-- Clasificacion de tickets de soporte: con etiquetas como refund, replacement o info, devuelve una distribucion calibrada que permite enrutar automaticamente cada incidencia. La calibracion (ECE 0,01-0,03) hace fiable el umbral de derivacion a humano.
-- Procesamiento de contratos: extraccion de clausulas y campos clave de contratos legales. En CUAD obtiene 0,409 frente a 0,255 del modelo base, lo que lo hace util como primer filtro en revision documental.
-- Enrutamiento de conversaciones en atencion al cliente: clasificacion de intenciones en dominios como banca (Banking77, 0,845) o soporte (CLINC150, 0,900), con contexto de hasta 32k tokens por defecto para conversaciones multi-turno largas.
-- Seleccion de herramientas en agentes: dado un historial de conversacion y un catalogo de funciones, el modelo elige la funcion y rellena los argumentos (BFCL 0,916). Se integra en pipelines de agentes que necesitan decidir la siguiente accion sin llamar a un modelo frontera.
-- Extraccion de entidades en documentos de negocio: identificacion de personas, organizaciones y lugares en textos no vistos (CrossNER 0,729), con posiciones exactas para resaltar en una interfaz de revision.
-- Procesamiento local de documentos sensibles: al ejecutarse en un portatil con 4 GB en GGUF 8 bits, permite extraer datos de documentos medicos, financieros o legales sin que el texto salga del dispositivo.
+- Procesamiento de facturas y recibos: extraer número de factura, cliente, importes, moneda y líneas de detalle a partir de documentos escaneados o texto OCR, con confianza por campo para enrutar casos dudosos a revisión humana.
+- Clasificación de tickets de soporte: asignar categorías como reembolso, sustitución o información con probabilidades calibradas, lo que permite umbrales de derivación automática.
+- Extracción de cláusulas contractuales: identificar obligaciones, fechas y partes en contratos (evaluado sobre CUAD) para alimentar sistemas de gestión documental.
+- Enrutamiento de llamadas a herramientas en asistentes: seleccionar la función correcta y rellenar sus argumentos a partir de la conversación, integrándose en agentes con múltiples APIs.
+- Procesamiento de correos electrónicos: extraer remitente, intención, entidades y datos de contacto para clasificación y automatización de bandejas de entrada.
+- Análisis de transcripciones de atención al cliente: extraer motivos de contacto, productos mencionados y resoluciones para informes de calidad.
+- Extracción de entidades en dominios especializados (CrossNER) para pipelines de enriquecimiento de datos.
+- Procesamiento local y privado: al ejecutarse en portátil con 4 GB, permite tratar datos sensibles sin enviarlos a la nube.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, en bf16 sobre GPU con vLLM, comparados con el modelo base. Clasificacion medida como accuracy; extraccion como media de exact match por campo y F1 de listas; BFCL con el checker AST oficial.
+Resultados publicados por el autor sobre conjuntos de test no vistos en entrenamiento, en bf16 sobre GPU con vLLM:
 
-| Conjunto de prueba (items) | Decido-Text-4B | Qwen3-4B-Instruct (base) |
+| Conjunto de test (items) | Decido-Text-4B | Qwen3-4B-Instruct (base) |
 |---|---:|---:|
-| Banking77 intents (2.000) | 0,845 | 0,660 |
-| CLINC150 intents, incl. fuera de alcance (2.000) | 0,900 | 0,725 |
-| MASSIVE intents (2.000) | 0,867 | 0,708 |
-| Bitext support categories (1.000) | 0,915 | 0,926 |
-| CORD receipts (100) | 0,892 | 0,533 |
-| SROIE receipts (347) | 0,923 | 0,860 |
-| CrossNER entities (2.000) | 0,729 | 0,540 |
-| CUAD contract clauses (416) | 0,409 | 0,255 |
-| Documentos de negocio no vistos (500) | 0,960 | 0,959 |
-| BFCL tool calls (1.000) | 0,916 | 0,937 |
-| Encontrar un hecho en 8k / 32k / 64k / 100k tokens (100 cada uno) | 0,998 / 0,963 / 0,937 / 0,913 | 0,998 / 0,888 / 0,837 / 0,748 |
+| Banking77 intents (2.000) | 0.845 | 0.660 |
+| CLINC150 intents, incl. out-of-scope (2.000) | 0.900 | 0.725 |
+| MASSIVE intents (2.000) | 0.867 | 0.708 |
+| Bitext support categories (1.000) | 0.915 | 0.926 |
+| CORD receipts (100) | 0.892 | 0.533 |
+| SROIE receipts (347) | 0.923 | 0.860 |
+| CrossNER entities (2.000) | 0.729 | 0.540 |
+| CUAD contract clauses (416) | 0.409 | 0.255 |
+| Documentos de negocio held-out (500) | 0.960 | 0.959 |
+| BFCL tool calls (1.000) | 0.916 | 0.937 |
+| Localizar un dato en 8k / 32k / 64k / 100k tokens (100 cada uno) | 0.998 / 0.963 / 0.937 / 0.913 | 0.998 / 0.888 / 0.837 / 0.748 |
 
-Comparacion con modelos frontera sobre 100 items aleatorios por conjunto (ruido de muestreo de ±5-10 puntos por conjunto):
+Comparación con modelos frontera sobre 100 items aleatorios por conjunto (ruido de muestreo de ±5–10 puntos):
 
 | Conjunto (100 items) | Decido-Text-4B | Claude Opus 5.5 | GPT-6.2-sol | Gemini-4-argon |
 |---|---:|---:|---:|---:|
-| Banking77 | 0,850 | 0,860 | 0,900 | 0,910 |
-| Bitext | 0,930 | 1,000 | 0,960 | 1,000 |
-| CLINC150 | 0,880 | 0,930 | 0,930 | 0,980 |
-| MASSIVE | 0,940 | 0,930 | 0,930 | 0,950 |
-| CORD receipts | 0,888 | 0,939 | 0,952 | 0,964 |
-| SROIE receipts | 0,917 | 0,932 | 0,910 | 0,955 |
-| CrossNER entities | 0,749 | 0,808 | 0,783 | 0,823 |
-| CUAD contract clauses | 0,514 | 0,562 | 0,475 | 0,559 |
-| BFCL tool calls | 0,970 | 0,980 | 0,900 | 0,990 |
-| Media clasificacion | 0,900 | 0,930 | 0,930 | 0,960 |
-| Media extraccion (4 conjuntos) | 0,767 | 0,810 | 0,780 | 0,825 |
+| Banking77 | 0.850 | 0.860 | 0.900 | 0.910 |
+| Bitext | 0.930 | 1.000 | 0.960 | 1.000 |
+| CLINC150 | 0.880 | 0.930 | 0.930 | 0.980 |
+| MASSIVE | 0.940 | 0.930 | 0.930 | 0.950 |
+| CORD receipts | 0.888 | 0.939 | 0.952 | 0.964 |
+| SROIE receipts | 0.917 | 0.932 | 0.910 | 0.955 |
+| CrossNER entities | 0.749 | 0.808 | 0.783 | 0.823 |
+| CUAD contract clauses | 0.514 | 0.562 | 0.475 | 0.559 |
+| BFCL tool calls | 0.970 | 0.980 | 0.900 | 0.990 |
+| Media classify | 0.900 | 0.930 | 0.930 | 0.960 |
+| Media extract (4 conjuntos) | 0.767 | 0.810 | 0.780 | 0.825 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 4 GB con GGUF de 8 bits; alrededor de 8 GB con pesos bf16 en GPU NVIDIA.
-- GPU recomendadas: cualquier GPU NVIDIA con al menos 8 GB para bf16 (RTX 3060 Ti, RTX 4060 Ti, RTX 4090, A100, H100). En Mac se usa la GPU de Apple por defecto.
-- Cabe en GPU de consumo: si, tanto en GPUs de 8 GB con bf16 como en equipos con 4 GB mediante GGUF 8 bits.
-- Opciones de despliegue: libreria decido-ai (pip install "decido-ai>=1.6.0"), transformers, vLLM (configuracion publicada para bf16 en GPU), llama.cpp y Ollama mediante los pesos GGUF, y text-generation-inference segun los tags del repositorio.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El autor indica que la descarga inicial es de 4,3 GB y que ampliar el contexto a 128k requiere unos 20 GB adicionales de RAM.
+- VRAM estimada: 4 GB en GGUF de 8 bits; pesos bf16 para GPU NVIDIA (aproximadamente 8 GB para los 4.022 millones de parámetros).
+- GPU recomendadas: cualquier GPU NVIDIA con al menos 8 GB para bf16; A100 o H100 para despliegues de alto throughput.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más (por ejemplo RTX 3060 Ti, RTX 4060, RTX 4070, RTX 4090) usando bf16; en 8 bits, en equipos con 4 GB.
+- Ejecución en Mac: usa la GPU de Apple por defecto o CPU con `device="cpu"`.
+- Windows: requiere WSL2.
+- Contexto extendido: `n_ctx=131072` necesita unos 20 GB adicionales de RAM.
+- Opciones de despliegue: vLLM (configuración publicada de los benchmarks), llama.cpp y GGUF para ejecución local, librería `decido-ai` (pip) para la interfaz de extracción, clasificación y tool calling.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
-|---|---:|---|---|---|---|
-| Decido-Text-4B | 4,0B | 128k | Apache-2.0 | Extraccion y clasificacion estructurada con decodificacion restringida | Hugging Face, pip |
-| Qwen3-4B-Instruct-2507 | 4,0B | 128k (aprox.) | Apache-2.0 | Modelo generalista de instrucciones | Hugging Face |
-| Claude Opus 5.5 | No disponible | No disponible | Propietaria | Modelo frontera generalista | API comercial |
-| GPT-6.2-sol | No disponible | No disponible | Propietaria | Modelo frontera generalista | API comercial |
-| Gemini-4-argon | No disponible | No disponible | Propietaria | Modelo frontera generalista | API comercial |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| Decido-Text-4B | 4.022 M | 32k por defecto, 128k configurable | Apache 2.0 | Salida estructurada, clasificación, tool calling |
+| Qwen3-4B-Instruct-2507 | 4.000 M aprox. | no disponible en la informacion | Apache 2.0 | Modelo generalista base |
+| Modelos frontera (Claude Opus 5.5, GPT-6.2-sol, Gemini-4-argon) | no disponible | no disponible | propietaria | Uso general, referencia en los benchmarks del autor |
 
-Frente al modelo base, Decido-Text-4B mejora de forma clara en extraccion y clasificacion (por ejemplo, CORD pasa de 0,533 a 0,892 y Banking77 de 0,660 a 0,845), aunque pierde ligeramente en BFCL (0,916 frente a 0,937) y en Bitext (0,915 frente a 0,926). Frente a los modelos frontera, se mantiene a 3-6 puntos de media en clasificacion y extraccion, con ventajas puntuales en MASSIVE, CUAD y BFCL, pero con la ventaja de ejecutarse localmente y con licencia permisiva.
+Frente a su modelo base, Decido-Text-4B mejora de forma clara en clasificación (por ejemplo, Banking77 pasa de 0.660 a 0.845) y en extracción (CORD de 0.533 a 0.892), aunque ligeramente por debajo en BFCL (0.916 frente a 0.937). Frente a los modelos frontera, queda a 3–6 puntos de media en clasificación y extracción, con resultados equivalentes en MASSIVE, CUAD y BFCL.
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara soporte de ingles; su uso en castellano u otros idiomas no esta validado y puede degradar la calidad de extraccion y clasificacion.
-- Riesgo de alucinacion en campos no presentes en el texto: aunque el modelo devuelve `p_null` y valores nulos para informacion ausente, no hay garantia absoluta de que no invente valores en esquemas complejos.
-- En CUAD la validez de JSON no es del 100% segun el autor, por lo que en dominios legales conviene validar la salida con un parser estricto.
-- El rendimiento en BFCL es ligeramente inferior al del modelo base, por lo que en tool calling puro puede ser preferible el Qwen3 original.
-- La ventana de contexto por defecto en portatil es de 32k; ampliarla a 128k exige unos 20 GB adicionales de RAM, lo que limita su uso en equipos modestos.
-- No se detallan en la model card los sesgos conocidos, la composicion del dataset de entrenamiento ni los datos de RLHF/DPO; esos datos no estan disponibles.
-- Licencia Apache-2.0: permite uso comercial sin restricciones adicionales, pero el autor no ofrece garantias sobre el rendimiento en dominios no evaluados.
+- El modelo declara únicamente inglés; el rendimiento en castellano u otros idiomas no está documentado y probablemente sea inferior.
+- El contexto por defecto es de 32k tokens; ampliarlo a 128k requiere unos 20 GB adicionales de RAM.
+- En CUAD (cláusulas contractuales) el rendimiento absoluto es bajo (0.409 en el test de 416 items), por lo que no es fiable para extracción contractual compleja sin revisión humana.
+- En BFCL queda ligeramente por debajo del modelo base (0.916 frente a 0.937), por lo que el fine-tuning no mejora el tool calling respecto al original.
+- No se detalla la composición del dataset de entrenamiento ni los posibles sesgos heredados de Qwen3-4B-Instruct-2507.
+- Riesgo de alucinación inherente a los modelos de lenguaje: aunque la decodificación restringida garantiza JSON válido, no garantiza que los valores extraídos sean correctos; las confianzas por campo deben usarse para filtrar.
+- La model card indica `inference: false` en los metadatos, aunque el autor publica instrucciones de uso mediante la librería `decido-ai`.
+- Requiere la librería `decido-ai>=1.6.0` para la interfaz de extracción, clasificación y tool calling; el uso con transformers puro no está documentado.
+- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales conocidas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/decido-ai/decido-text-4b
+- Documentación: https://getdecido.ai
+- Paquete PyPI: https://pypi.org/project/decido-ai/
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Documentacion y web del proyecto: https://getdecido.ai
-- Paquete Python: https://pypi.org/project/decido-ai/

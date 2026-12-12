@@ -2,111 +2,106 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-HOPE es una variante podada y cuantizada del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario aadeshdev. Aplica una técnica denominada Higher-Order Pruning of Experts (HOPE) sobre la arquitectura mixture-of-experts (MoE) del modelo original, combinándola con el backbone de texto GSQ-RCO de 3,25 BPW publicado por ISTA-DASLab. El objetivo es reducir el peso en disco del modelo para permitir inferencia local en equipos con memoria limitada sin renunciar a la calidad de predicción del modelo sin podar.
+Qwen4-35B-A3B-HOPE es una variante podada y cuantizada del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario aadeshdev. Combina dos tecnicas: la poda de expertos HOPE, que elimina selectivamente expertos enrutados del MoE original, y la cuantizacion GSQ-RCO de ISTA-DASLab a 3,25 bits por peso. El resultado es un modelo orientado a programacion y razonamiento que reduce drasticamente el peso del backbone de texto respecto al BF16 original (65,26 GiB), manteniendo ocho expertos activos por token.
 
-La versión V2 incluye tres máscaras de poda resueltas de forma independiente que retienen 160, 128 o 96 expertos enrutados por capa (variantes P37,5, P50 y P62,5), manteniendo siempre ocho expertos activos por token. Los tres backbones empaquetados ocupan 9,76, 8,34 y 6,92 GiB respectivamente, y comparten una tabla PLE Q8 externa de 20,27 GiB. Según la model card, la variante P37,5 V2 incrementa la perplejidad frente a la referencia BF16 sin podar en un +3,9% en código, +4,9% en razonamiento técnico y +6,5% en trazas agénticas.
+La relevancia practica del modelo esta en su perfil de despliegue: la variante recomendada P37.5 tiene un backbone de texto de 9,76 GiB, lo que permite ejecutarlo en hardware de consumo modesto. El autor reporta haber ejecutado la evaluacion completa de LiveCodeBench v6 en una RTX 3060 Laptop con 6 GiB de VRAM y 16 GB de RAM del sistema, usando colocacion de expertos CPU/GPU y PLE respaldado en SSD.
 
-El modelo está pensado para programación local, ingeniería de software e inferencia agéntica en máquinas con poca memoria. La model card reporta velocidades de decodificación de 44,1 a 52,2 tokens/s con caché de expertos nativa en una RTX 3060 Laptop de 6 GB con 16 GB de RAM del sistema, en pruebas de prompt de 4K y 256 tokens greedy. La licencia es Apache 2.0 y el modelo base es Qwen/Qwen4-35B-A3B.
+El modelo conserva la arquitectura Mixture-of-Experts del Qwen4 original, con 22.950 millones de parametros reales en safetensors y licencia Apache 2.0. Se distribuye tanto en safetensors como en GGUF, con archivos auxiliares separados para PLE, MTP y proyector de vision.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-experts (MoE) derivada de Qwen4-35B-A3B, podada con HOPE y cuantizada con GSQ-RCO |
-| Parámetros totales | 22.950.147.200 (safetensors); 34.529.047.680 parámetros elegibles sin podar según la model card |
-| Parámetros activos | 8 expertos enrutados activos por token (el número de parámetros activos no se detalla) |
+| Arquitectura | Mixture-of-Experts (MoE) derivada de Qwen4-35B-A3B, con poda de expertos y cuantizacion GSQ-RCO |
+| Parametros totales | 22.950.147.200 (safetensors) |
+| Parametros activos | 8 expertos enrutados activos por token (numero total de parametros activos no disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | GSQ-RCO a 3,25 BPW de base; backbones V2 con BPW efectivo de 3,369 / 3,444 / 3,561; tabla PLE en Q8; GGUF y safetensors |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | GSQ-RCO a 3,25 BPW (V2); V1 en 3,0, 3,5 y 4,0 BPW; PLE en Q8; draft MTP en Q4_0 |
+| Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors, GGUF |
+| Formato de pesos | safetensors, GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B, un transformer con arquitectura mixture-of-experts, y le aplica Higher-Order Pruning of Experts (HOPE), una técnica que elimina expertos enrutados por capa según tres máscaras resueltas de forma independiente. Cada variante retiene 160, 128 o 96 expertos por capa, pero en todos los casos se mantienen ocho expertos activos por token durante la inferencia. Sobre esta base podada se aplica la cuantización GSQ-RCO de ISTA-DASLab a 3,25 BPW, y se conserva una tabla PLE (probablemente positional/lookup embedding) externa en Q8 de 20,27 GiB compartida por las tres variantes.
+El modelo parte de Qwen4-35B-A3B, un transformer con capas Mixture-of-Experts. Sobre ese base se aplican dos transformaciones. Primero, HOPE calcula de forma independiente tres mascaras de eliminacion de expertos usando 2.395.815 tokens de calibracion repartidos en 994 secuencias extraidas del modelo BF16 original. La composicion de ese conjunto de calibracion fue 44,9% ingenieria de software agentica, 30,1% programacion, 18,0% razonamiento tecnico y 7,0% seguimiento de instrucciones en ingles. Segundo, las mascaras se aplican directamente sobre los pesos GSQ-RCO a 3,25 BPW publicados por ISTA-DASLab, de modo que las porciones de expertos empaquetadas que se conservan y sus filas de router coinciden byte a byte con la fuente.
 
-El proceso de calibración de HOPE V2 utilizó 2.395.815 tokens de calibración distribuidos en 994 secuencias. La model card indica que, en las tres ratios de poda, la V2 produce un backbone más pequeño que la V1 a 4,0 BPW y logra menor perplejidad global del asistente y menor KL forward sobre las mismas 24 secuencias de validación. No se detalla la composición del dataset de entrenamiento original de Qwen4-35B-A3B ni si hubo RLHF o DPO en esta variante; la información disponible se centra en el proceso de poda y cuantización, no en el preentrenamiento.
+El modelo mantiene ocho expertos enrutados activos por token en todas las variantes. Las variantes V2 difieren en cuantos expertos enrutados se retienen: P37.5 conserva 160 de 256, P50 conserva 128 y P62.5 conserva 96. El autor menciona una actualizacion MTP (multi-token prediction) opcional con un draft Q4_0 basado en los pesos del 7 de diciembre de Qwen, aunque los resultados de benchmark presentados usan especulacion desactivada. No se detalla en la informacion disponible si hubo RLHF o DPO adicional sobre el modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento técnico, con foco declarado en código e ingeniería de software.
-- Inferencia agéntica y trazas de múltiples pasos (la model card menciona "agentic traces" y "agentic inference").
-- Programación local y tareas de software engineering en máquinas con memoria limitada.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según el campo `language: en`.
-- Modo thinking explícito: no disponible en la información proporcionada.
-- Visión: los tensores de visión se excluyen del cómputo de BPW, pero no se confirma si la variante conserva capacidades multimodales.
-- Caché de expertos nativa para decodificación eficiente en llama.cpp.
+- Generacion de texto y razonamiento tecnico, con enfasis en programacion y resolvedumbre de problemas tipo competicion.
+- Generacion de codigo, evaluada en LiveCodeBench v6 con un 68,00% de pass@1 en la variante P37.5.
+- Razonamiento multi-paso con cadenas de razonamiento largas (los benchmarks permiten hasta 96.000 tokens de salida incluyendo razonamiento).
+- Capacidad de vision mediante un proyector opcional de 0,57 GiB compartido entre variantes.
+- Decodificacion especulativa opcional mediante un draft MTP Q4_0 de 1,01 GiB.
+- Soporte de llama.cpp con builds CUDA compatibles con Qwen4 y PLE externo.
+- Idiomas: unicamente ingles declarado en la model card.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Programación asistida en local: el modelo puede generar y completar código en un portátil con GPU de 6 GB y 16 GB de RAM, gracias a los backbones de 6,92 a 9,76 GiB y la caché de expertos nativa, lo que lo hace adecuado para entornos sin acceso a la nube.
-- Autocompletado y revisión de código en IDE: la variante P50 (8,34 GiB) se presenta como punto de partida recomendado por su equilibrio entre fidelidad de predicción y tamaño, adecuada para integraciones en editores con presupuesto de memoria ajustado.
-- Inferencia agéntica de múltiples pasos: la model card reporta un incremento de perplejidad del +6,5% en trazas agénticas para P37,5, lo que sugiere su uso en pipelines de agentes donde se prioriza la fidelidad sobre el tamaño.
-- Despliegue en servidores con múltiples instancias: al compartir la tabla PLE Q8 de 20,27 GiB entre variantes, es posible servir varias copias del backbone en la misma máquina reutilizando la tabla, reduciendo el coste agregado de memoria.
-- Prototipado de asistentes de ingeniería de software: la variante P62,5 (6,92 GiB) es la más pequeña y rápida en las pruebas del autor, útil para iteración rápida y entornos de desarrollo con recursos muy limitados.
-- Evaluación comparativa de técnicas de poda: las tres variantes permiten a investigadores medir el impacto de distintos ratios de poda (P37,5, P50, P62,5) sobre perplejidad, KL forward y rendimiento en tareas de código sobre el mismo backbone cuantizado.
-- Ejecución con llama.cpp en hardware consumer: la model card incluye un comando de lanzamiento probado, lo que facilita el despliegue en estaciones de trabajo con GPU de gama media.
+- Asistencia de programacion en local: la variante P37.5, con 9,76 GiB de backbone, se puede ejecutar en un portatil con GPU de 6 GiB de VRAM y 16 GB de RAM usando colocacion de expertos CPU/GPU, lo que la hace adecuada para entornos de desarrollo sin acceso a la nube.
+- Resolucion de problemas de codigo competitivo: el modelo resuelve 119 de 175 problemas de LiveCodeBench v6 con 96.000 tokens de presupuesto, por lo que sirve como asistente para entrenamiento y evaluacion en plataformas de algoritmia.
+- Generacion de codigo con restricciones de memoria: las variantes P50 (8,34 GiB) y P62.5 (6,92 GiB) permiten desplegar el modelo en GPUs de gama media o en sistemas con poca VRAM, a costa de menor precision (58,29% pass@1 en P50).
+- Razonamiento tecnico con cadenas largas: el modelo mantiene el rendimiento hasta 96.000 tokens de salida, util para tareas de analisis que requieren exploracion extensa antes de concluir.
+- Procesamiento de imagenes con el proyector de vision opcional: en escenarios donde se necesita interpretar diagramas o capturas junto con codigo, el proyector de 0,57 GiB anade capacidad multimodal sin recargar el backbone.
+- Despliegue en pipelines de CI/CD con llama.cpp: al distribuirse en GGUF y requerir solo el archivo PLE Q8 compartido, se puede integrar en flujos automatizados de revision o generacion de codigo en maquinas sin GPU dedicada de gran capacidad.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona métricas de perplejidad y KL forward frente a la referencia BF16 sin podar, así como comparaciones con la versión V1 a 4,0 BPW. No se reportan resultados de benchmarks estándar como MMLU, HumanEval o GSM8K.
+Resultados en LiveCodeBench v6 (175 problemas, presupuesto de 96.000 tokens de salida incluyendo razonamiento):
 
-| Variante | Fichero V1 4,0 | Fichero V2 | Ahorro V2 | PPL V2 vs BF16 | KL forward V2 vs BF16 | Reducción KL V2 vs V1 |
-|---|---:|---:|---:|---:|---:|---:|
-| P37,5 | 10,70 GiB | 9,76 GiB | 8,77% | 2,269 (+6,6%) | 0,191 | 10,88% |
-| P50 | 8,82 GiB | 8,34 GiB | 5,46% | 2,428 (+14,1%) | 0,294 | 8,77% |
-| P62,5 | 6,94 GiB | 6,92 GiB | 0,35% | 2,805 (+31,8%) | 0,466 | 8,27% |
+| Modelo | Backbone | Resueltos a 96K | Pass@1 | Tokens totales | Tokens por solucion |
+|---|---:|---:|---:|---:|---:|
+| HOPE V2 P37.5 | 9,75 GiB | 119/175 | 68,00% | 3,834M | 32,2K |
+| HOPE V2 P50 | 8,33 GiB | 102/175 | 58,29% | 3,216M | 31,5K |
+| Qwen4-35B-A3B BF16 original | 65,26 GiB | 125/175 | 71,43% | 4,520M | 36,2K |
+| TernaryNet T-Qwen4 | 8,58 GiB | 104/175 | 59,43% | 6,154M | 59,2K |
+| Unsloth UD-IQ1_S | 8,62 GiB | 92/175 | 52,57% | 6,370M | 69,2K |
 
-| Variante | PPL en dominio de código vs BF16 |
-|---|---:|
-| V1 P50 4,0 | +3,3% |
-| V2 P50 | +5,5% |
-
-| Backbone | Payload de tensores (con embedding) | BPW efectivo | BPW equivalente sin podar | Ahorro vs DASLab 3,25 |
-|---|---:|---:|---:|---:|
-| DASLab 2,75 | 12,0034 GiB | 2,750 | 2,750 | 14,3% |
-| DASLab 3,25 | 14,0072 GiB | 3,249 | 3,249 | 0,0% |
-| V2 P37,5 | 9,7489 GiB | 3,369 | 2,190 | 30,4% |
-| V2 P50 | 8,3295 GiB | 3,444 | 1,837 | 40,5% |
-| V2 P62,5 | 6,9100 GiB | 3,561 | 1,483 | 50,7% |
-
-Rendimiento de decodificación reportado: 44,1–52,2 tokens/s con caché de expertos nativa en una RTX 3060 Laptop de 6 GB y 16 GB de RAM del sistema (prompt de 4K, 256 tokens greedy).
+A 32.000 tokens de salida, P37.5 resuelve 99/175 frente a 101/175 del BF16, 83/175 de TernaryNet y 77/175 de UD-IQ1_S. P37.5 resuelve 17 problemas mas que P50, incluidos 10 problemas dificiles, por 1,42 GiB adicionales de backbone. No se han publicado resultados de otros benchmarks (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el backbone V2 más pequeño ocupa 6,92 GiB y el mayor 9,76 GiB; a ello se suma la tabla PLE Q8 externa de 20,27 GiB, por lo que el requisito total de memoria es de aproximadamente 27,19 a 30,03 GiB según la variante.
-- GPU recomendadas: no se especifican modelos de gama alta; la model card valida el funcionamiento en una RTX 3060 Laptop de 6 GB con 16 GB de RAM del sistema, lo que indica que el backbone puede residir en GPU consumer mientras la tabla PLE se gestiona en RAM del sistema.
-- ¿Cabe en GPU consumer? Sí, el backbone cabe en GPUs consumer de 8 GB o más; la tabla PLE compartida requiere RAM del sistema adicional.
-- Opciones de despliegue: llama.cpp (comando de lanzamiento probado en la model card), GGUF compatible con llama.cpp; el repo incluye también safetensors. No se confirma soporte de vLLM, Ollama o TGI.
-- Latencia y throughput: 44,1–52,2 tokens/s en RTX 3060 Laptop (6 GB) con 16 GB de RAM, prompt de 4K y 256 tokens greedy.
+- VRAM estimada: el backbone de texto de P37.5 ocupa 9,76 GiB; el archivo PLE Q8 compartido requiere 20,27 GiB adicionales, aunque el autor indica soporte de PLE respaldado en SSD para reducir la presion de memoria.
+- El autor ejecuto la evaluacion completa en una RTX 3060 Laptop con 6 GiB de VRAM y 16 GB de RAM del sistema, usando colocacion de expertos CPU/GPU y PLE en SSD.
+- GPU recomendadas: no disponibles de forma explicita; por el perfil de memoria, el modelo esta pensado para GPUs de consumo con soporte de offload a CPU y SSD.
+- Cabe en GPU de consumo: si, segun el reporte del autor, en una RTX 3060 Laptop de 6 GiB con offload.
+- Opciones de despliegue: llama.cpp con build CUDA compatible con Qwen4 y soporte de PLE externo; el modelo incluye etiquetas de endpoints compatibles.
+- Latencia y throughput: no disponibles. Los recuentos de tokens miden carga de generacion, no velocidad en tiempo real.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-HOPE (este) | 22,95B en safetensors; 34,53B elegibles sin podar | no disponible | apache-2.0 | safetensors, GGUF | Podado con HOPE y cuantizado GSQ-RCO; foco en código local |
-| Qwen/Qwen4-35B-A3B (base) | no disponible | no disponible | no disponible | no disponible | Modelo original sin podar; referencia BF16 para las métricas |
-| ISTA-DASLab Qwen4-35B-A3B-GSQ-RCO-GGUF | no disponible | no disponible | no disponible | GGUF | Backbone cuantizado sin podar a 2,75–3,50 BPW; referencia de tamaño |
+| Modelo | Parametros | Backbone | LiveCodeBench v6 pass@1 | Licencia | Formato |
+|---|---|---:|---:|---|---|
+| HOPE V2 P37.5 | 22,95B (safetensors) | 9,75 GiB | 68,00% | Apache 2.0 | safetensors, GGUF |
+| HOPE V2 P50 | no disponible | 8,33 GiB | 58,29% | Apache 2.0 | GGUF |
+| TernaryNet T-Qwen4 | no disponible | 8,58 GiB | 59,43% | no disponible | GGUF |
+| Unsloth UD-IQ1_S | no disponible | 8,62 GiB | 52,57% | no disponible | GGUF |
+| Qwen4-35B-A3B BF16 | 35B nominales | 65,26 GiB | 71,43% | Apache 2.0 | safetensors |
 
-No se dispone de datos de benchmarks estándar para comparar el rendimiento en tareas con alternativas de la misma categoría.
+La comparativa se limita a los datos de LiveCodeBench v6 aportados por el autor. La longitud de contexto de los modelos alternativos no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La poda de expertos introduce pérdida de fidelidad medible: +6,6% de perplejidad en P37,5, +14,1% en P50 y +31,8% en P62,5 frente a la referencia BF16 sin podar.
-- En dominio de código, la variante P50 V2 presenta un +5,5% de perplejidad frente a BF16, superior al +3,3% de la V1 P50 4,0, por lo que la mejora de tamaño no siempre se traduce en mejor calidad en todas las tareas.
-- El modelo solo declara soporte de inglés (`language: en`); no se garantiza un rendimiento adecuado en castellano u otros idiomas.
-- No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K), por lo que la evaluación de capacidades se limita a métricas de perplejidad y KL.
-- La model card no detalla sesgos conocidos ni riesgos de alucinación específicos; al ser una variante podada de un modelo base, hereda los sesgos del modelo original, que no se documentan aquí.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B puede tener condiciones adicionales que no se detallan en la información disponible.
-- El repositorio ocupa 271,5 GB, lo que exige espacio de almacenamiento considerable aunque solo se descargue una variante.
-- La fecha de creación (2026-12-07) y los identificadores arXiv citados (2609.18916, 2604.18556, 2605.00649) no se han podido verificar en la información proporcionada.
+- La poda de expertos reduce la precision: P37.5 alcanza el 95,2% del numero de soluciones del BF16 en LiveCodeBench v6, y las variantes P50 y P62.5 pierden mas rendimiento.
+- El modelo solo declara soporte de ingles; el rendimiento en otros idiomas no esta documentado.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los pesos GSQ-RCO de terceros pueden tener condiciones adicionales que deben verificarse.
+- Requiere un archivo PLE Q8 externo de 20,27 GiB para generar texto, lo que anade complejidad de despliegue y almacenamiento.
+- El soporte de tool calling y function calling no esta documentado en la informacion disponible.
+- Los resultados de benchmark usan una unica semilla y un unico intento por problema; los autores advierten que samplers, runtimes y politicas de continuacion pueden afectar la precision medida.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
+- La evaluacion se realizo con especulacion desactivada; el impacto del draft MTP en calidad no esta medido.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/aadeshdev/Qwen4-35B-A3B-HOPE
+- Modelo en Hugging Face: https://huggingface.co/aadeshdev/Qwen4-35B-A3B-HOPE
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Backbone cuantizado de referencia (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/tree/44ffdcf79f095f919c39039aec829d7591813fe9
-- Paper HOPE (arXiv): https://arxiv.org/abs/2609.18916
-- Paper GSQ-RCO (arXiv): https://arxiv.org/abs/2604.18556
-- Paper adicional citado (arXiv): https://arxiv.org/abs/2605.00649
+- Archivos auxiliares: auxiliary/README.md (ruta relativa en el repositorio)
+- Observaciones de calibracion y mascaras: calibration/README.md (ruta relativa en el repositorio)
+- Referencia tecnica y contabilidad de BPW: docs/technical-reference.md (ruta relativa en el repositorio)
+- Resultados completos de LiveCodeBench v6: results/livecodebench-v6/README.md (ruta relativa en el repositorio)
+- Inventario V2: GGUF/V2-GSQ-RCO/inventory.json (ruta relativa en el repositorio)
+- TernaryNet: https://ternarynet.com/
+- Model card de TernaryNet T-Qwen4: https://huggingface.co/TernaryNet/T-Qwen4-35B-A3B-GGUF
+- Discusion con datos por problema: https://huggingface.co/TernaryNet/T-Qwen4-35B-A3B-GGUF/discussions/1

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "CXCO3/crayney_v5_lora",
+  "slug": "cxco3-crayney_v5_lora",
+  "author": "CXCO3",
+  "url": "https://huggingface.co/CXCO3/crayney_v5_lora",
+  "created_at": "2026-12-12T02:27:40.000Z",
+  "updated_at": "2026-12-12T02:48:09.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "peft",
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "irodori-tts",
+    "lora",
+    "text-to-speech",
+    "japanese",
+    "emotional-tts",
+    "synthetic-data",
+    "ja",
+    "base_model:Aratako/Irodori-TTS-v5-Small",
+    "base_model:adapter:Aratako/Irodori-TTS-v5-Small",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 130519770,
+  "storage_human": "131 MB",
+  "context_length": null,
+  "base_model": "Aratako/Irodori-TTS-v5-Small",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

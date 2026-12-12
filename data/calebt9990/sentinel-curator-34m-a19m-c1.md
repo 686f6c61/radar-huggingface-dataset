@@ -2,95 +2,96 @@
 
 ## Resumen
 
-Sentinel-Curator-34M-A19M-C1 es un clasificador de calidad de datos de preentrenamiento desarrollado por el usuario calebt9990. No es un modelo generativo conversacional, sino un scorer de alta velocidad disenado para puntuar documentos de texto en cinco ejes (5-axis) durante la fase de curacion de datasets. Con 34,5 millones de parametros totales y 19,2 millones activos, emplea una arquitectura MoE con transformer en bucle (looped transformer) que permite reutilizar capas en multiples pasadas (K=1 o K=3) para intercambiar velocidad por precision.
+Sentinel-Curator-34M-A19M-C1 es un modelo clasificador de calidad de datos de preentrenamiento, desarrollado por el usuario independiente calebt9990. No es un modelo generativo, sino un scorer de cinco ejes que puntua documentos según su densidad educativa y de razonamiento bajo la rúbrica C1. Se construye mediante fine-tuning directo del modelo base calebt9990/sentinel-looped-moe-34m-a19m-c1, del que hereda la arquitectura looped MoE.
 
-El modelo se presenta como un filtro de etapa 1 (Stage-1) para pipelines de curacion de datos: con K=1 alcanza 460 documentos por segundo en una RTX 3060, lo que supone 4,53 veces la velocidad de ModernBERT-base (149M). Con K=3 baja a 217 documentos por segundo pero mejora la correlacion de Spearman con juicios humanos. Esta pensado para emparejarse con un modelo de etapa 2 de mayor precision (Sentinel-Curator-222M-A70M-C1) en una cascada de filtrado.
+El modelo resuelve un problema concreto de los pipelines de curación de datos: filtrar a gran velocidad grandes corpus web y matemáticos antes de un filtrado de precisión superior. Con 34,4 millones de parámetros totales y 19,2 millones activos, alcanza 460 documentos por segundo en una RTX 3060 con una sola pasada (K=1), lo que supone 4,53 veces el throughput de ModernBERT-base (149M) en el mismo hardware.
 
-Su relevancia actual reside en la creciente importancia de la curacion de datos de preentrenamiento: filtrar billones de tokens requiere clasificadores extremadamente rapidos que no degraden la senal de calidad. Este modelo apuesta por un diseno looped-MoE de muy bajo coste computacional para maximizar el throughput manteniendo una correlacion razonable con evaluaciones humanas.
+Su relevancia actual radica en la relación entre coste computacional y calidad de filtrado: con un AUROC de 0,9840 en la detección de documentos de alta calidad fuera de distribución, un modelo de 34M supera en esa métrica a ModernBERT-base (0,9638) siendo más de cuatro veces más rápido. Está pensado como primera etapa de una cascada de dos fases junto a sentinel-curator-222m-a70m-c1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer en bucle (looped transformer) con mezcla de expertos (MoE) |
-| Parametros totales | 34.556.133 (34,5M) |
-| Parametros activos | 19,2M |
-| Longitud de contexto | no disponible |
+| Arquitectura | Looped transformer con mezcla de expertos (MoE), código personalizado |
+| Parametros totales | 34.556.133 |
+| Parametros activos | 19,2M (MoE) |
+| Longitud de contexto | 768 tokens (3.200 caracteres por documento) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (con custom_code, requiere trust_remote_code) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `calebt9990/sentinel-looped-moe-34m-a19m-c1` y se ha afinado como clasificador de calidad de datos con cinco ejes de puntuacion. La arquitectura combina un transformer en bucle, que reaplica el mismo bloque de capas un numero configurable de veces (`num_loops`), con una capa MoE que activa 19,2M de los 34,5M de parametros totales. El parametro `num_loops` controla el compromiso entre coste y precision: K=1 para triage rapido y K=3 para mayor exactitud.
+El modelo emplea una arquitectura de transformer con capas repetidas en bucle (looped transformer) combinada con mezcla de expertos, según la etiqueta sentinel-looped-moe. El bucle se controla mediante el parámetro num_loops: con K=1 se obtiene la máxima velocidad de triaje y con K=3 se gana precisión a costa de throughput (217,1 frente a 460,2 documentos por segundo en RTX 3060). Los detalles sobre el número de capas, el número de expertos, la dimensión oculta y el mecanismo de enrutamiento no están disponibles en la información proporcionada.
 
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. La model card indica que el modelo se evalua contra un conjunto de validacion de 1.473 documentos, un conjunto externo Pile-200 y un conjunto ciego Human-200 con juicios humanos. La funcion de puntuacion se expone mediante el metodo `score_texts`, que acepta un parametro `tracks` (por ejemplo, "MATH") para seleccionar el eje de evaluacion.
+El fine-tuning parte del modelo base sentinel-looped-moe-34m-a19m-c1 y se orienta a una tarea de regresión de calidad con cinco ejes bajo la rúbrica C1. El corpus de entrenamiento se compone de texto en inglés de dominios STEM, matemáticas, código y web, según indica la model card. No se especifican el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. La innovación destacable es la combinación de bucle de capas y MoE para obtener un clasificador de muy bajo coste con precisión competitiva frente a encoders densos mucho mayores.
 
 ## Capacidades
 
-- Puntuacion de calidad de documentos de texto en cinco ejes (5-axis quality scoring).
-- Clasificacion de documentos por track tematico (por ejemplo, MATH).
-- Control de precision/velocidad mediante el parametro `num_loops` (K=1 o K=3).
-- Filtrado de alta throughput para pipelines de curacion de datos a gran escala.
-- Integracion en cascada de dos etapas con un modelo de mayor precision.
-- Interfaz programatica via `score_texts` con tokenizador y modelo de Hugging Face.
-- Soporte de `trust_remote_code` para cargar la implementacion personalizada.
-- No es un modelo generativo: no produce texto, solo puntuaciones.
+- Puntuación de calidad de documentos de preentrenamiento en cinco ejes bajo la rúbrica C1.
+- Clasificación de densidad educativa y de razonamiento en texto STEM, matemático, de código y web.
+- Ejecución con número de bucles configurable (num_loops=1 para triaje rápido, num_loops=3 para mayor precisión).
+- Filtrado por pista o track mediante el parámetro tracks (por ejemplo, MATH).
+- Eliminación automática de preámbulos LaTeX con la opción strip_latex=True.
+- Procesamiento por lotes de alta velocidad: 460,2 documentos por segundo con batch size 32 en RTX 3060.
+- Integración en cascada con el modelo de segunda etapa sentinel-curator-222m-a70m-c1.
+- No soporta generación de texto, tool calling, agentes, visión ni audio; es exclusivamente un scorer.
 
 ## Casos de uso
 
-- Filtrado de etapa 1 en pipelines de preentrenamiento: con K=1 procesa 460 documentos por segundo en una RTX 3060, lo que permite descartar rapidamente documentos de baja calidad antes de pasarlos a un clasificador de etapa 2 mas caro.
-- Cascada de curacion con Sentinel-Curator-222M: mantener el top 35% con el modelo de 34M retiene el 96% de los documentos del top 25% del modelo de 222M, lo que reduce el coste computacional del filtrado de alta precision.
-- Seleccion de datos matematicos: usando `tracks="MATH"` se pueden priorizar documentos con contenido matematico de calidad para mezclas de entrenamiento especializadas.
-- Construccion de datasets de instrucciones: puntuar y ordenar grandes volumenes de texto web para construir subconjuntos de alta calidad antes del ajuste fino.
-- Deduplicacion y limpieza de corpus: combinar la puntuacion de calidad con heuristicas de deduplicacion para reducir ruido en datasets de miles de millones de tokens.
-- Investigacion sobre curacion de datos: servir como baseline ligero y reproducible para experimentos sobre seleccion de datos y su impacto en el entrenamiento.
-- Despliegue en hardware de consumo: al caber en GPUs consumer (probado en RTX 3060), permite a equipos pequenos ejecutar filtrado de calidad a escala moderada sin infraestructura dedicada.
+- Filtrado de etapa 1 en pipelines de curación de datos web: el modelo puntúa cada documento a 460 documentos por segundo en una GPU de consumo y descarta la cola de baja calidad antes de pasar los supervivientes a un filtro más caro, reduciendo el coste total del pipeline.
+- Curación de corpus matemáticos: con tracks="MATH" y strip_latex=True, identifica documentos con alta densidad de razonamiento matemático en colecciones como OpenWebMath, conservando el 96 % de los documentos que el modelo de 222M seleccionaría en su top 25 % al quedarse con el top 35 %.
+- Preparación de datasets para preentrenamiento de modelos pequeños: permite filtrar corpus de decenas de millones de documentos en horas en lugar de días, algo viable con hardware de una sola GPU consumer.
+- Ranking ligero en entornos con restricciones de cómputo: cuando no hay acceso a GPUs de datacenter, el modelo ofrece un AUROC de 0,9840 en detección de alta calidad fuera de distribución con solo 19,2M de parámetros activos.
+- Cascada de dos etapas con el modelo de 222M: se usa como prefiltro rápido que retiene el top 50 % y garantiza el 100 % de recall sobre las selecciones del modelo de segunda etapa, que luego se aplica solo a ese subconjunto.
+- Investigación sobre calidad de datos: al ser un scorer determinista y de pesos abiertos, sirve para estudiar qué características textuales correlacionan con el rendimiento de modelos entrenados con distintos subconjuntos del corpus.
+- Deduplicación asistida por calidad: combinado con hashing o embeddings, el score permite priorizar qué documentos conservar cuando hay versiones redundantes de un mismo contenido.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Sentinel-Curator-34M (K=3) | Sentinel-Curator-34M (K=1) | ModernBERT-base (149M) |
 |---|---:|---:|---:|
-| Spearman rho en validacion (1.473 docs) | +0,8762 | +0,8528 | +0,9041 |
-| Spearman rho en Pile-200 externo | +0,8978 | +0,8704 | +0,9133 |
-| Spearman rho en Human-200 ciego vs humanos | +0,5783 | +0,5694 | +0,5667 |
-| AUROC OOD High-IQ (s1K+LIMO vs pile-dedup) | 0,9787 | 0,9840 | 0,9638 |
-| Throughput (RTX 3060, bs=32) | 217,1 docs/s (2,13x) | 460,2 docs/s (4,53x) | 101,7 docs/s (1,00x) |
+| Spearman ρ en validación (1.473 docs) | +0,8762 | +0,8528 | +0,9041 |
+| Spearman ρ externo (Pile-200) | +0,8978 | +0,8704 | +0,9133 |
+| Spearman ρ ciego (Human-200 frente a humanos) | +0,5783 | +0,5694 | +0,5667 |
+| AUROC fuera de distribución (s1K+LIMO frente a pile-dedup) | 0,9787 | 0,9840 | 0,9638 |
+| Throughput en RTX 3060 (bs=32) | 217,1 docs/s (2,13×) | 460,2 docs/s (4,53×) | 101,7 docs/s (1,00×) |
 
-Recall de la cascada de dos etapas (K=1 filtrando OpenWebMath + pile-dedup): mantener el top 35% retiene el 96,0% del top 25% de Sentinel-Curator-222M; mantener el top 50% retiene el 100,0% tanto de Sentinel-Curator-222M como de ModernBERT.
+Recall de la cascada de dos etapas con K=1 filtrando OpenWebMath y pile-dedup: conservando el top 35 % se retiene el 96,0 % del top 25 % del modelo de 222M; conservando el top 50 % se retiene el 100,0 % tanto del modelo de 222M como de ModernBERT.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; con 34,5M de parametros en precision FP32 el modelo ocupa aproximadamente 138 MB, y en FP16 unos 69 MB, por lo que cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: RTX 3060 (referencia de throughput en la model card), cualquier GPU con al menos 1-2 GB de VRAM libre.
-- Cabe en GPU consumer: si, incluida la RTX 3060 y modelos inferiores.
-- Opciones de despliegue: carga via `transformers` con `trust_remote_code=True`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (el modelo no es generativo y expone una API de puntuacion personalizada).
-- Latencia y throughput: 460,2 docs/s con K=1 y 217,1 docs/s con K=3 en RTX 3060 con batch size 32.
+- VRAM estimada para inferencia: inferior a 1 GB en precisión completa dado el tamaño del repositorio (0,1 GB) y los 34,4M de parámetros; no se dispone de cifras oficiales por cuantización.
+- GPU recomendadas: RTX 3060 o superior para el throughput indicado; cualquier GPU con al menos 2 GB de VRAM debería poder ejecutarlo.
+- Cabe en cualquier GPU consumer moderna, incluidas GTX 1650 o RTX 3050, y probablemente en CPU para lotes pequeños, aunque no se han publicado cifras de latencia en CPU.
+- Opciones de despliegue: transformers con trust_remote_code=True y AutoModel; el modelo requiere código personalizado, por lo que no es compatible directamente con llama.cpp u Ollama sin conversión. No se menciona soporte de vLLM o TGI.
+- Throughput medido: 460,2 documentos por segundo con K=1 y batch size 32 en RTX 3060; 217,1 documentos por segundo con K=3 en el mismo hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Spearman (val) | Throughput (RTX 3060) | Licencia |
+| Modelo | Parametros | Contexto | AUROC OOD | Throughput RTX 3060 | Licencia |
 |---|---|---:|---:|---:|---|
-| Sentinel-Curator-34M-A19M-C1 (K=1) | 34,5M totales / 19,2M activos | no disponible | +0,8528 | 460,2 docs/s | Apache-2.0 |
-| Sentinel-Curator-34M-A19M-C1 (K=3) | 34,5M totales / 19,2M activos | no disponible | +0,8762 | 217,1 docs/s | Apache-2.0 |
-| ModernBERT-base | 149M | no disponible | +0,9041 | 101,7 docs/s | no disponible en la informacion |
+| Sentinel-Curator-34M-A19M-C1 (K=1) | 34,4M totales / 19,2M activos | 768 tokens | 0,9840 | 460,2 docs/s | Apache-2.0 |
 | Sentinel-Curator-222M-A70M-C1 | 222M totales / 70M activos | no disponible | no disponible | no disponible | Apache-2.0 |
+| ModernBERT-base | 149M | 8.192 tokens | 0,9638 | 101,7 docs/s | Apache-2.0 |
+
+Frente a ModernBERT-base, el modelo sacrifica precisión de ordenación fina (ρ de +0,8528 frente a +0,9041 en validación) y ventana de contexto (768 frente a 8.192 tokens) a cambio de un throughput 4,53 veces mayor y mejor AUROC en detección de alta calidad fuera de distribución. Frente a su hermano de 222M, es más rápido pero menos preciso en la ordenación dentro de documentos ya buenos (ρ de +0,775 frente a +0,904 en OpenWebMath), lo que justifica su uso como primera etapa de cascada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se ha validado su comportamiento en otros idiomas.
-- No es un modelo generativo: no puede usarse para generar texto, responder preguntas ni mantener conversaciones.
-- La correlacion con juicios humanos (Spearman +0,5783 en Human-200) es moderada, lo que implica que la puntuacion no sustituye una evaluacion humana en decisiones criticas.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo personalizado del autor; conviene auditar la implementacion antes de usarla en produccion.
-- No se documentan sesgos conocidos, riesgos de alucinacion (no genera texto) ni limitaciones de contexto.
-- El rendimiento en benchmarks se ha medido en una unica GPU (RTX 3060) y con batch size 32; el throughput puede variar en otro hardware.
-- Licencia Apache-2.0: permite uso comercial, pero al ser un modelo de curacion de datos conviene verificar la procedencia de los datos con los que se entreno.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, por lo que carece de validacion externa de la comunidad.
+- Solo inspecciona los primeros 3.200 caracteres (768 tokens) de cada documento; el resto del texto no influye en la puntuación.
+- No es un filtro de seguridad: no detecta toxicidad, PII, copyright ni errores factuales.
+- Calibración limitada fuera del inglés; el modelo está entrenado solo con texto en inglés y no se ha evaluado su comportamiento en otros idiomas.
+- Documentos muy cortos, de una sola línea, no están bien calibrados.
+- La ordenación fina dentro de documentos de buena calidad es más ruidosa que la del modelo de 222M; para máxima precisión debe usarse en cascada.
+- Requiere trust_remote_code=True y código personalizado, lo que implica revisar el código del repositorio antes de ejecutarlo en producción.
+- El modelo tiene 43 descargas y 0 likes en el momento de la consulta, por lo que su validación por parte de la comunidad es muy limitada.
+- No se han publicado datos sobre sesgos específicos más allá de la limitación de dominio e idioma indicada por el autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/calebt9990/sentinel-curator-34m-a19m-c1
+- Modelo en Hugging Face: https://huggingface.co/calebt9990/sentinel-curator-34m-a19m-c1
 - Modelo base: https://huggingface.co/calebt9990/sentinel-looped-moe-34m-a19m-c1
-- Modelo de etapa 2: https://huggingface.co/calebt9990/sentinel-curator-222m-a70m-c1
-- Repositorio de codigo y CLI: https://github.com/calebtt/sentinel-looped-moe
+- Modelo de segunda etapa (222M): https://huggingface.co/calebt9990/sentinel-curator-222m-a70m-c1
+- Repositorio de código y CLI: https://github.com/calebtt/sentinel-looped-moe

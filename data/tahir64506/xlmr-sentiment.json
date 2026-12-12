@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Tahir64506/xlmr-sentiment",
+  "slug": "tahir64506-xlmr-sentiment",
+  "author": "Tahir64506",
+  "url": "https://huggingface.co/Tahir64506/xlmr-sentiment",
+  "created_at": "2026-12-11T12:06:26.000Z",
+  "updated_at": "2026-12-11T16:30:37.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en",
+    "ur"
+  ],
+  "tags": [
+    "safetensors",
+    "xlm-roberta",
+    "sentiment-analysis",
+    "roman-urdu",
+    "code-mixed",
+    "en",
+    "ur",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 278045955,
+  "parameters_human": "278.0M",
+  "storage_bytes": 1129306268,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,103 +2,97 @@
 
 ## Resumen
 
-DeepSeek-Sharp-Chat-Templates no es un modelo de lenguaje, sino una plantilla de chat Jinja reutilizable para modelos instruct de la familia DeepSeek. La publica el usuario apuebla bajo licencia Apache 2.0 y su funcion es anadir un bloque de sistema de "terseness" (concision) que se concatena despues del system prompt propio del modelo, sin sustituirlo. El objetivo es reducir el relleno conversacional (preambulos, reformulaciones de la pregunta, transiciones vacias) manteniendo intactos los pasos esenciales, las advertencias y las incertidumbres.
+DeepSeek Sharp Chat Templates es una plantilla de chat en Jinja para modelos instruct de DeepSeek que fuerza la concision en las respuestas. No es un modelo de lenguaje con pesos propios, sino un artefacto de configuracion que se inyecta en el directorio del modelo o se pasa como argumento al motor de inferencia. Lo desarrolla el usuario apuebla y se publica bajo licencia Apache 2.0 en Hugging Face, con el identificador apuebla/DeepSeek-Sharp-Chat-Templates.
 
-El problema que aborda es concreto: en turnos largos de codigo y trabajo de conocimiento, los modelos DeepSeek tienden a gastar tokens en cortesia y repeticion hasta agotar el limite de salida a mitad de implementacion. La plantilla fuerza un estilo mas denso sin degradar la correccion, y segun el autor reduce el consumo de tokens entre un 40 % y un 56 % en tareas propensas al relleno.
+El problema que aborda es el relleno verboso: los modelos instruct tienden a abrir con preambulos, repetir la pregunta, encadenar transiciones vacias y, en tareas de codigo largas, agotar el limite de tokens a mitad de implementacion. La plantilla anade un bloque de terseness despues del system prompt original del modelo, sin reemplazarlo, de modo que el modelo conserva sus instrucciones propias y ademas recibe la directiva de eliminar relleno sin sacrificar correccion.
 
-Es relevante porque se integra como reemplazo directo en cualquier motor que cargue plantillas Jinja de Hugging Face (llama.cpp, vLLM, SGLang, MLX, LM Studio), sin reentrenar ni modificar pesos. Incluye un interruptor explicito (`terse: false`) para desactivar el comportamiento, y no altera los parametros de muestreo del modelo anfitrion.
+Es relevante porque actua como capa de bajo coste y sin reentrenamiento: se aplica sobre cualquier modelo DeepSeek instruct compatible con plantillas Jinja de Hugging Face y funciona en MLX, llama.cpp, vLLM, SGLang, LM Studio y motores equivalentes. La model card reporta reducciones de tokens de entre el 40 % y el 56 % en tareas de codigo propensas a la verborrea, con calidad de codigo equivalente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: es una plantilla de chat Jinja, no una red neuronal |
-| Parametros totales | No aplica (los del modelo anfitrion) |
+| Arquitectura | No aplica (plantilla Jinja de chat, no modelo con pesos) |
+| Parametros totales | No disponible (no es un modelo de parametros) |
 | Parametros activos | No aplica |
-| Longitud de contexto | No aplica: heredada del modelo anfitrion |
-| Tipos de cuantizacion | No aplica: la plantilla es texto, no contiene pesos |
-| Idiomas soportados | No disponible (no se declara lista de idiomas; el comportamiento depende del modelo anfitrion) |
+| Longitud de contexto | No disponible (heredada del modelo DeepSeek sobre el que se aplique) |
+| Tipos de cuantizacion | No aplica (independiente de la cuantizacion del modelo base) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No aplica; el artefacto es `chat_template.jinja` (formato de plantilla Jinja de Hugging Face) |
+| Formato de pesos | No aplica; artefacto en formato Jinja (chat_template.jinja) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es una plantilla Jinja que define el formato de conversacion para modelos instruct de DeepSeek. Su mecanismo principal es la concatenacion forzada de un bloque de terseness despues del system prompt definido por el usuario o por el propio modelo. De este modo, las instrucciones originales se preservan y el bloque adicional actua como una capa de estilo superpuesta. La plantilla admite el parametro booleano `terse` a traves de `chat_template_kwargs`, de forma que puede desactivarse por peticion o editando el valor por defecto al principio del archivo.
+No hay arquitectura neuronal ni entrenamiento: el artefacto es un unico fichero chat_template.jinja que sigue el formato de plantillas de chat de Hugging Face. La plantilla toma como base los patrones de plantilla de DeepSeek instruct y anade un bloque de sistema de terseness que se concatena despues del system prompt del usuario, sin sustituirlo. Incluye patrones de formato de herramientas (tool format), seguridad de KV-cache y escalado de errores heredados de froggeric/Qwen-Fixed-Chat-Templates, y el enfoque de terseness adoptado de peculiar-ragdoll/Qwen-Sharp-Chat-Templates.
 
-No hay entrenamiento asociado: no se ha realizado ajuste fino, RLHF ni DPO. El autor reconoce que las pautas base de la plantilla (formato de herramientas, seguridad de la cache KV y escalado de errores) provienen del proyecto froggeric/Qwen-Fixed-Chat-Templates, y que el enfoque de concision se inspira en un proyecto de plantilla terse para Qwen. La efectividad del bloque se evaluo con un experimento ciego sobre seis tareas de codigo usando DeepSeek-Coder-V2-Lite como modelo anfitrion.
+La innovacion tecnica es el diseno del bloque de terseness: prohibe explicitamente preambulos, cortesias, reformulaciones de la pregunta, transiciones de relleno y repeticiones; y exige conservar pasos esenciales, advertencias, incertidumbres y especificidades, de modo que nunca se recorta correccion por brevedad. Tambien instruye a pedir una aclaracion concreta ante ambiguedad genuina en lugar de adivinar, y a usar la estructura minima necesaria (prosa si es corto, listas o codigo solo cuando aportan). El comportamiento se puede desactivar pasando {"terse": false} en chat_template_kwargs o editando el valor por defecto de terse al inicio de la plantilla.
 
 ## Capacidades
 
-- Aplicar un system prompt de concision a modelos instruct de DeepSeek sin reemplazar las instrucciones originales.
-- Reducir el relleno conversacional en turnos de explicacion y razonamiento, preservando correccion, advertencias y pasos esenciales.
-- Mantener el formato de herramientas (tool calling) del modelo anfitrion, heredado de las pautas base de la plantilla Qwen de referencia.
-- Preservar la seguridad de la cache KV y el escalado de errores definidos en las pautas base.
-- Activar o desactivar el modo terse por peticion mediante `chat_template_kwargs: {"terse": false}`.
-- Funcionar en cualquier motor que cargue plantillas Jinja de Hugging Face: MLX, oMLX, llama.cpp, llama-server, koboldcpp, vLLM, SGLang y LM Studio.
-- Forzar una pregunta aclaratoria directa cuando la peticion del usuario es genuinamente ambigua, en lugar de asumir una interpretacion.
+- Reduccion de relleno en respuestas de modelos DeepSeek instruct, con efecto mayor en turnos de explicacion y razonamiento que en entregables dominados por codigo.
+- Conservacion de sustancia: mantiene pasos esenciales, caveats, incertidumbres y detalles especificos.
+- Peticion de aclaracion ante ambiguedad genuina en lugar de suposiciones.
+- Compatibilidad con el formato de herramientas (tool calling) del modelo base, gracias a los patrones de plantilla heredados.
+- Seguridad de KV-cache y escalado de errores en la plantilla.
+- Interruptor de desactivacion por peticion mediante chat_template_kwargs.
+- Compatibilidad con cualquier motor que cargue plantillas Jinja de Hugging Face: MLX, oMLX, llama.cpp, llama-server, koboldcpp, vLLM, SGLang y LM Studio.
+- No anade capacidades nuevas al modelo (vision, audio, thinking) mas alla de las que ya tenga el DeepSeek subyacente.
 
 ## Casos de uso
 
-- Asistentes de codigo en produccion: al sustituir la plantilla stock en llama-server o vLLM, las respuestas de implementacion evitan el corte a mitad de bloque que se produce al agotar el limite de salida, algo observado en la tarea LRU cache de las pruebas del autor.
-- Revision de codigo y caza de errores: en la tarea de bug hunt el consumo bajo de 648 a 330 tokens con calidad de codigo equivalente, lo que reduce el coste por revision en pipelines automatizados.
-- Analisis de seguridad: en la tarea de path traversal la salida paso de 1388 a 603 tokens (-56 %), util en flujos donde se analizan muchos fragmentos y el coste por token domina.
-- Optimizacion de rendimiento: en tareas de optimizacion el ahorro fue menor (-8 %, de 1052 a 965 tokens), lo que indica que la plantilla no recorta cuando la respuesta requiere detalle tecnico.
-- Integracion en herramientas de chat con contexto largo: al reducir la verbosidad por turno, se libera presupuesto de contexto para mas turnos de historial en sesiones de trabajo de conocimiento.
-- Despliegue en entornos con restricciones de ancho de banda o coste por token, como APIs internas que facturan por token de salida.
-- Evaluacion comparativa de estilos de respuesta: el interruptor `terse` permite ejecutar A/B testing entre el comportamiento stock y el terse sobre el mismo modelo y los mismos prompts.
+- Asistentes de codigo en produccion: se aplica la plantilla sobre un DeepSeek instruct y se obtienen respuestas mas cortas en tareas de bug hunting y revision, lo que reduce el consumo de tokens de salida y el coste por peticion sin degradar la calidad del codigo.
+- Generacion de implementaciones largas: evita que el modelo agote el limite de tokens a mitad de una implementacion (la model card documenta un caso de cache LRU que con la plantilla estandar se truncaba y con la terse se completa), util en pipelines de generacion de codigo con presupuesto de tokens acotado.
+- Razonamiento y explicaciones tecnicas: en turnos de explicacion, la plantilla elimina preambulos y transiciones, lo que resulta adecuado para documentacion tecnica, respuestas de soporte y resumenes donde la densidad informativa importa mas que la extension.
+- Despliegue local en consumer GPU: al ser una plantilla Jinja, se usa con llama.cpp o LM Studio sobre modelos DeepSeek cuantizados, sin coste adicional de memoria ni de computo, y con menor latencia percibida al generar menos tokens.
+- Servidores de inferencia de alto throughput: en vLLM o SGLang, la reduccion de tokens de salida del 40-56 % en tareas propensas a la verborrea se traduce en mayor throughput agregado y menor coste de GPU por peticion.
+- Evaluacion y benchmarking de concision: el interruptor terse permite comparar A/B la misma peticion con y sin la directiva, util para medir el impacto de la verbosidad en calidad y coste antes de adoptar la plantilla en produccion.
+- Atencion al cliente automatizada sobre modelos DeepSeek: respuestas mas directas y sin cortesias redundantes, con la salvaguarda de que la plantilla pide aclaracion ante ambiguedad en lugar de adivinar.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la model card provienen de una evaluacion sobre DeepSeek-Coder-V2-Lite en 6 tareas ciegas de codigo, comparando la plantilla stock con la plantilla terse. La tabla muestra 4 de esas tareas:
+La model card reporta mediciones sobre DeepSeek-Coder-V2-Lite en 6 tareas ciegas de codigo, comparando la plantilla estandar con la terse:
 
-| Tarea | Template stock (tokens) | Template terse (tokens) | Delta |
+| Tarea | Plantilla estandar | Terse | Delta |
 |---|---|---|---|
-| Bug hunt | 648 | 330 | -49 % |
-| Path traversal | 1388 | 603 | -56 % |
-| Optimize | 1052 | 965 | -8 % |
-| LRU cache | 1500 (truncado) | Completado | Evita el corte |
+| Bug hunt | 648 tokens | 330 tokens | -49 % |
+| Path traversal | 1388 tokens | 603 tokens | -56 % |
+| Optimize | 1052 tokens | 965 tokens | -8 % |
+| LRU cache | 1500 tokens (truncado) | completado | evita el corte |
 
-El autor resume el efecto como una reduccion del 40-56 % en tokens en tareas propensas al relleno, con calidad de codigo equivalente, y senala que en tareas legitimamente complejas se conserva la respuesta completa en lugar de truncarla. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ni tampoco cifras para modelos distintos de DeepSeek-Coder-V2-Lite. El autor indica que habra mas benchmarks y mayor cobertura de modelos en el futuro.
+La reduccion de tokens es del 40-56 % en tareas propensas a la verborrea, con calidad de codigo equivalente segun el autor. En tareas legitimamente complejas la plantilla conserva la respuesta completa en lugar de truncarla. El autor indica que habra mas benchmarks y cobertura de modelos en el futuro; no se han publicado resultados adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- La plantilla no tiene requisitos de hardware propios: es un archivo de texto Jinja que no contiene pesos ni ejecuta computo.
-- Los requisitos de VRAM, GPU y latencia dependen integramente del modelo anfitrion sobre el que se aplique; no se especifican en la informacion disponible.
-- Cabe en cualquier GPU capaz de ejecutar el modelo DeepSeek subyacente, incluida una GPU de consumo si el modelo anfitrion cuantizado cabe en ella.
-- Opciones de despliegue confirmadas por el autor: MLX, oMLX, llama.cpp, llama-server, koboldcpp, vLLM, SGLang y LM Studio.
-- Ejemplo de despliegue en llama.cpp: `llama-server -m your_deepseek.gguf --jinja --chat-template-file chat_template.jinja`.
-- Ejemplo de despliegue en vLLM o SGLang: asignar el contenido de `chat_template.jinja` al parametro `chat_template`.
-- Parametros de muestreo sugeridos por el autor para codigo: temperatura 0,2-0,4, `top_p` en torno a 0,9 y `top_k` en torno a 20. La plantilla no modifica el muestreo.
-- Latencia y throughput estimados: no disponibles. La reduccion de tokens de salida implica menos tiempo de decodificacion por respuesta, pero no se publican cifras de latencia o tokens por segundo.
+- No aplica VRAM propia: la plantilla no anade pesos ni estados; el consumo depende exclusivamente del modelo DeepSeek sobre el que se aplique y de su cuantizacion.
+- GPU recomendadas: las que soporten el modelo base elegido (por ejemplo, A100 o H100 para DeepSeek-Coder-V2-Lite en precision alta; RTX 4090 u otras consumer para versiones cuantizadas).
+- Cabe en consumer GPU en la medida en que quepa el modelo DeepSeek cuantizado correspondiente; la plantilla en si no impone requisitos.
+- Opciones de despliegue: MLX, oMLX, llama.cpp, llama-server, koboldcpp, vLLM, SGLang y LM Studio. En llama.cpp se usa con --jinja --chat-template-file chat_template.jinja; en vLLM y SGLang se asigna el contenido de chat_template.jinja a chat_template.
+- Latencia y throughput: no se publican cifras propias; la reduccion de tokens de salida del 40-56 % en tareas propensas a la verborrea implica menor tiempo de generacion y mayor throughput agregado en servidores, sin cambiar el coste por token de entrada.
+- Parametros de muestreo sugeridos para codigo: temperatura 0.2-0.4, top_p ~0.9 y top_k ~20, partiendo de los valores por defecto oficiales de DeepSeek.
 
 ## Comparativa con modelos similares
 
-La comparacion relevante es entre plantillas de chat, no entre modelos, ya que el artefacto no contiene pesos.
+| Artefacto | Tipo | Modelos objetivo | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DeepSeek Sharp Chat Templates (apuebla) | Plantilla Jinja | DeepSeek instruct | Terseness anadido tras el system prompt | Apache 2.0 | Hugging Face |
+| Qwen Sharp Chat Templates (peculiar-ragdoll) | Plantilla Jinja | Qwen instruct | Terseness (origen del enfoque) | No disponible en la informacion | Hugging Face |
+| Qwen Fixed Chat Templates (froggeric) | Plantilla Jinja | Qwen instruct | Formato de herramientas, KV-cache, escalado de errores | No disponible en la informacion | Hugging Face |
 
-| Plantilla | Enfoque | Modelo objetivo | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| DeepSeek-Sharp-Chat-Templates (esta) | Anade bloque de terseness tras el system prompt, con interruptor `terse` | Modelos instruct de DeepSeek | Apache 2.0 | Hugging Face |
-| Plantilla stock de DeepSeek | Plantilla oficial de conversacion y tool calling | Modelos instruct de DeepSeek | La del modelo anfitrion (no disponible en la informacion proporcionada) | Incluida con los modelos DeepSeek |
-| froggeric/Qwen-Fixed-Chat-Templates | Pautas base de formato de herramientas, cache KV y escalado de errores | Modelos Qwen | No disponible | Hugging Face |
-
-Parametros, contexto y benchmarks de rendimiento no son aplicables a ninguna de las tres, al tratarse de plantillas. El autor no publica una comparacion directa frente a otras alternativas de concision mas alla de citar la inspiracion en un proyecto terse para Qwen.
+No se dispone de datos de rendimiento comparables entre estas plantillas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no genera texto por si mismo y no puede evaluarse de forma aislada al modelo anfitrion.
-- El efecto de concision es menor en entregables predominantemente de codigo o artefactos estructurados, donde hay menos relleno que eliminar; el mayor efecto se da en turnos de explicacion y razonamiento.
-- Las metricas publicadas son limitadas: 6 tareas ciegas, un unico modelo anfitrion (DeepSeek-Coder-V2-Lite) y solo 4 tareas mostradas en la tabla. No hay validacion independiente.
-- No se declara lista de idiomas soportados; el comportamiento multilingue depende del modelo anfitrion.
-- El repositorio registra 0 descargas y 0 likes, por lo que no hay evidencia de uso en produccion ni de validacion por terceros.
-- Riesgo de alucinacion, sesgos y limitaciones de contexto: no documentados en la informacion disponible y, en cualquier caso, inherentes al modelo anfitrion, no a la plantilla.
-- Restricciones de licencia: Apache 2.0 permite uso comercial de la plantilla, pero la licencia del modelo DeepSeek sobre el que se aplique es independiente y debe verificarse por separado.
-- La plantilla sobrescribe el `chat_template.jinja` del modelo si se copia en su directorio; conviene conservar una copia del original para poder revertir.
-- El autor advierte que habra mas cobertura y soporte de modelos, lo que sugiere que el soporte actual puede ser incompleto para variantes distintas de las probadas.
-- Caveat de produccion: al modificar la plantilla se altera el formato exacto de la conversacion, lo que puede romper parsers o expectativas de formato en sistemas que asumen la plantilla stock.
+- No es un modelo: no aporta capacidades nuevas ni mejora el conocimiento del DeepSeek subyacente; solo modifica el formato y las instrucciones de sistema.
+- Efecto limitado en entregables dominados por codigo o artefactos estructurados, donde hay menos relleno que eliminar (la propia model card reporta solo -8 % en la tarea Optimize).
+- Riesgo de exceso de concision: aunque la plantilla protege explicitamente la correccion y los caveats, un prompt de sistema muy agresivo en el modelo base podria entrar en conflicto con la directiva de terseness.
+- Cobertura limitada: los benchmarks publicados se miden solo sobre DeepSeek-Coder-V2-Lite en 6 tareas; no hay datos de otros modelos DeepSeek ni de tareas no relacionadas con codigo.
+- Dependencia del motor: requiere motores que carguen plantillas Jinja de Hugging Face; en motores sin soporte de plantillas no es aplicable.
+- Idiomas soportados no declarados; el comportamiento multilingue depende del modelo DeepSeek sobre el que se aplique.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base sobre el que se aplique conserva su propia licencia, que debe verificarse por separado.
+- Sin descargas ni likes en el momento de la consulta; proyecto joven con actualizacion reciente y cobertura en expansion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/apuebla/DeepSeek-Sharp-Chat-Templates
-- Plantilla de chat de DeepSeek-V3.2-Exp (referencia oficial del formato): https://huggingface.co/deepseek-ai/DeepSeek-V3.2-Exp/blob/main/assets/chat_template.jinja
-- Plantilla base de referencia (froggeric/Qwen-Fixed-Chat-Templates): https://huggingface.co/froggeric/Qwen-Fixed-Chat-Templates
-- Sitio oficial de DeepSeek: https://www.deepseek.com/
+- Hugging Face: https://huggingface.co/apuebla/DeepSeek-Sharp-Chat-Templates
+- Plantilla de referencia Qwen Fixed Chat Templates: https://huggingface.co/froggeric/Qwen-Fixed-Chat-Templates
+- Plantilla de referencia Qwen Sharp Chat Templates: https://huggingface.co/peculiar-ragdoll/Qwen-Sharp-Chat-Templates

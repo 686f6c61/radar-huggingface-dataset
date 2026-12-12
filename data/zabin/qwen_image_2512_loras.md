@@ -2,48 +2,47 @@
 
 ## Resumen
 
-Zabin/Qwen_Image_2512_LoRAs es una coleccion de adaptadores LoRA (Low-Rank Adaptation) desarrollados por el usuario Zabin sobre el modelo base Qwen/Qwen-Image-2512, el modelo de generacion de imagenes de la serie Qwen. El repositorio, con un tamano de 34,4 GB, contiene multiples variantes de LoRA (por ejemplo, `Kay_qwen2512_v1.15`) acompanadas de imagenes de muestra en formato PNG que ilustran los resultados obtenidos con cada adaptador.
+Qwen_Image_2512_LoRAs es una coleccion de adaptadores LoRA publicada por el usuario Zabin sobre el modelo base Qwen/Qwen-Image-2512, un modelo de generacion de imagenes de la familia Qwen. El repositorio no documenta cuantos adaptadores contiene ni que conceptos o estilos cubre cada uno: la model card se limita a declarar la licencia MIT y el modelo base, sin descripcion funcional, ejemplos ni instrucciones de uso.
 
-Este proyecto resuelve un problema practico: personalizar el comportamiento del modelo base Qwen-Image-2512 sin necesidad de un fine-tuning completo, permitiendo adaptaciones de personaje, estilo y producto mediante adaptadores ligeros. La relevancia actual radica en que Qwen-Image-2512 es uno de los modelos de generacion de imagenes open source con mejor rendering de texto y representacion de personas realistas, y los LoRA permiten ajustarlo de forma eficiente en terminos de computo. La licencia MIT del repositorio facilita su uso comercial y la redistribucion.
+El interes practico del repositorio reside en el modelo base, no en los adaptadores: Qwen-Image-2512 es un generador texto-a-imagen de Qwen (Alibaba) y estos LoRA permiten especializarlo mediante fine-tuning ligero. El tamano del repositorio, 53,0 GB, es coherente con pesos completos o con varios adaptadores de rango alto, pero no se especifica su desglose.
+
+La informacion disponible es muy escasa: no hay pipeline declarado, no se indican idiomas, no hay benchmarks ni detalles de entrenamiento. Cualquier evaluacion seria requiere inspeccionar los ficheros del repositorio y consultar la model card del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptadores de bajo rango) sobre Qwen-Image-2512 |
+| Arquitectura | no disponible (adaptadores LoRA sobre Qwen/Qwen-Image-2512, modelo de difusion texto-a-imagen) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no aplica, es un conjunto de adaptadores) |
-| Longitud de contexto | no disponible (modelo de generacion de imagenes) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no disponible (no aplica a un modelo de difusion de imagenes en el sentido de LLM) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (inferido por el contenido del repositorio; no confirmado explicitamente) |
-| Tamano del repositorio | 34,4 GB |
-| Modelo base | Qwen/Qwen-Image-2512 |
+| Formato de pesos | no disponible (el repositorio contiene pesos; el formato concreto no se especifica) |
 
 ## Arquitectura y entrenamiento
 
-Los adaptadores LoRA de este repositorio se entrenan sobre el modelo base Qwen-Image-2512, un modelo de generacion de imagenes por texto de la familia Qwen. La tecnica LoRA consiste en congelar los pesos del modelo base e insertar matrices de bajo rango en las capas de atencion y proyeccion, lo que reduce drasticamente el numero de parametros entrenables y el requisito de VRAM en comparacion con un fine-tuning completo.
+No se dispone de informacion sobre la arquitectura interna de los adaptadores ni del modelo base en la documentacion proporcionada. Por la naturaleza del repositorio, se trata de adaptadores LoRA (Low-Rank Adaptation) aplicados sobre Qwen/Qwen-Image-2512, lo que implica un fine-tuning de bajo rango sobre las capas del modelo base para especializarlo en conceptos, estilos o tareas concretas.
 
-Segun la informacion de la web, el entrenamiento de LoRA para Qwen-Image-2512 se realiza habitualmente con herramientas como Ostris AI Toolkit o LoRA Atelier, que ofrecen presets especificos para personaje, estilo y producto, asi como parametros de entrenamiento (step counts, sampling, ARA/VRAM tips). No se dispone de datos concretos sobre el dataset, el numero de pasos de entrenamiento ni las tecnicas de alineacion (RLHF/DPO) utilizadas por Zabin para estos adaptadores concretos.
+No se documentan los datos de entrenamiento: ni el numero de imagenes, ni la composicion del dataset, ni si hubo tecnicas de regularizacion, captions sinteticos o entrenamiento por etapas. Tampoco se indica el rango (rank), alpha, modulos objetivo ni la tasa de aprendizaje empleada. Toda esta informacion es "no disponible".
 
 ## Capacidades
 
-- Generacion de imagenes por texto con personalizacion de personajes, manteniendo consistencia facial y de apariencia en multiples generaciones.
-- Adaptacion de estilos artisticos especificos mediante LoRA de estilo.
-- Mejora del rendering de texto dentro de las imagenes, aprovechando la capacidad del modelo base Qwen-Image-2512 en este aspecto.
-- Generacion de personas realistas, ya que el modelo base mejora en este dominio respecto a versiones anteriores.
-- Capacidad de personalizacion de productos para visualizacion comercial.
-- Inferencia directa sobre el endpoint `qwen-image-2512/lora` de LoRA Atelier, lo que sugiere compatibilidad con pipelines estandar de generacion de imagenes.
+- Generacion de imagenes a partir de prompts de texto, heredada del modelo base Qwen/Qwen-Image-2512.
+- Especializacion mediante LoRA: se presupone que los adaptadores permiten reproducir estilos, personajes o conceptos concretos, aunque no se detalla cuales.
+- Compatibilidad con flujos de trabajo de difusion que carguen LoRA sobre el modelo base (por ejemplo, pipelines de la libreria diffusers), si los pesos estan en un formato compatible, extremo no confirmado.
+- Capacidades multilingues: no disponible.
+- Tool calling, agentes, razonamiento multi-paso o modo thinking: no aplica a un modelo de generacion de imagenes.
 
 ## Casos de uso
 
-- **Consistencia de personaje en ilustracion**: el creador puede entrenar un LoRA con 20-50 imagenes de un personaje y generar nuevas ilustraciones manteniendo rasgos faciales y vestimenta, gracias a la capacidad del modelo base para representar personas realistas.
-- **Adaptacion de estilo artistico para estudios de diseno**: un estudio puede crear un LoRA de estilo propio (acuarela, anime, pintura al oleo) y aplicarlo a multiples generaciones sin reentrenar el modelo completo, reduciendo el coste de produccion.
-- **Visualizacion de productos para e-commerce**: generar imagenes de un producto en distintos entornos y angulos mediante un LoRA de producto, manteniendo la identidad visual del articulo.
-- **Prototipado rapido de conceptos para publicidad**: los equipos creativos pueden generar variaciones de una campana con estilos y personajes personalizados sin depender de sesiones de fotos.
-- **Generacion de contenido para juegos y narrativa visual**: crear personajes consistentes a lo largo de una serie de imagenes para concept art, comics o videojuegos.
-- **Investigacion en personalizacion de modelos de difusion**: como caso de estudio para comparar tecnicas LoRA (diferentes rangos, datasets, hiperparametros) sobre el mismo modelo base Qwen-Image-2512.
+- Personalizacion de estilos visuales: cargar un adaptador concreto sobre Qwen-Image-2512 para generar ilustraciones con una estetica consistente en una linea de produccion de contenido, siempre que se verifique previamente que el adaptador produce el efecto esperado.
+- Generacion de assets para prototipos de producto: usar el modelo base con los LoRA para crear mockups y variaciones visuales rapidas en fases de diseno, reduciendo la dependencia de bancos de imagenes.
+- Iteracion creativa en estudios de diseno: combinar varios adaptadores (si el repositorio contiene mas de uno) para explorar mezclas de estilo antes de fijar una direccion artistica.
+- Investigacion sobre fine-tuning de modelos de difusion: emplear estos LoRA como referencia para estudiar como afecta el bajo rango a la fidelidad del concepto y a la degradacion del modelo base.
+- Creacion de datasets sinteticos: generar imagenes con un estilo controlado para entrenar clasificadores o modelos auxiliares de vision por computador.
+- Contenido editorial y marketing: producir imagenes de apoyo con una identidad visual concreta, sujeto a revision humana por el riesgo de artefactos y a la verificacion de derechos sobre el modelo base.
 
 ## Benchmarks y rendimiento
 
@@ -51,28 +50,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Al ser adaptadores LoRA, la inferencia requiere cargar el modelo base Qwen-Image-2512 completo; los requisitos de VRAM del modelo base no se especifican en la informacion proporcionada.
-- El entrenamiento de LoRA requiere menos VRAM que un fine-tuning completo; las guias de entrenamiento de Qwen-Image-2512 citadas en la web mencionan optimizaciones de VRAM (ARA/VRAM tips), aunque sin cifras concretas en la informacion disponible.
-- El repositorio de 34,4 GB contiene los pesos de los adaptadores; el despliegue requiere herramientas compatibles con LoRA sobre Qwen-Image-2512, como LoRA Atelier o flujos de trabajo de ComfyUI.
-- No se dispone de datos de latencia ni throughput en la informacion proporcionada.
+- VRAM estimada: no disponible. Depende del tamano del modelo base Qwen-Image-2512, que no se detalla en la informacion proporcionada; los adaptadores LoRA anaden una sobrecarga pequena frente a los pesos completos.
+- GPU recomendadas: no disponible. Para modelos de difusion de imagen de gran tamano suele requerirse al menos una GPU con 16-24 GB de VRAM, pero este dato no puede confirmarse con la informacion disponible.
+- Compatibilidad con GPU de consumo: no confirmada.
+- Opciones de despliegue: no especificadas; previsiblemente pipelines de difusion basados en diffusers, pero no se documenta.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada colecciones de LoRA comparables con datos de rendimiento publicados para Qwen-Image-2512.
+No disponible. No se han proporcionado datos de rendimiento ni especificaciones del modelo base que permitan una comparacion rigurosa con alternativas como FLUX.1, Stable Diffusion 3.5 u otros generadores texto-a-imagen.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen_Image_2512_LoRAs (Zabin) | no disponible | no aplica | MIT | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card es minima: solo se indica la licencia (MIT) y el modelo base, sin documentacion sobre el dataset de entrenamiento, los hiperparametros ni el procedimiento de entrenamiento de cada LoRA.
-- La calidad de cada adaptador depende del dataset de entrenamiento de cada LoRA individual; el repositorio no incluye evaluaciones cuantitativas de consistencia ni de fidelidad.
-- Los resultados pueden presentar sesgos derivados de los datos de entrenamiento del modelo base Qwen-Image-2512 y de los datos de entrenamiento de los LoRA, no documentados en la informacion disponible.
-- Riesgo de alucinacion visual: el modelo puede generar detalles no solicitados o inconsistentes con la descripcion textual, especialmente en escenas complejas.
-- El repositorio tiene 0 descargas y 4 likes, lo que sugiere que no ha sido ampliamente validado por la comunidad.
-- Aunque la licencia del repositorio es MIT, el modelo base Qwen-Image-2512 tiene su propia licencia que debe verificarse antes de un uso comercial.
+- Documentacion practicamente inexistente: la model card no describe el contenido de los adaptadores, sus disparadores (trigger words) ni los ajustes recomendados de escala, por lo que su uso requiere prueba y error.
+- Riesgo de sobreajuste y degradacion: los LoRA de bajo rango pueden reproducir sesgos del dataset de entrenamiento y deteriorar la calidad general del modelo base cuando se aplican con pesos altos.
+- Sesgos: no documentados; al heredar el modelo base, es probable que arrastre sesgos de representacion de su corpus de entrenamiento, sin que pueda confirmarse con la informacion disponible.
+- Alucinacion visual: como todo modelo generativo de imagenes, puede producir artefactos, anatomia incorrecta y texto ilegible en las imagenes.
+- Licencia MIT declarada en el repositorio, pero el uso comercial tambien queda sujeto a la licencia del modelo base Qwen/Qwen-Image-2512, que debe verificarse por separado.
+- Sin garantias de mantenimiento: el repositorio no incluye issues resueltas, demos ni ejemplos, y las descargas registradas son cero en el momento de la consulta.
+- No apto para produccion sin evaluacion previa: no hay evidencia publicada de calidad, estabilidad ni reproducibilidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Zabin/Qwen_Image_2512_LoRAs
+- Repositorio en Hugging Face: https://huggingface.co/Zabin/Qwen_Image_2512_LoRAs
 - Modelo base: https://huggingface.co/Qwen/Qwen-Image-2512
-- Guia de entrenamiento LoRA con AI Toolkit: https://www.runcomfy.com/trainer/ai-toolkit/qwen-image-2512-lora-training
-- Guia de entrenamiento de LoRA de personaje: https://apatero.com/blog/qwen-image-2512-character-lora-training-real-people-guide-2025
-- Herramienta de entrenamiento LoRA Atelier: https://lora-atelier.vercel.app/trainers/qwen-image-2512-trainer
+- Papers, blogs, repositorios o demos adicionales: no disponible

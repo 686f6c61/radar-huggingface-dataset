@@ -2,94 +2,119 @@
 
 ## Resumen
 
-`pointcut-models` es un repositorio de pesos auxiliares publicado por el usuario `adsfadfadsfadsf` que no contiene un modelo entrenado desde cero, sino una copia compacta de los pesos de MuseTalk 1.5 en precisión fp16 que el editor de vídeo PointCut descarga en un Mac. En concreto, incluye el fichero `musetalkV15/unet.fp16.safetensors` (1,7 GB), generado a partir de `musetalkV15/unet.pth` mediante `tensor.to(torch.float16)` y, según la model card, sin ningún otro cambio, de modo que ocupa la mitad que el original (3,4 GB).
+`adsfadfadsfadsf/pointcut-models` no es un modelo de lenguaje único, sino un repositorio espejo que agrupa los pesos de una decena de modelos abiertos de audio, vídeo, imagen y visión que la aplicación de edición de vídeo PointCut descarga en macOS. El autor publica copias byte a byte idénticas de los pesos originales para que la instalación de la aplicación no dependa de que los ficheros sigan alojados en los repositorios de sus autores originales. El repositorio incluye un `MANIFEST.txt` con el tamaño y el hash SHA-256 de cada fichero, y la aplicación descarga primero desde este espejo (con un commit fijado) y recurre al original si la copia no está disponible.
 
-El modelo subyacente es MuseTalk, un sistema de sincronización labial (*lipsync*) desarrollado por TME (Tencent Music Entertainment) y distribuido con licencia MIT. MuseTalk genera la región de la boca de un vídeo hablado a partir de una señal de audio; este repositorio redistribuye únicamente su UNet, no el pipeline completo (no incluye VAE, extractor de características de audio ni ficheros de configuración).
+El contenido cubre tareas muy distintas: transcripción de voz con Whisper large-v3-turbo en formato whisper.cpp a 5 bits, lipsync con MuseTalk 1.5, síntesis de voz con Qwen3-TTS 12Hz 1.7B Base en MLX a 8 bits, generación de imagen con Z-Image-Turbo en MLX a 4 bits, generación musical con ACE-Step 1.5 turbo, intercambio de caras con HyperSwap 1b 256, segmentación con SAM 2.1 Hiera tiny, eliminación de objetos con LaMa, reducción de ruido con DeepFilterNet 3, separación de pistas con Demucs v4 y cambio de voz con OpenVoice v2. El tamaño total del repositorio es de 19,8 GB.
 
-Su relevancia es operativa: al estar en la misma precisión que ejecuta la GPU del Mac, evita conversiones en el cliente y reduce a la mitad la descarga. Para terceros, el interés es limitado y condicionado: es un espejo no oficial de un componente aislado, por lo que conviene verificar el checksum y la procedencia antes de integrarlo en cualquier cadena de producción.
+Cada modelo conserva su licencia original (MIT, Apache-2.0, BSD-3, OpenRAIL-AS o investigación no comercial) y el repositorio no relicencia nada: es un espejo para el instalador de una aplicación concreta, no una redistribución bajo términos nuevos. Por tanto, la ficha siguiente describe el repositorio y sus componentes, no un modelo fundacional con arquitectura y entrenamiento propios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | UNet de difusion latente (MuseTalk 1.5); detalle de bloques no disponible en la informacion proporcionada |
-| Parametros totales | no disponible (estimacion aproximada de 850 M a partir de 1,7 GB en fp16) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no aplica: modelo de difusion audio-a-imagen, no autoregresivo) |
-| Tipos de cuantizacion | fp16 (unico formato publicado); no hay GGUF, int8 ni int4 |
-| Idiomas soportados | no disponible |
-| Licencia | MIT (heredada de MuseTalk, TME); el repo referencia `LICENSE-MuseTalk` |
-| Formato de pesos | safetensors (fp16) |
-| Tamano del repositorio | 1,7 GB |
-| Ficheros incluidos | `musetalkV15/unet.fp16.safetensors` (unico documentado en la model card) |
-| Checksum del original | `unet.pth` sha256 `7ebf6c98c181e20838e4c0054e96e944ac60d5d692cc01db42839fe11b787007` |
-| Pipeline de Hugging Face | no disponible (sin `pipeline_tag`) |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | Repositorio espejo multi-modelo (no es un modelo único); incluye UNet, VAE, transformers, ONNX y modelos acústicos según el componente |
+| Parametros totales | no disponible (varía por componente; p. ej. Qwen3-TTS 1.7B, Whisper large-v3-turbo, ACE-Step 1.5 turbo, HyperSwap 1b) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no aplica a la mayoría de componentes; Whisper large-v3-turbo usa ventanas de 30 s de audio) |
+| Tipos de cuantizacion | 5-bit (whisper.cpp), fp16 (UNet MuseTalk), 8-bit MLX (Qwen3-TTS), 4-bit MLX (Z-Image-Turbo), ONNX (SAM 2.1, LaMa, FaceFusion) |
+| Idiomas soportados | no disponible (Whisper large-v3-turbo es multilingüe; el resto depende del componente) |
+| Licencia | mixed-open-licenses (cada componente conserva su licencia: MIT, Apache-2.0, BSD-3, OpenRAIL-AS, investigación no comercial) |
+| Formato de pesos | safetensors, ONNX, GGUF/whisper.cpp, formato MLX (Hugging Face cache layout), pesos PyTorch (`.pth`) |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no entrena ni ajusta nada: es un proceso de conversión de precisión. El script aplicado fue `tensor.to(torch.float16)` sobre el UNet original de MuseTalk 1.5, sin modificar estructura, nombres de tensores ni valores más allá del redondeo implícito de fp32 a fp16. La model card indica explícitamente que "nothing else changed" y que fp16 es exactamente la precisión con la que trabaja la GPU del Mac en el editor PointCut.
+El repositorio no entrena ningún modelo: es un espejo de pesos ya publicados. La organización es `<feature id>/<ruta dentro de la carpeta de la feature en el Mac>`, y cada carpeta incluye las licencias o model cards de los modelos que contiene (`LICENSE-*`, `MODELCARD-*`). La aplicación PointCut descarga desde un commit fijado de este repositorio y recurre al fichero original si la copia no está disponible; `MANIFEST.txt` lista cada fichero como `size  sha256  path`.
 
-El UNet pertenece a un esquema de difusión latente: reconstruye la zona de la boca del fotograma condicionado por características de audio, y requiere un VAE para codificar/decodificar píxeles y un extractor de características acústicas que no están en este repositorio. No hay información disponible sobre volumen de datos de entrenamiento, composición del dataset, número de tokens, ni sobre uso de RLHF o DPO; esos detalles corresponden al proyecto original de TME, no a este espejo. Tampoco se documenta ninguna innovación técnica propia: el único cambio respecto al original es la reducción de tamaño de 3,4 GB a 1,7 GB.
+Los componentes y sus orígenes son: `whisper/` (Whisper large-v3-turbo, 5 bits, whisper.cpp, MIT), `lipsync/` (MuseTalk 1.5, MIT, con el UNet convertido a fp16 con `tensor.to(torch.float16)` sin más cambios, 1,7 GB en lugar de 3,4 GB; SD VAE ft-MSE MIT; whisper-tiny Apache-2.0; BiSeNet de face-parsing MIT con backbone ResNet-18 BSD-3), `voice/` (Qwen3-TTS 12Hz 1.7B Base, 8-bit MLX, Apache-2.0, en el layout de caché de Hugging Face que carga mlx-audio offline), `image/` (Z-Image-Turbo, 4-bit MLX para mflux, Apache-2.0), `music/` (ACE-Step 1.5 turbo con su VAE MIT y Qwen3-Embedding-0.6B Apache-2.0), `faceswap/` (HyperSwap 1b 256 OpenRAIL-AS de FaceFusion, ArcFace w600k r50 de InsightFace solo para investigación no comercial, GFPGAN 1.4 Apache-2.0, BiSeNet ResNet-34 MIT, en ONNX tal como los publica FaceFusion), `cleanup/` (SAM 2.1 Hiera tiny ONNX Apache-2.0 y LaMa big-lama ONNX Apache-2.0), `denoise/` (DeepFilterNet 3, programa `deep-filter` para Apple silicon y modelo MIT/Apache-2.0, release v0.5.6), `separate/` (Demucs v4 htdemucs y código del modelo en v4.0.1, MIT) y `voicechange/` (OpenVoice v2 tone colour converter y su código, MIT).
+
+No se documentan en la información disponible detalles de entrenamiento (número de tokens, composición del dataset, RLHF/DPO) para ninguno de los componentes; esos datos corresponden a las model cards originales de cada modelo, enlazadas más abajo.
 
 ## Capacidades
 
-- Generación de sincronización labial: el pipeline del que forma parte modifica la región de la boca de un vídeo para que coincida con una pista de audio.
-- Integración en edición de vídeo: pensado para descarga automática desde la aplicación PointCut en macOS, no como modelo de uso general.
-- Ejecución en fp16 nativo: sin necesidad de conversión en el cliente por parte del usuario final.
-- No incluye tool calling, function calling ni soporte de agentes: no es un modelo de lenguaje.
-- No incluye capacidades multimodales de comprensión (visión general, OCR, VQA): su única entrada condicionante es audio y su salida es imagen.
-- Capacidades multilingües: no disponible; dependerán del extractor de audio del pipeline completo, ausente en este repositorio.
-- No dispone de modo *thinking*, ni razonamiento multi-paso, ni generación de texto o código.
+- Transcripción de voz a texto multilingüe con Whisper large-v3-turbo en formato whisper.cpp a 5 bits.
+- Sincronización labial (lipsync) de vídeo con audio mediante MuseTalk 1.5, con VAE SD ft-MSE, whisper-tiny y segmentación facial BiSeNet.
+- Síntesis de voz (TTS) con Qwen3-TTS 12Hz 1.7B Base en MLX a 8 bits, cargable offline con mlx-audio.
+- Generación de imagen texto-a-imagen con Z-Image-Turbo en MLX a 4 bits para mflux.
+- Generación musical con ACE-Step 1.5 turbo, con VAE y embeddings Qwen3-Embedding-0.6B.
+- Intercambio de caras con HyperSwap 1b 256, detección/embedding facial con ArcFace w600k r50 y restauración con GFPGAN 1.4 y BiSeNet ResNet-34.
+- Segmentación de objetos e imágenes con SAM 2.1 Hiera tiny y borrado/inpainting con LaMa big-lama, ambos en ONNX.
+- Reducción de ruido de audio con DeepFilterNet 3 (binario para Apple silicon).
+- Separación de pistas (voces/instrumentos) con Demucs v4 htdemucs.
+- Cambio de voz (tone colour conversion) con OpenVoice v2.
+- No incluye tool calling, function calling ni razonamiento multi-paso: no es un modelo de lenguaje conversacional.
 
 ## Casos de uso
 
-- Doblaje y localización de vídeo: sustituyendo el UNet original por esta versión fp16 se reduce a la mitad el peso descargado en el cliente y se mantiene la sincronía de labios sobre la pista de audio doblada.
-- Edición de vídeo de escritorio en macOS: es el caso de uso declarado; PointCut descarga este fichero directamente y lo carga en la GPU mediante Metal, sin pasos de conversión adicionales.
-- Creación de avatares parlantes para formación corporativa: se anima un vídeo base de un presentador con locuciones grabadas o sintetizadas, evitando regrabar plano a plano.
-- Producción de contenido corto para redes: generación de variantes de un mismo vídeo con audios distintos (varios idiomas o varias voces) manteniendo el movimiento labial coherente.
-- Prototipado de investigación en *lipsync*: sirve como punto de partida para medir el impacto de fp16 frente a fp32 en métricas de sincronía, al ser un fichero byte a byte equivalente salvo precisión.
-- Pruebas de integración en pipelines de edición no lineales: al ocupar 1,7 GB, permite incluir el componente en imágenes de contenedor o entornos con cuota de disco ajustada y validar el flujo completo antes de adoptar los pesos oficiales.
-- Demostraciones y entornos sin conectividad fiable: el tamaño reducido facilita empaquetar el modelo junto a la aplicación en lugar de descargarlo en cada arranque.
+- Edición de vídeo con transcripción automática: Whisper large-v3-turbo a 5 bits permite generar subtítulos y buscar por palabras en la línea de tiempo sin salir del Mac, con ventanas de 30 s de audio por paso.
+- Doblaje y sincronización labial: MuseTalk 1.5 junto con el VAE ft-MSE y whisper-tiny permite animar la boca de un hablante para que coincida con una pista de audio nueva, útil en localización de vídeos.
+- Voz en off generada: Qwen3-TTS 12Hz 1.7B Base en MLX a 8 bits produce narración a partir de texto en un Mac con Apple silicon, sin conexión.
+- Generación de miniaturas e ilustraciones: Z-Image-Turbo a 4 bits en mflux genera imágenes de apoyo para el proyecto de vídeo a partir de una descripción textual.
+- Música de fondo: ACE-Step 1.5 turbo con su VAE permite crear pistas musicales originales para el montaje.
+- Intercambio de caras y retoque facial: HyperSwap 1b 256 con ArcFace y GFPGAN 1.4 sirve para sustituir rostros en planos y restaurar detalle, con la salvedad de que ArcFace está limitado a investigación no comercial.
+- Limpieza de planos: SAM 2.1 Hiera tiny para segmentar objetos y LaMa big-lama para rellenar la zona eliminada (eliminación de objetos no deseados en vídeo o imagen).
+- Postproducción de audio: DeepFilterNet 3 reduce ruido de fondo y Demucs v4 separa voces e instrumentos para remezclar o limpiar diálogos.
+- Cambio de timbre de voz: OpenVoice v2 permite convertir el tono de una grabación a otra voz manteniendo el contenido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de sincronía (LSE-D, LSE-C), FID, ni comparaciones cuantitativas entre la versión fp16 y el `unet.pth` original; tampoco se documenta latencia ni *throughput*. Cualquier cifra de rendimiento atribuida a este repositorio sería una invención: la referencia válida son las métricas publicadas por el proyecto MuseTalk original, que no forman parte de la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio no incluye métricas de calidad, latencia ni throughput para ninguno de los componentes; esos datos, si existen, estarían en las model cards originales de cada modelo.
 
 ## Requisitos de hardware
 
-- VRAM: el fichero de pesos ocupa 1,7 GB en fp16; a esa cifra hay que sumar la memoria de activaciones y la de los componentes ausentes del repositorio (VAE y extractor de audio), cuyo consumo no está documentado aquí.
-- GPU de referencia: la model card menciona explícitamente la GPU de un Mac (Apple Silicon, memoria unificada) como destino de ejecución; no se citan modelos concretos de NVIDIA.
-- GPU consumer: por tamaño, el UNet en fp16 es apto para GPUs consumer con varios GB libres, aunque el requisito total del pipeline no se puede confirmar con la información disponible.
-- Despliegue: inferencia en PyTorch sobre Metal (MPS) o CUDA, mediante los scripts del proyecto MuseTalk; no aplica vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: no disponibles.
-- Almacenamiento: 1,7 GB de descarga frente a 3,4 GB del `unet.pth` original, lo que supone un ahorro de 1,7 GB por instalación.
+- El repositorio está pensado para macOS con Apple silicon: varios componentes usan MLX (Qwen3-TTS 8-bit, Z-Image-Turbo 4-bit) y DeepFilterNet 3 se distribuye como binario `deep-filter` para Apple silicon.
+- Tamaño de descarga total del repositorio: 19,8 GB; conviene reservar al menos ese espacio en disco más el espacio de la caché de Hugging Face.
+- MuseTalk 1.5 ocupa 1,7 GB solo el UNet en fp16 (frente a 3,4 GB en el `.pth` original), más VAE, whisper-tiny y BiSeNet.
+- VRAM/RAM estimada: no disponible de forma agregada; depende del componente cargado simultáneamente. Los pesos cuantizados (5-bit, 8-bit MLX, 4-bit MLX) reducen el consumo frente a sus originales, pero no se publican cifras concretas.
+- GPU recomendadas: no disponible. El diseño apunta a Apple silicon (MLX, Core ML/ONNX, whisper.cpp) más que a GPUs NVIDIA; no se documentan requisitos para A100, H100 o RTX 4090.
+- Opciones de despliegue: mlx-audio (Qwen3-TTS), mflux (Z-Image-Turbo), whisper.cpp (Whisper), ONNX Runtime (SAM 2.1, LaMa, FaceFusion), binario DeepFilterNet, y los runners propios de Demucs, OpenVoice, MuseTalk y ACE-Step.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Pesos en este repo | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `pointcut-models` (este repo) | UNet de MuseTalk 1.5 en fp16 | 1,7 GB, safetensors | MIT (heredada) | Espejo no oficial, 1 fichero |
-| MuseTalk oficial (TMElyralab) | Pipeline completo de *lipsync* | No incluido aquí | MIT | Repositorio oficial en Hugging Face y GitHub |
-| Wav2Lip | *Lipsync* audio-a-vídeo | No incluido aquí | no disponible en la informacion proporcionada | Proyecto de investigación ampliamente citado |
-| LatentSync | *Lipsync* basado en difusion latente | No incluido aquí | no disponible en la informacion proporcionada | Repositorio publico |
+El repositorio no es comparable como un todo con un modelo único; se compara por componente con sus originales, que son precisamente la fuente de este espejo.
 
-La comparación relevante es de empaquetado, no de calidad: este repositorio no aporta métricas propias frente a Wav2Lip, LatentSync o el MuseTalk oficial, y solo se diferencia de este último por la precisión fp16 y por contener un único tensor set en lugar del pipeline completo. Cualquier comparación de rendimiento entre arquitecturas exigiría datos que no se han publicado aquí.
+| Componente | Version en este repo | Original | Diferencia | Licencia |
+|---|---|---|---|---|
+| Whisper large-v3-turbo | 5 bits, whisper.cpp | ggerganov/whisper.cpp | Cuantizado a 5 bits para whisper.cpp | MIT |
+| MuseTalk 1.5 | UNet fp16 (1,7 GB) | TMElyralab/MuseTalk | UNet convertido a fp16, resto idéntico | MIT |
+| Qwen3-TTS 12Hz 1.7B Base | 8-bit MLX | mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit | Copia del ya cuantizado por mlx-community | Apache-2.0 |
+| Z-Image-Turbo | 4-bit MLX para mflux | mflux-community/z-image-turbo-mflux-q4 | Copia del cuantizado para mflux | Apache-2.0 |
+| ACE-Step 1.5 turbo | Con VAE y Qwen3-Embedding-0.6B | ACE-Step/Ace-Step1.5 | Copia con dependencias | MIT / Apache-2.0 |
+| HyperSwap 1b 256 | ONNX de FaceFusion | facefusion/models-3.3.0 | Copia tal como la publica FaceFusion | OpenRAIL-AS |
+| ArcFace w600k r50 | ONNX de FaceFusion | facefusion/models-3.0.0 | Copia | Investigación no comercial (InsightFace) |
+| SAM 2.1 Hiera tiny | ONNX | onnx-community/sam2.1-hiera-tiny-ONNX | Copia | Apache-2.0 |
+| LaMa big-lama | ONNX | Carve/LaMa-ONNX | Copia | Apache-2.0 |
+| DeepFilterNet 3 | Binario + modelo, v0.5.6 | Rikorose/DeepFilterNet | Copia del release | MIT / Apache-2.0 |
+| Demucs v4 htdemucs | Pesos + código v4.0.1 | facebookresearch/demucs | Copia | MIT |
+| OpenVoice v2 | Tone colour converter + código | myshell-ai/OpenVoiceV2 | Copia | MIT |
 
 ## Limitaciones y advertencias
 
-- Procedencia no verificada: el autor (`adsfadfadsfadsf`) no es TME ni el proyecto MuseTalk; se trata de un espejo de terceros sin historial, sin descargas y con la model card creada y actualizada en el mismo minuto. Conviene recalcular el sha256 del `.pth` original y auditar el proceso de conversión antes de usarlo en producción.
-- Contenido incompleto: solo se documenta el UNet; sin VAE, sin extractor de audio y sin ficheros de configuración, el modelo no es funcional por sí mismo.
-- Sin evaluación: no hay benchmarks que confirmen que la versión fp16 preserve la calidad de sincronía del original; el redondeo a media precisión puede introducir diferencias numéricas no medidas.
-- Licencia: MIT permite uso comercial, pero obliga a conservar el aviso de copyright y la atribución a Tencent Music Entertainment; el repo referencia `LICENSE-MuseTalk`, que debe redistribuirse junto con los pesos.
-- Riesgo de alucinación visual: como todo modelo generativo de imagen, puede producir artefactos en la zona de la boca (dientes, lengua, perfiles, oclusiones), tanto más visibles cuanto peor sea la calidad del vídeo de entrada.
-- Uso dual y deepfakes: la sincronización labial permite suplantar la imagen de una persona; en la UE es exigible señalizar el contenido sintético y contar con base jurídica para tratar datos biométricos (RGPD) y cumplir las obligaciones de transparencia del Reglamento de IA.
-- Idiomas y acentos: no disponibles; el comportamiento multilingüe depende del extractor de audio del pipeline, no de este fichero.
-- Ventana de contexto: no aplica, pero existe una limitación equivalente en el número de fotogramas procesables por pasada, no documentada en este repositorio.
+- No es un modelo entrenado ni afinado por el autor: cualquier limitación de sesgo o alucinación es la del modelo original correspondiente, no la de este repositorio.
+- La licencia es mixta: cada componente conserva la suya. El uso comercial del conjunto exige revisar componente a componente; en particular, ArcFace w600k r50 (InsightFace) está restringido a investigación no comercial y HyperSwap usa OpenRAIL-AS con sus propias cláusulas de uso.
+- El repositorio está diseñado como espejo para el instalador de PointCut en macOS; no se documenta soporte para otras plataformas ni para despliegue en servidores Linux con GPU.
+- Las copias se fijan a un commit concreto; si el autor original actualiza un modelo, este espejo no lo refleja automáticamente.
+- El tamaño total (19,8 GB) y la dependencia de Apple silicon limitan su uso en entornos con poco disco o sin hardware Apple.
+- No se publican métricas de calidad, latencia ni consumo de memoria, por lo que la evaluación de rendimiento debe hacerse a partir de las model cards originales.
+- No hay información sobre idiomas soportados de forma agregada; solo Whisper large-v3-turbo es explícitamente multilingüe.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/adsfadfadsfadsf/pointcut-models
-- Modelo de origen citado en la model card: https://huggingface.co/TMElyralab/MuseTalk
-- Proyecto MuseTalk en GitHub (upstream de TME): https://github.com/TMElyralab/MuseTalk
-- Paper, blog o demo oficiales: no disponibles en la informacion proporcionada
+- Licencia del repositorio: https://huggingface.co/adsfadfadsfadsf/pointcut-models/blob/main/README.md
+- Whisper.cpp: https://huggingface.co/ggerganov/whisper.cpp
+- MuseTalk: https://huggingface.co/TMElyralab/MuseTalk
+- SD VAE ft-MSE: https://huggingface.co/stabilityai/sd-vae-ft-mse
+- Whisper tiny: https://huggingface.co/openai/whisper-tiny
+- Face parsing BiSeNet: https://huggingface.co/ManyOtherFunctions/face-parse-bisent
+- Qwen3-TTS 12Hz 1.7B Base 8-bit MLX: https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit
+- Z-Image-Turbo mflux q4: https://huggingface.co/mflux-community/z-image-turbo-mflux-q4
+- ACE-Step 1.5: https://huggingface.co/ACE-Step/Ace-Step1.5
+- FaceFusion models 3.3.0: https://huggingface.co/facefusion/models-3.3.0
+- FaceFusion models 3.0.0: https://huggingface.co/facefusion/models-3.0.0
+- SAM 2.1 Hiera tiny ONNX: https://huggingface.co/onnx-community/sam2.1-hiera-tiny-ONNX
+- LaMa ONNX: https://huggingface.co/Carve/LaMa-ONNX
+- DeepFilterNet: https://github.com/Rikorose/DeepFilterNet
+- Demucs: https://github.com/facebookresearch/demucs
+- OpenVoiceV2: https://huggingface.co/myshell-ai/OpenVoiceV2
+- OpenVoice: https://github.com/myshell-ai/OpenVoice

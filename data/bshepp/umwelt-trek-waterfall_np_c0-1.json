@@ -40,16 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - bshepp/bshepp: Brian Sheppard — physics, math, and AI, built ...",
-      "url": "https://github.com/bshepp/bshepp",
-      "snippet": "Brian Sheppard Physics, math, and AI — built in the open. I build tools and do research at the intersection of AI, scientific computing, and art. Most of it starts as a question I can't stop poking at and turns into code, a paper, or both."
-    },
-    {
-      "title": "bshepp (Brian Sheppard) - Hugging Face",
-      "url": "https://huggingface.co/bshepp/datasets",
-      "snippet": "AI & ML interests ... Recent Activity updated a Space 1 day ago ... published a Space 1 day ago"
-    }
-  ]
+  "sources": []
 }

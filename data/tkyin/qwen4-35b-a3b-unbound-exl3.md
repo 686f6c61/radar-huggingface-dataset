@@ -2,80 +2,95 @@
 
 ## Resumen
 
-El modelo identificado como `tkyin/Qwen4-35B-A3B-Unbound-exl3` es un artefacto alojado en Hugging Face por el usuario `tkyin`. Por la nomenclatura del identificador puede inferirse que se trata de una variante derivada de la familia Qwen (presumiblemente una hipotetica generacion "Qwen4") con 35.000 millones de parametros totales y 3.000 millones de parametros activos, lo que sugiere una arquitectura de mezcla de expertos (MoE). El sufijo "Unbound" y "exl3" apunta a un proceso de cuantizacion o empaquetado especifico del autor, posiblemente orientado a inferencia de baja precision.
+Qwen4-35B-A3B-Unbound-exl3 es una cuantizacion EXL3 del modelo Qwen4-35B-A3B-Unbound, un modelo de lenguaje multimodal (texto e imagen) de tipo Mixture of Experts desarrollado originalmente por Alibaba Cloud (Qwen) y adaptado por nokeep.ai para eliminar las capas de seguridad. Esta version concreta la publica tkyin, que aplica la receta de cuantizacion de turboderp para ExLlamaV3 sobre los pesos BF16 del modelo Unbound v1.2.
 
-Sin embargo, la model card publicada no contiene ninguna descripcion tecnica: unicamente incluye la declaracion de licencia Apache 2.0. No se especifican arquitectura, datos de entrenamiento, contexto, idiomas ni resultados de evaluacion. El repositorio registra cero descargas y cero "likes" en la fecha de creacion (8 de diciembre de 2026), lo que indica que es un artefacto reciente y sin validacion por parte de la comunidad.
+El modelo resuelve el problema de desplegar un MoE de 35.000 millones de parametros totales con solo 3.000 millones activos en hardware de consumo, comprimiendo los pesos a 6,08 bits por peso (47 GB) sin reentrenamiento ni fusion de pesos. La relevancia actual radica en que combina una ventana de contexto amplia, capacidades de vision, modo de razonamiento y una licencia Apache-2.0 permisiva, todo ello en un formato optimizado para inferencia local con ExLlamaV3.
 
-Por tanto, esta ficha debe interpretarse como una caracterizacion provisional basada en la convencion de nombres y en la licencia declarada, no en documentacion verificable del autor. Cualquier dato no confirmado se marca explicitamente como "no disponible".
+La cuantizacion mantiene la arquitectura original intacta (transformer MoE con torre de vision y cabeza de borrador MTP) y se calibra con trazas autogeneradas por el propio modelo Unbound, lo que preserva mejor su distribucion de salida que una calibracion generica. El resultado es una perplexity de 7,5454 en Wikitext-2, ligeramente mejor que la del cuantizado intermedio de 6,00 bpw usado para generar la traza.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la nomenclatura "A3B" sugiere mezcla de expertos, sin confirmar) |
-| Parametros totales | 35.000 millones (inferido del identificador, no confirmado en la model card) |
-| Parametros activos | 3.000 millones (inferido del sufijo "A3B", no confirmado) |
+| Arquitectura | Transformer Mixture of Experts (MoE) multimodal con torre de vision y cabeza MTP |
+| Parametros totales | 35.000 millones (aproximado, segun nomenclatura 35B-A3B) |
+| Parametros activos | 3.000 millones (aproximado, segun nomenclatura 35B-A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el sufijo "exl3" sugiere un formato de cuantizacion propietario o de baja precision, sin especificar) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el sufijo "exl3" no corresponde a un formato estandar reconocido como safetensors o GGUF) |
+| Tipos de cuantizacion | EXL3 a 6,08 bpw (H6, NG8); prevista una de 5,13 bpw |
+| Idiomas soportados | Ingles, chino y multilingue |
+| Licencia | Apache-2.0 |
+| Formato de pesos | EXL3 (requiere ExLlamaV3 v1.7.1 o superior) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. El identificador `Qwen4-35B-A3B` sugiere una arquitectura transformer con mezcla de expertos, donde el modelo tendria 35.000 millones de parametros totales y activaria aproximadamente 3.000 millones por token. Esta configuracion es coherente con la tendencia de la familia Qwen de publicar variantes MoE eficientes en inferencia.
+El modelo base es un transformer de tipo Mixture of Experts con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, lo que permite un coste de inferencia muy inferior al de un denso del mismo tamano. Incorpora una torre de vision que lo habilita para tareas image-text-to-text, una cabeza de borrador MTP (multi-token prediction) almacenada en los shards del modelo y una tabla de embeddings de n-gramas (NG8) ligada al tokenizador. La variante Unbound de nokeep.ai parte de Qwen4-35B-A3B y elimina la capa de seguridad sin anadir ninguna capa de moderacion posterior.
 
-El sufijo `Unbound-exl3` no corresponde a ninguna convencion de cuantizacion ampliamente documentada (como GGUF, AWQ, GPTQ o EXL2). Podria tratarse de un empaquetado propietario del autor o de una variante de EXL2, pero no hay documentacion que lo confirme. Tampoco se dispone de informacion sobre el corpus de entrenamiento, el numero de tokens procesados, el uso de RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+Esta cuantizacion concreta no implica entrenamiento adicional: es una conversion EXL3 de los pesos BF16 del tag v1.2, sin fusion ni abliteration. La receta replica la de turboderp con calibracion autogenerada: primero se produce un cuantizado intermedio de 6,00 bpw calibrado sobre el corpus incluido en ExLlamaV3 (250 x 2048 tokens); con el se ejecuta `sc_trace.py` en modo thinking con `reasoning_effort: high`, generando 591 conversaciones (346.859 tokens de prompt y 1.571.589 de respuesta) empaquetadas en 384 filas de 4096 tokens (1.142.304 tokens); finalmente se cuantiza a 6,08 bpw con `-b 6 -hq 2 -hb 6 -mb 6 -vb 6 -eb 6`, elevando selectivamente capas MoE. Los 30.981 tensores cuantizados coinciden bit a bit con el cuantizado de turboderp, incluidos los 778 tensores MTP y los 164 de vision.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada documentalmente, pero esperable en un modelo de la familia Qwen.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-
-No se puede confirmar ninguna capacidad concreta porque la model card no incluye descripcion funcional.
+- Generacion de texto y razonamiento multi-paso con modo thinking activable y control de esfuerzo de razonamiento (`reasoning_effort: high`).
+- Comprension de imagenes y texto combinados (pipeline image-text-to-text), gracias a la torre de vision cuantizada a 6 bits.
+- Generacion de codigo y resolucion de problemas matematicos, segun las capacidades heredadas del Qwen4 base.
+- Soporte multilingue en ingles, chino y otras lenguas.
+- Decodificacion especulativa mediante la cabeza MTP incluida en los shards, que acelera la generacion.
+- Comportamiento sin restricciones de seguridad: sigue instrucciones daninas que el Qwen4 original rechaza.
+- Compatibilidad con presets de SillyTavern incluidos en el repositorio.
 
 ## Casos de uso
 
-Dado que no se dispone de documentacion tecnica verificable, los siguientes casos son hipoteticos y deben validarse experimentalmente antes de cualquier adopcion en produccion:
-
-- Prototipado de asistentes conversacionales: si el modelo confirma una ventana de contexto amplia, podria emplearse para dialogos multi-turno en entornos de prueba, aunque la ausencia de datos sobre contexto lo hace especulativo.
-- Experimentacion con cuantizacion de baja precision: el sufijo "exl3" sugiere que el artefacto esta pensado para probar tecnicas de compresion; seria util en laboratorios que evaluan el impacto de la cuantizacion en la calidad.
-- Investigacion sobre arquitecturas MoE: si se confirma la estructura 35B-A3B, el modelo serviria para estudiar el equilibrio entre parametros totales y activos en tareas de razonamiento.
-- Evaluacion comparativa de derivados de Qwen: util para investigadores que comparan variantes comunitarias frente a los pesos oficiales.
-- Despliegue en entornos con restricciones de memoria: si la cuantizacion reduce el peso a un rango manejable, podria ejecutarse en GPU de consumo, aunque no hay datos que lo confirmen.
-- Fine-tuning experimental: la licencia Apache 2.0 permite adaptaciones, pero la falta de documentacion sobre el entrenamiento original desaconseja usarlo como base sin validacion previa.
+- Inferencia local en estaciones de trabajo con dos GPU: el cuantizado de 47 GB cabe en dos tarjetas de 24 GB y permite ejecutar un MoE de 35B con solo 3B activos, con latencia baja gracias a la decodificacion especulativa MTP.
+- Analisis de documentos con imagenes: la torre de vision permite extraer informacion de capturas, diagramas o formularios combinados con texto en una misma conversacion multi-turno.
+- Generacion de codigo en pipelines internos: el modelo puede integrarse en herramientas de desarrollo para autocompletar, revisar o explicar codigo, siempre con una capa de moderacion propia por delante.
+- Investigacion sobre alineacion y seguridad: al carecer de capa de seguridad, sirve para estudiar comportamientos no filtrados y comparar respuestas frente a la version stock de Qwen4.
+- Roleplay y escritura creativa sin filtros: los presets de SillyTavern incluidos y el modo thinking permiten conversaciones largas y coherentes.
+- Procesamiento por lotes de texto multilingue: el soporte de ingles y chino lo hace util para clasificacion, resumen o traduccion en entornos controlados.
+- Despliegue aislado en laboratorio: al requerir ExLlamaV3 v1.7.1 o superior, encaja en entornos donde se controla estrictamente la version del runtime y el acceso a los usuarios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| Perplexity Wikitext-2, 6,00 bpw intermedio (corpus) | 7,5651 |
+| Perplexity Wikitext-2, 6,08 bpw / H6, NG8 | 7,5454 |
+
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar para esta cuantizacion; la model card remite a la del modelo original para consultarlos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia teorica, un modelo de 35.000 millones de parametros en FP16 requeriria aproximadamente 70 GB, y en cuantizacion de 4 bits alrededor de 18-20 GB, pero estos calculos no estan confirmados para este artefacto concreto.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada. Si la cuantizacion "exl3" reduce el peso por debajo de 20 GB, podria caber en una RTX 4090 (24 GB), pero es una hipotesis sin verificar.
-- Opciones de despliegue: no disponible. No se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: 47 GB para el cuantizado de 6,08 bpw, mas overhead de contexto y cache KV.
+- GPU recomendadas: dos GPU de 24 GB (por ejemplo, 2x RTX 4090 o 2x A10) o una unica GPU de 48 GB o mas (A6000, L40S, A100 80 GB).
+- No cabe en una sola GPU de consumo de 24 GB; requiere al menos dos o una tarjeta profesional de 48 GB.
+- Opciones de despliegue: exclusivamente ExLlamaV3 v1.7.1 o superior; no es compatible con vLLM, llama.cpp, Ollama ni TGI al usar formato EXL3.
+- La model card confirma que el cuantizado carga en ExLlamaV3 repartido en dos GPU y completa un turno de chat en modo thinking con respuesta correcta y token de parada normal.
+- Latencia y throughput: no disponibles de forma numerica; la cabeza MTP y los 3B parametros activos reducen el coste por token frente a un denso equivalente.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables documentados en la informacion proporcionada, y la ausencia de especificaciones verificables impide establecer una comparacion rigurosa con alternativas de la familia Qwen u otras arquitecturas MoE.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Unbound-exl3 (este) | 35B totales / 3B activos | no disponible | EXL3 6,08 bpw | Apache-2.0 | Sin capa de seguridad, multimodal |
+| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | BF16 | Apache-2.0 | Version stock con filtros de seguridad |
+| turboderp/Qwen4-35B-A3B-exl3 | 35B totales / 3B activos | no disponible | EXL3 5,13 y 6,08 bpw | Apache-2.0 | Cuantizacion de la version stock, calibrada con trazas de Qwen4 |
+| nokeepai/Qwen4-35B-A3B-Unbound | 35B totales / 3B activos | no disponible | BF16 | Apache-2.0 | Base de este cuantizado, sin capa de seguridad |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: la model card solo declara la licencia, sin arquitectura, contexto, idiomas ni datos de entrenamiento.
-- Riesgo de alucinacion: no evaluado; sin benchmarks no puede estimarse la fiabilidad factual.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de contexto o idioma: no disponibles.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion, pero el autor no ofrece garantias sobre el origen de los pesos ni sobre el cumplimiento de las licencias de los modelos base de los que pudiera derivarse.
-- Caveat para produccion: el repositorio registra cero descargas y cero interacciones, lo que sugiere que no ha sido validado por la comunidad. No se recomienda su uso en produccion sin una evaluacion independiente.
-- El sufijo "exl3" no corresponde a un formato estandar documentado, lo que puede complicar la integracion con herramientas habituales de inferencia.
+- Ausencia total de capa de seguridad: el modelo sigue instrucciones daninas que el Qwen4 stock rechaza; no debe exponerse directamente a usuarios finales sin moderacion propia.
+- Riesgo elevado de alucinacion, comun en modelos de este tamano y agravado por la falta de filtros.
+- La licencia Apache-2.0 permite uso comercial, pero el aviso de seguridad de nokeep traslada al desplegador la responsabilidad legal y etica del contenido generado.
+- Compatibilidad limitada a ExLlamaV3 v1.7.1 o superior; no funciona en otros runtimes, lo que restringe las opciones de despliegue.
+- Longitud de contexto no documentada en la informacion disponible; conviene verificarla en la model card del modelo base antes de disenar flujos de contexto largo.
+- La cuantizacion a 6,08 bpw puede degradar ligeramente tareas sensibles a precision, aunque la perplexity medida es practicamente identica a la del intermedio de 6,00 bpw.
+- El cuantizado de 5,13 bpw esta anunciado pero aun no publicado; solo existe la rama de 6,08 bpw.
+- Idiomas no verificados de forma independiente; el soporte declarado se limita a ingles, chino y multilingue sin garantias por lengua.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tkyin/Qwen4-35B-A3B-Unbound-exl3
+- Repositorio Hugging Face: https://huggingface.co/tkyin/Qwen4-35B-A3B-Unbound-exl3
+- Rama del cuantizado 6,08 bpw: https://huggingface.co/tkyin/Qwen4-35B-A3B-Unbound-exl3/tree/6.08bpw_h6_ng8
+- Modelo base Unbound: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
+- Modelo original Qwen4: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Receta de cuantizacion de turboderp: https://huggingface.co/turboderp/Qwen4-35B-A3B-exl3
+- ExLlamaV3: https://github.com/turboderp-org/exllamav3
+- Sitio de nokeep: https://nokeep.ai

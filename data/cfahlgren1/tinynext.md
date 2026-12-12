@@ -2,108 +2,116 @@
 
 ## Resumen
 
-tinynext es un modelo de autocompletado de texto de escala minima (944 000 parametros, 0,98 MB en su version cuantizada) desarrollado por cfahlgren1. No es un modelo de lenguaje generativo de proposito general, sino un predictor de siguiente caracter basado en una red recurrente GRU, disenado especificamente para ofrecer sugerencias de escritura en tiempo real dentro del navegador. Su unica tarea es completar la palabra o frase corta que el usuario esta escribiendo en un correo electronico, con una latencia de aproximadamente 4 ms por paso.
+tinynext es un modelo de autocompletado de texto disenado para ejecutarse integramente en el navegador, desarrollado por cfahlgren1 (Caleb Fahlgren) y publicado bajo licencia MIT. Su proposito no es la generacion de texto generalista, sino predecir los siguientes caracteres o palabras mientras el usuario escribe, ofreciendo sugerencias en gris que se aceptan con la tecla Tab. Es el motor que impulsa la aplicacion offlinepage.app, una pagina de escritura que funciona sin conexion y sin enviar datos a ningun servidor.
 
-El modelo se entrena exclusivamente con correos electronicos corporativos del corpus Enron (119 859 mensajes enviados desde direcciones enron.com, unos 40 millones de caracteres), lo que le confiere un estilo muy concreto: correspondencia de oficina de 2001. Se distribuye en formato ONNX y esta pensado para ejecutarse con onnxruntime-web mediante WebAssembly, sin necesidad de servidor ni conexion a internet. Es el motor de autocompletado de la aplicacion offline.page y tiene un gemelo identico publicado como `cfahlgren1/enron-autocomplete`.
+La version actual (v2) emplea una arquitectura hibrida que combina capas GRU con componentes transformer y se distribuye en formato ONNX cuantizado a 8 bits, con un peso total de aproximadamente 13,3 MB y 12,5 millones de parametros. El modelo se ejecuta dentro de un Web Worker mediante ONNX Runtime Web, con una latencia de unos 5 ms por sugerencia en hardware de escritorio moderno.
 
-Su relevancia no reside en capacidades linguisticas amplias, sino en demostrar que un modelo de menos de un megabyte, entrenado en 14 minutos por 0,35 dolares en una sola GPU A10G, puede ofrecer autocompletado util y con control de confianza calibrado directamente en el cliente. Es un caso de estudio de eficiencia extrema y de despliegue en el borde (edge) mas que una alternativa a los LLM convencionales.
+Su relevancia reside en la demostracion de que un modelo util de asistencia a la escritura puede caber en una descarga de 13 MB y operar localmente en el navegador, sin GPU ni backend. Los datos de entrenamiento incluyen correos de Enron, texto educativo de FineWeb-Edu y conversaciones de SmolTalk, con un enfoque especifico en la tarea de fill-in-the-middle.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GRU (red neuronal recurrente con compuertas), modelo de lenguaje a nivel de caracter |
-| Parametros totales | 944 000 (944K) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (estado recurrente de 512 dimensiones; sin ventana de tokens explicita) |
-| Tipos de cuantizacion | quint8 (int8 por defecto, `model_quint8.onnx`); pesos originales en float32 (`model.onnx`) |
-| Idiomas soportados | ingles unicamente |
-| Licencia | no disponible |
-| Formato de pesos | ONNX (`model_quint8.onnx`, `model.onnx`), checkpoint PyTorch (`best.pt`) |
-| Vocabulario | caracteres (solo caracteres del teclado ingles); id = codigo de caracter - 29 |
-| Tamano en disco | 0,98 MB (quint8), 3,8 MB (float32) |
-| Latencia | ~4 ms por paso |
-| Dataset de entrenamiento | corbt/enron-emails (119 859 correos de enron.com) |
+| Arquitectura | Hibrida GRU + transformer |
+| Parametros totales | 12,5 millones |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 8 bits (una escala por cada 64 valores), expandido a float32 en tiempo de inferencia |
+| Idiomas soportados | ingles |
+| Licencia | MIT |
+| Formato de pesos | ONNX (safetensors tambien presente en el repo) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una GRU que opera a nivel de caracter. En cada paso recibe un unico caracter de entrada (codigo entero) junto con un vector de estado oculto de 512 dimensiones y devuelve los logits del siguiente caracter mas el estado actualizado. Esto permite un procesamiento estrictamente incremental: cada pulsacion de tecla es una inferencia pequena, lo que encaja con el modelo de ejecucion de onnxruntime-web sobre WebAssembly. Los identificadores de caracter se calculan restando 29 al codigo ASCII; el id 1 marca el inicio de un correo y el 2 el salto de linea.
+tinynext v2 combina capas GRU con bloques de tipo transformer, una eleccion que prioriza la eficiencia computacional en el navegador frente a la escalabilidad de un transformer puro. El modelo predice el siguiente fragmento de palabra (word piece) y esta entrenado especificamente para la tarea de autocompletado. La mitad de los ejemplos de entrenamiento son de tipo fill-in-the-middle: el modelo ve el texto posterior a un hueco, lo que le permite sugerir en mitad de un parrafo y no solo al final.
 
-El entrenamiento uso 40 millones de caracteres procedentes de 119 859 correos enviados desde direcciones enron.com, con 30 pasadas sobre los datos. Se introdujeron erratas artificiales en el texto de entrenamiento para que el modelo siga prediciendo aunque el usuario cometa errores. El proceso completo (descarga, entrenamiento, evaluacion y exportacion) se ejecuta en `train.py` y tardo 14 minutos en una A10G con Hugging Face Jobs, con un coste de 0,35 dolares. El autor probo tambien una variante mayor de 3,46 millones de parametros (3,5 MB) que resulto peor en la misma configuracion: con ambos modelos sugiriendo con la misma frecuencia (9 % de las veces), el pequeno acerto el 85 % frente al 82 % del grande.
+Los datos de entrenamiento provienen de tres fuentes declaradas: correos electronicos de Enron (corbt/enron-emails), texto educativo filtrado de FineWeb-Edu y conversaciones de SmolTalk. No se especifica el numero total de tokens ni si hubo fases de RLHF o DPO. El proceso de evaluacion asociado (v2/eval.py) simula la escritura caracter a caracter con pausas cada 12 caracteres, lo que constituye una metodologia de evaluacion propia orientada a la tarea real de autocompletado.
 
-Una innovacion practica destacable es el mecanismo de umbral de confianza: la sugerencia se construye tomando iterativamente el caracter mas probable y multiplicando las probabilidades; cuando el producto acumulado cae por debajo de un umbral configurable, se detiene la generacion. Esto permite calibrar el equilibrio entre cobertura y precision (por ejemplo, con umbral del 50 % sugiere el 11 % de las veces y acierta el 80 %).
+Una decision tecnica destacable es que, aunque los pesos se descargan comprimidos a 8 bits, la inferencia se realiza en float32. Segun la model card, los kernels de 8 bits de ONNX Runtime Web resultaron entre 8 y 11 veces mas lentos que los de float para este modelo, y las activaciones de 8 bits alteraban con demasiada frecuencia la palabra mas probable. Solo la descarga esta comprimida.
 
 ## Capacidades
 
-- Prediccion del siguiente caracter y construccion de sugerencias de palabra o frase corta (autocompletado).
-- Control de confianza mediante umbral configurable sobre la probabilidad acumulada del producto de probabilidades.
-- Robustez frente a erratas del usuario, gracias al ruido introducido durante el entrenamiento.
-- Inferencia incremental con estado recurrente: una llamada por pulsacion de tecla, sin reprocesar el contexto completo.
-- Ejecucion 100 % en el navegador mediante onnxruntime-web (WebAssembly), sin servidor ni red.
-- Soporte de un unico idioma (ingles) y de caracteres del teclado ingles.
-- No dispone de tool calling, function calling, razonamiento multi-paso, vision, audio ni modo de pensamiento.
+- Autocompletado de texto en tiempo real: predice los siguientes caracteres o palabras a partir del contexto anterior al cursor.
+- Fill-in-the-middle: puede sugerir texto en mitad de un parrafo cuando dispone del texto posterior al hueco.
+- Umbral de confianza configurable: solo emite sugerencias cuando la probabilidad del fragmento completo supera un umbral (40 % en la aplicacion, 50 % en la evaluacion) y la sugerencia tiene al menos cuatro caracteres.
+- Ejecucion local en el navegador: funciona dentro de un Web Worker con ONNX Runtime Web, sin enviar datos a ningun servidor.
+- Funcionamiento sin conexion: al ejecutarse en el cliente, opera una vez descargado el modelo.
+- No dispone de tool calling, function calling, razonamiento multi-paso, vision, audio ni modo de pensamiento. No es un modelo conversacional ni de instrucciones.
 
 ## Casos de uso
 
-- Autocompletado en clientes de correo web: el modelo se integra en el editor y sugiere la continuacion de la frase al pulsar Tab, con inferencia local en el navegador y ~4 ms por paso, sin enviar el texto a ningun servidor.
-- Aplicaciones de escritura offline: al ejecutarse sobre WebAssembly y empaquetarse en menos de 1 MB, puede incluirse en una PWA o pagina estatica que funcione sin conexion, como hace offline.page.
-- Redaccion de correos de oficina con estilo consistente: entrenado con correspondencia corporativa de Enron, resulta adecuado para plantillas y formulas de cortesia tipicas de entornos empresariales en ingles.
-- Asistente de teclado en entornos con recursos minimos: cabe en dispositivos embebidos, navegadores de gama baja o extensiones ligeras donde un LLM no es viable por tamano o latencia.
-- Filtro de sugerencias con umbral ajustable: en productos donde la precision importa mas que la cobertura, se puede subir el umbral (por ejemplo al 70 %, con 90 % de acierto) para mostrar solo predicciones de alta confianza.
-- Base para experimentos de eficiencia y docencia: el repositorio incluye `train.py` completo, lo que permite reproducir el entrenamiento en una sola GPU en minutos y estudiar el efecto de la cuantizacion y del tamano del modelo.
-- Prototipado rapido de funciones de autocompletado en demos de Hugging Face Spaces, como el Space oficial `cfahlgren1/enron-autocomplete`.
+- Edicion de texto en el navegador: integrado en un editor web, el modelo ofrece continuaciones en gris que el usuario acepta con Tab, reduciendo el esfuerzo de tecleo en redaccion de articulos, correos y mensajes. Su tamano de 13 MB permite cargarlo como un recurso mas de la pagina.
+- Aplicaciones de escritura offline: herramientas de notas o procesadores de texto que deben funcionar sin conexion pueden incorporar el modelo como dependencia local, garantizando que el contenido del usuario nunca abandona el dispositivo.
+- Redaccion de correo electronico: el modelo esta entrenado con el corpus de Enron y muestra mejor rendimiento relativo en ese dominio, por lo que encaja en clientes de correo que ofrezcan sugerencias de frases completas.
+- Asistencia a la escritura en entornos con requisitos de privacidad: al no enviar datos a ningun servidor, es adecuado para aplicaciones donde el texto del usuario es sensible (documentacion interna, comunicaciones profesionales).
+- Prototipado de interfaces de autocompletado: desarrolladores que quieran experimentar con sugerencias inline pueden usar el modelo y el script de evaluacion (v2/eval.py) como referencia para medir ahorro de tecleo y precision de sugerencias.
+- Educacion y demostraciones de IA en el navegador: sirve como ejemplo didactico de despliegue de un modelo ONNX con ONNX Runtime Web en un Web Worker, con cuantizacion de descarga y computo en float32.
+- Extensiones de navegador ligeras: cualquier extension que necesite prediccion de texto sin backend puede empaquetar el modelo de 13 MB y ejecutarlo localmente.
 
 ## Benchmarks y rendimiento
 
-El autor publica metricas propias de acierto del autocompletado, medidas sobre 5000 posiciones en correos de personas no vistas en entrenamiento. "Acierto" significa que la sugerencia coincidio exactamente con lo que la persona escribio a continuacion.
+Los resultados declarados por el autor miden el ahorro de tecleo con un corte del 50 % y la precision de las sugerencias. La evaluacion simula escritura caracter a caracter con pausas cada 12 caracteres.
 
-| Umbral de confianza | Frecuencia de sugerencia | Precision (acierto exacto) |
+| Corpus | Metrica | tinynext v2 | SmolLM2-135M (referencia del autor) |
+|---|---|---|---|
+| Wikipedia (articulos, held out) | Tecleo ahorrado (%) | 3,9 | 8,1 |
+| Wikipedia (articulos, held out) | Sugerencias correctas (%) | 78 | no disponible |
+| OpenAssistant (validacion) | Tecleo ahorrado (%) | 8,8 | 16,8 |
+| OpenAssistant (validacion) | Sugerencias correctas (%) | 75 | no disponible |
+| Enron (remitentes no vistos) | Tecleo ahorrado (%) | 4,0 | 5,7 |
+| Enron (remitentes no vistos) | Sugerencias correctas (%) | 78 | no disponible |
+
+Desglose de frecuencia y acierto de v2:
+
+| Corpus | Ofrece sugerencia (%) | Acierto (%) | Sugiere 2+ palabras (%) | Acierto con 2+ palabras (%) |
+|---|---|---|---|---|
+| Wikipedia | 10 | 78 | 4 | 71 |
+| OpenAssistant | 19 | 75 | 9 | 70 |
+| Enron | 11 | 78 | 4 | 51 |
+
+Comparativa con la version anterior (v1, modelo de caracteres):
+
+| Corpus | v1 (tecleo ahorrado) | v2 (tecleo ahorrado) |
 |---|---|---|
-| 20 % | 30 % de las veces | 48 % |
-| 35 % | 18 % de las veces | 66 % |
-| 40 % (demo) | no disponible | no disponible |
-| 50 % (offline.page) | 11 % de las veces | 80 % |
-| 70 % | 7 % de las veces | 90 % |
-
-A umbral del 50 % se generan aproximadamente 6 caracteres por sugerencia correcta. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, y no serian aplicables a un modelo de autocompletado a nivel de caracter.
+| Wikipedia | 1,5 % | 3,9 % |
+| OpenAssistant | 2,0 % | 8,8 % |
+| Enron | 3,0 % | 4,0 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada: practicamente nula en GPU; el modelo pesa 0,98 MB en quint8 y 3,8 MB en float32, por lo que cabe en memoria de cualquier dispositivo.
-- GPU recomendadas: no requiere GPU para inferencia; el entrenamiento se realizo en una sola NVIDIA A10G (flavor a10g-large de Hugging Face Jobs) en 14 minutos.
-- GPU de consumo: irrelevante para inferencia, ya que se ejecuta en CPU mediante WebAssembly en el navegador; cualquier RTX o iGPU es sobradamente suficiente si se opta por ejecucion nativa.
-- Opciones de despliegue: onnxruntime-web (WebAssembly) en navegador, onnxruntime nativo, y potencialmente otros runtimes compatibles con ONNX. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no encajan con esta arquitectura.
-- Latencia y throughput: aproximadamente 4 ms por paso (una inferencia por caracter de entrada). La generacion de una sugerencia de varios caracteres encadena varios pasos, por lo que el coste crece de forma lineal con la longitud de la sugerencia.
+- VRAM: no aplica; el modelo se ejecuta en CPU dentro del navegador. El peso descargado es de 13,3 MB y se expande a float32 en memoria al cargar la pagina.
+- GPU: no requiere GPU. La model card reporta unos 5 ms por sugerencia (13 ms en el extremo lento) en Chrome sobre un Apple M3 Max.
+- GPU de consumo: irrelevante para el despliegue previsto; cualquier equipo capaz de ejecutar un navegador moderno puede correrlo.
+- Opciones de despliegue: ONNX Runtime Web dentro de un Web Worker (escenario principal). El formato ONNX tambien permite su uso con otros runtimes compatibles, aunque la model card no documenta otros entornos.
+- Latencia y throughput: aproximadamente 5 ms por sugerencia en el hardware de referencia; no se publican cifras de throughput ni de latencia en otros equipos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Despliegue |
-|---|---|---|---|---|---|
-| tinynext | 944K | estado recurrente de 512 dim. | Autocompletado de caracter en navegador | no disponible | ONNX / onnxruntime-web |
-| cfahlgren1/enron-autocomplete | 944K | estado recurrente de 512 dim. | Identico a tinynext (mismo modelo, otro nombre) | no disponible | ONNX |
-| Variante mayor de tinynext (descartada) | 3,46M | no disponible | Autocompletado de caracter | no disponible | ONNX (3,5 MB) |
-| LLM generativos de proposito general | miles de millones | miles de tokens | Generacion de texto completa | variable | GPU / servidor |
+| Modelo | Parametros | Tamano de descarga | Contexto | Enfoque | Licencia | Ejecucion en navegador |
+|---|---|---|---|---|---|---|
+| tinynext v2 | 12,5 M | 13,3 MB | no disponible | Autocompletado fill-in-the-middle | MIT | Si, con ONNX Runtime Web |
+| SmolLM2-135M | 135 M | ~100 MB | no disponible en la informacion | Modelo de lenguaje generalista | no disponible en la informacion | Posible con runtimes web, no documentado aqui |
+| tinynext v1 | no disponible (modelo de caracteres, "mucho mas pequeno") | no disponible | no disponible | Autocompletado a nivel de caracter | MIT | Si |
 
-No se dispone de informacion sobre otros modelos de autocompletado comparables en la documentacion proporcionada. La comparativa mas directa es con su gemelo `enron-autocomplete` (identico) y con la variante mayor descartada por el autor, que obtuvo peor precision (82 % frente a 85 %) con la misma configuracion de entrenamiento.
+La comparacion con SmolLM2-135M procede de la propia model card del autor: SmolLM2 ahorra mas tecleo (8,1 % frente a 3,9 % en Wikipedia; 16,8 % frente a 8,8 % en OpenAssistant; 5,7 % frente a 4,0 % en Enron) a costa de un tamano de descarga unas ocho veces mayor. No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: solo conoce correo de oficina de 2001 (corpus Enron); fuera de ese registro produce texto poco util.
-- Sin umbral de confianza, divaga y genera continuaciones absurdas (por ejemplo, "Dear Santa," se convierte en "I am attaching a copy of the agreement to the Enron Corp.").
-- Memoriza nombres reales y formulas de despedida presentes en los correos, lo que plantea riesgos de privacidad y de reproduccion de datos personales; el autor recomienda mantener las sugerencias cortas.
-- Solo ingles y solo caracteres del teclado ingles; no soporta otros idiomas ni alfabetos.
-- Licencia no disponible: no puede asumirse permiso de uso comercial sin consultar al autor.
-- No es un modelo de instrucciones ni de dialogo: no responde preguntas, no razona y no sigue prompts.
-- Riesgo de sesgo heredado del corpus Enron: estilo, nombres y contextos propios de una unica empresa estadounidense de principios de los 2000.
-- La cuantizacion quint8 puede degradar ligeramente la calidad frente a la version float32; no se publican metricas comparativas entre ambas.
-- Las cifras de precision proceden de una evaluacion propia del autor sobre 5000 posiciones; no hay validacion independiente.
+- Solo ingles: el modelo no soporta otros idiomas.
+- Sesgo de dominio: segun el autor, el modelo "sigue inclinandose hacia el correo de oficina" por el peso del corpus de Enron en el entrenamiento.
+- Solo caracteres de teclado: no procesa otros tipos de entrada.
+- Sugerencias limitadas al final de parrafo en la aplicacion: offlinepage.app solo sugiere al final de un parrafo; las sugerencias a mitad de linea, donde el contexto posterior al cursor aportaria mas, aun no estan implementadas.
+- Riesgo de sugerencias incorrectas: con el umbral del 40 % usado en la aplicacion, sugiere con mas frecuencia y con menor precision que las cifras de la tabla (medidas al 50 %). El acierto con sugerencias de dos o mas palabras en Enron cae al 51 %.
+- No es un modelo de instrucciones: no soporta tool calling, agentes, razonamiento multi-paso ni generacion conversacional; usarlo fuera de la tarea de autocompletado no es adecuado.
+- Licencia MIT: permite uso comercial y modificacion, pero conviene verificar las condiciones de los datasets de entrenamiento (Enron, FineWeb-Edu, SmolTalk) si se redistribuye el modelo.
+- Sin datos de contexto: la longitud de contexto no esta documentada, lo que limita la planificacion de integraciones que dependan de ventanas largas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cfahlgren1/tinynext
-- Modelo gemelo (mismo modelo, nombre anterior): https://huggingface.co/cfahlgren1/enron-autocomplete
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/cfahlgren1/enron-autocomplete
-- Repositorio offline.page: https://github.com/cfahlgren1/offline-page
-- Dataset de entrenamiento: https://huggingface.co/datasets/corbt/enron-emails
-- Script de entrenamiento: https://huggingface.co/cfahlgren1/tinynext/blob/main/train.py
-- Informe completo de entrenamiento y test: https://huggingface.co/cfahlgren1/tinynext/blob/main/report.json
+- Version v2 del modelo (carpeta): https://huggingface.co/paperweight/tinynext/tree/main/v2
+- Aplicacion offlinepage.app: https://offlinepage.app
+- Documentacion de ONNX Runtime Web: https://onnxruntime.ai/docs/tutorials/web/
+- Dataset Enron emails: https://huggingface.co/datasets/corbt/enron-emails
+- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Dataset SmolTalk: https://huggingface.co/datasets/HuggingFaceTB/smoltalk

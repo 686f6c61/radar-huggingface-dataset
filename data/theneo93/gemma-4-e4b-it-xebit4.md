@@ -2,90 +2,101 @@
 
 ## Resumen
 
-Gemma 4 E4B-it XeBit4 es una cuantización comunitaria del modelo Gemma 4 E4B-it de Google DeepMind, publicada por el usuario TheNeo93. El modelo base es un transformer de 4.298.161.450 parámetros (aproximadamente 4,3 mil millones) orientado a generación de texto y conversación, e incluye torres de visión y audio en su arquitectura original. Esta versión concreta redistribuye los pesos en un formato propietario denominado XeBit4, diseñado específicamente para el motor de inferencia xe-serve sobre GPUs Intel Arc.
+Gemma 4 E4B-it XeBit4 es una cuantización comunitaria del modelo Gemma 4 E4B-it de Google DeepMind, publicada por el usuario TheNeo93 y orientada específicamente al runtime `xe-serve` sobre GPUs Intel Arc. El modelo base es un transformer multimodal de aproximadamente 4.298 millones de parámetros, ajustado para instrucciones (variante `it`), y esta versión redistribuye los pesos en un formato propietario de `xe-serve` denominado XeBit4, que cuantiza las proyecciones de atención y MLP mientras mantiene en BF16 las embeddings, el resto de tensores del decodificador y la torre de visión.
 
-La relevancia de esta ficha es limitada pero específica: se trata de una cuantización de 4 bits con transformada de Hadamard de tamaño 128 y cuantización por grupos de 16 (Group-16 RTN), aplicada a las proyecciones de atención y MLP, mientras que embeddings, otras tensores del decodificador y la torre de visión permanecen en BF16. El resultado es un repositorio de 9,6 GB que solo puede ejecutarse con una compilación de xe-serve que incluya el soporte para E4B del PR #64, no presente en la versión publicada v0.10.0.
+El interés de esta ficha no reside en un nuevo modelo de lenguaje, sino en una optimización de despliegue: permite ejecutar Gemma 4 E4B-it en hardware Intel Arc con un backend alternativo a llama.cpp, con soporte de decodificación especulativa mediante el modelo asistente oficial y con un rendimiento declarado de hasta 7.070 tok/s en prefill y 164,2 tok/s en decodificación sobre una Arc Pro B65 con el PR #76 del runtime. Es relevante para equipos que ya trabajan con Intel Arc y quieren evaluar `xe-serve` frente a soluciones GGUF convencionales.
 
-El modelo no ha sido afinado: es una conversión directa desde la revisión BF16 oficial `4ecc2ba` del modelo de Google. La licencia declarada es Apache 2.0. Esta ficha documenta únicamente lo que la model card y los metadatos de Hugging Face permiten verificar; cualquier dato ausente se marca explícitamente como no disponible.
+La información disponible es limitada: no se publican datos de entrenamiento del modelo base, no hay benchmarks de calidad (MMLU, HumanEval, GSM8K) en la model card y el autor no documenta los idiomas soportados. Esta ficha refleja únicamente lo que la model card y los metadatos de Hugging Face permiten verificar.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 4 E4B-it), con torre de visión y torre de audio en el modelo original; esta conversión omite la torre de audio |
-| Parámetros totales | 4.298.161.450 |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de ejecución usa `--max-seq 1024` |
-| Tipos de cuantización | XeBit4 (4 bits) en proyecciones de atención y MLP: Hadamard-128, Group-16 RTN; BF16 en embeddings, otros tensores del decodificador, torre de visión y proyector |
+| Arquitectura | Transformer multimodal (Gemma 4 E4B-it), cuantizado para `xe-serve` |
+| Parametros totales | 4.298.161.450 |
+| Parametros activos | no disponible |
+| Longitud de contexto | hasta 32.768 tokens en el ejemplo de despliegue (`--max-seq 32768`) |
+| Tipos de cuantizacion | XeBit4 (Hadamard-128, Group-16 RTN) en proyecciones de atención y MLP; BF16 en embeddings, otros tensores del decodificador y torre de visión |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (nueve shards `model-*.safetensors` más índice), layout específico de xe-serve |
+| Formato de pesos | safetensors (9 shards `model-*.safetensors` + índice), layout específico de `xe-serve` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Gemma 4 E4B-it, un transformer de Google DeepMind con aproximadamente 4,3 mil millones de parámetros que en su versión original incorpora torres de visión y audio además del decodificador de texto. Esta conversión no modifica la arquitectura: mantiene la estructura del modelo base y solo altera la representación numérica de un subconjunto de tensores.
+El modelo base es Gemma 4 E4B-it, de Google DeepMind, un transformer ajustado para instrucciones con capacidades multimodales (texto, visión, audio y vídeo en el modelo original). Esta redistribución no introduce ningún entrenamiento ni fine-tuning: el autor indica explícitamente que "no se realizó fine-tuning". La conversión parte de la revisión BF16 oficial `4ecc2ba` y aplica cuantización XeBit4 únicamente a las proyecciones de atención y MLP, usando una transformada de Hadamard de 128 y cuantización por grupos de 16 con redondeo al más cercano (RTN), implementada en Rust/OpenCL sobre Intel Arc.
 
-La cuantización se generó con Rust/OpenCL sobre Intel Arc a partir de la revisión BF16 oficial `4ecc2ba`. Las proyecciones de atención y MLP se cuantizaron a XeBit4 mediante transformada de Hadamard de 128 y cuantización por grupos de 16 con redondeo al más cercano (RTN). Los embeddings, el resto de tensores del decodificador y la torre de visión con su proyector se conservan en BF16. La torre de audio y el proyector de audio se omitieron por completo. No hubo fine-tuning ni RLHF/DPO en esta conversión; el entrenamiento es el del modelo original de Google. El manifiesto `conversion.json` registra la revisión de origen y los checksums SHA-256 de cada shard de salida.
+Los pesos de embeddings, el resto de tensores del decodificador y la torre de visión y su proyector permanecen en BF16. La torre de audio y el proyector de audio fueron omitidos del paquete. El repositorio incluye un manifiesto de conversión (`conversion.json`) con la revisión de origen y los checksums SHA-256 de cada shard, lo que permite verificar la procedencia. La innovación técnica destacable no está en el modelo sino en el runtime: soporte de decodificación especulativa con el asistente oficial `google/gemma-4-E4B-it-assistant` (hasta 4 tokens por paso, salida greedy idéntica a la decodificación sin MTP) y kernels de atención XMX en el PR #76.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno, validada en chat de texto según la model card.
-- Modo de razonamiento (thinking) activable mediante `chat_template_kwargs.enable_thinking`; validado con thinking activado y desactivado.
-- Pesos de visión incluidos, pero sin soporte funcional en esta compilación: la model card indica que visión, audio, vídeo y MTP no están soportados por este build.
-- Tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Capacidades de código y matemáticas: no disponible en la información proporcionada.
+- Generación de texto conversacional y ajuste a instrucciones, validado por el autor en chat de texto con modo thinking activado y desactivado.
+- Modo thinking opcional, activable mediante `chat_template_kwargs.enable_thinking = true` en la API `/v1/chat/completions`.
+- Decodificación especulativa con el modelo asistente oficial (multi-token prediction, MTP), con hasta 4 tokens por paso.
+- Pesos de visión incluidos en el paquete, aunque el backend `xe-serve` todavía no los soporta; quedan para soporte futuro.
+- Audio y vídeo no soportados en esta distribución (la torre de audio fue omitida).
+- Tool calling y function calling: no documentado en la model card.
+- Capacidades multilingües: no documentadas en la información disponible.
 
 ## Casos de uso
 
-- Chat de texto en local sobre Intel Arc: el modelo puede servir conversaciones multi-turno a través del endpoint `/v1/chat/completions` de xe-serve, con un contexto de secuencia configurable (el ejemplo usa 1024 tokens), en equipos con GPU Intel Arc Pro B65 u otras Arc compatibles.
-- Razonamiento con thinking en entornos con recursos limitados: al activar `enable_thinking` se obtiene el modo de razonamiento del modelo base con un peso en disco de 9,6 GB, adecuado para prototipos de razonamiento en hardware de consumo profesional.
-- Evaluación de cuantizaciones de 4 bits: sirve como referencia para comparar la calidad de XeBit4 (Hadamard-128, Group-16 RTN) frente a BF16 en tareas de chat, útil para investigadores que estudien el impacto de la cuantización en modelos de ~4B.
-- Despliegue en infraestructura Intel Arc existente: organizaciones con GPUs Arc Pro que quieran ejecutar un modelo Gemma 4 sin depender de CUDA pueden usar este layout con la compilación adecuada de xe-serve.
-- Integración en pipelines de chat internos: al exponer una API compatible con `/v1/chat/completions`, puede conectarse a clientes que hablen el protocolo de OpenAI, siempre que el backend sea xe-serve.
-- Base para futuras extensiones multimodales: los pesos de visión están incluidos en BF16, por lo que el repositorio puede servir como punto de partida cuando el backend añada soporte de visión, aunque hoy no es funcional.
+- Despliegue de chat sobre Intel Arc: servir un endpoint compatible con `/v1/chat/completions` usando `xe-serve` y los pesos XeBit4, aprovechando que el formato está optimizado para GPUs Arc y evita la ruta GGUF convencional.
+- Evaluación comparativa de runtimes en hardware Intel: medir prefill y decodificación de `xe-serve` frente a llama.cpp con un GGUF Q4_K_XL sobre la misma tarjeta y prompt, como hace el propio autor en la model card.
+- Prototipado de asistentes con razonamiento explícito: activar el modo thinking para tareas que requieren cadenas de razonamiento y desactivarlo para respuestas rápidas de baja latencia, conmutando por petición.
+- Procesamiento de prompts largos: el ejemplo de despliegue fija 32.768 tokens de contexto y el autor valida un prompt de 30.600 tokens, adecuado para resumir documentos extensos o mantener conversaciones multi-turno largas.
+- Aceleración de inferencia con decodificación especulativa: integrar el asistente oficial con `--mtp-k 4` para aumentar el throughput de decodificación en producción sin alterar la salida greedy.
+- Banco de pruebas para futuras capacidades de visión: al incluir la torre de visión en BF16, el paquete sirve como base para validar el soporte multimodal cuando `xe-serve` lo habilite.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Los únicos datos publicados son de rendimiento de inferencia, no de calidad. Medidos en una Intel Arc Pro B65 con límite de 200 W, prompt de 30.600 tokens, una petición, temperatura 1,0, top-p 0,95, top-k 64, `--mtp-k 4` y 2.048 tokens de salida:
+
+| Build de xe-serve | Prefill (tok/s) | Decode (tok/s) | Time to first token |
+|---|---|---|---|
+| v0.11.0 E4B (`6ca61ab`), mediana de 4 ejecuciones | 740 | 85,5 | 41,4 s |
+| PR #76 (abierto), mediana de 5 ejecuciones | 7.070 | 164,2 | 4,36 s |
+| llama.cpp con GGUF Q4_K_XL y MTP n=4 (referencia del autor) | 5.656 | 148,5 | no disponible |
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 9,6 GB en disco, por lo que se necesita al menos esa cantidad de memoria para cargar los pesos, más overhead de activaciones y KV cache.
-- GPU recomendadas: Intel Arc. La model card menciona validación en una Intel Arc Pro B65.
-- ¿Cabe en GPU de consumo? No confirmado. El tamaño de 9,6 GB sugiere que podría caber en GPUs Intel Arc de consumo con 12 GB o más de VRAM, pero no hay datos publicados que lo confirmen.
-- Opciones de despliegue: exclusivamente xe-serve, con una compilación que incluya el soporte E4B del PR #64 y el kernel pack correspondiente. La versión publicada v0.10.0 no incluye ese soporte. No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que el layout de pesos es específico de xe-serve.
-- Latencia y throughput: no disponible.
+- VRAM estimada: el repositorio ocupa 9,6 GB en safetensors; la inferencia requiere al menos esa cantidad más overhead de KV cache para el contexto configurado (hasta 32.768 tokens).
+- GPU recomendadas: Intel Arc Pro B65 es la única validada explícitamente por el autor. El runtime está diseñado para GPUs Intel Arc con soporte de kernels XMX.
+- GPUs consumer: no hay validación documentada en GPUs consumer Intel Arc (por ejemplo, serie A o B de escritorio); el autor solo reporta pruebas en Arc Pro B65.
+- Opciones de despliegue: `xe-serve` v0.11.0 o superior con su kernel pack correspondiente, mediante `xe-serve serve --model ./gemma-4-E4B-it-XeBit4 --max-seq 32768`. El layout de pesos es específico de `xe-serve`; no es compatible con llama.cpp, vLLM, TGI ni Ollama.
+- Latencia y throughput: ver tabla de benchmarks. Con el PR #76 se alcanzan 7.070 tok/s de prefill y 164,2 tok/s de decodificación en Arc Pro B65; con la build v0.11.0 estable, 740 y 85,5 tok/s respectivamente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| Gemma 4 E4B-it XeBit4 (este) | 4,3B | no disponible | XeBit4 + BF16 | Apache 2.0 | Solo xe-serve con build PR #64 |
-| google/gemma-4-E4B-it (base) | 4,3B | no disponible | BF16 | Apache 2.0 | Hugging Face, múltiples backends |
-| Otras cuantizaciones comunitarias de Gemma 4 E4B-it | 4,3B | no disponible | GGUF, AWQ, etc. | Apache 2.0 | Según el autor; no verificadas en esta ficha |
+| TheNeo93/gemma-4-E4B-it-XeBit4 | 4.298 M | 32.768 (configurable) | safetensors XeBit4 | Apache 2.0 | Intel Arc (`xe-serve`) |
+| google/gemma-4-E4B-it (BF16) | 4.298 M | no disponible | safetensors BF16 | Apache 2.0 (según esta redistribución) | GPU genérica |
+| GGUF Q4_K_XL de Gemma 4 E4B-it (referencia del autor) | 4.298 M | no disponible | GGUF | Apache 2.0 | CPU/GPU vía llama.cpp |
 
-La comparativa se limita al modelo base y a cuantizaciones genéricas, ya que no se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas concretas en la información proporcionada.
+La comparación relevante es de formato y runtime, no de calidad: el modelo subyacente es el mismo en las tres filas. La ventaja de esta versión es el rendimiento en Intel Arc con `xe-serve` (7.070 tok/s de prefill frente a 5.656 tok/s de llama.cpp en la misma tarjeta y prompt); la desventaja es la dependencia de un runtime concreto y la ausencia de validación fuera de Arc Pro B65.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: el layout de pesos es específico de xe-serve y requiere una compilación no publicada (PR #64). La versión estable v0.10.0 no funciona con estos pesos.
-- Sin soporte multimodal funcional: visión, audio, vídeo y MTP no están soportados por este build, aunque la torre de visión esté incluida en BF16.
-- Torre de audio omitida: los pesos de audio no están presentes, por lo que cualquier uso de audio es imposible con este repositorio.
-- Sin fine-tuning: es una conversión directa del modelo base, por lo que hereda sus sesgos y limitaciones originales, que no se detallan en la información disponible.
-- Riesgo de alucinación: no cuantificado en la model card; aplicable el riesgo habitual de los modelos de lenguaje de ~4B.
-- Idiomas soportados: no disponible; no se puede confirmar el rendimiento multilingüe.
-- Contexto: la model card no especifica la longitud máxima de contexto del modelo base; el ejemplo de ejecución limita `--max-seq` a 1024, lo que sugiere que valores superiores no están validados en este build.
-- Uso comercial: la licencia Apache 2.0 lo permite, pero la dependencia de un backend con soporte no publicado puede condicionar el soporte en producción.
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo día (2026-12-08), lo que indica ausencia de validación comunitaria.
+- No se han publicado evaluaciones de calidad, sesgos o alucinación para esta cuantización; el autor no incluye benchmarks de MMLU, HumanEval ni similares.
+- La cuantización XeBit4 puede degradar la calidad respecto al BF16 original; no hay medición pública de esa pérdida.
+- El layout de pesos es específico de `xe-serve`; no se puede cargar en llama.cpp, vLLM, TGI, Ollama ni otras herramientas estándar.
+- Requiere `xe-serve` v0.11.0 o superior con el kernel pack correspondiente; el rendimiento máximo depende del PR #76, que está abierto y no fusionado en el momento de la publicación.
+- Solo validado en Intel Arc Pro B65; no hay pruebas documentadas en otras GPUs Intel Arc ni en hardware no Intel.
+- Visión, audio y vídeo no están soportados en esta distribución; la torre de audio fue omitida y la de visión está presente pero sin backend.
+- Idiomas soportados no documentados; no se puede asumir cobertura multilingüe sin verificación.
+- Tool calling y function calling no documentados.
+- El modelo base es de Google DeepMind; esta redistribución se ofrece bajo Apache 2.0, pero conviene revisar los términos del modelo original antes de uso comercial en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/TheNeo93/gemma-4-E4B-it-XeBit4
+- Hugging Face: https://huggingface.co/TheNeo93/gemma-4-E4B-it-XeBit4
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
 - Revisión BF16 de origen: https://huggingface.co/google/gemma-4-E4B-it/tree/4ecc2ba63bcac23ba4a767fc87025b1450f84c9c
-- Repositorio xe-serve: https://github.com/SergiioB/xe-serve
-- PR #64 de xe-serve (soporte E4B): https://github.com/SergiioB/xe-serve/pull/64
+- Modelo asistente para MTP: https://huggingface.co/google/gemma-4-E4B-it-assistant
+- Runtime xe-serve: https://github.com/SergiioB/xe-serve
+- Release v0.11.0: https://github.com/SergiioB/xe-serve/releases/tag/v0.11.0
+- PR #64 (soporte de texto E4B): https://github.com/SergiioB/xe-serve/pull/64
+- PR #76 (kernels XMX y MTP): https://github.com/SergiioB/xe-serve/pull/76
 - Manifiesto de conversión: https://huggingface.co/TheNeo93/gemma-4-E4B-it-XeBit4/blob/main/conversion.json
 - Model card original preservada: https://huggingface.co/TheNeo93/gemma-4-E4B-it-XeBit4/blob/main/UPSTREAM.md

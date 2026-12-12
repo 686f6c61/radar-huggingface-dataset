@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "sizumita/mitsume-v1-small-mlx",
+  "slug": "sizumita-mitsume-v1-small-mlx",
+  "author": "sizumita",
+  "url": "https://huggingface.co/sizumita/mitsume-v1-small-mlx",
+  "created_at": "2026-12-12T01:21:49.000Z",
+  "updated_at": "2026-12-12T01:22:04.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "mlx",
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "japanese-ime",
+    "kana-kanji-conversion",
+    "mitsume",
+    "quantized",
+    "ja",
+    "base_model:sizumita/mitsume-v1-small",
+    "base_model:finetune:sizumita/mitsume-v1-small",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 25104149,
+  "parameters_human": "25.1M",
+  "storage_bytes": 216009572,
+  "storage_human": "216 MB",
+  "context_length": null,
+  "base_model": "sizumita/mitsume-v1-small",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

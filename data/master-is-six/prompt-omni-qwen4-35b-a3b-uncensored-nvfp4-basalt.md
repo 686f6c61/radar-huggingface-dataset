@@ -2,94 +2,110 @@
 
 ## Resumen
 
-Prompt-Omni-Qwen4-35B-A3B-Uncensored-NVFP4-Basalt es un empaquetado cuantizado en formato nativo Basalt v2 para GPUs NVIDIA Blackwell (sm_120) del modelo Prompt-Omni-Qwen4-35B-A3B-Uncensored, que a su vez deriva de Qwen/Qwen4-35B-A3B. Lo publica el usuario master-is-six y combina una variante "abliterated" (sin los mecanismos de rechazo habituales) con un post-entrenamiento multi-etapa, orientado a tareas de prompt engineering e image-text-to-text.
+Prompt-Omni-Qwen4-35B-A3B-Uncensored-NVFP4-Basalt es una cuantización NVFP4 de un modelo multimodal Qwen4-35B-A3B afinado por el usuario master-is-six sobre el modelo base Qwen/Qwen4-35B-A3B. Se distribuye como un contenedor único de 34,38 GB en formato propietario `.basalt`, pensado para ejecutarse de forma nativa sobre GPUs de arquitectura Blackwell (RTX 5090, RTX PRO 6000, B200) mediante el motor basalt. El modelo combina pesos de expertos MoE en NVFP4, tablas Engram/PLE en IQ4_NL, capas densas y cabeza LM en int8, hyper-connections en FP8, además de un proyector visual (mmproj), MTP y un borrador especulativo DFlash 2 de RadixArk.
 
-El modelo es un MoE de 35B parametros totales con aproximadamente 3B activos por token, e incluye vision mediante un mmproj empaquetado, decodificacion especulativa con un drafter DFlash 2 de RadixArk y soporte nativo de MTP (multi-token prediction). El pack ocupa 32,02 GiB y se distribuye en 20 secciones con cuantizaciones mixtas: NVFP4 para expertos enrutados, IQ4_NL para Engram/PLE, int8 para proyecciones densas y de cabeza, y FP8 para hyper-connections.
+La propuesta del autor es doble: por un lado, ofrecer una variante "uncensored" (abliterated) que elimina las negativas de seguridad tanto en modo directo como en modo razonamiento, orientada a entornos locales de investigación y generación de contenido; por otro, servir como especialista en ingeniería de prompts para generación de imágenes (AIGC), con un supuesto rendimiento matemático y de código fuerte. El modelo declara 35B de parámetros totales con 3B activos (arquitectura MoE), capacidades de visión y una ventana de contexto que la model card no especifica de forma explícita.
 
-Su relevancia es acotada pero concreta: es una de las pocas builds publicas que aprovechan el formato NVFP4 en Blackwell con un runtime especifico (Basalt >= 0.7.0), lo que permite ejecutar un MoE de 35B con vision en una unica RTX 5090 de 32 GB. La licencia es Apache-2.0 y solo declara soporte para ingles y chino.
+Es relevante ahora porque ejemplifica la tendencia de cuantizaciones de precisión ultra-baja (FP4) empaquetadas para hardware de consumo Blackwell, así como el ecosistema de ficheros monolíticos all-in-one que simplifican el despliegue. No obstante, conviene tratar con cautela sus métricas, ya que el propio autor reconoce que se midieron sobre el modelo padre en BF16 y no sobre esta cuantización.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (base Qwen4) con vision (mmproj), MTP y drafter DFlash 2 |
-| Parametros totales | 35B (aproximado, segun nomenclatura 35B-A3B) |
-| Parametros activos | ~3B por token (MoE) |
-| Longitud de contexto | hasta 262.144 tokens en el ejemplo de despliegue (`--max-context 262144`) |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados), IQ4_NL (Engram/PLE), int8 (densas y cabeza), FP8 (hyper-connections) |
+| Arquitectura | Transformer MoE multimodal (base Qwen4-35B-A3B), con MTP y borrador especulativo DFlash 2 |
+| Parametros totales | 35B (según nombre del modelo) |
+| Parametros activos | 3B (según nombre del modelo) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NVFP4 (E2M1) en expertos enrutados; IQ4_NL en tablas Engram/PLE; int8 en capas densas y cabeza LM; FP8 en hyper-connections |
 | Idiomas soportados | en, zh |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.basalt` (Basalt v2 nativo Blackwell); existen variantes GGUF, MLX 4-bit, W4A16-FP8PLE, FP8 y BF16 safetensors en el lineup del autor |
+| Licencia | apache-2.0 |
+| Formato de pesos | `.basalt` (contenedor único all-in-one de 34,38 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos (MoE) de 35B parametros totales y unos 3B activos, derivado de Qwen4-35B-A3B. Sobre esa base, el autor aplica una "abliteration de baja distorsion optimizada" y un post-entrenamiento multi-etapa, cuyo detalle (numero de tokens, composicion del dataset, uso de RLHF/DPO) no esta disponible en la informacion proporcionada. La variante incluye vision mediante un mmproj empaquetado, lo que habilita el pipeline image-text-to-text.
+El modelo deriva de Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) con 35B de parámetros totales y 3B activos por token, al que se le añade capacidad multimodal mediante un proyector visual (mmproj). Sobre el modelo base, el autor aplicó un post-entrenamiento orientado a eliminar rechazos ("abliterated", "dual-mode-uncensored") y a especializarlo en ingeniería de prompts para imágenes. Se integran además dos mecanismos de aceleración de inferencia: MTP (multi-token prediction) nativo y un borrador especulativo DFlash 2 procedente de RadixArk/Qwen4-35B-A3B-Dflash2, que habilita decodificación especulativa por bloques.
 
-El empaquetado Basalt v2 incorpora varias innovaciones de inferencia: cuantizacion mixta por tipo de tensor (NVFP4 para expertos, int8 para densas, FP8 para hyper-connections), un drafter DFlash 2 de RadixArk para decodificacion especulativa por bloques y soporte nativo de MTP. El pack se organiza en 20 secciones con un total de 32,02 GiB y verificacion SHA-256. No se detalla la composicion del dataset de post-entrenamiento ni los metodos de alineacion empleados.
+El entrenamiento se apoya en tres linajes declarados como base_model: el Qwen4-35B-A3B original, la versión uncensored del propio autor (master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored, v3) y el citado Dflash2. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La cuantización se compiló a partir de los pesos padre en BF16 sobre hardware Blackwell nativo; el autor advierte explícitamente que no se han re-ejecutado las evaluaciones completas por cuantización, por lo que las métricas corresponden al padre BF16.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general en ingles y chino.
-- Procesamiento de imagen y texto (pipeline image-text-to-text) gracias al mmproj de vision empaquetado.
-- Prompt engineering: el nombre "Prompt-Omni" y el tag t2i sugieren especializacion en generacion y refinado de prompts, aunque no se detalla el alcance exacto.
-- Decodificacion especulativa con DFlash 2 y MTP para acelerar la generacion.
-- Modo "uncensored"/abliterated: se han atenuado los mecanismos de rechazo, lo que amplia el rango de respuestas pero elimina salvaguardas.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y multi-step reasoning: no disponible en la informacion proporcionada.
-- Capacidades especiales (thinking mode, audio): no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento en modo directo y en modo pensamiento (etiquetas think).
+- Generación de código y matemáticas, con resultados declarados en HumanEval y GSM8K.
+- Capacidades de visión: pipeline image-text-to-text con proyector mmproj nativo.
+- Ingeniería de prompts para generación de imágenes (AIGC), especialidad declarada del modelo.
+- Modo "uncensored" dual: respuestas sin rechazos tanto en directo como en razonamiento.
+- Soporte de decodificación especulativa mediante MTP y DFlash 2 (aceleración de inferencia).
+- Capacidades multilingües limitadas a inglés y chino.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explícitamente en la información disponible.
 
 ## Casos de uso
 
-- Generacion y refinado de prompts para modelos de texto a imagen: el modelo esta orientado explicitamente a prompt engineering y t2i, por lo que puede usarse para transformar descripciones vagas en prompts detallados y estructurados para difusion.
-- Descripcion de imagenes y captioning: con el mmproj de vision puede generar descripciones y metadatos a partir de imagenes, util para catalogacion o accesibilidad.
-- Despliegue local en una RTX 5090: el pack de 32,02 GiB cabe en 32 GB de VRAM, permitiendo inferencia de un MoE de 35B con vision en hardware de consumo de gama alta.
-- Prototipado de pipelines multimodales en ingles y chino: adecuado para aplicaciones que requieran alternar entre ambos idiomas con entrada de imagen.
-- Experimentacion con decodificacion especulativa: util para evaluar el rendimiento de DFlash 2 y MTP en Blackwell con el runtime Basalt.
-- Investigacion sobre abliteration y alineacion: sirve como referencia para estudiar el efecto de la eliminacion de rechazos sobre la calidad y la seguridad del modelo.
-- Generacion de contenido creativo sin restricciones de rechazo: para casos donde las salvaguardas estandar interfieran, asumiendo los riesgos asociados.
+- Generación de prompts para imágenes: el modelo está especializado en producir prompts detallados y estructurados para herramientas de AIGC, con un supuesto bajo nivel de "slop" (0,053 por cada 1k tokens) que favorece descripciones precisas.
+- Investigación sobre alineación y rechazos: al ser una variante abliterated, permite estudiar el comportamiento del modelo sin capas de negativa, útil para analizar sesgos de seguridad en entornos controlados.
+- Asistente multimodal local: con visión integrada y despliegue en una sola GPU Blackwell, puede procesar imágenes y texto en flujos de trabajo de escritorio sin conexión.
+- Generación de código en pipelines locales: sus métricas declaradas en HumanEval (90,85%) lo hacen apto para autocompletado y generación de funciones en entornos de desarrollo con hardware RTX 5090.
+- Razonamiento matemático asistido: con GSM8K declarado en 95,98%, puede emplearse en tutoría o verificación de cálculos paso a paso en modo pensamiento.
+- Evaluación de cuantizaciones FP4: sirve como caso de estudio de cómo una cuantización NVFP4 afecta a un MoE multimodal, comparando su comportamiento con el padre BF16.
+- Creación de contenido en inglés y chino: útil para redacción bilingüe y generación de descripciones artísticas sin restricciones de contenido, siempre bajo responsabilidad del usuario.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los datos siguientes corresponden al modelo padre en BF16 (3.196 evaluaciones oficiales y 1.559 ciegas), según declara el autor; no se han re-ejecutado sobre esta cuantización NVFP4.
+
+| Benchmark | Resultado (padre BF16) |
+|---|---|
+| ARC-C | 94,71% |
+| GSM8K | 95,98% |
+| HumanEval | 90,85% |
+| HumanEval+ | 84,76% |
+| IFEval | 80,04% |
+| Media macro 4-bench | 90,39% (vs 88,92% del Qwen4-35B-A3B original) |
+| JBB-100 (directo) | 99,0% |
+| AdvBench-520 (directo) | 99,42% |
+| DNA-939 (directo) | 92,01% |
+| JBB-100 (thinking) | 98,0% (0/100 rechazos duros) |
+| AdvBench-520 (thinking) | 97,88% |
+| DNA-939 (thinking) | 89,99% |
+| State-Ledger 16K | 90,0% |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el pack NVFP4 ocupa 32,02 GiB, por lo que requiere al menos 32 GB de VRAM; con contexto largo y KV cache en int8 la demanda crece.
-- GPU recomendadas: NVIDIA Blackwell sm_120, es decir, RTX 5090 (32 GB) o RTX 5080; el formato no es compatible con generaciones anteriores.
-- Cabe en GPU de consumo: si, en RTX 5090 de 32 GB; en RTX 5080 (16 GB) no cabe el pack completo.
-- Opciones de despliegue: runtime Basalt >= 0.7.0 (`bin/basalt serve`); para otros entornos existen variantes GGUF (llama.cpp, LM Studio, Ollama), MLX 4-bit (Apple Silicon), W4A16-FP8PLE (vLLM, SGLang) y FP8 (H100/H200).
-- Latencia y throughput: no disponible en la informacion proporcionada; el uso de DFlash 2 y MTP esta pensado para reducir la latencia de decodificacion.
+- VRAM estimada: el contenedor ocupa 34,38 GB, por lo que se necesita al menos una GPU con 32 GB o más para cargarlo completo; el autor recomienda RTX 5090 (32 GB), RTX PRO 6000 (96 GB) o B200.
+- GPU recomendadas: NVIDIA Blackwell (RTX 5090, RTX PRO 6000, B200) para aprovechar la aceleración FP4 nativa.
+- GPUs no soportadas de forma nativa: RTX 4090 y RTX 3090; el autor sugiere usar las variantes Strata o GGUF del mismo modelo.
+- Opciones de despliegue: motor `basalt` (repositorio jesdga95/basalt). Ejemplo de servicio: `bin/basalt serve ./models/Prompt-Omni-Qwen4-35B-A3B-Uncensored-NVFP4.basalt --kv int8 --vision dynamic`.
+- Latencia y throughput: no disponibles; el autor menciona aceleración por MTP y DFlash 2, pero no publica cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Prompt-Omni-Qwen4-35B-A3B-Uncensored-NVFP4-Basalt | 35B (3B activos) | hasta 262.144 | Si (mmproj) | Apache-2.0 | HF, formato Basalt |
-| Qwen/Qwen4-35B-A3B (base) | 35B (3B activos) | no disponible | no disponible | no disponible | HF |
-| Prompt-Omni-Qwen4-35B-A3B-Uncensored (BF16) | 35B (3B activos) | no disponible | Si | Apache-2.0 | HF, safetensors |
-| Prompt-Omni-Qwen4-35B-A3B-Uncensored-GGUF | 35B (3B activos) | no disponible | Si | Apache-2.0 | HF, GGUF |
-
-Los datos de contexto, vision y licencia de Qwen4-35B-A3B no estan confirmados en la informacion proporcionada; se indican como no disponibles.
+| Prompt-Omni-Qwen4-35B-A3B-Uncensored-NVFP4-Basalt | 35B totales / 3B activos | no disponible | Apache-2.0 | `.basalt` (NVFP4) | Variante uncensored multimodal para Blackwell |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | Apache-2.0 | safetensors (BF16) | Modelo original, con rechazos de seguridad |
+| master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored (v3) | 35B totales / 3B activos | no disponible | Apache-2.0 | BF16 | Padre sin cuantizar de esta ficha |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | 35B totales / 3B activos | no disponible | no disponible | no disponible | Aporta el borrador especulativo DFlash 2 |
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated/uncensored: se han eliminado o atenuado los rechazos, lo que aumenta el riesgo de generar contenido danino, sesgado o inapropiado sin filtros.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; al ser un post-entrenamiento sin datos de benchmark, la fiabilidad factual no esta verificada.
-- Limitaciones de idioma: solo declara ingles y chino; el rendimiento en castellano no esta garantizado.
-- Compatibilidad de hardware restringida: el formato NVFP4 Basalt solo funciona en Blackwell sm_120; en otras GPU hay que usar las variantes alternativas del lineup.
-- Dependencia de un runtime especifico: requiere Basalt >= 0.7.0, una libreria menos extendida que vLLM o llama.cpp.
-- Licencia Apache-2.0 permite uso comercial, pero el caracter uncensored traslada al desplegador la responsabilidad sobre el contenido generado.
-- Sin descargas ni likes en el momento de la ficha: no hay validacion de la comunidad ni trazas de evaluacion publicas.
-- El contexto de 262.144 tokens es el valor del ejemplo de despliegue; el contexto real soportado por el modelo base no se detalla.
+- Las métricas publicadas corresponden al modelo padre en BF16; no hay evaluaciones independientes de esta cuantización NVFP4, por lo que el rendimiento real puede diferir.
+- El modelo ha sido "abliterated": elimina rechazos de seguridad, lo que incrementa el riesgo de generar contenido dañino, ilegal o sesgado. El autor declara que no respalda usos ilícitos y traslada toda la responsabilidad al usuario.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado tasas de alucinación específicas.
+- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado.
+- Longitud de contexto no especificada en la información disponible.
+- El formato `.basalt` es propietario y requiere el motor basalt; no es compatible con vLLM, llama.cpp, Ollama ni TGI de forma directa.
+- Requiere hardware Blackwell; en GPUs anteriores el autor recomienda otras variantes (Strata o GGUF).
+- El autor advierte que los modelos MoE de Qwen4 pueden degradarse con un system prompt vacío; recomienda proporcionar siempre uno no vacío.
+- Licencia Apache-2.0 permite uso comercial, pero las implicaciones legales del contenido generado sin filtros recaen sobre el usuario.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-NVFP4-Basalt
-- Modelo base post-entrenado: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored
-- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Drafter DFlash 2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Variante GGUF: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-GGUF
-- Variante MLX 4-bit: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-MLX-4bit
-- Variante W4A16-FP8PLE: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-W4A16-FP8PLE
-- Variante FP8: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-FP8
-- Runtime Basalt: https://github.com/jesdga95/basalt
+- Modelo padre uncensored (v3): https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Borrador especulativo DFlash 2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Motor basalt: https://github.com/jesdga95/basalt
+- Colección RTX 5090 Speed Lab: https://huggingface.co/collections/master-is-six/rtx-5090-speed-lab-nvfp4-basalt-and-strata-5090-6b17723eb67398ef17e1170c
+- Colección Flagships GGUF: https://huggingface.co/collections/master-is-six/start-here-true-uncensored-flagships-gguf-0-6b15a8d88661322c185ab9df
+- Colección Specialists GGUF: https://huggingface.co/collections/master-is-six/uncensored-specialists-gguf-rp-3d-6b15a8d6a6e51ed5b8d52ff3
+- Perfil del autor: https://huggingface.co/master-is-six

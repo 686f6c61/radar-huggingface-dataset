@@ -2,95 +2,80 @@
 
 ## Resumen
 
-GLM-LORA es un adaptador LoRA (Low-Rank Adaptation) publicado por TEDI-AI sobre el modelo base `zai-org/GLM-OCR`, un modelo de visión-lenguaje especializado en reconocimiento óptico de caracteres (OCR). El adaptador se ha entrenado para una tarea muy concreta: transcribir imágenes de testigos de sondeo (borehole logs, representaciones gráficas de perforaciones geológicas) a JSON estructurado. No se trata, por tanto, de un modelo generalista, sino de un ajuste fino orientado a un dominio técnico específico dentro de la ingeniería geológica y civil.
+GLM-LORA es un adaptador LoRA publicado por TEDI-AI sobre el modelo base ATH-MaaS/OvisOCR3, un modelo multimodal orientado a OCR. El adaptador está especializado en una tarea muy concreta: convertir imágenes de testigos de sondeo (borehole logs, registros geológicos de perforación) en representaciones JSON estructuradas. El repositorio se distribuye como pesos PEFT en formato safetensors bajo licencia Apache 2.0.
 
-El adaptador emplea una configuración LoRA de rango r=16 y alpha=32 sobre el modelo base, y se ha entrenado con un conjunto de 1102 imágenes de entrenamiento y 127 de validación. El repositorio incluye checkpoints intermedios por época (`lora_epoch1`, `lora_epoch2`, `lora_epoch3`), además de un checkpoint reanudable (`ckpt/`) con estado del optimizador y scheduler. El tamaño total del repositorio es de 2,4 GB, lo que incluye tanto los pesos del adaptador como los ficheros de estado.
+El modelo no es un modelo fundacional independiente, sino un ajuste fino de bajo rango que debe cargarse junto al modelo base OvisOCR3. Su relevancia es acotada: cubre un nicho técnico (digitalización de registros de perforación en el ámbito de ingeniería geotécnica y minera) donde los pipelines de OCR genéricos suelen fallar por la naturaleza tabular y la simbología específica de estos documentos.
 
-La relevancia de esta ficha es limitada pero clara: se trata de un ejemplo de adaptación paramétricamente eficiente (PEFT) de un modelo OCR multimodal a un dominio vertical, con métricas de validación reportadas por el autor (val_o_dung de 0,9910 en la época 3, es decir, 99,10 % de celdas correctas de forma absoluta). Es útil como referencia para quien necesite replicar el patrón de ajuste fino LoRA sobre GLM-OCR para otras tareas de extracción estructurada.
+La información pública disponible es muy limitada. La model card está mayoritariamente en vietnamita y remite a subdirectorios con README específicos por ejecución de entrenamiento. No se publican especificaciones de arquitectura del adaptador, número de parámetros entrenados, composición del dataset ni resultados de evaluación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre modelo base de visión-lenguaje `zai-org/GLM-OCR`; arquitectura interna del base no disponible |
-| Parametros totales | no disponible (el adaptador LoRA no declara recuento; el modelo base no se especifica) |
-| Parametros activos | no aplica (no es MoE según la informacion disponible) |
+| Arquitectura | LoRA (PEFT) sobre modelo base multimodal OvisOCR3 |
+| Parametros totales | no disponible (adaptador LoRA; el total corresponde al modelo base, no publicado en esta ficha) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | no disponible (la model card esta redactada en vietnamita; el dominio de entrenamiento son testigos de sondeo, presumiblemente con texto en vietnamita, pero no se confirma) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador LoRA compatible con PEFT) |
-| Configuracion LoRA | r=16, alpha=32 |
-| Modelo base | `zai-org/GLM-OCR` |
-| Tamano del repositorio | 2,4 GB |
-| Datos de entrenamiento | 1102 imagenes de train, 127 de validacion |
-| Libreria | peft |
+| Tipos de cuantizacion | no disponible (los pesos del adaptador se publican en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | no disponible (la model card está en vietnamita; no se declaran idiomas) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre `zai-org/GLM-OCR`, un modelo de la familia GLM orientado a OCR y comprensión de documentos. La arquitectura exacta del modelo base (número de capas, dimensión oculta, mecanismo de atención, tokenizador visual) no se detalla en la información disponible. Lo que sí se especifica es la configuración del ajuste: LoRA con rango 16 y alpha 32, aplicado presumiblemente a las proyecciones de atención y/o MLP del transformer subyacente, aunque la model card no enumera los módulos objetivo.
+Se trata de un adaptador LoRA (Low-Rank Adaptation) entrenado mediante la librería PEFT sobre el modelo base ATH-MaaS/OvisOCR3. No se dispone de información sobre el rango del adaptador, las capas objetivo, el learning rate, el número de pasos ni el tamaño del dataset de entrenamiento. La model card menciona que cada ejecución de entrenamiento se organiza en un directorio con fecha (fecha vietnamita al inicio del entrenamiento) y que cada directorio contiene su propio README con la tabla de métricas y las instrucciones de uso; el único directorio referenciado es `2026-12-08_ovis_0812_moi/`.
 
-El entrenamiento se realizó durante 3 épocas completas (414 pasos en total, según la tabla de checkpoints), con un conjunto de 1102 imágenes de testigos de sondeo y 127 de validación. La pérdida de entrenamiento descendió de 0,1702 en el paso 25 a 0,0083 al final de la época 3, mientras que la pérdida de validación bajó de 0,1799 a 0,0108. El autor reporta dos métricas específicas del dominio: `val_json_hop_le` (proporción de salidas parseables como JSON, que alcanza 1,0000 desde la época 1) y `val_o_dung` (proporción de celdas correctas de forma absoluta sobre 8 hojas de validación, que evoluciona de 0,9504 en la época 1 a 0,9910 en la época 3). No se menciona el uso de RLHF, DPO ni técnicas de alineación adicionales; se trata de un ajuste supervisado estándar sobre pares imagen-JSON.
-
-Una innovación destacable, aunque no técnica en sentido estricto, es la inclusión de un checkpoint reanudable (`ckpt/`) con estado del optimizador, scheduler y posición dentro de la época, lo que facilita la continuación del entrenamiento o la experimentación con hiperparámetros. También se documenta el enlace a un panel de Weights & Biases alojado en `forge.coreweave.com`, lo que sugiere que el entrenamiento se ejecutó en infraestructura CoreWeave.
+La tarea de entrenamiento es la transcripción estructurada de imágenes de testigos de sondeo a JSON, lo que implica aprendizaje de layout, simbología geológica y campos tabulares específicos del dominio. No se documentan técnicas de RLHF, DPO ni innovaciones de decodificación.
 
 ## Capacidades
 
-- Extracción estructurada de información: convierte imágenes de testigos de sondeo (borehole logs) en JSON con celdas y valores tabulares.
-- OCR especializado en documentos técnicos de ingeniería geológica y civil.
-- Generación de salida JSON parseable de forma fiable (val_json_hop_le = 1,0000 en validación).
-- Comprensión de layout de documentos tabulares y gráficos con estructura repetitiva.
-- Capacidad multimodal heredada del modelo base GLM-OCR (visión + texto), aunque el adaptador está especializado en el dominio de perforaciones.
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, matemáticas avanzadas ni otros idiomas distintos del de entrenamiento.
+- Conversión de imágenes de registros de perforación (borehole logs) a JSON estructurado.
+- Reconocimiento óptico de caracteres (OCR) sobre documentos técnicos del dominio geotécnico.
+- Extracción de campos tabulares y simbología específica de testigos de sondeo.
+- Capacidades generales heredadas del modelo base OvisOCR3 (OCR multimodal), no documentadas en esta ficha.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no documentadas; la model card está en vietnamita pero no se declaran idiomas soportados.
+- Modo thinking, visión general, audio: no documentado (el modelo base es multimodal de OCR, pero el adaptador está especializado en una única tarea).
 
 ## Casos de uso
 
-- Digitalización de archivos geológicos: convertir escaneos de testigos de sondeo en bases de datos JSON consultables, sustituyendo la transcripción manual. El adaptador está entrenado específicamente para este formato y alcanza un 99,10 % de celdas correctas en validación.
-- Integración en pipelines de exploración minera: extraer automáticamente parámetros (profundidad, litología, descripción) de informes de perforación para alimentar modelos geológicos 3D o sistemas GIS.
-- Control de calidad de digitalización: usar el adaptador como verificador cruzado frente a transcripciones humanas, comparando la salida JSON del modelo con la introducida manualmente para detectar discrepancias.
-- Automatización de informes técnicos: generar tablas estructuradas a partir de imágenes de sondeo para su incorporación directa a memorias de proyecto o expedientes administrativos.
-- Procesamiento por lotes de archivos históricos: aplicar el adaptador sobre grandes volúmenes de escaneos almacenados en repositorios institucionales, aprovechando que la salida es JSON parseable de forma fiable.
-- Base para ajustes posteriores: servir como punto de partida (checkpoint reanudable incluido) para adaptar GLM-OCR a otros formatos de documento técnico, como registros de laboratorio o partes de obra, reutilizando la configuración LoRA r=16/alpha=32.
+- Digitalización de archivos geotécnicos: convertir escaneos de testigos de sondeo en JSON para su ingestión en bases de datos de proyectos de ingeniería civil y minería, evitando la transcripción manual.
+- Migración de datos históricos: procesar lotes de registros de perforación antiguos en papel para poblar sistemas de información geológica.
+- Control de calidad de sondeos: extraer campos estructurados (profundidad, litología, descripción) y compararlos automáticamente con los datos de campo registrados.
+- Automatización de informes técnicos: generar entradas JSON que alimenten generadores de informes geotécnicos o visores de secciones estratigráficas.
+- Integración en pipelines de exploración minera: extraer datos de campañas de perforación para modelos de recursos o visualización 3D.
+- Archivado y búsqueda: indexar registros de sondeo en formato JSON para permitir búsquedas por litología, profundidad o tipo de material.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor únicamente reporta métricas internas de validación sobre el dominio específico:
-
-| Metrica | Epoca 1 | Epoca 2 | Epoca 3 |
-|---|---|---|---|
-| train_loss | 0,0072 | 0,0047 | 0,0083 |
-| val_loss | 0,0172 | 0,0119 | 0,0108 |
-| val_json_hop_le | 1,0000 | 1,0000 | 1,0000 |
-| val_o_dung | 0,9504 | 0,9899 | 0,9910 |
-
-Estas cifras proceden de 8 hojas de validación (según la model card) y no son directamente comparables con benchmarks públicos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma directa; depende del modelo base `zai-org/GLM-OCR`, cuyos requisitos no se detallan en la información proporcionada. El adaptador LoRA en sí ocupa una fracción del repositorio de 2,4 GB (el resto corresponde a checkpoints y estado del optimizador).
-- GPU recomendadas: no disponible. Al ser un adaptador sobre un modelo de visión-lenguaje, se requerirá una GPU con VRAM suficiente para cargar el base completo más el adaptador.
-- Compatibilidad con GPU de consumo: no confirmada; depende del tamaño del modelo base GLM-OCR, que no se especifica.
-- Opciones de despliegue: el autor documenta el uso mediante `PeftModel.from_pretrained` con `AutoModelForImageTextToText` de la librería `transformers`, cargando el subfolder correspondiente (por ejemplo, `lora_epoch3`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible. Depende enteramente del modelo base OvisOCR3, cuyas especificaciones no se detallan en esta ficha. El adaptador LoRA añade una sobrecarga mínima.
+- GPU recomendadas: no disponible para el adaptador; para el modelo base habría que consultar la documentación de ATH-MaaS/OvisOCR3.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el adaptador es compatible con el ecosistema PEFT (transformers + peft). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI para este adaptador.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (adaptadores LoRA sobre modelos OCR multimodales para extracción estructurada de documentos técnicos) con datos verificables de parámetros, contexto o rendimiento.
+No disponible. No se han identificado en la información proporcionada adaptadores LoRA comparables para la tarea específica de conversión de borehole logs a JSON, ni se dispone de datos de rendimiento del modelo base OvisOCR3 que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Especialización extrema: el adaptador está entrenado exclusivamente para testigos de sondeo (borehole logs); su rendimiento fuera de ese dominio no está evaluado y probablemente sea deficiente.
-- Dependencia del prompt: el autor advierte explícitamente que el prompt debe coincidir exactamente con el usado durante el entrenamiento (`PROMPT` en el notebook); variaciones en el prompt pueden degradar la salida.
-- Validación limitada: las métricas `val_o_dung` se calculan sobre solo 8 hojas de validación, lo que reduce la significancia estadística de las cifras reportadas.
-- Idiomas: la model card está en vietnamita y el conjunto de entrenamiento parece orientado a documentos en ese idioma; no se confirma soporte multilingüe.
-- Licencia no especificada: no se indica la licencia del adaptador ni del modelo base, lo que impide evaluar su uso comercial. Es imprescindible consultar la licencia de `zai-org/GLM-OCR` antes de cualquier despliegue en producción.
-- Riesgo de alucinación: como todo modelo generativo, puede producir valores plausibles pero incorrectos en celdas con baja legibilidad o formatos atípicos; se recomienda validación humana en contextos críticos.
-- Sin datos de benchmarks públicos: no es posible comparar su rendimiento con alternativas mediante métricas estándar.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: proyecto reciente y sin validación comunitaria independiente.
+- Especialización extrema: el adaptador está entrenado para una única tarea (borehole logs a JSON) y no debe esperarse un comportamiento generalista.
+- Dependencia del modelo base: requiere cargar ATH-MaaS/OvisOCR3; el adaptador por sí solo no es funcional.
+- Documentación insuficiente: no se publican métricas, tamaño del dataset, hiperparámetros ni evaluación, lo que impide validar su calidad antes de desplegarlo.
+- Idiomas: no se declaran idiomas soportados; la model card en vietnamita sugiere un contexto de entrenamiento vietnamita, con posible sesgo hacia ese idioma y formato documental.
+- Riesgo de alucinación: como todo modelo generativo aplicado a OCR estructurado, puede inventar valores de campos ausentes o mal interpretados; se recomienda validación posterior y umbrales de confianza.
+- Licencia: Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base OvisOCR3, que puede imponer restricciones adicionales.
+- Fecha de creación futura (2026-12-01) en los metadatos: conviene verificar la integridad y procedencia del repositorio antes de usarlo en producción.
+- Tamaño del repositorio (149.1 GB) desproporcionado para un adaptador LoRA típico: revisar qué contiene realmente el repo antes de descargarlo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/TEDI-AI/GLM-LORA
-- Modelo base: https://huggingface.co/zai-org/GLM-OCR
-- Panel de entrenamiento (Weights & Biases, CoreWeave): https://forge.coreweave.com/wandb/vubkk67-hanoi-university-of-science-and-technology/ocr-borehole-glm/runs/bb8930c1
-- Librería PEFT: https://github.com/huggingface/peft
+- Modelo base: https://huggingface.co/ATH-MaaS/OvisOCR3
+- Directorio de entrenamiento referenciado: `2026-12-08_ovis_0812_moi/README.md` (dentro del repositorio de Hugging Face)

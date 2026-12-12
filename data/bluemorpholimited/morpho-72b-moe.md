@@ -2,125 +2,106 @@
 
 ## Resumen
 
-Morpho-72B-MoE es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) publicado en Hugging Face por el usuario bluemorpholimited. Según su model card, parte del modelo denso Qwen2-72B (80 capas, dimensión de modelo 8192) y le añade una capa de enrutamiento MoE con 64 expertos organizados en ocho dominios temáticos, con enrutamiento top-2 por token. El autor declara 108.000 millones de parámetros totales, unos 14.000 millones activos por token, una ventana de contexto de 128.000 tokens y licencia Apache 2.0, aunque el nombre del repositorio indica 72B y el campo de licencia de Hugging Face figura vacío.
+Morpho-72B-MoE es un modelo de generación de texto publicado por bluemorpholimited que, pese a la etiqueta "MoE" del repositorio, no implementa un mixture-of-experts con enrutamiento por token. Se trata de un backbone denso de 72.700 millones de parámetros (derivado de Qwen2-72B, congelado y adaptado mediante QLoRA de 4 bits) al que se le han entrenado 64 adaptadores LoRA especializados por dominio, uno por cada sector (Finanzas, Derecho, Medicina, Tecnología, Ciencia, Negocio, Artes y Humanidades). El total declarado de 180.500 millones de parámetros corresponde a la suma del backbone más los 64 adaptadores, no a los parámetros activos en una inferencia.
 
-El interés del modelo es, en principio, su enfoque de especialización por dominio: expertos dedicados a finanzas, derecho, medicina, tecnología, ámbito académico, negocio, creatividad, educación y ciencias sociales. En la práctica, la propia documentación indica que solo 9 de los 64 expertos han completado su entrenamiento, mientras que los expertos 11 a 63 aparecen como pendientes, y las cifras internas de la ficha son contradictorias (se mencionan 8 expertos por capa en 40 capas, lo que daría 320 expertos, frente a los 64 declarados). No se han publicado resultados de benchmarks ni evaluaciones independientes.
+El modelo resuelve un problema de especialización: en lugar de un único modelo generalista, ofrece un colectivo de especialistas que se activan de uno en uno según el dominio de la consulta. Cada adaptador tiene rango 128 y 1.684 millones de parámetros, y fue entrenado hasta convergencia sobre una porción enrutada de un corpus de 822.745 ejemplos. La versión publicada en este repositorio es la línea de release; los artefactos pesados (modelo fusionado, checkpoints, adaptadores DPO, GGUF y destilados) residen en repositorios hermanos.
 
-El repositorio ocupa 26,9 GB, un tamaño incompatible con los pesos completos de un modelo de 108.000 millones de parámetros incluso en cuantización de 4 bits, lo que sugiere que el contenido publicado podría estar incompleto o limitado a adaptadores. A la fecha de la consulta, el modelo acumula 0 descargas y 0 likes, por lo que no existe validación por parte de la comunidad. En conjunto, se trata de un artefacto experimental en estado de desarrollo, no de un modelo listo para producción.
+Es relevante porque documenta de forma inusualmente transparente el proceso de fusión de adaptadores: publica la puerta de perplejidad utilizada para validar el merge, el método de consenso de signos con recorte de magnitud y los criterios de convergencia por experto. La licencia es "other", con términos heredados del modelo base, lo que condiciona su uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder con capas Mixture-of-Experts sobre base Qwen2-72B, adaptación con QLoRA de 4 bits y enrutamiento top-2 de 8 bits (según la model card; contiene contradicciones internas) |
-| Parametros totales | ~108B según la model card; el identificador del repositorio indica 72B (dato no verificado) |
-| Parametros activos | ~14B por token (declarado) |
-| Longitud de contexto | 128.000 tokens (128K), según la model card |
-| Tipos de cuantizacion | Adaptadores entrenados en 4 bits (QLoRA). No se publican pesos en GGUF, AWQ ni GPTQ |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 según la model card; el campo de licencia del repositorio figura como no disponible |
-| Formato de pesos | no disponible; el repositorio ocupa 26,9 GB sin desglose público de ficheros |
-| Expertos | 64 expertos declarados, agrupados en 8 dominios de 8 expertos cada uno; enrutamiento top-2 |
-| Estado del entrenamiento | 9 de 64 expertos convergidos; expertos 11 a 63 marcados como pendientes |
+| Arquitectura | Transformer denso (backbone Qwen2-72B) con 64 adaptadores LoRA especializados por dominio; sin enrutamiento MoE por token |
+| Parametros totales | 180.500.471.808 (colectivo: backbone + 64 adaptadores) |
+| Parametros activos | 72.706.859.008 en inferencia sobre el modelo fusionado (no es MoE; no hay activación por token) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | f16, Q8_0, Q5_K_M, Q4_K_M (publicados en el repo GGUF); entrenamiento en 4-bit NF4 QLoRA |
+| Idiomas soportados | en (inglés) |
+| Licencia | other (términos del modelo base, Qwen2-72B) |
+| Formato de pesos | safetensors (adaptadores y backbone); GGUF en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura descrita combina un transformer decoder denso (Qwen2-72B, 80 capas, `d_model` de 8192) con una capa MoE insertada mediante adaptadores QLoRA de 4 bits sobre el modelo base congelado. El enrutamiento es top-2, es decir, cada token activa dos expertos de los disponibles en la capa, con enrutamiento cuantizado a 8 bits. Los 64 expertos se reparten en ocho dominios declarados: finanzas (trading y mercados, inversión y carteras, banca y préstamos, seguros y riesgo, contabilidad y auditoría, fiscalidad y cumplimiento, financiación inmobiliaria e ingeniería financiera), derecho (constitucional, penal y civil, entre otros), medicina, tecnología, académico, negocio, creatividad, educación y ciencias sociales.
+El backbone es un transformer denso de 80 capas y 72.706.859.008 parámetros, inicializado desde Qwen2-72B y mantenido congelado durante todo el proceso. Sobre él se entrenaron 64 adaptadores LoRA de rango 128, alpha 256 y 7 módulos objetivo, con 1.684.275.200 parámetros cada uno. Cada ejemplo del corpus se enruta a exactamente un experto, sin solapamiento ni duplicación: los recuentos por experto van de 606 a 92.366 ejemplos, con mediana de 6.334 y un total de 822.745 ejemplos procedentes de 17 fuentes. El pipeline consta de nueve etapas: base, datos, estructura, SFT, DPO, merge, verificación, GGUF y destilación.
 
-No se documenta el número de tokens de entrenamiento, la composición del dataset, la mezcla de datos por experto ni si hubo fases de ajuste por preferencias (RLHF, DPO) o de alineación. La única información cuantitativa de entrenamiento son las pérdidas finales por experto recogidas en la model card, que muestran una convergencia muy desigual: el experto 0 (trading) alcanza 0,0462 y el experto 7 (ingeniería financiera) se queda en 0,5049, con una media de 0,2756 sobre los nueve expertos convergidos. No hay información sobre la innovación técnica del sistema de enrutamiento ni sobre si se aplicó decodificación especulativa u otras optimizaciones de inferencia.
-
-Existe además una inconsistencia estructural relevante: el diagrama de arquitectura indica "8 expertos por capa" distribuidos en 40 capas, lo que implicaría 320 expertos, una cifra que no coincide con los 64 expertos del panel de dominios. Esta discrepancia no se resuelve en la documentación.
+La innovación técnica principal es el procedimiento de fusión de los 64 adaptadores en un único modelo denso. Por cada tensor se recorta el 80% de menor magnitud del delta, se elige un signo por voto ponderado, se suman solo los deltas que consienten y se aplica un tope de norma relativa por módulo para evitar que un experto domine una capa. El delta se calcula como B @ A con alpha/r = 2, y se fusionaron 560 de 560 tensores en 15,1 minutos. La puerta de aceptación exige una perplejidad no superior a 1,10 veces la del backbone intacto sobre un holdout de 40 documentos; el candidato con cap 0,006 obtuvo 7,83 frente a 7,56 del backbone (1,02 veces) y fue el publicado. Además, 31 de los 64 expertos elegibles recibieron alineación DPO; los 33 restantes, con pocos datos, quedaron solo con SFT. También se publicaron estudiantes destilados de 7B (loss 0,7188) y 1,5B (loss 1,5750).
 
 ## Capacidades
 
-- Generación de texto especializada por dominio: la model card declara expertos dedicados a finanzas, derecho, medicina, tecnología, ámbito académico, negocio, creatividad, educación y ciencias sociales.
-- Razonamiento y respuesta sobre contenido financiero y contable: los expertos con menor pérdida de entrenamiento (trading, contabilidad) son los que cuentan con un ajuste más completo.
-- Consultas de carácter jurídico limitadas a los dominios declarados como convergidos (derecho constitucional, penal y civil), con calidad no verificada.
-- No se documenta soporte de *tool calling* ni de *function calling*.
-- No se documenta soporte de agentes ni de razonamiento multi-paso.
-- No se documentan capacidades de visión, audio ni modo de razonamiento explícito (*thinking mode*).
-- Capacidades multilingües: no disponible; el repositorio no declara idiomas soportados.
-- El comportamiento en los 55 expertos sin converger es indeterminado, por lo que las capacidades globales del sistema no pueden darse por garantizadas.
+- Generación de texto en inglés con especialización por dominio mediante selección del adaptador correspondiente.
+- Razonamiento aritmético y matemático de varios pasos: el modelo fusionado obtuvo 76,7% en GSM8K (23 de 30 ítems).
+- Conocimiento especializado en ocho sectores: Finanzas, Derecho, Medicina, Tecnología, Ciencia, Negocio, Artes y Humanidades.
+- Alineación de preferencias en 31 de los 64 expertos mediante DPO.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multimodales (visión, audio): no disponibles.
+- Modo de razonamiento explícito (etiquetas think): no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según la model card.
 
 ## Casos de uso
 
-Nota previa: dado que el entrenamiento está incompleto (9 de 64 expertos) y no existen evaluaciones publicadas, los siguientes escenarios son aplicaciones objetivo plausibles del diseño declarado, no capacidades verificadas. Su uso en producción requeriría una evaluación propia previa.
-
-- Análisis de mercados y generación de resúmenes financieros: el experto de trading es el que presenta la menor pérdida de entrenamiento (0,0462), por lo que sería el candidato más razonable para tareas de resumen de informes de mercado y extracción de métricas a partir de documentación extensa, aprovechando la ventana de 128K tokens.
-- Extracción de datos contables y conciliación documental: el experto de contabilidad y auditoría (pérdida 0,0619) podría emplearse para convertir estados financieros en texto estructurado o para responder consultas sobre normativa contable en pipelines internos de back office.
-- Asistencia en cumplimiento normativo y fiscalidad: el experto de fiscalidad y cumplimiento (pérdida 0,2123) permitiría construir un asistente de consulta sobre obligaciones fiscales, siempre con revisión humana y trazabilidad de fuentes.
-- Revisión preliminar de documentación jurídica: con los expertos de derecho constitucional (0,0625) y civil (0,1389), el modelo podría resumir contratos o localizar cláusulas relevantes en expedientes largos, como paso previo a la revisión de un profesional.
-- Bases de conocimiento internas de gran volumen: la ventana de 128K tokens permite ingerir manuales técnicos, políticas internas o expedientes completos en una sola pasada, útil para sistemas de pregunta-respuesta sobre documentación corporativa.
-- Clasificación y enrutamiento temático de tickets o correos: el reparto por dominios lo hace adecuado para etiquetar entradas de usuario por área (legal, financiera, técnica) antes de derivarlas al equipo correspondiente.
-- Tutoría y generación de material didáctico: los expertos académico y educativo podrían emplearse para generar explicaciones y ejercicios en un dominio concreto, con control de calidad humano.
-- Generación de contenido creativo y de marketing: el experto creativo apunta a redacción publicitaria y variantes de copy, si bien es uno de los dominios sin información de convergencia publicada.
+- Consultoría financiera especializada: seleccionando el adaptador del sector Finanzas, el modelo puede redactar análisis de estados contables y resúmenes de riesgos con el estilo del corpus de entrenamiento de ese dominio, sin contaminación de otros sectores.
+- Redacción legal asistida: el experto de Derecho permite generar borradores de cláusulas y resúmenes de normativa, apoyándose en la porción del corpus enrutada a ese dominio y en la alineación DPO cuando está disponible.
+- Triaje de documentación clínica: el adaptador de Medicina puede resumir historiales y extraer entidades relevantes; conviene validar las salidas con revisión humana por el riesgo de alucinación en un dominio sensible.
+- Soporte técnico de producto: el experto de Tecnología resulta adecuado para respuestas sobre configuración, errores y procedimientos, con la ventaja de que el backbone Qwen2-72B aporta una base sólida de conocimiento general.
+- Divulgación científica: el adaptador de Ciencia permite explicar conceptos y resumir literatura dentro de un registro controlado, útil para blogs y materiales educativos.
+- Generación de material creativo y cultural: los expertos de Artes y Humanidades sirven para redactar textos de divulgación, guiones o análisis literarios con un tono específico.
+- Destilación para despliegue en producción: los estudiantes de 7B y 1,5B permiten llevar parte del comportamiento del colectivo a entornos con recursos limitados, a costa de perder especialización fina.
+- Investigación sobre fusión de adaptadores: el repositorio de datos y el informe técnico permiten reproducir el pipeline de enrutamiento, SFT y merge para estudiar técnicas de composición de LoRAs.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye evaluaciones de MMLU, HumanEval, GSM8K ni de ninguna otra suite estándar, y los resultados de búsqueda web no aportan datos sobre el modelo.
-
-La model card únicamente proporciona pérdidas de entrenamiento por experto, que no son comparables con métricas de evaluación y no permiten inferir calidad de generación:
-
-| Experto | Dominio | Mejor pérdida | Estado declarado |
+| Ejecución | GSM8K | Perplejidad (40 docs) | Throughput |
 |---|---|---|---|
-| 0 | Trading y mercados | 0,0462 | Convergido |
-| 4 | Contabilidad y auditoría | 0,0619 | Convergido |
-| 8 | Derecho constitucional | 0,0625 | Convergido |
-| 10 | Derecho civil | 0,1389 | En curso |
-| 1 | Inversión y carteras | 0,1958 | Convergido |
-| 5 | Fiscalidad y cumplimiento | 0,2123 | Convergido |
-| 9 | Derecho penal | 0,3451 | Convergido |
-| 6 | Financiación inmobiliaria | 0,3637 | Convergido |
-| 2 | Banca y préstamos | 0,4176 | Convergido |
-| 3 | Seguros y riesgo | 0,4429 | Convergido |
-| 7 | Ingeniería financiera | 0,5049 | Convergido |
-| 11-63 | Pendientes | No disponible | Sin entrenar |
+| Backbone sin tocar | 25/30 · 83,3% | 7,56 | 17,1 tok/s |
+| Morpho-180B fusionado | 23/30 · 76,7% | 7,68 | 19,5 tok/s |
+| Diferencia | −2 ítems | +1,6% | +14% |
+
+No se han publicado resultados de MMLU, HumanEval ni otros benchmarks estándar en la información disponible. La tabla de la puerta de merge documenta los candidatos rechazados: media simple de deltas con perplejidad 300,88 (39,1 veces la base), consenso de signos con cap 0,020 con 49,74 (6,47 veces) y cap 0,011 con 9,34 (1,21 veces), este último descartado por producir gramática rota pese a su aspecto estadístico aceptable.
 
 ## Requisitos de hardware
 
-Las estimaciones siguientes se derivan del tamaño declarado de ~108B parámetros. Al no haberse publicado los pesos, no es posible confirmar su disponibilidad ni el formato de despliegue.
-
-| Precisión | VRAM estimada (solo pesos) | Hardware orientativo |
-|---|---|---|
-| FP16 / BF16 | ~216 GB | 3-4 GPU H100 80 GB |
-| 8 bits | ~108 GB | 2 GPU H100 80 GB o 4 GPU A100 40 GB |
-| 4 bits | ~54 GB | 1 GPU H100 80 GB o 2 GPU A100 40 GB |
-
-- Al tratarse de un MoE con ~14B parámetros activos por token, el coste computacional por token se aproxima al de un modelo denso de ~14B, aunque el consumo de memoria corresponde al total de parámetros.
-- No cabe en GPU de consumo: una RTX 4090 (24 GB) o una RTX 3090 (24 GB) no pueden alojar los pesos ni siquiera en 4 bits. Solo sería viable con descarga parcial de expertos a CPU y RAM abundante (por encima de 64 GB), a costa de latencia.
-- La ventana de 128K tokens incrementa de forma notable el consumo de memoria de la caché KV, especialmente en FP16; se recomienda cuantizar la caché si el motor de inferencia lo permite.
-- Opciones de despliegue: vLLM y SGLang cuentan con soporte de arquitecturas MoE y serían las vías naturales; TGI también es una alternativa. llama.cpp y Ollama solo serían aplicables si se generasen pesos GGUF, que no están publicados.
-- Latencia y throughput estimados: no disponible. El tamaño del repositorio (26,9 GB) impide verificar que los pesos completos estén publicados, por lo que no puede estimarse un rendimiento real de despliegue.
+- El modelo fusionado pesa 145,4 GB en safetensors; en f16 requiere del orden de 145 GB de VRAM o de memoria unificada, lo que exige múltiples GPU de数据中心.
+- Las cuantizaciones GGUF publicadas (f16, Q8_0, Q5_K_M, Q4_K_M) suman 324,5 GB en total; Q4_K_M es la opción más viable para servidores con 40-48 GB de VRAM por GPU.
+- GPU recomendadas: H100 80 GB en pares o clústeres de A100 80 GB para f16; A100 40 GB o RTX 6000 Ada para cuantizaciones de 4-5 bits con sharding.
+- No cabe en GPU de consumo individual: una RTX 4090 de 24 GB no puede alojar el modelo fusionado ni siquiera en Q4_K_M sin offloading a RAM del sistema.
+- Opciones de despliegue: llama.cpp y Ollama para los GGUF; vLLM o TGI para el modelo fusionado en f16 con tensor parallelism.
+- Latencia y throughput: 19,5 tok/s medidos en la verificación del modelo fusionado, con una mejora del 14% frente al backbone (17,1 tok/s); no se especifica el hardware empleado en esa medición.
+- Los adaptadores individuales (1,68B parámetros cada uno) sí pueden cargarse sobre un backbone cuantizado en configuraciones más modestas, aunque el backbone sigue siendo el cuello de botella.
 
 ## Comparativa con modelos similares
 
-No existen datos de rendimiento de Morpho-72B-MoE que permitan una comparación cuantitativa. La tabla siguiente contrasta únicamente características estructurales declaradas, con datos públicos de referencia de los modelos alternativos.
+| Modelo | Parámetros | Contexto | GSM8K | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Morpho-72B-MoE (fusionado) | 72,7B activos / 180,5B colectivo | no disponible | 76,7% | other (términos Qwen2) | Hugging Face, GGUF y destilados |
+| Qwen2-72B (base) | 72,7B | 128K (según el modelo original) | 83,3% en la verificación citada | Apache 2.0 (modelo original) | Hugging Face |
+| Llama 3.1 70B | 70,6B | 128K | no disponible en esta ficha | Llama 3.1 Community License | Hugging Face |
+| Mixtral 8x7B | 46,7B totales / 12,9B activos | 32K | no disponible en esta ficha | Apache 2.0 | Hugging Face |
 
-| Modelo | Parámetros totales / activos | Contexto | Licencia | Estado y evaluación |
-|---|---|---|---|---|
-| Morpho-72B-MoE | ~108B / ~14B (declarado, no verificado) | 128K (declarado) | Apache 2.0 declarada; campo de licencia vacío en Hugging Face | Entrenamiento incompleto (9/64 expertos); sin benchmarks; 0 descargas |
-| Qwen2-72B (modelo base) | 72B denso | 128K | Licencia Qwen | Publicado, documentado y evaluado |
-| Mixtral 8x7B | 46,7B / 12,9B | 32K | Apache 2.0 | Publicado y evaluado |
-| Qwen2.5-72B | 72B denso | 128K | Licencia Qwen | Publicado y evaluado |
-
-La diferencia fundamental no es de tamaño, sino de madurez: las alternativas cuentan con pesos completos, documentación de entrenamiento y resultados públicos, mientras que Morpho-72B-MoE es un artefacto en desarrollo sin verificación externa.
+La comparación directa con Qwen2-72B es la más relevante porque es su backbone: Morpho pierde 2 ítems en GSM8K y gana un 14% de throughput tras la fusión, con una perplejidad ligeramente superior. Frente a Mixtral, la diferencia conceptual es clave: Mixtral es un MoE real con enrutamiento por token, mientras que Morpho es un denso con especialistas seleccionables manualmente.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento incompleto: solo 9 de 64 expertos figuran como convergidos; los expertos 11 a 63 aparecen como pendientes, por lo que el comportamiento del modelo en la mayoría de dominios declarados es indeterminado.
-- Contradicciones en la propia documentación: el identificador indica 72B mientras la ficha declara 108B; el diagrama menciona 8 expertos por capa en 40 capas (320 expertos), incompatible con los 64 expertos del panel de dominios.
-- Repositorio de 26,9 GB para un modelo declarado de 108B parámetros: incluso en 4 bits los pesos ocuparían alrededor de 54 GB, por lo que es probable que el contenido publicado esté incompleto o se limite a adaptadores.
-- Ausencia total de benchmarks, evaluaciones independientes, paper técnico o demo verificable.
-- Cero descargas y cero likes: sin validación por parte de la comunidad ni informes de terceros.
-- Licencia ambigua: la model card afirma Apache 2.0, pero el campo de licencia del repositorio está vacío. Antes de cualquier uso comercial debe confirmarse la licencia aplicable, incluida la del modelo base Qwen2-72B, que no es Apache 2.0.
-- Idiomas no declarados: se desconoce el soporte multilingüe real y su calidad fuera del inglés.
-- Riesgo de alucinación no evaluado: los dominios declarados (finanzas, derecho, medicina) son de alto riesgo, y no existen métricas de fiabilidad ni de tasas de error.
-- Advertencia para producción: no se recomienda su uso en entornos productivos ni en aplicaciones con impacto legal, sanitario o financiero sin una evaluación exhaustiva previa y supervisión humana.
-- Fechas de metadatos (creación el 15/09/2026 y actualización el 19/09/2026) que no pueden contrastarse con la información disponible.
+- La etiqueta "MoE" es engañosa: no hay enrutador ni activación por token; en inferencia se ejecutan los 72,7B parámetros densos completos, no una fracción.
+- La licencia "other" hereda los términos de Qwen2-72B; es imprescindible revisar el archivo LICENSE antes de cualquier uso comercial.
+- El modelo solo declara inglés; no hay evidencia de rendimiento en castellano ni en otros idiomas.
+- La longitud de contexto no se documenta en la información disponible, lo que impide planificar cargas de trabajo con ventanas largas.
+- Riesgo de alucinación inherente a un modelo de 72B sin datos de evaluación en dominios factuales; en Medicina y Derecho es especialmente crítico y exige revisión humana.
+- Los 33 expertos sin DPO pueden mostrar un comportamiento menos alineado que los 31 que sí lo recibieron.
+- El proceso de merge degradó la perplejidad un 1,6% y perdió 2 ítems de GSM8K; la especialización por adaptador no se recupera íntegramente en el modelo fusionado.
+- El repositorio principal tiene 0 descargas y 2 likes, sin validación independiente de la comunidad; los resultados proceden únicamente del autor.
+- El tamaño de 145,4 GB del modelo fusionado limita el despliegue a infraestructura de servidor.
+- No se han publicado evaluaciones de sesgo, toxicidad ni robustez adversarial.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/bluemorpholimited/Morpho-72B-MoE
-- Modelo base mencionado en la model card (Qwen2-72B): https://huggingface.co/Qwen/Qwen2-72B
-- Paper, blog técnico, repositorio de código y demo: no disponible
-- Los resultados de búsqueda web proporcionados no contienen ningún enlace relacionado con el modelo, su autor ni la organización bluemorpholimited; únicamente incluyen páginas corporativas de Microsoft, sin relación con la ficha.
+- Repositorio principal: https://huggingface.co/bluemorpholimited/Morpho-72B-MoE
+- Modelo fusionado: https://huggingface.co/bluemorpholimited/Morpho-180B-Merged
+- Checkpoints SFT: https://huggingface.co/bluemorpholimited/Morpho-180B-Checkpoints
+- Adaptadores DPO: https://huggingface.co/bluemorpholimited/Morpho-180B-DPO
+- GGUF: https://huggingface.co/bluemorpholimited/Morpho-180B-GGUF
+- Destilado 7B: https://huggingface.co/bluemorpholimited/Morpho-7B-Distill
+- Destilado 1,5B: https://huggingface.co/bluemorpholimited/Morpho-1.5B-Distill
+- Dataset: https://huggingface.co/datasets/bluemorpholimited/Morpho-180B-Data
+- Modelo base: https://huggingface.co/Qwen/Qwen2-72B

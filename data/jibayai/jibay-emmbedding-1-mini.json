@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 84,
+  "downloads_30d": 46,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "JibayAi/jibay-embedding-1-mini",
+  "renamed_at": "2026-12-12T04:02:07.884Z",
   "benchmarks": [
     {
       "task": "Persian STS",

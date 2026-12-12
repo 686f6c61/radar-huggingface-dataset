@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "aydndglr/aydn-Bilge-9B-Instruct-TR-GGUF",
+  "slug": "aydndglr-aydn-bilge-9b-instruct-tr-gguf",
+  "author": "aydndglr",
+  "url": "https://huggingface.co/aydndglr/aydn-Bilge-9B-Instruct-TR-GGUF",
+  "created_at": "2026-12-11T12:24:44.000Z",
+  "updated_at": "2026-12-11T15:00:08.000Z",
+  "license": "bilge-community-1.0",
+  "license_family": "non-commercial",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "gguf",
+    "turkish",
+    "llama.cpp",
+    "chatml",
+    "bilge",
+    "text-generation",
+    "tr",
+    "base_model:aydndglr/aydn-Bilge-9B-Instruct-TR",
+    "base_model:quantized:aydndglr/aydn-Bilge-9B-Instruct-TR",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9031693312,
+  "parameters_human": "9.03B",
+  "storage_bytes": 17011282304,
+  "storage_human": "17.0 GB",
+  "context_length": 40960,
+  "base_model": "aydndglr/aydn-Bilge-9B-Instruct-TR",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

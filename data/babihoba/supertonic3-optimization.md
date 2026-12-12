@@ -2,117 +2,109 @@
 
 ## Resumen
 
-Supertonic 3 Optimization es un paquete de destilación y optimización para inferencia en CPU del modelo de texto a voz Supertonic 3 de Supertone (un TTS open-weight de aproximadamente 99 M de parámetros distribuido en ONNX). Lo publica el usuario babihoba (repo `babihoba/supertonic3-optimization`, 1,2 GB) y su artefacto seleccionado es el estudiante F1200 (`models/round5-original50-student/`), entrenado durante 1200 actualizaciones para reproducir la trayectoria del profesor original FP32 con CFG4 y 50 pasos, pero ejecutando solo ocho iteraciones reales de denoising y un único hilo de CPU.
+Supertonic 3 F1200 es un modelo de síntesis de voz (text-to-speech) en coreano desarrollado por el usuario babihoba como derivado optimizado del modelo original Supertone Supertonic 3. Se trata de un estudiante destilado por conocimiento que aproxima la trayectoria de muestreo de 50 pasos del profesor FP32 original mediante solo ocho iteraciones reales de denoising, con el objetivo de reducir drásticamente el coste computacional en CPU.
 
-El problema que resuelve es el coste de inferencia del TTS de difusión: el modelo original necesita 50 pasos con clasificador libre de guía; este estudiante interpola esa trayectoria de 50 pasos sobre una rejilla temporal de 8 pasos y aprende una aproximación, conservando intactos los componentes FP32 de duración, texto y vocoder y aplicando INT8 dinámico de rango reducido únicamente al estimador de vectores. Según las mediciones del autor, el resultado alcanza un RTF mediano de 1,0515 en coreano y 1,0702 en inglés en un núcleo lógico de un EPYC 7551, sin GPU.
+El modelo emplea componentes FP32 sin modificar para duración, texto y vocoder, mientras que el estimador vectorial usa INT8 dinámico de rango reducido. Está empaquetado en formato ONNX estándar y diseñado para inferencia en un único hilo de CPU, lo que lo hace apto para entornos con recursos muy limitados. El repositorio incluye además una variante opcional con retiming latente interno que genera habla a velocidad 2x sin filtros de tempo ni cabezas aprendidas adicionales.
 
-Es relevante para quien necesite TTS local en hardware muy limitado (servidores de un solo núcleo, dispositivos sin acelerador), pero conviene tomarlo como un paquete de investigación reproducible más que como un modelo listo para producción: las cifras de calidad son de un piloto de cuatro frases, no hay MOS ni test independiente, y el modo 2x opcional presenta un 26,42 % de CER en coreano.
+La relevancia de este modelo radica en su enfoque de despliegue en hardware modesto: los datos medidos en un servidor EPYC 7551 con un solo núcleo lógico y aproximadamente 1 GB de memoria muestran un RTF de 1,05 en coreano y 1,07 en inglés para frases cortas fijas. No obstante, el propio autor advierte que se trata de una selección basada en escucha limitada, no en métricas MOS ni en tests independientes.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | TTS neural sobre ONNX Runtime; estimador de vectores (student) destilado del profesor Supertonic 3 con componentes FP32 de duración, texto y vocoder sin modificar; el paquete opcional añade retiming latente interno |
-| Parámetros totales | No disponible para el estudiante; el modelo base Supertonic 3 declara unos 99 M de parámetros en los activos ONNX públicos. Fichero del estimador de vectores F1200: 48.903.928 bytes |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (TTS; la longitud útil depende de la duración del enunciado y no se publica cifra) |
-| Tipos de cuantización | INT8 dinámico de rango reducido en el estimador de vectores; resto de componentes en FP32. No se documentan GGUF, AWQ ni GPTQ |
-| Idiomas soportados | Coreano (etiqueta del repo y muestras de validación) e inglés (mediciones); el modelo base Supertonic 3 declara 31 idiomas. Los metadatos de Hugging Face no listan idiomas |
-| Licencia | `other` con `license_name: bigscience-openrail-m` en la model card; los metadatos de Hugging Face indican `bigscience-openrail-m`. Conviene revisar el fichero LICENSE del repo |
-| Formato de pesos | ONNX (runtime `onnxruntime`); checkpoints de reproducción en `.pt` (PyTorch) bajo `reproduction/round5/` |
+| Arquitectura | TTS con componentes separados de duración, texto y vocoder (FP32) más estimador vectorial cuantizado INT8 dinámico |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | INT8 dinámico de rango reducido en el estimador vectorial; resto de componentes en FP32 |
+| Idiomas soportados | Coreano (principal) e inglés (evaluado en WER) |
+| Licencia | bigscience-openrail-m (etiquetada como "other" en los tags) |
+| Formato de pesos | ONNX (runtime onnxruntime) |
+| Tamaño del repositorio | 1,4 GB |
+| Pasos de denoising | 8 iteraciones reales (frente a 50 del profesor) |
+| Hilos de inferencia | 1 hilo de CPU |
 
 ## Arquitectura y entrenamiento
 
-El paquete parte del Supertonic 3 original en FP32 con CFG4 y 50 pasos como único profesor. El estudiante conserva los componentes de duración, texto y vocoder sin cambios y solo sustituye el estimador de vectores por una versión destilada y cuantizada a INT8 dinámico de rango reducido. La trayectoria de 50 pasos del profesor se interpola sobre la rejilla temporal de 8 pasos del estudiante, y el objetivo final es el latente final exacto del original. Se trata, por tanto, de una aproximación aprendida y no de una equivalencia matemática con CFG4 ni con el modelo original.
+El modelo sigue un esquema de destilación de conocimiento sobre el modelo profesor Supertone Supertonic 3 en FP32 con CFG4 y 50 pasos. La trayectoria de 50 pasos del profesor se interpola sobre la rejilla temporal de ocho pasos del estudiante, y el objetivo final es el latente final exacto del profesor original. El estudiante es una aproximación aprendida, no matemáticamente idéntica al modelo original ni a CFG4.
 
-Los datos de entrenamiento son 640 pares de entrenamiento y 128 de validación procedentes de 80 y 16 frases únicas redactadas por el autor, generadas exclusivamente por el profesor de 50 pasos; no se recogieron trayectorias de test. El checkpoint inicial reutiliza pesos de estudiante existentes y el entrenamiento suma 1200 actualizaciones. El paquete opcional `models/round8-latent-retime-g135/` no reentrena nada: conserva todos los pesos de F1200 y ejecuta ocho llamadas de denoising con duración interna 1,35, redimensionando fotogramas latentes finos de 24 canales dentro del vocoder original para producir voz a 2x, sin filtro de tempo ni de tono sobre la onda y sin cabeza aprendida adicional.
+El entrenamiento consistió en 1.200 actualizaciones (checkpoint F1200) sobre un conjunto de datos de 640 pares de entrenamiento y 128 de validación, derivados de 80 y 16 frases únicas respectivamente, todas generadas exclusivamente por el profesor de 50 pasos. No se recogieron trayectorias de test. La inicialización reutiliza pesos de estudiante existentes. El fichero vectorial tiene 48.903.928 bytes y su SHA256 es `7c81ab7f0ddcc4266743701599a8708d2edd1be04285770f996e84a8bb5f4447`.
 
-La innovación destacable es de ingeniería más que de modelado: grafo ONNX transformado, runtime propio con entrada `target_frames` para el vocoder, verificación de hashes en el descargador y un kernel AVX2 opcional para Linux que debe compilarse desde el código fuente de GitHub y no se distribuye en el repo. La versión enginev4 reporta ganancias pareadas medianas de 1,042x en coreano y 1,047x en inglés frente a enginev2 con ondas idénticas.
+La variante opcional `round8-latent-retime-g135` conserva todos los pesos aprendidos de F1200 y ejecuta ocho llamadas de denoising a duración interna 1,35, redimensionando fotogramas latentes finos de 24 canales dentro del vocoder original para producir habla a 2x. No emplea filtros de tempo/pitch ni cabezas aprendidas adicionales.
 
 ## Capacidades
 
-- Síntesis de voz (texto a voz) en coreano e inglés dentro de este paquete; el modelo base cubre 31 idiomas.
-- Inferencia en CPU sin GPU, con un solo hilo lógico y sin API ni nube.
-- Ejecución en 8 iteraciones reales de denoising en lugar de las 50 del profesor, manteniendo el latente final del original como objetivo.
-- Modo 2x opcional mediante retiming latente interno (`round8-latent-retime-g135`), que no aplica filtros de tempo ni de tono sobre la forma de onda.
-- Selección de voz por identificador (por ejemplo `M1` en los ejemplos del autor) y control de velocidad mediante el parámetro `--speed`.
-- Etiquetas de expresión simples heredadas del modelo base (`<laugh>`, `<breath>`, `<sigh>`), según la documentación de Supertonic 3.
-- No es un modelo de lenguaje: no soporta tool calling, function calling, agentes, razonamiento multi-paso ni visión. Esas capacidades deben considerarse no disponibles.
+- Generación de voz a partir de texto en coreano, con soporte evaluado también en inglés.
+- Síntesis en un único hilo de CPU con ocho iteraciones de denoising, orientada a entornos de bajos recursos.
+- Variante opcional de habla a velocidad 2x mediante retiming latente interno, sin filtros de tempo ni pitch.
+- Selección de voz (por ejemplo, `M1` en los ejemplos de la model card).
+- Control de velocidad de habla en la variante opcional (parámetro `--speed 2`).
+- Ejecución mediante runtime ONNX estándar, con kernel AVX2 opcional para Linux que debe compilarse por separado.
+- No se documentan capacidades de tool calling, agentes, visión ni audio de entrada.
 
 ## Casos de uso
 
-- Lectura de notificaciones y avisos en dispositivos de gama baja: el estudiante corre en un único hilo de CPU con RTF cercano a 1,05, de modo que puede sintetizar frases cortas en tiempo casi real sin acelerador ni conexión.
-- Accesibilidad offline (lectura de pantalla para personas con discapacidad visual): al ser ONNX puro y no depender de servicios externos, encaja en aplicaciones de escritorio o terminales que deben funcionar sin red y con presupuesto de memoria de aproximadamente 1 GB.
-- Kioscos y sistemas empotrados con CPU x86: el paquete permite generar prompts de voz en local; conviene validar antes el rendimiento en la CPU objetivo, ya que las mediciones del autor son de un EPYC 7551 y no predicen ARM.
-- Doblaje o resumen hablado acelerado: el paquete 2x (`--speed 2`) genera voz al doble de duración interna sin filtros de tempo; es adecuado para previsualizaciones y podcasts internos, con la advertencia de que el CER coreano medido sube al 26,42 %.
-- Prototipado de asistentes de voz en coreano: el modelo permite iterar sobre guiones y voces con `synthesize.py` y el runtime del proyecto, sin coste de API, aceptando que la calidad no está certificada con MOS.
-- Generación de audios de prueba en CI/CD: el script `download_artifacts.py` fija una revisión inmutable y verifica hashes de todos los ficheros, lo que hace reproducible la generación de muestras de audio para tests de regresión de producto.
-- Investigación en destilación de trayectorias de difusión: los artefactos de reproducción (`original50-initial.pt`, `original50-step-01200.pt`) y el dataset de 640/128 pares permiten reproducir el experimento y comparar con las variantes E400, B y cfg-mixed.
+- Síntesis de voz embebida en dispositivos de bajos recursos: el modelo funciona en un solo hilo de CPU con aproximadamente 1 GB de memoria, lo que permite integrarlo en sistemas empotrados o servidores compartidos sin GPU.
+- Lectura de contenidos en coreano para aplicaciones de accesibilidad: puede convertir texto a voz en tiempo cercano al real (RTF ~1,05) en hardware modesto, adecuado para lectores de pantalla o asistentes locales.
+- Generación de audio para pruebas y prototipos: al ser un paquete ONNX estándar, se integra fácilmente en pipelines de CI/CD para generar muestras de audio en tests automatizados.
+- Síntesis a velocidad 2x para resúmenes o podcasts: la variante `round8-latent-retime-g135` produce habla acelerada sin filtros de tempo, útil para previsualizaciones rápidas de contenido largo.
+- Despliegue en servidores sin GPU: el RTF medido en un EPYC 7551 de un núcleo lógico permite servir peticiones de TTS en infraestructura CPU-only.
+- Investigación en destilación de modelos TTS: los checkpoints de reproducción (`original50-initial.pt`, `original50-step-01200.pt`) y los registros de entrenamiento permiten reproducir el proceso de destilación de 50 a 8 pasos.
+- Evaluación comparativa de cuantización INT8 en TTS: el uso de INT8 dinámico solo en el estimador vectorial sirve como caso de estudio de compromiso precisión/rendimiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible; no aplican a un modelo TTS. Los únicos datos cuantitativos publicados son mediciones propias del autor:
+| Métrica | F1200 nativo 2x | F1200 normal 1,05 | Original 50 pasos |
+|---|---|---|---|
+| KO CER (16 contextos) | 51/193 (26,42 %) | 5/193 | 0/44 (piloto 4 frases) |
+| EN WER (16 contextos) | 1/96 (1,04 %) | 0/96 | 0/20 (piloto 4 frases) |
+| RTF coreano (EPYC 7551, 1 core) | no disponible | 1,0515 | no disponible |
+| RTF inglés (EPYC 7551, 1 core) | no disponible | 1,0702 | no disponible |
+| Aceleración engine v4 vs v2 | 1,042x KO / 1,047x EN | — | — |
 
-| Métrica | Condición | Resultado |
-|---|---|---|
-| RTF mediano coreano (F1200) | EPYC 7551, 1 núcleo lógico, frases cortas fijas, 3 pares de procesos alternos | 1,0515 (5,594 s) |
-| RTF mediano inglés (F1200) | Misma condición | 1,0702 (5,280 s) |
-| RTF corto 2x | Paquete `round8-latent-retime-g135` | ~1,35 |
-| RTF largo 2x | Paquete `round8-latent-retime-g135` | 1,32–1,33 |
-| RTF normal 1x | F1200 sin retiming | ~1,00 |
-| Aceleración enginev4 vs enginev2 | Pareada, ondas idénticas | 1,042x coreano / 1,047x inglés |
-| CER coreano, 2x | 16 contextos de validación consumidos | 51/193 = 26,42 % |
-| WER inglés, 2x | 16 contextos de validación consumidos | 1/96 = 1,04 % |
-| CER coreano, 2x nativo F1200 | Referencia de comparación | 133/193 |
-| WER inglés, 2x nativo F1200 | Referencia de comparación | 68/96 |
-| CER coreano, F1200 normal 1,05 | Referencia de comparación | 5/193 |
-| WER inglés, F1200 normal 1,05 | Referencia de comparación | 0/96 |
-| Piloto de desarrollo de 4 frases (KO2/EN2) | Original50, B, E400 y F1200 | 0/44 errores de carácter en coreano y 0/20 errores de palabra en inglés |
-
-No existe puntuación MOS, porcentaje de similitud perceptual ni resultado de equivalencia de hablante. El piloto de cuatro frases es demasiado pequeño para sostener afirmaciones generales de calidad y no se ha evaluado un test independiente nuevo de F1200.
+El piloto de desarrollo de cuatro frases (2 KO, 2 EN) mostró 0/44 errores de carácter en coreano y 0/20 errores de palabra en inglés para original50, B, E400 y F1200, pero el autor advierte que es demasiado pequeño para conclusiones amplias. No se ha evaluado un test independiente fresco de F1200.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; la inferencia es en CPU. El host de referencia usado por el autor era un EPYC 7551 con un núcleo lógico y aproximadamente 1 GB de memoria; el monitor de memoria muestreado cada 50 ms no es un límite de cgroup.
-- RAM estimada: el paquete completo ocupa 1,2 GB en disco; el fichero del estimador de vectores son 48,9 MB. No se publica una cifra de RSS en inferencia.
-- GPU recomendadas: no aplica (no hay ruta GPU documentada). Cualquier GPU solo tendría sentido a través de un backend ONNX Runtime distinto del medido, sin datos publicados.
-- ¿Cabe en GPU de consumo? No es el objetivo del paquete; el modelo está pensado para CPU. No hay mediciones en RTX 4090 ni similares.
-- Opciones de despliegue: ONNX Runtime con el runtime del proyecto (`download_artifacts.py`, `synthesize.py`), que aporta la entrada `target_frames` del vocoder. El kernel AVX2 opcional para Linux debe compilarse desde el código fuente de GitHub. No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato y tarea.
-- Latencia y throughput: RTF mediano 1,0515 (coreano) y 1,0702 (inglés) con un hilo y sin contar carga ni escritura de ficheros; en modo 2x, RTF ~1,35 en frases cortas y 1,32–1,33 en largas. No hay garantía de tiempo real ni resultados en ARM (la PR histórica de ARM mide el modelo B, no F1200).
+- VRAM: no aplica; el modelo está diseñado para inferencia en CPU.
+- Memoria: aproximadamente 1 GB en el host de medición (EPYC 7551, un núcleo lógico).
+- GPU recomendadas: no se documentan; el modelo es CPU-only por diseño.
+- ¿Cabe en GPU consumer? No es el objetivo; el paquete es ONNX para CPU.
+- Opciones de despliegue: runtime del proyecto en GitHub (`synthesize.py`, `download_artifacts.py`), onnxruntime estándar; kernel AVX2 opcional para Linux compilado desde fuente.
+- Latencia: mediana de 5,594 s (RTF 1,0515) en coreano y 5,280 s (RTF 1,0702) en inglés para frases cortas fijas, excluyendo carga y escritura de ficheros.
+- Throughput: no disponible más allá del RTF medido.
+- Los datos de velocidad no predicen rendimiento en ARM; el PR histórico de ARM mide el modelo B, no F1200.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Pasos de inferencia | Formato / runtime | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Supertonic 3 Optimization F1200 (este repo) | Estimador de 48,9 MB; base ~99 M | Coreano e inglés medidos; base 31 | 8 pasos, 1 hilo de CPU, INT8 dinámico parcial | ONNX / onnxruntime | `other` (bigscience-openrail-m declarada) | Hugging Face, descargas 0, likes 0 |
-| Supertonic 3 original (Supertone) | ~99 M | 31 | 50 pasos con CFG4 en la referencia del profesor | ONNX / CPU | Open-weight (términos concretos no disponibles en la información) | Hugging Face `Supertone/supertonic-3`, espejo en ModelScope |
-| F1200 preview E400 (mismo repo) | Misma arquitectura que F1200 | Coreano e inglés | 8 pasos | ONNX / onnxruntime | Igual que el paquete | Incluido como comparación de escucha, no es el predeterminado |
-| Supertonic 2 | No disponible | 5 | No disponible | No disponible | No disponible | Versión previa citada por la documentación de Supertonic 3 |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Supertonic 3 F1200 (este) | no disponible | no disponible | RTF ~1,05 KO; CER 26,42 % en 2x | bigscience-openrail-m | ONNX, CPU |
+| Supertonic 3 original 50 pasos | no disponible | no disponible | 0/44 CER en piloto de 4 frases | bigscience-openrail-m | Profesor FP32 |
+| Supertonic 3 E400 (preview) | no disponible | no disponible | 0/44 CER en piloto de 4 frases | bigscience-openrail-m | ONNX, comparación |
+| Supertonic 3 B (histórico) | no disponible | no disponible | 0/44 CER en piloto de 4 frases | bigscience-openrail-m | ONNX, comparación |
 
-Frente a sistemas TTS abiertos de la clase 0,7B–2B, la ventaja declarada del modelo base es el tamaño (99 M), que reduce descarga, arranque e inferencia en dispositivo. No se dispone de comparativas numéricas de calidad con modelos de otras familias en la información proporcionada.
+No se dispone de datos de benchmarks frente a modelos TTS de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Calidad no certificada: no hay MOS, ni similitud perceptual, ni test independiente de F1200. Los conjuntos de test existentes ya se han consumido y el piloto de cuatro frases no permite extrapolar.
-- Errores sustanciales en coreano en el modo 2x: CER del 26,42 % (51/193) en 16 contextos de validación. El autor lo describe explícitamente como un modelo no exento de omisiones.
-- El modo 2x no es una mejora gratuita: frente al 2x nativo de F1200 mejora el CER/WER, pero queda muy lejos del modo normal 1,05 (5/193 en coreano y 0/96 en inglés).
-- El estudiante es una aproximación aprendida del profesor CFG4 de 50 pasos; no es matemáticamente idéntico y puede degradar prosodia o pronunciación en entradas fuera de la distribución de las 80 frases de entrenamiento.
-- Idiomas: la validación se limita a coreano e inglés. Aunque el modelo base declara 31 idiomas, este paquete no documenta calidad en el resto.
-- Ambigüedad de licencia: los metadatos y la model card usan `other` / `bigscience-openrail-m`, mientras que la ficha de Hugging Face muestra `bigscience-openrail-m`. Antes de uso comercial hay que revisar el fichero LICENSE del repo, que no se detalla en la información disponible.
-- Reproducibilidad limitada de las mediciones: un solo host (EPYC 7551), un núcleo lógico, memoria de aproximadamente 1 GB y sin límite de cgroup; el autor advierte que no predicen velocidad en ARM y no hay resultados nuevos en ARM para F1200.
-- El kernel AVX2 opcional no se distribuye: debe compilarse desde el código fuente, lo que añade fricción al despliegue.
-- Sesgos: no se documenta ninguna evaluación de sesgos, género o acento en la información disponible; el corpus es de 80 frases autorales, lo que limita la diversidad lingüística.
-- Riesgo de fallos típicos de TTS (repeticiones u omisiones en enunciados cortos y largos): el modelo base declara menos fallos que Supertonic 2, no su eliminación.
-- No hay poda ni reentrenamiento previstos tras la selección de F1200; el trabajo posterior se centra en optimizar el motor sobre el modelo fijo.
+- El modelo es una aproximación aprendida del profesor, no matemáticamente idéntica a CFG4 ni al original de 50 pasos.
+- La selección de F1200 se basó en escucha limitada de muestras de desarrollo en coreano, no en MOS ni en similitud perceptual porcentual.
+- Persisten errores sustanciales en coreano: CER de 26,42 % en la variante 2x sobre 16 contextos consumidos.
+- No se ha evaluado un test independiente fresco; los conjuntos de test existentes ya se han consumido.
+- El piloto de calidad de cuatro frases es demasiado pequeño para afirmaciones amplias.
+- Las mediciones de velocidad no predicen rendimiento en ARM; el PR histórico de ARM mide el modelo B, no F1200.
+- El monitor de memoria de 50 ms muestreado no es un límite de cgroup.
+- No hay garantía de tiempo real.
+- El kernel AVX2 opcional para Linux debe compilarse por separado desde el código fuente de GitHub y no se distribuye en el paquete.
+- La licencia bigscience-openrail-m incluye restricciones de uso; debe revisarse el fichero LICENSE antes de uso comercial.
+- No se documentan sesgos específicos, pero al ser un modelo entrenado principalmente en coreano, el rendimiento en otros idiomas no está garantizado.
+- Riesgo de alucinación no aplica en el sentido de texto generado, pero sí de pronunciación incorrecta o artefactos mecánicos en el audio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/babihoba/supertonic3-optimization
-- Código fuente y registros de experimentos: https://github.com/8954sood/supertonic3-optimization
-- Revisión de código citada: https://github.com/8954sood/supertonic3-optimization/tree/13fb103
+- Proyecto en GitHub: https://github.com/8954sood/supertonic3-optimization
+- Revisión fuente: https://github.com/8954sood/supertonic3-optimization/tree/13fb103
 - Dataset de reproducción: https://huggingface.co/datasets/babihoba/supertonic3-optimization-data/tree/main/round5
-- Modelo base Supertonic 3: https://huggingface.co/Supertone/supertonic-3
-- Árbol de ficheros del modelo base: https://huggingface.co/Supertone/supertonic-3/tree/main
-- Página del proyecto Supertonic 3: https://supertonic3.github.io/
-- Espejo en ModelScope: https://www.modelscope.cn/models/Supertone/supertonic-3
-- Ficha de terceros: https://openvoxai.com/models/supertonic-3
+- Dataset (revisión fija): https://huggingface.co/datasets/babihoba/supertonic3-optimization-data/tree/e56d93c9959647c850b639a614e629e4e4ac1593/round5

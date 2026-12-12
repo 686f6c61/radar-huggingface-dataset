@@ -2,94 +2,105 @@
 
 ## Resumen
 
-gpTommy-32k es un vocabulario y tokenizer léxico de 32.768 tokens diseñado específicamente para la lengua italiana por Thomas Seri (Sentinel), dentro del ecosistema Sentinel LifeOS y la familia de modelos Sentinel R-08. No se trata de un modelo de lenguaje entrenado, sino del componente de tokenización que sirve de motor léxico a los modelos compactos de dicha familia, como Sentinel R-08 v7 (44,5M de parámetros) y Sentinel R-08 v7.2a (51,6M de parámetros).
+gpTommy-32k es un tokenizador y vocabulario BPE para italiano desarrollado por Thomas Seri (Sentinel), publicado en Hugging Face bajo el identificador Tom2701/gpTommy-32k. No se trata de un modelo de lenguaje con pesos entrenados, sino de un componente de tokenizacion: un vocabulario de 32.768 piezas (de ahi el sufijo "32k", que hace referencia al tamano del vocabulario y no a la longitud de contexto) y el codigo Python necesario para codificar y decodificar texto. Su proposito es ofrecer una tokenizacion sin perdida para el italiano, de modo que cualquier texto codificado y decodificado vuelva a ser identico al original.
 
-El problema que aborda es la fragmentación del texto italiano en los tokenizers BPE calibrados sobre inglés (GPT-4, LLaMA, Mistral), que parten palabras como «cuscinetto» o «manutenzione» en tres o cuatro subtokens arbitrarios. Esto incrementa la longitud efectiva del contexto, el coste computacional y el riesgo de errores ortográficos en la generación. gpTommy-32k propone una codificación determinista en la que el 90,9% del vocabulario (29.775 entradas) corresponde a palabras italianas completas, incluyendo formas flexionadas, conjugaciones verbales y léxico técnico-científico.
+La version 4, actualizada el 18 de noviembre de 2026, sustituye a la version 2 y cambia los identificadores de los tokens, por lo que un modelo entrenado con la version anterior debe seguir usandose con aquella. La innovacion principal es el tratamiento explicito de mayusculas mediante marcas separadas (una para inicial mayuscula, otra para palabra completa en mayusculas, etc.), lo que permite que "Il" e "il" compartan la misma pieza base, ademas de piezas dedicadas a espacios, saltos de linea e indentacion utiles para codigo. El vocabulario reserva los ID 0-31 para roles de chat y tokens especiales, y los ID 64-319 para los 256 bytes UTF-8, garantizando cobertura de cualquier caracter.
 
-La relevancia del proyecto es acotada pero específica: ofrece un tokenizer autónomo sin dependencias externas, con un esquema de identificadores interpretable por categoría, orientado a investigación lingüística y a modelos pequeños de dominio italiano. No hay evidencia publicada de benchmarks del tokenizer ni de su integración en modelos de gran escala.
+La relevancia actual del proyecto radica en la mejora de eficiencia medida en caracteres por pieza: en textos legislativos italianos de EUR-Lex alcanza 5,25 caracteres por pieza frente a 3,89 de la version 2 y 2,93 de GPT-2, lo que supone un 26% menos de piezas que la version 2 y un 44% menos que GPT-2 para el mismo texto. La licencia es no comercial con restricciones eticas (gptommy-non-commercial-v2), lo que limita su adopcion en productos comerciales sin acuerdo previo con el autor.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Tokenizer léxico determinista con esquema de identificadores `SSvvv` (scheda + fila); no es un modelo neuronal |
-| Parámetros totales | no disponible (el artefacto es un vocabulario, no un modelo de parámetros) |
-| Parámetros activos | no aplica |
-| Longitud de contexto | no disponible (el sufijo "32k" hace referencia al tamaño del vocabulario, no a la ventana de contexto) |
-| Tipos de cuantización | no aplica |
-| Idiomas soportados | italiano (91% del vocabulario son palabras italianas completas; incluye algunas formas latinas) |
-| Licencia | Non-Commercial Research License con restricciones éticas (exclusión de usos bélicos, propaganda y usos lesivos) |
-| Formato de pesos | no disponible; se distribuye un script Python `gptommy_tokenizer.py` sin dependencias externas |
+| Arquitectura | Tokenizador BPE (byte pair encoding) con vocabulario de 32.768 piezas; no es un modelo neuronal |
+| Parametros totales | No aplica (no es un modelo de lenguaje con pesos) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No aplica (el "32k" del nombre se refiere al vocabulario, no al contexto) |
+| Tipos de cuantizacion | No aplica |
+| Idiomas soportados | Italiano (principal); el vocabulario cubre cualquier texto mediante los 256 bytes UTF-8 de reserva |
+| Licencia | gptommy-non-commercial-v2 (uso no comercial con restricciones eticas; licencia comercial bajo contacto) |
+| Formato de pesos | No aplica; se distribuyen `gptommy_v4.py`, `gpTommy_v4_IT_vocab_by_id.txt`, `vocab.json` y `MANIFEST.json` |
 
 ## Arquitectura y entrenamiento
 
-El componente no es un transformer ni un modelo neuronal: es un vocabulario léxico con una codificación determinista de cinco cifras `SSvvv`. Las dos primeras cifras (`SS`, de `00` a `26`) identifican la scheda o categoría, que en el rango `01`–`26` corresponde a la letra inicial A–Z. Las tres restantes (`vvv`) identifican la fila o lema dentro de esa scheda. La scheda `00` (IDs `00000`–`00999`) agrupa tokens especiales de chat (`<|user|>`, `<|assistant|>`, `<|system|>`), puntuación, dígitos y símbolos matemáticos.
+El componente es un tokenizador BPE escrito desde cero por el autor, sin copiar vocabularios de terceros. El vocabulario se organiza en tramos con proposito definido: ID 0-31 para roles de chat y especiales (`<|eos|>` = 2, `<|pad|>` = 3, `<|unk|>` = 4); ID 32-63 para marcas de mayuscula, ataque, espacios, saltos de linea e indentacion; ID 64-319 para los 256 bytes UTF-8; ID 320-626 para caracteres individuales; ID 627-1.051 para elisiones y piezas fijas (`▁l'`, `▁dell'`, `▁qu'`); y ID 1.052-32.767 para 31.716 piezas aprendidas. Los primeros 1.052 ID son identicos en todos los vocabularios gpTommy v4 (ingles, frances, espanol, aleman).
 
-La ripartición declarada de los 32.768 identificadores es: 29.775 palabras italianas completas (90,9%), 1.925 caracteres individuales, dígitos y símbolos (5,9%) y 1.069 tokens especiales de control y chat (3,2%). El tokenizer se implementa en un único archivo Python autocontenido, sin dependencias de librerías pesadas, con métodos `encode` y `decode`. No se documenta en la información disponible ningún proceso de entrenamiento estadístico, corpus de ajuste, RLHF ni técnica de decodificación asociada.
+Los datos de construccion del vocabulario italiano proceden en un 90% de textos italianos de FineWeb-2 (ODC-By 1.0), Wikipedia y Wikisource en italiano (CC BY-SA 3.0 / GFDL), y en un 10% de codigo de codeparrot/github-code-clean con licencias permisivas (MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, CC0-1.0, Unlicense). La innovacion tecnica destacable es el esquema de mayusculas sin perdida: un signo para la inicial mayuscula, otro para palabra completa en mayusculas, otro para trazos en mayuscula y otro para mayusculas internas en nombres como `HTTPServer`, de modo que "Il" e "il" comparten pieza base. Ademas, el espacio se integra dentro de la pieza (`▁motore`), la puntuacion y los apostrofos se adhieren automaticamente, y la decodificacion es exacta (`decode(encode(texto)) == texto`).
 
 ## Capacidades
 
-- Tokenización y detokenización de texto italiano con asignación de un token atómico por palabra completa en el 90,9% de los casos.
-- Cobertura de formas base, singulares, plurales, verbos conjugados y léxico técnico-científico italiano.
-- Soporte de tokens especiales de control para plantillas de chat: `<|user|>`, `<|assistant|>`, `<|system|>`.
-- Codificación de puntuación, dígitos y operadores matemáticos (`+`, `-`, `=`, `*`, `%`) en la scheda `00`.
-- Funcionamiento sin dependencias externas, lo que facilita su integración en entornos restringidos.
-- Identificadores interpretables por categoría léxica, lo que permite inspección y depuración directa del vocabulario.
-- No dispone de capacidades de generación, razonamiento, tool calling, agentes, visión ni audio por sí mismo; estas dependen del modelo que lo utilice.
+- Tokenizacion sin perdida de texto en italiano: cualquier cadena se codifica y decodifica de forma identica al original.
+- Cobertura universal de caracteres mediante 256 piezas de reserva para bytes UTF-8.
+- Manejo explicito de mayusculas, espacios, saltos de linea e indentacion como piezas separadas.
+- Piezas dedicadas a elisiones y contracciones italianas (`▁l'`, `▁dell'`, `▁qu'`), frecuentes en prosa y legislacion.
+- Reserva de ID 0-31 para roles de chat y tokens especiales, con proteccion frente a inyeccion de tokens especiales desde texto normal.
+- Funcion `tokenizer_fingerprint` para verificar la integridad del vocabulario.
+- Implementacion en Python que solo requiere la biblioteca estandar (probado con Python 3.9).
+- No incluye generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni capacidades de agente: es exclusivamente un tokenizador.
 
 ## Casos de uso
 
-- Preprocesado de corpus italianos para investigación lingüística: el esquema `SSvvv` permite agrupar estadísticas de frecuencia por letra inicial y por lema, facilitando análisis de cobertura léxica sobre textos técnicos o literarios.
-- Entrenamiento de modelos compactos de dominio italiano: los modelos Sentinel R-08 (44,5M y 51,6M de parámetros) emplean este vocabulario como motor léxico, de modo que un equipo puede replicar la configuración para experimentos de bajo coste con vocabulario nativo.
-- Reducción de la longitud de secuencia en pipelines de NLP italianos: al mapear palabras completas a un único ID, se reduce el número de tokens por frase frente a tokenizers BPE calibrados en inglés, lo que abarata el cómputo en modelos pequeños.
-- Evaluación comparativa de tokenizers: sirve como referencia léxica para medir la fragmentación de tokenizers comerciales sobre un corpus italiano y cuantificar el exceso de tokens por palabra.
-- Prototipado de asistentes conversacionales en italiano: los tokens especiales de chat permiten construir plantillas de diálogo multi-turno sin definir un esquema propio.
-- Docencia y divulgación sobre tokenización: la correspondencia directa entre ID y categoría gramatical o letra inicial hace el vocabulario inspeccionable, útil para explicar cómo funciona la tokenización sin caja negra.
-- Integración en herramientas de corrección ortográfica o normalización léxica: la decodificación determinista permite reconstruir el texto original sin ambigüedad de subtokens.
+- Entrenamiento de modelos de lenguaje en italiano: el vocabulario ofrece mayor compresion que GPT-2 en textos italianos (5,25 frente a 2,93 caracteres por pieza en leyes UE), lo que reduce el numero de tokens necesarios y el coste de entrenamiento e inferencia para la misma cantidad de texto.
+- Procesamiento de documentacion legal europea: las piezas fijas para elisiones y la compresion medida sobre textos de EUR-Lex lo hacen adecuado para pipelines que ingieren legislacion italiana con alta densidad de contracciones.
+- Preprocesado de corpus mixtos texto-codigo: el 10% del vocabulario se entreno con codigo de licencias permisivas y las piezas de indentacion y saltos de linea facilitan el tratamiento de repositorios en pipelines de analisis estatico.
+- Sistemas de chat con roles estructurados: los ID 0-31 reservados para roles permiten marcar system, user y assistant sin que el texto del usuario pueda producir accidentalmente un token especial, lo que mitiga inyeccion de roles.
+- Tokenizacion de textos multilingues con foco italiano: aunque el vocabulario esta optimizado para italiano, los 256 bytes UTF-8 de reserva garantizan que textos en otros idiomas se codifiquen sin perdida, util en corpus mixtos.
+- Verificacion de integridad en produccion: `tokenizer_fingerprint` y `MANIFEST.json` con huellas SHA-256 permiten auditar que el vocabulario desplegado coincide con el versionado, util en entornos regulados.
+- Migracion controlada de modelos existentes: la disponibilidad de la version 2 en el tag `v2.0.0` permite mantener modelos antiguos y migrar de forma planificada a la version 4.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente menciona un resultado del modelo asociado Sentinel R-08 v7.2a (82,51% en BLiMP), que no corresponde al tokenizer sino al modelo que lo emplea, y no se aportan métricas de fertilidad, compresión ni cobertura sobre corpus para gpTommy-32k.
+Los datos publicados miden caracteres por pieza (mayor es mejor) sobre textos de leyes UE de EUR-Lex y 177 documentos italianos no publicos, excluidos de los datos de construccion del vocabulario:
+
+| Idioma y textos | gpTommy v4 | gpTommy v2 | GPT-2 |
+|---|---:|---:|---:|
+| Italiano, leyes UE | 5,25 | 3,89 | 2,93 |
+| Italiano, 177 documentos | 4,32 | 3,32 | 2,75 |
+| Ingles, leyes UE | 5,02 | 4,14 (141 no exactos) | 5,29 |
+| Frances, leyes UE | 4,88 | 3,58 (50 no exactos) | 3,01 |
+| Espanol, leyes UE | 4,89 | 3,94 | 2,99 |
+| Aleman, leyes UE | 4,46 | 3,29 (145 no exactos) | 2,58 |
+
+En italiano legislativo, gpTommy v4 usa un 26% menos de piezas que la version 2 y un 44% menos que GPT-2 (que tiene 50.257 piezas). En ingles, GPT-2 sigue ligeramente por delante porque incorpora piezas ya en mayusculas, mientras gpTommy emplea una marca separada. La version 2 no reproducia exactamente parte de los textos en ingles, frances y aleman, y esos textos se excluyen de su conteo. No se han publicado resultados de benchmarks de modelos de lenguaje en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El tokenizer es un script Python sin dependencias externas; se ejecuta en CPU y no requiere VRAM.
-- No necesita GPU para funcionar: el coste es el de cualquier operación de búsqueda en diccionario sobre 32.768 entradas.
-- Cabe en cualquier equipo, incluidos entornos embebidos y contenedores mínimos.
-- Opciones de despliegue: importación directa del módulo `gptommy_tokenizer` en Python; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles; no se publican mediciones de tokens por segundo ni de coste de codificación.
+- No requiere GPU: es un tokenizador en Python puro que solo usa la biblioteca estandar.
+- VRAM estimada: 0 GB; el vocabulario de 32.768 piezas ocupa del orden de unos pocos MB en memoria.
+- GPU recomendadas: no aplica; cualquier CPU sirve.
+- Cabe en cualquier equipo, incluidos portatiles y entornos embebidos con Python 3.9 o superior.
+- Opciones de despliegue: importacion directa del modulo `gptommy_v4` en Python; no hay integracion publicada con vLLM, llama.cpp, Ollama ni TGI, ya que estos requieren pesos de modelo, no solo un tokenizador.
+- Latencia y throughput: no disponibles en la informacion proporcionada; al ser Python puro, se espera un rendimiento inferior al de tokenizadores implementados en Rust o C++, aunque no se han publicado cifras.
 
 ## Comparativa con modelos similares
 
-| Criterio | gpTommy-32k | Tokenizer BPE tipo LLaMA | Tokenizer BPE tipo Mistral |
-|---|---|---|---|
-| Tipo | Léxico determinista por palabras | BPE estadístico | BPE estadístico |
-| Tamaño de vocabulario | 32.768 | ~32.000 | ~32.000 |
-| Cobertura de palabras italianas completas | 29.775 (90,9%) | No documentada; fragmentación frecuente | No documentada; fragmentación frecuente |
-| Idiomas | Italiano | Multilingüe con sesgo inglés | Multilingüe con sesgo inglés |
-| Licencia | Non-Commercial Research License | Según modelo (habitualmente permisiva) | Según modelo (habitualmente permisiva) |
-| Dependencias | Ninguna | Librerías de tokenizers | Librerías de tokenizers |
-| Uso comercial | Restringido | Habitualmente permitido | Habitualmente permitido |
+| Tokenizador | Vocabulario | Italiano (leyes UE) | Licencia | Formato |
+|---|---:|---:|---|---|
+| gpTommy v4 (IT) | 32.768 | 5,25 car./pieza | No comercial (gptommy-non-commercial-v2) | Python + txt/json |
+| gpTommy v2 (IT) | 32.768 | 3,89 car./pieza | No comercial | Python |
+| GPT-2 | 50.257 | 2,93 car./pieza | MIT (pesos GPT-2) | BPE estandar |
+| gpTommy v4 (EN/FR/ES/DE) | 32.768 | No aplica (otras lenguas) | No comercial | Python + txt/json |
 
-No se dispone de datos comparativos de fertilidad ni de compresión sobre corpus italiano para ninguno de los tres, por lo que la comparación cuantitativa de rendimiento no está disponible.
+La comparativa se limita a tokenizadores, dado que gpTommy-32k no es un modelo de lenguaje. Frente a GPT-2, gpTommy v4 mejora la compresion en italiano pero pierde en ingles; frente a su version 2, gana en todas las lenguas medidas y garantiza decodificacion exacta en todos los textos.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni razona; cualquier expectativa de uso como LLM es incorrecta.
-- El sufijo "32k" se refiere al tamaño del vocabulario, no a una ventana de contexto de 32.000 tokens; no debe interpretarse como contexto largo.
-- La licencia es Non-Commercial Research License, con restricciones éticas explícitas (exclusión de usos bélicos, propaganda y usos lesivos); el uso en producción requiere contacto con el autor.
-- No se documentan sesgos lingüísticos medidos ni evaluación de cobertura sobre corpus reales; la cifra del 90,9% procede de la propia model card y no está verificada de forma independiente.
-- El vocabulario está orientado exclusivamente al italiano; no hay soporte declarado para otras lenguas más allá de algunas formas latinas.
-- No se especifican el formato de distribución de los pesos, la versión de Python soportada ni pruebas de compatibilidad con frameworks de inferencia estándar.
-- El proyecto tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, sin señales de adopción externa.
-- La fecha de creación del repositorio (2026-11-02) es posterior a la fecha actual de referencia habitual, lo que conviene verificar antes de citar el recurso.
+- No es un modelo de lenguaje: no genera texto, no razona y no ejecuta tareas de NLP por si mismo; solo tokeniza.
+- Licencia no comercial con restricciones eticas (gptommy-non-commercial-v2); el uso comercial requiere acuerdo con el autor a traves de sentinelhub.eu.
+- Los ID cambiaron entre la version 2 y la version 4: un modelo entrenado con la version 2 no funciona correctamente con el vocabulario v4, y viceversa.
+- El rendimiento en ingles es inferior al de GPT-2 en caracteres por pieza, segun los datos del propio autor.
+- La implementacion en Python puro puede ser mas lenta que tokenizadores compilados en pipelines de alto throughput; no se han publicado cifras de latencia.
+- Parte de los textos de evaluacion italianos (177 documentos) no son publicos, por lo que la medicion no es completamente reproducible de forma externa.
+- El repositorio registra 0 descargas y 0 likes en Hugging Face, y la libreria declarada es `custom_code`, lo que implica que no se integra de forma nativa con `transformers` sin adaptacion.
+- No se dispone de informacion sobre sesgos, alucinacion o comportamiento en produccion, ya que el componente no genera contenido.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Tom2701/gpTommy-32k
-- Repositorio GitHub del vocabulario: https://github.com/Thomasseri/gpTommy-32k
-- Sitio oficial: https://www.sentinelhub.eu
-- Modelo Sentinel R-08 v7 (44,5M): https://huggingface.co/Tom2701/R-08 | https://github.com/Thomasseri/R-08
-- Modelo Sentinel R-08 v7.2 (51,6M): https://huggingface.co/Tom2701/R-08-v7.2 | https://github.com/Thomasseri/R-08-v7.2
-- Modelo Sentinel R-08 v7.2a (51,6M): https://huggingface.co/Tom2701/R-08-v7.2a | https://github.com/Thomasseri/R-08-v7.2a
-- Baseline transformer de control (44,9M): https://huggingface.co/Tom2701/R-08-Transformer-Baseline | https://github.com/Thomasseri/R-08-Transformer-Baseline
+- Tag de la version 2: https://huggingface.co/SentinelHub/gpTommy-32k/tree/v2.0.0
+- Sitio del autor: https://www.sentinelhub.eu
+- Version en ingles: https://huggingface.co/SentinelHub/gpTommy-32k-EN y https://github.com/Thomasseri/gpTommy-32k-EN
+- Version en frances: https://huggingface.co/SentinelHub/gpTommy-32k-FR y https://github.com/Thomasseri/gpTommy-32k-FR
+- Version en espanol: https://huggingface.co/SentinelHub/gpTommy-32k-ES y https://github.com/Thomasseri/gpTommy-32k-ES
+- Version en aleman: https://huggingface.co/SentinelHub/gpTommy-32k-DE y https://github.com/Thomasseri/gpTommy-32k-DE
+- Licencia: LICENSE.md (en el repositorio de Hugging Face)

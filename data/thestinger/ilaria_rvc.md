@@ -2,86 +2,99 @@
 
 ## Resumen
 
-Ilaria_RVC es un modelo publicado en Hugging Face por el usuario TheStinger bajo licencia MIT. Por su identificador y por el repositorio de GitHub asociado (TheStingerX/Ilaria-RVC-Mainline), se trata de un modelo orientado a la conversión de voz (voice conversion) basado en la familia RVC (Retrieval-based Voice Conversion). No es un modelo de lenguaje: no genera texto ni razona, sino que transforma una señal de audio de entrada en otra voz objetivo manteniendo el contenido lingüístico y la prosodia.
+Ilaria RVC es una interfaz web de escritorio para conversion de voz y entrenamiento de modelos de voz, construida sobre Mainline RVC (Retrieval-based Voice Conversion). El repositorio lo mantiene el usuario TheStinger y no contiene un modelo de lenguaje ni pesos de un transformer generativo: es un paquete de software que empaqueta el runtime de inferencia y entrenamiento de RVC junto con utilidades de gestion de modelos. El pipeline declarado en Hugging Face es audio-to-audio y el tag principal es voice-conversion.
 
-La información pública disponible es extremadamente escasa. La model card en Hugging Face se limita a declarar la licencia MIT sin ningún contenido técnico adicional, y el repositorio de GitHub asociado describe opciones de conversión "avanzadas" sin detallar arquitectura, dataset de entrenamiento ni métricas. El modelo registra 0 descargas y 0 likes en el momento de la consulta, lo que sugiere una publicación reciente y sin validación comunitaria.
+El proyecto resuelve el problema de orquestar el flujo completo de RVC sin necesidad de montar manualmente el entorno: importacion de modelos de voz (`.pth` mas `.index`), conversion por lotes, entrenamiento con checkpoints reanudables, descarga de pares generador/discriminador preentrenados, analisis de audio y sintesis de voz con conversion RVC opcional. La version documentada es la 2.3.0, distribuida como ZIP para Windows de aproximadamente 5,03 GB con runtime PyTorch 2.10.0 y CUDA 12.8, y tambien como notebook de Kaggle para entornos Linux.
 
-Por tanto, esta ficha se redacta con los pocos datos verificables disponibles y marca explícitamente como "no disponible" todo aquello que no puede confirmarse. Es relevante para desarrolladores interesados en pipelines de conversión de voz, pero debe tratarse con cautela: al no haber benchmarks, documentación ni tracción, no es recomendable para producción sin una evaluación propia exhaustiva.
+Es relevante ahora por dos motivos: incorpora el generador MRF HiFi-GAN para entrenamiento e inferencia, amplia el catalogo de preentrenados a 15 pares generador/discriminador en frecuencias de 32, 40 y 48 kHz, y anade soporte de embedders alternativos (HuBERT Base en portugues, subida de HuBERT personalizado). No obstante, conviene subrayar que el repositorio ocupa 80,8 GB y que no se trata de un modelo con parametros, contexto ni benchmark publicados en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RVC (Retrieval-based Voice Conversion); detalles concretos no disponibles |
+| Arquitectura | RVC (Retrieval-based Voice Conversion) sobre Mainline RVC; vocoder HiFi-GAN y variante MRF HiFi-GAN; embedders ContentVec y HuBERT; extractor de pitch RMVPE |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no aplica (no es un modelo MoE) |
 | Longitud de contexto | no aplica (modelo de audio, no de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la conversión de voz es independiente del idioma en principio, pero no se documenta) |
+| Idiomas soportados | en (declarado en la model card); embedder HuBERT Base en portugues como opcion de inferencia |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | `.pth` (modelo de voz) y `.index` (indice de retrieval); paquete de distribucion en ZIP; runtime PyTorch |
 
 ## Arquitectura y entrenamiento
 
-El nombre y el repositorio asociado sitúan el modelo en la familia RVC (Retrieval-based Voice Conversion), una técnica de conversión de voz a voz que combina un extractor de características de contenido (típicamente HuBERT o similar), un codificador de timbre basado en embeddings de hablante y un decoder generativo (a menudo un vocoder tipo HiFi-GAN o un modelo basado en VITS). Sin embargo, la información proporcionada no confirma ninguno de estos componentes para esta instancia concreta.
+Ilaria RVC no define una arquitectura propia: es una capa de interfaz y orquestacion sobre Mainline RVC, el proyecto de conversion de voz basado en retrieval. El pipeline tipico combina un embedder de representaciones (ContentVec por defecto, con HuBERT Base y HuBERT personalizado como alternativas), un extractor de pitch (RMVPE, con controles de registro alto para notas agudas de canto en la version 2.3.0) y un vocoder generativo. En 2.3.0 se incorpora MRF HiFi-GAN para entrenamiento e inferencia, ademas de HiFi-GAN clasico, con pares generador/discriminador preentrenados a 32, 40 y 48 kHz.
 
-No se dispone de datos sobre el volumen de audio de entrenamiento, la composición del dataset, el hablante o hablantes objetivo, ni sobre si se aplicaron técnicas de refinamiento como fine-tuning perceptual o discriminadores adversarios. Tampoco se documentan innovaciones técnicas específicas. Todo ello debe considerarse "no disponible" hasta que el autor publique una model card sustantiva.
+El entrenamiento se gestiona desde la propia interfaz: importacion y comprobacion de datasets, cola de entrenamiento, previsualizacion de audio, checkpoints reanudables, progreso en vivo con ETA y TensorBoard embebido. Para RVC v2 se permite subir y guardar un HuBERT personalizado, que se selecciona automaticamente y se arrastra al modelo de voz exportado. No se especifican en la informacion disponible el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, algo esperable al no tratarse de un modelo de lenguaje.
 
 ## Capacidades
 
-- Conversión de voz a voz: transformación del timbre de una grabación de entrada hacia una voz objetivo, presumiblemente la voz "Ilaria" que da nombre al modelo.
-- Preservación de contenido lingüístico y prosodia, como es habitual en la familia RVC (no confirmado explícitamente en la documentación).
-- Procesamiento de audio, no de texto: no genera lenguaje ni responde a prompts textuales.
-- Soporte de tool calling / function calling: no disponible (no aplica a un modelo de audio de este tipo).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no aplica).
-- Capacidades multilingües: no documentadas.
-- Capacidades especiales (modo thinking, visión, audio de entrada/salida): la única capacidad esperable es la conversión de audio; el resto no disponible.
+- Conversion de voz audio-audio con un modelo de voz existente, en modo individual y por lotes.
+- Entrenamiento de modelos de voz propios a partir de un dataset, con checkpoints reanudables y monitorizacion en TensorBoard.
+- Gestion de modelos: descarga e importacion de modelos, inspeccion de `.pth` e `.index`, fusion de modelos de voz compatibles y exportacion en ZIP.
+- Descarga de pares generador/discriminador preentrenados (15 pares en 2.3.0) y de embedders opcionales.
+- Sintesis de voz (text-to-speech) con conversion RVC opcional en la misma interfaz; integracion con ElevenLabs mediante clave de API y seleccion de voz.
+- Control de pitch, efectos de audio y controles RMVPE de registro alto con modos de pitch, limites de deteccion y previsualizacion.
+- Herramientas de analisis de audio: forma de onda, espectrograma, pitch, niveles y silencios.
+- Ejecucion en Windows con runtime CUDA empaquetado y en Kaggle mediante notebook Linux.
 
 ## Casos de uso
 
-- Doblaje y localización de contenido: usar el modelo para transformar la voz de un actor o narrador hacia una voz consistente en varios clips, manteniendo la sincronización y la entonación originales. Adecuado si la calidad de conversión es suficiente, algo que debe validarse empíricamente al no haber benchmarks.
-- Producción de audiolibros y pódcasts: convertir grabaciones de un mismo locutor a una voz objetivo uniforme para toda la serie, reduciendo la necesidad de regrabaciones.
-- Prototipado de asistentes de voz personalizados: generar una voz de marca concreta a partir de muestras de referencia para demos y pruebas de concepto, dado que la licencia MIT permite uso comercial sin restricciones adicionales.
-- Anonimización de voz: transformar la voz de un hablante en una voz sintética distinta para proteger su identidad en grabaciones que deban publicarse, siempre que se verifique que el contenido se preserva inteligiblemente.
-- Investigación en conversión de voz: servir como punto de partida o baseline para experimentos académicos con RVC, comparando configuraciones de extracción de contenido y vocoders.
-- Creación de contenido para redes y videojuegos: generar variaciones de voz de personajes a partir de un conjunto reducido de muestras, integrado en pipelines de postproducción de audio.
-- Integración en herramientas de edición de audio: al ser un modelo pequeño y de licencia permisiva, puede envolverse en un servicio local o en una CLI para procesar lotes de archivos sin depender de APIs de terceros.
+- Doblaje y localizacion de contenido: convertir la voz de un actor o narrador a una voz objetivo manteniendo prosodia y tono, usando el modo por lotes para procesar episodios completos de una sola pasada.
+- Produccion musical y covers: aplicar un modelo de voz entrenado sobre pistas vocales, con controles RMVPE de registro alto para notas agudas de canto y previsualizacion antes de exportar.
+- Creacion de voces sinteticas personalizadas: entrenar un modelo RVC v2 con un dataset propio, exportarlo en ZIP y reutilizarlo en inferencia o compartirlo con el equipo.
+- Prototipado de asistentes de voz: combinar el TTS integrado (o ElevenLabs) con la conversion RVC para generar locuciones con una identidad vocal concreta en una sola interfaz.
+- Postproduccion de podcast y audiolibros: normalizar y analizar niveles, silencios y pitch con el Audio Analyzer y despues aplicar conversion de voz para unificar la timbrica entre episodios.
+- Investigacion en conversion de voz: comparar embedders (ContentVec, HuBERT Base en portugues, HuBERT personalizado) y vocoders (HiFi-GAN, MRF HiFi-GAN) sobre el mismo dataset sin reconfigurar el entorno.
+- Formacion y demostraciones: desplegar el entorno en Kaggle con GPU NVIDIA para talleres, ya que el notebook instala PyTorch 2.10.0 con CUDA 12.8 en su propio entorno Linux.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas objetivas (MOS, similitud de hablante, error de pitch) ni comparaciones cuantitativas con otros sistemas de conversion de voz.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Los modelos RVC típicos suelen ejecutarse en GPUs consumer de gama media (4-8 GB), pero no hay confirmación para esta instancia.
-- GPU recomendadas: no disponible. Por analogía con la familia RVC, cabría esperar compatibilidad con RTX 3060/4060 y superiores, pero debe verificarse.
-- ¿Cabe en GPU consumer?: probablemente sí, dado el tamaño habitual de los modelos RVC, aunque no está documentado.
-- Opciones de despliegue: no disponible. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a LLMs, no aplicables). El repositorio de GitHub asociado sugiere una aplicación propia de conversión.
-- Latencia y throughput estimados: no disponible.
+- GPU NVIDIA obligatoria en Windows; el paquete completo 2.3.0 ocupa aproximadamente 5,03 GB y requiere un driver compatible.
+- Runtime empaquetado PyTorch 2.10.0 + CUDA 12.8 para RTX 50, GTX 16 y RTX 20, 30 y 40.
+- En GPUs Maxwell, Pascal o Volta el lanzador descarga y verifica en el primer uso el runtime PyTorch 2.10.0 + CUDA 12.6 (registro en `cu126-runtime-install.log`).
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada.
+- GPU recomendadas: no disponible; la documentacion solo exige NVIDIA compatible, sin modelos concretos.
+- Despliegue: aplicacion de escritorio en Windows mediante `ILARIA_RVC.bat` (o `ILARIA_RVC_LOGS.bat` para consola) y notebook de Kaggle con acelerador NVIDIA; no se documentan opciones vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Licencia | Documentación | Disponibilidad |
-|---|---|---|---|---|
-| Ilaria_RVC (TheStinger) | Conversión de voz RVC | MIT | Mínima (solo licencia) | Hugging Face, 0 descargas |
-| RVC (proyecto original, RVC-Project) | Conversión de voz RVC | MIT | Extensa | GitHub, amplia adopción |
-| Modelos de voz comerciales (p. ej. ElevenLabs) | Conversión/síntesis de voz | Propietaria | Extensa | API de pago |
+| Sistema | Tipo | Licencia | Idiomas | Formatos | Notas |
+|---|---|---|---|---|---|
+| Ilaria RVC 2.3.0 | Interfaz + runtime RVC sobre Mainline RVC | MIT | en (declarado); embedder pt opcional | `.pth` + `.index`, ZIP | Incluye entrenamiento, TTS y analisis de audio en una sola app |
+| Mainline RVC (RVC-Project) | Framework de conversion de voz | no disponible en la informacion | no disponible | `.pth` + `.index` | Base tecnica sobre la que se construye Ilaria; interfaz web Gradio |
+| RVC variantes comunitarias | Interfaces sobre RVC | variable | variable | `.pth` + `.index` | No se dispone de datos verificables para comparar parametros ni rendimiento |
 
-No se dispone de datos de parámetros, contexto ni rendimiento de Ilaria_RVC que permitan una comparación cuantitativa con alternativas. La comparación cualitativa se limita a licencia y disponibilidad.
+No se dispone de datos de parametros, contexto ni rendimiento de las alternativas en la informacion proporcionada, por lo que la comparacion cuantitativa queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Documentación prácticamente inexistente: la model card solo declara la licencia MIT; no hay arquitectura, dataset, métricas ni instrucciones de uso.
-- Sin validación comunitaria: 0 descargas y 0 likes en Hugging Face, lo que impide inferir calidad o estabilidad.
-- Riesgo de alucinación: no aplica en el sentido de texto, pero sí existe riesgo de artefactos, pérdida de inteligibilidad o distorsión en la conversión de voz, sin métricas publicadas que lo cuantifiquen.
-- Sesgos conocidos: no disponibles; en modelos de voz, los sesgos suelen manifestarse como peor calidad en determinados acentos, géneros o rangos de edad, pero no hay datos para este modelo.
-- Limitaciones de idioma: no documentadas; la conversión de voz puede degradarse en idiomas distintos al del entrenamiento, que se desconoce.
-- Restricciones de licencia: la licencia MIT permite uso comercial y modificación con atribución, pero no cubre posibles derechos sobre la voz objetivo ni sobre los datos de entrenamiento; el usuario debe evaluar riesgos legales de suplantación de voz.
-- Caveat para producción: no es recomendable desplegar en producción sin una evaluación propia de calidad, latencia y robustez, y sin confirmar el origen lícito de la voz y del dataset.
-- Posible ambigüedad de identidad: el nombre "Ilaria" podría corresponder a una persona real; el uso de su voz sintética puede tener implicaciones éticas y legales aunque la licencia del modelo sea permisiva.
+- No es un modelo de lenguaje: no genera texto ni razona; cualquier expectativa de contexto, tool calling o agentes no aplica.
+- El repositorio pesa 80,8 GB, muy por encima del ZIP de 5,03 GB, lo que implica requisitos de almacenamiento y ancho de banda considerables.
+- Dependencia de GPU NVIDIA: no se documenta soporte de inferencia en CPU ni en aceleradores AMD o Apple.
+- El idioma declarado es unicamente `en`; el soporte de portugues se limita al embedder HuBERT Base opcional, no a un multilinguismo general del sistema.
+- Riesgo de uso indebido: la conversion de voz permite suplantacion de identidad; es responsabilidad del usuario obtener consentimiento y cumplir la normativa aplicable sobre datos biometricos y derechos de imagen.
+- La licencia MIT cubre el software, pero los modelos de voz de terceros descargados o entrenados pueden tener sus propias restricciones; conviene revisarlas antes de uso comercial.
+- No hay benchmarks publicados que permitan estimar calidad, latencia o robustez en produccion.
+- La informacion sobre sesgos del modelo es no disponible; al trabajar con voces de referencia, los resultados heredan las caracteristicas del dataset de entrenamiento.
+- Las fechas de creacion y actualizacion del repositorio (2026) no son verificables de forma independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/TheStinger/Ilaria_RVC
-- GitHub asociado: https://github.com/TheStingerX/Ilaria-RVC-Mainline
-- Proyecto RVC original (referencia de la familia): https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI
+- Repositorio en Hugging Face: https://huggingface.co/TheStinger/Ilaria_RVC
+- Descarga Windows 2.3.0: https://huggingface.co/TheStinger/Ilaria_RVC/resolve/main/releases/2.3.0/ILARIA_RVC-2.3.0.zip?download=true
+- Parche manual 2.3.0: https://huggingface.co/TheStinger/Ilaria_RVC/resolve/main/releases/2.3.0/ILARIA_RVC-2.3.0-manual.zip?download=true
+- Archivo de releases: https://huggingface.co/TheStinger/Ilaria_RVC/tree/main/releases
+- Codigo fuente: https://github.com/TheStingerX/Ilaria-RVC
+- Notebook de Kaggle: https://github.com/TheStingerX/Ilaria-RVC/blob/main/Ilaria-RVC-Kaggle.ipynb
+- Changelog: https://github.com/TheStingerX/Ilaria-RVC/blob/main/CHANGELOG.md
+- Creditos y licencias: https://github.com/TheStingerX/Ilaria-RVC#credits-and-license
+- Documentacion: https://docs.ilariarvc.shop/
+- Sitio web: https://ilariarvc.shop/
+- Ko-fi: https://ko-fi.com/ilariaowo
+- Mainline RVC: https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI

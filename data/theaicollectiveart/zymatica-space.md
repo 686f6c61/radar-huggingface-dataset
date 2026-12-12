@@ -2,79 +2,86 @@
 
 ## Resumen
 
-El repositorio `TheAiCollectiveART/zymatica.space` no contiene un modelo de lenguaje convencional, sino la documentación de un protocolo de comunicación semántica denominado "Language-U Semantic Communication Protocol". Según la model card, el proyecto pretende transmitir estados semánticos compactos (coordenadas en un espacio de 6 dimensiones) en lugar de flujos de tokens, reconstruyendo los pesos del modelo y el vocabulario contextual en el receptor. El autor es TheAiCollectiveART (también conocido como DEVS ONE o zymatica.space), y el repositorio cataloga 37 "invenciones fundacionales" con sus correspondientes whitepapers y scripts de verificación.
+Zymatica Kernel es un repositorio publicado en Hugging Face por el usuario TheAiCollectiveART que, segun su model card, contiene el codigo fuente criptografico, matematico y computacional asociado a la novela de ciencia ficcion "200 Amsterdam: The Vertical City", primera parte de la trilogia ZYMATICA del autor Devs One. No se trata de un modelo de lenguaje en el sentido convencional: la model card describe un "kernel raiz autonomo" con un motor nativo en Rust, un hipercubo semantico de 6 dimensiones denominado Language-U, una capa de privacidad ZK-LoRaWAN basada en pruebas Groth16 y un anclaje semantico en la blockchain de Solana.
 
-Es importante señalar que este repositorio no es un modelo de IA descargable con pesos entrenados, sino una colección de especificaciones técnicas y código de demostración. No se proporcionan parámetros, arquitectura de red neuronal, datos de entrenamiento ni benchmarks. La descripción mezcla conceptos técnicos reales (SVD, DCT, LoRa, XOR-FEC) con afirmaciones extraordinarias (transmisión de pesos de modelos por radiofrecuencia, "inflado" de pesos en el receptor) que no están respaldadas por evidencia publicada ni por resultados reproducibles. La relevancia actual del proyecto es dudosa, ya que no hay indicios de validación externa ni adopción por parte de la comunidad.
+El repositorio ocupa aproximadamente 0,1 GB y no declara pipeline de inferencia, arquitectura de red neuronal, numero de parametros ni longitud de contexto. La informacion disponible no permite identificar pesos entrenados ni un proceso de entrenamiento supervisado o por refuerzo. La licencia figura como "other" y el unico idioma declarado es el ingles.
+
+Su relevancia actual es limitada desde el punto de vista de la evaluacion de modelos: se trata de un artefacto de tipo literario-tecnico, no de un modelo listo para produccion. Esta ficha documenta lo que la model card afirma explicitamente y marca como "no disponible" todo aquello que no se puede verificar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de red neuronal estándar; se describe un protocolo de comunicación semántica) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se menciona compresión SVD/DCT, pero sin especificaciones concretas) |
-| Idiomas soportados | en (según metadatos de Hugging Face); la model card menciona "7-language native polyglot compression" sin detallar cuáles |
-| Licencia | other (sin especificar términos) |
-| Formato de pesos | no disponible (el repositorio contiene scripts Python, whitepapers y archivos de arquitectura, no pesos de modelo) |
+| Arquitectura | No disponible (la model card describe un "kernel autonomo" con motor Rust nativo, no una arquitectura de red neuronal) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (segun metadatos del repositorio) |
+| Licencia | Other |
+| Formato de pesos | No disponible (el repositorio contiene codigo fuente y especificaciones, no pesos) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre arquitectura de red neuronal, ya que el repositorio no contiene un modelo entrenado. La model card describe un flujo de procesamiento que incluye: tokenización semántica mediante "Cuneiform-U S-Tokenizer", compresión por rango "LLD-AC", empaquetado en tramas LoRa de 255 bytes con corrección de errores XOR-FEC, y reconstrucción en el receptor mediante "Zero-RAM Meta / Native C JIT Weights Inflation" y "Activation-Aware SVD Residual Holders". También se menciona un "Epigenetic SFT Healing" con pérdida RCRA y un "English Hidden-State Steering" (EHSS/EVG/HSDC).
+La model card no describe una arquitectura de transformer, MoE, SSM ni hibrida. En su lugar, presenta un conjunto de componentes de software y especificaciones matematicas: un hipercubo semantico de 6 dimensiones (Language-U) con empaquetado de radicales cuneiformes en 3 bytes, un hipercubo de octoniones de 8 dimensiones (Z-8D) con arquitectura DWORD atomica de 32 bits, una capa de privacidad ZK-LoRaWAN con pruebas Groth16 sobre la curva BN254 y un motor nativo en Rust con SIMD.
 
-No hay información sobre datos de entrenamiento, número de tokens, ni procesos de RLHF o DPO. Las afirmaciones sobre transmisión de pesos de modelos por radiofrecuencia y reconstrucción dinámica no están respaldadas por documentación técnica verificable ni por experimentos publicados. El repositorio incluye scripts `run_proof.py` para cada invención, pero no se ha podido verificar su funcionamiento ni sus resultados.
+No se proporcionan datos sobre volumen de entrenamiento, composicion del dataset, tokens procesados, ni tecnicas de alineacion como RLHF o DPO. La model card incluye un aviso explicito de que el contenido es material de ficcion cientifica y que los marcos matematicos y circuitos de conocimiento cero descritos son software real, pero no se documenta ningun proceso de entrenamiento de un modelo neuronal.
 
 ## Capacidades
 
-Según la documentación del repositorio, el protocolo pretende ofrecer las siguientes capacidades:
-
-- Compresión semántica de mensajes mediante coordenadas en un espacio de 6 dimensiones.
-- Transmisión de información a través de canales de radio LoRa (915 MHz) con corrección de errores.
-- Reconstrucción de pesos de modelo y vocabulario en el receptor.
-- Compresión de pesos mediante SVD/DCT.
-- Soporte multilingüe (se mencionan 7 idiomas, sin especificar).
-- Generación de salidas semánticas coherentes tras la reconstrucción.
-
-Sin embargo, ninguna de estas capacidades está demostrada con resultados medibles, demos públicas o evaluaciones independientes. No hay evidencia de que el sistema funcione más allá de los scripts de demostración incluidos en el repositorio.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision en el sentido de un modelo de lenguaje.
+- La model card menciona "multi-modal cuneiform vision", "neural voice" y "3D biological microscopy" como pilares del ecosistema, sin especificar interfaces ni resultados verificables.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo se declara ingles en los metadatos del repositorio.
+- Capacidades especiales: se mencionan un "anclaje semantico" en Solana y una "malla de privacidad RF" con pruebas de conocimiento cero, sin detallar su funcionamiento a nivel de API.
 
 ## Casos de uso
 
-Dado que no se ha demostrado el funcionamiento del protocolo, los casos de uso son hipotéticos y se derivan de las afirmaciones del autor:
-
-- Comunicación en entornos de baja conectividad: el protocolo pretende transmitir mensajes semánticos por radio LoRa, lo que podría ser útil en zonas sin cobertura de internet. Sin embargo, no hay pruebas de que la reconstrucción de pesos funcione en la práctica.
-- Compresión de modelos para despliegue en edge: la compresión SVD/DCT podría reducir el tamaño de los pesos, pero no se aportan ratios de compresión ni resultados de calidad.
-- Transmisión de actualizaciones de modelos por canales de banda estrecha: la idea de enviar "semillas" procedimentales en lugar de pesos completos es interesante, pero no está validada.
-- Sistemas de comunicación resilientes a interferencias: el uso de XOR-FEC y tramas LoRa es técnicamente plausible, pero la capa semántica no está probada.
-- Investigación académica sobre comunicación semántica: el repositorio podría servir como referencia conceptual, aunque carece de rigor experimental.
-- Demostraciones de conceptos teóricos: los scripts `run_proof.py` podrían ilustrar partes del protocolo, pero no constituyen un sistema utilizable.
+- Documentacion tecnica de referencia: el repositorio puede consultarse como material complementario de la novela para entender las especificaciones matematicas y criptograficas que el autor describe.
+- Estudio de pruebas de conocimiento cero: los circuitos Groth16 sobre BN254 mencionados pueden servir como ejemplo didactico de construccion de pruebas ZK, aunque no se verifica su correccion ni su eficiencia.
+- Exploracion de representaciones semanticas: el hipercubo de 6 dimensiones con empaquetado de radicales cuneiformes puede interesar a investigadores en representaciones discretas del lenguaje, siempre que se valide de forma independiente.
+- Integracion en prototipos de IoT con LoRaWAN: la capa de privacidad descrita podria inspirar disenos de malla RF con privacidad, aunque no se aportan mediciones de latencia ni de consumo energetico.
+- Analisis de arquitecturas Rust con SIMD: el motor nativo puede revisarse como ejemplo de implementacion de bajo nivel, sin garantias de rendimiento documentadas.
+- Referencia literaria y divulgativa: util para lectores de la trilogia que quieran examinar el codigo citado en la obra.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay datos de MMLU, HumanEval, GSM8K ni ninguna otra evaluación estándar, ya que el repositorio no contiene un modelo de lenguaje evaluable.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No disponible. El repositorio no especifica requisitos de hardware para inferencia, ya que no hay un modelo con pesos. Los scripts de demostración son Python y podrían ejecutarse en cualquier máquina, pero no se indica rendimiento ni latencia.
+- VRAM estimada para inferencia: no disponible (no se declaran pesos ni arquitectura de red).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; el repositorio se describe como un motor nativo en Rust.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No existe una categoría de modelos comparable, ya que este repositorio no es un modelo de lenguaje sino una propuesta de protocolo de comunicación. No se pueden comparar parámetros, contexto ni rendimiento con alternativas como Llama, Mistral o Qwen.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Zymatica Kernel | No disponible | No disponible | Other | Repositorio Hugging Face de 0,1 GB |
+| No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se identifican modelos comparables en la informacion proporcionada, ya que Zymatica Kernel no se presenta como un modelo de lenguaje con parametros y contexto comparables a alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA utilizable: el repositorio contiene documentación y scripts, no pesos de modelo ni una implementación funcional.
-- Afirmaciones no verificadas: las capacidades descritas (transmisión de pesos por radio, reconstrucción dinámica, compresión semántica) no están respaldadas por publicaciones revisadas por pares ni por evaluaciones independientes.
-- Riesgo de desinformación: la terminología técnica se mezcla con conceptos pseudocientíficos, lo que puede inducir a error a desarrolladores que busquen un modelo real.
-- Licencia ambigua: la licencia "other" no especifica términos de uso, lo que impide su uso comercial o académico con seguridad jurídica.
-- Sin mantenimiento ni comunidad: el repositorio tiene 0 descargas y 1 like, lo que indica nula adopción.
-- Fechas inconsistentes: el modelo fue creado en junio de 2026 y actualizado en agosto de 2026, fechas futuras respecto a la fecha actual, lo que sugiere que los metadatos pueden ser incorrectos o manipulados.
-- No apto para producción: no hay documentación de despliegue, ni integración con frameworks como vLLM u Ollama, ni soporte para formatos estándar como safetensors o GGUF.
+- La model card advierte explicitamente de que el contenido esta vinculado a una obra de ficcion y que los nombres y eventos de la historia son imaginarios.
+- No se aportan pesos entrenados ni una arquitectura de red neuronal verificable, por lo que no puede evaluarse como modelo de lenguaje.
+- La licencia "other" no especifica condiciones de uso comercial; es necesario contactar con el autor para aclarar los terminos.
+- Solo se declara soporte de ingles, sin datos sobre calidad en otros idiomas.
+- No hay informacion sobre sesgos, riesgo de alucinacion ni evaluaciones de seguridad.
+- No se documentan resultados de benchmarks, latencia ni requisitos de hardware, lo que impide valorar su idoneidad para produccion.
+- El aviso de la model card senala que las referencias a instituciones y publicaciones reales se usan bajo fair use con fines educativos y narrativos, no como validacion cientifica.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/TheAiCollectiveART/zymatica.space
-- Repositorio relacionado (zymatica-kernel): https://huggingface.co/TheAiCollectiveART/zymatica-kernel
+- Repositorio Hugging Face: https://huggingface.co/TheAiCollectiveART/zymatica.space
 - Perfil del autor en Hugging Face: https://huggingface.co/TheAiCollectiveART
-- Repositorio en GitHub (DannyB-bit/zymatica.space): https://github.com/DannyB-bit/zymatica.space
-- Organización TheAiCollectiveGroup en Hugging Face: https://huggingface.co/TheAiCollectiveGroup/datasets
+- Sitio web oficial: https://zymatica.space/
+- Repositorio GitHub principal: https://github.com/DannyB-bit/zymatica.space
+- Repositorio GitHub del kernel: https://github.com/DannyB-bit/zymatica-kernel
+- Novela en Amazon: https://www.amazon.com/dp/B0HGVC777F
+- Modelo CONSIDER-1 del mismo autor: https://huggingface.co/TheAiCollectiveART/CONSIDER-1

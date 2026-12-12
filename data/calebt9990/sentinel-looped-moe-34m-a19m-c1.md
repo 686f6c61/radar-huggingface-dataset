@@ -2,55 +2,53 @@
 
 ## Resumen
 
-SentinelLooped-MoE-34M-A19M-C1 es un modelo de lenguaje causal compacto entrenado desde cero por el autor independiente calebt9990. Combina dos ideas arquitectonicas poco habituales en modelos de este tamano: una topologia de profundidad recurrente (recurrent-depth) y una mezcla de expertos (MoE) en el nucleo. El resultado es un modelo de 34,4 millones de parametros totales con 19,2 millones activos por token, lo que lo situa en la categoria de modelos ultraligeros para experimentacion.
+SentinelLooped-MoE-34M-A19M-C1 es un modelo de lenguaje causal entrenado desde cero por el autor independiente calebt9990 (Caleb T.), publicado en Hugging Face bajo licencia Apache-2.0. Se trata de un checkpoint de investigacion de escala muy reducida: 34.422.496 parametros totales con 19,2 millones activos por token, gracias a una arquitectura de mezcla de expertos (MoE) combinada con una topologia de profundidad recurrente ("looped transformer"). El propio autor advierte de forma explicita que el modelo no es utilizable para generacion de texto real, chat o codigo, y que la decodificacion voraz cae rapidamente en bucles de repeticion.
 
-El modelo se entreno sobre 497,88 millones de tokens unicos de un corpus curado denominado v4-C1, con un schedule Warmup-Stable-Decay (WSD) y una combinacion de optimizadores Muon NS-5 en 3D por lotes y AdamW. Su interes principal es de investigacion: demuestra que es viable aplicar profundidad recurrente con enrutamiento MoE top-3 en un presupuesto de computo muy reducido, y publica metricas de ganancia por bucle (loop gain) y de equilibrio de carga de expertos.
+El interes del modelo es, por tanto, metodologico: sirve como punto de referencia reproducible para estudios de escalado, ablaciones de arquitectura, analisis de enrutamiento de expertos y evaluacion mediante bits por byte (BPB). Ademas, actua como backbone preentrenado del modelo derivado sentinel-curator-34m-a19m-c1, que si esta pensado para uso practico en filtrado de documentos. El entrenamiento se realizo sobre 497,88 millones de tokens unicos del corpus curado "v4-C1", con un contexto maximo de 1024 tokens y sin ajuste por instrucciones ni alineamiento de seguridad.
 
-Este checkpoint sirve ademas como backbone preentrenado para otro modelo del mismo autor, sentinel-curator-34m-a19m-c1. Esta publicado bajo licencia Apache-2.0, solo en ingles y con pesos en safetensors que requieren codigo personalizado (trust_remote_code) para cargarse.
+Su relevancia actual radica en que ejemplifica una linea de investigacion de bajo coste: arquitecturas recurrentes en profundidad con MoE dispersa que buscan mejorar la eficiencia por parametro activo en regimenes de computo muy limitados, un area de interes creciente para quienes estudian leyes de escalado y alternativas a los transformers densos convencionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con profundidad recurrente (recurrent-depth) y MoE en el nucleo |
-| Parametros totales | 34.422.496 (34,4M) |
-| Parametros activos | 19,2M por token |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en bfloat16; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Transformer causal con profundidad recurrente y MoE (2 capas densas de preludio + 4 capas MoE de nucleo con K=3 repeticiones + 2 capas densas de coda) |
+| Parametros totales | 34.422.496 |
+| Parametros activos | 19,2 M por token |
+| Longitud de contexto | 1024 tokens |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (requiere trust_remote_code) |
+| Formato de pesos | safetensors (con codigo personalizado, `trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-La topologia de profundidad se compone de 2 capas densas de prelude, 4 capas MoE en el nucleo que se reutilizan K=3 veces (16 capas efectivas) y 2 capas densas de coda. El ancho oculto es d=256 con 4 cabezas de atencion. Cada capa del nucleo contiene 32 expertos enrutados mas 1 experto compartido (d_ff=256), con enrutamiento top-3. El modelo se entreno sobre 497,88M tokens unicos del corpus v4-C1 con schedule WSD y optimizacion combinada de Muon NS-5 (en 3D por lotes) y AdamW.
+La arquitectura combina dos ideas: un transformer de profundidad recurrente, en el que un bloque de nucleo se aplica K=3 veces de forma iterativa, y una mezcla de expertos dispersa en ese nucleo. La topologia concreta es de 2 capas densas de preludio, 4 capas MoE de nucleo que, con K=3, dan 16 capas efectivas, y 2 capas densas de coda. La dimension oculta es d=256 con 4 cabezas de atencion. Cada capa de nucleo contiene 32 expertos enrutados mas 1 experto compartido, con d_ff=256 y enrutamiento top-3. El balanceo de carga entre los 32 x 4 expertos se mantiene entre 0,93x y 1,07x, sin expertos muertos. El modelo no implementa cache KV, lo que limita su uso en generacion autoregresiva eficiente.
 
-La innovacion destacable es la profundidad recurrente: las mismas capas MoE se aplican varias veces, de modo que el modelo puede incrementar su computo efectivo en inferencia sin aumentar el numero de parametros. El autor reporta una ganancia por bucle medible: al pasar de K=1 a K=3, el BPB baja de 1,1471 a 1,0907 (una mejora de 0,0564). El equilibrio de carga de expertos se mantiene entre 0,93x y 1,07x en los 32x4 expertos, sin expertos muertos.
+El entrenamiento se realizo desde cero sobre 497,88 millones de tokens unicos del corpus curado "v4-C1", con un schedule Warmup-Stable-Decay (WSD) y un esquema de optimizacion por lotes que combina Muon NS-5 en 3D con AdamW. No se aplico RLHF, DPO ni ningun tipo de ajuste por instrucciones. La metrica principal reportada es BPB (bits por byte) sobre cuatro dominios: 1,29042 de media macro, con 1,12505 en v4_holdout, 1,80991 en pile_math, 0,89209 en pile_code y 1,33462 en pile_wiki. La ganancia por recurrencia (K=1 a K=3) se mide en -0,0564 BPB (de 1,1471 a 1,0907).
 
 ## Capacidades
 
-- Generacion de texto causal en ingles.
-- Razonamiento basico y continuacion de texto tecnico (el ejemplo de la model card arranca con un enunciado matematico sobre numeros primos).
-- Generacion de codigo y matematicas, con BPB relativamente bajo en los dominios pile_code (0,89209) y pile_math (1,80991) del conjunto de evaluacion.
-- Control del numero de bucles en inferencia mediante el parametro num_loops de generate_text.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso explicito.
-- No se documenta modo thinking, vision ni audio.
-- Capacidad multilingue limitada al ingles.
+- Generacion de texto causal basica, limitada a continuaciones cortas y con tendencia fuerte a la repeticion.
+- Modelado de lenguaje y evaluacion de perplejidad/BPB sobre dominios de codigo, matematicas y wikipedia.
+- Enrutamiento MoE analizable: los pesos de los 32 expertos por capa son inspeccionables para estudios de especializacion.
+- Recurrencia en profundidad configurable mediante el parametro `num_loops` en `generate_text`.
+- No dispone de soporte de tool calling ni function calling.
+- No dispone de capacidades de agente ni razonamiento multi-paso.
+- Multilingue: no, solo ingles.
+- No dispone de modo thinking, vision ni audio.
+- Sirve como backbone preentrenado para fine-tuning en tareas de clasificacion y regresion (por ejemplo, filtrado de documentos).
 
 ## Casos de uso
 
-- Experimentacion en arquitecturas recurrent-depth: el modelo permite medir el efecto del numero de bucles sobre la perplejidad en un entorno de bajo coste, gracias a su tamano de 34,4M parametros y a la metrica de loop gain publicada.
-- Investigacion sobre MoE y enrutamiento: con 32 expertos enrutados por capa y equilibrio documentado, sirve para estudiar politicas de balanceo de carga y comportamiento de expertos compartidos en modelos pequenos.
-- Prototipado rapido de pipelines de generacion de texto en ingles: al ocupar decimas de GB, se puede desplegar en cualquier GPU consumer o incluso en CPU para pruebas de integracion.
-- Fine-tuning como backbone: el checkpoint esta pensado como base preentrenada para modelos derivados (el autor lo usa en sentinel-curator), por lo que es adecuado para tareas de ajuste supervisado sobre dominios concretos en ingles.
-- Docencia y demostraciones: su tamano reducido permite ejecutar ejemplos de MoE y profundidad recurrente en portatiles con GPU modesta.
-- Evaluacion comparativa de tecnicas de entrenamiento: el uso de Muon NS-5 y WSD queda documentado, lo que permite reproducir o comparar recetas de optimizacion en modelos de escala similar.
-- Generacion de texto tecnico y matematico de baja exigencia: adecuado para autocompletar enunciados o borradores en dominios de codigo y matematicas, donde sus metricas BPB son mejores.
+- Ablaciones de arquitectura: comparar el efecto de la profundidad recurrente (K=1 frente a K=3) y de la MoE dispersa sobre BPB en un regimen de 34 M de parametros, con un coste de computo minimo y resultados reproducibles.
+- Analisis de enrutamiento de expertos: inspeccionar la distribucion de carga entre los 32 expertos por capa de nucleo para estudiar si emergen especializaciones por dominio (codigo, matematicas, wiki) sin necesidad de entrenar un modelo mayor.
+- Punto de partida para modelos derivados: el checkpoint sirve como inicializacion para fine-tuning supervisado en tareas de clasificacion o regresion, como demuestra el modelo sentinel-curator-34m-a19m-c1 para filtrado de documentos.
+- Validacion de pipelines de entrenamiento: verificar schedules WSD, combinaciones de optimizadores (Muon + AdamW) y estrategias de balanceo de carga antes de escalar a modelos mayores.
+- Docencia e investigacion: ejemplo compacto y ejecutable en CPU o GPU de consumo para explicar transformers recurrentes y MoE en cursos o talleres.
+- Evaluacion de infraestructura de inferencia: probar integraciones con `transformers` y codigo personalizado (`trust_remote_code`) en entornos controlados, dado su tamano de 0,1 GB.
 
 ## Benchmarks y rendimiento
-
-El autor publica metricas de bits por byte (BPB) sobre un conjunto de cuatro dominios, no benchmarks estandar como MMLU o HumanEval.
 
 | Metrica | Valor |
 |---|---|
@@ -59,42 +57,39 @@ El autor publica metricas de bits por byte (BPB) sobre un conjunto de cuatro dom
 | BPB pile_math | 1,80991 |
 | BPB pile_code | 0,89209 |
 | BPB pile_wiki | 1,33462 |
-| Loop gain K=1 | 1,1471 BPB |
-| Loop gain K=3 | 1,0907 BPB |
-| Equilibrio de expertos | 0,93-1,07x (sin expertos muertos) |
+| Loop gain K=1 a K=3 | 1,1471 a 1,0907 (-0,0564 BPB) |
+| Balance de expertos | 0,93-1,07x en 32 x 4 expertos |
 
 No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en bfloat16 para los 34,4M parametros, mas overhead de activaciones y del codigo personalizado; cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; una RTX 3060, RTX 4090 o incluso una GPU integrada son suficientes. Para entrenamiento o fine-tuning, una RTX 3090/4090 o A100 acelera el proceso pero no es imprescindible.
-- Cabe en GPU consumer: si, en practicamente todas las GPU dedicadas modernas y en muchas integradas.
-- Opciones de despliegue: al requerir trust_remote_code y codigo personalizado (metodo generate_text, parametro num_loops), el despliegue esta pensado para transformers con Python. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: inferior a 1 GB en bfloat16 (34,4 M de parametros), por lo que cabe holgadamente en cualquier GPU de consumo.
+- GPU recomendadas: cualquier GPU moderna con al menos 2 GB de VRAM; tambien funciona en CPU para pruebas puntuales.
+- Cabe en GPU de consumo: si, incluidas GTX 1650, RTX 3060, RTX 4090 y similares.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` (unica via documentada); no se ha confirmado soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el modelo carece de cache KV, lo que penaliza la generacion autoregresiva a pesar del tamano reducido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
 |---|---|---|---|---|
-| SentinelLooped-MoE-34M-A19M-C1 | 34,4M totales / 19,2M activos | no disponible | Apache-2.0 | Profundidad recurrente + MoE top-3; solo ingles |
-| SmolLM-135M | 135M | 2.048 tokens | Apache-2.0 | Transformer denso, mas parametros y contexto documentado |
-| TinyLlama-1.1B | 1,1B | 2.048 tokens | Apache-2.0 | Mucho mayor, entrenado sobre 3T tokens |
-| Pythia-70M | 70M | 2.048 tokens | Apache-2.0 | Denso, sin MoE ni recurrencia |
+| SentinelLooped-MoE-34M-A19M-C1 | 34,4 M totales / 19,2 M activos | 1024 | Apache-2.0 | Transformer recurrente + MoE, investigacion |
+| sentinel-curator-34m-a19m-c1 | 34,4 M totales / 19,2 M activos | 1024 | Apache-2.0 | Derivado afinado para filtrado de documentos |
+| Modelos de menos de 100 M tipo GPT-2 small o TinyLlama-like | 100-124 M | 1024-2048 | Variable | Transformers densos, generacion limitada |
 
-La comparacion directa es dificil porque SentinelLooped-MoE es un modelo de investigacion sin benchmarks estandar publicados. Frente a densos de tamano similar, su ventaja es el menor coste por token (19,2M activos) y la posibilidad de escalar computo en inferencia via bucles; su desventaja es la falta de datos comparables y el limitado soporte de herramientas de despliegue.
+La comparacion con alternativas comerciales o de mayor escala no resulta significativa dado el regimen de computo. No se dispone de datos de benchmarks comparables publicados para estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo entrenado solo en ingles; no se garantiza un comportamiento correcto en castellano u otros idiomas.
-- Entrenado sobre menos de 500M tokens, un volumen muy inferior al de modelos de produccion; la calidad y la cobertura del conocimiento son limitadas.
-- Riesgo alto de alucinacion y de generar texto incoherente en dominios poco representados.
-- No se documenta la longitud de contexto soportada, lo que impide planificar usos con ventanas largas.
-- Requiere trust_remote_code y codigo personalizado, lo que implica revisar y auditar el codigo remoto antes de ejecutarlo en produccion.
-- No hay soporte documentado en motores de inferencia estandar (vLLM, llama.cpp, Ollama, TGI), lo que complica el despliegue escalable.
-- Sin descargas ni likes en Hugging Face en el momento de la consulta; no hay validacion externa de la comunidad.
-- La licencia Apache-2.0 permite uso comercial, pero la falta de benchmarks y de garantias de calidad desaconseja su uso en produccion sin evaluacion propia.
-- Sesgos conocidos: no documentados por el autor; al entrenarse sobre un corpus curado no publico, no se puede evaluar la composicion ni los sesgos del dataset.
+- No es utilizable para generacion de texto real: el autor advierte que la decodificacion voraz entra en bucles de repeticion y alucinaciones de forma inmediata.
+- Sin ajuste por instrucciones ni alineamiento de seguridad: no responde a comandos ni sigue formatos conversacionales.
+- Ventana de contexto muy corta (1024 tokens) y ausencia de cache KV, lo que limita su uso en tareas de contexto largo.
+- Solo ingles; no hay soporte multilingue.
+- Riesgo elevado de alucinacion y de repeticion de frases, incluso con temperatura y top-p ajustados.
+- Sesgos: no documentados por el autor, pero al entrenarse sobre un corpus curado propio sin filtrado de sesgos declarado, se deben asumir sesgos del corpus.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo no es apto para produccion por su calidad de generacion.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor; conviene auditar el repositorio antes de desplegarlo en entornos sensibles.
 
 ## Enlaces
 

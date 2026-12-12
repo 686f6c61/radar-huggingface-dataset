@@ -47,11 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "adi2440 (Aditya Parameshwaran) - Hugging Face",
-      "url": "https://huggingface.co/adi2440",
-      "snippet": "adi2440/two_blocks_pi05 ... adi2440/red_block_smol_vla ... adi2440/red_block_xvla ... datasets 7 Sort: Recently updated"
-    }
-  ]
+  "sources": []
 }

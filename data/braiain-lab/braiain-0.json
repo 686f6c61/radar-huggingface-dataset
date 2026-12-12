@@ -53,7 +53,7 @@
       "task": "Text Generation",
       "dataset": "TruthfulQA (MC1)",
       "metric": "mc1 (per-word log-likelihood)",
-      "value": 36.7
+      "value": 29.7
     }
   ],
   "sources": []

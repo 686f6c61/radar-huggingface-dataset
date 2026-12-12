@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "Logics-MLLM/Logics-Parsing-V3",
+  "slug": "logics-mllm-logics-parsing-v3",
+  "author": "Logics-MLLM",
+  "url": "https://huggingface.co/Logics-MLLM/Logics-Parsing-V3",
+  "created_at": "2026-09-18T09:09:24.000Z",
+  "updated_at": "2026-12-12T03:27:00.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3_5",
+    "arxiv:2603.09677",
+    "region:us"
+  ],
+  "likes": 14,
+  "downloads_30d": 290,
+  "trending_score": 0,
+  "parameters": 852985920,
+  "parameters_human": "853.0M",
+  "storage_bytes": 1755069697,
+  "storage_human": "1.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

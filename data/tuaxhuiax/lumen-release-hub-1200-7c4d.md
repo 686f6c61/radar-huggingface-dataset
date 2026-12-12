@@ -2,79 +2,77 @@
 
 ## Resumen
 
-Lumen-3B-Instruct es, según la model card disponible, un modelo de lenguaje de 3.000 millones de parámetros en variante "Instruct", asociado a un ciclo de publicación fechado en noviembre de 2026. El repositorio de Hugging Face `TUaxhuiax/lumen-release-hub-1200-7c4d` no contiene los pesos del modelo, sino un "hub" interno de publicación con directorios `intake/` (dossier de evaluación con `candidates.json`, `eval_ledger.json` y `release_policy.json`) y `releases/` (entradas de release publicadas). El autor del repositorio es el usuario `TUaxhuiax`.
+Lumen-3B-Instruct es, segun la informacion disponible en su repositorio de Hugging Face, un modelo de lenguaje de 3.000 millones de parametros en version Instruct, publicado por el usuario TUaxhuiax bajo el identificador `lumen-release-hub-1200-7c4d`. El repositorio se presenta explicitamente como un "hub interno" para el ciclo de publicacion del modelo, no como un artefacto de pesos listo para inferencia: la model card describe una estructura de directorios con material de evaluacion (`intake/`) y entradas de publicacion (`releases/`), incluyendo ficheros JSON de candidatos, registro de evaluaciones y politica de release.
 
-La información pública es extremadamente escasa: no se especifican arquitectura, longitud de contexto, idiomas, licencia ni formato de pesos, y el repositorio registra 0 descargas y 0 likes en el momento de la consulta. La etiqueta `region:us` es la única metainformación disponible, lo que sugiere una restricción o clasificación regional del repositorio, sin más detalle.
+El tamano del repositorio es de 0,0 GB y las descargas y likes registrados son cero, lo que es coherente con un repositorio de coordinacion interna mas que con una distribucion de pesos. El unico tag tecnico presente es `safetensors`, lo que sugiere que el formato previsto de pesos es safetensors, aunque no se confirma la presencia efectiva de ficheros de pesos en el momento de la consulta.
 
-Por tanto, esta ficha documenta lo que se puede verificar del repositorio y marca explícitamente como "no disponible" todo aquello que la model card no declara. Cualquier evaluación de capacidades, benchmarks o requisitos de hardware queda pendiente de que el autor publique los pesos y la documentación técnica correspondiente.
+Por tanto, esta ficha describe lo que el repositorio declara (nombre, tamano nominal de 3B, caracter Instruct y ciclo de release de noviembre de 2026) y marca como no disponible todo aquello que la informacion proporcionada no cubre: arquitectura concreta, contexto, datos de entrenamiento, licencia, idiomas y resultados de benchmarks. Es relevante ahora como ejemplo de repositorio de coordinacion de releases internas, pero no debe confundirse con una model card de un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | 3B (según el nombre "Lumen-3B-Instruct"; no confirmado en la model card) |
+| Parametros totales | 3B (deducido del nombre "Lumen-3B-Instruct"; no confirmado en la model card) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio contiene un hub de publicación, no pesos) |
+| Formato de pesos | safetensors (tag del repositorio; no se confirma la presencia de ficheros de pesos) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo (transformer, MoE, SSM o híbrida), el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF, DPO o similares. La model card únicamente describe la estructura del repositorio: un directorio `intake/` con el dossier de evaluación preparado por el equipo de evaluación (`candidates.json`, `eval_ledger.json`, `release_policy.json`) y un directorio `releases/` con las entradas de release publicadas.
+No se ha publicado informacion sobre la arquitectura del modelo en la informacion disponible. El nombre "Lumen-3B-Instruct" sugiere un transformer decoder-only de 3.000 millones de parametros ajustado con instrucciones, pero la model card no detalla capas, atencion, tipo de normalizacion ni si emplea tecnicas como GQA o atencion lineal.
 
-El nombre "Lumen-3B-Instruct" sugiere un modelo base de 3B parámetros ajustado para instrucciones, pero no hay confirmación documental de esta interpretación ni detalles sobre la innovación técnica, el tokenizador o la estrategia de entrenamiento.
+Tampoco hay datos sobre el corpus de entrenamiento (numero de tokens, composicion, idiomas), sobre el proceso de alineacion (SFT, RLHF, DPO) ni sobre innovaciones tecnicas como decodificacion especulativa. La model card se limita a describir la estructura del hub interno: un directorio `intake/` con el dossier de evaluacion (`candidates.json`, `eval_ledger.json`, `release_policy.json`) y un directorio `releases/` con las entradas publicadas. Esta informacion es de proceso de release, no de arquitectura ni de entrenamiento.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la información disponible.
-- No hay confirmación de soporte de tool calling o function calling.
-- No hay confirmación de capacidades de agente o razonamiento multi-paso.
-- No hay confirmación de capacidades multilingües.
-- No hay confirmación de modos especiales (thinking mode, visión, audio).
-- El sufijo "Instruct" en el nombre sugiere ajuste para seguir instrucciones, pero no está verificado en la documentación.
+- Generacion de texto e instrucciones: el sufijo "Instruct" indica ajuste para seguir instrucciones, aunque no se detallan las capacidades concretas.
+- Razonamiento, codigo y matematicas: no disponible.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (no se declaran idiomas).
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Modo de evaluacion interna: el repositorio incluye un registro de evaluaciones (`eval_ledger.json`) y una politica de release (`release_policy.json`), lo que indica un proceso de validacion previo a la publicacion, pero no se publican los criterios ni los resultados.
 
 ## Casos de uso
 
-No es posible enumerar casos de uso concretos y realistas sin información verificable sobre arquitectura, contexto, licencia y capacidades. Los siguientes escenarios son hipotéticos y quedan condicionados a la publicación de los pesos y la documentación técnica:
-
-- Evaluación interna de release: el repositorio está diseñado como hub de publicación con dossier de evaluación (`intake/`), por lo que su uso principal documentado es la gestión del ciclo de release, no la inferencia.
-- Comparación de candidatos: el fichero `candidates.json` sugiere la evaluación de múltiples candidatos antes de publicar una release; útil para equipos que gestionan varias versiones de un modelo.
-- Auditoría de políticas de release: `release_policy.json` permitiría automatizar comprobaciones de cumplimiento antes de publicar una versión.
-- Registro de evaluaciones: `eval_ledger.json` actúa como libro de evaluación reproducible para trazabilidad interna.
-- Integración en pipelines de MLOps: el hub puede servir como fuente de verdad para despliegues internos una vez publicadas las entradas en `releases/`.
-- Distribución controlada: al no contener pesos, el repositorio no es apto para inferencia directa; su uso es organizativo y de gobernanza.
+- Evaluacion interna de releases: el repositorio esta disenado como hub de coordinacion; un equipo puede usar `intake/candidates.json` y `eval_ledger.json` para comparar candidatos del ciclo Lumen-3B-Instruct antes de promover una version a `releases/`.
+- Auditoria de politica de release: `release_policy.json` permite verificar que un candidato cumple los criterios definidos (por ejemplo, umbrales de evaluacion) antes de su publicacion.
+- Prototipado de asistentes conversacionales: si finalmente se publican pesos safetensors de un modelo Instruct de 3B, seria adecuado para prototipos de chat con requisitos moderados de VRAM, aunque esta ficha no puede confirmar contexto ni calidad.
+- Generacion de texto en entornos con GPU de gama media: un modelo de 3B en safetensors es, en principio, desplegable en GPUs consumer de 8-16 GB con cuantizacion, si bien no se dispone de datos de rendimiento que lo confirmen.
+- Integracion en pipelines de CI para evaluacion de modelos: el formato JSON del dossier de intake facilita la automatizacion de comparaciones entre candidatos.
+- Documentacion de ciclo de vida de modelos: util como referencia de buenas practicas de release interno (dossier, ledger, politica) para equipos de ML.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se han publicado pesos ni cuantizaciones).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia generica para un modelo denso de 3B en safetensors, la inferencia en fp16 requeriria del orden de 6-7 GB de VRAM (pesos mas overhead de activaciones y cache KV), y en cuantizacion de 4 bits del orden de 2-3 GB; estas cifras son estimaciones generales, no datos del modelo.
+- GPU recomendadas: no disponible. Por tamano, un modelo de 3B cabria en GPUs consumer como RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090, y en GPUs de datacenter como A100 o H100, pero no hay confirmacion oficial.
+- Cabe en GPU consumer: probablemente si, segun el tamano nominal, pero no confirmado.
+- Opciones de despliegue: no disponible. El tag safetensors sugiere compatibilidad con frameworks como transformers, vLLM o TGI, pero no se confirma la existencia de pesos ni de configuracion.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría con datos verificables de parámetros, contexto, rendimiento o licencia.
+No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones que permitan una comparacion rigurosa con alternativas de 3B. Como referencia de categoria (modelos Instruct de ~3B ampliamente documentados) podrian citarse Llama-3.2-3B-Instruct, Qwen2.5-3B-Instruct o Phi-3.5-mini, pero no se dispone de datos de Lumen-3B-Instruct para establecer la comparacion.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos del modelo, solo un hub de publicación con ficheros de gestión (`candidates.json`, `eval_ledger.json`, `release_policy.json`).
-- No se declara licencia, por lo que no puede asumirse ningún permiso de uso comercial.
-- No se declaran idiomas soportados ni longitud de contexto.
-- No hay información sobre sesgos, riesgo de alucinación o limitaciones idiomáticas.
-- El nombre "Lumen-3B-Instruct" no está respaldado por especificaciones técnicas publicadas; trátese como indicio, no como dato.
-- La etiqueta `region:us` sugiere una clasificación regional del repositorio; conviene verificar restricciones de acceso antes de cualquier uso.
-- El repositorio registra 0 descargas y 0 likes, lo que indica ausencia de validación por parte de la comunidad.
-- No debe utilizarse en producción sin documentación técnica, licencia explícita y evaluación independiente.
+- El repositorio no contiene, segun la informacion disponible, pesos del modelo (tamano de 0,0 GB); es un hub de coordinacion de releases, no un artefacto listo para inferencia.
+- No se declara licencia, lo que impide determinar si el uso comercial esta permitido.
+- No se declaran idiomas soportados; no puede asumirse un buen rendimiento en castellano.
+- No hay informacion sobre sesgos, riesgo de alucinacion ni evaluaciones de seguridad.
+- No se dispone de arquitectura, contexto ni datos de entrenamiento, por lo que no es posible evaluar su idoneidad tecnica.
+- El nombre y la estructura del repositorio sugieren un proyecto en fase interna; la fecha de creacion (2026-11-05) y actualizacion (2026-11-18) indican un ciclo reciente, pero sin garantias de estabilidad.
+- Cualquier uso en produccion requeriria verificar previamente la existencia de pesos, la licencia y los resultados de evaluacion del `eval_ledger.json`.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/TUaxhuiax/lumen-release-hub-1200-7c4d
-- No se han encontrado papers, blogs, repositorios de código ni demos en la información disponible.
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

@@ -46,16 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AquaScan Open Science - GitHub",
-      "url": "https://github.com/angelopezvpb/aquascan-open-science",
-      "snippet": "AquaScan Open Science — research framework for multimodal hydrogeophysical groundwater prospecting (documentary context + ERT + P-wave seismic). Leakage-safe validation, open-source baselines, blin..."
-    },
-    {
-      "title": "aquascan-open-science/README.md at main · angelopezvpb ... - GitHub",
-      "url": "https://github.com/angelopezvpb/aquascan-open-science/blob/main/README.md",
-      "snippet": "AquaScan Open Science Open-source research framework for investigating whether multimodal hydrogeophysical measurements (ERT + P-wave seismic + GNSS RTK) combined with documentary context can improve groundwater prospecting — with explicit uncertainty, blinding, and leakage-safe validation."
-    }
-  ]
+  "sources": []
 }

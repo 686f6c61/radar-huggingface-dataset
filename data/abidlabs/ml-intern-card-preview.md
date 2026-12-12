@@ -2,84 +2,79 @@
 
 ## Resumen
 
-`abidlabs/ml-intern-card-preview` es un repositorio de Hugging Face publicado por el desarrollador abidlabs (conocido en el ecosistema por su trabajo en Gradio) que se presenta como un modelo de text-to-SQL: recibe un esquema de base de datos y una pregunta en lenguaje natural y devuelve la consulta SQL correspondiente. El repositorio esta etiquetado con `ml-intern`, `text-generation` y `region:us`, y se distribuye bajo el pipeline de `text-generation`.
+ml-intern-card-preview es un repositorio de Hugging Face publicado por el usuario abidlabs que se presenta como un modelo de text-to-SQL: recibe un esquema de base de datos y una pregunta en lenguaje natural y devuelve la consulta SQL correspondiente. El repositorio incluye una model card con un ejemplo de uso mediante `transformers.pipeline` y una descripcion del entrenamiento basada en fine-tuning supervisado con TRL sobre pares pregunta/SQL, ejecutado como un Hugging Face Job por la herramienta ML Intern.
 
-Sin embargo, la propia model card aclara de forma explicita que se trata de una vista previa de maquetacion (*layout preview*) para las insignias y botones de accion de ML Intern, que **no contiene pesos** y que la descripcion funcional es texto de marcador de posicion. Por tanto, no es un modelo entrenado utilizable en produccion, sino una demostracion de formato de tarjeta generada por la herramienta ML Intern de Hugging Face.
+Sin embargo, la propia model card aclara de forma explicita que se trata de una vista previa de maquetacion (layout preview) para las insignias y botones de accion de ML Intern, que no contiene pesos y que la descripcion es texto de relleno. Por tanto, no existe un modelo entrenado real detras de este identificador: es un artefacto de demostracion de interfaz, no un modelo desplegable.
 
-La relevancia es, por tanto, documental y de ecosistema: muestra como ML Intern genera repositorios con botones de accion (fine-tuning, evaluacion, cuantizacion) y sirve como referencia de la plantilla de model card, no como artefacto de inferencia. Cualquier evaluacion tecnica de capacidades reales queda fuera del alcance de este repositorio.
+Su relevancia es, por tanto, exclusivamente documental o de ejemplo de formato de model card dentro del ecosistema ML Intern. No debe evaluarse como un modelo de IA open source utilizable en produccion, y cualquier dato tecnico sobre arquitectura, tamano o entrenamiento real no esta disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene pesos) |
+| Arquitectura | no disponible (la model card no describe arquitectura; es una vista previa de maquetacion sin pesos) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el autor indica que no hay pesos en el repositorio) |
+| Formato de pesos | no disponible (el repositorio no contiene pesos) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe un proceso de *supervised fine-tuning* con TRL sobre pares pregunta/SQL, ejecutado como un Hugging Face Job por ML Intern. No se especifica el modelo base, el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO. No se detalla la arquitectura interna (transformer denso, MoE u otra), el tamano de parametros ni la ventana de contexto.
+La model card indica que el entrenamiento consistiria en fine-tuning supervisado con TRL sobre pares de pregunta y consulta SQL, ejecutado como un Hugging Face Job por ML Intern. No se especifica la arquitectura base, el numero de parametros, el volumen de tokens de entrenamiento ni la composicion del dataset.
 
-La propia tarjeta aclara en su cierre que el repositorio es una vista previa de maquetacion para las insignias y botones de accion, sin pesos, y que la descripcion es texto de marcador de posicion. En consecuencia, no existe informacion verificable sobre arquitectura ni sobre el proceso de entrenamiento real.
+La propia model card desmiente estos datos al final: el repositorio es una vista previa de maquetacion para la insignia de ML Intern y los botones de accion, no contiene pesos y la descripcion es texto de relleno. No hay, por tanto, informacion verificable sobre arquitectura, entrenamiento ni innovaciones tecnicas.
 
 ## Capacidades
 
-- Generacion de SQL a partir de un esquema de base de datos y una pregunta en lenguaje natural, segun la descripcion funcional declarada (texto de marcador de posicion).
-- Generacion de texto segun el pipeline declarado (`text-generation`).
-- Soporte de tool calling / function calling: no disponible.
+- Generacion de texto orientada a text-to-SQL segun la descripcion de la model card (esquema + pregunta en ingles -> consulta SQL).
+- El ejemplo de uso muestra la generacion de una consulta `SELECT` a partir de un esquema `CREATE TABLE` y una pregunta en ingles.
+- Soporte de tool calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (no se declaran idiomas).
-- Capacidades especiales (thinking mode, vision, audio): no disponibles.
-
-Nota: al no contener pesos el repositorio, ninguna de estas capacidades puede verificarse mediante inferencia.
+- Capacidades multilingues: no disponibles (el ejemplo esta en ingles).
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Nota: al no contener pesos, ninguna de estas capacidades es ejecutable; son solo afirmaciones de la model card de referencia.
 
 ## Casos de uso
 
-- Maquetacion de model cards: el repositorio sirve como plantilla de referencia para generar tarjetas con insignias de ML Intern (fine-tune, evaluate, quantize) en nuevos repositorios de modelos.
-- Prueba de flujo de ML Intern en Hugging Face: permite validar como la herramienta ML Intern crea repositorios, botones de accion y enlaces profundos a `hf.co/chat?mode=ml-intern`.
-- Documentacion de integracion de insignias: los enlaces a `huggingface.co/datasets/huggingface/badges` y a los SVG de accion pueden reutilizarse como referencia en repositorios propios.
-- Demostracion del patron text-to-SQL en documentacion interna: el ejemplo de codigo con `transformers.pipeline` y un esquema `CREATE TABLE singer (...)` puede servir como esqueleto didactico, sustituyendo el identificador del modelo por uno con pesos reales.
-- Formacion y talleres: util como ejemplo de estructura minima de model card para ensenar el formato a equipos que publican modelos.
-- Verificacion de pipelines de CI de Hugging Face: util para comprobar como se comportan herramientas que leen metadatos de repositorios sin pesos (descargas, likes, tags) en entornos de prueba.
-
-En ningun caso debe usarse como motor de generacion de SQL en produccion, dado que no hay pesos.
+- Demostracion de formato de model card: sirve como plantilla de maquetacion para mostrar la insignia "Built with ML Intern" y los botones de accion en Hugging Face.
+- Prueba de integracion de la interfaz de ML Intern: permite validar como se renderizan los enlaces de accion (fine-tuning sobre un esquema propio, adaptacion a PostgreSQL) antes de publicar un modelo real.
+- Documentacion interna del flujo de publicacion: util para equipos que quieran ver un ejemplo de model card generada por ML Intern sin necesidad de entrenar un modelo.
+- Educacion sobre text-to-SQL: el ejemplo de la model card puede usarse como ilustracion didactica del formato esquema + pregunta -> SQL, siempre aclarando que no hay modelo detras.
+- Prototipado de UI de repositorios: para desarrolladores que construyan herramientas que lean model cards y necesiten un caso de prueba con campos incompletos y avisos explicitos.
+- No es adecuado para atencion al cliente, generacion de codigo en produccion, analisis de datos ni ningun uso que requiera inferencia real, ya que el repositorio no contiene pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de exactitud de consultas SQL (execution accuracy, exact match), MMLU, HumanEval ni ninguna otra. Ademas, al no existir pesos, no es posible ejecutar evaluacion alguna sobre este repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no hay pesos que cargar).
+- VRAM estimada para inferencia: no disponible (no hay pesos).
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no aplicable.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles, ya que no existe artefacto de pesos.
-- Latencia y throughput: no disponibles.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles; el ejemplo de la model card usa `transformers.pipeline`, pero no puede ejecutarse sin pesos.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se puede establecer una comparativa tecnica fiable con modelos text-to-SQL reales (por ejemplo, variantes especializadas en generacion de SQL) porque este repositorio no contiene pesos ni especificaciones verificables. Cualquier comparacion de parametros, contexto, rendimiento o licencia careceria de base.
+No disponible. No se conocen modelos comparables dentro de la informacion proporcionada, y al tratarse de un artefacto de maquetacion sin pesos no procede una comparativa tecnica con modelos de text-to-SQL reales.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: es una vista previa de maquetacion, segun declara el propio autor.
-- La descripcion funcional (text-to-SQL) es texto de marcador de posicion, no una especificacion verificada.
-- No se declara licencia, lo que impide determinar condiciones de uso comercial.
-- No se declaran idiomas soportados.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni comportamiento en dominios concretos.
-- No debe integrarse en pipelines de produccion ni citarse como modelo funcional en documentacion tecnica sin sustituirlo por un artefacto con pesos reales.
-- Los contadores de descargas y likes (0 en ambos casos en el momento de la consulta) son coherentes con un repositorio de demostracion sin uso real.
+- El repositorio no contiene pesos: no es posible cargarlo ni ejecutar inferencia.
+- La model card declara explicitamente que es una vista previa de maquetacion y que la descripcion es texto de relleno.
+- No hay informacion sobre licencia, por lo que no puede asumirse ningun permiso de uso comercial.
+- No hay informacion sobre sesgos, riesgo de alucinacion ni limitaciones de contexto o idioma, al no existir un modelo real.
+- No debe citarse como modelo de referencia en evaluaciones tecnicas ni incluirse en comparativas de rendimiento.
+- Cualquier integracion en produccion basada en este identificador fallara por ausencia de artefactos de pesos.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/abidlabs/ml-intern-card-preview
 - ML Intern en Hugging Face Chat: https://hf.co/chat?mode=ml-intern
-- Insignia "Built with ML Intern": https://huggingface.co/datasets/huggingface/badges/resolve/main/built-with-ml-intern-xl.svg
-- Accion fine-tune: https://hf.co/chat?mode=ml-intern&prompt=Fine-tune%20abidlabs%2Fml-intern-card-preview%20on%20my%20own%20dataset
-- Accion evaluate: https://hf.co/chat?mode=ml-intern&prompt=Evaluate%20abidlabs%2Fml-intern-card-preview%20on%20my%20benchmark
-- Accion quantize: https://hf.co/chat?mode=ml-intern&prompt=Quantize%20abidlabs%2Fml-intern-card-preview%20to%20run%20on%20CPU
+- Accion de fine-tuning sobre esquema propio: https://hf.co/chat?mode=ml-intern&prompt=Fine-tune%20abidlabs%2Fml-intern-card-preview%20on%20my%20own%20database%20schema
+- Accion de adaptacion a PostgreSQL: https://hf.co/chat?mode=ml-intern&prompt=Adapt%20abidlabs%2Fml-intern-card-preview%20to%20write%20PostgreSQL%20instead%20of%20SQLite
+- Insignia "Built with ML Intern": https://hf.co/datasets/huggingface/badges/resolve/main/built-with-ml-intern-lg.svg

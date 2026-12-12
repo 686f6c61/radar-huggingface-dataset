@@ -2,104 +2,112 @@
 
 ## Resumen
 
-Solstice Prism 60M es un codificador de texto compacto desarrollado por ThalisAI como parte de la familia Solstice, orientada a la generación de pixel art. Su función es convertir un prompt de sprite en la condicionamiento `[64, 2304]` que consume el modelo de imagen Solstice 80M, aproximando el comportamiento del codificador T5Gemma-2b con el que se entrenó originalmente dicho modelo de imagen. Con 57,6 millones de parámetros reales (frente a los 2.600 millones del profesor), reduce el coste computacional a aproximadamente el 2 % del original.
+Solstice Prism 60M es un codificador de texto compacto desarrollado por ThalisAI, concebido como componente de la familia Solstice de generación de sprites pixel-art. Su función es transformar una descripción textual de un sprite en la condicionamiento `[64, 2304]` que consume el modelo de imagen Solstice 80M, aproximando el comportamiento del codificador T5Gemma-2b original con el que se entrenó dicho modelo de imagen, pero con un 2% de su tamaño. Se trata, por tanto, de un modelo de destilación de representaciones, no de un generador de texto ni de un modelo conversacional.
 
-El modelo parte de `google/t5gemma-s-s-prefixlm` y se ha afinado mediante destilación para reproducir las salidas del codificador de `google/t5gemma-2b-2b-ul2`. Mantiene el mismo tokenizador, las mismas entradas y la misma forma de salida que el profesor, por lo que actúa como reemplazo directo en el pipeline de Solstice sin necesidad de modificar el modelo de imagen. Esto lo hace adecuado para entornos con recursos limitados: navegador, CPU o GPU de gama baja.
+Técnicamente es un fine-tune del checkpoint `google/t5gemma-s-s-prefixlm`, con 57.605.632 parámetros reales según safetensors (la model card redondea a 57,3M) y un tamaño de repositorio de 1,2 GB. La versión 2, publicada el 11 de diciembre de 2026, amplía la tabla de embeddings de 57.437 a 57.785 filas y reentrena con variantes de prompts reordenados y acortados, mejorando la similitud coseno con el profesor T5Gemma-2b en prompts fuera de distribución.
 
-Su relevancia radica en que permite ejecutar la fase de codificación de texto de un pipeline de difusión de pixel art en WebGPU mediante ONNX Runtime Web y transformers.js, sin descargas con control de acceso y con un tamaño de repositorio de 0,6 GB. Es, por tanto, una pieza de infraestructura para despliegues ligeros más que un modelo generativo autónomo.
+Su relevancia práctica radica en que elimina la dependencia de un codificador grande y con descarga restringida: al distribuirse en ONNX fp16 (117 MB) y safetensors, puede ejecutarse en navegador vía WebGPU y transformers.js, en CPU o junto al modelo de imagen en una GPU modesta, sin necesidad de acceso gateado al repositorio de T5Gemma.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (derivado de T5Gemma, base `google/t5gemma-s-s-prefixlm`) |
-| Parametros totales | 57.605.632 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 64 tokens (longitud fija de entrada/salida del condicionamiento) |
-| Tipos de cuantizacion | fp16 (ONNX); pesos safetensors en precisión original; no se documentan otras cuantizaciones |
-| Idiomas soportados | No disponible (el tokenizador es el de Gemma; la model card no detalla cobertura lingüística) |
+| Arquitectura | Transformer encoder-decoder T5Gemma (variante small), usado como codificador de texto |
+| Parametros totales | 57.605.632 (57,3M según model card) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (la salida se fija a 64 tokens de condicionamiento) |
+| Tipos de cuantizacion | fp16 ONNX; safetensors en precisión de entrenamiento (no se detallan otras cuantizaciones) |
+| Idiomas soportados | no disponible (entrenado sobre captions en inglés de la familia Solstice) |
 | Licencia | Gemma Terms of Use |
 | Formato de pesos | safetensors, ONNX (fp16) |
+| Modelo base | google/t5gemma-s-s-prefixlm |
+| Pipeline | feature-extraction |
+| Dimension de salida | tokens [64, 2304] y pool [2304] |
+| Tamano del repositorio | 1,2 GB |
 
 ## Arquitectura y entrenamiento
 
-Solstice Prism es un encoder transformer de la familia T5Gemma, inicializado desde `google/t5gemma-s-s-prefixlm` y afinado por destilación para imitar al encoder de `google/t5gemma-2b-2b-ul2`. La salida tiene dos componentes: una secuencia de tokens de forma `[64, 2304]` y un vector agrupado (pooled) de forma `[2304]`. El prompt vacío produce ceros, lo que permite usar la ausencia de condicionamiento de forma explícita. Aproximadamente la mitad de los parámetros corresponden a la tabla de vocabulario del tokenizador Gemma.
+El modelo parte de `google/t5gemma-s-s-prefixlm`, un checkpoint de la familia T5Gemma de Google que combina un encoder y un decoder transformer con embeddings compartidos. ThalisAI lo reutiliza exclusivamente como codificador: la salida útil es la secuencia de representaciones de 64 posiciones con dimensión 2304, más un vector pooled de 2304 dimensiones. La destilación se realiza contra el codificador de `google/t5gemma-2b-2b-ul2`, que es el profesor con el que se entrenó Solstice 80M, de modo que el estudiante reproduce el espacio latente del profesor sin necesidad de ejecutarlo.
 
-El entrenamiento se realizó sobre prompts de sprites y captions, midiendo la fidelidad frente al profesor en bf16 sobre conjuntos no vistos durante el entrenamiento. La model card reporta coseno por token entre 0,922 y 0,979 y coseno agrupado entre 0,969 y 0,996 según el conjunto de evaluación (prompts libres, captions de showcase, prompts cortos, galería, objetos cotidianos, captions con erratas, en mayúsculas, reordenados y palabras de diccionario). No se detalla el número de tokens de entrenamiento ni la composición exacta del dataset, ni si hubo RLHF o DPO; al tratarse de un encoder de condicionamiento, no se aplica un ajuste por preferencias al uso.
+El entrenamiento de la versión 2 incorpora un tercio de ejemplos generados por el profesor con variaciones controladas: reordenación de cláusulas (sujeto principal al inicio o desplazado), reordenación de listas, permutación de cláusulas "wearing A, holding B" frente a "holding B, wearing A" y formas cortas como "iron sword". Además se amplió la tabla de embeddings con 348 tokens nuevos inicializados a partir de los embeddings de T5Gemma. No se detalla el número total de tokens de entrenamiento ni la composición completa del dataset; tampoco se menciona RLHF ni DPO, lo cual es coherente con una tarea de destilación supervisada de representaciones.
 
 ## Capacidades
 
-- Codificación de texto a condicionamiento `[64, 2304]` más vector pooled `[2304]` para el modelo de imagen Solstice 80M.
-- Reemplazo directo del encoder T5Gemma-2b: mismo tokenizador, mismas entradas (`input_ids`, `attention_mask`) y misma forma de salida.
-- Ejecución en navegador mediante transformers.js y ONNX Runtime Web con backend WebGPU.
-- Ejecución en CPU y en GPU de gama baja gracias a su tamaño reducido (117 MB en fp16 ONNX).
-- Soporte de lotes (batch) en la API `encode`.
-- Manejo de prompts vacíos devolviendo ceros como condicionamiento.
-- No es un modelo generativo: no produce texto, código ni razonamiento; su única función es la extracción de características (feature extraction).
+- Codificación de prompts de sprites a condicionamiento latente de forma `[64, 2304]`.
+- Generación de un vector pooled `[2304]` para usos que requieran una representación agregada.
+- Manejo de prompts vacíos devolviendo ceros, lo que permite condicionamiento nulo.
+- Plantilla de prompt integrada: el método `encode` envuelve automáticamente las captions no vacías.
+- Tolerancia a reordenaciones y prompts cortos gracias al entrenamiento con variantes del profesor (versión 2).
+- Ejecución en navegador mediante ONNX y WebGPU (transformers.js).
+- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento: es un codificador puro de feature-extraction.
+- Capacidad multilingüe no documentada; el entrenamiento se basa en captions en inglés.
 
 ## Casos de uso
 
-- Generación de pixel art en el navegador: integrado con Solstice 80M y ONNX Runtime Web, permite que un usuario escriba un prompt de sprite y obtenga la imagen sin instalar nada, ya que Prism codifica el texto en WebGPU y alimenta al modelo de imagen.
-- Despliegue en CPU: en servidores sin GPU, Prism sustituye al encoder T5Gemma-2b reduciendo el coste de codificación a una fracción, adecuado para servicios de generación de sprites de bajo volumen.
-- Compartir GPU con el modelo de imagen: al ocupar poco espacio (117 MB en fp16), puede residir junto a Solstice 80M en una GPU pequeña sin desplazar al generador.
-- Prototipado rápido de pipelines de difusión: permite iterar sobre prompts y condicionamientos en local antes de escalar al encoder completo de T5Gemma-2b.
-- Aplicaciones educativas y demos interactivas: el Space asociado muestra la codificación de prompts libres en el navegador, útil para talleres sobre difusión y encoders de texto.
-- Entornos con restricciones de descarga: al no requerir descarga con control de acceso (a diferencia de los modelos Gemma originales), simplifica la distribución en contenedores y entornos CI.
-- Evaluación comparativa de encoders: sirve como referencia ligera para medir la degradación de calidad frente al profesor en tareas de condicionamiento visual.
+- Generación de sprites pixel-art en el navegador: Prism 60M codifica el prompt y alimenta a Solstice 80M en una demo WebGPU, permitiendo crear sprites sin instalar nada y sin descargas gateadas.
+- Integración en pipelines de juego indie: al ocupar 117 MB en fp16 ONNX, puede empaquetarse junto al motor del juego para generar assets de sprites en tiempo de ejecución en CPU.
+- Prototipado rápido de condicionamiento: investigadores que experimentan con el modelo Solstice 80M pueden sustituir el codificador T5Gemma-2b por Prism 60M para iterar más rápido y con menos VRAM.
+- Servicios de generación de assets bajo demanda: un backend ligero puede alojar Prism 60M en CPU y delegar la difusión al modelo de imagen en GPU, reduciendo el coste del codificador a prácticamente cero.
+- Herramientas de autoría para artistas: un editor que traduzca descripciones libres a condicionamiento en local, con respuesta inmediata y sin latencia de red.
+- Evaluación comparativa de codificadores: sirve como referencia de destilación para estudiar cuánto del espacio latente de T5Gemma-2b se preserva con un 2% de parámetros.
+- Despliegue en entornos con restricciones de descarga: al no requerir acceso gateado, encaja en CI/CD y en contenedores donde no se puede autenticar contra el repositorio de T5Gemma.
 
 ## Benchmarks y rendimiento
 
-La model card no publica benchmarks estándar (MMLU, HumanEval, GSM8K, etc.), sino métricas de fidelidad frente al encoder profesor T5Gemma-2b en bf16 sobre prompts no vistos.
+La model card proporciona métricas de similitud coseno de tokens frente al profesor T5Gemma-2b y de solapamiento de sprites generados, no benchmarks estándar de NLP.
 
-| Conjunto de prompts | Prompts | Coseno por token | Coseno agrupado |
-|---|---:|---:|---:|
-| Prompts libres para este test | 115 | 0,953 | 0,988 |
-| Captions de showcase | 36 | 0,958 | 0,996 |
-| Prompts cortos de showcase | 36 | 0,979 | 0,994 |
-| Prompts de galería | 144 | 0,966 | 0,996 |
-| Objetos cotidianos | 36 | 0,962 | 0,996 |
-| Captions con erratas | 96 | 0,944 | 0,989 |
-| Captions en mayúsculas | 50 | 0,930 | 0,990 |
-| Captions acortados o reordenados | 74 | 0,967 | 0,993 |
-| Palabras de diccionario | 260 | 0,922 | 0,969 |
+| Metrica | Prism 60M v1 | Prism 60M v2 |
+|---|---|---|
+| Coseno, captions con palabras nuevas | 0,899 | 0,967 |
+| Coseno, prompts held-out con palabras nuevas | 0,869 | 0,924 |
+| Coseno, sujeto principal desplazado | 0,937 | 0,951 |
+| Coseno, cláusulas wearing/holding intercambiadas | 0,940 | 0,957 |
+| Caída al mover el sujeto principal | −0,020 | −0,010 |
+| Coseno, captions held-out de v1 | 0,9640 | 0,9643 |
 
-Además, la model card indica que transformers.js 3.x produce los mismos token ids que el tokenizador de Python en 6.873 de 6.873 prompts de test. También reporta una comparación de solapamiento de siluetas de sprites generados con ambos encoders, pero el dato numérico queda truncado en la información disponible.
+| Metrica de sprites | Prism 60M | Prism 140M |
+|---|---|---|
+| Solapamiento, 391 prompts de test | 0,893 | 0,905 |
+| Solapamiento, prompts libres | 0,860 | 0,867 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, lo cual es esperable al tratarse de un codificador de características.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 117 MB en fp16 ONNX para los pesos; el consumo real en inferencia es marginal frente al modelo de imagen.
-- GPU recomendadas: cualquier GPU con soporte WebGPU para el navegador; en servidor, GPU de gama baja o incluso CPU.
-- Cabe en GPU de consumo: sí, en cualquier GPU moderna (RTX 3060, RTX 4090, etc.) e incluso en iGPU con WebGPU.
-- Opciones de despliegue: transformers (Python), ONNX Runtime (Python), transformers.js + ONNX Runtime Web (navegador).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: inferior a 1 GB en fp16 (117 MB de pesos ONNX más activaciones y tokenizer); en la práctica cabe en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con soporte WebGPU para la demo en navegador; RTX 3060 o superior para ejecución junto a Solstice 80M; A100/H100 innecesarias para este componente.
+- Cabe en GPU consumer y en CPU: diseñado explícitamente para CPU, WASM y descargas mínimas.
+- Opciones de despliegue: transformers (Python), ONNX Runtime, transformers.js con WebGPU, y cualquier runtime compatible con ONNX.
+- Latencia y throughput: no disponibles de forma numérica; la model card indica que está pensado para ejecutarse junto al modelo de imagen en una GPU pequeña o en CPU sin penalización perceptible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
-|---|---:|---|---|---|---|
-| Solstice Prism 60M | 57,6 M | 64 tokens | Encoder de condicionamiento para Solstice 80M | Gemma Terms of Use | Hugging Face, sin gated |
-| T5Gemma-2b (profesor) | 2.600 M (aprox.) | No disponible | Encoder de condicionamiento | Gemma Terms of Use | Hugging Face, gated |
-| google/t5gemma-s-s-prefixlm | No disponible | No disponible | Modelo base T5Gemma pequeño | Gemma Terms of Use | Hugging Face |
+| Modelo | Parametros | Salida | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Solstice Prism 60M | 57,3M | [64, 2304] | Gemma Terms | Abierto, sin gate |
+| Solstice Prism 140M | 137,2M | [64, 2304] | Gemma Terms | Abierto, sin gate |
+| T5Gemma-2b (profesor) | 2B | [64, 2304] | Gemma Terms | Gateado en Hugging Face |
+| google/t5gemma-s-s-prefixlm | no disponible | representaciones T5Gemma | Gemma Terms | Abierto |
 
-No se dispone de datos de benchmarks comparables entre estos modelos en la información proporcionada; la comparación se limita a tamaño, función y licencia.
+La comparación relevante es interna a la familia Solstice: Prism 140M ofrece un solapamiento de sprites ligeramente superior (0,905 frente a 0,893) a cambio de 277 MB frente a 117 MB. Frente al profesor T5Gemma-2b, Prism 60M sacrifica fidelidad en detalles y paleta pero reduce el tamaño en un 98% y elimina la necesidad de descarga gateada.
 
 ## Limitaciones y advertencias
 
-- Es una aproximación: los sprites generados suelen coincidir en sujeto y composición con los de T5Gemma, pero a menudo difieren en detalles y paleta.
-- No es un modelo generativo: no produce texto, código ni respuestas; solo extrae condicionamiento.
-- Longitud de contexto fija de 64 tokens, insuficiente para prompts largos o conversaciones multi-turno.
-- El prompt vacío devuelve ceros, lo que puede producir condicionamientos degenerados si se usa por error.
-- Cobertura lingüística no documentada; el tokenizador es el de Gemma, pero no se especifican idiomas soportados.
-- Licencia Gemma Terms of Use: existen restricciones para uso comercial que deben revisarse antes de producción.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí de desviación semántica frente al profesor en prompts fuera de distribución.
-- No se documentan sesgos específicos ni el volumen de datos de entrenamiento, lo que dificulta evaluar su robustez.
-- El dato de solapamiento de siluetas está truncado en la información disponible.
+- No es un modelo de propósito general: solo produce condicionamiento para Solstice 80M; no genera texto, código ni respuestas.
+- Sensibilidad al orden de las palabras: aunque la versión 2 la reduce, parte de la sensibilidad reside en el propio modelo de imagen y no puede corregirse solo con el codificador.
+- Diferencias de detalle y paleta en los sprites generados respecto a T5Gemma-2b, incluso con prompts dentro de distribución.
+- Idiomas no documentados; el entrenamiento se basa en captions en inglés, por lo que el rendimiento en castellano u otros idiomas es incierto.
+- Riesgo de alucinación no aplica en el sentido habitual, pero sí de deriva semántica: prompts fuera de distribución pueden producir condicionamientos alejados del profesor.
+- Licencia Gemma Terms of Use: impone restricciones de uso comercial y obligaciones de atribución que deben revisarse antes de producción.
+- El repositorio incluye código custom (`trust_remote_code=True`), lo que requiere auditar el código antes de desplegarlo en entornos sensibles.
+- La versión 1 permanece en el historial del repositorio; conviene fijar la revisión concreta para reproducibilidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
 - Modelo de imagen Solstice 80M: https://huggingface.co/ThalisAI/solstice-80m-pixel-art
-- Space de demostración WebGPU: https://huggingface.co/spaces/ThalisAI/solstice-80m-webgpu
-- Modelo profesor: https://huggingface.co/google/t5gemma-2b-2b-ul2
+- Variante Prism 140M: https://huggingface.co/ThalisAI/solstice-prism-140m-t5gemma2b
+- Demo WebGPU en Spaces: https://huggingface.co/spaces/ThalisAI/solstice-80m-webgpu
 - Modelo base: https://huggingface.co/google/t5gemma-s-s-prefixlm
+- Profesor (codificador de T5Gemma-2b): https://huggingface.co/google/t5gemma-2b-2b-ul2
 - Licencia Gemma: https://ai.google.dev/gemma/terms

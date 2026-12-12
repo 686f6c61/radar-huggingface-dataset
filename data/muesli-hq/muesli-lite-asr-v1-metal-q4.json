@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "id": "Muesli-HQ/muesli-lite-asr-v1-metal-q4",
+  "slug": "muesli-hq-muesli-lite-asr-v1-metal-q4",
+  "author": "Muesli-HQ",
+  "url": "https://huggingface.co/Muesli-HQ/muesli-lite-asr-v1-metal-q4",
+  "created_at": "2026-12-12T02:45:16.000Z",
+  "updated_at": "2026-12-12T02:45:48.000Z",
+  "license": "lfm1.0",
+  "license_family": "unknown",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "metal",
+    "apple-silicon",
+    "asr",
+    "muesli",
+    "automatic-speech-recognition",
+    "en",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 991708058,
+  "storage_human": "992 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Muesli — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Muesli",
+      "snippet": "Il est très répandu en Suisse alémanique, région d'où il est originaire. En Suisse romande, on le désigne généralement par bircher …Read more"
+    },
+    {
+      "title": "Muesli - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Muesli",
+      "snippet": "Packaged muesli is a loose mixture of mainly rolled oats or cornflakes together with various dried fruit pieces, nuts, and seeds – the …Read more"
+    },
+    {
+      "title": "Votre propre muesli comme vous l'aimez | mymuesli ®",
+      "url": "https://fr.mymuesli.com/",
+      "snippet": "Notre muesli / mélangé spécialement pour vous à partir d'ingrédients issus de l'agriculture biologique et de beaucoup d'amour - …Read more"
+    },
+    {
+      "title": "Comment faire son muesli maison - Marmiton",
+      "url": "https://www.marmiton.org/cuisine-fait-maison/muesli-s3011854.html",
+      "snippet": "Feb 12, 2021 · Faire son muesli maison, c'est possible ! Découvrez comment réaliser ce petit-déjeuner bon pour la santé"
+    },
+    {
+      "title": "Connaissez-vous les bienfaits du muesli ? Un médecin partage les 4 ...",
+      "url": "https://www.topsante.com/nutrition-et-recettes/manger-equilibre/connaissez-vous-les-bienfaits-du-muesli-un-medecin-partage-les-4-meilleures-references-au-supermarche-657877",
+      "snippet": "Oct 5, 2023 · Mélange de flocons de céréales, de fruits séchés et d'amandes, le muesli est un parfait encas pour commencer la …Read more"
+    }
+  ]
+}

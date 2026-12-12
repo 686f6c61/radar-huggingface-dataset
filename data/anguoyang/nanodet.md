@@ -2,54 +2,49 @@
 
 ## Resumen
 
-NanoDet es un detector de objetos en tiempo real disenado especificamente para dispositivos moviles y de borde (edge). El modelo aqui referenciado, `anguoyang/nanodet`, es una receta independiente compatible con la CLI de Qualcomm AI Hub Models, basada en la implementacion original de NanoDet-Plus-m de RangiLyu. Predice cajas delimitadoras y clases de objetos en imagenes con una resolucion de entrada de 416 pixeles.
+NanoDet es un detector de objetos en tiempo real disenado para dispositivos moviles y de borde (edge). El modelo aqui publicado, NanoDet-Plus-m, predice cajas delimitadoras y clases de objetos sobre imagenes de entrada a 416 pixeles de resolucion. La implementacion original procede del repositorio de RangiLyu (https://github.com/RangiLyu/nanodet) y esta publicacion es una receta independiente compatible con la CLI de Qualcomm AI Hub Models, lo que permite compilarlo y evaluarlo en dispositivos Snapdragon reales mediante Qualcomm AI Hub Workbench.
 
-Este repositorio no contiene un modelo de lenguaje ni un transformer generativo, sino un detector de objetos anclaje-libre (anchor-free) optimizado para inferencia de baja latencia. Su relevancia radica en que permite compilar, perfilar y evaluar el modelo en dispositivos reales con Snapdragon mediante Qualcomm AI Hub Workbench, lo que facilita el despliegue en Android y otras plataformas de borde.
+No se trata de un modelo de lenguaje, sino de un modelo de vision por computador para la tarea de deteccion de objetos (pipeline `object-detection`). Su relevancia radica en que esta empaquetado para el flujo de despliegue de Qualcomm: exportacion a runtimes de borde como TensorFlow Lite, ONNX Runtime o Qualcomm AI Engine Direct, y evaluacion en hardware movil real. La licencia es Apache 2.0.
 
-La ficha se centra en los datos disponibles en la model card y en la informacion publica del repositorio. Al tratarse de una receta de despliegue y no de un modelo de lenguaje, varias especificaciones tipicas de fichas de LLM (parametros totales, contexto, cuantizacion, idiomas) no aplican o no estan disponibles.
+La informacion disponible no incluye detalles sobre el numero de parametros, la longitud de contexto (no aplica a un detector) ni los idiomas soportados. El repositorio figura con un tamano de 0.0 GB y cero descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Detector de objetos anchor-free basado en NanoDet-Plus-m (red neuronal convolucional) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de texto) |
-| Tipos de cuantizacion | no disponible en la model card; el export para borde se realiza via la CLI de Qualcomm AI Hub Models (TFLite, ONNX Runtime o Qualcomm AI Engine Direct) |
-| Idiomas soportados | no disponible (modelo de vision, no linguistico) |
+| Arquitectura | No disponible (detector de objetos NanoDet-Plus-m; implementacion basada en https://github.com/RangiLyu/nanodet) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision; entrada de imagen a 416 px) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (la receta permite exportacion a TFLite, ONNX Runtime y Qualcomm AI Engine Direct) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Pesos PyTorch (libreria `pytorch`); exportable a TFLite, ONNX Runtime y Qualcomm AI Engine Direct |
-| Resolucion de entrada | 416 x 416 pixeles |
-| Tarea | Deteccion de objetos (object-detection) |
-| Autor del repositorio | anguoyang |
-| Implementacion original | RangiLyu/nanodet |
+| Formato de pesos | No disponible; el repo declara libreria `pytorch` y tags `pytorch`, `onnx` |
 
 ## Arquitectura y entrenamiento
 
-NanoDet-Plus-m es un detector de objetos en tiempo real de tipo anchor-free, pensado para entornos con recursos limitados. La implementacion original (RangiLyu/nanodet) emplea una columna vertebral convolucional ligera y una cabeza de deteccion que predice directamente cajas y clases sin anclajes predefinidos, lo que reduce el coste computacional y el numero de hiperparametros. La variante "Plus-m" corresponde a un tamano medio dentro de la familia NanoDet-Plus.
+La model card no describe la arquitectura interna ni el proceso de entrenamiento. Se sabe que el modelo es NanoDet-Plus-m, una variante de la familia NanoDet orientada a deteccion de objetos en tiempo real en dispositivos moviles y de borde, con entrada de 416 pixeles. La implementacion de referencia es el repositorio de RangiLyu, pero esta publicacion no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO (no aplicables a un detector).
 
-No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de refinamiento como RLHF o DPO (no aplicables en un detector de objetos). Tampoco se documentan innovaciones de entrenamiento especificas mas alla de las propias de NanoDet-Plus. El repositorio de Hugging Face es una receta de despliegue compatible con Qualcomm AI Hub Models, no una publicacion de entrenamiento.
+La innovacion destacable de esta publicacion no esta en el modelo en si, sino en su empaquetado: es una receta compatible con la CLI de Qualcomm AI Hub Models, que permite registrar, instalar, ejecutar una demo, exportar y evaluar el modelo en dispositivos Snapdragon alojados en Qualcomm AI Hub Workbench. La exportacion esta pensada para runtimes de borde como TensorFlow Lite, ONNX Runtime o Qualcomm AI Engine Direct.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes a 416x416 pixeles, devolviendo cajas delimitadoras y clases.
+- Deteccion de objetos: predice cajas delimitadoras y clases de objetos en imagenes a resolucion de entrada de 416 px.
 - Inferencia en tiempo real orientada a dispositivos moviles y de borde.
-- Exportacion y compilacion para runtime de borde: TensorFlow Lite, ONNX Runtime y Qualcomm AI Engine Direct.
-- Evaluacion y perfilado en dispositivos reales con Snapdragon via Qualcomm AI Hub Workbench.
-- Integracion con la CLI `qai-hub-models` para registro, instalacion, demo, exportacion y evaluacion.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues, al no ser un modelo de lenguaje.
-- No dispone de modo de razonamiento (thinking mode), vision multimodal ni audio; es exclusivamente un detector visual.
+- Exportacion a runtimes de borde: TensorFlow Lite, ONNX Runtime y Qualcomm AI Engine Direct.
+- Evaluacion y perfilado en dispositivos Snapdragon reales mediante Qualcomm AI Hub Workbench.
+- Integracion con la CLI `qai-hub-models` (registro, instalacion, demo y exportacion).
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision multimodal, tool calling, agentes ni multilingueismo; no aplican a este tipo de modelo.
 
 ## Casos de uso
 
-- Deteccion de objetos en aplicaciones Android: el modelo puede compilarse para Qualcomm AI Engine Direct o TFLite y ejecutarse en dispositivos Snapdragon para tareas de vision en tiempo real, como conteo de personas o deteccion de productos en camara.
-- Vision artificial en sistemas embebidos: adecuado para robots, drones o camaras inteligentes con recursos limitados, gracias a su diseno anchor-free y su resolucion de entrada moderada (416x416).
-- Control de calidad industrial en el borde: deteccion de defectos o piezas en lineas de produccion donde la latencia y el consumo energetico son criticos.
-- Analisis de video en vigilancia: deteccion de objetos o personas en flujos de video con procesamiento local, reduciendo la dependencia de la nube.
-- Prototipado rapido con Qualcomm AI Hub: uso de la CLI para registrar, ejecutar un demo end-to-end y perfilar el modelo en dispositivos alojados antes de desplegarlo.
-- Investigacion en deteccion eficiente: punto de partida para experimentar con variantes de NanoDet y comparar latencia y precision en hardware movil real.
-- Aplicaciones de realidad aumentada en movil: deteccion de objetos en tiempo real para superponer informacion o efectos sobre la camara.
+- Deteccion de objetos en aplicaciones Android: el modelo puede compilarse para Qualcomm AI Engine Direct y ejecutarse en dispositivos Snapdragon, lo que lo hace adecuado para apps moviles que necesitan deteccion en tiempo real sin depender de la nube.
+- Vision artificial en camaras de vigilancia o domotica: al ser un detector ligero a 416 px, encaja en dispositivos de borde con recursos limitados que procesan flujos de video localmente.
+- Robotica y drones: la deteccion de baja latencia en hardware de borde permite integrar el modelo en bucles de percepcion embebidos.
+- Automatizacion industrial y control de calidad: deteccion de objetos o defectos en lineas de produccion con inferencia local mediante ONNX Runtime o TFLite.
+- Prototipado rapido con Qualcomm AI Hub: la receta permite registrar, instalar y ejecutar una demo (`qai-hub-models demo nanodet`) para validar el modelo antes de integrarlo en produccion.
+- Evaluacion comparativa en hardware movil: el flujo de Workbench permite perfilar y evaluar el modelo en dispositivos Snapdragon alojados, util para decidir el despliegue entre distintos chips.
+- Aplicaciones de realidad aumentada: la deteccion en tiempo real a resolucion moderada permite anclar objetos virtuales sobre elementos detectados en la escena capturada por la camara del movil.
 
 ## Benchmarks y rendimiento
 
@@ -57,42 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card. Al ser un detector convolucional de tamano medio y entrada 416x416, la huella de memoria es reducida en comparacion con modelos generativos, pero no se proporcionan cifras concretas.
-- GPU recomendadas: no disponibles. El enfoque del repositorio es el despliegue en dispositivos de borde con Snapdragon, no en GPU de servidor.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; el modelo esta orientado a moviles y edge, no a RTX 4090 u otras GPU de escritorio.
-- Opciones de despliegue: TensorFlow Lite, ONNX Runtime y Qualcomm AI Engine Direct, mediante la CLI `qai-hub-models export nanodet`. Tambien se puede ejecutar un demo con `qai-hub-models demo nanodet`.
-- Latencia y throughput: no disponibles. Se pueden obtener perfilando el modelo en dispositivos Snapdragon reales a traves de Qualcomm AI Hub Workbench.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada.
+- GPU recomendadas: no disponible; el modelo esta orientado a dispositivos de borde y moviles con Snapdragon, no a GPU de servidor.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: exportacion a TensorFlow Lite, ONNX Runtime y Qualcomm AI Engine Direct; ejecucion en dispositivos Snapdragon mediante Qualcomm AI Hub Workbench; CLI `qai-hub-models` para demo y exportacion.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada | Licencia | Enfoque de despliegue |
-|---|---|---|---|---|
-| NanoDet-Plus-m (este repositorio) | Detector anchor-free CNN | 416x416 | Apache 2.0 | Edge/movil via Qualcomm AI Hub |
-| YOLO (familia, p. ej. YOLOv8n) | Detector CNN | Variable | AGPL-3.0 / otras | Servidor y edge |
-| MobileNet-SSD | Detector CNN | 300x300 | Apache 2.0 (varia) | Edge/movil |
-| EfficientDet-Lite | Detector CNN | Variable | Apache 2.0 (varia) | Edge/movil (TFLite) |
-
-No se dispone de datos de rendimiento comparativo (mAP, latencia) en la informacion proporcionada para establecer una comparacion cuantitativa fiable. La comparativa anterior es meramente categorica.
+No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos comparables de la misma categoria (detectores de objetos ligeros para movil y borde).
 
 ## Limitaciones y advertencias
 
-- Al ser un detector de objetos, no es adecuado para tareas de generacion de texto, razonamiento, codigo ni conversacion.
-- No se documentan sesgos conocidos en la model card; como todo detector entrenado con datos no especificados, puede heredar sesgos del dataset original de NanoDet.
-- Riesgo de falsos positivos y negativos inherente a la deteccion de objetos; no se proporcionan metricas de precision (mAP) en la informacion disponible.
-- La resolucion de entrada esta fijada en 416x416, lo que puede limitar la deteccion de objetos muy pequenos.
-- No se dispone de informacion sobre el dataset de entrenamiento, lo que dificulta evaluar su robustez en dominios especificos.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar la licencia de la implementacion original de NanoDet enlazada en el repositorio.
-- El repositorio tiene 0 descargas y 0 likes, lo que sugiere que es una receta recien publicada sin validacion comunitaria amplia.
-- El despliegue en dispositivos reales requiere una cuenta de Qualcomm AI Hub y un token de API.
+- La model card no documenta sesgos conocidos ni el dataset de entrenamiento, por lo que no es posible evaluar sesgos de clase o dominio.
+- Riesgo de alucinacion: no aplica en el sentido de modelos generativos, pero si existe riesgo de falsos positivos y falsos negativos propios de cualquier detector de objetos; no se aportan metricas de precision (mAP) para cuantificarlo.
+- Limitacion de resolucion: la entrada esta fijada a 416 px, lo que puede penalizar la deteccion de objetos muy pequenos.
+- No hay informacion sobre idiomas ni sobre capacidades multilingues (no aplica).
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la model card remite a la licencia de la implementacion original de NanoDet para mas detalle; conviene revisarla antes de un despliegue comercial.
+- El repositorio figura con 0.0 GB y cero descargas, lo que sugiere que los pesos pueden no estar alojados directamente o que la publicacion es reciente; verificar la disponibilidad de los artefactos antes de integrarlo.
+- Dependencia de Qualcomm AI Hub Workbench y de una cuenta con API token para la evaluacion en dispositivos alojados; el flujo de exportacion requiere Python entre 3.10 y 3.14.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/anguoyang/nanodet
+- Hugging Face: https://huggingface.co/anguoyang/nanodet
 - Implementacion original de NanoDet: https://github.com/RangiLyu/nanodet
 - Licencia de la implementacion original: https://github.com/RangiLyu/nanodet/blob/main/LICENSE
-- Qualcomm AI Hub Models (CLI): https://github.com/quic/ai-hub-models
+- Qualcomm AI Hub Models: https://github.com/quic/ai-hub-models
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
 - Documentacion de Workbench: https://workbench.aihub.qualcomm.com/docs/
 - Registro de cuenta Qualcomm: https://myaccount.qualcomm.com/signup
-- Comunidad Slack de AI Hub: https://aihub.qualcomm.com/community/slack
+- Comunidad AI Hub (Slack): https://aihub.qualcomm.com/community/slack
 - Contacto de soporte: mailto:ai-hub-support@qti.qualcomm.com
+- Solicitudes de evaluacion: https://forwarddeployedge.com/solutions/evaluation/

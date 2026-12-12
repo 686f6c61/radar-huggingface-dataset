@@ -2,104 +2,107 @@
 
 ## Resumen
 
-FastFlowLM/Qwen4-35B-A3B-DFlash2-NPU2 es un modelo borrador (draft model) de decodificacion especulativa DFlash 2, derivado de RadixArk/Qwen4-35B-A3B-Dflash2 y empaquetado por FastFlowLM para su ejecucion sobre la NPU AMD XDNA 2 mediante el runtime `flm`. No es un modelo autonomo: funciona como la segunda mitad de la etiqueta `qwen4-dflash2:35b-a3b`, cuyos pesos principales son el paquete `qwen4:35b-a3b` (Qwen4-35B-A3B-NPU2), que se mantiene sin cambios. Su unica funcion es acelerar la decodificacion del modelo principal, no sustituirlo.
+Este repositorio no contiene un modelo generativo autonomo, sino un modelo borrador (draft model) de decodificacion especulativa para Qwen4-35B-A3B, empaquetado por FastFlowLM para ejecutarse en la NPU AMD XDNA 2. Se trata de la segunda mitad del tag `qwen4-dflash2:35b-a3b` de FastFlowLM: los pesos principales siguen siendo el paquete `qwen4:35b-a3b` sin modificar, y este repositorio aporta unicamente el borrador DFlash 2 de RadixArk que acelera la decodificacion.
 
-El borrador consta de 5 capas estilo Qwen3 con atencion de ventana deslizante de 2048 tokens, dimension oculta 2048, FFN de 6144, 16 cabezas de consulta y 2 de clave-valor de 128 dimensiones, bloque de 8 tokens, convoluciones dinamicas de dos tomas y un selector de candidatos (top 16, rango 256). Lee las caracteristicas del modelo principal tras las capas 19, 23, 27, 31 y 35, y comparte con el el embedding de tokens y la proyeccion de salida (vocabulario completo).
+El modelo base Qwen4-35B-A3B es un transformer de tipo Mixture of Experts desarrollado por el equipo Qwen de Alibaba Cloud, con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. El borrador anade una cabeza de 5 capas estilo Qwen3 con ventana deslizante que propone tokens candidatos, que el modelo principal verifica en un solo paso de 8 posiciones sobre la NPU.
 
-Su relevancia es practica: sobre un equipo AMD Ryzen AI MAX+ con NPU XDNA 2 y Linux con XRT, el uso conjunto con el modelo principal multiplica por 2,10 de media la velocidad de decodificacion (14,9 a 31,2 tokens/s), con picos de 2,68x en problemas matematicos. Los pesos se distribuyen en formato propietario `q4nx` (425 MB) y solo son cargables por FastFlowLM, no por otros runtimes.
+Su relevancia es practica: en las mediciones del autor sobre un equipo Ryzen AI MAX+ con XDNA 2, el uso conjunto del borrador multiplica por 2,70 de media la velocidad de decodificacion (de 14,8 a 40,0 tokens/s) en cinco prompts de referencia, con picos de 3,71x en problemas matematicos. No es cargable por otros runtimes: los pesos estan en formato `q4nx` propietario de FLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Borrador de decodificacion especulativa DFlash 2: 5 capas transformer estilo Qwen3 con atencion de ventana deslizante (2048), convoluciones dinamicas de dos tomas y selector de candidatos |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (el modelo principal Qwen4-35B-A3B es MoE, pero no se detalla el reparto activo) |
-| Longitud de contexto | ventana de atencion del borrador: 2048 posiciones; contexto efectivo del modelo principal: no disponible |
-| Tipos de cuantizacion | Q4_K para matrices fc, q/k/v/o y MLP; BF16 para normas, tensores de convolucion dinamica, proyeccion del selector y codebooks |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `q4nx` (propietario de FastFlowLM), 425 MB (`dflash_weight.q4nx`) |
+| Arquitectura | Borrador de decodificacion especulativa: 5 capas transformer estilo Qwen3 con atencion de ventana deslizante (ventana 2048), convoluciones dinamicas de dos tomas y selector de candidatos; el modelo principal es un MoE Qwen4-35B-A3B |
+| Parametros totales | No disponible para el borrador (pesos de 425 MB); modelo principal: 35.000 millones |
+| Parametros activos | Modelo principal: aproximadamente 3.000 millones (MoE, segun el nombre A3B) |
+| Longitud de contexto | No disponible de forma explicita; el borrador lee las features de las ultimas 2048 posiciones del prompt (su ventana de atencion) |
+| Tipos de cuantizacion | Q4_K para matrices fc, q/k/v/o y MLP; BF16 para normas, tensores de convolucion dinamica, proyeccion del selector y los dos codebooks del selector |
+| Idiomas soportados | No disponible (la model card menciona prompts de prueba en CJK y traduccion, pero no declara lista de idiomas) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `q4nx` (propietario de FastFlowLM), fichero `dflash_weight.q4nx` de 425 MB; el upstream esta en safetensors BF16 |
 
 ## Arquitectura y entrenamiento
 
-El borrador es un transformer ligero de 5 capas con atencion de ventana deslizante de 2048 tokens, dimension oculta 2048, FFN de 6144 y 16 cabezas de consulta frente a 2 de clave-valor de 128 dimensiones cada una. Incorpora convoluciones dinamicas de dos tomas y un selector de candidatos que trabaja sobre top 16 con rango 256. La innovacion clave es que no opera de forma autonoma: consume las activaciones del modelo principal en las capas 19, 23, 27, 31 y 35, y reutiliza su embedding de tokens y su proyeccion de salida con el vocabulario completo, lo que reduce drasticamente su huella (425 MB).
+El borrador DFlash 2, desarrollado por RadixArk, consta de 5 capas con atencion de ventana deslizante de 2048 tokens, dimension oculta 2048, FFN de 6144, 16 cabezas de consulta y 2 de clave-valor de dimension 128. Incorpora convoluciones dinamicas de dos tomas y un selector de candidatos (top 16, rango 256). Lee las features del modelo principal tras las capas 19, 23, 27, 31 y 35, y comparte con el el embedding de tokens y la proyeccion de salida sobre el vocabulario completo. El bloque de especulacion es de 8 tokens.
 
-En cada paso, el borrador propone 7 tokens en una sola pasada y elige una ruta coherente entre sus 16 candidatos por posicion; el modelo principal verifica los 7 en una pasada sobre la NPU con un kernel dedicado de 8 filas y conserva el prefijo mas largo con el que coincide, mas un token propio. La especulacion funciona tambien durante el razonamiento y con muestreo, penalizaciones, esquemas JSON y gramaticas de herramientas: cada posicion verificada se elige con el mismo sampler y las mismas restricciones que la decodificacion normal, de modo que la salida conserva la distribucion de la decodificacion plana. El borrador se ejecuta en CPU (unos 18 ms por paso), mientras que la verificacion corre en la NPU.
+En cada paso, el borrador propone 7 tokens en una sola pasada y elige una ruta coherente entre sus 16 candidatos por posicion; el modelo principal verifica las 7 posiciones en una pasada sobre la NPU con un conjunto de kernels dedicado de 8 filas y conserva el prefijo mas largo con el que coincide, mas un token propio. La especulacion opera tambien durante el razonamiento y con muestreo, penalizaciones, esquemas JSON y gramaticas de herramientas: cada posicion verificada se elige con el mismo muestreador y restricciones que la decodificacion simple, de modo que la distribucion de salida se mantiene. Un guard adaptativo recurre a decodificacion simple cuando el borrador predice mal, de forma que ninguna peticion baja de la velocidad base.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en la informacion proporcionada.
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO, ni para el borrador ni para el modelo principal en la informacion proporcionada.
 
 ## Capacidades
 
-- Aceleracion de decodificacion especulativa: propone 7 tokens por paso y el modelo principal los verifica en una sola pasada.
-- Compatibilidad total con el modelo principal: mismo modelo, plantilla de chat, razonamiento, herramientas, entrada de imagen y contexto que `qwen4:35b-a3b`; solo cambia la velocidad de decodificacion.
-- Especulacion activa durante el razonamiento y en la respuesta final.
-- Compatibilidad con muestreo (temperatura, top-k), penalizaciones, esquemas JSON y gramaticas de tool calling, manteniendo la distribucion de la decodificacion plana.
-- Interruptores de control: `FLM_DFLASH=0` evita cargar el borrador y `FLM_DISABLE_SPECULATION=1` lo carga pero decodifica token a token, con salida identica bit a bit a la del modelo principal.
-- No tiene capacidades propias de generacion, vision o tool calling: todas las hereda del modelo principal Qwen4-35B-A3B.
+- El borrador no genera texto por si mismo: acelera la decodificacion del modelo principal Qwen4-35B-A3B.
+- Hereda del modelo principal la generacion de texto, razonamiento (con modo thinking activado por defecto), codigo y matematicas.
+- Soporta entrada de imagenes (torre de vision del modelo principal).
+- Soporta tool calling y gramaticas de herramientas durante la especulacion.
+- Soporta esquemas JSON y restricciones de muestreo sin romper la distribucion de salida.
+- Capacidades multilingues heredadas del modelo principal, incluyendo CJK y traduccion segun los prompts de prueba.
+- Decodificacion especulativa activa tanto en el razonamiento como en la respuesta final.
 
 ## Casos de uso
 
-- Aceleracion de inferencia en equipos con NPU AMD XDNA 2: desplegar `flm run qwen4-dflash2:35b-a3b` reduce el tiempo de respuesta en tareas de razonamiento y matematicas, donde se alcanzan 2,19x a 2,68x de velocidad frente a `qwen4:35b-a3b`.
-- Generacion de codigo en produccion local: con un speedup de 1,98x en prompts de codigo (14,8 a 29,3 tokens/s) y 4,20 borradores aceptados por paso, es adecuado para asistentes de programacion en estaciones de trabajo con Ryzen AI MAX+.
-- Razonamiento matematico interactivo: los problemas de palabras y la matematica de competicion son los escenarios con mayor ganancia (hasta 40,1 tokens/s), ideales para tutores o herramientas de resolucion paso a paso.
-- Servicio de chat con contexto largo: en documentos de 3.500 tokens mantiene 19,8 tokens/s y 2,7 borradores aceptados por paso, util para resumen y analisis documental en local.
-- Pipelines con tool calling y JSON estructurado: al respetar el sampler y las gramaticas del modelo principal, se puede usar en flujos de agentes con salidas estructuradas sin romper la distribucion de salida.
-- Despliegue con `flm serve` como servidor local: expone el modelo principal acelerado para aplicaciones internas, con la misma API y comportamiento que `qwen4:35b-a3b`.
-- Evaluacion de decodificacion especulativa: sirve como referencia para medir la tasa de aceptacion de borradores en funcion de la previsibilidad del texto (matematicas y codigo ganan mas; chat abierto y documentos largos, menos).
+- Razonamiento matematico interactivo: es el escenario con mayor ganancia (3,71x y 3,33x en las pruebas del autor), adecuado para asistentes de resolucion de problemas paso a paso donde el texto es muy predecible.
+- Generacion de codigo en produccion: 1,87x de aceleracion en la prueba de funcion Python, util para autocompletado o generacion en pipelines con tool calling y esquemas JSON.
+- Despliegue en equipos con NPU AMD XDNA 2: pensado para ejecutarse via `flm serve` en hardware Strix Halo, con un consumo de memoria adicional de unos 0,5 GB sobre el modelo principal (47,1 GB frente a 46,6 GB residentes).
+- Chat corto y correo electronico: 1,56x de mejora, apropiado para asistentes de redaccion en local donde la latencia importa pero el texto es menos predecible.
+- Procesamiento de documentos largos: el borrador lee las ultimas 2048 posiciones del prompt, por lo que sirve para resumenes y extraccion sobre documentos extensos, aunque con menor ganancia (1,14x en el peor caso del conjunto de 27 prompts).
+- Traduccion y contenido multilingue: los prompts de prueba incluyen CJK y traduccion, con una media de 1,9x sobre 27 prompts.
+- Servicio con requisitos estrictos de reproducibilidad: con `FLM_DISABLE_SPECULATION=1` o `FLM_DFLASH=0` la salida es bit a bit la del modelo principal, util para validacion o depuracion.
 
 ## Benchmarks y rendimiento
 
-Mediciones de FastFlowLM en un equipo AMD Ryzen AI MAX+ (XDNA 2), Linux, XRT, `flm serve`, pensamiento activado, greedy salvo indicacion, 256 tokens nuevos, tokens/s de decodificacion:
+Mediciones del autor en un equipo AMD Ryzen AI MAX+ (XDNA 2) con Linux, XRT, `flm serve`, thinking activado, greedy salvo indicacion, 256 tokens nuevos, con FLM 1.0.16. Se mide en tokens/s de decodificacion:
 
 | Prompt | `qwen4:35b-a3b` | `qwen4-dflash2:35b-a3b` | Aceleracion | Borradores aceptados por paso (de 7) |
-|---|---:|---:|---:|---:|
-| Chat corto (un correo) | 14,8 | 17,6 | 1,19x | 2,05 |
-| Codigo (una funcion Python) | 14,8 | 29,3 | 1,98x | 4,20 |
-| Problema matematico | 15,0 | 40,1 | 2,68x | 6,11 |
-| Problema matematico 2 | 14,9 | 36,4 | 2,44x | 5,36 |
-| Matematica de competicion | 14,9 | 32,7 | 2,19x | 4,62 |
-| Media de los cinco | 14,9 | 31,2 | 2,10x | |
-| Problema matematico con muestreo (temperatura 1, top-k 20) | 14,9 | 33 a 35 | 2,2x a 2,3x | |
-| Problema matematico sin pensamiento | 14,9 | 34,9 | 2,3x | |
-| Documento, prompt de 3.500 tokens | | 19,8 | | 2,7 |
+|---|--:|--:|--:|--:|
+| Chat corto (un correo) | 14,6 | 22,8 | 1,56x | 1,74 |
+| Codigo (funcion Python) | 14,8 | 27,6 | 1,87x | 2,34 |
+| Problema matematico | 14,9 | 55,2 | 3,71x | 5,92 |
+| Problema matematico 2 | 15,2 | 45,7 | 3,02x | 4,69 |
+| Matematicas de competicion | 14,7 | 48,8 | 3,33x | 4,54 |
+| Media de los cinco | 14,8 | 40,0 | 2,70x | No disponible |
+| 27 prompts (matematicas, codigo, chat, redaccion, CJK, traduccion, herramientas, sin thinking, documentos largos) | 14,75 | 28,5 | 1,9x (rango 1,14x a 3,7x) | No disponible |
 
-El prefill no cambia: un prompt de 2.060 tokens tarda entre 3,03 y 3,18 s en ambas etiquetas. La ganancia depende de la previsibilidad del texto; en texto que el borrador no puede predecir, la mejora tiende a cero.
+El prefill es identico en ambos tags: unos 2,2 s para un prompt de 2048 tokens. Un paso completo (borrador mas verificacion) tarda unos 127 ms frente a unos 68 ms de un token de decodificacion simple, por lo que compensa a partir de mantener unos 2 tokens. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- NPU AMD XDNA 2 (Ryzen AI MAX / Strix Halo) con el runtime XRT bajo Linux; el borrador se ejecuta en CPU (unos 18 ms por paso) y la verificacion de 8 posiciones en la NPU.
-- Requiere FastFlowLM >= v1.0.16 y el paquete principal `qwen4:35b-a3b` (modelo, tokenizer, plantilla de chat, torre de vision y kernels).
-- Memoria: el borrador (425 MB) y sus buffers anaden unos 0,5 GB al modelo principal (47,1 GB residentes en servidor frente a 46,6 GB tras la misma peticion).
-- No es compatible con GPU convencionales ni con otros runtimes: los ficheros `q4nx` solo los carga FastFlowLM.
-- Despliegue mediante `flm pull qwen4-dflash2:35b-a3b`, `flm run` o `flm serve`.
-- Latencia: un paso especulativo tarda unos 175 ms (88% verificacion), frente a unos 67 ms por token en decodificacion plana; el paso compensa a partir de 3 tokens aceptados.
+- Hardware objetivo: NPU AMD XDNA 2 (AMD Ryzen AI MAX+ / Strix Halo); el borrador se ejecuta en CPU y la verificacion de 8 posiciones en la NPU.
+- Memoria: el borrador (425 MB) y sus buffers anaden unos 0,5 GB al modelo principal; memoria residente del servidor de 47,1 GB frente a 46,6 GB del modelo principal tras la misma peticion.
+- No cabe en GPU de consumo convencionales por si solo: requiere el modelo principal completo (35.000 millones de parametros) y el runtime FLM.
+- Software: FastFlowLM (FLM) version 1.0.16 o superior, con runtime XRT bajo Linux.
+- Despliegue: `flm pull qwen4-dflash2:35b-a3b`, `flm run qwen4-dflash2:35b-a3b` o `flm serve qwen4-dflash2:35b-a3b`. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Variables de control: `FLM_DFLASH=0` no carga el borrador; `FLM_DISABLE_SPECULATION=1` lo carga pero decodifica token a token; `FLM_DFLASH_GUARD=0` fuerza especulacion siempre.
+- Latencia: unos 127 ms por paso especulativo frente a 68 ms por token simple; throughput de 28,5 a 55,2 tokens/s segun el tipo de texto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FastFlowLM/Qwen4-35B-A3B-DFlash2-NPU2 | no disponible (borrador de 425 MB) | ventana de 2048 en el borrador | 31,2 tokens/s de media (2,10x) en Ryzen AI MAX+ | Apache 2.0 | Hugging Face, solo runtime `flm` |
-| Qwen4-35B-A3B-NPU2 (`qwen4:35b-a3b`) | 35B totales (MoE, activos no disponibles) | no disponible | 14,9 tokens/s de media sin especulacion | Apache 2.0 | Hugging Face, runtime `flm` |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face, BF16 safetensors |
+| FastFlowLM/Qwen4-35B-A3B-DFlash2-NPU2 (este) | Borrador de 425 MB sobre MoE de 35.000 millones (3.000 millones activos) | Ventana del borrador de 2048 posiciones | Decodificacion especulativa en NPU XDNA 2 | Apache-2.0 | Hugging Face, runtime FLM |
+| FastFlowLM/Qwen4-35B-A3B-NPU2 | MoE de 35.000 millones (3.000 millones activos) | No disponible | Decodificacion simple en NPU XDNA 2 | Apache-2.0 | Hugging Face, runtime FLM |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | Borrador sobre MoE de 35.000 millones | No disponible | Borrador DFlash 2 en BF16 safetensors | Apache-2.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B | MoE de 35.000 millones (3.000 millones activos) | No disponible | Modelo principal | No disponible en la informacion proporcionada | Hugging Face |
 
-La comparacion con otros borradores de decodificacion especulativa de la misma categoria (por ejemplo, variantes EAGLE o Medusa) no esta disponible en la informacion proporcionada.
+No se dispone de datos de rendimiento de las alternativas mas alla de las mediciones del propio autor frente al tag sin borrador (14,8 frente a 40,0 tokens/s de media).
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: sin el paquete `qwen4:35b-a3b` no hace nada y no puede cargarse en otros runtimes distintos de FastFlowLM.
-- Casi empates: la verificacion de 8 posiciones en la NPU redondea de forma ligeramente distinta a la decodificacion token a token (divergencia KL top-100 de 0,016 frente a decodificacion de un solo token). La salida greedy es identica hasta que los dos tokens mas probables quedan a unos pocos pasos de redondeo entre si; a partir de ahi los textos toman caminos distintos igualmente probables. Con los interruptores de control la salida es bit a bit la del modelo principal.
-- Prompts largos: el borrador solo lee las caracteristicas de las ultimas 2.048 posiciones del prompt (su ventana de atencion).
-- La ganancia depende de la previsibilidad del texto: en chat abierto y documentos largos la aceleracion es baja (1,19x en chat corto) y en texto impredecible tiende a cero.
-- Solo esta ajustado y medido en Strix Halo (Ryzen AI MAX) bajo Linux con XRT; no hay datos de rendimiento en otro hardware.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion o limitaciones idiomaticas propias; estas dependen del modelo principal Qwen4-35B-A3B.
-- La licencia Apache 2.0 permite uso comercial, pero la dependencia del runtime propietario `q4nx` limita la portabilidad.
+- No es un modelo autonomo: sin el paquete `qwen4:35b-a3b` no hace nada, y los pesos en `q4nx` no son cargables por otros runtimes.
+- Dependencia de hardware y software muy especifica: NPU AMD XDNA 2, Linux con XRT y FLM 1.0.16 o superior.
+- Casi-empates: la verificacion de 8 posiciones redondea de forma ligeramente distinta a la decodificacion token a token (divergencia KL top-100 de 0,016). La salida greedy es identica hasta que los dos tokens mas probables quedan a pocos pasos de redondeo; a partir de ahi los textos toman rutas distintas igualmente probables.
+- Prompts largos: el borrador solo lee las features de las ultimas 2048 posiciones, por lo que la aceleracion puede degradarse en contextos muy extensos.
+- La ganancia depende de la previsibilidad del texto: maxima en matematicas, codigo y razonamiento; minima en chat abierto y documentos largos.
+- El guard adaptativo evita caer por debajo de la velocidad base, pero no garantiza aceleracion en todos los prompts.
+- Afinado y medido unicamente en Strix Halo bajo Linux con XRT; no hay datos de rendimiento en otro hardware.
+- No se han publicado datos sobre sesgos, tasa de alucinacion ni evaluaciones de seguridad en la informacion disponible.
+- La licencia Apache-2.0 permite uso comercial, pero debe verificarse la licencia del modelo principal Qwen4-35B-A3B, no declarada en la informacion proporcionada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/FastFlowLM/Qwen4-35B-A3B-DFlash2-NPU2
+- Repositorio Hugging Face: https://huggingface.co/FastFlowLM/Qwen4-35B-A3B-DFlash2-NPU2
 - Modelo principal empaquetado: https://huggingface.co/FastFlowLM/Qwen4-35B-A3B-NPU2
 - Borrador upstream: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Modelo base de Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Repositorio de FastFlowLM: https://github.com/FastFlowLM/FastFlowLM
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

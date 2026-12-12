@@ -2,110 +2,95 @@
 
 ## Resumen
 
-WakeCue-ASR es un modelo de reconocimiento de voz dirigido a un hablante concreto (target-speaker ASR) desarrollado por YuCeong-May. El sistema recibe una grabación donde varias personas hablan simultáneamente y una breve pista textual (una secuencia de pocas palabras que pronuncia el hablante objetivo) y transcribe únicamente a quien dice esa pista, ignorando al resto. Si nadie pronuncia la pista, el modelo rechaza la petición. El modelo se publicó originalmente como *Text-Cue-Guided TS-ASR-Qwen* y el repositorio se renombró sin cambios en los pesos.
+WakeCue-ASR es un framework de reconocimiento automático del habla (ASR) orientado a un hablante objetivo, desarrollado por YuCeong-May y publicado con licencia Apache 2.0. Su particularidad es que no requiere inscripción de voz (enrollment): el usuario indica una palabra de activación (wake word) como pista textual y el modelo transcribe únicamente al hablante que la pronuncia, ignorando al resto de interlocutores. Si la pista no aparece en el audio o la pronuncia otro hablante, el sistema devuelve un token explícito de rechazo.
 
-Arquitectura híbrida: un front end acústico basado en 9 capas Conformer con atención cruzada a la pista textual en cada capa, un proyector de audio y un LLM Qwen2.5-0.5B ajustado con LoRA que genera la transcripción de forma autorregresiva. El modelo total tiene 579 M de parámetros, de los cuales 85 M son entrenables (adaptadores LoRA y proyector). Está especializado en mandarín (audio a 16 kHz, recomendado dentro de 20 segundos) y se distribuye bajo la licencia FunASR Model Open Source License 1.1.
+Técnicamente es un speech-LLM que combina un codificador de pista textual, un codificador acústico de tipo Conformer condicionado por atención cruzada y un decodificador basado en Qwen2.5-0.5B con adaptación LoRA. El conjunto suma aproximadamente 494 millones de parámetros base más 45 millones de LoRA, además de los módulos auxiliares de entrenamiento. Está diseñado para escenarios ruidosos complejos, con solapamiento de voces y ruido doméstico.
 
-Su relevancia actual radica en que resuelve el problema de la separación de hablantes en la transcripción sin necesidad de grabaciones de enrolamiento, usando únicamente una pista textual corta, y además incorpora un mecanismo explícito de rechazo cuando la pista no aparece o no corresponde al hablante objetivo.
+El modelo está entrenado y evaluado exclusivamente en mandarín (audio a 16 kHz, con recomendación de fragmentos de hasta 20 segundos) y se presenta como una pieza para interacción persona-máquina sin contacto, especialmente en entornos de hogar inteligente. Su relevancia actual reside en eliminar la necesidad de módulos de huella vocal o de detección manual de fronteras de la wake word, integrando selección de hablante y transcripción en un único proceso autoregresivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: AcousticEncoder (9 x Conformer, dim 256) + AudioProjector + LLM Qwen2.5-0.5B con LoRA |
-| Parametros totales | 579 M (494 M base + 85 M entrenables: 45 M LoRA + 40 M proyector y encoders) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (audio recomendado dentro de 20 segundos) |
+| Arquitectura | Speech-LLM: codificador de pista textual + Conformer condicionado por atención cruzada + proyector + decodificador Qwen2.5-0.5B con LoRA |
+| Parametros totales | 494 M (base Qwen2.5-0.5B) + 45 M (LoRA) + 7,5 M (CueEncoder) + 27,5 M (AcousticEncoder) + 3,6 M (Projector); cabezas auxiliares de entrenamiento: 2,2 M (CTC) y 1,8 M (speaker) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (se recomienda audio de hasta 20 segundos) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | chino mandarín (zh) |
-| Licencia | FunASR Model Open Source License 1.1 |
-| Formato de pesos | `model.pt` (1.6 GB, checkpoint único con pesos base y LoRA) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `model.pt` (1,6 GB), pesos completos incluyendo la base Qwen2.5-0.5B |
 
 ## Arquitectura y entrenamiento
 
-El pipeline consta de cuatro componentes. El front end extrae features fbank de 80 dimensiones estilo Kaldi (ventana de 25 ms, desplazamiento de 10 ms). El CueEncoder (7,5 M de parámetros) procesa la pista textual con un vocabulario de 8406 unidades (caracteres chinos y subpalabras) y 4 capas Transformer de dimensión 256. El AcousticEncoder (27,5 M) aplica dos Conv2d con stride 2 (submuestreo 4x hasta 25 Hz) seguidas de 9 capas Conformer (dim 256, 4 cabezas, FFN 2048, kernel convolucional 15); cada capa atiende por atención cruzada a la representación de la pista. El AudioProjector (3,6 M) usa Conv1d con compuerta de 4 frames y stride 2, produciendo 12,5 tokens de audio por segundo, con cuello de botella proyectado a 896 dimensiones para el LLM.
+La arquitectura se organiza en cuatro bloques principales. El front end extrae características fbank de 80 dimensiones de Kaldi (ventana de 25 ms, desplazamiento de 10 ms) con submuestreo convolucional 4x hasta 25 Hz. El CueEncoder convierte la wake word en representaciones léxicas contextuales mediante un vocabulario de 8406 unidades (caracteres y subpalabras chinas) y 4 capas Transformer de dimensión 256. El AcousticEncoder consta de 9 capas Conformer (dimensión 256, 4 cabezas, FFN de 2048, kernel convolucional de 15) en las que cada capa aplica atención cruzada sobre la representación de la pista. El proyector, una Conv1d con compuerta sobre 4 fotogramas y stride 2, genera 12,5 tokens de audio por segundo y los proyecta a la dimensión 896 del LLM. Finalmente, Qwen2.5-0.5B (24 capas, hidden 896) con LoRA r=64 y alpha=128 sobre q/k/v/o, gate/up/down y lm_head genera la salida de forma autoregresiva y greedy.
 
-El LLM es Qwen2.5-0.5B (24 capas, hidden 896) con LoRA de rango 64 y alpha 128 aplicado a q/k/v/o, gate/up/down y lm_head. Se le promptea con la pista y genera de forma greedy con tokens especiales: `<psok>cue<peok>transcript` cuando encuentra al hablante objetivo (la pista se marca entre corchetes en su posición), `<reject/>` cuando la pista no está en el audio, o `<psok>cue<peok><reject/>` cuando se oye la pista pero no del hablante objetivo. El checkpoint incluye una cabeza de clasificación de hablante (1,8 M) usada solo en entrenamiento e ignorada en inferencia. El archivo `model.pt` almacena 715 M valores de peso porque la matriz de embeddings de entrada y la cabeza de salida están atadas y, al aplicar LoRA a `lm_head`, la matriz compartida aparece duplicada (idéntica elemento a elemento), lo que explica el tamaño de 1,6 GB. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO.
+El entrenamiento se apoya en un pipeline de generación de datos sintéticos: Qwen3-TTS sintetiza la wake word y el comando preservando la identidad del hablante de grabaciones de referencia; Qwen3-ForcedAligner localiza las fronteras de ambos segmentos; se construyen pares del mismo hablante (ejemplos positivos) y de hablantes distintos (ejemplos de rechazo); y finalmente se simulan mezclas en línea con hablantes interferentes, silencio y ruido de fondo en condiciones acústicas variadas. Las cabezas CTC y de clasificación de hablante se emplean solo como auxiliares de entrenamiento (etapas 1 y 4 respectivamente) y no intervienen en inferencia. El prompt de inferencia es fijo en chino e incluye la pista textual y los rasgos acústicos proyectados.
 
 ## Capacidades
 
-- Reconocimiento de voz dirigido a un hablante concreto mediante pista textual (2-5 caracteres en los experimentos).
-- Transcripción selectiva: transcribe solo al hablante que pronuncia la pista e ignora a los demás hablantes simultáneos.
-- Rechazo explícito: devuelve `<reject/>` cuando la pista no aparece en el audio o cuando aparece pero no del hablante objetivo.
-- Manejo de audio multihablante (mezclas de dos hablantes en los conjuntos de evaluación).
-- Procesamiento de audio a 16 kHz con features fbank de 80 dimensiones.
-- Generación autorregresiva greedy con el LLM Qwen2.5-0.5B subyacente.
-- Idioma: mandarín exclusivamente.
-- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio adicional ni modo de razonamiento extendido.
+- Reconocimiento de habla dirigido a un hablante objetivo sin inscripción previa de voz ni módulo de huella vocal.
+- Selección del hablante mediante una wake word proporcionada como pista textual, sin detección manual de fronteras.
+- Transcripción del comando del hablante objetivo en un único proceso autoregresivo.
+- Rechazo explícito mediante el token `<reject/>` cuando la pista no aparece en el audio o la pronuncia otro hablante.
+- Robustez ante solapamiento de voces (hasta dos hablantes simultáneos) y ruido doméstico, con SNR de -5 a 5 dB.
+- Procesamiento de audio a 16 kHz en fragmentos de hasta 20 segundos recomendados.
+- Soporte exclusivo de chino mandarín, tanto en la pista textual como en la salida.
+- No dispone de tool calling, function calling, capacidades de agente, visión ni audio más allá del ASR descrito.
 
 ## Casos de uso
 
-- Transcripción de reuniones multihablante: dado un audio donde varias personas hablan a la vez y una pista de pocas palabras que pronuncia el participante de interés, el modelo extrae únicamente su intervención, útil para generar actas por hablante sin separación previa de fuentes.
-- Indexación y búsqueda por hablante en archivos de audio: usando una frase característica del locutor como pista, se puede localizar y transcribir sus fragmentos en grabaciones largas divididas en segmentos de hasta 20 segundos.
-- Atención al cliente con grabaciones de llamadas: en llamadas donde intervienen agente y cliente, una pista textual permite transcribir solo al cliente para análisis de sentimiento o extracción de motivos de consulta, con rechazo automático si la pista no aparece.
-- Verificación de presencia de una frase clave: el mecanismo de rechazo permite comprobar si un hablante concreto pronunció una secuencia determinada, lo que sirve para validación de consentimientos grabados o confirmaciones verbales.
-- Subtitulado selectivo en entornos ruidosos o con solapamiento: en contenido donde varias voces se superponen, el modelo puede aislar la transcripción del hablante objetivo sin necesidad de una grabación de enrolamiento previa.
-- Investigación en separación de hablantes y ASR dirigido: el modelo sirve como referencia reproducible para experimentos de target-speaker ASR con pistas textuales, comparando su comportamiento frente a sistemas que requieren enrolamiento.
-- Prototipado de asistentes de transcripción en mandarín: con 579 M de parámetros y un checkpoint de 1,6 GB, es viable desplegarlo en entornos con recursos moderados para pruebas de concepto de transcripción selectiva.
+- Control por voz en hogar inteligente: el modelo permite que un electrodoméstico (aire acondicionado, televisión, altavoz) responda solo a la persona que pronuncia su wake word, ignorando conversaciones de fondo y otros miembros del hogar, gracias a la selección de hablante sin enrollment.
+- Asistentes de voz en entornos ruidosos: en cocinas o salones con música, televisión o electrodomésticos en marcha, el modelo mantiene la transcripción del comando dirigido con SNR de hasta -5 dB, evitando activaciones cruzadas.
+- Interacción manos libres en dispositivos sin pantalla: al no requerir inscripción ni huella vocal, cualquier usuario puede activar el dispositivo pronunciando la wake word configurada, lo que simplifica el despliegue en altavoces y electrodomésticos.
+- Filtrado de comandos en reuniones o espacios compartidos: el sistema transcribe únicamente al hablante que pronuncia la pista y rechaza el resto, lo que resulta útil para capturar instrucciones dirigidas a un asistente sin registrar conversaciones ajenas.
+- Integración en pipelines de domótica: la salida estructurada con el formato de pista y texto permite enrutar comandos a distintos servicios del hogar según la wake word empleada, con rechazo explícito cuando la pista no corresponde.
+- Evaluación y prototipado de ASR multi-hablante: el framework y su pipeline de datos sintéticos sirven como base para investigadores que quieran reproducir o adaptar la selección de hablante guiada por pista textual a otros dominios.
 
 ## Benchmarks y rendimiento
 
-Resultados en TS-Aishell (mezclas de dos hablantes de AISHELL-1 y AISHELL-2; 6000 mezclas por conjunto; pista de 2-5 caracteres; decodificación greedy). CER / SER / tasa de rechazo en %.
+Los resultados publicados en la información disponible corresponden al conjunto midea-test, un test de wake word más comando de hogar inteligente procedente del Midea AI challenge: 1838 enunciados con solapamiento de voz e interferencias domésticas (aires acondicionados y otros electrodomésticos, música, canto, habla de fondo), con SNR de -5 a 5 dB, solapamiento de hablantes del 0 al 100 % y como máximo dos hablantes simultáneos. La información proporcionada solo incluye la métrica pos-CER (tasa de error de caracteres sobre comandos positivos) en porcentaje, sin el valor numérico completo ni comparaciones con otros modelos.
 
-| Test set | 2 chars | 3 chars | 4 chars | 5 chars |
-|---|---|---|---|---|
-| aishell1-ts | 4,21 / 20,32 / 0,92 | 2,69 / 17,08 / 0,35 | 2,09 / 15,23 / 0,32 | **1,83** / 13,90 / 0,57 |
-| aishell-ios-ts | 11,56 / 44,55 / 3,67 | 8,77 / 38,73 / 3,12 | 7,22 / 34,32 / 4,47 | **6,34** / 29,25 / 7,58 |
-| aishell-android-ts | 15,00 / 49,98 / 4,70 | 11,26 / 43,78 / 3,57 | 9,60 / 38,75 / 4,18 | **8,76** / 34,58 / 6,50 |
-| aishell-mic-ts | 12,21 / 46,02 / 3,85 | 9,33 / 39,63 / 3,23 | 7,62 / 34,93 / 4,10 | **6,42** / 30,23 / 6,68 |
-| aishell-mix-ts | 8,35 / 37,55 / 2,78 | 5,91 / 32,37 / 2,63 | 4,76 / 28,55 / 3,32 | **3,94** / 23,70 / 5,40 |
-
-Comparación con Unified-TS-ASR (Conformer + CTC, 37 M de parámetros, con pista textual y 5 s de enrolamiento) a pista de 5 caracteres:
-
-| Test set | WakeCue-ASR (pista textual) | Unified-TS-ASR (pista + enrolamiento) |
+| Conjunto | Metrica | Resultado |
 |---|---|---|
-| aishell1-ts | **1,83** / **13,90** / 0,57 | 5,12 / 37,98 / 0,13 |
-| aishell-ios-ts | **6,34** / **29,25** / 7,58 | 9,94 / 49,23 / 0,32 |
-| aishell-android-ts | **8,76** / **34,58** / 6,50 | 12,06 / 55,57 / 0,80 |
+| midea-test | pos-CER | no disponible (el dato aparece truncado en la información) |
 
-Según la model card, pasar de 2 a 5 caracteres de pista reduce el CER entre un 42 % y un 57 % relativo.
+No se han publicado resultados completos de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el checkpoint `model.pt` ocupa 1,6 GB, por lo que en precisión completa se requiere al menos esa cantidad más el overhead de activaciones y del front end.
-- GPU recomendadas: no disponible en la información proporcionada. El modelo se ha desplegado en un Space con ZeroGPU.
-- Cabe en GPU de consumo: no confirmado en la información disponible; por tamaño del checkpoint (1,6 GB) es plausible en GPUs consumer con suficiente VRAM, pero no se documenta oficialmente.
-- Opciones de despliegue: el paquete `tcg_tsasr` del repositorio del Space proporciona la clase `TextCueGuidedTSASR` con `from_pretrained` y `transcribe`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el peso `model.pt` ocupa 1,6 GB, por lo que en precisión original se requiere aproximadamente 2 GB de VRAM; con cuantización adicional podría reducirse, aunque no se documentan formatos cuantizados.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; una RTX 3060, RTX 4060 o superior es suficiente para inferencia en FP16. Para procesamiento por lotes o baja latencia, se recomiendan A100, H100 o RTX 4090.
+- Cabe en GPU de consumo: sí, en la mayoría de tarjetas con 4 GB o más de VRAM, dado el tamaño reducido del modelo.
+- Opciones de despliegue: el repositorio proporciona el paquete `inference` y el script `infer.py`; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI, ya que el modelo incluye componentes acústicos personalizados que requieren el código de inferencia propio.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / audio | Enfoque | Licencia | Disponibilidad |
+No se dispone de datos de rendimiento de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. Cualitativamente, WakeCue-ASR se distingue de los sistemas ASR multi-hablante convencionales por no requerir enrollment ni módulo de huella vocal, y de los speech-LLM genéricos por su mecanismo de selección de hablante guiado por pista textual con rechazo explícito.
+
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| WakeCue-ASR | 579 M (85 M entrenables) | Audio recomendado ≤ 20 s, 16 kHz | Pista textual + Conformer + Qwen2.5-0.5B con LoRA | FunASR Model Open Source License 1.1 | Hugging Face y Space |
-| Unified-TS-ASR | 37 M | no disponible | Conformer + CTC con pista textual y enrolamiento | no disponible | Hugging Face y Space |
-| Alternativas de ASR dirigido por hablante | no disponible | no disponible | no disponible | no disponible | no disponible |
+| WakeCue-ASR | ~494 M + 45 M LoRA | no disponible (audio hasta 20 s) | zh | Apache 2.0 | ASR de hablante objetivo sin enrollment, guiado por wake word |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Especializado exclusivamente en mandarín; no soporta otros idiomas según la información disponible.
-- Audio recomendado dentro de 20 segundos; no se documenta el comportamiento con grabaciones más largas.
-- La tasa de rechazo crece con pistas más largas (hasta 7,58 % en aishell-ios-ts con 5 caracteres), lo que implica falsos rechazos en producción.
-- El SER es elevado en los conjuntos con condiciones de micrófono y dispositivo (hasta 34,58 % en aishell-android-ts con pista de 5 caracteres), lo que refleja dificultad en entornos reales.
-- La calidad depende críticamente de la longitud y unicidad de la pista: con 2 caracteres el CER se dispara (hasta 15,00 % en aishell-android-ts).
-- Riesgo de alucinación inherente a la generación autorregresiva del LLM subyacente; las transcripciones rechazadas se puntúan sobre el texto producido, lo que indica que el modelo puede generar texto aunque rechace.
-- La licencia FunASR Model Open Source License 1.1 es una licencia "other" con condiciones específicas; es necesario revisar el archivo `MODEL_LICENSE` antes de uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria documentada.
-- El checkpoint contiene una cabeza de clasificación de hablante usada solo en entrenamiento e ignorada en inferencia, y una duplicación de la matriz de embeddings que infla el archivo a 1,6 GB.
+- El modelo solo soporta chino mandarín; no se ha entrenado ni evaluado en otros idiomas.
+- El prompt de inferencia es fijo en chino y debe respetarse tal cual; no se contempla adaptación a otras plantillas.
+- Se recomienda audio de hasta 20 segundos; fragmentos más largos pueden degradar el rendimiento o no estar soportados.
+- El modelo está pensado para escenarios con como máximo dos hablantes simultáneos; con más solapamiento su comportamiento no está documentado.
+- No se documentan sesgos específicos, pero al entrenarse con datos sintéticos generados por Qwen3-TTS y grabaciones del challenge de Midea, puede heredar sesgos acústicos y lingüísticos de esas fuentes.
+- Riesgo de alucinación: al ser un modelo generativo autoregresivo, puede producir texto no presente en el audio, especialmente en condiciones de ruido extremo o con pistas ambiguas.
+- Aunque la licencia es Apache 2.0 y permite uso comercial, el modelo depende de Qwen2.5-0.5B, cuyos términos deben verificarse por separado.
+- El token de rechazo `<reject/>` es parte del formato de salida; los sistemas de producción deben parsearlo correctamente para no tratar rechazos como transcripciones válidas.
+- No se documentan cuantizaciones oficiales ni soporte para motores de inferencia estándar, lo que puede complicar el despliegue en producción a gran escala.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/YuCeong-May/WakeCue-ASR
-- Paper: https://arxiv.org/abs/2609.33853
-- Código: https://github.com/YuCeong-May/Unified-TS-ASR
-- Modelo Unified-TS-ASR: https://huggingface.co/YuCeong-May/Unified-TS-ASR
-- Demo WakeCue-ASR: https://yuceong-may-unified-ts-asr.hf.space/wakecue/
-- Space WakeCue-ASR: https://huggingface.co/spaces/YuCeong-May/WakeCue-ASR
-- Space Unified-TS-ASR: https://huggingface.co/spaces/YuCeong-May/Unified-TS-ASR
-- Licencia: https://huggingface.co/YuCeong-May/WakeCue-ASR/blob/main/MODEL_LICENSE
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
+- [Hugging Face: YuCeong-May/WakeCue-ASR](https://huggingface.co/YuCeong-May/WakeCue-ASR)
+- [Paper en arXiv](https://arxiv.org/abs/2611.19844)
+- [Repositorio de código en GitHub](https://github.com/YuCeong-May/WakeCue-ASR)
+- [Demo en Hugging Face Spaces](https://huggingface.co/spaces/YuCeong-May/WakeCue-ASR)
+- [Midea AI challenge](https://ai.midea.com/#/match-detail)
+- [Modelo base Qwen2.5-0.5B](https://huggingface.co/Qwen/Qwen2.5-0.5B)

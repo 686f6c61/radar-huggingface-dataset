@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "rausch/stegleak-qwen3-8b",
+  "slug": "rausch-stegleak-qwen3-8b",
+  "author": "rausch",
+  "url": "https://huggingface.co/rausch/stegleak-qwen3-8b",
+  "created_at": "2026-12-12T01:07:20.000Z",
+  "updated_at": "2026-12-12T01:08:28.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 476951,
+  "storage_human": "476951 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Bienvenue chez Rausch - Rausch systèmes d'inspection télévisée",
+      "url": "https://www.rausch.international/fr",
+      "snippet": "Les entreprises agissant sous l'égide de RAUSCH sont les leaders dans le développement et la production de produits innovants : …Read more"
+    },
+    {
+      "title": "RAUSCH - Naturel. Efficacité. Bien-être.",
+      "url": "https://rausch.ch/fr",
+      "snippet": "Avec sa grande variété de produits pour le cuir chevelu, les cheveux et le corps, RAUSCH propose des soins sur mesure à toutes …Read more"
+    },
+    {
+      "title": "Emballages alimentaires RAUSCH - plus de 3 000 produits",
+      "url": "https://www.rausch-packaging.com/ch-fr/",
+      "snippet": "Chez RAUSCH, nous sommes certifiés PEFC et FSC®. Cette certification atteste que les produits en bois, tels que le carton ondulé …Read more"
+    },
+    {
+      "title": "Welcome at Rausch - Rausch TV-Inspektionssysteme",
+      "url": "https://www.rausch.international/en",
+      "snippet": "The companies operating under the RAUSCH umbrella are leaders in the development and production of innovative products in the …Read more"
+    },
+    {
+      "title": "Rausch | Buy single-origin chocolate and pralines online",
+      "url": "https://rausch.de/en",
+      "snippet": "Chocolate made from pure fine flavour cocoa with up to 400 aromas. Discover handmade pralines and gifts directly at Rausch. Direct …Read more"
+    }
+  ]
+}

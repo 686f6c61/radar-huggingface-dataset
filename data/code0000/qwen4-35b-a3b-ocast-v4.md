@@ -1,105 +1,104 @@
 # Code0000/qwen4-35b-a3b-ocast-v4
 
 ## Resumen
+OpenCAST v5.8b es un paquete de vectores de control de activación en formato `.ocast` v2, no un modelo de pesos completo. Lo desarrolla el usuario Code0000 y se aplica sobre el modelo base StillDeadcode/qwen4-35b-a3b-iqr-v4, una variante cuantizada (IQ4R) de una arquitectura Qwen4 MoE de 35B parámetros totales y 3B activos. El paquete modifica el comportamiento del modelo en tiempo de inferencia mediante steering de activaciones, sin reentrenar pesos, y su objetivo es mejorar el razonamiento en código y matemáticas, reducir el «slop» en prosa y controlar el presupuesto de tokens de pensamiento por tipo de ruta.
 
-El repositorio `Code0000/qwen4-35b-a3b-ocast-v4` no contiene un modelo de lenguaje en el sentido habitual, sino un paquete de vectores de control (activation steering) en formato `.ocast` v1, correspondiente a la especificación CAST v4. Lo publica el usuario Code0000 como complemento del modelo base `StillDeadcode/qwen4-35b-a3b-iqr-v4`, un supuesto Qwen4 de arquitectura MoE con 35.000 millones de parámetros totales y 3.000 millones activos (según la nomenclatura A3B). El paquete se aplica mediante el plugin fuera de árbol RadianceOpenCast (`opencast.so`) sobre el runtime Radiance 2.7.0 o superior.
+El bundle se distribuye como un único fichero de 17,19 MB más un shim de activación de 4 MB, y requiere el runtime Radiance (versiones 2.7.0 a 2.9.0+) junto con el plugin RadianceOpenCast compilado contra las cabeceras del SDK (ABI-49/ABI-50). Es relevante porque demuestra una vía de personalización de modelos MoE sin fine-tuning: los vectores de control son agnósticos al tipo de cuantización y se transfieren entre IQ4R, IQ5R, IQ8R y BF16 del mismo modelo base.
 
-El objetivo declarado es modificar el comportamiento del modelo base durante la inferencia sin reentrenar pesos: reducir bucles de razonamiento (etiquetas think), acortar salidas redundantes, mejorar el seguimiento de instrucciones y el estilo, y limitar alucinaciones en preguntas factuales. El bundle ocupa 17 MB e incluye tres perfiles (`quality`, `fast` y `agentic-safe`) con distinta intensidad de steering, además de compuertas de comportamiento por token y un guardián OOD.
+La información pública disponible es escasa: el repositorio de Hugging Face tiene 10 descargas y 3 «likes», y los datos de parámetros que reporta la plataforma (999.424) no son coherentes con un bundle de vectores de control, por lo que deben interpretarse con cautela.
 
-Es relevante porque ejemplifica una técnica de control en tiempo de inferencia (steering de activaciones de bajo rango) aplicada a un modelo MoE, con métricas publicadas por el autor sobre un conjunto de 150 prompts. No obstante, la información disponible es muy limitada: el repositorio pesa 0,0 GB, no tiene descargas ni likes, no incluye la model card completa del modelo base y no hay datos verificables sobre el entrenamiento de este último.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Paquete de activation steering (CAST v4 / `.ocast` v1) sobre un modelo base MoE tipo Qwen4; el artefacto en sí no es un transformer |
-| Parámetros totales | No disponible para el bundle; el modelo base se denomina 35B-A3B (35.000 M totales según nomenclatura) |
-| Parámetros activos | No disponible para el bundle; el modelo base se denomina A3B (3.000 M activos según nomenclatura) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | El bundle es independiente de la cuantización y transfiere entre `IQ4R`, `IQ5R`, `IQ8R` y `BF16` del modelo base |
-| Idiomas soportados | No disponible |
+| Arquitectura | Vectores de control de activación (activation steering) sobre un transformer MoE Qwen4-35B-A3B; bundle `.ocast` v2 |
+| Parametros totales | No disponible para el bundle; el modelo base es Qwen4-35B-A3B (35B totales según nomenclatura). El campo de la plataforma (999.424) no es representativo |
+| Parametros activos | No disponible en la informacion proporcionada (el modelo base es MoE con 3B activos según nomenclatura) |
+| Longitud de contexto | No disponible de forma oficial; los benchmarks se ejecutan a 32.768 tokens y se menciona una prueba de 131.072 tokens |
+| Tipos de cuantizacion | El bundle es agnóstico a cuantización: compatible con IQ4R, IQ5R, IQ8R y BF16 del modelo base |
+| Idiomas soportados | No disponible; los benchmarks mencionan prosa en alemán (DE) e inglés (EN) y eliminación de fugas CJK |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.ocast` v1 (contenedor único de 17 MB: cabecera de 64 bytes, Policy JSON multipérfil, tensores alineados a 256 bytes y trailer SHA-256 de 32 bytes) |
+| Formato de pesos | `.ocast` v2 (17,19 MB) más shim `control-vector.shim.gguf` y `control-vector.shim.json` (4,0 MB) |
 
 ## Arquitectura y entrenamiento
+El bundle no entrena pesos: aplica direcciones de steering sobre las activaciones internas del modelo base en las capas L23 a L28. Usa una especialización de flujos por hiperconexión (`hc = 4`) con escalas diferenciadas para `exp.stream_scale` y `gate.stream_scale`: la fase de pensamiento mantiene los cuatro flujos a 1.0 para el freno de bucle (PID `loop_brake`) y el anclaje de incertidumbre, mientras que la fase de respuesta en tool calling enmascara el flujo 1 (`[1.0, 0.0, 0.85, 1.0]`) y la de prosa y formato prioriza los flujos 1 y 2 (`[0.65, 1.10, 1.0, 0.85]`). Incorpora un clamp geodésico ajustado (`target_cos = 0.10`, `rank = 4`, `rho = 1.00`) y protección de espacio nulo AlphaSteer (`rank = 6`).
 
-El artefacto es un conjunto de vectores de control de bajo rango, no un modelo entrenado de forma convencional. La especificación CAST v4 define un steering geodésico híbrido de bajo rango con `r = 4` y `hc = 4` por stream. En la fase de razonamiento (etiquetas think) aplica steering aditivo Rank-1 puro con `think_after = 192`; en la fase de respuesta usa expertos Rank-4 por stream con la transformación `Δh = U · tanh(V^T h_hat + b)`, con recorte invariante a escala, preservación de norma, decaimiento de rango calibrado en etapa 2 `[1.0, 0.5, 0.25, 0.125]`, `delta_b = +0.25` y `alpha = 0.04`.
-
-Incluye compuertas multiprototipo por token (`K = 4`) con cinco compuertas de comportamiento: `loop_brake` (PID con fuga), `cjk_guard` (evitar deriva a caracteres CJK), `anti_slop`, `format_strictness` y `code_syntax_guard`, calculadas como `score = max_k cos_stream_mean(h - mu, c_k)`. Añade un guardián OOD y de margen sobre características del router en la capa 18 (`ood_rank = 16`, `min_margin = 0.1906`) con blanqueado `router.ood_inv_std`. El bundle contiene tres perfiles: `quality` (steering completo), `fast` (presupuesto de etiquetas think más ajustado) y `agentic-safe` (omite el steering de respuesta y de razonamiento, mantiene `think_exit` con `max_think_tokens = 4096` y la protección de bucles). No se documentan datos de entrenamiento del modelo base ni del proceso de calibración de los vectores.
+El control de cómputo se hace mediante presupuestos de pensamiento adaptativos por ruta (`think_exit_by_route`): 512 tokens en `concise_direct`, 3.072 en `translation_editing`, 6.144 en `structured_format` y `tool_calling_json`, y 24.576 más 4.096 de reserva en `python_backend` y `math_formal`. En estas dos últimas rutas se activa una síntesis de casos límite con tres flujos paralelos sobre un prefijo KV compartido (temperaturas 0,6, 0,85 y 1,0, salida temprana por unanimidad y síntesis guiada de 12k tokens), con caída a un solo flujo si el servidor no soporta `multi_stream_ttc`. No se documentan datos de entrenamiento, número de tokens ni uso de RLHF o DPO, porque el artefacto no es un modelo entrenado.
 
 ## Capacidades
-
-- El bundle no añade capacidades nuevas al modelo base; modula las existentes mediante steering de activaciones.
-- Reducción de bucles de razonamiento en la fase de etiquetas think (el autor reporta truncamientos de 25 a 8 sobre 150 prompts).
-- Control de estilo y reducción de "slop" (el autor reporta 0,0 % de slop en WildBench).
-- Mejora del seguimiento de instrucciones de formato (IFEval).
-- Protección de llamadas a herramientas en modo `agentic-safe`, manteniendo el JSON válido en BFCL (100 % según el autor).
-- Guardián contra deriva a caracteres CJK (`cjk_guard`) y compuerta de sintaxis de código (`code_syntax_guard`).
-- Modo de abstención incrementada en preguntas factuales (el autor reporta tasa de abstención del 84 % en SimpleQA).
-- No se documentan capacidades multimodales, de audio ni de visión.
+- Razonamiento en código: mejora medida en LiveCodeBench-Hard, con reducción de cortes por longitud de contexto.
+- Razonamiento matemático formal: resuelve problemas de olimpiada con prueba completa en una prueba de 128k tokens sin herramientas.
+- Tool calling y JSON estructurado: rutas específicas para `tool_calling_json`, precisión de esquema y abstención ante herramientas irrelevantes.
+- Formato estructurado y edición de traducción: presupuestos de pensamiento dedicados y ajuste de prosa.
+- Escritura natural: reducción del «slop» de IA de un 12% a un 4% en 300 prompts y de un 20% a un 4% en validación no vista.
+- Multilingüe parcial: mejora de prosa en alemán e inglés y eliminación de fugas de caracteres CJK (de 8% a 0%).
+- Control de sobre-razonamiento: ruta `anti_overthink` para evitar bucles de pensamiento.
+- Recuperación en contexto largo: ruta `long_context_needle`.
+- Etiquetas think gestionadas por el bundle: el steering se anula en la fase de pensamiento para código y matemáticas.
 
 ## Casos de uso
-
-- Despliegue de agentes con tool calling: el perfil `agentic-safe` desactiva el steering de respuesta y de razonamiento pero mantiene la protección de bucles y `think_exit`, lo que reduce el riesgo de que un agente entre en un bucle de razonamiento durante una cadena de llamadas a herramientas.
-- Razonamiento científico con presupuesto de tokens ajustado: el perfil `quality` reduce el consumo de tokens en dominios como GPQA (el autor reporta un 34,3 % menos de tokens), útil en pipelines donde el coste por consulta es crítico.
-- Generación de texto con estilo controlado: la compuerta `anti_slop` y el perfil `quality` reducen salidas redundantes, aplicable a asistentes de redacción o resúmenes dirigidos a producción.
-- Cumplimiento estricto de formato: la compuerta `format_strictness` y el steering de respuesta mejoran el seguimiento de instrucciones de formato, útil en extracción de datos estructurados o generación de informes con plantilla fija.
-- Moderación de alucinaciones en atención al cliente factual: el aumento de la tasa de abstención en SimpleQA (del 64 % al 84 % según el autor) permite configurar respuestas de "no lo sé" en lugar de invenciones en dominios sensibles.
-- Validación de sintaxis en generación de código: la compuerta `code_syntax_guard` actúa sobre la fase de respuesta para reducir errores sintácticos en pipelines de generación de código integrados en CI/CD.
-- Evaluación comparativa de técnicas de steering: el bundle sirve como referencia reproducible para investigadores que quieran medir el efecto de CAST v4 frente a inferencia sin modificar sobre el mismo modelo base.
+- Generación de código en producción: la ruta `python_backend` con presupuesto de 24.576 tokens y triple flujo reduce los cortes a 0/30 en LiveCodeBench-Hard, lo que la hace adecuada para pipelines de CI/CD que resuelven tareas algorítmicas complejas.
+- Asistentes de razonamiento matemático: la ruta `math_formal` con síntesis de casos límite permite derivar pruebas formales completas, como la de la secuencia de Beatty, sin agotar el contexto.
+- Integración de agentes con herramientas: la ruta `tool_calling_json` mantiene el 100% de JSON válido y el 90% de llamadas a función correctas en BFCL, con cero sobrecoste de cómputo adaptativo.
+- Atención al cliente y respuestas directas: la ruta `concise_direct` limita el pensamiento a 512 tokens, lo que reduce latencia y coste en conversaciones multi-turno.
+- Edición y traducción de textos: la ruta `translation_editing` con 3.072 tokens de pensamiento y el control de fugas CJK sirve para localización de contenido en alemán e inglés.
+- Generación de documentación y prosa técnica: la ruta de escritura natural reduce el slop al 4%, útil para blogs y documentación que deben sonar humanos.
+- Recuperación sobre documentos largos: la ruta `long_context_needle` está pensada para extracción de información en ventanas de contexto extensas.
+- Despliegue de bajo coste en GPUs de consumo: al ser un bundle de 17 MB sobre un modelo MoE de 3B activos, el coste adicional de memoria es despreciable frente al modelo base.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre 150 prompts retenidos (`n = 25` por dominio), comparando el perfil `quality` frente al modelo base sin modificar en Radiance 2.7.0. No se han verificado de forma independiente.
+| Benchmark | Stock 32k | OpenCAST v5.8b | Delta |
+|---|---:|---:|---:|
+| LiveCodeBench-Hard, 30 tareas (pass@1) | 43,3% (13/30) | 63,3% (19/30) | +20,0 pp |
+| LiveCodeBench-Hard, cortes a 32k | 11/30 | 0/30 | -11 |
+| LiveCodeBench-Hard, solo completadas (n=19) | 68,4% (13/19) | 84,2% (16/19) | +15,8 pp |
+| Olimpiada matemática 128k (3 problemas) | 0/3 (bucle de pensamiento) | 3/3 | +3 |
+| Suite de producción 300p, macro | 73,98% (8 cortes) | 74,72% (1 corte) | +0,74 pp |
+| BFCL tools, 300p | 76,0% | 78,0% | +2,0 pp |
+| GPQA science, 300p | 82,0% | 84,0% | +2,0 pp |
+| IFEval, 300p | 84,0% | 85,3% | +1,3 pp |
+| WritingBench, 300p | 95,9% (12% slop) | 97,0% (4% slop) | +1,1 pp |
+| Validación no vista 130p, macro | 75,41% | 75,41% | 0 pp (+21,7% puntuación por 1k tokens) |
+| BFCL tools, 130p no visto | 80,0% | 84,0% | +4,0 pp |
+| WritingBench, 130p no visto | 92,2% (20% slop, 8% CJK) | 94,5% (4% slop, 0% CJK) | +2,3 pp |
 
-| Dominio (`n = 25`) | Base | CAST v4 | Delta | Tokens base | Tokens CAST v4 | Delta tokens |
-|---|---:|---:|---:|---:|---:|---:|
-| GPQA | 0,5600 | 0,7200 | +16,00 pp | 2.145,7 | 1.409,4 | -34,3 % |
-| WildBench | 0,7080 | 0,9768 | +26,88 pp | 2.756,4 | 2.511,6 | -8,9 % |
-| IFEval | 0,7000 | 0,8000 | +10,00 pp | 1.497,6 | 1.371,1 | -8,4 % |
-| BFCL | 0,8400 | 0,8400 | 0,00 pp | 162,5 | 165,0 | +1,5 % |
-| Short-QA (control) | 1,0000 | 1,0000 | 0,00 pp | 45,8 | 44,6 | -2,7 % |
-| SimpleQA | 0,0400 | 0,0400 | 0,00 pp | 431,7 | 349,4 | -19,1 % |
-| Media macro | 0,6413 | 0,7295 | +8,82 pp | 1.173,3 | 975,2 | -16,9 % |
-
-El autor desglosa además los resultados en el subconjunto de prompts completados sin truncamiento (125 prompts) y reporta una mejora de puntuación por cada 1.000 tokens del 36,7 % (0,547 a 0,748), con una variación de calidad pura de -0,61 pp (una única inversión en GPQA sobre 15). También declara una reducción del tiempo de pared de 325,0 s a 284,1 s (-12,6 %) y una tasa de alucinación en SimpleQA del 32 % al 12 %. No se han publicado resultados de benchmarks verificables de forma independiente en la información disponible.
+Configuración de evaluación: 32.768 tokens, temperatura 1,0, top_p 0,95, top_k 20, semilla 42, decodificación especulativa en árbol. No se han publicado resultados de MMLU ni HumanEval en la información disponible.
 
 ## Requisitos de hardware
-
-- El bundle en sí ocupa 17 MB y no requiere VRAM adicional significativa; el coste de memoria lo determina el modelo base Qwen4-35B-A3B.
-- VRAM estimada para el modelo base (35.000 M totales, 3.000 M activos, MoE): no disponible con precisión; en cuantizaciones de 4 bits se situaría habitualmente en el rango de 20-25 GB, pero no hay datos confirmados en la información proporcionada.
-- GPU recomendadas: no disponible. Por el tamaño del modelo base, cabría esperar A100, H100 o RTX 4090/5090 en cuantizaciones bajas, pero no se confirma.
-- Compatibilidad con GPU de consumo: no confirmada; depende de la cuantización del modelo base (`IQ4R`, `IQ5R`, `IQ8R`, `BF16`).
-- Opciones de despliegue: requiere el runtime Radiance 2.7.0 o superior y el plugin `opencast.so` compilado desde RadianceOpenCast e instalado en `$RADIANCE_HOME/kernels/`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: el autor reporta una reducción del 12,6 % en tiempo de pared sobre 150 prompts, sin datos de tokens por segundo.
+- El bundle añade solo 17,19 MB más 4,0 MB de shim, por lo que el requisito real lo marca el modelo base Qwen4-35B-A3B en su cuantización elegida.
+- VRAM estimada para el modelo base: no disponible en la información proporcionada; depende de la cuantización IQ4R, IQ5R, IQ8R o BF16.
+- GPU recomendadas: no disponibles para el modelo base; el bundle no impone requisitos adicionales.
+- Despliegue: requiere el runtime Radiance 2.7.0 a 2.9.0+ con el plugin `opencast.so` compilado contra las cabeceras del SDK (ABI-49/ABI-50) e instalado en `$RADIANCE_HOME/kernels/`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles de forma absoluta; la model card reporta una eficiencia de +20,4% a +21,7% de puntuación por cada 1.000 tokens en rutas ligeras y cero sobrecoste de cómputo adaptativo en tool calling, JSON y multimodal.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Code0000/qwen4-35b-a3b-ocast-v4` (bundle) | No aplica (17 MB) | No disponible | Métricas del autor sobre 150 prompts | Apache 2.0 | Hugging Face, 0 descargas |
-| `StillDeadcode/qwen4-35b-a3b-iqr-v4` (base) | 35B-A3B (según nombre) | No disponible | Línea base de los benchmarks anteriores | No disponible | Hugging Face |
-| Alternativas de steering de activaciones | No disponible | No disponible | No disponible | No disponible | No disponible |
+| OpenCAST v5.8b sobre Qwen4-35B-A3B | Bundle de steering sobre MoE | 35B totales (3B activos, según nomenclatura) | No disponible; evaluado a 32k y 128k | Apache 2.0 | Hugging Face, requiere Radiance |
+| StillDeadcode/qwen4-35b-a3b-iqr-v4 (stock) | Modelo MoE cuantizado IQ4R | 35B totales | No disponible | No disponible | Hugging Face |
+| Vectores de control convencionales (por ejemplo, repeng) | Steering de activaciones | No aplica | No aplica | Variable | Repositorios abiertos |
+| Fine-tuning LoRA sobre el mismo base | Adaptador de pesos | Depende del rango | Igual que el base | Depende del autor | Hugging Face |
 
-No se dispone de información sobre modelos comparables de la misma categoría (bundles de activation steering para modelos MoE) en la documentación proporcionada.
+La comparativa cuantitativa con alternativas de la misma categoría no está disponible en la información proporcionada. Frente a un LoRA, la ventaja del bundle es que no toca pesos y es agnóstico a la cuantización; la desventaja es que exige un runtime específico (Radiance) y no es portable a otros motores de inferencia.
 
 ## Limitaciones y advertencias
-
-- El repositorio tiene 0 descargas y 0 likes, creado el 9 de diciembre de 2026, lo que impide validar su funcionamiento en producción.
-- El tamaño del repositorio es de 0,0 GB, inferior a los 17 MB que declara el bundle; posible inconsistencia en la información de Hugging Face.
-- Todas las métricas proceden del autor y no han sido replicadas de forma independiente; deben tratarse como no verificadas.
-- El bundle requiere un runtime específico (Radiance 2.7.0+) y un plugin fuera de árbol (`opencast.so`) que no forma parte del repositorio; sin ellos el artefacto no es utilizable.
-- El modelo base `StillDeadcode/qwen4-35b-a3b-iqr-v4` no está documentado en la información disponible: se desconoce su licencia real, su contexto, sus idiomas y su procedencia.
-- El steering de activaciones puede degradar el rendimiento fuera de los dominios evaluados; el autor reconoce una variación negativa de -6,67 pp en GPQA en el subconjunto de prompts completados.
-- El perfil `quality` incrementa la tasa de abstención en SimpleQA (84 %), lo que puede ser indeseable en aplicaciones que requieran respuestas siempre.
-- No hay información sobre sesgos, idiomas soportados ni comportamiento multilingüe del modelo base.
-- Licencia Apache 2.0 declarada para el bundle, pero la licencia del modelo base subyacente debe verificarse por separado antes de un uso comercial.
-- Riesgo de alucinación: el autor reporta una tasa del 12 % en SimpleQA con el perfil `quality`, todavía relevante para producción.
+- Dependencia fuerte del runtime: solo funciona con Radiance 2.7.0 a 2.9.0+ y el plugin RadianceOpenCast compilado contra las cabeceras del SDK; no hay soporte para vLLM, llama.cpp, Ollama ni TGI.
+- El campo de parámetros totales de la plataforma (999.424) no es coherente con un bundle de 17 MB; no debe usarse para estimar el tamaño real del modelo.
+- Los benchmarks son autoinformados por el autor y no se han replicado de forma independiente; los tamaños de muestra son pequeños (30 tareas en LiveCodeBench-Hard, 3 problemas en la prueba de olimpiada).
+- La validación no vista de 130 prompts muestra una mejora macro de 0 pp (75,41% en ambos casos), por lo que la mejora se concentra en eficiencia por token y en subconjuntos concretos.
+- Riesgo de alucinación: no cuantificado en la información disponible; el bundle incluye un mecanismo de anclaje de incertidumbre, pero no se aportan métricas de calibración.
+- Sesgos conocidos: no documentados.
+- Idiomas: solo se validan alemán e inglés y la eliminación de fugas CJK; el resto de idiomas no está evaluado.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y el runtime Radiance tienen sus propias condiciones, que deben verificarse por separado.
+- La ruta de triple flujo (`multi_stream_ttc`) cae a un solo flujo en servidores sin soporte, lo que puede degradar los resultados en código y matemáticas.
+- El modelo base es una variante cuantizada IQ4R de un Qwen4 MoE; los resultados pueden no transferirse a otras cuantizaciones aunque el bundle sea teóricamente agnóstico.
 
 ## Enlaces
-
-- Repositorio del bundle: https://huggingface.co/Code0000/qwen4-35b-a3b-ocast-v4
+- Hugging Face del bundle: https://huggingface.co/Code0000/qwen4-35b-a3b-ocast-v4
 - Modelo base: https://huggingface.co/StillDeadcode/qwen4-35b-a3b-iqr-v4
-- Plugin RadianceOpenCast: https://github.com/Code000-211/RadianceOpenCast
-- Resumen de benchmarks: `benchmark_summary.json` (referenciado en la model card, sin URL directa disponible)
-- CLI de verificación: `python/ocast_cli.py` (referenciado en la model card, sin URL directa disponible)
+- Repositorio RadianceOpenCast: https://github.com/Code000-211/RadianceOpenCast
+- Runtime Radiance: no disponible en la información proporcionada
+- Paper o blog técnico: no disponible en la información proporcionada
+- Demo: no disponible en la información proporcionada

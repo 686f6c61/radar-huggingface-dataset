@@ -2,111 +2,105 @@
 
 ## Resumen
 
-El modelo `granite-4.0-h-1b-to-h-tiny-bridge` es un puente de estado (state bridge) desarrollado por agentic-underground que conecta dos modelos de la familia Granite 4.0 de IBM: Granite 4.0 H 1B como modelo donante y Granite 4.0 H Tiny como modelo receptor. No es un modelo generativo autonomo, sino un artefacto de pesos (366 MB) que traduce la representacion interna que el modelo 1B construye al procesar un prompt hacia la memoria que el modelo Tiny necesita para responder, permitiendo que este ultimo genere la respuesta leyendo un unico token del prompt original.
+El modelo `agentic-underground/granite-4.0-h-1b-to-h-tiny-bridge` no es un modelo de lenguaje al uso, sino un puente de estado (*state bridge*) entrenado para conectar dos modelos de IBM Granite: Granite 4.0 H 1B y Granite 4.0 H Tiny. Lo desarrolla el colectivo agentic-underground aplicando el método LatentPort de Simon Villani (arXiv:2609.25053). El puente permite que el modelo pequeño (H Tiny, un MoE de 7B con 64 expertos) responda a partir de la memoria interna que construye el modelo grande (H 1B) al leer el prompt, sin que H Tiny tenga que procesar el historial completo de la conversación.
 
-El puente aplica el metodo LatentPort de Simon Villani (arXiv:2609.25053) sobre una arquitectura hibrida Mamba-2/attention. Ambos modelos comparten 40 capas (36 Mamba-2 y 4 de attention en las posiciones 5, 15, 25 y 35), pero el estado recurrente Mamba-2 no es transferible directamente entre tamanos: alimentar al Tiny con el estado nativo del 1B produce una perdida de 12,57 por token, peor que no darle memoria alguna (1,84). La solucion consiste en traducir la entrada de cada capa Mamba-2 mediante regresiones ridge y dejar que el Tiny construya su propio estado.
+La relevancia técnica reside en que ambos modelos comparten arquitectura híbrida (36 capas Mamba-2 y 4 capas de atención), pero el estado recurrente de Mamba-2 no es transferible entre modelos entrenados por separado: según la model card, el estado nativo del 1B entregado a H Tiny produce una pérdida de 12,57 por token frente a 1,84 sin memoria alguna. El puente resuelve esto traduciendo la entrada de cada capa Mamba-2 y las claves/valores de las capas de atención, de modo que H Tiny construye su propio estado a partir de esas proyecciones.
 
-La relevancia del artefacto es experimental y metodologica: demuestra que es posible transferir contexto entre modelos de distinto tamano dentro de la misma familia sin copiar estados internos, logrando un ratio de cierre nativo (NCR) de 0,924 y una aceleracion de aproximadamente 2x en la generacion frente a procesar el prompt completo. Esta pensado para investigadores que trabajen en tecnicas de model bridging, comparticion de KV-cache y optimizacion de inferencia en arquitecturas hibridas.
+El resultado medido es un cierre del 92,4 % de la brecha entre "leer nada" y "leer todo" (ratio de cierre nativo, NCR), y una aceleración de aproximadamente 2× en la generación cuando ambos modelos se ejecutan en una sola RTX 3090 en bf16. El repositorio ocupa 0,4 GB y contiene únicamente los tensores del puente, no los pesos de ninguno de los dos modelos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Puente de estado sobre arquitectura hibrida Mamba-2 (36 capas) + attention (4 capas); modelos base con 40 capas, ancho oculto 1536, 12 query heads y 4 KV heads de 128 |
-| Parametros totales | No disponible (el artefacto es un conjunto de matrices ridge de 3073 x 1536 y 3073 x 512 en f16; el modelo receptor H Tiny es un MoE de 7B) |
-| Parametros activos | 6 de 64 expertos por token en H Tiny (no disponible el numero exacto de parametros activos) |
+| Arquitectura | Puente de estado entre dos modelos híbridos Mamba-2/atención (36 capas Mamba-2 + 4 de atención en cada uno) |
+| Parámetros totales | No disponible (el puente en sí no es un modelo generativo; los modelos base son H 1B y H Tiny de 7B con 64 expertos) |
+| Parámetros activos | No disponible (H Tiny enruta cada token a 6 de sus 64 expertos) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | El artefacto se distribuye en f16; los modelos base en bf16. No se documentan otras cuantizaciones |
+| Tipos de cuantización | No disponible (tensores en f16 para mapas y f32 para correcciones; modelos base en bf16) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (366 MB, sin metadatos `__metadata__`) |
+| Formato de pesos | safetensors (366 MB, sin `__metadata__`) |
 
 ## Arquitectura y entrenamiento
 
-El puente opera sobre dos modelos con 40 capas cada uno: 36 capas Mamba-2 y 4 capas de attention en las posiciones 5, 15, 25 y 35. Aunque ambos comparten la forma del estado Mamba-2 (48 cabezas, estado de dimension 128), fueron entrenados por separado y el estado del 1B no es utilizable directamente por el Tiny. Por ello, para cada capa Mamba-2 se entrena una regresion ridge (lambda = 10^-3) que predice las filas de entrada normalizadas de esa capa en el Tiny a partir de dos puntos de lectura (taps) del flujo residual del 1B, mas un termino de intercepto. El Tiny ejecuta despues su propia proyeccion de entrada, convolucion y scan sobre esas filas, construyendo su estado en sus propios terminos. En las 4 capas de attention se traducen claves y valores con la correccion aprendida del paper.
+El puente se compone de mapas lineales que traducen el flujo residual del modelo donante (H 1B) a las entradas normalizadas de cada capa Mamba-2 del modelo receptor (H Tiny), más mapas de claves y valores para las cuatro capas de atención (capas 5, 15, 25 y 35). Para cada capa Mamba-2 se almacena un tensor `k.<l>` de forma 3073 × 1536 en f16; para cada capa de atención, tensores `k.<l>` y `v.<l>` de 3073 × 512, junto con correcciones aprendidas `ck.<l>` y `cv.<l>` de 128 × 128 en f32, una por anchura de cabeza. Un tensor `layer_of` indica qué capa del 1B alimenta cada capa de H Tiny, y `meta` contiene las constantes de forma.
 
-El ajuste se realizo sobre 43.345 filas procedentes de respuestas de hasta 192 tokens, con R² de 0,74 a 0,97 para las entradas Mamba-2, de 0,87 a 0,94 para las claves y de 0,74 a 0,87 para los valores. La correccion residual de rango 4 para claves y valores de attention se entreno a traves del H Tiny congelado contra su propia distribucion nativa (451 preguntas, 3 epocas, perdida de 0,081 a 0,069 a 0,062) y se pliega en el fichero como `I + BUᵀ`. Los datos de calibracion son 451 preguntas con plantilla generadas de forma determinista por `crates/core/src/bridge_corpus.rs`; las preguntas de validacion nunca se usan en el ajuste. Cada tensor `k.<l>` para capas Mamba-2 tiene forma 3073 x 1536 en f16, y los tensores `k.<l>` y `v.<l>` de las capas de attention tienen forma 3073 x 512.
+Ambos modelos base tienen anchura oculta 1536, 12 cabezas de consulta y 4 cabezas KV de anchura 128, y comparten la forma del estado Mamba-2 (48 cabezas, estado 128). El entrenamiento se realizó con el método LatentPort y herramientas propias no publicadas del colectivo. No se especifica el volumen de datos de ajuste, la composición del dataset ni si hubo RLHF o DPO. La innovación principal es precisamente evitar la copia directa del estado recurrente: en lugar de transferir el estado del 1B, el puente predice las entradas de cada capa para que H Tiny ejecute su propia proyección, convolución y escaneo.
 
 ## Capacidades
 
-- Transferencia de contexto entre modelos: permite que Granite 4.0 H Tiny responda a un prompt procesado por Granite 4.0 H 1B leyendo un unico token del prompt original, en lugar de reprocesar el historial completo.
-- Cierre de la brecha de rendimiento: alcanza un NCR (native-closure ratio) de 0,924 con la correccion aprendida, frente a 0,916 de las regresiones ridge solas, sobre preguntas de validacion no vistas durante el ajuste.
-- Robustez frente a donantes incorrectos: con un donante erroneo el NCR es de -0,175, lo que confirma que el puente no introduce informacion espuria y que la memoria traducida procede efectivamente del prompt correcto.
-- Traduccion de estado Mamba-2: primera aplicacion documentada de LatentPort a un modelo cuya memoria es mayoritariamente estado recurrente Mamba-2, no solo KV-cache de attention.
-- Generacion de texto a traves del modelo receptor: el H Tiny genera la respuesta final con su propio decodificador y enrutamiento de expertos; el puente no anade capacidades generativas propias.
-- Aceleracion de inferencia: reduce el coste de prefill al evitar que el modelo receptor procese el historial completo del prompt.
-- No soporta tool calling, function calling, vision, audio ni modos de razonamiento extendido por si mismo; estas capacidades dependerian exclusivamente de los modelos base.
+- Generación de texto delegada: H Tiny responde usando la memoria construida por el 1B, leyendo un único token del prompt.
+- Transferencia de contexto entre modelos de distinto tamaño dentro de la misma familia Granite 4.0 H.
+- Aceleración de inferencia: evita que el modelo pequeño procese el historial completo, con una mejora de aproximadamente 2× en los experimentos publicados.
+- Compatibilidad con arquitecturas híbridas Mamba-2 + atención, incluyendo traducción de claves y valores en las capas de atención.
+- No soporta tool calling, function calling ni razonamiento multi-paso por sí mismo; esas capacidades dependerían de los modelos base.
+- No se documentan capacidades multilingües, de visión ni de audio.
+- No dispone de modo de razonamiento (thinking) propio.
 
 ## Casos de uso
 
-- Investigacion en model bridging: el artefacto sirve como referencia reproducible para estudiar la transferibilidad de estado entre modelos de distinto tamano dentro de una misma familia, con scripts de reproduccion documentados en PrattleNot.
-- Optimizacion de prefill en produccion: en un pipeline con un modelo pequeno para prefill y uno mayor para generacion, el puente permite al modelo receptor arrancar con el contexto ya procesado, reduciendo el coste computacional del prompt en aproximadamente 2x.
-- Evaluacion de tecnicas de comparticion de estado en arquitecturas hibridas: util para comparar el comportamiento de puentes sobre Mamba-2 frente a puentes puramente de attention, dado que el handoff exige ejecutar proyeccion, convolucion y scan en 36 capas.
-- Sistemas de enrutamiento de contexto entre modelos: escenarios donde un modelo ligero clasifica o procesa el prompt y un modelo mayor responde, con el puente como mecanismo de transferencia de la representacion intermedia.
-- Reproduccion academica del paper LatentPort: el repositorio PrattleNot incluye los comandos `bridge-fit-granite` y `bridge-correct-granite` y los documentos `BRIDGE.md` y `REPRODUCTION.md` para repetir cada cifra.
-- Benchmarking de latencia en hardware heterogeneo: el artefacto permite medir como la velocidad del host CPU afecta al enrutamiento de expertos del MoE y, por tanto, a la ganancia real del puente en despliegues con una o dos GPU.
+- Aceleración de asistentes conversacionales: en un chatbot con prompts largos, el 1B procesa el historial y el puente transfiere la memoria a H Tiny, que genera la respuesta con menor coste computacional por turno.
+- Despliegue en hardware limitado: al reducir el trabajo del modelo pequeño sobre el contexto, permite servir respuestas con una sola GPU de consumo (RTX 3090) manteniendo ambos modelos en bf16.
+- Investigación sobre transferencia de estado entre modelos: sirve como referencia reproducible para estudiar puentes LatentPort en arquitecturas Mamba-2, con métricas de cierre nativo publicadas.
+- Prototipado de pipelines de inferencia híbrida: útil para evaluar arquitecturas donde un modelo grande actúa como codificador de contexto y uno pequeño como decodificador.
+- Evaluación de robustez de guardarraíles: permite medir cómo se degradan las instrucciones de sistema cuando el modelo receptor no lee el prompt, un escenario relevante para auditorías de seguridad.
+- Reproducción académica: el comando de `prattle_not` documentado permite replicar las mediciones de velocidad y pérdida en un checkout público.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
-| NCR con regresiones ridge solas | 0,916 |
-| NCR con correccion aprendida | 0,924 |
-| NCR con donante incorrecto | -0,175 |
-| Perdida por token del H Tiny leyendo todo | 0,184 |
-| Perdida por token del H Tiny con puente | 0,310 |
-| Perdida por token del H Tiny sin memoria | 1,837 |
-| Perdida por token con memoria de pregunta incorrecta | 2,126 |
+| NCR con mapas solos | 0,916 |
+| NCR con corrección aprendida | 0,924 |
+| NCR desde un donante incorrecto | −0,175 |
 | Preguntas correctas (de 7) | 7 (igual que cada modelo por separado) |
-| Aceleracion, run 1, una RTX 3090 | 1,98x (1,87-2,10) de un techo de 3,68x |
-| Aceleracion, run 1, dos RTX 3090 | 1,79x (1,61-1,98) de un techo de 3,93x |
-| Aceleracion, run 2, una RTX 3090 | 2,06x (1,95-2,18) de un techo de 3,95x |
-| Aceleracion, run 2, dos RTX 3090 | 1,78x (1,72-1,85) de un techo de 3,99x |
-| Aceleracion con CPU saturada | 1,38x de un techo de 2,69x |
-| R² de las regresiones ridge | 0,74-0,97 (Mamba-2), 0,87-0,94 (claves), 0,74-0,87 (valores) |
-| Perdida de la correccion durante el entrenamiento | 0,081 → 0,069 → 0,062 (3 epocas) |
+| Pérdida por token, H Tiny leyendo todo | 0,184 |
+| Pérdida por token, H Tiny puenteado | 0,310 |
+| Pérdida por token, H Tiny sin memoria | 1,837 |
+| Pérdida por token, memoria de pregunta incorrecta | 2,126 |
+| Aceleración, una RTX 3090 (run 1) | 1,98× (1,87–2,10) sobre techo de 3,68× |
+| Aceleración, una RTX 3090 (run 2) | 2,06× (1,95–2,18) sobre techo de 3,95× |
+| Aceleración, dos RTX 3090 (run 1) | 1,79× (1,61–1,98) sobre techo de 3,93× |
+| Aceleración, dos RTX 3090 (run 2) | 1,78× (1,72–1,85) sobre techo de 3,99× |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras anteriores son metricas propias del paper LatentPort y de la evaluacion del autor.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma desagregada; el artefacto ocupa 366 MB en disco y se carga en f16, mientras que ambos modelos base se ejecutan en bf16.
-- GPU recomendadas: RTX 3090 es el hardware usado en las mediciones del autor; no se documentan otras GPU.
-- Cabe en consumer GPU: si, al menos en una RTX 3090 para el conjunto de ambos modelos en bf16 segun los experimentos del autor.
-- Opciones de despliegue: la unica via documentada es el repositorio PrattleNot mediante el comando `just speedup` con variables de entorno `PRATTLE_SOURCE_DTYPE`, `PRATTLE_TARGET_DTYPE` y `PRATTLE_DEVICES`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: la aceleracion medida es de 1,98x a 2,06x con una sola GPU y de 1,78x a 1,79x con dos GPU, sobre prompts de aproximadamente 256 tokens, 8 prompts y 3 repeticiones. La cifra depende fuertemente de la carga del CPU anfitrion, ya que el enrutamiento de expertos del H Tiny se ejecuta en CPU.
+- El puente ocupa 366 MB en disco y se carga junto a los dos modelos base; la VRAM total depende de H 1B y H Tiny en bf16.
+- Configuración probada: una RTX 3090 con ambos modelos en bf16, o dos RTX 3090 con un modelo en cada una.
+- Cabe en GPU de consumo de 24 GB si se dispone de suficiente memoria para ambos modelos; no se documentan configuraciones con cuantización.
+- El enrutamiento de expertos de H Tiny se ejecuta en la CPU del host, por lo que el rendimiento depende críticamente de la carga de CPU: una ejecución con todos los núcleos ocupados midió 1,38× sobre un techo de 2,69×.
+- Despliegue mediante `prattle_not` (Rust, `prattle_core::bridge`); no es compatible con `transformers`, vLLM, llama.cpp ni Ollama de forma nativa.
+- La aceleración se queda por debajo del techo teórico porque en el traspaso H Tiny debe ejecutar su propia proyección, convolución y escaneo sobre 36 capas de entrada traducida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| granite-4.0-h-1b-to-h-tiny-bridge | No disponible (artefacto de 366 MB) | No disponible | Puente de estado Mamba-2 + attention sobre LatentPort | Apache-2.0 | Hugging Face, 0 descargas |
-| Otros puentes de agentic-underground | No disponible | No disponible | Puentes de KV-cache y correccion aprendida sobre otros pares de modelos | No disponible | No disponible en la informacion proporcionada |
-| Granite 4.0 H Tiny (modelo base) | 7B MoE, 64 expertos, 6 activos | No disponible | Generacion directa sin puente | Apache-2.0 | Hugging Face |
-| Granite 4.0 H 1B (modelo base) | 1B | No disponible | Generacion directa sin puente | Apache-2.0 | Hugging Face |
+| granite-4.0-h-1b-to-h-tiny-bridge | Puente de estado | No aplica (366 MB) | No disponible | Apache-2.0 | Hugging Face |
+| ibm-granite/granite-4.0-h-1b | Modelo híbrido Mamba-2/atención | 1B | No disponible | Apache-2.0 | Hugging Face |
+| ibm-granite/granite-4.0-h-tiny | MoE híbrido Mamba-2/atención | 7B (64 expertos, 6 activos) | No disponible | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con alternativas de la misma categoria en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos con otros puentes de estado en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El artefacto no es un modelo autonomo: requiere cargar simultaneamente Granite 4.0 H 1B y Granite 4.0 H Tiny, con el coste de memoria y computo asociado.
-- La ganancia de velocidad depende criticamente de la carga del CPU anfitrion, ya que el enrutamiento de expertos del H Tiny se ejecuta en CPU; con el CPU saturado la aceleracion cae a 1,38x.
-- La aceleracion se mantiene por debajo del techo teorico porque el handoff exige ejecutar proyeccion, convolucion y scan sobre 36 capas de entrada traducida, algo que un puente de clave/valor convencional no necesita.
-- La evaluacion se limita a 7 preguntas de validacion y 451 preguntas de calibracion generadas de forma determinista; no hay evidencia publicada sobre dominios abiertos, codigo o matematicas.
-- El NCR es un ratio de perdida, no una tasa de coincidencia de tokens; el autor advierte explicitamente de que el recuento de respuestas correctas no puede demostrar una ganancia porque ambos modelos aciertan las 7 preguntas.
-- El puente no aporta capacidades propias: tool calling, vision, audio y multilingueismo dependen exclusivamente de los modelos base y no se documentan en la informacion disponible.
-- Riesgo de alucinacion y sesgos: no evaluado en la informacion proporcionada.
-- La licencia Apache-2.0 permite uso comercial, pero debe verificarse la compatibilidad con las condiciones de los modelos base de IBM, tambien Apache-2.0.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion independiente de los resultados.
+- El modelo receptor puenteado no lee el prompt ni el system prompt; el puente no transporta de forma fiable las instrucciones del sistema.
+- Según la model card, en seis pares medidos las reglas de un system prompt se incumplen más a menudo con el puente que cuando el modelo grande lee el prompt directamente. No deben usarse instrucciones de sistema como guardarraíles.
+- El estado Mamba-2 del 1B no es transferible directamente: entregarlo a H Tiny produce una pérdida peor que no dar memoria alguna (12,57 frente a 1,84).
+- La memoria de una pregunta incorrecta empeora el resultado respecto a no tener memoria (2,126 frente a 1,837 de pérdida por token).
+- La aceleración es sensible a la carga de CPU del host, con variaciones documentadas entre 1,38× y 2,06×.
+- El puente no es un modelo `transformers` y requiere el runtime propietario `prattle_not`; las herramientas de ajuste no están publicadas.
+- No se documentan idiomas soportados, sesgos conocidos ni tasas de alucinación específicas.
+- La licencia Apache-2.0 permite uso comercial, pero debe verificarse la atribución a LatentPort y a los modelos base de IBM.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/agentic-underground/granite-4.0-h-1b-to-h-tiny-bridge
-- Paper LatentPort (arXiv:2609.25053): https://huggingface.co/papers/2609.25053
-- Sitio de LatentPort: https://latentport.com/
-- Repositorio PrattleNot: https://github.com/agentic-underground/PrattleNot
-- Documentacion del puente: https://github.com/agentic-underground/PrattleNot/blob/main/documents/BRIDGE.md
-- Documentacion de reproduccion: https://github.com/agentic-underground/PrattleNot/blob/main/documents/REPRODUCTION.md
-- Corpus de calibracion: https://github.com/agentic-underground/PrattleNot/blob/main/crates/core/src/bridge_corpus.rs
-- Modelo base Granite 4.0 H 1B: https://huggingface.co/ibm-granite/granite-4.0-h-1b
-- Modelo base Granite 4.0 H Tiny: https://huggingface.co/ibm-granite/granite-4.0-h-tiny
+- Hugging Face: https://huggingface.co/agentic-underground/granite-4.0-h-1b-to-h-tiny-bridge
+- Modelo base H 1B: https://huggingface.co/ibm-granite/granite-4.0-h-1b
+- Modelo base H Tiny: https://huggingface.co/ibm-granite/granite-4.0-h-tiny
+- Paper LatentPort: https://huggingface.co/papers/2609.25053
+- LatentPort: https://latentport.com/
+- Repositorio LatentPort: https://github.com/LatentPort/late
+- Reproducción prattle_not: https://github.com/agentic-underground/prattle_not

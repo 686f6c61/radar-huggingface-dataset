@@ -89,7 +89,7 @@
     {
       "task": null,
       "dataset": "CymraegBench v0.1 (max_cases=100, seed=1)",
-      "metric": "Legislation Translation BLEU",
+      "metric": "Translation BLEU",
       "value": 46.93
     }
   ],

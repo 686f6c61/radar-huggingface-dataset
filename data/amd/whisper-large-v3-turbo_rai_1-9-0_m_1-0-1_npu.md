@@ -2,48 +2,47 @@
 
 ## Resumen
 
-`amd/whisper-large-v3-turbo_rai_1.9.0_m_1.0.1_npu` es una exportación a formato ONNX del modelo de reconocimiento automático del habla (ASR) `openai/whisper-large-v3-turbo`, publicada por AMD y optimizada para ejecutarse sobre las NPU (unidades de procesamiento neuronal) de la plataforma Ryzen AI. El modelo base es la variante "turbo" de Whisper large-v3, una arquitectura transformer encoder-decoder diseñada por OpenAI para transcripción multilingüe y traducción de voz a texto, que reduce el número de capas del decodificador para acelerar la inferencia manteniendo una calidad cercana al large-v3 completo.
+Este repositorio contiene una versión optimizada de `openai/whisper-large-v3-turbo` para su ejecución sobre las NPU (unidades de procesamiento neuronal) de los procesadores AMD Ryzen AI, publicada por AMD. El modelo base es el Whisper large-v3-turbo de OpenAI, un sistema de reconocimiento automático del habla (ASR) de tipo encoder-decoder transformer, y esta variante lo empaqueta en formato ONNX con cuantización y adaptaciones específicas para el stack Ryzen AI (versión RAI 1.9.0, revisión de modelo 1.0.1). El objetivo es permitir la transcripción de audio en local sobre hardware de PC con NPU integrada, sin depender de GPU dedicada ni de servicios en la nube.
 
-El paquete incluye los artefactos necesarios para el despliegue en NPUs de AMD bajo el stack Ryzen AI (versiones `rai_1.9.0` del runtime y `m_1.0.1` del modelo compilado), lo que lo convierte en una pieza orientada a inferencia local de baja latencia en equipos con hardware AMD. No es un modelo nuevo entrenado por AMD, sino una reempaquetado/compilación del modelo de OpenAI con licencia MIT.
+La relevancia de esta ficha radica en que ejemplifica la tendencia de portar modelos de IA generativa a aceleradores de bajo consumo integrados en portátiles y mini-PC. El repositorio ocupa 3,9 GB, lo que es coherente con los pesos del modelo turbo (aproximadamente 809 millones de parámetros en el modelo original) más los artefactos de despliegue. Al estar basado en `whisper-large-v3-turbo`, hereda las capacidades multilingües y de transcripción del modelo de OpenAI, aunque la información disponible no detalla los idiomas efectivamente soportados en esta compilación concreta.
 
-Su relevancia actual radica en la creciente demanda de ASR en el dispositivo (on-device) sin depender de la nube, con privacidad de datos y consumo energético reducido. El repositorio es de acceso restringido (gated) y, en el momento de la consulta, no registra descargas ni likes, lo que sugiere un lanzamiento muy reciente o de nicho.
+El acceso al repositorio está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo. La licencia declarada es MIT, lo que facilita su uso comercial, aunque conviene verificar las condiciones del modelo base de OpenAI y del stack Ryzen AI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper large-v3-turbo), exportado a ONNX para NPU Ryzen AI |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (Whisper trabaja con ventanas de audio de 30 s) |
-| Tipos de cuantizacion | no disponible (el nombre indica compilacion para NPU; no se detalla el esquema de cuantizacion) |
-| Idiomas soportados | no disponible en la ficha (el modelo base Whisper large-v3-turbo soporta multilingue, pero no se confirma en esta exportacion) |
+| Arquitectura | Encoder-decoder transformer (Whisper large-v3-turbo), exportado a ONNX para NPU Ryzen AI |
+| Parametros totales | no disponible en la informacion (el modelo base whisper-large-v3-turbo tiene ~809 M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (Whisper procesa ventanas de audio de 30 s) |
+| Tipos de cuantizacion | cuantizacion para NPU Ryzen AI (el tag indica `base_model:quantized`); niveles concretos no disponibles |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | ONNX (artefactos para runtime Ryzen AI; tamano del repo 2.6 GB) |
+| Formato de pesos | ONNX (con artefactos de despliegue Ryzen AI) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es `openai/whisper-large-v3-turbo`, un transformer encoder-decoder con atención estándar (no lineal) entrenado por OpenAI sobre datos de audio y texto multilingüe. La variante "turbo" reduce el decodificador a 4 capas (frente a las 32 del large-v3), lo que disminuye el coste computacional de decodificación y acelera la inferencia manteniendo el encoder de 32 capas. Whisper se entrena con una combinación de tareas (transcripción, traducción a inglés y predicción de marcas temporales) y utiliza tokens especiales para control de idioma y tarea.
+El modelo subyacente es Whisper large-v3-turbo, un transformer encoder-decoder diseñado para reconocimiento automático del habla. La variante "turbo" reduce el número de capas del decoder respecto a large-v3, lo que disminuye la latencia de decodificación a costa de una ligera pérdida de precisión. Esta publicación de AMD no reentrena el modelo: parte de `openai/whisper-large-v3-turbo`, lo convierte a ONNX y lo adapta para ejecutarse sobre la NPU de Ryzen AI mediante el runtime RAI (versión 1.9.0) y la revisión de modelo 1.0.1.
 
-Esta publicación de AMD no aporta información sobre el proceso de compilación, calibración o cuantización aplicado para la NPU; el nombre sugiere una compilación con el runtime Ryzen AI `1.9.0` y una versión de modelo `1.0.1`. No se documentan en la información disponible datos de entrenamiento adicionales, RLHF/DPO ni innovaciones técnicas propias más allá de la exportación ONNX y la optimización para NPU.
+No se dispone de información sobre los datos de entrenamiento originales en esta ficha (OpenAI no los detalla en la model card de referencia), ni sobre procesos de RLHF o DPO, que no aplican a un modelo ASR supervisado. La innovación técnica de esta publicación es el empaquetado para NPU: exportación ONNX, cuantización y compatibilidad con el stack de inferencia de AMD Ryzen AI, orientado a ejecución local de baja latencia y bajo consumo.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR): transcripción de audio a texto.
-- Traducción de voz a texto (capacidad heredada del modelo base Whisper, no confirmada explícitamente en esta exportación).
-- Procesamiento multilingüe (según el modelo base; no confirmado en la ficha).
-- Ejecución en NPU Ryzen AI mediante ONNX, orientada a inferencia local de baja latencia.
-- No se documentan capacidades de tool calling, agentes, visión ni audio más allá del ASR.
-- No se documenta modo "thinking" ni razonamiento multi-paso.
+- Reconocimiento automático del habla (transcripción de audio a texto) sobre ventanas de audio de 30 segundos, con la pipeline `automatic-speech-recognition`.
+- Capacidades multilingües heredadas del modelo base Whisper large-v3-turbo (los idiomas concretos no están listados en la información disponible).
+- Detección de idioma y traducción de voz a texto, según las capacidades del modelo base (no confirmadas explícitamente en esta compilación).
+- Ejecución acelerada en NPU AMD Ryzen AI mediante ONNX Runtime y el stack RAI.
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión ni audio más allá de la transcripción.
 
 ## Casos de uso
 
-- Transcripción local de reuniones: el modelo puede ejecutarse en la NPU de un portátil Ryzen AI para convertir audio de reuniones en texto sin enviar datos a la nube, aprovechando la ventana de audio de 30 s de Whisper y el procesamiento por fragmentos.
-- Subtitulado automático en tiempo casi real: al estar compilado para NPU, reduce la latencia y el consumo energético, adecuado para generar subtítulos en aplicaciones de vídeo o streaming local.
-- Dictado por voz en aplicaciones de escritorio: integración en herramientas de productividad que requieren transcripción offline y privacidad de datos.
-- Accesibilidad: conversión de voz a texto para personas con discapacidad auditiva en entornos sin conectividad.
-- Análisis de llamadas y atención al cliente: transcripción por lotes de grabaciones para su posterior análisis, con la ventaja de ejecución en hardware AMD local.
-- Investigación en ASR eficiente: evaluación de Whisper large-v3-turbo sobre NPU frente a GPU/CPU para estudiar latencia, throughput y consumo.
+- Transcripción local de reuniones: el modelo puede procesar audio de reuniones en el propio PC con NPU Ryzen AI, sin enviar datos a la nube, lo que resulta adecuado por privacidad y por el bajo consumo del acelerador.
+- Subtitulado de vídeo en tiempo casi real: al ejecutarse sobre NPU, libera la CPU y la GPU para otras tareas de edición, y la variante turbo reduce la latencia de decodificación.
+- Dictado por voz en aplicaciones de escritorio: integración mediante ONNX Runtime en herramientas de productividad que requieran entrada de voz local.
+- Transcripción de llamadas de atención al cliente: procesamiento por lotes en equipos de sobremesa con Ryzen AI, manteniendo los datos en la infraestructura propia.
+- Accesibilidad: generación de subtítulos automáticos para contenido multimedia en aplicaciones de escritorio o kioscos con hardware AMD.
+- Investigación en ASR sobre aceleradores: banco de pruebas para comparar latencia y precisión de Whisper en NPU frente a CPU y GPU en entornos de desarrollo.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +50,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- NPU AMD Ryzen AI (plataforma compatible con el runtime `rai_1.9.0`); no se especifica el modelo exacto de NPU requerido.
-- VRAM/RAM estimada: no disponible; el repositorio ocupa 2.6 GB, lo que da una idea del espacio en disco necesario.
-- GPU: no aplica (el artefacto está orientado a NPU); no se documenta compatibilidad con GPU NVIDIA/AMD.
-- No se confirma que quepa en GPU de consumo; el despliegue previsto es en NPU Ryzen AI.
-- Opciones de despliegue: runtime Ryzen AI (ONNX Runtime con ejecución en NPU); no se documenta vLLM, llama.cpp, Ollama ni TGI.
+- Hardware objetivo: procesadores AMD Ryzen AI con NPU integrada (la información no especifica los modelos concretos compatibles).
+- VRAM: no aplica; el modelo se ejecuta sobre NPU y memoria del sistema. El repositorio ocupa 3,9 GB, por lo que se requiere espacio en disco equivalente y memoria RAM suficiente para cargar los artefactos.
+- GPU dedicada: no necesaria para el objetivo de esta publicación.
+- Despliegue: ONNX Runtime con el stack Ryzen AI (RAI 1.9.0); no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| amd/whisper-large-v3-turbo_rai_1.9.0_m_1.0.1_npu | no disponible | no disponible (ventanas de 30 s) | MIT | Gated en HF, formato ONNX para NPU |
-| openai/whisper-large-v3-turbo | no disponible en la informacion | no disponible (ventanas de 30 s) | MIT | Público en HF, pesos PyTorch |
-| openai/whisper-large-v3 | no disponible en la informacion | no disponible (ventanas de 30 s) | MIT | Público en HF, pesos PyTorch |
+| Modelo | Parametros | Contexto de audio | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| amd/whisper-large-v3-turbo_rai_1.9.0_m_1.0.1_npu | no disponible (~809 M en el base) | ventanas de 30 s | ONNX (NPU Ryzen AI) | MIT | gated en Hugging Face |
+| openai/whisper-large-v3-turbo | ~809 M | ventanas de 30 s | safetensors / PyTorch | MIT | público en Hugging Face |
+| openai/whisper-large-v3 | ~1,55 mil millones | ventanas de 30 s | safetensors / PyTorch | MIT | público en Hugging Face |
+| whisper-large-v3-turbo en otros runtimes (p. ej. CTranslate2, GGML) | ~809 M | ventanas de 30 s | CT2 / GGML | MIT | público |
 
-No se dispone de datos de rendimiento comparativo en la información proporcionada.
+La diferencia principal de esta publicación frente al modelo original es el empaquetado para NPU Ryzen AI; en precisión y capacidades debería ser equivalente al base turbo, aunque no hay datos de benchmarks en la información disponible para confirmarlo.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar.
-- No se documentan idiomas soportados en esta exportación; la cobertura multilingüe debe verificarse contra el modelo base.
-- No se detalla el esquema de cuantización ni las posibles pérdidas de precisión derivadas de la compilación para NPU.
-- Dependencia del runtime Ryzen AI `1.9.0` y de hardware AMD compatible; no es portable a otras plataformas sin reexportación.
-- Riesgo de alucinación inherente a los modelos ASR (transcripciones plausibles pero incorrectas en audio ruidoso o con acentos).
-- Sesgos heredados del corpus de entrenamiento de Whisper (posibles diferencias de calidad entre idiomas y variedades dialectales).
-- Licencia MIT permite uso comercial, pero debe respetarse la licencia del modelo base y las condiciones del acceso gated.
-- No hay datos de benchmarks ni de latencia que permitan validar su idoneidad en producción.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que puede complicar la automatización en pipelines de CI/CD.
+- Sin datos de benchmarks ni de idiomas soportados en esta compilación; no se puede garantizar el rendimiento en idiomas distintos de los del modelo base sin validación previa.
+- Riesgo de alucinación inherente a los modelos ASR: Whisper puede generar texto plausible en segmentos con ruido, silencio o audio de baja calidad.
+- Sesgos heredados del corpus de entrenamiento del modelo base de OpenAI (acentos, variedades dialectales y dominios poco representados).
+- Dependencia del stack Ryzen AI (RAI 1.9.0) y de hardware AMD con NPU; no es portable a otros aceleradores sin reconversión.
+- Aunque la licencia declarada es MIT, conviene revisar las condiciones del modelo base y del runtime de AMD antes de un uso comercial en producción.
+- La cuantización para NPU puede introducir una degradación de precisión respecto al modelo en punto flotante; no se documenta su magnitud.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/amd/whisper-large-v3-turbo_rai_1.9.0_m_1.0.1_npu
+- Repositorio en Hugging Face: https://huggingface.co/amd/whisper-large-v3-turbo_rai_1.9.0_m_1.0.1_npu
 - Modelo base: https://huggingface.co/openai/whisper-large-v3-turbo
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- Repositorio de Whisper de OpenAI: https://github.com/openai/whisper
+- Documentación de AMD Ryzen AI: https://www.amd.com/en/products/software/ryzen-ai.html

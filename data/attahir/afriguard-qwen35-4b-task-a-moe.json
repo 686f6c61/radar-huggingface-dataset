@@ -5,10 +5,10 @@
   "author": "Attahir",
   "url": "https://huggingface.co/Attahir/afriguard-qwen35-4b-task-a-MOE",
   "created_at": "2026-12-06T10:12:34.000Z",
-  "updated_at": "2026-12-10T20:09:08.000Z",
+  "updated_at": "2026-12-11T19:33:13.000Z",
   "license": "mit",
   "license_family": "oss",
-  "pipeline_tag": "text-generation",
+  "pipeline_tag": "text-classification",
   "library": "peft",
   "languages": [
     "am",
@@ -34,8 +34,6 @@
     "lora",
     "ai-safety",
     "text-classification",
-    "text-generation",
-    "conversational",
     "am",
     "ha",
     "ig",
@@ -64,7 +62,7 @@
   "formats": [
     "safetensors"
   ],
-  "is_conversational": true,
+  "is_conversational": false,
   "gated": false,
   "disabled": false,
   "removed": false,

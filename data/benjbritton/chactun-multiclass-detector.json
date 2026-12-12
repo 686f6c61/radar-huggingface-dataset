@@ -43,6 +43,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Instance segmentation",
+      "dataset": "Chactún ML-ready, ECML PKDD 2021 held-out split (tiles 1765–2093)",
+      "metric": "segm AP",
+      "value": 44.63
+    },
+    {
+      "task": "Instance segmentation",
+      "dataset": "Chactún ML-ready, ECML PKDD 2021 held-out split (tiles 1765–2093)",
+      "metric": "segm AP50",
+      "value": 69.3
+    },
+    {
+      "task": "Instance segmentation",
+      "dataset": "Chactún ML-ready, ECML PKDD 2021 held-out split (tiles 1765–2093)",
+      "metric": "segm AP75",
+      "value": 49.17
+    },
+    {
+      "task": "Instance segmentation",
+      "dataset": "Chactún ML-ready, ECML PKDD 2021 held-out split (tiles 1765–2093)",
+      "metric": "Semantic IoU, challenge convention (threshold 0.70)",
+      "value": 0.7938
+    }
+  ],
   "sources": []
 }

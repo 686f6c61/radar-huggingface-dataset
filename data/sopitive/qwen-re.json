@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "Sopitive/Qwen-RE",
+  "slug": "sopitive-qwen-re",
+  "author": "Sopitive",
+  "url": "https://huggingface.co/Sopitive/Qwen-RE",
+  "created_at": "2026-11-07T00:59:55.000Z",
+  "updated_at": "2026-12-11T22:52:28.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 4,
+  "trending_score": 0,
+  "parameters": 26895998464,
+  "parameters_human": "26.90B",
+  "storage_bytes": 15664466624,
+  "storage_human": "15.7 GB",
+  "context_length": 262144,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

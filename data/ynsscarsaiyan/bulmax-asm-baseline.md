@@ -2,72 +2,106 @@
 
 ## Resumen
 
-BulmaX-ASM Baseline es un modelo de lenguaje de tipo transformer decoder-only con 2.067.130.880 parámetros, desarrollado por YNSScarSaiyan (Dakuwon Moody) como parte del proyecto BulmaX. Su característica más distintiva es que todo el proceso de entrenamiento —forward pass, backward pass y paso de optimizador— se ejecuta mediante kernels escritos a mano en ensamblador x86-64 NASM con instrucciones AVX2+FMA, controlados por un runtime en C puro, sin Python en el bucle de entrenamiento. El modelo se presenta como un "control limpio" para comparar con la versión multimodal principal de BulmaX, que incorpora innovaciones como neurogénesis dinámica y otras arquitecturas experimentales.
+BulmaX-ASM Baseline es un transformer decoder-only de 2.067.130.880 parametros desarrollado por el usuario YNSScarSaiyan, cuyo rasgo diferencial no es su arquitectura (deliberadamente convencional) sino su implementacion: todo el forward pass, el backward pass y el paso del optimizador se ejecutan sobre kernels escritos a mano en ensamblador x86-64 (NASM, con AVX2 y FMA), gobernados por un runtime en C puro sin Python en el bucle de entrenamiento. El modelo se publica como control limpio de referencia frente al entrenamiento multimodal principal de la familia BulmaX, compartiendo el mismo tokenizador (`bulma_sp.model`) para garantizar comparabilidad de los datos.
 
-Con una arquitectura deliberadamente convencional —sin MoE, sin grafos de coherencia, sin atención compleja o cuántica—, este baseline sirve para aislar el efecto de las innovaciones del proyecto BulmaX sobre una base estándar. El contexto máximo es de 1024 tokens, y los pesos se almacenan en un formato binario propio llamado `BULMAXCP` v1, que no es compatible con safetensors ni pickle. Su relevancia radica en demostrar la viabilidad de entrenar un modelo de 2B parámetros exclusivamente en CPU con kernels de bajo nivel, un enfoque poco común en la práctica actual.
+La arquitectura es un transformer denso sin innovaciones estructurales: sin MoE, sin grafos de coherencia, sin redes liquidas, sin atencion compleja o cuantica y sin factorizacion de bajo rango. Con 24 capas, dimension 2560, 20 cabezas de atencion (head_dim 128), SwiGLU de 6912 unidades ocultas, vocabulario de 32000 tokens, embeddings no atados y una longitud maxima de secuencia de 1024 tokens, el interes del artefacto reside en la ingenieria del runtime y en el formato de checkpoint propio (binario `BULMAXCP` v1), no en el rendimiento del modelo como tal.
 
-## Especificaciones técnicas
+Es relevante ahora como referencia tecnica para quien investigue inferencia y entrenamiento de bajo nivel sobre CPU, formatos de pesos alternativos a safetensors y eliminacion de dependencias de Python en pipelines de entrenamiento. No obstante, el repositorio no incluye model card con resultados, no declara idiomas soportados y su licencia figura como "other" sin texto visible, lo que limita cualquier evaluacion de uso en produccion.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (sin MoE, sin atención especial) |
+| Arquitectura | Transformer decoder-only denso (sin MoE ni atencion lineal) |
 | Parametros totales | 2.067.130.880 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 1024 tokens |
-| Tipos de cuantizacion | No disponible (formato binario fp32 propio) |
-| Idiomas soportados | No disponible |
-| Licencia | other (sin especificar términos) |
-| Formato de pesos | BULMAXCP v1 (binario, 64-byte header, blobs float32 alineados) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 1024 tokens (max seq len) |
+| Tipos de cuantizacion | no disponible (checkpoint publicado en float32) |
+| Idiomas soportados | no disponible |
+| Licencia | other (sin texto de licencia publicado) |
+| Formato de pesos | Binario propietario `BULMAXCP` v1 (no safetensors, no pickle) |
+
+Detalles adicionales de configuracion:
+
+| Parametro | Valor |
+|---|---|
+| Dimension del modelo (dim) | 2560 |
+| Numero de capas | 24 |
+| Cabezas de atencion | 20 (head_dim 128) |
+| Hidden de SwiGLU | 6912 |
+| Vocabulario | 32000 tokens (tokenizador `bulma_sp.model`) |
+| Embeddings | no atados (untied) |
+| Tamano del repositorio | 24,8 GB |
+| Runtime de entrenamiento | C puro + kernels NASM (AVX2 + FMA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only estándar con las siguientes dimensiones: `dim` 2560, 24 capas, 20 cabezas de atención con `head_dim` 128, hidden size de SwiGLU de 6912, vocabulario de 32000 tokens y embeddings no compartidos (untied). No incorpora ninguna de las innovaciones del proyecto BulmaX principal, como MoE, grafos de coherencia, redes líquidas, RSM, atención compleja/cuántica o factorización de bajo rango. El entrenamiento se realiza íntegramente en CPU mediante kernels NASM AVX2+FMA, con un runtime en C que gestiona la carga de datos y el paso de optimización. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El checkpoint incluye los pesos, los momentos de AdamW y el contador de pasos, todo en un único archivo binario.
+El modelo sigue el esquema clasico de transformer decoder-only con normalizacion y bloque SwiGLU, 24 capas y 2560 dimensiones ocultas. La eleccion de 20 cabezas con head_dim 128 da una dimension proyectada de 2560, coherente con el modelo. Los embeddings de entrada y salida estan desacoplados, lo que anade parametros respecto a una configuracion atada. El vocabulario de 32000 tokens y la ventana de 1024 posiciones sitúan al modelo en la gama de transformers pequenos de primera generacion, sin extensiones de contexto.
+
+La innovacion no esta en la topologia sino en la pila de ejecucion: forward, backward y actualizacion AdamW corren sobre kernels NASM escritos a mano con AVX2 y FMA, orquestados por un runtime en C sin intervencion de Python. El checkpoint se serializa en un formato binario propio, `BULMAXCP` v1, con cabecera fija de 64 bytes, entradas de directorio de 64 bytes y blobs float32 alineados a 64 bytes, de modo que un cargador en C o ensamblador puede mapear el fichero en memoria y recorrer el directorio sin parser JSON ni dependencia de Python. Los ficheros incluyen pesos, ambos momentos de AdamW y el contador absoluto de pasos.
+
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron fases de RLHF, DPO o ajuste por instrucciones. Tampoco se documentan tecnicas de decodificacion especulativa ni optimizaciones de atencion mas alla de la implementacion base.
 
 ## Capacidades
 
-- Generación de texto autoregresiva: por su arquitectura decoder-only, el modelo puede generar texto token a token, aunque no se han publicado ejemplos concretos de calidad o dominio.
-- No se han documentado capacidades adicionales como tool calling, function calling, razonamiento multi-paso, visión, audio o modo de pensamiento.
-- El modelo está diseñado para ejecutarse en CPU con instrucciones AVX2+FMA; no se ha probado su funcionamiento en GPU ni con frameworks estándar como PyTorch o TensorFlow.
-- Al ser un baseline experimental, no se han reportado capacidades multilingües específicas; el tokenizador `bulma_sp.model` sugiere un vocabulario de 32000 tokens, pero no se indica qué idiomas cubre.
+- Generacion de texto autoregresiva con un transformer decoder-only estandar, limitada a secuencias de 1024 tokens.
+- Modelo base de control: su proposito declarado es servir de referencia limpia frente al entrenamiento multimodal BulmaX, no un asistente afinado.
+- Comparabilidad de datos: comparte tokenizador (`bulma_sp.model`) con el run principal de BulmaX, lo que permite contrastar curvas de entrenamiento sobre la misma tokenizacion.
+- Ejecucion en CPU sin Python: inferencia y entrenamiento posibles desde un runtime en C con kernels NASM, sin dependencias del ecosistema Python.
+- Carga eficiente de pesos mediante mmap sobre el formato `BULMAXCP` v1, apta para entornos embebidos o de bajos recursos.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (no se declaran idiomas).
+- Vision, audio o modo thinking: no disponible.
 
 ## Casos de uso
 
-- Investigación en entrenamiento eficiente en CPU: el modelo sirve como referencia para estudiar cómo kernels de ensamblador pueden reducir la dependencia de GPUs en el entrenamiento de modelos de tamaño medio. Un investigador podría analizar el rendimiento del forward/backward en CPU y compararlo con implementaciones en C o Python.
-- Educación sobre kernels de bajo nivel: al ser un ejemplo de entrenamiento completo en NASM, puede utilizarse como material didáctico para enseñar optimización de operaciones de álgebra lineal con AVX2+FMA.
-- Desarrollo de runtimes de inferencia ligeros: el formato `BULMAXCP` permite cargar el modelo con un loader en C o ensamblador sin necesidad de intérpretes, lo que podría interesar a quienes construyen sistemas embebidos o de bajos recursos.
-- Comparación de arquitecturas: como control "plano" frente a las variantes experimentales de BulmaX, permite aislar el impacto de innovaciones como la neurogénesis dinámica en el rendimiento final.
-- Pruebas de portabilidad: dado que el checkpoint es binario y autónomo, puede usarse para validar la portabilidad de un modelo entre sistemas sin dependencias de Python.
-- Experimentos de cuantización: aunque no se ofrecen cuantizaciones, el formato fp32 permite investigar técnicas de reducción de precisión sobre un modelo de referencia.
+- Referencia de control en experimentos de arquitectura: util para comparar el impacto de innovaciones (MoE, atencion lineal, redes liquidas) del run principal de BulmaX contra una linea base densa y convencional con el mismo tokenizador.
+- Investigacion en entrenamiento sin Python: permite estudiar pipelines completos de forward, backward y AdamW orquestados desde C y ensamblador, midiendo el coste real de eliminar el overhead del ecosistema Python.
+- Desarrollo de cargadores de pesos de bajo nivel: el formato `BULMAXCP` v1, con cabecera de 64 bytes y blobs alineados, sirve como caso practico para implementar lectores en C o ensamblador con mmap y recorrido de directorio sin parser JSON.
+- Benchmarking de kernels AVX2/FMA: el modelo ofrece una carga de trabajo realista (24 capas, dim 2560) para medir el rendimiento de rutinas SIMD escritas a mano en comparacion con bibliotecas genericas.
+- Inferencia en entornos sin stack Python: despliegue en sistemas donde no se puede instalar PyTorch o transformers, apoyandose en el runtime en C y en el checkpoint binario.
+- Estudio de formatos de serializacion alternativos a safetensors: analisis de ventajas e inconvenientes de un formato binario alineado frente a los contenedores estandar del ecosistema Hugging Face.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay datos sobre MMLU, HumanEval, GSM8K ni otras evaluaciones estándar. Tampoco se han reportado métricas de latencia o throughput para la inferencia en CPU.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El modelo tiene 2.067.130.880 parámetros en fp32, lo que implica aproximadamente 8,27 GB de memoria para los pesos (2.067.130.880 × 4 bytes). A esto hay que sumar memoria para activaciones, gradientes y momentos del optimizador durante el entrenamiento.
-- Está diseñado para ejecutarse en CPU x86-64 con soporte AVX2 y FMA. No se ha probado en GPUs ni en otras arquitecturas.
-- Para inferencia, se necesitaría al menos 8-10 GB de RAM libre, dependiendo del tamaño del lote y de la longitud de secuencia.
-- No se han publicado requisitos de GPU ni recomendaciones de tarjetas específicas.
-- El formato de checkpoint no es compatible con vLLM, llama.cpp, Ollama ni TGI; se requeriría un loader personalizado en C o ensamblador.
-- No hay datos de latencia ni throughput estimados.
+- VRAM/espacio en float32: con 2.067.130.880 parametros, los pesos en float32 ocupan aproximadamente 8,27 GB; el repositorio de 24,8 GB sugiere que el checkpoint incluye pesos mas ambos momentos de AdamW y metadatos.
+- Inferencia en GPU: no es el objetivo del artefacto; el runtime es CPU-only con kernels x86-64 NASM (AVX2 + FMA). No se documenta soporte CUDA.
+- CPU recomendada: procesador x86-64 con AVX2 y FMA (Intel Haswell o posterior, AMD Excavator/Zen o posterior); la memoria necesaria para pesos en float32 ronda los 8,3 GB, por lo que se recomienda al menos 16 GB de RAM.
+- GPU consumer: no aplica en la implementacion publicada; no se ha validado el modelo en tarjetas como RTX 4090 ni similares.
+- Opciones de despliegue: runtime en C propio con kernels NASM; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, y el formato `BULMAXCP` no es compatible con safetensors ni GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa directa con otros modelos de tamaño similar (por ejemplo, Gemma 2B, Phi-2 o Qwen 1.5B). Aunque comparten el rango de parámetros, BulmaX-ASM Baseline no tiene benchmarks publicados, usa un formato de pesos propietario y su entrenamiento en CPU con kernels NASM es atípico. Por tanto, no es posible comparar rendimiento, licencia ni disponibilidad de forma rigurosa.
+| Modelo | Parametros | Contexto | Licencia | Formato de pesos | Enfoque |
+|---|---|---|---|---|---|
+| BulmaX-ASM Baseline | 2,07 B | 1024 | other | `BULMAXCP` v1 | Transformer denso con runtime C + NASM en CPU |
+| TinyLlama 1.1B | 1,1 B | 2048 | Apache 2.0 | safetensors, GGUF | Transformer denso, ecosistema estandar |
+| Qwen2.5-1.5B | 1,5 B | 32768 | Apache 2.0 | safetensors, GGUF | Transformer denso con contexto largo y tool calling |
+| SmolLM2-1.7B | 1,7 B | 8192 | Apache 2.0 | safetensors, GGUF | Transformer denso orientado a despliegue ligero |
+
+La comparacion es estructural: los tres modelos de referencia ofrecen contextos entre 2 y 32 veces mayores, licencias permisivas explicitas, cuantizaciones GGUF y soporte en frameworks estandar, mientras que BulmaX-ASM Baseline prioriza la implementacion de bajo nivel sobre estas caracteristicas. No se dispone de datos de rendimiento para comparar calidad.
 
 ## Limitaciones y advertencias
 
-- Contexto muy limitado: 1024 tokens, insuficiente para tareas que requieran ventanas largas, como resumen de documentos extensos o conversaciones multi-turno prolongadas.
-- Formato de pesos propietario: el checkpoint `BULMAXCP` no es compatible con herramientas estándar del ecosistema (Hugging Face Transformers, safetensors, GGUF), lo que dificulta su uso práctico fuera del proyecto BulmaX.
-- Licencia "other": no se especifican los términos exactos; el uso comercial, la redistribución o la modificación pueden estar restringidos. Se recomienda contactar al autor antes de cualquier uso.
-- Sin cuantizaciones disponibles: el modelo solo se ofrece en fp32, lo que aumenta los requisitos de memoria y reduce la eficiencia en hardware limitado.
-- No hay información sobre sesgos, alucinaciones o comportamientos no deseados. Al ser un modelo experimental sin evaluación pública, no se puede garantizar su fiabilidad en producción.
-- Entrenamiento en CPU: aunque es una demostración técnica, el rendimiento de entrenamiento e inferencia puede ser inferior al de modelos similares entrenados en GPU, y no se han publicado métricas de velocidad.
-- Idiomas no especificados: no se indica qué idiomas soporta el tokenizador, por lo que su uso en español u otros idiomas es incierto.
+- Ventana de contexto muy reducida (1024 tokens), insuficiente para la mayoria de tareas de documentacion larga o conversaciones multi-turno extensas.
+- Ausencia total de datos de evaluacion: no hay benchmarks, ni resultados de validacion, ni curvas de perdida publicadas.
+- Licencia "other" sin texto visible: no se puede determinar si el uso comercial esta permitido, lo que desaconseja su adopcion en produccion sin aclaracion del autor.
+- Modelo base sin ajuste por instrucciones ni RLHF declarado: no cabe esperar comportamiento de asistente ni seguimiento fiable de instrucciones.
+- Idiomas soportados no declarados; con vocabulario de 32000 tokens y sin documentacion, el rendimiento fuera del ingles es incierto.
+- Formato de pesos propietario no compatible con safetensors, GGUF, vLLM, llama.cpp, Ollama ni TGI: requiere el runtime del autor o un cargador propio.
+- Implementacion CPU-only: sin soporte CUDA documentado, el throughput sera muy inferior al de una GPU para el mismo tamano de modelo.
+- Riesgo de alucinacion inherente a un modelo de 2 B sin ajuste, agravado por la falta de evaluacion.
+- Sesgos desconocidos: no se documenta la composicion del dataset de entrenamiento.
+- Repositorio de 24,8 GB para 2 B de parametros: implica almacenamiento de estados del optimizador, con coste de descarga y almacenamiento considerable.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/YNSScarSaiyan/bulmax-asm-baseline
 - Perfil del autor: https://huggingface.co/YNSScarSaiyan
-- Artículo sobre BulmaX y arquitecturas del autor: https://www.prlog.org/13137493-solo-researcher-builds-three-novel-ai-architectures-from-scratch-including-post-transformer-model.pdf
+- Paper, blog, repositorio de codigo o demo: no disponibles en la informacion proporcionada.

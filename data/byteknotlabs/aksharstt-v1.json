@@ -52,16 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - ByteKnotLabs/akshar: An OpenSource speech-to-text model for ...",
-      "url": "https://github.com/ByteKnotLabs/akshar",
-      "snippet": "An OpenSource speech-to-text model for Hindi , English and Hinglish with Roman Script and Mixed output support . Able to tun under 100 mb of RAM with model under 40mb - ByteKnotLabs/akshar"
-    },
-    {
-      "title": "byteknotlabs/Akshar · Hugging Face",
-      "url": "https://huggingface.co/byteknotlabs/Akshar",
-      "snippet": "Machine learning model. Download, explore files and run it on Hugging Face."
-    }
-  ]
+  "sources": []
 }

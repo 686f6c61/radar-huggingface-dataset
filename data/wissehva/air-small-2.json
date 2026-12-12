@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "wissehva/AIR-small-2",
+  "slug": "wissehva-air-small-2",
+  "author": "wissehva",
+  "url": "https://huggingface.co/wissehva/AIR-small-2",
+  "created_at": "2026-12-11T11:22:49.000Z",
+  "updated_at": "2026-12-11T14:11:06.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "gguf",
+    "qwen3",
+    "summarization",
+    "lora",
+    "text-generation",
+    "conversational",
+    "en",
+    "dataset:abisee/cnn_dailymail",
+    "base_model:Qwen/Qwen3-0.6B",
+    "base_model:adapter:Qwen/Qwen3-0.6B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 596049920,
+  "parameters_human": "596.0M",
+  "storage_bytes": 3593839954,
+  "storage_human": "3.6 GB",
+  "context_length": 40960,
+  "base_model": "Qwen/Qwen3-0.6B",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "CNN/DailyMail 3.0.0 (test, 1,000-article sample)",
+      "metric": null,
+      "value": 0.403
+    },
+    {
+      "task": null,
+      "dataset": "CNN/DailyMail 3.0.0 (test, 1,000-article sample)",
+      "metric": null,
+      "value": 0.176
+    },
+    {
+      "task": null,
+      "dataset": "CNN/DailyMail 3.0.0 (test, 1,000-article sample)",
+      "metric": null,
+      "value": 0.374
+    }
+  ],
+  "sources": []
+}

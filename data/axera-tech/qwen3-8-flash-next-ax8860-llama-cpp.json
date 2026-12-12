@@ -21,7 +21,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 442,
+  "downloads_30d": 709,
   "trending_score": 0,
   "parameters": 179551100544,
   "parameters_human": "179.55B",
@@ -41,5 +41,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "About Us | Axera Semiconductor Co., Ltd.",
+      "url": "https://www.axera-tech.com/en/about",
+      "snippet": "Axera Semiconductor Co., Ltd. (or Axera) is a global leader in AI inference SoC solutions. We specialize in delivering high …Read more"
+    },
+    {
+      "title": "爱芯元智半导体股份有限公司 - axera-tech.com",
+      "url": "https://axera-tech.com/en",
+      "snippet": "Axera Semiconductor Co., Ltd. (or Axera 0600.HK) is a global leader in AI inference SoC solutions. We specialize in delivering high …Read more"
+    }
+  ]
 }

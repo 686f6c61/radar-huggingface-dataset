@@ -5,7 +5,7 @@
   "author": "Abdulxodiy",
   "url": "https://huggingface.co/Abdulxodiy/kamol-aka-uzbek-ai-v2",
   "created_at": "2026-12-11T11:35:16.000Z",
-  "updated_at": "2026-12-11T11:36:15.000Z",
+  "updated_at": "2026-12-11T18:15:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -15,6 +15,7 @@
   ],
   "tags": [
     "transformers",
+    "onnx",
     "safetensors",
     "whisper",
     "automatic-speech-recognition",
@@ -32,11 +33,12 @@
   "trending_score": 0,
   "parameters": 808878080,
   "parameters_human": "808.9M",
-  "storage_bytes": 2431879395,
-  "storage_human": "2.4 GB",
+  "storage_bytes": 3765068549,
+  "storage_human": "3.8 GB",
   "context_length": null,
   "base_model": null,
   "formats": [
+    "onnx",
     "safetensors"
   ],
   "is_conversational": false,

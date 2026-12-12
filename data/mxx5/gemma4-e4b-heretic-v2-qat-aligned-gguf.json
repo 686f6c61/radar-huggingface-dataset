@@ -5,7 +5,7 @@
   "author": "Mxx5",
   "url": "https://huggingface.co/Mxx5/gemma4-E4B-heretic-v2-QAT-aligned-GGUF",
   "created_at": "2026-12-11T19:12:48.000Z",
-  "updated_at": "2026-12-11T19:13:58.000Z",
+  "updated_at": "2026-12-11T20:01:47.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

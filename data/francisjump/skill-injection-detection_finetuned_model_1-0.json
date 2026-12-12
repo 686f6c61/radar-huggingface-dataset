@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "francisjump/skill-injection-detection_finetuned_model_1.0",
+  "slug": "francisjump-skill-injection-detection_finetuned_model_1-0",
+  "author": "francisjump",
+  "url": "https://huggingface.co/francisjump/skill-injection-detection_finetuned_model_1.0",
+  "created_at": "2026-12-12T01:32:25.000Z",
+  "updated_at": "2026-12-12T01:59:31.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "modernbert",
+    "text-classification",
+    "skill-injection",
+    "prompt-injection",
+    "cybersecurity",
+    "malicious-skill-detection",
+    "en",
+    "dataset:ProtectSkills/MaliciousSkillBench",
+    "base_model:answerdotai/ModernBERT-base",
+    "base_model:finetune:answerdotai/ModernBERT-base",
+    "license:apache-2.0",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 149606402,
+  "parameters_human": "149.6M",
+  "storage_bytes": 598445049,
+  "storage_human": "598 MB",
+  "context_length": null,
+  "base_model": "answerdotai/ModernBERT-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Binary Skill Injection Detection",
+      "dataset": "MaliciousSkillBench (primary, held-out test split)",
+      "metric": "Accuracy",
+      "value": 0.936
+    },
+    {
+      "task": "Binary Skill Injection Detection",
+      "dataset": "MaliciousSkillBench (primary, held-out test split)",
+      "metric": "Matthews Correlation Coefficient (MCC)",
+      "value": 0.8287
+    }
+  ],
+  "sources": []
+}

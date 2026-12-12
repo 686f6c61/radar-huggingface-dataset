@@ -2,104 +2,105 @@
 
 ## Resumen
 
-FLUX-3-Image-Klein-Outpaint-LoRA es un adaptador LoRA de rango 32 desarrollado por el usuario ausboss para extender imágenes por cualquiera de sus lados (outpainting o uncrop) sobre el modelo de difusion FLUX 3 Image Klein de Black Forest Labs. El problema que resuelve es concreto: sin este adaptador, FLUX 3 Image Klein tiende a hacer zoom o a desplazar la imagen en lugar de continuarla cuando se le pide ampliar el lienzo. El autor documenta que esto ocurrio en 36 de 40 ejecuciones con el modelo base sin el LoRA.
+FLUX-3-Image-Klein-Outpaint-LoRA es un adaptador LoRA de rango 32 desarrollado por ausboss (publicado bajo el seudónimo AusBoss) que añade capacidad de outpainting y uncrop al modelo de imagen base black-forest-labs/flux-3-image-klein-base. El problema que resuelve es concreto: el modelo base FLUX 3 Image Klein tiende a reencuadrar o desplazar la imagen de referencia en lugar de extenderla cuando se le pide ampliar el lienzo. Según las mediciones del autor, este fallo ocurría en 36 de 40 ejecuciones sin el LoRA. El adaptador corrige ese comportamiento y permite extender una imagen por cualquier lado o rellenar las esquinas grises de una imagen rotada.
 
-La tecnica es sencilla y eficaz: se rellena el area nueva con gris plano `#808080`, se entrega la imagen acolchada a FLUX 3 Image Klein como referencia y el LoRA rellena el gris con una continuacion coherente de la escena, manteniendo los pixeles originales en su sitio. El adaptador tambien rellena las esquinas grises que aparecen al rotar una imagen. El archivo safetensors ocupa 161 MB y corresponde al paso 1.000 de un entrenamiento de 2.000 pasos.
+El mecanismo de uso es directo: se rellena la imagen con gris plano #808080 en las zonas a generar, se entrega ese lienzo ampliado como referencia al modelo y el LoRA rellena el gris con una continuación coherente de la escena, manteniendo los píxeles originales en su sitio. El autor reporta que, con el LoRA activo, la parte original de la imagen se desplaza entre 0,1 y 1,5 píxeles en seis imágenes no vistas durante el entrenamiento, y se mantiene dentro de 2 píxeles en 15 de 16 imágenes adicionales a fuerza 1,5.
 
-Se distribuye bajo la licencia comunitaria de FLUX (flux-kommunity-license), no bajo una licencia de codigo abierto permisiva, lo que condiciona su uso comercial. El repositorio incluye ademas un flujo de trabajo completo para ComfyUI que automatiza el acolchado, la generacion y el pegado de vuelta de los pixeles originales.
+La relevancia práctica es alta para flujos de trabajo de edición de imagen en ComfyUI: el adaptador elimina la necesidad de una máscara de ruido para fijar la imagen original, un requisito del FLUX 3 base que provocaba cambios de brillo y cajas visibles alrededor de la imagen. El repositorio incluye el workflow de ComfyUI listo para usar y ocupa solo 0,2 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (rango 32) sobre el modelo base FLUX 3 Image Klein; arquitectura interna del modelo base no disponible |
-| Parametros totales | No disponible (el adaptador pesa 161 MB; tamano del modelo base no disponible) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | INT8 y BF16 (se carga sobre los ficheros del modelo base en cualquiera de estos formatos) |
-| Idiomas soportados | No disponibles |
-| Licencia | flux-kommunity-license (licencia comunitaria de FLUX) |
-| Formato de pesos | safetensors |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre un transformer de difusion FLUX 3 Image Klein |
+| Parametros totales | no disponible (el adaptador ocupa 161 MB; el modelo base no se detalla) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de imagen; el encoder de texto es Qwen3-VL 4B) |
+| Tipos de cuantizacion | no disponible para el LoRA; el modelo base se usa en INT8 o BF16 en ComfyUI |
+| Idiomas soportados | no disponible |
+| Licencia | FLUX Community License (flux-kommunity-license) |
+| Formato de pesos | safetensors (flux-3-image-klein-outpaint.safetensors) |
+| Rango del LoRA | 32 |
+| Paso de entrenamiento publicado | 1.000 de una ejecucion de 2.000 pasos |
+| Modelo base | black-forest-labs/flux-3-image-klein-base |
+| Fuerza recomendada | 1,5 (1,0 tambien funciona, con mas fallos en ampliaciones grandes) |
+| Herramienta de entrenamiento | ai-toolkit |
 
 ## Arquitectura y entrenamiento
 
-El artefacto publicado es un LoRA de rango 32 entrenado durante 2.000 pasos, del cual se publica el punto de control correspondiente al paso 1.000. El entrenamiento se realizo con ai-toolkit sobre el modelo base `black-forest-labs/flux-3-image-klein-base`, y las pruebas del autor se hicieron sobre el modelo destilado (16 pasos, CFG 1). No se especifican en la model card el numero de imagenes de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, por lo que esos datos no estan disponibles.
+El adaptador es un LoRA de rango 32 entrenado con ai-toolkit sobre el modelo base FLUX 3 Image Klein. El archivo publicado corresponde al paso 1.000 de una ejecucion de 2.000 pasos, lo que sugiere que el autor selecciono ese punto intermedio por calidad, no el final del entrenamiento. El LoRA se carga sobre los archivos de FLUX 3 Image Klein en ComfyUI, tanto en la variante INT8 como en BF16, y el autor lo probó sobre el modelo destilado (16 pasos, CFG 1) aunque lo entrenó sobre el base.
 
-Un detalle tecnico relevante del flujo es el uso del propio codificador de texto de FLUX 3 (Qwen3-VL 4B) para generar descripciones de escena. El autor senala que, cargado con el tipo `krea2`, este codificador redacta la descripcion a partir de la imagen, mientras que como tipo `flux3` devolvio texto vacio en sus pruebas. Las captions de entrenamiento describian la imagen completa, de ahi que el prompt recomiende describir lo que ya aparece en la imagen que se va a extender. El flujo no emplea mascara de ruido: el sistema se apoya en el pegado posterior de los pixeles originales mediante el nodo Stitch Inpaint.
+La innovación técnica principal es el uso del gris plano #808080 como señal de relleno y de un prompt de activación explícito que actúa como disparador: «Outpaint the image: replace the solid gray areas with a seamless continuation of the scene, keeping the existing picture unchanged.» Las captions de entrenamiento describían la imagen completa, por lo que el autor recomienda añadir opcionalmente «Scene: <descripción>» con el contenido de la imagen a extender. El workflow incluido evita la máscara de ruido que necesita FLUX 3 base para fijar la imagen, y en su lugar usa el nodo Stitch Inpaint para volver a pegar los píxeles originales encima del resultado. No se detalla la composición del dataset de entrenamiento ni el número de imágenes o tokens utilizados.
 
 ## Capacidades
 
-- Generation de imagen para outpainting: extiende una imagen por cualquiera de sus cuatro lados rellenando el area gris con contenido coherente con la escena.
-- Relleno de esquinas tras rotacion: completa las esquinas grises generadas al enderezar una imagen girada.
-- Preservacion de los pixeles originales: combinado con el nodo Stitch Inpaint del flujo, mantiene la parte original de la imagen en su posicion con un desplazamiento tipico de 0,1 a 1,5 px.
-- Integracion con ComfyUI: se distribuye con un flujo de trabajo JSON que cubre acolchado, codificacion del prompt, muestreo y pegado de vuelta.
-- Prompts guiados por instruccion: utiliza una frase disparadora fija mas una descripcion opcional de la escena (`Scene: <description>`).
-- Descripcion automatica de escena: el codificador de texto Qwen3-VL 4B puede redactar la descripcion a partir de la imagen.
-- No dispone de capacidades documentadas de generacion de texto, codigo, matematicas, tool calling, agentes, vision general ni audio; su alcance es especificamente la extension de imagen.
+- Outpainting en cualquier lado de la imagen: extensión del lienzo a izquierda, derecha, arriba o abajo rellenando el gris con continuación de la escena.
+- Uncrop de imágenes rotadas: pintado de las esquinas grises que aparecen al girar una imagen (probado con una rotación de 8 grados).
+- Preservación de píxeles originales: el autor mide desplazamientos de 0,1 a 1,5 píxeles en imágenes no vistas, y dentro de 2 píxeles en 15 de 16 pruebas adicionales a fuerza 1,5.
+- Integración con ComfyUI: workflow listo para usar con nodos AusBoss (Image Crop + Rotate + Pad, Set Reference Multi Latent, Stitch Inpaint).
+- Compatibilidad con el encoder de texto Qwen3-VL 4B de FLUX 3 para autogenerar la descripción de la escena.
+- Funciona sobre el modelo destilado con 16 pasos y CFG 1, lo que reduce el coste de inferencia.
+- No soporta tool calling, agentes ni razonamiento multi-paso: es un adaptador exclusivamente de imagen.
 
 ## Casos de uso
 
-- Ampliacion de lienzo en fotografia y diseno: dado un recorte que no cubre el formato necesario, el LoRA rellena los margenes con la continuacion de la escena en lugar de reescalar o desplazar la imagen, lo que evita perdidas de encuadre.
-- Adaptacion de formatos para redes sociales: convertir una imagen cuadrada en horizontal o vertical anadiendo contenido en los lados en vez de recortar o deformar.
-- Correccion de fotos torcidas: al enderezar una imagen girada aparecen esquinas vacias; el LoRA pinta esas esquinas con mas contenido del fondo, como el interior de un coche o una calle.
-- Restauracion de composiciones incompletas: completar escenas donde falta parte del entorno, por ejemplo la continuacion de una pared alicatada o de una plataforma de metro.
-- Generacion de fondos coherentes en produccion grafica: extender un motivo central para cubrir un lienzo mayor manteniendo la continuidad de iluminacion y perspectiva.
-- Previsualizacion rapida en pipelines de diseno: con alrededor de 8 segundos por imagen en una RTX 5090 (INT8, 16 pasos, CFG 1), es viable integrarlo en iteraciones de diseno interactivas.
-- Aumento de datasets de imagen: ampliar recortes existentes para generar variantes con mas contexto, util para aumentar conjuntos de entrenamiento.
-- Integracion en flujos ComfyUI existentes: el JSON incluido permite reproducir el proceso completo sin construir el grafo desde cero.
+- Ampliación de fotografías para formatos de impresión o redes sociales: se rellena el lienzo con gris #808080 hasta la relación de aspecto objetivo, se pasa como referencia al modelo con el LoRA a 1,5 y se obtiene una continuación coherente de la escena sin mover el sujeto original.
+- Enderezado de fotos torcidas: se rota la imagen con el nodo Image Crop + Rotate + Pad, se rellenan las esquinas con gris y el LoRA pinta el contenido que falta (por ejemplo, más carretera y coche en una foto nocturna desde un vehículo).
+- Restauración de recortes: cuando se dispone de una imagen recortada de un original mayor, el LoRA reconstruye el contexto perdido por los bordes manteniendo intacto el fragmento disponible.
+- Preparación de assets para composición: generación de extensiones de fondo para integrar una foto en un layout mayor (web, cartelería) donde el fondo generado debe continuar la iluminación y la perspectiva de la imagen original.
+- Flujos de edición por lotes en ComfyUI: el workflow incluido permite procesar varias imágenes con el mismo prompt y semilla, con unos 8 segundos por imagen en una RTX 5090 según el autor.
+- Prototipado de pipelines image-to-image: al ser un LoRA ligero (161 MB) sobre un modelo destilado de 16 pasos, sirve para iterar rápidamente en la construcción de herramientas de edición sin reentrenar el modelo base.
+- Corrección de encuadres en fotografía de producto: extensión del fondo de una imagen de catálogo para adaptarla a distintas proporciones sin repetir el producto ni generar copias fantasma, un fallo documentado del modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor aporta, en cambio, una evaluacion cualitativa propia sobre la fidelidad de la extension:
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor aporta métricas cualitativas y cuantitativas propias:
 
-| Medicion | Resultado |
-|---|---|
-| FLUX 3 base sin LoRA (zoom o desplazamiento en lugar de extension) | 36 de 40 ejecuciones |
-| Desplazamiento de los pixeles originales con el LoRA, 6 imagenes no vistas en entrenamiento | 0,1 a 1,5 px |
-| 16 imagenes adicionales, fuerza 1.5 | Dentro de 2 px en 15 de 16 |
-| 16 imagenes adicionales, fuerza 1.0 | Dentro de 2 px en 12 de 16 |
-| Tiempo por imagen (RTX 5090, INT8, 16 pasos, CFG 1) | Aproximadamente 8 segundos |
-
-Estas cifras proceden de las pruebas del propio autor y no de una evaluacion independiente. No hay comparaciones publicadas con otros LoRA de outpainting.
+| Metrica | Sin LoRA | Con LoRA (fuerza 1,5) |
+|---|---|---|
+| Fallo de extensión (reencuadre o desplazamiento) | 36 de 40 ejecuciones | no reportado como fallo en las pruebas |
+| Desplazamiento de la parte original | no disponible | 0,1 a 1,5 px en 6 imagenes no vistas |
+| Imagenes dentro de 2 px de desplazamiento | no disponible | 15 de 16 a fuerza 1,5; 12 de 16 a fuerza 1,0 |
+| Tiempo de inferencia | no disponible | unos 8 s por imagen en RTX 5090 (INT8, 16 pasos, CFG 1) |
 
 ## Requisitos de hardware
 
-- El autor reporta ejecuciones de aproximadamente 8 segundos por imagen en una RTX 5090 con los ficheros INT8, 16 pasos y CFG 1.
-- VRAM estimada para inferencia: no disponible. Depende del modelo base FLUX 3 Image Klein, cuyos requisitos no se detallan en la informacion proporcionada; el adaptador en si solo anade 161 MB.
-- GPU recomendadas: no disponibles. La unica GPU mencionada en la documentacion es la RTX 5090.
-- Compatibilidad con GPU de consumo: no confirmada de forma explicita para este adaptador. El uso de ficheros INT8 sugiere que el modelo base esta pensado para ejecutarse en hardware de gama alta de consumo, pero no se aportan cifras de VRAM.
-- Opciones de despliegue: ComfyUI 0.41 o superior (primera version con soporte de FLUX 3), junto con los nodos AusBoss 2.13.0 o superior. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Ficheros del modelo base necesarios: `black-forest-labs/flux-3-image-klein-comfy` (version destilada, con acceso condicionado a la aceptacion de licencia).
+- VRAM estimada: no disponible de forma explícita; el LoRA añade solo 161 MB sobre el modelo base FLUX 3 Image Klein, cuyo consumo depende de la variante (INT8 o BF16).
+- GPU recomendadas: el autor reporta unos 8 segundos por imagen en una RTX 5090 con los archivos INT8, 16 pasos y CFG 1. No se detallan requisitos para A100, H100 u otras GPU de datacenter.
+- GPU de consumo: cabe en GPU de consumo de gama alta; la RTX 5090 está verificada por el autor. No se confirma el comportamiento en tarjetas con menos VRAM.
+- Opciones de despliegue: ComfyUI 0.41 o superior con los nodos AusBoss 2.13.0 o superior; los archivos del modelo base están en Hugging Face tras aceptar la licencia (black-forest-labs/flux-3-image-klein-comfy). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusión de imagen en este formato.
+- Latencia y throughput: aproximadamente 8 segundos por imagen en RTX 5090 con INT8, 16 pasos y CFG 1, según las pruebas del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento en outpainting | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| FLUX-3-Image-Klein-Outpaint-LoRA (este) | LoRA rango 32 sobre FLUX 3 Image Klein | 161 MB (adaptador) | No disponible | Extiende manteniendo la imagen en su sitio (0,1 a 1,5 px de desplazamiento) | flux-kommunity-license | Hugging Face, 0 descargas |
-| FLUX 3 Image Klein sin LoRA | Modelo base | No disponible | No disponible | Hace zoom o desplaza en 36 de 40 pruebas en lugar de extender | flux-kommunity-license | Hugging Face (acceso con licencia) |
-| Qwen Image 2.1 Outpaint | Modelo de outpainting (referenciado por el autor) | No disponible | No disponible | No disponible | No disponible | Civitai |
+No se dispone de datos de benchmarks ni de comparativas directas con otros adaptadores de outpainting en la información proporcionada. La comparación más relevante es con el propio modelo base sin el LoRA:
 
-La comparativa con alternativas de la misma categoria (otros LoRA o modelos especificos de outpainting) no puede completarse con los datos disponibles.
+| Modelo | Tipo | Funcion | Licencia | Resultado en outpainting |
+|---|---|---|---|---|
+| FLUX-3-Image-Klein-Outpaint-LoRA | LoRA rango 32 sobre FLUX 3 Image Klein | Outpainting y uncrop | FLUX Community License | Mantiene la imagen original; falla en 36 de 40 sin el adaptador |
+| FLUX 3 Image Klein base | Modelo de difusion image-to-image | Edicion y referencia de imagen | FLUX Community License | Tiende a hacer zoom o desplazar la imagen en lugar de extenderla |
+| Alternativas de outpainting de otros autores | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Uso recomendado restringido: el autor indica usarlo sobre el modelo destilado, a fuerza 1.5 y con gris `#808080`; otras combinaciones de relleno y prompts no fueron probadas.
-- A fuerza 1.0 funciona, pero se desvia con mas frecuencia cuando se anade mucho contenido.
-- El adaptador se entreno sobre el modelo base y se probo sobre el destilado, una discrepancia que puede afectar a la reproducibilidad en otros entornos.
-- El flujo no usa mascara de ruido; el autor advierte que FLUX 3 base la necesita para mantener la imagen en su sitio, pero con ella el brillo de la imagen se desplaza.
-- Riesgo de desviacion de los pixeles originales: aunque el desplazamiento tipico es de 0,1 a 1,5 px, en una de las 16 imagenes de prueba a fuerza 1.5 se superaron los 2 px.
-- Las evaluaciones son del propio autor, con un numero reducido de imagenes y sin protocolo independiente; deben tomarse como indicativas.
-- La licencia flux-kommunity-license no es una licencia de codigo abierto permisiva: impone condiciones especificas al uso comercial y requiere atender al fichero LICENSE.md y al NOTICE.txt incluidos.
-- El acceso a los ficheros del modelo base exige aceptar la licencia en Hugging Face.
-- No hay informacion sobre sesgos, comportamiento multilingue ni alucinaciones, dado que el artefacto opera exclusivamente sobre imagenes.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion por parte de la comunidad.
+- El LoRA se entrenó sobre el modelo base pero se probó sobre el destilado; el autor advierte que otros rellenos y prompts distintos al recomendado no están probados.
+- A fuerza 1,0 aumentan los fallos cuando se amplía mucho el lienzo; la fuerza recomendada es 1,5.
+- El gris de relleno debe ser exactamente #808080; otros colores o patrones de relleno no están validados.
+- El prompt de activación debe ir primero; el autor no garantiza el comportamiento con instrucciones alternativas.
+- Riesgo de que la escena generada no sea coherente con la original en ampliaciones muy grandes o con escenas complejas; las métricas de desplazamiento se basan en un conjunto reducido de imágenes de prueba (6 más 16 adicionales).
+- Licencia FLUX Community License: el uso comercial está sujeto a los términos de dicha licencia, que incluyen restricciones y obligaciones de aviso (el repositorio incluye LICENSE.md y NOTICE.txt). Es imprescindible revisarla antes de un despliegue en producción.
+- No se dispone de información sobre sesgos, idiomas ni comportamiento multilingüe, ya que es un adaptador de imagen y no un modelo de lenguaje.
+- El repositorio tiene 0 descargas en el momento de la consulta, por lo que la validación por parte de la comunidad es aún muy limitada.
+- Requiere ComfyUI 0.41 o superior y los nodos AusBoss 2.13.0 o superior; versiones anteriores no son compatibles.
+- El autor advierte de que el modelo base necesita una máscara de ruido para fijar la imagen, lo que provoca cambios de brillo y cajas visibles; el workflow con el LoRA evita ese problema, pero no se documentan alternativas fuera de ComfyUI.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ausboss/FLUX-3-Image-Klein-Outpaint-LoRA
-- Flujo de trabajo ComfyUI incluido: workflows/flux-3-image-klein-outpaint.json (dentro del repositorio)
-- Modelo base en Hugging Face: https://huggingface.co/black-forest-labs/flux-3-image-klein-base
-- Ficheros del modelo base para ComfyUI: https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy
+- Workflow de ComfyUI en Civitai: https://civitai.com/models/3003875
+- LoRA en Civitai: https://civitai.com/models/3003865
+- Edicion de imagen simple y multiple para FLUX 3 Klein: https://civitai.com/models/3004026
 - Nodos AusBoss para ComfyUI: https://github.com/ausboss/ComfyUI-AusBoss
-- Canal de YouTube del autor: https://www.youtube.com/@ausbossdev
-- Pagina del autor en Civitai (Qwen Image 2.1 Outpaint): https://civitai.com/models/2964810
+- Archivos de FLUX 3 Image Klein para ComfyUI: https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy
+- Video del autor en YouTube: https://www.youtube.com/@ausbossdev
+- Video comparativo con Qwen Image 2.1 y FIBO 2: https://youtu.be/GociGWQQDSs

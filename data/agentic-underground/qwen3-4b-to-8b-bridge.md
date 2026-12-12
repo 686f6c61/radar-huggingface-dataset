@@ -1,98 +1,103 @@
 # agentic-underground/qwen3-4b-to-8b-bridge
 
 ## Resumen
-El Qwen3-4B → Qwen3-8B bridge es un artefacto de investigación publicado por agentic-underground que implementa el método LatentPort de Simon Villani sobre la familia Qwen3. No es un modelo de lenguaje en sentido estricto: es un conjunto de matrices que traduce el estado interno (residual stream) que Qwen3-4B construye al leer un prompt hacia la memoria clave/valor (KV cache) que Qwen3-8B habría generado por sí mismo. El 8B responde a partir de esa memoria traducida leyendo únicamente un token del prompt.
 
-El problema que aborda es el coste de la primera fase de inferencia en arquitecturas transformer: el prefill. Si un modelo pequeño puede procesar el contexto y un modelo mayor reutilizar ese trabajo mediante una traducción barata de su KV cache, el tiempo hasta el primer token del modelo grande se reduce sin reentrenarlo. La ficha reporta una mejora de 1,12× frente al 8B leyendo el prompt completo, sobre un techo teórico de 1,61× medido en el mismo entorno.
+El repositorio `agentic-underground/qwen3-4b-to-8b-bridge` no contiene un modelo de lenguaje en sentido estricto, sino un puente KV (KV bridge) entrenado que traduce el estado interno de Qwen3-4B al formato de memoria clave/valor que habría construido Qwen3-8B. El modelo pequeño lee el prompt y el puente genera la memoria que el modelo grande utiliza para responder leyendo únicamente un token del prompt. La técnica aplicada es LatentPort, método de Simon Villani descrito en arXiv:2609.25053, y su reproducción forma parte del proyecto prattle_not.
 
-Técnicamente el artefacto ocupa 760 MB, se distribuye en safetensors y contiene regresiones ridge por capa más una corrección residual de rango 4 aprendida a través del 8B congelado. No contiene pesos de ninguno de los dos modelos base, que deben descargarse por separado desde Qwen. La licencia es Apache-2.0 y el repositorio tiene, en el momento de la consulta, cero descargas y cero likes.
+El artefacto pesa 760 MB y contiene exclusivamente las matrices de proyección y corrección del puente, sin pesos de ninguno de los dos modelos base, que deben descargarse por separado desde Qwen. Su interés es experimental: demuestra que es posible transferir el estado de un modelo de 4B a uno de 8B con una fidelidad medida (NCR de 0,890) y una ganancia modesta en tiempo hasta el primer token (1,12×) sobre dos RTX 3090.
+
+La relevancia práctica es limitada pero conceptualmente importante para quienes investigan decodificación especulativa, colaboración entre modelos de distinto tamaño y técnicas de reutilización de caché KV. La ficha describe el artefacto tal como está publicado, con sus cifras medidas y sus advertencias de seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Puente KV entre dos transformers densos (Qwen3-4B como donante, Qwen3-8B como receptor); regresiones ridge por capa más corrección residual de rango 4 |
-| Parametros totales | No aplica: el artefacto no es un modelo; el fichero pesa 760 MB (tamaño del repo 0,8 GB) |
+| Arquitectura | Puente KV (proyección residual a claves/valores) sobre transformers Qwen3 |
+| Parametros totales | No disponible (el artefacto no contiene pesos de modelo) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible como spec del puente; los prompts de evaluación son de ~256 tokens y el ajuste usó respuestas de hasta 192 tokens |
-| Tipos de cuantizacion | No disponible; los tensores se almacenan en f16 (`k.<l>`, `v.<l>`) y f32 (`ck.<l>`, `cv.<l>`) |
-| Idiomas soportados | No disponibles (heredados de Qwen3-4B y Qwen3-8B; no se documentan en la model card) |
+| Longitud de contexto | No disponible (heredada de Qwen3-4B/8B, no especificada en la model card) |
+| Tipos de cuantizacion | No disponible (tensores en f16 y f32) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`qwen3-4b-to-8b.safetensors`, sin `__metadata__`) |
+| Formato de pesos | safetensors (760 MB, sin `__metadata__`) |
 
 ## Arquitectura y entrenamiento
-El puente se construye en dos etapas sobre los modelos base Qwen/Qwen3-4B (commit `1cfa9a7208912126459214e8b04321603b3df60c`) y Qwen/Qwen3-8B (commit `b968826d9c46dd6066d109eabc6255188de91218`), ambos Apache-2.0, con 36 capas y 8 cabezas KV de 128 dimensiones. La anchura oculta es 2560 en el 4B y 4096 en el 8B, y ambos se mantienen en bf16. Los prompts usan la plantilla de chat de Qwen3 con el modo thinking desactivado.
 
-La primera etapa ajusta mapas lineales en forma cerrada: regresiones ridge con λ = 10⁻³, una por capa destino para claves y otra para valores. Cada mapa lee el residual stream del 4B en dos puntos de extracción y produce la clave o el valor correspondiente del 8B; se entrenó sobre 46.319 filas procedentes de respuestas de hasta 192 tokens, con R² entre 0,77 y 0,98 para claves y entre 0,64 y 0,95 para valores. La segunda etapa añade la corrección residual de rango 4 del paper, una por capa destino y rol, entrenada a través del 8B congelado contra la distribución nativa del propio 8B (451 preguntas, 3 épocas, pérdida 0,082 → 0,052 → 0,044) y plegada en el fichero como `I + BUᵀ`. Los datos de calibración son 451 preguntas con plantilla generadas de forma determinista por `crates/core/src/bridge_corpus.rs`; las preguntas de evaluación held-out nunca se usaron en el ajuste. El fichero incluye además el tensor `layer_of`, que indica qué capa del 4B alimenta cada capa del 8B, y `meta`, con las constantes de forma que necesita el lector.
+El puente se compone de tensores `k.<l>` y `v.<l>` en f16 con forma `5121 × 1024`, que mapean el flujo residual del 4B a las claves y valores del 8B por capa de destino, junto con matrices de corrección aprendida `ck.<l>` y `cv.<l>` en f32 de `128 × 128` por cabeza. Un tensor `layer_of` indica qué capa del 4B alimenta cada capa del 8B y `meta` guarda las constantes de forma. Ambos modelos base tienen 36 capas y 8 cabezas KV de 128 dimensiones; el ancho oculto es 2560 en el 4B y 4096 en el 8B.
+
+El ajuste se realizó con el método LatentPort de Simon Villani y herramientas propias de agentic-underground no publicadas. Los modelos base se fijaron en los commits `1cfa9a72…` (Qwen3-4B) y `b968826d…` (Qwen3-8B), ambos en bf16 y con plantilla de chat de Qwen3 sin modo thinking. El entrenamiento se hizo sobre respuestas de 192 tokens para disponer de más filas de las palabras de la propia pregunta, lo que según la model card recuperó una respuesta que un ajuste anterior con respuestas más cortas fallaba.
 
 ## Capacidades
-- Traducción de estado interno: convierte el residual stream de Qwen3-4B en claves y valores utilizables por Qwen3-8B, capa a capa.
-- Handoff de un solo token: el 8B genera la respuesta leyendo únicamente un token del prompt, apoyándose en la memoria traducida.
-- Reducción del tiempo hasta el primer token del modelo grande (1,12× frente al 8B leyendo el prompt completo en el entorno medido).
-- Control negativo verificado: la memoria procedente de una pregunta distinta rinde al nivel de no leer nada (NCR −0,026).
-- No implementa tool calling, function calling, agentes, visión, audio ni modo thinking por sí mismo; esas capacidades, si existen, dependen de los modelos Qwen3 subyacentes.
-- No es un modelo `transformers`: se consume mediante `prattle_core::bridge` de PrattleNot, escrito en Rust.
+
+- Traducción de estado interno entre Qwen3-4B y Qwen3-8B: el 4B procesa el prompt y el 8B responde a partir de la memoria generada.
+- Lectura de un único token del prompt por parte del 8B (handoff de un token).
+- Cierre medido del hueco de rendimiento: NCR de 0,890 con la corrección aprendida, frente a −0,026 usando un donante incorrecto.
+- Reducción del tiempo hasta el primer token: 1,12× (intervalo 1,12–1,12) frente al 8B leyendo el prompt completo.
+- No incluye capacidades de generación propias: depende de los modelos Qwen3 subyacentes.
+- No soporta tool calling, agentes ni razonamiento multi-paso por sí mismo; esas capacidades serían las de los modelos base, no las del puente.
 
 ## Casos de uso
-- Investigación en reutilización de KV cache: sirve como referencia reproducible para estudiar si el estado de un modelo pequeño puede sustituir al prefill de uno grande, con métricas definidas (NCR) y control negativo incluido.
-- Aceleración de la primera fase de inferencia en despliegues con dos GPUs: el 4B procesa el contexto en una tarjeta y el 8B genera en la otra a partir de la memoria traducida, reduciendo el tiempo hasta el primer token.
-- Enrutado en cascada con modelo pequeño como frontal: el 4B atiende la mayor parte del prompt y solo se invoca el 8B cuando se necesita su calidad, reutilizando el trabajo ya hecho por el 4B.
-- Validación de métodos de fusión de estados latentes: el artefacto permite contrastar la formulación ridge más corrección de rango 4 frente a alternativas como destilación o adaptadores, midiendo la pérdida teacher-forced sobre la respuesta nativa del 8B.
-- Docencia y divulgación sobre mecánica interna de transformers: los tensores `k.<l>`, `v.<l>` y `layer_of` hacen tangible la correspondencia entre capas y cabezas KV de dos modelos de distinta anchura.
-- Reproducción de resultados: el comando documentado con `PRATTLE_DEVICES=cuda:0,cuda:1 just speedup ... 256` permite repetir la medición de latencia en dos RTX 3090 con contadores verificados.
+
+- Investigación en colaboración entre modelos: permite estudiar cómo un modelo pequeño puede precomputar el estado que consume uno grande, con una métrica objetiva (NCR) y un control negativo (donante incorrecto).
+- Experimentos de decodificación especulativa: el puente ofrece una vía distinta a la verificación de tokens, sustituyendo la caché KV del modelo grande por una proyección del pequeño.
+- Aceleración de primer token en despliegues con dos GPUs: con el 4B en una tarjeta y el 8B en otra, se obtiene una mejora de 1,12× en TTFT sobre prompts de unos 256 tokens.
+- Reproducción de resultados académicos: el comando incluido en la model card permite repetir la medición de velocidad desde un checkout de prattle_not con `just speedup`.
+- Estudio de fidelidad de instrucciones: la advertencia de seguridad y la medición sobre seis pares permiten analizar cómo se degradan las reglas del system prompt al puentear modelos.
+- Base para extensiones a otros pares de la familia Qwen3: el diseño por capas y el tensor `layer_of` facilitan adaptar el método a otros tamaños, siempre con herramientas no publicadas.
 
 ## Benchmarks y rendimiento
-Los datos disponibles son métricas del paper (NCR y pérdida teacher-forced), no benchmarks estándar tipo MMLU o HumanEval.
 
-| Metrica | Valor |
+| Metrica | Resultado |
 |---|---|
-| NCR con la corrección aprendida (preguntas held-out) | 0,890 |
-| NCR desde un donante incorrecto (control) | −0,026 |
-| Respuestas correctas de 7 (puenteado) | 7 (igual que cada modelo por separado) |
-| Pérdida del 8B en su propia respuesta, leyendo todo | 0,089 |
-| Pérdida del 8B en su propia respuesta, puenteado | 0,291 |
-| Pérdida del 8B en su propia respuesta, sin leer nada | 1,923 |
-| Pérdida del 8B en su propia respuesta, con memoria de otra pregunta | 1,970 |
-| Tiempo hasta el primer token, 8B puenteado vs 8B leyendo el prompt | 1,12× (intervalo 1,12–1,12) |
-| Techo en la misma ejecución (8B solo ÷ 4B solo) | 1,61× |
-| R² de los mapas ridge (claves) | 0,77–0,98 |
-| R² de los mapas ridge (valores) | 0,64–0,95 |
+| NCR con corrección aprendida (held-out) | 0,890 |
+| NCR con donante incorrecto | −0,026 |
+| Respuestas correctas de 7 (puenteado / cada modelo solo) | 7 / 7 |
+| Pérdida del 8B sobre su propia respuesta, leyendo todo | 0,089 |
+| Pérdida del 8B puenteado | 0,291 |
+| Pérdida del 8B sin leer nada | 1,923 |
+| Pérdida del 8B con memoria de otra pregunta | 1,970 |
+| TTFT puenteado vs 8B leyendo el prompt | 1,12× (1,12–1,12) |
+| Techo de la misma ejecución (8B solo ÷ 4B solo) | 1,61× |
 
-El NCR se define como `(ℓ_empty − ℓ_bridged) / (ℓ_empty − ℓ_native)` según la ecuación 8 del paper arXiv:2609.25053. Es una ratio de pérdida, no una tasa de tokens coincidentes. Las mediciones de latencia se hicieron en dos RTX 3090, el 4B en una y el 8B en la otra, ambos en bf16, con prompts sintéticos de unos 256 tokens, 8 prompts × 3 repeticiones en orden rotado y un token de puente. No se han publicado resultados de benchmarks estándar en la información disponible.
+Las mediciones se hicieron en dos RTX 3090, 4B en una y 8B en otra, ambos en bf16, con prompts sintéticos de unos 256 tokens, 8 prompts × 3 repeticiones en orden rotado y un token de puente.
 
 ## Requisitos de hardware
-- VRAM: el puente en sí ocupa 760 MB; hay que sumar la memoria de Qwen3-4B y Qwen3-8B en bf16, que no se detalla en la model card.
-- Configuración medida: dos RTX 3090, con el 4B en `cuda:0` y el 8B en `cuda:1`, ambos en bf16.
-- No se documenta si cabe en una única GPU de consumo; con dos modelos de 4B y 8B en bf16 más el puente, una sola tarjeta de 24 GB queda muy ajustada y no hay dato publicado al respecto.
-- Despliegue: no es compatible con vLLM, llama.cpp, Ollama ni TGI; requiere PrattleNot y su módulo `prattle_core::bridge` en Rust.
-- Latencia: 1,12× más rápido hasta el primer token que el 8B leyendo el prompt, con prompts de ~256 tokens; el techo medido en el mismo entorno es 1,61×. No se publica throughput en tokens por segundo.
+
+- VRAM: la del par Qwen3-4B + Qwen3-8B en bf16, más 760 MB para el puente. El 4B en bf16 ocupa aproximadamente 8 GB y el 8B en bf16 unos 16 GB.
+- Configuración probada: dos RTX 3090, una por modelo, ambos en bf16.
+- Cabe en GPUs de consumo: sí, con el reparto indicado; una sola tarjeta de 24 GB no aloja ambos modelos en bf16 de forma holgada.
+- Despliegue: exclusivamente mediante `prattle_core::bridge` del proyecto prattle_not, escrito en Rust. No es un modelo de `transformers`, por lo que no es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: TTFT 1,12× más rápido que el 8B leyendo el prompt; no se publican cifras de throughput.
 
 ## Comparativa con modelos similares
-No disponible. La información proporcionada no incluye artefactos comparables de traducción KV entre modelos de la familia Qwen3 ni métricas de otras implementaciones de LatentPort.
 
-| Alternativa | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-4B → Qwen3-8B bridge | No aplica (760 MB) | No disponible | NCR 0,890; 1,12× TTFT | Apache-2.0 | Hugging Face |
-| Otras alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| qwen3-4b-to-8b-bridge | No aplica (puente KV) | No disponible | Transferencia de estado 4B→8B | Apache-2.0 | Hugging Face, requiere prattle_not |
+| Qwen3-4B | 4B | No disponible en esta ficha | LLM denso | Apache-2.0 | Hugging Face |
+| Qwen3-8B | 8B | No disponible en esta ficha | LLM denso | Apache-2.0 | Hugging Face |
+| Alternativas de decodificación especulativa | No disponible | No disponible | Verificación de tokens | No disponible | No disponible |
+
+No se dispone de datos de benchmarks comparables entre el puente y otras técnicas de aceleración en la información proporcionada.
 
 ## Limitaciones y advertencias
-- No es un modelo autónomo: sin Qwen3-4B y Qwen3-8B descargados por separado no hace nada, y no funciona con `transformers` ni con servidores de inferencia convencionales.
-- La mejora de latencia es modesta (1,12×) y está medida con prompts de ~256 tokens en dos RTX 3090; el propio autor señala que el techo es bajo porque ambos modelos cuestan parecido en esas tarjetas.
-- El recuento de respuestas correctas (7 de 7) no demuestra ganancia de calidad, solo ausencia de daño; la métrica principal es una ratio de pérdida, no una tasa de acierto.
-- El ajuste es sensible a la longitud de las respuestas: un ajuste anterior con respuestas más cortas producía una respuesta inicial correcta en apariencia pero calificada como incorrecta en una de las preguntas.
-- La calibración usa 451 preguntas con plantilla generadas de forma determinista, no datos naturales; el comportamiento fuera de ese dominio no está documentado.
-- No se documentan sesgos, idiomas soportados ni riesgos de alucinación específicos del puente; hereda los de los modelos Qwen3 subyacentes.
-- El repositorio registra cero descargas y cero likes, y no hay pipeline declarado: es un artefacto de investigación sin validación comunitaria.
-- La licencia Apache-2.0 permite uso comercial, pero el artefacto depende de LatentPort (también Apache-2.0) y de los términos de Qwen3; conviene revisar la atribución exigida por el autor.
+
+- El modelo puenteado no lee el prompt ni el system prompt: el puente no transporta de forma fiable las instrucciones del sistema. En seis pares medidos, una regla del system prompt se incumple más a menudo puenteada que cuando el 8B lee el prompt.
+- No deben usarse instrucciones del system prompt como barreras de seguridad en un modelo puenteado; hay que hacer que el modelo grande lea el system prompt o aplicar la política fuera del modelo.
+- El artefacto no contiene pesos: sin Qwen3-4B y Qwen3-8B no funciona.
+- Solo es utilizable con prattle_not en Rust; no hay soporte en ecosistemas estándar.
+- La ganancia de velocidad es modesta (1,12×) y el techo de la configuración es bajo (1,61×) porque ambos modelos cuestan de forma parecida en esas tarjetas.
+- El recuento de respuestas correctas (7 de 7) no puede demostrar mejora, solo ausencia de daño.
+- Las herramientas de ajuste de agentic-underground no están publicadas, lo que dificulta reproducir el entrenamiento, aunque sí la inferencia.
+- No se han publicado datos sobre sesgos, alucinación o cobertura idiomática del puente.
+- Licencia Apache-2.0, compatible con uso comercial, pero hereda las condiciones de los modelos base.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/agentic-underground/qwen3-4b-to-8b-bridge
-- Paper LatentPort (arXiv:2609.25053): https://huggingface.co/papers/2609.25053
-- Sitio de LatentPort: https://latentport.com/
-- Repositorio LatentPort: https://github.com/LatentPort/latentport
-- Repositorio PrattleNot: https://github.com/agentic-underground/PrattleNot
-- Documentación del puente: https://github.com/agentic-underground/PrattleNot/blob/main/documents/BRIDGE.md
-- Guía de reproducción: https://github.com/agentic-underground/PrattleNot/blob/main/documents/REPRODUCTION.md
-- Corpus de calibración: https://github.com/agentic-underground/PrattleNot/blob/main/crates/core/src/bridge_corpus.rs
-- Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
-- Modelo base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
+
+- Hugging Face: https://huggingface.co/agentic-underground/qwen3-4b-to-8b-bridge
+- Paper LatentPort: https://huggingface.co/papers/2609.25053
+- LatentPort (web): https://latentport.com/
+- LatentPort (repositorio): https://github.com/LatentPort/latentport
+- Reproducción prattle_not: https://github.com/agentic-underground/prattle_not
+- Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
+- Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B

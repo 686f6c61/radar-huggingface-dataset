@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "username339/te_test",
+  "slug": "username339-te_test",
+  "author": "username339",
+  "url": "https://huggingface.co/username339/te_test",
+  "created_at": "2026-12-11T03:09:34.000Z",
+  "updated_at": "2026-12-12T02:54:10.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 64,
+  "trending_score": 0,
+  "parameters": 5831887616,
+  "parameters_human": "5.83B",
+  "storage_bytes": 20058887040,
+  "storage_human": "20.1 GB",
+  "context_length": 40960,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

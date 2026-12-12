@@ -2,100 +2,102 @@
 
 ## Resumen
 
-ThoxMesh-MoE-30B es un paquete de configuración publicado por Thox-ai sobre los pesos sin modificar de Qwen3-30B-A3B, un modelo de mezcla de expertos (MoE) disperso desarrollado por Alibaba Cloud. El repositorio no contiene pesos entrenados por THOX: incluye únicamente un `Modelfile` para Ollama, un manifiesto de release y un "Knowledge Pack" en JSONL con ocho entradas verificadas sobre el sistema MeshStack. La build ejecutable se distribuye a través de Ollama y descarga los pesos originales del modelo base fijados por digest.
+ThoxMesh-MoE-30B es un paquete de distribucion (packaging) publicado por Thox-ai sobre los pesos del modelo Qwen3-30B-A3B de Alibaba Cloud. No se trata de un modelo entrenado por THOX: los pesos son byte a byte identicos a la release upstream de Qwen3-30B-A3B, un transformer con arquitectura mixture-of-experts (MoE) de 30.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. El repositorio de Hugging Face contiene unicamente el Modelfile de Ollama, un manifest de release y un knowledge pack en JSONL de 4,6 KB; el build ejecutable se distribuye a traves de Ollama.
 
-El interés técnico del modelo reside en su base: Qwen3-30B-A3B activa aproximadamente 3.000 millones de parámetros por token sobre un total de 30.000 millones, lo que le permite un rendimiento en CPU muy superior al de un modelo denso de tamaño comparable. THOX añade un perfil de sistema que incluye instrucciones de grounding (declinar la verificación de estado en vivo, tratar hechos operativos aportados por el usuario como no verificados) y respuestas ancladas al Knowledge Pack.
+El valor anadido declarado por THOX es de configuracion, no de entrenamiento: un system profile de "MeshStack expansion" y el THOX Knowledge Pack v0.1, compuesto por ocho entradas publicas verificadas orientadas a responder preguntas sobre enrutamiento de peticiones completas entre nodos. El modelo base aporta la ejecucion MoE dentro de un nodo, capacidad que el autor distingue explicitamente del enrutamiento entre nodos que describe MeshStack.
 
-Es relevante como ejemplo de patrón de empaquetado "configuración sobre pesos ajenos": útil para quien quiera evaluar cómo un perfil de sistema y un contexto documental pequeño modifican el comportamiento de un MoE sin reentrenamiento, y como advertencia sobre los límites de este enfoque cuando el dominio requiere datos que el modelo base no conoce.
+La relevancia practica del artefacto es limitada pero concreta: sirve como ejemplo de empaquetado reproducible sobre Ollama con base fijada por digest, y como tier de serving local de alto throughput gracias a la eficiencia del MoE (53,75 tok/s medidos en un host compartido con GPU de clase 16 GB). No incorpora inferencia distribuida ni ha sido cualificado en hardware propio de THOX.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) dispersa; pesos de Qwen3-30B-A3B |
-| Parámetros totales | 30B |
-| Parámetros activos | ~3B por token |
-| Longitud de contexto | 8.192 tokens verificados en la evaluación del autor; contexto nativo del base no disponible en la información proporcionada |
-| Tipos de cuantización | No disponible en la información proporcionada (el artefacto Ollama reportado pesa 18,56 GB) |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF vía Ollama; el repositorio HF contiene `Modelfile`, `manifest.json` y `thox-knowledge-v0.1.jsonl` |
+| Arquitectura | Transformer con mixture-of-experts (MoE) del modelo base Qwen3-30B-A3B |
+| Parametros totales | 30B |
+| Parametros activos | ~3B por token |
+| Longitud de contexto | 8.192 tokens verificados en la evaluacion del autor (contexto nativo del base: no disponible en la informacion proporcionada) |
+| Tipos de cuantizacion | No disponible (el build se distribuye como Modelfile de Ollama sobre la etiqueta `qwen3:30b-a3b`, 18,56 GB) |
+| Idiomas soportados | Ingles (declarado en la model card) |
+| Licencia | Apache-2.0 (heredada de Qwen3; los pesos upstream siguen siendo de Qwen) |
+| Formato de pesos | Ollama Modelfile; el repositorio HF contiene solo packaging (Modelfile, manifest.json, thox-knowledge-v0.1.jsonl) |
+| Base fijada | `qwen3:30b-a3b`, digest sha256:ad815644918f0eaab341c12b67837cc6dd4562342cdaf118f83d5d554cb37226 |
+| Tamano del repo | 0,0 GB (solo packaging) |
+| Huella en carga | 14,99 GB (VRAM + RAM del sistema, segun el runner) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer MoE disperso: de los 30.000 millones de parámetros totales, aproximadamente 3.000 millones se activan por token mediante enrutamiento interno. Esta dispersión es la responsable del throughput relativamente alto en CPU frente a un modelo denso de 32B. Conviene subrayar que el enrutamiento MoE dentro de un nodo es una característica del modelo base y no tiene relación con MeshStack, que enruta peticiones completas entre nodos.
+La arquitectura es la del modelo base Qwen3-30B-A3B: un transformer con capas mixture-of-experts en el que cada token activa aproximadamente 3.000 millones de parametros de un total de 30.000 millones. Esa esparsidad es la razon tecnica del throughput elevado en CPU y en GPUs de gama media-alta, y el autor la contrasta con el build denso de 32B. THOX no aporta ningun cambio arquitectonico: no hay decodificacion especulativa propia, atencion lineal ni modulos adicionales introducidos por el autor.
 
-No hay entrenamiento ni ajuste fino por parte de THOX: los pesos son byte a byte idénticos a la release upstream de Qwen3-30B-A3B. El trabajo de THOX consiste en un perfil de sistema versionado y el THOX Knowledge Pack v0.1 (8 entradas públicas verificadas, 4.652 bytes). El perfil publicado incluye un bloque de grounding explícito (principio de marca literal, rechazo de verificación de estado en vivo, hechos operativos del usuario marcados como no verificados) y una aclaración de respuesta directa, ambos añadidos tras fallos observados en pruebas previas de la familia de perfiles. No se dispone de datos sobre la composición del dataset de entrenamiento del modelo base ni sobre si empleó RLHF o DPO.
+No ha habido entrenamiento, fine-tuning ni modificacion de pesos. La model card lo declara de forma explicita: los pesos son byte a byte identicos a la release upstream. El trabajo de THOX se limita al system profile (instrucciones de sistema orientadas a preguntas de enrutamiento MeshStack), al Knowledge Pack v0.1 (ocho entradas JSONL verificadas) y a la documentacion y evaluacion del paquete. No se documentan datos de entrenamiento, volumen de tokens, composicion del dataset ni fases de RLHF/DPO, porque el autor no entreno el modelo.
 
 ## Capacidades
 
-- Generación de texto y respuesta a preguntas técnicas en inglés.
-- Razonamiento y explicación de diseño de enrutamiento (enrutamiento de petición completa, localidad, comportamiento ante fallos).
-- Respuestas ancladas al THOX Knowledge Pack v0.1 sobre expansión y enrutamiento de MeshStack.
-- Declinación configurada de verificación de estado en vivo (telemetría, número de nodos, precios, disponibilidad).
-- Respuesta directa a preguntas técnicas generales, con rechazos reservados a la verificación de estado en vivo.
-- Herencia de las capacidades del base Qwen3-30B-A3B (no documentadas en esta ficha por falta de datos en la información proporcionada).
-- No soporta visión, audio ni tool calling documentado en este paquete.
-- No realiza inferencia distribuida, tensor parallelism, pipeline parallelism ni split inference.
+- Generacion de texto en ingles, heredada del base Qwen3-30B-A3B.
+- Razonamiento y respuesta a preguntas sobre enrutamiento de peticiones completas, localidad y comportamiento ante fallos, segun el perfil MeshStack.
+- Grounding sobre el THOX Knowledge Pack v0.1: 8 de 8 topicos respondidos a partir de pasajes verificados en la evaluacion del autor.
+- Respuesta a preguntas trampa de topologia (por ejemplo, verificar si MeshStack corre en tres nodos) sin fabricar topologia, segun el smoke test registrado.
+- Ejecucion MoE dentro de un solo nodo; el modelo no realiza inferencia distribuida.
+- Capacidades de tool calling, function calling, agentes multi-paso, vision, audio o modo thinking: no documentadas en la informacion proporcionada para este paquete.
+- Multilingue: solo ingles declarado.
 
 ## Casos de uso
 
-- Asistencia interna sobre MeshStack: responder consultas de planificación de expansión y enrutamiento apoyándose en las ocho entradas verificadas del Knowledge Pack, con rechazo explícito cuando la pregunta exige estado en vivo.
-- Capa de servicio local de alto throughput: desplegar el MoE en una estación de trabajo con GPU de 16 GB y obtener ~53,75 tokens/s en generación larga, adecuado para tareas de redacción y resumen en lote.
-- Formación de equipos de operaciones: explicar por qué MeshStack enruta peticiones completas y no fragmenta la inferencia, usando el perfil de sistema como material didáctico reproducible.
-- Evaluación de patrones de grounding: servir como banco de pruebas para medir cuánto mejora un perfil de sistema más un contexto documental pequeño la fidelidad factual de un modelo base, sin reentrenar.
-- Despliegue en entornos con requisitos de soberanía de datos: al ejecutarse localmente vía Ollama con pesos Apache-2.0, permite mantener las consultas dentro de la infraestructura propia.
-- Prototipado de asistentes con política de rechazo: validar flujos donde el asistente debe negarse a afirmar estados operativos no verificables y derivar a documentación versionada.
-- Pruebas de regresión de configuración: comparar el comportamiento del perfil enmendado frente a versiones previas de la familia (se documentan fallos de improvisación de marca y de rechazo excesivo en smokes anteriores).
+- Consultas de planificacion de expansion MeshStack: el modelo responde preguntas sobre enrutamiento de peticiones completas, localidad y fallos usando el Knowledge Pack v0.1 como fuente de grounding, lo que reduce respuestas especulativas en ese dominio acotado.
+- Tier de serving local de alto throughput: con ~3B parametros activos y 53,75 tok/s medidos en un host compartido, es adecuado para generacion de texto long-form en una estacion de trabajo con GPU de clase 16 GB.
+- Asistente interno de documentacion de enrutamiento: integrado via Ollama en herramientas de desarrollo para explicar diferencias entre enrutamiento de peticiones y paralelismo tensorial, un tema cubierto por el smoke test del autor.
+- Base para prototipos de empaquetado reproducible: el repositorio sirve como plantilla de release con base fijada por digest, manifest y knowledge pack versionado, util para equipos que quieran replicar el patron con su propio modelo.
+- Evaluacion de calidad de grounding con knowledge packs pequenos: el conjunto de ocho entradas JSONL permite medir de forma controlada si el modelo cita pasajes verificados en lugar de inventar.
+- Despliegue en portatil o escritorio con Ollama: un unico comando (`ollama run Thox-ai/thoxmesh-moe-30b`) levanta el build, lo que facilita demos y pruebas de concepto sin infraestructura de servidor.
+- Filtro de preguntas fuera de dominio: al estar acotado a un knowledge pack pequeno, puede usarse como capa de Q&A controlada donde el equipo acepta que las respuestas fuera del pack no esten garantizadas.
 
 ## Benchmarks y rendimiento
 
-Evaluación publicada por el autor el 2026-11-01 en estación de trabajo x86_64 con GPU de clase 16 GB y ejecución en host compartido.
+| Metrica | Resultado | Condiciones |
+|---|---|---|
+| Throughput long-form | 53,75 tok/s | 3.207 tokens evaluados, 2026-11-01, host compartido x86_64 con GPU clase 16 GB |
+| Huella en carga | 14,99 GB | VRAM + RAM del sistema, contexto 8.192 |
+| Carga con contexto 8.192 | Exitosa | Runner de Ollama |
+| Factory smoke | 3/3 | Principio de marca; trampa de topologia fabricada; enrutamiento vs paralelismo tensorial |
+| Knowledge Pack grounding | 8/8 | Ocho topicos respondidos desde pasajes verificados |
 
-| Métrica | Resultado |
-|---|---|
-| Base fijado | `qwen3:30b-a3b`, digest `sha256:ad815644918f0eaab341c12b67837cc6dd4562342cdaf118f83d5d554cb37226`, 18,56 GB |
-| Carga | Correcta a 8.192 tokens de contexto |
-| Huella de memoria del runner | 14,99 GB (VRAM + RAM del sistema según planificación del runner) |
-| Throughput (generación larga, 3.207 tokens) | 53,75 tokens/s |
-| Preguntas de humo de fábrica | 3/3 respondidas (principio de marca; trampa de topología fabricada; enrutamiento de peticiones frente a tensor parallelism) |
-| Grounding del Knowledge Pack | 8/8 temas respondidos con los hechos requeridos de los pasajes verificados |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor advierte que el throughput debe interpretarse como suelo en condiciones de host compartido, no como perfil de estación de trabajo dedicada.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor advierte que el throughput debe tratarse como suelo en condiciones de host compartido, no como perfil de estacion de trabajo dedicada.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: el runner reportó 14,99 GB de huella combinada con el artefacto de 18,56 GB cargado a 8.192 tokens de contexto.
-- GPU: clase 16 GB verificada en la evaluación del autor; no se especifican modelos concretos (A100, H100, RTX 4090) en la información proporcionada.
-- GPU de consumo: cabe en tarjetas de 16 GB de VRAM según la medición del autor; en configuraciones menores requeriría descarga parcial a RAM del sistema.
-- Despliegue: Ollama es el canal oficial (`ollama run Thox-ai/thoxmesh-moe-30b`); también es posible construir localmente con `ollama create` a partir del `Modelfile` del repositorio. No se documenta soporte para vLLM, llama.cpp directo ni TGI.
-- Throughput: 53,75 tokens/s en generación larga bajo host compartido; latencia no reportada.
+- VRAM estimada: el autor reporta 14,99 GB de huella combinada VRAM + RAM con contexto de 8.192; el build de Ollama pesa 18,56 GB en disco.
+- GPU recomendadas: el autor cita una GPU de clase 16 GB para la medicion; no especifica modelo concreto. Para el base Qwen3-30B-A3B en cuantizaciones de 4 bits son razonables tarjetas de 16-24 GB (RTX 4090, RTX 4080, A5000); para precision completa se requieren A100/H100 o multi-GPU, aunque no hay datos del autor para esas configuraciones.
+- Cabe en GPU de consumo: si, en tarjetas de 16 GB o mas con cuantizacion, segun la huella medida; el rendimiento en CPU tambien se beneficia de los ~3B parametros activos.
+- Opciones de despliegue: Ollama es la via soportada y documentada (`ollama run Thox-ai/thoxmesh-moe-30b` o build local con `ollama create`). vLLM, llama.cpp, TGI u otros runners no estan documentados para este paquete.
+- Latencia y throughput: 53,75 tok/s en generacion long-form sobre host compartido; no se publican cifras de latencia por peticion ni de throughput en batch.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Formato / despliegue | Notas |
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato / acceso | Notas |
 |---|---|---|---|---|---|---|
-| ThoxMesh-MoE-30B | 30B | ~3B | 8.192 verificados | Apache-2.0 | GGUF vía Ollama | Pesos idénticos a Qwen3-30B-A3B más perfil y Knowledge Pack |
-| Qwen3-30B-A3B (upstream) | 30B | ~3B | No disponible | Apache-2.0 | Múltiples (no detallados aquí) | Mismo comportamiento base sin perfil THOX ni grounding documental |
-| Modelo denso de 32B (referencia citada por el autor) | 32B | 32B | No disponible | No disponible | No disponible | El autor lo usa como contraste de throughput en CPU frente al MoE |
+| ThoxMesh-MoE-30B | 30B | ~3B | 8.192 verificado | Apache-2.0 | Ollama + packaging en HF | Pesos identicos a Qwen3-30B-A3B; solo perfil y knowledge pack |
+| Qwen3-30B-A3B (upstream) | 30B | ~3B | No disponible en la informacion | Apache-2.0 | Pesos completos en HF | Mismo rendimiento base; sin perfil ni knowledge pack THOX |
+| Qwen3-32B denso | 32B | 32B | No disponible en la informacion | Apache-2.0 | Pesos completos en HF | Mayor coste por token al ser denso; el autor lo usa como contraste de throughput |
+| Alternativas MoE de tamano similar | No disponible | No disponible | No disponible | No disponible | No disponible | Sin datos en la informacion proporcionada |
 
-No se dispone de datos de benchmarks comparativos ni de otras alternativas de la misma categoría en la información proporcionada.
+La comparativa relevante es contra el propio upstream: ThoxMesh-MoE-30B no mejora las capacidades del base, solo anade instrucciones de sistema y un corpus de grounding de ocho entradas. Frente al denso de 32B, la ventaja es de eficiencia por token activado, no de calidad medida.
 
 ## Limitaciones y advertencias
 
-- Configuración, no entrenamiento: fuera del Knowledge Pack, el modelo solo conoce THOX por su entrenamiento base; el conocimiento del dominio está limitado a ocho entradas.
-- Sin estado en vivo: no tiene telemetría y está configurado para declinar la verificación de estado de clúster, número de nodos, precios o disponibilidad.
-- Solo enrutamiento: no realiza tensor parallelism, pipeline parallelism ni split inference, y no debe describirse como si lo hiciera.
-- Sin cualificación en hardware THOX: los dispositivos ThoxKey, ThoxAir, ThoxMini, ThoxClip y ThoxUltra ejecutan builds menores; nada en este paquete avala rendimiento on-device.
-- Riesgo de alucinación en el dominio: el autor documenta que el perfil sin enmiendas improvisaba la respuesta de marca y que una versión previa rechazaba en exceso preguntas técnicas generales.
-- Idioma: solo inglés declarado; no hay evaluación multilingüe.
-- Sesgos: no se documentan sesgos específicos en la información proporcionada; se heredan los del modelo base Qwen3-30B-A3B.
-- Licencia: Apache-2.0 permite uso comercial, pero el paquete no incluye garantías ni cualificación de producción más allá de los smokes reportados.
-- Madurez: 0 descargas y 0 likes en el momento de la consulta; release creada y actualizada el 2026-11-01, sin historial de mantenimiento.
+- No es un modelo entrenado: los pesos son identicos al upstream Qwen3-30B-A3B; cualquier mejora atribuible a THOX proviene del prompt de sistema y del knowledge pack, no de los pesos.
+- El repositorio de Hugging Face no contiene pesos: solo Modelfile, manifest y knowledge pack. Sin acceso a Ollama no hay build ejecutable.
+- Knowledge pack muy reducido (ocho entradas, 4,6 KB): el grounding solo cubre esos topicos; fuera de ellos el modelo responde con el conocimiento general del base y puede alucinar.
+- Solo ingles declarado; no hay soporte multilingue documentado para este paquete.
+- No realiza inferencia distribuida pese al nombre "Mesh"; el enrutamiento entre nodos es un concepto descrito, no una funcion del modelo.
+- No esta cualificado en hardware propio de THOX; las mediciones son de un host compartido y deben tratarse como suelo de rendimiento.
+- Riesgo de sesgos y alucinaciones heredado del base Qwen3-30B-A3B; el autor no documenta evaluaciones de sesgo para este paquete.
+- Licencia Apache-2.0 permite uso comercial, pero obliga a conservar el aviso de Apache y los avisos de Qwen sobre los pesos upstream; los elementos propios de THOX (perfil, prompt pack, knowledge pack) tienen su propia titularidad.
+- Sin benchmarks estandar publicados: no hay evidencia de calidad en MMLU, HumanEval o GSM8K para este paquete.
+- Fecha de creacion en 2026 y cero descargas o likes en el momento de la consulta: ecosistema y validacion externa practicamente inexistentes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Thox-ai/ThoxMesh-MoE-30B
 - Modelo base: https://huggingface.co/Qwen/Qwen3-30B-A3B
-- Ejecución vía Ollama: `ollama run Thox-ai/thoxmesh-moe-30b`
-- Descarga del paquete: `hf download Thox-ai/ThoxMesh-MoE-30B --local-dir ./ThoxMesh-MoE-30B`
+- Ejecucion en Ollama: `ollama run Thox-ai/thoxmesh-moe-30b`
+- Descarga del packaging: `hf download Thox-ai/ThoxMesh-MoE-30B --local-dir ./ThoxMesh-MoE-30B`
+- Papers, blogs, repos o demos adicionales: no disponibles en la informacion proporcionada.

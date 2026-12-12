@@ -2,88 +2,87 @@
 
 ## Resumen
 
-Duopra es un modelo any-to-any (audio y texto) de tipo full-duplex orientado a diálogo hablado en tiempo real, publicado por el usuario Chechen123 en Hugging Face. Se trata de un fine-tune del modelo inclusionAI/Realtime-Venus, con 9.371.820.434 parámetros totales y un repositorio de 33,9 GB que incluye pesos en safetensors y exportaciones ONNX. Su pipeline declarado es any-to-any y está etiquetado como minicpmo, lo que lo sitúa en la familia de modelos conversacionales inspirados en CPmo, con soporte explícito de streaming, tool calling y function calling.
+Duopra es un modelo any-to-any de diálogo hablado en tiempo completo (full-duplex) desarrollado por el usuario Chechen123 y publicado en Hugging Face bajo licencia MIT. Se trata de un fine-tuning del modelo base inclusionAI/Realtime-Venus, orientado a la construcción de agentes de voz capaces de mantener conversaciones bidireccionales simultáneas, con soporte para streaming, tool calling y function calling. Con aproximadamente 9.370 millones de parámetros, se posiciona en el rango de modelos de tamaño medio que pueden desplegarse en infraestructura relativamente modesta.
 
-La relevancia del modelo radica en su enfoque full-duplex: a diferencia de los pipelines de voz por turnos (ASR → LLM → TTS), Duopra procesa y genera audio de forma simultánea, lo que habilita agentes de voz con latencia reducida y capacidad de interrupción. Incorpora además etiquetas de spoken-dialogue y voice-agent, lo que indica que el entrenamiento se ha orientado a conversaciones habladas multiturno más que a transcripción o síntesis aisladas.
+El modelo emplea la librería transformers con código personalizado (custom_code) y se distribuye tanto en safetensors como en ONNX, lo que facilita su integración en pipelines de inferencia heterogéneos. Su pipeline declarado es any-to-any, lo que implica capacidad de procesar y generar modalidades distintas (audio y texto), aunque los idiomas soportados declarados son únicamente inglés y chino.
 
-El acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. La licencia es MIT y los idiomas declarados son inglés y chino. El modelo referencia el paper arXiv:2611.25773, aunque la información disponible no detalla su contenido.
+La relevancia de Duopra radica en su enfoque hacia el diálogo hablado full-duplex, un paradigma que permite al agente escuchar y hablar de forma simultánea, a diferencia de los sistemas por turnos tradicionales. Esto lo hace adecuado para aplicaciones de voz interactivas de baja latencia, como asistentes telefónicos o interfaces conversacionales en tiempo real. El acceso al modelo está restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetado minicpmo; modelo base inclusionAI/Realtime-Venus) |
+| Arquitectura | no disponible (modelo any-to-any basado en inclusionAI/Realtime-Venus, con custom_code) |
 | Parametros totales | 9.371.820.434 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (repo con safetensors y ONNX; no se listan variantes GGUF/AWQ/GPTQ) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en, zh |
 | Licencia | MIT |
 | Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no especifica la arquitectura interna mas alla de las etiquetas del repositorio: minicpmo, any-to-any, full-duplex y custom_code. El modelo deriva de inclusionAI/Realtime-Venus mediante fine-tuning, segun los metadatos base_model y base_model:finetune. El tag custom_code implica que la carga requiere codigo remoto con trust_remote_code=True, y la presencia de ONNX sugiere exportaciones para inferencia optimizada fuera de PyTorch.
+La información disponible no detalla la arquitectura interna de Duopra más allá de que se trata de un fine-tuning del modelo inclusionAI/Realtime-Venus y que requiere código personalizado (custom_code) para su carga en transformers. El pipeline any-to-any y las etiquetas speech, spoken-dialogue y full-duplex sugieren una arquitectura orientada a la conversación hablada bidireccional, probablemente con componentes de codificación y decodificación de audio junto con un núcleo de lenguaje. No se especifican detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO.
 
-No se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas concretas (decodificacion especulativa, atencion lineal, etc.). Las etiquetas spoken-dialogue, streaming, tool-calling y voice-agent indican que el entrenamiento se ha orientado a dialogo hablado en streaming con invocacion de herramientas, pero no se detallan los procedimientos.
+Tampoco se documentan innovaciones técnicas concretas como decodificación especulativa o atención lineal. La presencia de formatos ONNX junto a safetensors indica que el modelo ha sido exportado para inferencia optimizada, lo que puede facilitar su despliegue en entornos de producción con aceleración por hardware. Cualquier detalle adicional sobre la arquitectura y el proceso de entrenamiento debe considerarse no disponible en la información proporcionada.
 
 ## Capacidades
 
-- Generacion y comprension de audio en modalidad any-to-any: entrada y salida de voz junto con texto.
-- Dialogo hablado full-duplex: procesamiento simultaneo de entrada y salida, con capacidad de interrupcion y streaming continuo.
-- Tool calling y function calling: invocacion de herramientas externas durante la conversacion.
-- Soporte de agentes de voz: etiquetado explicitamente como voice-agent, con razonamiento multi-paso orientado a tareas conversacionales.
-- Streaming: inferencia por flujos, adecuada para baja latencia en tiempo real.
-- Multilingue limitado: ingles y chino declarados.
-- Extraccion de caracteristicas (feature-extraction) como pipeline secundario.
-- No se documentan capacidades de vision, matematicas avanzadas ni modo thinking explicito.
+- Generación de diálogo hablado en tiempo real con soporte full-duplex, permitiendo interacción simultánea de escucha y habla.
+- Procesamiento any-to-any, con entrada y salida en modalidades de audio y texto.
+- Soporte de tool calling y function calling, lo que permite al modelo invocar herramientas externas durante la conversación.
+- Capacidades de streaming, adecuadas para aplicaciones de voz de baja latencia.
+- Orientado a agentes de voz (voice-agent) y diálogo hablado (spoken-dialogue).
+- Capacidades multilingües limitadas a inglés (en) y chino (zh).
+- Extracción de características (feature-extraction) según los tags del modelo.
+- No se documentan capacidades de visión, matemáticas avanzadas ni modo de razonamiento explícito (thinking mode) en la información disponible.
 
 ## Casos de uso
 
-- Agentes de voz en atencion al cliente: el modo full-duplex permite conversaciones naturales con interrupciones, manteniendo el flujo de audio sin esperar al final del turno, lo que reduce la latencia percibida frente a pipelines ASR-LLM-TTS encadenados.
-- Asistentes telefonicos automatizados: con tool calling puede consultar sistemas internos (estado de pedidos, agenda) mientras mantiene el habla, integrado en centralitas SIP mediante streaming de audio.
-- Interfaces de voz para aplicaciones web o moviles: la exportacion ONNX facilita el despliegue en entornos con requisitos de portabilidad y la ejecucion con runtimes optimizados.
-- Agentizacion de tareas multi-paso por voz: el etiquetado de agentes y function calling permite encadenar acciones (reservas, consultas, confirmaciones) en una sola sesion hablada.
-- Prototipado de investigacion en dialogo hablado full-duplex: util para experimentar con modelos any-to-any de ~9,4 mil millones de parametros y comparar con alternativas por turnos.
-- Extraccion de caracteristicas de audio para pipelines downstream: el pipeline feature-extraction permite reutilizar representaciones internas en tareas de clasificacion o recuperacion.
-- Localizacion bilingue en ingles y chino: adecuado para productos dirigidos a esos dos mercados, no para otros idiomas sin verificar.
+- Atención al cliente telefónica automatizada: el modelo puede gestionar conversaciones de voz full-duplex, escuchando y respondiendo de forma simultánea, lo que reduce la latencia percibida y mejora la naturalidad en comparación con sistemas por turnos.
+- Agentes de voz para centros de contacto: gracias al soporte de tool calling, el agente puede consultar sistemas de CRM o bases de conocimiento durante la llamada y proporcionar respuestas contextualizadas en inglés o chino.
+- Asistentes virtuales embebidos en dispositivos: su tamaño de ~9.370 millones de parámetros y la disponibilidad de pesos ONNX permiten desplegarlo en servidores de gama media para aplicaciones de asistencia por voz en tiempo real.
+- Transcripción y respuesta conversacional en streaming: el modelo puede integrarse en pipelines de audio en vivo para generar respuestas habladas mientras se recibe el flujo de entrada, útil en aplicaciones de subtitulado interactivo o traducción oral.
+- Automatización de reservas y gestión de citas: con function calling, el modelo puede interpretar la intención del usuario hablado y ejecutar acciones como reservar una cita o consultar disponibilidad en un sistema externo.
+- Pruebas de concepto en investigación de diálogo hablado: al ser un modelo abierto con licencia MIT, sirve como base para experimentos académicos sobre interacción full-duplex y evaluación de agentes conversacionales.
+- Integración en sistemas de voz para comercio electrónico: el agente puede gestionar consultas de productos y procesar pedidos mediante llamadas a funciones, manteniendo una conversación fluida en inglés o chino.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 9,37 mil millones de parametros, en FP16 se requieren aproximadamente 19 GB solo para pesos, mas memoria para cache de audio y activaciones; en cuantizacion de 8 bits, alrededor de 10-11 GB; en 4 bits, alrededor de 6-7 GB (estimaciones teoricas, no verificadas para este modelo).
-- GPU recomendadas: A100 40/80 GB o H100 para despliegue en produccion con concurrencia; L40S o RTX 6000 Ada como alternativas de inference server.
-- GPU de consumo: cabe en RTX 4090 (24 GB) en FP16 ajustado o en cuantizacion; en RTX 3090/4080 (16 GB) solo con cuantizacion de 8 o 4 bits y contexto de audio limitado.
-- Opciones de despliegue: transformers con trust_remote_code=True (requerido por el tag custom_code); ONNX Runtime para los pesos exportados; no se confirman soportes de vLLM, llama.cpp, Ollama o TGI para esta arquitectura.
-- Latencia y throughput: no disponibles; el modo streaming y full-duplex sugiere diseno para baja latencia, pero no se aportan cifras.
+- VRAM estimada para inferencia: con 9.370 millones de parámetros, en precisión FP16 se requieren aproximadamente 18,7 GB de VRAM solo para los pesos, más overhead de activaciones y caché. En cuantización de 8 bits, alrededor de 9,4 GB; en 4 bits, unos 4,7 GB (estimaciones teóricas, no confirmadas para este modelo).
+- GPU recomendadas: para FP16, GPU con 24 GB o más, como RTX 4090, A10G, L4 (esta última con limitaciones) o A100/H100 para mayor throughput. Para cuantización 4 bits, podría caber en GPU consumer de 8-12 GB, como RTX 3060/4060, aunque no se confirma soporte de cuantización.
+- Si cabe en consumer GPU: probablemente en RTX 4090 (24 GB) en FP16, y en GPUs de 8-12 GB con cuantización, sujeto a disponibilidad de herramientas compatibles.
+- Opciones de despliegue: transformers con custom_code, ONNX Runtime para los pesos exportados. No se confirma soporte para vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Acceso |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Acceso |
 |---|---|---|---|---|---|
-| Duopra | 9,37 B | no disponible | any-to-any (audio+texto), full-duplex | MIT | gated |
-| inclusionAI/Realtime-Venus (base) | no disponible | no disponible | any-to-any en tiempo real | no disponible | no disponible |
-| Modelos de dialogo hablado por turnos (ASR+LLM+TTS) | variable | variable | audio por pipeline | variable | variable |
+| Duopra | 9.370 M | no disponible | en, zh | MIT | Restringido (gated) |
+| inclusionAI/Realtime-Venus (base) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelos de diálogo hablado comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de informacion suficiente para comparar rendimiento numerico con alternativas concretas de la misma categoria.
+No se dispone de información suficiente para establecer una comparativa rigurosa con alternativas de la misma categoría. El modelo base Realtime-Venus es la referencia más directa, pero no se detallan sus especificaciones en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es obligatorio aceptar condiciones en Hugging Face antes de la descarga; la automatizacion en CI/CD requiere token con permisos.
-- Cobertura idiomatica limitada a ingles y chino; el rendimiento en castellano no esta documentado y no deberia asumirse.
-- Requiere trust_remote_code=True por el tag custom_code, lo que implica ejecutar codigo del repositorio: riesgo de seguridad en entornos no controlados.
-- Riesgo de alucinacion inherente a modelos generativos, agravado en audio por posibles errores de comprension del habla (ruido, acentos, solapamientos).
-- No se documentan sesgos conocidos ni evaluaciones de seguridad; al ser un fine-tune de un modelo base no identificado en detalle, la trazabilidad de datos de entrenamiento es limitada.
-- Sin datos publicados de benchmarks: no es posible validar calidad frente a alternativas antes de desplegar.
-- El repositorio ocupa 33,9 GB, lo que exige planificacion de almacenamiento y ancho de banda.
-- La licencia MIT permite uso comercial, pero debe verificarse que el modelo base inclusionAI/Realtime-Venus no imponga restricciones adicionales compatibles.
-- No se confirma soporte en frameworks de serving de alto rendimiento (vLLM, TGI), lo que puede limitar el escalado en produccion.
+- Idiomas limitados a inglés y chino; no se declara soporte para castellano ni otros idiomas.
+- Riesgo de alucinación inherente a los modelos de lenguaje, especialmente en respuestas habladas donde la verificación es más difícil.
+- No se documentan sesgos conocidos, pero al ser un fine-tuning de un modelo base no se puede descartar la herencia de sesgos del modelo original.
+- Licencia MIT permite uso comercial, pero el acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face, lo que puede limitar la redistribución.
+- Longitud de contexto no disponible, lo que impide evaluar su idoneidad para conversaciones de larga duración.
+- Requiere código personalizado (custom_code) para su carga, lo que puede complicar la integración en herramientas estándar.
+- No se confirma soporte para cuantización ni para frameworks de serving optimizado como vLLM o TGI.
+- El modelo está orientado a diálogo hablado; su rendimiento en tareas de texto puro o razonamiento complejo no está documentado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Chechen123/Duopra
 - Modelo base: https://huggingface.co/inclusionAI/Realtime-Venus
-- Paper referenciado: https://arxiv.org/abs/2611.25773
+- Paper referenciado (arXiv:2611.25773): no se dispone de URL directa en la información proporcionada.

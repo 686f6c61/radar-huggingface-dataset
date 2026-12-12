@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "JensLundsgaard/pretain_default_2026-12-11",
+  "slug": "jenslundsgaard-pretain_default_2026-12-11",
+  "author": "JensLundsgaard",
+  "url": "https://huggingface.co/JensLundsgaard/pretain_default_2026-12-11",
+  "created_at": "2026-12-11T22:23:09.000Z",
+  "updated_at": "2026-12-12T02:53:42.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "model_hub_mixin",
+    "pytorch_model_hub_mixin",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1798261,
+  "parameters_human": "1.8M",
+  "storage_bytes": 28811344,
+  "storage_human": "29 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "How to Use Whiteboard in Microsoft Teams (2026)",
+      "url": "https://www.usecarly.com/blog/how-to-use-whiteboard-in-teams/",
+      "snippet": "Jun 7, 2026 · Use Microsoft Whiteboard in a Teams meeting — open it from the Share tray, draw, add sticky notes and templates, …Read more"
+    },
+    {
+      "title": "How to Use Microsoft Teams Whiteboard Feature (Step-by-Step",
+      "url": "https://www.youtube.com/watch?v=5HB_MyZN9PQ",
+      "snippet": "Jul 25, 2026 · Understanding the Whiteboard feature can help you make meetings more interactive and productive. By the end of this …Read more"
+    }
+  ]
+}

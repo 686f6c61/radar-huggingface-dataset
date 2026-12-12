@@ -2,88 +2,87 @@
 
 ## Resumen
 
-Chessformator Puzzle Transformer es un modelo experimental de tipo transformer, desarrollado por el usuario alpinist-HF, cuyo objetivo es proponer posiciones de ajedrez que puedan convertirse en problemas tácticos en seis temas concretos: ataque descubierto, horquilla, pieza colgada, ataque al flanco de rey, clavada y rayos X (skewer). No es un modelo de lenguaje generalista ni un motor de ajedrez: genera tableros de 64 casillas codificados como tokens y delega la validacion de legalidad y de solucion al motor Stockfish integrado en la aplicacion Chessformator.
+Chessformator Puzzle Transformer es un modelo experimental de generacion de posiciones de ajedrez desarrollado por alpinist-HF. Se trata de un transformer "board-first" de 37,8 millones de parametros que propone posiciones de tablero asociadas a seis temas tacticos concretos: ataque descubierto, horquilla, pieza colgada, ataque al flanco de rey, clavada y rayos X. El modelo no genera movimientos ni soluciones, solo posiciones candidatas que la aplicacion Chessformator valida despues con un motor Stockfish local.
 
-El modelo tiene 37.843.469 parametros, una anchura de 512, 12 capas y 8 cabezas de atencion, con pesos en fp16 almacenados en `model.safetensors`. Se distribuye como checkpoint de inferencia del paso 20.000 de un entrenamiento con retroalimentacion de resultados, exportado desde un checkpoint congelado y acompanado de metadatos de procedencia (SHA-256 del checkpoint y del contrato de entrenamiento). El repositorio ocupa 0,1 GB y no ofrece inferencia alojada.
+El modelo es un checkpoint de 20.000 actualizaciones de un entrenamiento con retroalimentacion de resultados, exportado en fp16 dentro de un unico fichero `model.safetensors`. Su arquitectura es un transformer de 12 capas con anchura 512 y 8 cabezas de atencion que opera sobre 64 tokens de casilla en orden `a8`-`h1`, con un muestreador iterativo de tablero enmascarado. No dispone de cabeza de movimientos.
 
-Su relevancia es acotada pero clara para quien investigue generacion de contenido de ajedrez: propone un enfoque "board-first" con muestreo iterativo sobre tablero enmascarado, entrenado con el corpus CC0 de puzles de Lichess y con guia de profesor del modelo `naapeli/chess-puzzle-generator` V2. La licencia MIT sobre los pesos facilita su reutilizacion, aunque el autor advierte explicitamente de que la evaluacion comparativa frente a su modelo de difusion sigue en curso y no se reclama paridad de calidad.
+Es relevante principalmente como pieza de un ecosistema cerrado: el modelo esta marcado como obsoleto y sustituido por `chessformator-puzzle-generator-v2`, un generador de difusion unificado de 66 temas con soluciones de movimiento conjuntas. Los pesos usan un codec de tokens de casilla propio y un muestreador MLX personalizado, por lo que no son un modelo estándar de Hugging Face Transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso, 12 capas, anchura 512, 8 cabezas de atencion |
+| Arquitectura | Transformer "board-first" sobre 64 tokens de casilla; 12 capas, anchura 512, 8 cabezas de atencion |
 | Parametros totales | 37.843.469 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (opera sobre 64 tokens de casilla, orden `a8`-`h1`) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (entrada fija de 64 tokens de casilla) |
 | Tipos de cuantizacion | no disponible (pesos publicados en fp16) |
-| Idiomas soportados | en (metadatos y documentacion; la salida es notacion de tablero) |
-| Licencia | MIT |
-| Formato de pesos | safetensors (`model.safetensors`, fp16) |
+| Idiomas soportados | en (metadatos del modelo; la salida es una posicion de ajedrez, no texto libre) |
+| Licencia | MIT (pesos y metadatos del repositorio) |
+| Formato de pesos | safetensors (fp16, `model.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer denso de 12 capas y 512 dimensiones con 8 cabezas de atencion, que trata el tablero como una secuencia de 64 tokens de casilla en orden `a8` a `h1`. La generacion emplea un muestreador iterativo sobre tablero enmascarado: el modelo propone posiciones completas, no jugadas, y carece de cabeza de movimiento (no hay move head). Los pesos corresponden al checkpoint de 20.000 actualizaciones de una ejecucion de entrenamiento con retroalimentacion de resultados, exportado desde un checkpoint congelado identificado en `manifest.json`.
+El modelo es un transformer encoder de 12 capas y 512 dimensiones con 8 cabezas de atencion que representa el tablero como una secuencia de 64 tokens, uno por casilla, en orden `a8` a `h1`. La generacion se realiza mediante un muestreador iterativo de tablero enmascarado: el modelo propone posiciones completas y no dispone de cabeza de movimientos, por lo que la solucion tactica se delega al motor de ajedrez de la aplicacion anfitriona. Los pesos se exportan en fp16 desde el checkpoint congelado de 20.000 actualizaciones identificado en `manifest.json`.
 
-El entrenamiento utiliza el corpus de puzles CC0 de Lichess y guia de profesor procedente de `naapeli/chess-puzzle-generator` V2, fijado en la revision `f9a8ae63a21defb9c7f207ae20f256d2ce93d504`. El manifiesto registra los hashes SHA-256 del checkpoint y del contrato de entrenamiento, lo que permite verificar la procedencia. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo fases de RLHF o DPO; la unica senal de alineacion es el bucle de retroalimentacion de resultados mencionado.
+El entrenamiento parte del conjunto de puzzles CC0 de Lichess y utiliza guiado de profesor del modelo `naapeli/chess-puzzle-generator` V2, fijado en la revision `f9a8ae63a21defb9c7f207ae20f256d2ce93d504`. El manifiesto registra hashes SHA-256 del checkpoint y del contrato de entrenamiento. El autor no documenta el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron etapas de RLHF o DPO; el entrenamiento se describe como "outcome-feedback" sin mas detalle.
 
 ## Capacidades
 
-- Generacion de posiciones de ajedrez en seis temas tacticos: ataque descubierto, horquilla, pieza colgada, ataque al flanco de rey, clavada y skewer.
-- Codificacion y decodificacion de tableros mediante el codec de tokens de casilla de Chessformator.
-- Muestreo iterativo con tablero enmascarado para producir posiciones completas.
-- Integracion con verificacion externa: la aplicacion consulta Stockfish para validar legalidad, existencia de jugada ganadora, unicidad, estabilidad y coherencia tematica.
-- Ejecucion local y offline tras la descarga inicial verificada por tamano y SHA-256.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso general, vision ni audio.
-- No genera texto libre ni explicaciones: la salida es una posicion, sin cabeza de movimiento.
+- Generacion de posiciones de tablero de ajedrez para seis temas tacticos: ataque descubierto, horquilla, pieza colgada, ataque al flanco de rey, clavada y rayos X.
+- Muestreo iterativo de tableros enmascarados mediante un decoder propio (no autorregresivo clasico).
+- Salida limitada a posiciones: no genera movimientos, lineas ni soluciones.
+- Integracion con validacion externa: la app Chessformator comprueba legalidad, existencia de jugada ganadora, unicidad, estabilidad y coherencia tematica con Stockfish.
+- Ejecucion local y offline tras la descarga inicial; no ofrece endpoint alojado.
+- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Generacion de borradores de puzles para una aplicacion de ajedrez: el modelo propone posiciones candidatas por tema y la app las filtra con Stockfish antes de publicarlas, reduciendo el trabajo manual de composicion.
-- Creacion de material didactico por temas tacticos: permite generar lotes de posiciones etiquetadas por motivo (clavada, horquilla, etc.) para ejercicios dirigidos a niveles concretos.
-- Aumento de datasets de entrenamiento: las posiciones aceptadas tras la verificacion pueden incorporarse a corpus propios de puzles, siempre respetando las condiciones de las fuentes originales.
-- Pruebas de pipelines de validacion: sirve como generador de casos dificiles para testear verificadores de legalidad, unicidad y estabilidad de soluciones.
-- Investigacion sobre generacion board-first: util como linea base reproducible (checkpoint congelado con hashes) para comparar con modelos de difusion u otros enfoques de muestreo.
-- Uso offline en escritorio macOS: al integrarse en Chessformator, permite disponer de generacion local sin dependencia de servicios alojados, util en entornos sin red o con requisitos de privacidad.
-- Analisis de sesgos tematicos: estudiando la distribucion de temas y tipos de posicion generados se pueden detectar desequilibrios del corpus de entrenamiento.
+- Generacion de puzzles para entrenamiento tactico: el modelo propone posiciones candidatas por tema que, tras el filtrado con Stockfish, pueden incorporarse a un banco de ejercicios de ajedrez.
+- Investigacion sobre generacion estructurada de tableros: sirve como banco de pruebas para estudiar representaciones token-a-token de un tablero de 64 casillas en lugar de representaciones FEN.
+- Comparativa de paradigmas generativos: al existir una version de difusion posterior del mismo autor, permite contrastar transformer con difusion en una tarea de generacion discreta y altamente restringida.
+- Prototipado en la app Chessformator para macOS: un usuario puede seleccionar el modo Transformer y generar posiciones localmente sin conexion.
+- Docencia sobre validacion de salidas generativas: el flujo modelo-mas-motor ilustra como acotar un generador probabilistico con comprobaciones deterministas de legalidad y unicidad.
+- Experimentacion con cuantizacion y exportacion de pesos pequenos: con 37,8 millones de parametros y 0,1 GB de repositorio, es manejable para probar pipelines de conversion y verificacion de hashes.
+- Archivo y reproducibilidad: el manifiesto con hashes SHA-256 permite reproducir exactamente el checkpoint usado en un experimento publicado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que la comparacion contra el modelo de difusion sigue en curso y que no se reclama calidad ni paridad.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que la comparacion con el modelo de difusion sigue en curso y que no se reclama ninguna paridad de calidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 37,8 millones de parametros en fp16, los pesos ocupan aproximadamente 76 MB; el consumo real depende del muestreador y del motor Stockfish asociado, no cuantificado en la informacion disponible.
-- GPU recomendadas: no disponible. El modelo se ejecuta mediante un muestreador MLX propio, orientado a Apple Silicon en la aplicacion Chessformator para macOS.
-- GPU de consumo: por tamano, cabe holgadamente en cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) si se porta el muestreador; no se documenta soporte oficial fuera de MLX.
-- Opciones de despliegue: muestreador MLX integrado en Chessformator; no es un modelo drop-in de Hugging Face Transformers. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: inferior a 1 GB en fp16 (37,8 millones de parametros, aproximadamente 76 MB de pesos); el consumo real depende del runtime MLX y del muestreador.
+- GPU recomendadas: el modelo esta pensado para ejecutarse en Apple Silicon mediante MLX dentro de la app Chessformator para macOS; no se documentan requisitos para GPU NVIDIA.
+- Cabe en cualquier GPU de consumo moderna, e incluso en CPU, dado el tamano reducido.
+- Opciones de despliegue: muestreador MLX personalizado de Chessformator; no es compatible de forma directa con vLLM, llama.cpp, Ollama ni TGI al usar un codec de tokens de casilla propio.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Estado |
 |---|---|---|---|---|---|
-| Chessformator Puzzle Transformer | 37,8 M | 64 tokens de casilla | Transformer board-first con muestreo enmascarado | MIT | Pesos en HF, inferencia solo via app |
-| `naapeli/chess-puzzle-generator` V2 (profesor) | no disponible | no disponible | Generador de puzles usado como guia de entrenamiento | no disponible | Referenciado en HF |
-| Modelo de difusion de Chessformator | no disponible | no disponible | Generacion por difusion, en evaluacion comparativa | no disponible | no disponible |
+| chessformator-puzzle-transformer | 37,8 M | no disponible (64 tokens de casilla) | Generacion de posiciones, 6 temas | MIT | Obsoleto, sustituido |
+| chessformator-puzzle-generator-v2 | no disponible | no disponible | Generacion de posiciones con soluciones, 66 temas, difusion | no disponible en la informacion | Activo |
+| naapeli/chess-puzzle-generator V2 | no disponible | no disponible | Generacion de puzzles (profesor del entrenamiento) | no disponible en la informacion | Usado como teacher |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La salida bruta no es un puzle verificado: requiere pasar por las comprobaciones de legalidad, jugada ganadora, unicidad, estabilidad y tema en Stockfish.
-- Evaluacion incompleta: la comparacion con el modelo de difusion esta en curso y no hay reclamacion de calidad.
-- No es un modelo de Transformers estandar: usa el codec de tokens de casilla y el muestreador MLX propios de Chessformator, lo que limita su portabilidad.
-- Solo documentado en ingles y sin capacidades de texto general, vision, audio ni agentes.
-- Riesgo de sesgo derivado del corpus CC0 de Lichess y de la guia del modelo profesor, con posible sobrerrepresentacion de ciertos temas o niveles.
-- Riesgo de alucinacion estructural: puede producir posiciones ilegales o sin solucion unica, que el filtro externo debe descartar.
-- La licencia MIT cubre los pesos y metadatos de este repositorio; los materiales de origen conservan sus propios terminos y deben atribuirse.
-- No se ofrece endpoint alojado ni garantias de soporte; el uso en produccion exige integrar el verificador y gestionar la descarga verificada por SHA-256.
+- Modelo marcado como obsoleto y archivado por el propio autor; se recomienda migrar a `chessformator-puzzle-generator-v2`.
+- La salida es solo una posicion: no incluye solucion ni movimiento ganador. No debe tratarse como puzzle verificado sin pasar por las comprobaciones de Stockfish.
+- Dependencia de un codec y un muestreador propietarios (MLX); no es un modelo intercambiable con la libreria Transformers estandar.
+- Entrenado unicamente con puzzles CC0 de Lichess y guiado por un modelo profesor, lo que puede heredar sesgos de distribucion y estilo de ese corpus.
+- Cobertura tematica limitada a seis temas; la version v2 amplia a 66.
+- Idioma declarado en ingles en los metadatos, aunque la salida no es textual.
+- Riesgo de alucinacion estructural: puede producir posiciones ilegales o sin solucion unica, mitigado solo por la validacion externa.
+- La licencia MIT cubre unicamente los pesos y metadatos de este repositorio; los materiales de origen conservan sus propios terminos.
+- No hay evidencia publica de calidad ni benchmarks; no se recomienda su uso en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/alpinist-HF/chessformator-puzzle-transformer
+- Modelo sucesor: https://huggingface.co/alpinist-HF/chessformator-puzzle-generator-v2
 - Modelo profesor: https://huggingface.co/naapeli/chess-puzzle-generator (revision `f9a8ae63a21defb9c7f207ae20f256d2ce93d504`)
-- Fuente de datos: puzles CC0 de Lichess (https://database.lichess.org/#puzzles)
-- Aplicacion Chessformator: no disponible en la informacion proporcionada
-- Paper, blog o demo adicionales: no disponibles
+- Fuente de datos: puzzles CC0 de Lichess (https://database.lichess.org/#puzzles)

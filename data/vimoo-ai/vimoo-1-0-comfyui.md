@@ -2,93 +2,100 @@
 
 ## Resumen
 
-Vimoo-1.0-ComfyUI es el paquete de pesos para ComfyUI de la familia Vimoo 1.0, un conjunto de modelos de generación de vídeo desarrollado por Vimoo-AI. Incluye los modelos texto-a-vídeo (T2V) e imagen-a-vídeo (I2V) de aproximadamente 11.700 millones de parámetros cada uno, junto con sus variantes destiladas (Distilled) para inferencia acelerada. Los modelos comparten los codificadores de texto y el VAE, y se distribuyen en formato safetensors bf16 para su uso con el nodo personalizado ComfyUI-Vimoo.
+Vimoo-1.0-ComfyUI es el paquete de pesos para ComfyUI de la familia Vimoo-1.0, un conjunto de modelos de generacion de video a partir de texto (T2V) e imagen (I2V) desarrollado por Vimoo-AI. Incluye los pesos de los modelos base T2V e I2V, de aproximadamente 11.700 millones de parametros cada uno, junto con sus variantes destiladas, que permiten inferencia con menos pasos de muestreo. Todos los modelos comparten los codificadores de texto y el VAE, lo que reduce el coste de almacenamiento y despliegue.
 
-El modelo resuelve la tarea de síntesis de vídeo condicionada por texto o por imagen, integrándose en el ecosistema ComfyUI mediante nodos y plantillas de flujo de trabajo. Su relevancia radica en que ofrece pesos abiertos bajo licencia Apache 2.0 para una tarea habitualmente dominada por modelos cerrados, y en que incluye variantes destiladas con LoRA que reducen el coste de muestreo.
+El modelo resuelve la tarea de sintesis de video condicionada por prompt textual o por una imagen de referencia, y se distribuye especificamente empaquetado para el ecosistema ComfyUI mediante el repositorio de nodos ComfyUI-Vimoo. La relevancia actual radica en que ofrece una alternativa de pesos abiertos (licencia Apache 2.0) para generacion de video, con soporte tanto de inferencia en ComfyUI como de ejemplos en Diffusers y una variante MLX para Apple Silicon.
 
-La información disponible en la model card es fundamentalmente de instalación y estructura de archivos: no se detallan la arquitectura interna, el volumen de datos de entrenamiento ni resultados de evaluación. El repositorio ocupa 114,6 GB e incluye codificadores Qwen2.5-VL 7B, Glyph-ByT5, SigLIP SO400M y un VAE derivado de Wan 2.2 TI2V.
+La informacion publica disponible no detalla la arquitectura interna mas alla de la referencia a un modelo de difusion con codificador de texto Qwen2.5-VL de 7B, un VAE derivado de Wan 2.2 TI2V y un codificador de vision SigLIP SO400M para la modalidad imagen-a-video. El repositorio completo ocupa 113,7 GB, lo que refleja la presencia de multiples variantes de pesos en bf16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de difusión para vídeo; componentes auxiliares: codificador Qwen2.5-VL 7B, Glyph-ByT5, SigLIP SO400M, VAE Wan 2.2 TI2V) |
-| Parametros totales | ~11,7 mil millones por modelo (T2V e I2V) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Modelo de difusion para video (detalles internos no disponibles); codificador de texto Qwen2.5-VL 7B, VAE Wan 2.2 TI2V, codificador de vision SigLIP SO400M, codificador ByT5 (Glyph-SDXL-v2) |
+| Parametros totales | ≈11,7 mil millones por modelo (T2V e I2V por separado) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16 (pesos principales); fp32 (Glyph-ByT5 y VAE); fp16 (SigLIP); no se documentan cuantizaciones GGUF/INT8 |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | Pesos publicados en bf16 y fp16/fp32 para componentes auxiliares; no se detallan otras cuantizaciones |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (+ archivos de metadatos `.vimoo.json` y `.json`) |
+| Formato de pesos | safetensors (con ficheros de metadatos `.vimoo.json`), LoRA en safetensors para variantes destiladas |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del difusor más allá de su naturaleza como modelo de generación de vídeo. Se sabe que el sistema se compone de un modelo de difusión principal (T2V o I2V, ~11,7B parámetros) que consume representaciones de texto producidas por dos codificadores: Qwen2.5-VL 7B (bf16) y Glyph-ByT5 (fp32). Para I2V se añade un codificador visual SigLIP SO400M (fp16), y la decodificación a píxeles se realiza con un VAE denominado `wan22_ti2v_vae` en fp32, lo que sugiere una base derivada de Wan 2.2 TI2V.
+Vimoo-1.0 es un modelo de difusion para generacion de video que se distribuye en dos variantes funcionales, T2V (texto a video) e I2V (imagen a video), cada una con aproximadamente 11.700 millones de parametros. La canalizacion combina un codificador de texto basado en Qwen2.5-VL de 7B en bf16, un VAE derivado de Wan 2.2 TI2V en fp32 y, para la variante I2V, un codificador de vision SigLIP SO400M en fp16. Ademas, el modelo emplea un codificador ByT5 (Glyph-SDXL-v2) que requiere un paso de conversion especifico mediante la herramienta `convert_byt5.py` incluida en el repositorio de nodos.
 
-Las variantes Distilled incorporan una LoRA específica (`vimoo_v1_t2v_distilled_lora_bf16` y `vimoo_v1_i2v_distilled_lora_bf16`) que presumiblemente reduce el número de pasos de muestreo, aunque el número exacto de pasos no se especifica. No hay información sobre volumen de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO ni innovaciones técnicas como decodificación especulativa o atención lineal. Los flujos de trabajo por defecto usan PyTorch SDPA, con soporte opcional para FA2, FA3, FA4 y SageAttention.
+Se ofrecen tambien variantes destiladas (T2V Distilled e I2V Distilled) que incluyen un LoRA adicional, orientadas a reducir el numero de pasos de muestreo necesarios en inferencia. La informacion publica no especifica el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; el informe tecnico se referencia en el sitio web del proyecto pero sus contenidos no estan incluidos en la informacion proporcionada. Los workflows de ComfyUI usan por defecto atencion SDPA de PyTorch, con soporte opcional para FA2, FA3, FA4 y SageAttention.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto (T2V) con el modelo `vimoo_v1_t2v_bf16`.
-- Generación de vídeo a partir de una imagen de entrada (I2V) con `vimoo_v1_i2v_bf16`, usando el codificador SigLIP para condicionamiento visual.
-- Variantes destiladas (T2V Distilled e I2V Distilled) con LoRA asociada para muestreo acelerado.
-- Integración nativa con ComfyUI mediante nodos y plantillas de flujo de trabajo del repositorio ComfyUI-Vimoo.
-- Soporte de varios backends de atención (SDPA por defecto; FA2, FA3, FA4 y SageAttention opcionales) configurables en el nodo Vimoo Performance Options.
-- Codificación de texto multilingüe potencial a través de Qwen2.5-VL y Glyph-ByT5, aunque los idiomas soportados no se documentan.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni audio.
+- Generacion de video a partir de texto (T2V) con prompts en ingles.
+- Generacion de video a partir de una imagen de referencia (I2V) mediante el codificador SigLIP.
+- Variantes destiladas con LoRA para inferencia acelerada con menos pasos.
+- Integracion nativa con ComfyUI mediante nodos y plantillas de workflow.
+- Compatibilidad con Diffusers para inferencia programatica (entornos separados por dependencias de Transformers).
+- Variante MLX para ejecucion en Apple Silicon (repositorio Vimoo-1.0-MLX).
+- API online disponible segun la documentacion del proyecto.
+- Soporte de codificador ByT5 para renderizado de texto en el video (via Glyph-SDXL-v2).
+- No se documentan capacidades de tool calling, agentes ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Generación de clips publicitarios: usar T2V con prompts descriptivos para producir vídeo de producto o marca, aprovechando la licencia Apache 2.0 para uso comercial sin restricciones de atribución adicionales.
-- Animación de imágenes fijas: I2V permite convertir fotografías, ilustraciones o renders en secuencias de vídeo, útil en previsualización de storyboards y animática.
-- Prototipado rápido en estudios de vídeo: las variantes Distilled reducen el coste de muestreo y permiten iterar sobre prompts dentro de ComfyUI antes de lanzar la generación completa con el modelo base.
-- Creación de contenido para redes sociales: pipelines en ComfyUI que encadenan el nodo Vimoo con post-procesado para generar clips cortos a partir de texto o de una imagen de referencia.
-- Previsualización de efectos visuales: I2V sobre placas o keyframes para estimar movimiento de cámara y composición antes de la producción final.
-- Investigación en generación de vídeo: al ser pesos abiertos en safetensors, permite estudiar el comportamiento del difusor, comparar variantes base y destilada, y experimentar con distintos backends de atención.
-- Docencia y formación: despliegue en laboratorios con GPU NVIDIA CUDA para demostrar pipelines de difusión de vídeo en ComfyUI.
+- Prototipado rapido de video generativo en estudios pequenos: con ComfyUI 0.34.0 o superior y una GPU NVIDIA, el equipo puede generar clips a partir de prompts sin desarrollar infraestructura propia, usando las plantillas de workflow incluidas.
+- Creacion de storyboards animados: la variante I2V permite partir de un fotograma clave o ilustracion y generar movimiento coherente, util para previsualizar secuencias antes de produccion.
+- Generacion de contenido para redes sociales: las variantes destiladas reducen el numero de pasos de muestreo, lo que abarata la generacion por clip en entornos con GPUs de gama alta.
+- Iteracion de diseno de producto: a partir de un render estatico, I2V puede producir una animacion de presentacion para validacion interna con stakeholders.
+- Investigacion en difusion de video: al publicarse pesos en safetensors con licencia Apache 2.0, es posible hacer fine-tuning o experimentar con el VAE y el codificador de texto en pipelines de investigacion.
+- Integracion en herramientas de creacion con API: el proyecto ofrece API online, lo que permite incorporar generacion de video a aplicaciones sin desplegar los 11,7B de parametros localmente.
+- Desarrollo en macOS: la variante MLX permite probar el modelo en equipos Apple Silicon sin GPU NVIDIA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Con pesos bf16 de ~11,7B parámetros por modelo, el difusor ronda los 23 GB solo en pesos, a los que se suman los codificadores (Qwen2.5-VL 7B en bf16, Glyph-ByT5 en fp32, SigLIP en fp16) y el VAE en fp32, por lo que se requiere una GPU de gama alta con memoria amplia.
-- GPU recomendadas: no especificadas por el autor; el requisito documentado es una GPU NVIDIA con CUDA. Por volumen de memoria, son razonables A100/H100 de 80 GB; no se confirma el funcionamiento en RTX 4090 de 24 GB.
-- Cabe en GPU de consumo: no confirmado; el tamaño conjunto de pesos y codificadores hace improbable un despliegue completo en 24 GB sin cuantización, que no está documentada.
-- Software: ComfyUI 0.34.0 o superior, Python 3.10+, PyTorch 2.9.0 con CUDA 13.0 (cu130), torchvision 0.24.0 y torchaudio 2.9.0; driver NVIDIA compatible con CUDA 13.0.
-- Despliegue: nodos ComfyUI-Vimoo y ejemplos de inferencia con Diffusers (entornos separados por conflicto de dependencias de Transformers).
+- VRAM estimada: no disponible de forma explicita; con pesos bf16 de ≈11,7B por modelo, la inferencia requiere en torno a 24 GB o mas solo para el modelo de difusion, a lo que se suma el codificador Qwen2.5-VL 7B y el VAE. El repositorio completo ocupa 113,7 GB en disco.
+- GPU recomendadas: NVIDIA con CUDA 13.0 y driver compatible; la informacion no especifica modelos concretos, pero por volumen de pesos se orienta a GPUs de datacenter (A100, H100) o consumer de gama alta con suficiente VRAM.
+- Cabe en GPU consumer: no confirmado; las variantes destiladas reducen pasos de muestreo pero no el tamano de pesos.
+- Despliegue: ComfyUI (0.34.0+) con el plugin ComfyUI-Vimoo, Diffusers (ejemplos oficiales) y MLX en Apple Silicon.
+- Software: Python 3.10+, PyTorch 2.9.0 con CUDA 13.0, torchvision 0.24.0, torchaudio 2.9.0.
+- Atencion: SDPA por defecto; FA2, FA3, FA4 o SageAttention opcionales.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Vimoo-1.0 T2V / I2V | ~11,7B por modelo | Generación de vídeo T2V e I2V | Apache 2.0 | Pesos en Hugging Face, nodos ComfyUI |
-| Vimoo-1.0-Lite | no disponible | Generación de vídeo (versión ligera) | no disponible | Repositorio Vimoo-1.0-Lite-ComfyUI |
-| Wan 2.2 TI2V | no disponible | Generación de vídeo | no disponible | Referenciado indirectamente por el VAE |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Vimoo-1.0 (T2V/I2V) | ≈11,7B por variante | no disponible | texto/imagen a video | Apache 2.0 | pesos abiertos en HF |
+| Vimoo-1.0-Lite | no disponible | no disponible | texto/imagen a video | no disponible en la informacion | pesos abiertos en HF (repo separado) |
+| Wan 2.2 | no disponible | no disponible | texto/imagen a video | no disponible en la informacion | referenciado como base del VAE |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de los modelos comparables en la información proporcionada, por lo que no es posible una comparación cuantitativa de rendimiento.
+No se dispone de datos de benchmarks ni de especificaciones completas de alternativas en la informacion proporcionada para establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, tasas de alucinación visual ni limitaciones de idioma; deben evaluarse empíricamente antes de producción.
-- No se especifican la resolución, duración ni relación de aspecto de los vídeos generados, lo que dificulta planificar pipelines.
-- El requisito de CUDA 13.0 y PyTorch 2.9.0 limita el despliegue a entornos relativamente recientes y a hardware NVIDIA; no se menciona soporte para ROCm, Apple MLX (existe un repositorio Vimoo-1.0-MLX separado) ni CPU.
-- Los entornos de ComfyUI y Diffusers deben mantenerse separados por conflictos de dependencias de Transformers, lo que añade complejidad operativa.
-- Los archivos `.vimoo.json` deben permanecer junto a los pesos; su ausencia puede impedir que los nodos detecten tareas y ajustes de muestreo.
-- La licencia Apache 2.0 permite uso comercial, pero no se detallan términos adicionales de los componentes de terceros (Qwen2.5-VL, Glyph-ByT5, SigLIP, VAE Wan 2.2) que podrían tener licencias propias.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de validación.
+- Solo se declara soporte de ingles (`en`); el rendimiento en castellano no esta documentado.
+- No hay resultados de benchmarks publicados en la informacion disponible, por lo que la calidad relativa frente a otros modelos no puede verificarse.
+- Riesgo de alucinacion visual y de inconsistencias temporales inherente a los modelos de difusion de video; no cuantificado.
+- Sesgos de generacion no documentados; el dataset de entrenamiento no se describe.
+- La licencia Apache 2.0 permite uso comercial, pero el proyecto depende de componentes de terceros (Qwen2.5-VL, Wan 2.2, SigLIP, Glyph-SDXL-v2) cuyas licencias deben verificarse por separado.
+- Requiere CUDA 13.0 y PyTorch 2.9.0, lo que puede limitar el despliegue en infraestructuras con drivers mas antiguos.
+- El proceso de conversion del codificador ByT5 anade complejidad al despliegue.
+- Los entornos de ComfyUI y Diffusers deben mantenerse separados por conflictos de dependencias de Transformers.
+- El modelo tiene 0 descargas en el momento de la consulta, lo que sugiere adopcion muy temprana y escasa validacion comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Vimoo-AI/Vimoo-1.0-ComfyUI
+- Modelo base: https://huggingface.co/Vimoo-AI/Vimoo-1.0-Video
+- Variante Lite: https://huggingface.co/Vimoo-AI/Vimoo-1.0-Lite-ComfyUI
+- Organizacion en Hugging Face: https://huggingface.co/Vimoo-AI
+- Web oficial: https://vimoo.ai
+- Informe tecnico: https://vimoo.ai/research
 - Repositorio ComfyUI-Vimoo: https://github.com/Vimoo-AI/ComfyUI-Vimoo
 - Repositorio Vimoo-1.0: https://github.com/Vimoo-AI/Vimoo-1.0
 - Repositorio Vimoo-1.0-MLX: https://github.com/Vimoo-AI/Vimoo-1.0-MLX
-- Modelos Lite: https://huggingface.co/Vimoo-AI/Vimoo-1.0-Lite-ComfyUI
-- Documentación de opciones de rendimiento: https://github.com/Vimoo-AI/ComfyUI-Vimoo/blob/main/docs/performance.md
-- Informe técnico: https://vimoo.ai/research
-- Sitio web: https://vimoo.ai
-- Organización en Hugging Face: https://huggingface.co/Vimoo-AI
-- ComfyUI: https://github.com/Comfy-Org/ComfyUI
+- Opciones de rendimiento: https://github.com/Vimoo-AI/ComfyUI-Vimoo/blob/main/docs/performance.md
+- Codificador Glyph-SDXL-v2: https://huggingface.co/nlpcvcode/Glyph-SDXL-v2
+- ByT5 small: https://huggingface.co/google/byt5-small

@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "davidheineman/rlve-mopd-baseline-multi-round-first-student",
+  "slug": "davidheineman-rlve-mopd-baseline-multi-round-first-student",
+  "author": "davidheineman",
+  "url": "https://huggingface.co/davidheineman/rlve-mopd-baseline-multi-round-first-student",
+  "created_at": "2026-12-11T22:41:13.000Z",
+  "updated_at": "2026-12-11T22:41:15.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "reinforcement-learning",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen2",
+    "reinforcement-learning",
+    "mopd",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1777088000,
+  "parameters_human": "1.78B",
+  "storage_bytes": 3554214720,
+  "storage_human": "3.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Wikipedia",
+      "url": "https://www.wikipedia.org/",
+      "snippet": "Wikipedia is a free online encyclopedia, created and edited by volunteers around the world and hosted by the Wikimedia Foundation."
+    }
+  ]
+}

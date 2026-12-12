@@ -1,100 +1,106 @@
 # binhpham/reachy-mini-motion-planner-4b
 
 ## Resumen
-reachy-mini-motion-planner-4b es un planificador de movimiento texto-a-movimiento desarrollado por el usuario binhpham para el robot Reachy Mini de Pollen Robotics. El modelo no genera codigo ni prosa general: recibe una instruccion breve ("sneezing. You build up and then sneeze loudly.") y devuelve una "receta" de movimiento y una lista de movimientos grabados (`moves`) que el robot puede reproducir directamente, ya proyectados sobre su espacio alcanzable.
 
-Tecnicamente se distribuye como un paquete completo de servicio con tres piezas: un planificador basado en Qwen/Qwen3.5-4B afinado con LoRA (r = 32, fusionado) que escribe las recetas, un generador de movimiento de tipo flow-matching de 21,8 millones de parametros que convierte el plan en una trayectoria de 9 grados de libertad a 25 Hz, y un fichero `serve.json` con la configuracion de servicio optimizada (FP8, borradores MTP, 32 pasos de difusion, expansion de plan a 2 Hz).
+Reachy Mini Motion Planner 4B es un modelo de lenguaje especializado en planificación de movimiento para el robot Reachy Mini, desarrollado por el usuario binhpham. No es un modelo de propósito general: es un planificador text-to-motion que recibe una descripción en lenguaje natural (por ejemplo, "sneezing. You build up and then sneeze loudly.") y produce una "receta" de movimiento estructurada que después un generador de flow-matching de 21,8 millones de parámetros convierte en una trayectoria de 9 grados de libertad a 25 Hz para cabeza, antenas y cuerpo del robot.
 
-Su relevancia es practica: cubre el ultimo tramo que suele faltar en robotica open source, el paso de "descripcion en lenguaje natural" a "trayectoria ejecutable en hardware real". Con unos 12 GB de memoria de GPU y una latencia mediana de 0,38 s por prompt en una RTX PRO 6000, es 2,5 veces mas rapido que la variante de 27B del mismo autor y esta pensado para desplegarse como el nivel `effort: "low"` de un servicio que ofrezca ambos.
+El modelo parte de Qwen/Qwen3.5-4B, al que se le aplica un fine-tuning LoRA (r = 32) sobre las proyecciones de atención y MLP, con la pérdida calculada únicamente sobre la respuesta. Posteriormente se ajusta la cabeza MTP (multi-token prediction) del modelo base sobre las propias salidas del planificador, lo que acelera la decodificación especulativa sin alterar los resultados. Se distribuye como un bundle de servicio completo que incluye el planificador, el generador y un fichero de configuración de inferencia.
+
+Su relevancia radica en que demuestra un pipeline completo de robótica expresiva con un modelo de 4B parámetros que cabe en una sola GPU de consumo profesional: aproximadamente 12 GB de VRAM y unos 0,31 s de latencia mediana por prompt en una RTX PRO 6000 con FP8 y decodificación especulativa. Forma parte de una familia de tres planificadores (0.8B, 4B y 27B) que comparten generador y se seleccionan por petición mediante el parámetro `effort`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Planificador: transformer basado en Qwen/Qwen3.5-4B con LoRA (r = 32) fusionado y cabeza MTP para decodificacion especulativa. Generador: transformer de flow-matching de 21,8 M de parametros |
-| Parametros totales | Planner: aproximadamente 4 000 millones (segun nombre del repo y modelo base). Generador: 21,8 millones |
-| Parametros activos | No aplica (no es un modelo MoE) |
+| Arquitectura | Transformer decoder-only (Qwen3.5-4B) con fine-tuning LoRA fusionado; cabeza MTP ajustada para decodificación especulativa |
+| Parametros totales | 4B (planificador); generador de flow-matching de 21,8M parámetros incluido en el bundle |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 en la configuracion de servicio (`serve.json`); no se documentan otras |
+| Tipos de cuantizacion | FP8 en la configuración de servicio (`serve.json`); otras cuantizaciones no disponibles |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (planner) y `generator.pt` (PyTorch) |
+| Formato de pesos | safetensors (librería transformers); `generator.pt` para el generador |
 
 ## Arquitectura y entrenamiento
-El planificador parte de Qwen/Qwen3.5-4B y se afina con LoRA de rango 32 aplicado a todas las capas lineales, con la perdida calculada unicamente sobre la respuesta. De la informacion disponible se desprende que el checkpoint publicado lleva el adaptador ya fusionado, y que se conserva la cabeza MTP del modelo base para decodificacion especulativa, lo que explica parte del ahorro de latencia. El segundo componente, `generator.pt`, es un transformer de flow-matching de 21,8 M de parametros entrenado exclusivamente con movimiento real de Reachy Mini, encargado de traducir la receta a una secuencia de 9 grados de libertad a 25 Hz.
 
-Los datos de entrenamiento suman 5 872 filas de profesor: recetas escritas a mano con Claude, eventos de "build-up/release" triplicados, 287 semillas y 5 000 escenarios generados con Astra y reescritos en estilo vivo por Codex (gpt-6-astra). Cada prompt se entrena tambien como palabra suelta y como frase aislada, lo que permite que el modelo responda tanto a "sneezing" como a una descripcion con contexto. Se aplico un filtro de similitud por embeddings mas una lista negra de palabras clave para eliminar filas proximas a los prompts de evaluacion. El conjunto de datos esta publicado como binhpham/reachy-mini-massive-motion-library.
+El planificador es un Qwen3.5-4B ajustado con LoRA de rango 32 sobre las proyecciones de atención y MLP, con la pérdida aplicada solo a la respuesta generada y selección del mejor checkpoint por pérdida en validación. La salida es un JSON con los campos `idea` y `recipe`, con el modo de razonamiento desactivado y un mínimo recomendado de 400 tokens de salida. El bundle incorpora además un transformer de flow-matching de 21,8M parámetros entrenado exclusivamente con movimiento real de Reachy Mini, que transforma la receta en trayectorias densas a 25 Hz con 9 grados de libertad, usando 8 pasos de flow-matching y expansión de plan a 2 Hz.
+
+Los datos de entrenamiento constan de 5.872 filas de profesor: recetas escritas a mano (Claude), eventos de acumulación y liberación (x3), 287 semillas y 5.000 escenarios (Astra) reescritos en estilo vivo por Codex (gpt-6-astra). Cada prompt se entrena también como palabra suelta y como frase aislada. Se eliminan las filas próximas a cualquier prompt de evaluación mediante filtro de embeddings y lista de bloqueo de palabras clave para las pruebas fuera de distribución. El dataset se publica como binhpham/reachy-mini-massive-motion-library. La cabeza MTP se ajusta después sobre las propias salidas del planificador, lo que acelera la decodificación especulativa sin cambiar las salidas.
 
 ## Capacidades
-- Generacion de recetas de movimiento: produce un objeto `{"idea", "recipe"}` a partir de un prompt corto, con pensamiento desactivado.
-- Text-to-motion para un robot concreto: la salida son diccionarios de movimiento de Reachy Mini (`{"time", "set_target_data": [{"head": 4x4, "antennas", "body_yaw"}]}`) ya proyectados sobre el conjunto alcanzable del robot.
-- Cobertura de 9 grados de libertad: cabeza (plataforma Stewart de 6 grados), dos antenas y guinada de la base.
-- Eventos fisicos con direccionalidad: modela fases de acumulacion y liberacion (por ejemplo, estornudo que libera hacia abajo), con 21 de 24 respuestas correctas en la direccion de liberacion del estornudo.
-- Planificacion multi-paso: expansion del plan a 2 Hz sobre una trayectoria generada a 25 Hz.
-- Eficiencia de servicio: decodificacion especulativa mediante la cabeza MTP, con mediana de 0,38 s por prompt en una RTX PRO 6000 (0,32 s atribuidos al planificador).
-- Seleccion de esfuerzo por peticion: el mismo servicio puede alojar las variantes de 4B y 27B y elegir una u otra con el campo `effort`.
-- Generacion de multiples muestras por prompt mediante el parametro `n`.
+
+- Generación de recetas de movimiento estructuradas (JSON con `idea` y `recipe`) a partir de prompts en lenguaje natural con el formato `palabra. una frase de contexto.`
+- Planificación de movimiento expresivo para cabeza, antenas y cuerpo del robot Reachy Mini, proyectada sobre el conjunto alcanzable del robot.
+- Manejo de eventos físicos de acumulación y liberación (por ejemplo, estornudos, sobresaltos, cabeceo por sueño).
+- Habilidades motrices discretas: asentir, inclinarse, mirar hacia arriba, entre otras.
+- Salida compatible con el formato de movimientos grabados de Reachy Mini (`{"time", "set_target_data": [{"head": 4x4, "antennas", "body_yaw"}]}`).
+- Decodificación especulativa mediante cabeza MTP ajustada, con ganancia de velocidad sin alteración de la salida.
+- Selección de esfuerzo por petición (`effort`: low, medium, high) para enrutar entre los planificadores 0.8B, 4B y 27B.
+- Soporte de tool calling y agentes multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
-- Animacion de comportamiento expresivo en Reachy Mini: un desarrollador envia "startled. A door slams." y obtiene una trayectoria de cabeza, antenas y base lista para ejecutar, sin escribir cinematica a mano.
-- Investigacion en interaccion persona-robot: permite producir estimulos de movimiento variados y reproducibles para experimentos de percepcion, dado que cada prompt admite `n` muestras y la salida esta acotada al espacio alcanzable real.
-- Prototipado rapido de comportamientos para demos: al ser la variante `effort: "low"` de un servicio con dos niveles, sirve para iterar ideas de animacion rapidamente antes de pasar al modelo de 27B.
-- Generacion de bibliotecas de movimiento sinteticas: con prompts masivos se pueden poblar bancos de animaciones etiquetadas por evento (bostezar, asentir, inclinarse) para posterior analisis o entrenamiento.
-- Educacion y talleres de robotica: el paquete se sirve con un comando unico y una llamada HTTP, lo que reduce la barrera de entrada para estudiantes que quieran conectar lenguaje natural con movimiento.
-- Integracion en aplicaciones web o de escritorio para Reachy Mini: como la salida es un diccionario de movimientos compatible con el SDK del robot, encaja en flujos que envian la respuesta del modelo directamente al cliente.
-- Control por voz en instalaciones interactivas: encadenado a un sistema de reconocimiento de habla, el modelo convierte ordenes habladas en gestos coherentes para exhibiciones o espacios publicos.
+
+- Animación expresiva de robots sociales: el planificador convierte descripciones como "startled. A door slams." en una secuencia de movimientos de cabeza, antenas y cuerpo lista para reproducir, adecuada para prototipos de interacción humano-robot en laboratorio.
+- Investigación en robótica expresiva: permite generar corpus de movimientos a partir de texto para estudiar percepción de emociones y naturalidad del movimiento sin grabar manualmente cada animación.
+- Demostraciones interactivas en navegador: integrado en el Space binhpham/reachy-mini-motion-generator, sirve para validar prompts y recetas antes de desplegar en hardware real.
+- Generación de variantes de movimiento: con `n: 2` o más se obtienen varias recetas por prompt, útil para selección por criterios estéticos o de seguridad en el espacio de trabajo del robot.
+- Enrutado por coste y calidad en producción: el despliegue conjunto de los tres planificadores con un generador compartido permite atender peticiones simples con el modelo de 0.8B y reservar el de 4B o 27B para prompts complejos, optimizando VRAM y latencia.
+- Prototipado rápido de comportamientos en Reachy Mini: el bundle incluye planificador, generador y configuración de servicio, de modo que un equipo puede levantar un servidor local y probar comportamientos sin entrenar nada.
+- Evaluación de pipelines text-to-motion: sirve como referencia reproducible para comparar estrategias de planificación y generación de movimiento en robots de sobremesa.
 
 ## Benchmarks y rendimiento
-Resultados publicados por el autor, sobre prompts no vistos en entrenamiento y 12 muestras por sonda:
 
-| Prueba | Resultado |
+Evaluación sobre prompts nunca vistos en entrenamiento, con 12 muestras por sonda:
+
+| Metrica | Resultado |
 |---|---|
-| Sondas fisicas fuera de distribucion (estornudo libera hacia abajo, nino somnoliento se desploma y se recupera, ...) | 0,91 |
-| Sondas de habilidad (asentir, inclinarse, mirar hacia arriba, ...) | 0,875 |
-| Acuerdo de plan con recetas docentes retenidas (r medio) | 0,69 |
-| Identificacion entre 12 clips reales de Pollen retenidos, top-1 / rango medio (azar: 8 % / 6,5) | 32 % / 3,82 |
-| Direccion de liberacion correcta en "sneezing" | 21/24 |
-| Latencia mediana por prompt (RTX PRO 6000, FP8 + MTP) | 0,38 s (planificador 0,32 s) |
+| Sondas físicas fuera de distribución (estornudo libera hacia abajo, niño somnoliento se desploma y se recupera, etc.) | 0.91 |
+| Sondas de habilidades (asentir, inclinarse, mirar hacia arriba, etc.) | 0.875 |
+| Concordancia de plan con recetas de profesor reservadas (r media) | 0.69 |
+| Identificación entre 12 clips reales de Pollen reservados (top-1 / rango medio; azar 8% / 6.5) | 32% / 3.82 |
+| Dirección de liberación en "sneezing" correcta | 21/24 |
 
-No se han publicado resultados de benchmarks estandar de lenguaje (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, lo cual es coherente con el proposito especializado del modelo.
+Rendimiento de servicio: aproximadamente 0.31 s de mediana por prompt en una RTX PRO 6000 (FP8 + MTP ajustado; planificador 0.25 s), 2,7 veces más rápido que el planificador de 27B, con un consumo de VRAM de aproximadamente 12 GB.
 
 ## Requisitos de hardware
-- VRAM estimada: aproximadamente 12 GB de memoria de GPU para el servicio completo segun el autor.
-- GPU de referencia en las pruebas: RTX PRO 6000, con FP8 y borradores MTP activados.
-- Encaje en GPU de consumo: no se confirma en la informacion disponible; 12 GB de VRAM queda por encima de una RTX 3060 de 12 GB solo en el limite teorico y dentro del rango de una RTX 4070 Ti Super, RTX 4080 o RTX 4090, aunque el autor no valida ninguna de estas configuraciones.
-- Despliegue: el paquete se sirve con `python -m inference.server --bundle binhpham/reachy-mini-motion-planner-4b` desde el proyecto reachy-motion-generator, y expone un endpoint HTTP `/generate`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 0,38 s de mediana por prompt en la configuracion de referencia; el calculo asociado al planificador es de 0,32 s.
-- Coexistencia: es posible cargar en un mismo proceso y una misma GPU las variantes de 4B y 27B compartiendo el generador, seleccionando una u otra por peticion.
+
+- VRAM estimada: aproximadamente 12 GB para el planificador de 4B en FP8 junto con el generador de flow-matching, según la configuración de servicio publicada.
+- GPU recomendadas: RTX PRO 6000 (medición oficial); tarjetas con al menos 12-16 GB de VRAM para margen operativo.
+- GPU de consumo: cabe en tarjetas de gama alta con 16 GB o más (por ejemplo, RTX 4080/4090 en configuraciones ajustadas); no se han publicado mediciones en estas GPU.
+- Despliegue: servidor de inferencia del proyecto reachy-motion-generator (`python -m inference.server --bundle ...`), con soporte de múltiples bundles por proceso y un generador compartido. Soporte de vLLM, llama.cpp, Ollama o TGI: no disponible en la información proporcionada.
+- Latencia: 0.31 s de mediana por prompt en RTX PRO 6000; throughput no disponible.
+- Memoria adicional: el repositorio ocupa 9,7 GB, por lo que conviene prever espacio en disco para pesos y caché.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| reachy-mini-motion-planner-4b | ~4 000 M (planner) + 21,8 M (generador) | no disponible | 0,38 s de mediana por prompt; 0,91 en sondas fisicas fuera de distribucion | Apache 2.0 | Hugging Face, endpoints compatibles |
-| reachy-mini-motion-planner-27b | ~27 000 M (planner) + 21,8 M (generador) | no disponible | 2,5 veces mas lento que la variante de 4B segun el autor | no disponible | Hugging Face |
-| Qwen/Qwen3.5-4B (modelo base) | ~4 000 M | no disponible | No orientado a planificacion de movimiento; carece de la gramatica de recetas y de la proyeccion sobre el espacio alcanzable | no disponible | Hugging Face |
+| reachy-mini-motion-planner-4b | 4B | no disponible | Text-to-motion para Reachy Mini | Apache 2.0 | Hugging Face (0 descargas, 3 likes) |
+| reachy-mini-motion-planner-27b | 27B (no confirmado) | no disponible | Text-to-motion, mayor calidad | no disponible | Hugging Face (mismo autor) |
+| reachy-mini-motion-planner-0.8b | 0.8B (no confirmado) | no disponible | Text-to-motion, menor coste | no disponible | Hugging Face (mismo autor) |
 
-No se dispone de modelos alternativos de planificacion de movimiento especificos para Reachy Mini en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos entre los tres planificadores más allá de la relación de velocidad (el 4B es 2,7 veces más rápido que el 27B). No se conocen modelos públicos equivalentes de text-to-motion específicos para Reachy Mini con los que comparar parámetros, contexto y rendimiento.
 
 ## Limitaciones y advertencias
-- Especializacion estrecha: el modelo no es un asistente general; su salida util es la gramatica de recetas y movimientos, y su calidad fuera de ese formato no esta documentada.
-- Idiomas no declarados: la model card no especifica idiomas soportados. El autor recomienda el patron `palabra. una frase de contexto.`, y los ejemplos estan en ingles, por lo que el comportamiento en castellano no esta verificado.
-- Longitud de contexto no disponible: no se publica la ventana de contexto efectiva, lo que impide dimensionar conversaciones largas o prompts extensos.
-- Riesgo de alucinacion en el plan: aunque la salida se proyecta sobre el conjunto alcanzable del robot, el contenido semantico de la receta (direccion, fases, intensidad) puede ser incorrecto; el propio autor reporta 21 de 24 aciertos en la direccion de liberacion de un estornudo, es decir, no es perfecto.
-- Rendimiento de identificacion limitado: el top-1 entre 12 clips reales retenidos es del 32 % frente a un 8 % de azar, lo que indica capacidad discriminativa real pero lejos de ser fiable.
-- Dependencia del generador: el planner no produce movimiento por si solo; requiere `generator.pt` y el resto del paquete para dar una trayectoria utilizable.
-- Servicio acoplado al proyecto de origen: el comando de arranque remite a `inference.server` del proyecto reachy-motion-generator, que no se enlaza en la model card.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen3.5-4B y de los datos de entrenamiento publicados.
-- Datos generados sinteticamente: buena parte del corpus de profesor procede de Claude, Astra y Codex (gpt-6-astra), con los sesgos y estilos que esos generadores puedan introducir.
-- Traccion nula: 0 descargas y 0 likes en el momento de la consulta, sin validacion independiente por parte de la comunidad.
+
+- Modelo de dominio muy restringido: solo genera recetas de movimiento para Reachy Mini; no es adecuado para generación de texto general, código o razonamiento abierto.
+- Formato de prompt sensible: funciona mejor con el patrón `palabra. una frase de contexto.` y requiere al menos 400 tokens de salida; prompts fuera de ese formato pueden degradar la calidad.
+- Longitud de contexto no documentada: no se especifica la ventana máxima, lo que limita la planificación de secuencias largas o conversaciones multi-turno.
+- Idiomas soportados no documentados: no hay garantía de calidad fuera del inglés, idioma de los ejemplos y datos de entrenamiento.
+- Riesgo de alucinación física: aunque las sondas fuera de distribución obtienen 0.91, un 9% de fallos implica recetas con dirección o dinámica incorrectas; en producción conviene validar la salida contra el conjunto alcanzable del robot antes de ejecutarla.
+- Concordancia con el profesor limitada (r = 0.69): las recetas pueden diferir de las expectativas humanas en matices estilísticos.
+- Identificación entre clips reales baja (top-1 del 32% frente al 8% de azar): el modelo distingue mejor de lo aleatorio, pero no es fiable como clasificador de movimiento.
+- Dependencia de un generador externo: la receta por sí sola no produce movimiento; se necesita `generator.pt` y el pipeline de flow-matching del proyecto reachy-motion-generator.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3.5-4B y las dependencias del proyecto de inferencia deben verificarse por separado.
+- Repositorio con 0 descargas y 3 likes: ecosistema mínimo, sin validación comunitaria amplia; el soporte y las actualizaciones dependen de un único autor.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/binhpham/reachy-mini-motion-planner-4b
-- Variante de 27B: https://huggingface.co/binhpham/reachy-mini-motion-planner-27b
-- Dataset de entrenamiento (reachy-mini-massive-motion-library): https://huggingface.co/datasets/binhpham/reachy-mini-massive-motion-library
-- Demo en el navegador (Space reachy-mini-motion-generator): https://huggingface.co/spaces/binhpham/reachy-mini-motion-generator
-- Reachy Mini, robot de Pollen Robotics: https://pollen-robotics.com/reachy-mini/
-- Blog de presentacion de Reachy Mini en Hugging Face: https://huggingface.co/blog/reachy-mini
-- Space oficial de Reachy Mini: https://huggingface.co/spaces/pollen-robotics/Reachy_Mini
-- SDK de Reachy Mini en GitHub: https://github.com/pollen-robotics/reachy_mini
-- Especificaciones de hardware, STL y BOM de Reachy Mini: https://orobot.io/o/program/BROKER-2/reachy-mini
+- Dataset de entrenamiento: https://huggingface.co/datasets/binhpham/reachy-mini-massive-motion-library
+- Demo en navegador (Space): https://huggingface.co/spaces/binhpham/reachy-mini-motion-generator
+- Planificador de 27B: https://huggingface.co/binhpham/reachy-mini-motion-planner-27b
+- Planificador de 0.8B: https://huggingface.co/binhpham/reachy-mini-motion-planner-0.8b
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B

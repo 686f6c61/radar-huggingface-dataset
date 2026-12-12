@@ -2,47 +2,48 @@
 
 ## Resumen
 
-Pantheon Local catalog es un repositorio de Hugging Face publicado por TeamIDE que no contiene pesos de un modelo de lenguaje, sino un catálogo firmado de modelos que una caja Pantheon Local puede instalar. El artefacto principal es `catalog.json`, un manifiesto en el que cada entrada queda fijada por revisión de repositorio y hash sha256, acompañado de `catalog.json.minisig`, su firma minisign. Las cajas Pantheon verifican esa firma contra una clave pública embebida en el propio producto antes de usar cualquier contenido del catálogo.
+TeamIDE/pantheon-catalog no es un modelo de lenguaje, sino un repositorio de artefactos de distribucion: un catalogo firmado (`catalog.json`) y su firma minisign (`catalog.json.minisig`) que las cajas "Pantheon Local" verifican contra una clave publica embebida antes de instalar cualquier modelo. Cada entrada del manifiesto fija un repositorio por revision y un hash sha256, de modo que el cliente solo descarga artefactos cuya integridad y autoria han sido comprobadas criptograficamente.
 
-No se trata, por tanto, de un modelo entrenado ni de un checkpoint: no hay arquitectura, parametros, tokenizador ni ventana de contexto asociados. Su funcion es de cadena de suministro: garantizar que los modelos que un dispositivo Pantheon Local descarga e instala son exactamente los que TeamIDE ha construido y medido para una tarjeta concreta, sin manipulacion intermedia.
+El proposito del repositorio es servir de canal de suministro reproducible para un despliegue local de modelos: TeamIDE construye y mide cada modelo para una tarjeta concreta y publica la referencia pinneada en el catalogo. Esto resuelve el problema de la cadena de suministro en inferencia local, donde un tag movible o un archivo sustituido puede comprometer el entorno sin que el usuario lo detecte.
 
-La relevancia de este tipo de repositorio es creciente en despliegues de IA en local y en el borde, donde la integridad del artefacto instalado importa tanto como la calidad del modelo. La ficha que sigue documenta el repositorio con los datos disponibles, que son escasos, y marca explicitamente como no disponible todo aquello que la model card no cubre.
+No hay informacion publica sobre arquitectura, parametros, contexto, licencia ni idiomas del contenido referenciado, porque el repositorio no contiene pesos ni model card de un modelo concreto. Cualquier evaluacion tecnica del modelo subyacente debe hacerse sobre las entradas individuales del catalogo, no sobre este repositorio. La relevancia actual esta en el patron de verificacion (pin por revision + sha256 + firma minisign), aplicable a cualquier pipeline de distribucion de modelos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de lenguaje; es un manifiesto firmado) |
+| Arquitectura | no disponible (el repositorio no contiene pesos de modelo) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el catalogo referencia modelos de terceros o propios, sin detallar cuantizaciones) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (artefactos: `catalog.json` y `catalog.json.minisig`) |
+| Formato de pesos | no disponible (artefactos del repositorio: `catalog.json`, `catalog.json.minisig`) |
 
 ## Arquitectura y entrenamiento
 
-No aplica en el sentido habitual: el repositorio no contiene un modelo entrenado. Su "arquitectura" es un manifiesto JSON en el que cada entrada queda anclada a una revisión de repositorio y a un hash sha256, mas una firma minisign sobre dicho manifiesto. Las cajas Pantheon Local incorporan una clave pública en el binario y validan la firma antes de procesar el catalogo, lo que proporciona integridad y autenticidad del listado de modelos instalables.
+El repositorio no describe un modelo entrenado. Su contenido son dos artefactos de datos: `catalog.json`, un manifiesto en el que cada archivo queda fijado por revision del repositorio y sha256, y `catalog.json.minisig`, la firma minisign de ese manifiesto. El cliente Pantheon verifica la firma contra una clave publica compilada en el binario antes de consumir cualquier entrada, lo que constituye un mecanismo de confianza de tipo TOFU (trust on first use) con clave embebida.
 
-No hay datos de entrenamiento, tokens procesados, composicion de dataset ni fases de RLHF o DPO porque no existe un proceso de entrenamiento asociado a este repositorio. La innovacion tecnica, en todo caso, es el modelo de confianza: fijacion por revisión y hash, firma minisign y verificacion en el dispositivo, que evita ataques de sustitución de artefactos en la cadena de distribucion.
+No se dispone de informacion sobre datos de entrenamiento, tokens, composicion del dataset ni tecnicas de alineacion (RLHF, DPO) porque no aplica a este repositorio. La innovacion tecnica relevante es el esquema de integridad: pin por revision mas hash por archivo mas firma del manifiesto, que permite reproducibilidad bit a bit y deteccion de sustituciones en el canal de distribucion.
 
 ## Capacidades
 
-- Distribucion firmada de un catalogo de modelos instalables en cajas Pantheon Local.
-- Verificacion criptografica del manifiesto mediante minisign contra una clave publica embebida en el producto.
-- Fijacion por revisión de repositorio y sha256 de cada archivo listado, lo que permite reproducibilidad y deteccion de manipulacion.
-- Asociacion de cada modelo del catalogo a una tarjeta concreta ("specific card") para la que TeamIDE lo ha construido y medido.
-- No ofrece generacion de texto, razonamiento, codigo, vision, tool calling ni capacidades de agente por si mismo; esas capacidades dependerian de los modelos referenciados en el catalogo, cuyos datos no se detallan en la informacion disponible.
+- Distribucion verificada de modelos: el manifiesto permite a las cajas Pantheon Local resolver, descargar y validar artefactos antes de instalarlos.
+- Integridad criptografica: cada archivo queda fijado por revision y sha256, con firma minisign del catalogo completo.
+- Reproducibilidad: la revision pinneada evita que un tag movible altere silenciosamente lo que se instala.
+- Construccion y medicion por tarjeta: segun la model card, cada modelo del catalogo se construye y mide para una tarjeta concreta.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, vision, tool calling ni agentes, porque el repositorio no contiene un modelo.
+- No se documentan capacidades multilingues.
 
 ## Casos de uso
 
-- Aprovisionamiento de dispositivos Pantheon Local: la caja descarga `catalog.json` y `catalog.json.minisig`, verifica la firma y solo entonces resuelve que modelos puede instalar, evitando instalar artefactos no firmados por TeamIDE.
-- Auditoria de cadena de suministro: un equipo de seguridad puede revisar el manifiesto y comprobar que cada modelo instalado coincide con la revisión y el sha256 fijados, lo que facilita la trazabilidad en entornos regulados.
-- Despliegue en el borde sin conectividad permanente: al estar el catalogo fijado y firmado, el dispositivo puede validar la integridad de actualizaciones descargadas de forma intermitente sin depender de un servicio central en cada arranque.
-- Reproducibilidad de entornos: al anclar revisiones y hashes, dos cajas Pantheon Local aprovisionadas en momentos distintos pueden garantizar que ejecutan exactamente los mismos artefactos.
-- Gestion de actualizaciones controladas: la rotacion del catalogo permite a TeamIDE publicar nuevas versiones de modelos o retirar entradas sin cambiar el mecanismo de confianza del dispositivo.
-- Integracion en pipelines de CI/CD internos: un pipeline puede consumir el manifiesto para construir imagenes o dispositivos de prueba con las mismas revisiones que usara produccion, verificando la firma como paso previo.
+- Despliegue de inferencia local con cadena de suministro verificada: una caja Pantheon Local descarga `catalog.json`, valida la firma minisign contra la clave embebida y solo entonces instala los modelos pinneados, evitando artefactos manipulados.
+- Auditoria de procedencia en entornos regulados: el par revision + sha256 permite reconstruir exactamente que binario o pesos se instalaron en una maquina en una fecha dada.
+- Espejo interno de modelos: un equipo puede replicar el catalogo en su infraestructura y comparar hashes con el original para detectar desviaciones.
+- Automatizacion de aprovisionamiento: integrar la verificacion del manifiesto en scripts de bootstrap o en CI para que un despliegue falle si la firma o los hashes no coinciden.
+- Gestion de actualizaciones controladas: al fijar revisiones, se puede diferir la actualizacion de un modelo hasta validar su nueva entrada en el catalogo.
+- Formacion de equipos: el catalogo sirve como inventario firmado de los modelos medidos y aprobados por TeamIDE para un tipo de tarjeta, simplificando la seleccion.
 
 ## Benchmarks y rendimiento
 
@@ -50,35 +51,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el repositorio no contiene pesos; depende de los modelos referenciados en el catalogo).
-- GPU recomendadas: no disponible por la misma razon.
-- Compatibilidad con GPU de consumo: no disponible; dependera de los modelos listados en el catalogo.
-- Opciones de despliegue: el mecanismo descrito esta ligado a cajas Pantheon Local, que verifican la firma minisign contra una clave publica embebida. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible (depende del modelo concreto referenciado en el catalogo).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: cliente Pantheon Local, que consume el catalogo firmado; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Pantheon Local catalog (TeamIDE) | Repositorios de pesos en Hugging Face | Catalogos de paquetes firmados (p. ej. APT, OCI) |
-|---|---|---|---|
-| Contenido | Manifiesto JSON firmado con revisiones y sha256 | Pesos y tokenizador del modelo | Metadatos y artefactos firmados |
-| Verificacion | minisign contra clave publica embebida | Hash opcional, sin firma por defecto | Firmas GPG o cosign segun ecosistema |
-| Parametros y contexto | no disponible | Definidos por el modelo | no aplica |
-| Licencia | no disponible | Variable | Variable |
-| Uso previsto | Aprovisionamiento de cajas Pantheon Local | Inferencia directa | Distribucion de software |
+| Repositorio | Tipo de artefacto | Verificacion de integridad | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| TeamIDE/pantheon-catalog | Manifiesto firmado (catalogo) | minisign + revision pin + sha256 | no disponible | Hugging Face y git.teamide.dev |
+| Repositorios de pesos en Hugging Face (generico) | Pesos safetensors/GGUF | hashes LFS, sin firma de manifiesto por defecto | variable | Hugging Face |
+| Registros de contenedores (generico) | Imagenes OCI | digest sha256 + firma cosign/notary | variable | registros OCI |
 
-No se dispone de informacion sobre modelos comparables dentro del mismo producto ni sobre el contenido concreto de los modelos referenciados en el catalogo.
+La comparativa es estructural, no de rendimiento: este repositorio no compite como modelo, sino como mecanismo de distribucion frente a la descarga directa de pesos o el uso de registros de contenedores.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no puede usarse para inferencia, generacion ni tareas cognitivas por si mismo.
-- La model card no especifica licencia, idiomas, pipeline ni contenido de los modelos referenciados; cualquier uso comercial requiere contactar con TeamIDE o consultar la documentacion de Pantheon.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que no permite inferir adopcion ni soporte comunitario.
-- La confianza descansa en la clave publica embebida en las cajas Pantheon y en la infraestructura de firma de TeamIDE; un compromiso de esa clave afectaria a todos los dispositivos.
-- La integridad del catalogo no garantiza la calidad ni la seguridad de los modelos listados: solo que son los artefactos que TeamIDE ha publicado.
-- El enlace del proyecto apunta a un dominio propio (`git.teamide.dev`) que debe verificarse antes de integrarlo en produccion.
-- No hay informacion sobre frecuencia de actualizacion del catalogo, politica de retirada de entradas ni proceso de respuesta ante incidentes.
+- No es un modelo: no puede usarse para inferencia ni evaluarse con benchmarks de lenguaje.
+- La licencia no esta declarada, lo que impide determinar condiciones de uso comercial del catalogo o de los artefactos referenciados.
+- La seguridad depende de la clave publica embebida en el binario de Pantheon: si esa clave se compromete, la verificacion deja de aportar garantias.
+- El esquema es TOFU: la confianza inicial en la clave embebida no se puede auditar desde el repositorio.
+- La model card no detalla el formato exacto del manifiesto ni el algoritmo de verificacion, solo su existencia.
+- Sin informacion sobre sesgos, alucinacion o limitaciones de idioma, porque no hay modelo subyacente descrito.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de adopcion.
+- Verificar siempre la firma antes de consumir el catalogo en produccion; no se debe confiar en el contenido sin esa comprobacion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/TeamIDE/pantheon-catalog
-- Proyecto Pantheon: https://git.teamide.dev/David/Pantheon
+- Hugging Face: https://huggingface.co/TeamIDE/pantheon-catalog
+- Repositorio Pantheon: https://git.teamide.dev/David/Pantheon

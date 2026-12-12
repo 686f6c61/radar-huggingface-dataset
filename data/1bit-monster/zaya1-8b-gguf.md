@@ -2,99 +2,97 @@
 
 ## Resumen
 
-ZAYA1-8B-GGUF es la conversión a formato GGUF del modelo ZAYA1-8B desarrollado por Zyphra, publicada por el usuario 1bit-MONSTER como parte de la vitrina de arquitecturas de su motor de inferencia (1bit engine). El modelo base cuenta con 8.840.233.464 parámetros (aproximadamente 8,84 mil millones) y combina mecanismos de atención con rutas recurrentes y expertos enrutados, lo que lo hace especialmente sensible a la cuantización. Esta conversión es la primera disponible en GGUF para ZAYA1, ya que el modelo no existía previamente en ese formato.
+ZAYA1-8B-GGUF es la conversión a formato GGUF del modelo ZAYA1-8B desarrollado por Zyphra, publicada por el usuario 1bit-MONSTER como parte del catálogo de arquitecturas soportadas por su motor de inferencia (1bit engine). Se trata de una conversión realizada desde cero, no de una re-publicación de un GGUF existente: el autor implementó el soporte de la arquitectura ZAYA1 en su fork de llama.cpp (fichero `zaya.py`) para poder generar estos ficheros. El modelo base cuenta con 8.840.233.464 parámetros y se distribuye bajo licencia Apache 2.0.
 
-La relevancia de esta ficha radica en su enfoque metodológico: el autor no se limita a publicar cuantizaciones, sino que mide cada una contra la referencia F16 mediante divergencia KL y acuerdo top-1 sobre ventanas de wikitext-2, y establece un umbral de calidad del 95 % de acuerdo top-1 para considerar una cuantización publicable. Solo una variante, `ZAYA1-8B-ZQ8L0b.gguf` (10,90 GiB), supera ese umbral con un 96,7 % de acuerdo top-1 y una KLD de 0,0075 frente a BF16, mientras que el resto de cuantizaciones publicadas quedan por debajo y se mantienen solo por compatibilidad.
+La relevancia de este repositorio no reside tanto en el modelo en sí como en la documentación exhaustiva de calidad de cuantización que acompaña a cada fichero. El autor publica mediciones de divergencia KL y de coincidencia top-1 frente a la referencia F16 para 18 cuantizaciones distintas, además de los resultados de una comprobación de respuesta conocida ("la capital de Francia") que actúa como filtro de publicación. Esta transparencia permite al usuario elegir una cuantización con conocimiento cuantitativo de la degradación que introduce.
 
-El repositorio ocupa 139,7 GB e incluye 18 archivos GGUF, desde F16 completo (17,74 GB) hasta IQ3_XXS (3,66 GB), además de documentar explícitamente las cuantizaciones descartadas (Q2_K, IQ2_M, IQ2_S, IQ2_XXS, IQ1_M) por fallar la prueba de respuesta conocida. La licencia es Apache 2.0, heredada del modelo base.
+El repositorio ocupa 139,7 GB e incluye desde F16 completo (17,74 GB) hasta IQ3_XXS (3,66 GB). El autor recomienda explícitamente un único fichero, `ZAYA1-8B-ZQ8L0b.gguf` (10,90 GB), por ser el único que supera su umbral de calidad del 95 % de coincidencia top-1 frente a precisión completa. El resto de cuantizaciones se mantienen publicadas solo por compatibilidad.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con expertos enrutados y ruta de atención recurrente (según notas del autor; detalles completos no disponibles) |
-| Parámetros totales | 8.840.233.464 (8,84 mil millones) |
-| Parámetros activos | no disponible |
+| Arquitectura | ZAYA1 (transformer con expertos enrutados y ruta de atención recurrente), según la model card |
+| Parametros totales | 8.840.233.464 (8,84 mil millones) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | F16, ZQ8L0b, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_1, Q4_K_M, Q4_K_S, IQ4_NL, Q4_0, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, IQ3_M, IQ3_S, IQ3_XXS |
+| Tipos de cuantizacion | F16, ZQ8L0b (propietaria), Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_1, Q4_K_M, Q4_K_S, Q4_0, IQ4_NL, IQ4_XS, Q3_K_L, Q3_K_M, IQ3_M, Q3_K_S, IQ3_S, IQ3_XXS |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (18 archivos); el modelo base original en safetensors |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base ZAYA1-8B de Zyphra emplea una arquitectura que el autor de la conversión describe como especialmente sensible a la cuantización debido a dos componentes: expertos enrutados (*routed experts*) y una ruta de atención recurrente. Esta combinación se aleja del transformer denso convencional y explica que las cuantizaciones agresivas degraden el rendimiento de forma no lineal: mientras Q8_0 retiene un 91,6 % de acuerdo top-1, Q4_K_M cae al 69,3 % y las variantes IQ2 llegan a valores cercanos al 0 % de acuerdo. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada.
+La model card de esta conversión no describe en detalle la arquitectura del modelo base, más allá de mencionar que ZAYA1 combina "expertos enrutados" (routed experts) con una "ruta de atención recurrente" (recurrent attention path). Esta combinación se cita como la causa de la sensibilidad inusual del modelo a la cuantización: los expertos enrutados y la atención recurrente acumulan error de forma distinta a un transformer denso convencional. Para los detalles completos de arquitectura, datos de entrenamiento y proceso de alineación (RLHF/DPO) es necesario consultar la model card original de Zyphra/ZAYA1-8B, no incluida en la información disponible.
 
-La conversión a GGUF se realizó desde cero mediante un `zaya.py` propio integrado en el fork de llama.cpp del motor 1bit, con un pin de compilación concreto (`7c4f4885`). Las cuantizaciones se generaron con una matriz de importancia (*imatrix*) calibrada con texto disjunto del conjunto de evaluación, y cada archivo se validó con una prueba de respuesta conocida (la capital de Francia) antes de publicarse. La validación frente al modelo original en transformers en FP32 sobre CPU mostró un acuerdo top-1 de 95/96 posiciones para F16, superior al 91/96 que alcanza el propio checkpoint BF16 de Hugging Face frente a FP32.
+El trabajo técnico destacable de este repositorio es la conversión en sí: implementación de la arquitectura ZAYA1 en un fork de llama.cpp, generación de los ficheros GGUF y validación contra el modelo original en transformers con FP32 sobre CPU. La validación reporta una coincidencia top-1 forzada por profesor de 95/96 posiciones para F16, mientras que el propio checkpoint BF16 de Hugging Face coincide en 91/96 frente a FP32; es decir, la conversión introduce menos error que el redondeo a BF16. La tokenización coincide exactamente con la del tokenizador original en pasajes de wikitext, código y texto multi-escritura. Las cuantizaciones se generaron con una imatrix calibrada con texto disjunto del de evaluación, usando una compilación de llama.cpp solo-CPU fijada al pin `7c4f4885`.
 
 ## Capacidades
 
-- Generación de texto conversacional: el repositorio está etiquetado como `conversational` y `endpoints_compatible`, lo que indica soporte para despliegue en endpoints compatibles con la API de Hugging Face.
-- Razonamiento y generación de código: el autor verifica la tokenización con pasajes de wikitext, código y texto de escritura mixta, lo que sugiere cobertura de estos dominios, aunque no se detallan evaluaciones específicas.
-- Soporte multilingüe: no disponible; la model card no especifica idiomas.
+- Generación de texto conversacional: el repositorio está etiquetado como "conversational" y el autor verifica el formato de chat en las comprobaciones de respuesta conocida.
+- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` indica que los ficheros pueden servirse a través de infraestructura de endpoints compatible.
+- Ejecución en el motor 1bit: los ficheros están validados para servirse en la ruta GGUF de llama.cpp dentro del motor HRX del autor.
+- Razonamiento y código: no hay documentación específica en esta conversión sobre capacidades de razonamiento, matemáticas o generación de código; debe consultarse la model card del modelo base.
 - Tool calling / function calling: no disponible en la información proporcionada.
 - Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Multilingüismo: no disponible; el repositorio no declara idiomas soportados.
 - Modo thinking, visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue en hardware de consumo con la variante ZQ8L0b: con 10,90 GiB, esta cuantización cabe en GPUs con 12-16 GB de VRAM y mantiene un 96,7 % de acuerdo top-1 frente a BF16, lo que la hace adecuada para asistentes conversacionales locales donde la fidelidad respecto al modelo original es crítica.
-- Inferencia en CPU con llama.cpp: el autor reporta velocidades de 553 tok/s en prefill y 46,9 tok/s en decodificación sobre HRX GPU, y validaciones en CPU con el binario estándar de llama.cpp, lo que permite ejecutar el modelo en servidores sin GPU dedicada usando la variante Q8_0 (9,49 GB) como compromiso calidad/tamaño.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye métricas de KLD y acuerdo top-1 para 18 variantes, lo que lo convierte en un recurso para investigadores que estudien el impacto de la cuantización en arquitecturas híbridas con expertos enrutados y atención recurrente.
-- Integración en pipelines de CI/CD para validación de modelos: la metodología del autor (prueba de respuesta conocida, KLD contra referencia, umbral del 95 % top-1) es replicable como test automatizado de aceptación de cuantizaciones en producción.
-- Prototipado rápido de aplicaciones conversacionales: al estar etiquetado como `endpoints_compatible`, puede desplegarse tras un endpoint compatible con la API de Hugging Face para pruebas de concepto sin necesidad de infraestructura propia.
-- Investigación sobre sensibilidad a la cuantización: la tabla comparativa de 18 cuantizaciones con sus métricas permite estudiar qué rangos de bits preservan el comportamiento del modelo y dónde aparecen fallos (las variantes IQ2 e IQ1 muestran colapso total con acuerdos top-1 entre 0,0 % y 0,3 %).
+- Despliegue en hardware de consumo con calidad controlada: usar `ZAYA1-8B-ZQ8L0b.gguf` (10,90 GB) en una GPU con 12-16 GB de VRAM permite servir un modelo de 8,84 mil millones de parámetros con un 96,7 % de coincidencia top-1 frente a F16, un compromiso cuantificado y verificable que no suele documentarse en otras conversiones GGUF.
+- Evaluación comparativa de cuantizaciones: el repositorio funciona como banco de pruebas para estudiar cómo degrada la cuantización a una arquitectura con expertos enrutados y atención recurrente; las tablas de KLD y top-1 permiten correlacionar tamaño de fichero con pérdida de calidad y decidir umbrales de publicación para otros modelos.
+- Inferencia en CPU con llama.cpp: las mediciones de velocidad incluyen ejecución en CPU (la tabla de calidad se midió en CPU con `llama-perplexity`), por lo que es viable desplegar el modelo en servidores sin GPU para tareas de baja concurrencia donde el throughput no sea crítico.
+- Servicio conversacional de baja latencia en GPU integrada: el autor reporta aproximadamente 46,9 tok/s de decodificación en Strix Halo con el fichero ZQ8L0b, lo que habilita asistentes conversacionales interactivos en equipos compactos sin GPU dedicada.
+- Archivado y reproducibilidad de cuantizaciones: al publicar ficheros con receta de generación, fecha, pin de compilación y métricas asociadas, el repositorio sirve como referencia reproducible para auditar regresiones en futuras versiones de llama.cpp o del motor 1bit.
+- Investigación sobre sensibilidad a la cuantización: los datos muestran que Q8_0 cae al 91,6 % de top-1 y Q4_K_M al 69,3 %, cifras notablemente peores que las típicas en transformers densos; esto es material directo para estudiar el impacto de la cuantización en arquitecturas híbridas con enrutamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor proporciona métricas de calidad de cuantización y velocidad de inferencia:
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible. Los datos publicados son métricas de fidelidad de cuantización y velocidad de inferencia.
 
-| Archivo | Tamaño (GB) | KLD media vs F16 | Acuerdo top-1 | Velocidad HRX pp512 / tg128 (tok/s) |
+| Fichero | Tamano (GB) | KLD medio vs F16 | Coincidencia top-1 | pp512 / tg128 (tok/s, HRX) |
 |---|---|---|---|---|
-| ZAYA1-8B-ZQ8L0b.gguf | 10,90 | 0,0075 vs BF16 | 96,7 % | 553 / 46,9 |
 | zaya1-8b-f16.gguf | 17,74 | 0 (referencia) | 100 % | 1.439 / 47 |
+| ZAYA1-8B-ZQ8L0b.gguf | 10,90 | 0,0075 | 96,7 % | 553 / 46,9 |
 | zaya1-8b-Q8_0.gguf | 9,49 | 0,0320 | 91,6 % | 6.273 / 87 |
 | zaya1-8b-Q6_K.gguf | 7,35 | 0,1089 | 85,1 % | 5.376 / 97 |
 | zaya1-8b-Q5_K_M.gguf | 6,43 | 0,2186 | 79,2 % | 5.908 / 92 |
 | zaya1-8b-Q4_K_M.gguf | 5,57 | 0,5722 | 69,3 % | 5.975 / 134 |
+| zaya1-8b-IQ4_XS.gguf | 4,96 | 0,5776 | 69,1 % | 3.799 / 92 |
 | zaya1-8b-Q3_K_M.gguf | 4,51 | 0,9299 | 60,7 % | 4.682 / 98 |
 | zaya1-8b-IQ3_XXS.gguf | 3,66 | 1,9008 | 45,1 % | 1.203 / 61 |
 
-Las cuantizaciones Q2_K, IQ2_M, IQ2_S, IQ2_XXS e IQ1_M no se publicaron porque fallaron la prueba de respuesta conocida, con acuerdos top-1 entre 0,0 % y 38,6 % y KLD entre 2,74 y 13,85.
+Las cuantizaciones Q2_K, IQ2_M, IQ2_S, IQ2_XXS e IQ1_M se midieron pero no se publicaron: fallaron la comprobación de respuesta conocida con bucles o ruido, coherente con sus KLD de 2,74 a 13,85. La columna de velocidad procede de un barrido de octubre de 2026 sobre GPU HRX con ficheros propios de ese barrido, no re-medidos sobre los bytes actuales del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ZQ8L0b requiere aproximadamente 10,90 GiB; Q8_0 unos 9,49 GB; Q6_K unos 7,35 GB; Q4_K_M unos 5,57 GB; las variantes IQ3 rondan los 3,66-4,84 GB.
-- GPU recomendadas: el autor reporta pruebas en HRX GPU (plataforma Strix Halo) con velocidades de 46,9 tok/s en decodificación para ZQ8L0b. No se especifican modelos concretos como A100, H100 o RTX 4090 en la información disponible.
-- Cabe en GPU de consumo: sí, la mayoría de variantes caben en GPUs con 8-16 GB de VRAM; ZQ8L0b y F16 requieren 12-24 GB respectivamente.
-- Opciones de despliegue: llama.cpp (fork del motor 1bit con el pin `7c4f4885`), endpoints compatibles con la API de Hugging Face. No se confirma compatibilidad con vLLM, TGI u Ollama en la información disponible.
-- Latencia y throughput: 46,9 tok/s de decodificación y 553 tok/s de prefill para ZQ8L0b en HRX GPU; Q4_K_M alcanza 134 tok/s de decodificación en la misma plataforma; la validación en CPU se realizó con llama.cpp estándar, reportando 96,25 % de acuerdo top-1 en CPU para ZQ8L0b.
+- VRAM estimada para inferencia: aproximadamente 12-14 GB para ZQ8L0b (10,90 GB de pesos más caché KV y overhead), 11-12 GB para Q8_0, 6-7 GB para Q4_K_M y 5-6 GB para IQ3_XXS, sin contar la caché KV que depende de la longitud de contexto.
+- GPU recomendadas: el autor valida sobre GPU HRX (Strix Halo, GPU integrada AMD). Para el resto de hardware no hay datos publicados; por tamaño, una RTX 4090 (24 GB) aloja cualquier cuantización del repositorio, y una RTX 4060 Ti de 16 GB aloja ZQ8L0b con margen ajustado.
+- Cabe en GPU de consumo: sí, desde GPUs de 8 GB con cuantizaciones IQ3 (a costa de una calidad top-1 del 45-54 %, por debajo del umbral recomendado por el autor). Para calidad aceptable se recomienda un mínimo de 12 GB.
+- Opciones de despliegue: llama.cpp (ruta validada por el autor), motor 1bit con backend HRX, y cualquier runtime compatible con GGUF. No se documenta compatibilidad con vLLM, TGI ni Ollama en la información disponible.
+- Latencia y throughput: 46,9 tok/s de decodificación y 553 tok/s de prefill en Strix Halo con ZQ8L0b; 47 tok/s de decodificación y 1.439 tok/s de prefill con F16 en la misma plataforma. El autor señala que la velocidad de decodificación pasó de 20,9 a 46 tok/s al mover la cabeza de 262.147 filas a la GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato GGUF | Notas |
-|---|---|---|---|---|---|
-| ZAYA1-8B (este, vía 1bit-MONSTER) | 8,84 mil millones | no disponible | Apache 2.0 | Sí, 18 variantes | Primera conversión GGUF de ZAYA1; metodología de validación explícita |
-| Zyphra/ZAYA1-8B (original) | 8,84 mil millones | no disponible | Apache 2.0 | No (safetensors/BF16) | Modelo base de referencia; sin cuantizaciones oficiales |
-| Alternativas de ~8B en GGUF | no disponible | no disponible | varía | sí | No se dispone de datos comparativos de rendimiento en la información proporcionada |
-
-No se dispone de información suficiente para comparar el rendimiento de ZAYA1-8B con modelos de tamaño similar en benchmarks estándar.
+No disponible. La información proporcionada no incluye datos de benchmarks de tareas que permitan una comparación significativa con otros modelos de 8 mil millones de parámetros, ni se detallan alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Sensibilidad extrema a la cuantización: solo ZQ8L0b supera el umbral del 95 % de acuerdo top-1; el resto de variantes publicadas queda por debajo, y las de 4 bits o menos pierden entre un 30 % y un 55 % de acuerdo top-1, lo que las hace inadecuadas para producción sin validación específica.
-- Las cuantizaciones de 2 bits e inferiores no se publicaron por colapso del modelo (acuerdo top-1 cercano a 0 %), lo que indica que no es viable comprimir por debajo de ~3,6 GB sin degradación severa.
-- Riesgo de alucinación: no evaluado en la información disponible; la prueba de respuesta conocida (capital de Francia) es un test mínimo que no cubre alucinaciones en dominios abiertos.
-- Idiomas soportados no especificados: no hay garantía de rendimiento multilingüe más allá de lo que el modelo base ofrezca.
-- Compatibilidad de despliegue limitada: la conversión se validó con el fork de llama.cpp del motor 1bit en un pin concreto; no se confirma funcionamiento en otras implementaciones (vLLM, TGI, Ollama).
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre la fidelidad de las cuantizaciones no recomendadas.
-- El repositorio ocupa 139,7 GB, lo que puede ser problemático para descargas parciales; se recomienda descargar solo el archivo ZQ8L0b.
+- Sensibilidad extrema a la cuantización: todas las cuantizaciones salvo ZQ8L0b quedan por debajo del 95 % de coincidencia top-1 frente a F16, y las de 4 bits caen al 66-71 %. Usar Q4_K_M o inferiores en producción supone una degradación sustancial, no marginal.
+- El fichero recomendado (ZQ8L0b) es una cuantización propietaria del autor, no un estándar de llama.cpp; su portabilidad a otros runtimes distintos del motor 1bit o del fork de llama.cpp del autor no está garantizada.
+- Las velocidades publicadas proceden de un barrido de octubre de 2026 sobre GPU HRX con ficheros de esa fecha; no se han re-medido sobre los bytes actuales y no son extrapolables a otras GPUs.
+- No hay información sobre sesgos, riesgo de alucinación ni comportamiento multilingüe en esta conversión; deben consultarse en la model card del modelo base.
+- Idiomas soportados no declarados: no se puede asumir un rendimiento adecuado en castellano sin evaluación previa.
+- La licencia Apache 2.0 permite uso comercial, pero se aplica al modelo base; conviene verificar que la model card de Zyphra/ZAYA1-8B no añada restricciones adicionales.
+- El repositorio estuvo bajo revisión (engine#3660) por publicar cuantizaciones por debajo del umbral de calidad del autor; los ficheros afectados siguen accesibles y podrían descargarse por error si no se lee la recomendación.
+- No se documentan capacidades de tool calling, agentes ni modo thinking para esta conversión.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/ZAYA1-8B-GGUF
+- Repositorio GGUF: https://huggingface.co/1bit-MONSTER/ZAYA1-8B-GGUF
 - Modelo base: https://huggingface.co/Zyphra/ZAYA1-8B
-- Motor 1bit engine: https://github.com/1bit-MONSTER/engine
-- Issue de revisión de calidad: https://github.com/1bit-MONSTER/engine/issues/3660
-- Familias de modelos del autor: https://huggingface.co/1bit-MONSTER#families
+- Motor 1bit: https://github.com/1bit-MONSTER/engine
+- Issue de revisión de cuantizaciones: https://github.com/1bit-MONSTER/engine/issues/3660
+- Familias del autor: https://huggingface.co/1bit-MONSTER#families
 - Punto de entrada del autor: https://huggingface.co/1bit-MONSTER#start-here

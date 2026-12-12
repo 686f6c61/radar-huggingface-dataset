@@ -2,103 +2,102 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-ExpertsFirst-GGUF es una cuantizacion experimental en formato GGUF del checkpoint Qwen/Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) multimodal de tipo image-text-to-text. La publica el usuario Gerlan bajo licencia Apache 2.0, manteniendo la licencia del checkpoint original de Qwen. El objetivo declarado es permitir la inferencia local de un modelo MoE de gran tamano en hardware de consumo: concretamente, una RTX 3060 con 12 GB de VRAM y 32 GB de RAM de sistema.
+Qwen4-35B-A3B-ExpertsFirst-GGUF es una cuantizacion experimental en formato GGUF del checkpoint Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) multimodal desarrollado por el equipo Qwen de Alibaba. La publica el usuario independiente Gerlan bajo licencia Apache 2.0, con un empaquetado propio denominado "ExpertsFirst" que reorganiza los tensores cuantizados por rol (expertos enrutados, embeddings, proyector de vision) para permitir inferencia local en hardware de gama consumer.
 
-La innovacion principal no esta en el modelo base sino en el empaquetado: los tensores cuantizados se reorganizan por rol ("ExpertsFirst"), de modo que los tensores de los expertos enrutados se agrupan en los primeros shards y el resto de pesos (incluida la tabla de embeddings por capa de 11,52 GB en IQ4_NL) se aisla en un tercer shard. Esto permite cargar selectivamente las partes calientes en VRAM y delegar el resto en memoria host, con un runtime parcheado que habilita host share para las 40 capas MoE.
+El objetivo declarado es ejecutar un modelo de aproximadamente 55.500 millones de parametros totales en una unica GPU RTX 3060 de 12 GB de VRAM combinada con 32 GB de RAM de sistema, mediante cuantizacion mixta de baja precision (IQ2_XS, IQ2_S e IQ4_NL) y volcado parcial de capas MoE a memoria host. El repositorio ocupa 24,2 GB y se distribuye en tres shards numerados mas un proyector de vision separado de 614 MB.
 
-El resultado es un artefacto de 23,59 GB que, segun el autor, alcanza 50,33 tokens/s en frio y una mediana de 59,36 tokens/s en caliente sobre el hardware citado, con 65.536 tokens de capacidad de contexto y cache KV en Q8. Es una publicacion de nicho, con 1.255 descargas y orientada a experimentation local mas que a produccion.
+La relevancia de esta ficha es doble: por un lado documenta el modelo base Qwen4-35B-A3B, de arquitectura MoE con capacidades image-text-to-text; por otro, describe un caso practico de cuantizacion agresiva con benchmark reproducible en hardware modesto. No obstante, los datos disponibles sobre el modelo base son escasos y muchos parametros tecnicos deben marcarse como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), multimodal image-text-to-text |
-| Parametros totales | 55.518.065.792 (55,5 mil millones, segun safetensors del checkpoint base) |
-| Parametros activos | 35B segun la denominacion del modelo base (dato no verificado en la informacion disponible) |
-| Longitud de contexto | 65.536 tokens de capacidad en el preset de benchmark (contexto nativo del modelo base: no disponible) |
-| Tipos de cuantizacion | Mixta: IQ2_XS (gate y up de expertos enrutados), IQ2_S (down de expertos), IQ4_NL (tabla de embeddings por capa), Q8_0 (proyector de vision) |
+| Arquitectura | Mezcla de expertos (MoE) transformer, multimodal image-text-to-text; 40 capas MoE segun la model card |
+| Parametros totales | 55.518.065.792 (~55,5 mil millones, dato de safetensors) |
+| Parametros activos | no disponible (el nombre "A3B" sugiere ~3 mil millones activos, pero no se confirma en la informacion) |
+| Longitud de contexto | 65.536 tokens de capacidad en el preset de benchmark; contexto nativo del modelo base no disponible |
+| Tipos de cuantizacion | Mixta: IQ2_XS (gate y up de expertos), IQ2_S (down de expertos), IQ4_NL (tabla de embeddings), Q8_0 (proyector de vision), Q8 KV cache |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (3 shards principales + 1 archivo separado de proyector de vision) |
+| Formato de pesos | GGUF (3 shards) + proyector de vision GGUF separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos de 55,5 mil millones de parametros totales y aproximadamente 35B activos por token, con capacidad multimodal (procesa imagen y texto y genera texto). La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; esos datos corresponden a la model card del checkpoint original de Qwen, que no se ha incluido en la informacion proporcionada.
+El modelo base es un transformer de mezcla de expertos con enrutamiento por token y 40 capas MoE, segun se desprende de la model card del autor de la cuantizacion. El pipeline declarado es image-text-to-text, lo que implica un codificador de vision acoplado mediante un proyector multimodal. El checkpoint original pesa 55,5 mil millones de parametros totales; el sufijo "A3B" del nombre sugiere del orden de 3 mil millones de parametros activos por token, aunque este dato no se confirma explicitamente en la informacion disponible.
 
-La aportacion tecnica de esta ficha es el empaquetado ExpertsFirst y la cuantizacion mixta guiada por una importance matrix local. Los tensores de los expertos enrutados se reparten en dos shards (75 y 45 tensores respectivamente), con proyecciones gate y up en IQ2_XS y proyecciones down en IQ2_S. El tercer shard contiene la tabla de embeddings por capa de 11,52 GB en IQ4_NL, y el proyector de vision se distribuye aparte en un archivo Q8_0 de 614 MB. Los dos primeros shards suman 12,07 GB y son los que se cargan en la "arena" de VRAM en la prueba local. El runtime empleado, RustingStrata v1.5.1 (y posteriores), incorpora un parche de Windows que acepta la direccion de dispositivo CUDA devuelta para memoria host registrada cuando difiere de la direccion de CPU, lo que habilita el host share en las 40 capas MoE.
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o similares en el checkpoint original. La innovacion tecnica documentada corresponde a la cuantizacion: Gerlan aplica una matriz de importancia local (imatrix) sobre el checkpoint original y despues reagrupa los tensores por rol en el empaquetado "ExpertsFirst". Los dos primeros shards suman 12,07 GB y contienen los expertos enrutados; el tercer shard aloja la tabla de embeddings por capa de 11,52 GB en IQ4_NL. El runtime parcheado habilita host share para las 40 capas MoE, lo que permite descargar parte de los expertos a RAM.
 
 ## Capacidades
 
 - Generacion de texto conversacional multi-turno, segun el tag "conversational" del repositorio.
-- Procesamiento de imagen y texto de entrada (pipeline image-text-to-text), con proyector de vision separado en Q8_0.
-- Razonamiento con modo de razonamiento desactivable: el benchmark se ejecuto con "reasoning disabled", lo que implica que el modelo base soporta un modo de razonamiento activable.
-- Decodificacion especulativa mediante MTP (multi-token prediction), desactivada en el benchmark pero presente en el preset.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; el repositorio no declara idiomas.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" sugiere exposicion via API compatible con OpenAI en el runtime RustingStrata (http://127.0.0.1:18786/v1).
+- Procesamiento de imagen y texto combinados (pipeline image-text-to-text), con proyector de vision dedicado.
+- Razonamiento con modo thinking: el benchmark desactiva explicitamente el razonamiento, lo que implica que el modelo base lo soporta mediante etiquetas think.
+- Capacidades de codigo y matematicas: no confirmadas en la informacion disponible.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (los idiomas no se listan en el repositorio).
+- Compatibilidad con endpoints estilo OpenAI: el preset expone una API en http://127.0.0.1:18786/v1.
 
 ## Casos de uso
 
-- Inferencia local en GPU de consumo: el caso de uso central del artefacto. Con 12 GB de VRAM y 32 GB de RAM se puede servir un MoE de 55,5B totales gracias al reparto entre shards cargados en VRAM y pesos en memoria host, con decodificacion de aproximadamente 59 tokens/s en caliente.
-- Asistentes conversacionales con contexto largo: el preset configura 65.536 tokens de contexto con cache KV en Q8, suficiente para mantener conversaciones multi-turno extensas o procesar documentos largos junto a imagenes en una sola sesion.
-- Analisis de imagenes con descripcion textual: el proyector de vision en Q8_0 permite alimentar capturas, diagramas o fotografias y obtener descripciones o respuestas en texto, con el coste de vision delegado a CPU mediante la variable STRATA_VISION_CPU.
-- Experimentacion e investigacion sobre cuantizacion MoE: el empaquetado ExpertsFirst y la mezcla IQ2_XS/IQ2_S/IQ4_NL sirven como banco de pruebas para estudiar el impacto de cuantizaciones agresivas en modelos con expertos enrutados y para validar tecnicas de offloading selectivo.
-- Despliegue de bajo coste en estaciones de trabajo Windows: con el ejecutable oficial de RustingStrata y el preset incluido, se levanta un servidor compatible con la API de OpenAI en localhost, util para prototipos internos sin depender de la nube.
-- Procesamiento por lotes de prompts largos con reutilizacion de cache: la diferencia entre el tiempo hasta el primer token en frio (34,58 s) y en caliente (0,201 s) con reutilizacion de 32.739 tokens hace viable reutilizar un mismo contexto largo para multiples consultas cortas.
-- Evaluacion comparativa de runtimes: los datos de benchmark con hash del ejecutable y mediciones por ejecucion permiten reproducir y comparar el rendimiento de RustingStrata frente a otros backends GGUF en el mismo hardware.
+- Inferencia local en GPU consumer: el empaquetado esta disenado para correr en una RTX 3060 de 12 GB con 32 GB de RAM, lo que permite desplegar un MoE de 55,5 mil millones de parametros en una estacion de trabajo domestica sin GPU de datacenter.
+- Prototipado de asistentes multimodales: al aceptar entrada de imagen y texto, sirve para validar flujos de descripcion de imagenes, respuesta a preguntas visuales o extraccion de informacion de capturas y documentos escaneados en local.
+- Evaluacion de cuantizaciones agresivas: el repositorio incluye benchmark.json, benchmark-prompt.txt y un preset reproducible, utiles para investigadores que quieran medir el impacto de IQ2_XS/IQ2_S en calidad y velocidad frente al checkpoint original.
+- Chat conversacional con contexto largo: la capacidad de 65.536 tokens del preset permite mantener conversaciones extensas o procesar documentos largos, con reutilizacion de cache de prompt que reduce el tiempo al primer token de 34,58 s a 0,201 s en caliente.
+- Entornos con requisitos de privacidad: al ejecutarse integramente en local mediante RustingStrata, los datos no salen del equipo, adecuado para prototipos con informacion sensible.
+- Experimentacion con empaquetados por rol: el esquema ExpertsFirst y el host share de capas MoE sirven como referencia para ingenieros que disenen sus propias estrategias de offload en llama.cpp u otros runtimes GGUF.
+- Educacion y docencia: permite demostrar el funcionamiento interno de un MoE y el efecto de la cuantizacion mixta en un equipo de laboratorio asequible.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son los del benchmark local del autor, no benchmarks academicos estandar (MMLU, HumanEval, GSM8K, etc.), que no estan disponibles en la informacion proporcionada.
+Los unicos datos publicados corresponden al benchmark local del autor de la cuantizacion, no a benchmarks academicos del modelo base. Entorno: Windows 11 Pro, Intel Core i7-9700F, 32 GB RAM, RTX 3060 12 GB, RustingStrata v1.5.1, contexto de 65.536 tokens, KV cache Q8, una peticion simultanea, 4 hilos, host share 2 y MTP desactivado. Prompt de 32.744 tokens y generacion de 256 tokens con razonamiento desactivado.
 
-Entorno: Windows 11 Pro, Intel Core i7-9700F, 32 GB de RAM, RTX 3060 de 12 GB, RustingStrata v1.5.1 con parche de Windows, contexto de 65.536 tokens, cache KV Q8, una peticion simultanea, 4 hilos, host share 2, MTP desactivado. Prompt de 32.744 tokens, generacion de 256 tokens con razonamiento desactivado.
-
-| Cache de prompt | Ejecuciones | Tokens/s de decodificacion | Tiempo hasta el primer token |
+| Cache de prompt | Ejecuciones | Tokens/s de decodificacion | Tiempo al primer token |
 |---|---:|---:|---:|
 | Frio | 1 | 50,33 | 34,58 s |
 | Caliente | 3 | 59,36 (mediana) | 0,201 s (mediana) |
 
-Muestras de decodificacion en caliente, en orden: 63,81, 58,42 y 59,36 tokens/s. En frio no se reutilizo ningun token del prompt; en caliente se reutilizaron 32.739 tokens por ejecucion.
+Las muestras en caliente fueron 63,81, 58,42 y 59,36 tokens/s. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks academicos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: 12 GB es el minimo practico segun el autor; los dos primeros shards (12,07 GB) se cargan en la arena de VRAM y el resto se delega en memoria host.
-- RAM de sistema: 32 GB en la configuracion de referencia; imprescindible para alojar el shard de embeddings de 11,52 GB y el resto de pesos no cargados en GPU.
-- GPU recomendadas: RTX 3060 de 12 GB (probada). Cualquier GPU con 12 GB o mas de VRAM deberia poder ejecutar el preset; con 16-24 GB se podria reducir el offloading. No hay datos de rendimiento en A100, H100 o RTX 4090 en la informacion disponible.
-- Cabe en GPU de consumo: si, en RTX 3060 de 12 GB con 32 GB de RAM, con decodificacion cercana a 59 tokens/s en caliente.
-- Opciones de despliegue: RustingStrata (runtime previsto por el autor, version 1.6.1 o superior en Windows x64; el fix de CUDA host share esta incluido upstream desde 1.6.0). El formato GGUF es compatible en teoria con otros backends GGUF, pero el empaquetado ExpertsFirst y el preset estan disenados para RustingStrata; no hay datos de funcionamiento en llama.cpp, Ollama, vLLM o TGI.
-- Latencia y throughput: 34,58 s hasta el primer token en frio con 32.744 tokens de prompt; 0,201 s en caliente con cache; 50,33 tokens/s en frio y 59,36 tokens/s de mediana en caliente.
+- VRAM estimada: los dos primeros shards (expertos enrutados) suman 12,07 GB y se cargan en la arena de la GPU; el tercer shard de embeddings (11,52 GB) y el proyector de vision (614 MB) completan el total de 23,59 GB, con parte descargada a RAM host.
+- Configuracion minima validada: RTX 3060 de 12 GB + 32 GB de RAM de sistema + CPU Intel Core i7-9700F.
+- GPU recomendadas: RTX 3060 12 GB como minimo validado; con mas VRAM se puede reducir el host share de las 40 capas MoE y mejorar la latencia. No hay datos para A100, H100 ni RTX 4090 en la informacion disponible.
+- Cabe en GPU consumer: si, al menos en RTX 3060 12 GB con 32 GB de RAM; no se documentan pruebas en otras consumer.
+- Opciones de despliegue: RustingStrata 1.6.1 o superior (runtime recomendado por el autor, con fix de host share CUDA en Windows desde 1.6.0); al ser GGUF, es tecnicamente compatible con llama.cpp y derivados, aunque el empaquetado ExpertsFirst esta pensado para el preset strata.toml.
+- Latencia y throughput: 50,33 tokens/s en frio y 59,36 tokens/s de mediana en caliente; primer token de 34,58 s en frio y 0,201 s con cache reutilizada, sobre el hardware indicado.
 
 ## Comparativa con modelos similares
 
-No hay datos de benchmarks ni especificaciones de alternativas en la informacion proporcionada, por lo que la comparacion cuantitativa no esta disponible. Como referencia estructural, se puede contrastar con el propio checkpoint base y con cuantizaciones GGUF convencionales del mismo modelo:
+No se dispone de datos de rendimiento del modelo base Qwen4-35B-A3B ni de sus alternativas en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. A continuacion se comparan unicamente los atributos documentados.
 
 | Modelo | Parametros totales | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gerlan/Qwen4-35B-A3B-ExpertsFirst-GGUF | 55,5B | 65.536 (preset) | GGUF mixto con reparto por rol | Apache 2.0 | Hugging Face, 1.255 descargas |
-| Qwen/Qwen4-35B-A3B (base) | 55,5B | no disponible | safetensors | Apache 2.0 | Hugging Face |
-| Cuantizaciones GGUF estandar del mismo base | 55,5B | no disponible | GGUF uniforme | Apache 2.0 | no disponible en la informacion proporcionada |
+| Qwen4-35B-A3B-ExpertsFirst-GGUF (esta ficha) | ~55,5 mil millones | 65.536 (preset) | GGUF mixto IQ2/IQ4/Q8 | Apache 2.0 | Hugging Face, 1.642 descargas |
+| Qwen4-35B-A3B (base) | ~55,5 mil millones | no disponible | safetensors | Apache 2.0 | Hugging Face (Qwen) |
+| Alternativas de mismo tamano | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Cuantizacion muy agresiva: los expertos enrutados usan IQ2_XS e IQ2_S, lo que degrada la calidad respecto al checkpoint original; no se han publicado evaluaciones de calidad (perplejidad, benchmarks) que cuantifiquen esa perdida.
-- Artefacto experimental: el autor lo etiqueta explicitamente como experimental y version v0.1; no hay garantias de estabilidad ni de soporte a largo plazo.
-- Dependencia de un runtime concreto: el preset y el reparto por shards estan pensados para RustingStrata; ejecutarlo en otros backends GGUF puede no funcionar o requerir ajustes no documentados.
-- Entorno de referencia muy especifico: los datos de rendimiento provienen de una unica configuracion (Windows 11, i7-9700F, RTX 3060, RustingStrata v1.5.1 con parche); no son extrapolables a Linux, otras GPU ni otros runtimes.
-- Una sola peticion simultanea en el benchmark: no hay datos de concurrencia ni de throughput agregado en produccion.
-- Idiomas no declarados: el repositorio no especifica que idiomas soporta el modelo, lo que impide garantizar calidad multilingue.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no hay evaluaciones de fidelidad ni de tasas de alucinacion en la informacion disponible.
-- Sesgos: no disponible; no se documentan evaluaciones de sesgo.
-- Licencia: Apache 2.0 permite uso comercial, pero se debe conservar la atribucion (archivo NOTICE) y cumplir las condiciones del checkpoint base de Qwen.
-- Nombres de archivo inconsistentes: la model card referencia `gerlanss/Qwen4-35B-A3B-ExpertsFirst-IQ2-Mixed-GGUF` y `Qwen4-35B-A3B-3060-ExpertsFirst-00001-of-00003.gguf`, mientras que el ID del repositorio es `Gerlan/Qwen4-35B-A3B-ExpertsFirst-GGUF`; conviene verificar los nombres reales antes de descargar.
-- Vision delegada a CPU: con STRATA_VISION_CPU activado, el procesamiento de imagenes se ejecuta en CPU, lo que anade latencia en cargas con muchas imagenes.
+- Cuantizacion muy agresiva: IQ2_XS e IQ2_S en los expertos enrutados degradan la calidad frente al checkpoint original; no se publican metricas de perplejidad ni evaluaciones de calidad que cuantifiquen esa perdida.
+- Version experimental etiquetada v0.1: el autor la describe como experimental y el benchmark se ejecuto con un parche especifico de Windows, lo que reduce la reproducibilidad fuera de ese entorno.
+- Dependencia de un runtime concreto: el preset y el host share estan disenados para RustingStrata; otros runtimes GGUF pueden no interpretar correctamente el empaquetado ExpertsFirst.
+- Rendimiento limitado a una sola peticion simultanea en el benchmark; no hay datos de concurrencia ni de throughput agregado.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad ni de tasas de alucinacion para el modelo base ni para esta cuantizacion.
+- Sesgos: no disponible; no se documentan analisis de sesgo.
+- Idiomas: no se listan los idiomas soportados, por lo que no se puede garantizar calidad multilingue.
+- Capacidades de codigo, matematicas, tool calling y agentes: no confirmadas en la informacion disponible.
+- Licencia Apache 2.0 permite uso comercial, pero el autor de la cuantizacion no ofrece garantias y el modelo base debe verificarse en su repositorio original.
+- El repositorio tiene 0 likes y 1.642 descargas, con actualizacion reciente (diciembre de 2026); se trata de un artefacto de la comunidad, no de un lanzamiento oficial de Qwen.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Gerlan/Qwen4-35B-A3B-ExpertsFirst-GGUF
-- Checkpoint base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Revision concreta del checkpoint base citada por el autor: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920
-- Runtime RustingStrata (repositorio): https://github.com/RustingStudio/RustingStrata
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Checkpoint fuente concreto: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920
+- Runtime RustingStrata: https://github.com/RustingStudio/RustingStrata
 - Release RustingStrata 1.6.1: https://github.com/RustingStudio/RustingStrata/releases/tag/v1.6.1
-- Pull request con el fix de CUDA host share en Windows: https://github.com/RustingStudio/RustingStrata/pull/227
+- Pull request del fix de host share CUDA en Windows: https://github.com/RustingStudio/RustingStrata/pull/227
+- Apoyo al autor: https://ko-fi.com/otimitare
+- Ficheros del repositorio citados en la model card: strata.toml, benchmark.json, benchmark-prompt.txt, LICENSE, NOTICE

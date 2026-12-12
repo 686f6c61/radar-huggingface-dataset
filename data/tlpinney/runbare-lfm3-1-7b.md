@@ -2,104 +2,102 @@
 
 ## Resumen
 
-runbare-lfm3-1.7b es un empaquetado de inferencia nativo para Apple Silicon del modelo LFM3-1.7B de Liquid AI, publicado por el usuario tlpinney en Hugging Face. No se trata de un modelo nuevo entrenado desde cero, sino de una distribucion binaria que combina los pesos del LFM3-1.7B con kernels Metal compilados especificamente para las familias de chips Apple M1, M2, M3 y M4, junto con un host de ejecucion propio denominado runbare-lfm3-metal. El objetivo es ejecutar el modelo en modo bare-metal sobre la GPU integrada de los Mac, sin dependencias de terceros.
+runbare-lfm3-1.7b es un paquete de inferencia "bare-metal" (sin dependencias de frameworks de alto nivel) para el modelo Liquid AI LFM3-1.7B, publicado por el usuario tlpinney en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una distribucion empaquetada del modelo LFM3-1.7B de Liquid AI junto con kernels nativos compilados para Apple Silicon (Metal) y para NVIDIA Blackwell (CUDA sm_121, orientado a DGX Spark). El repositorio ocupa 1,2 GB e incluye los pesos en formato MLX con cuantizacion afín de 4, 6 y 8 bits (group_size=64).
 
-El modelo subyacente, LFM3-1.7B, es un transformer de tipo tri-hibrido desarrollado por Liquid AI que combina tres mecanismos de atencion distintos: 13 capas de ShortConv, 6 capas de Full GQA (Grouped Query Attention) y 5 capas de Sliding-Window Attention. Con una dimension oculta de 2048 y una FFN de 7680, el modelo ocupa aproximadamente 1,08 GiB de RAM cuando se cuantiza en MLX affine con group_size=64 en precisiones de 4, 6 u 8 bits.
+El interes de esta publicacion es la ingenieria de despliegue: ofrece una imagen lista para ejecutar el modelo en hardware de consumo y de borde sin necesidad de instalar PyTorch, vLLM o llama.cpp. Incluye una biblioteca Metal nativa (lfm3.metallib, 195 KB para Apple9 y 207 KB para Apple7/Apple8) y una biblioteca CUDA C-ABI precompilada (librunbare_lfm3_cuda.so, 1,1 MB) que no requiere invocar nvcc en tiempo de compilacion.
 
-La relevancia de esta publicacion radica en su enfoque de despliegue: ofrece decodificacion especulativa exacta basada en prompt-lookup con rollback O(1), cache de prefijo de system prompt y comunicacion por socket Unix mediante el protocolo bare-engine-v1. En un Apple M3 con 100 GB/s de ancho de banda, alcanza 68,1 tok/s en decodificacion no especulativa y entre 76 y 140+ tok/s con decodificacion especulativa. Es, por tanto, una pieza orientada a desarrolladores que quieran integrar LFM3-1.7B en aplicaciones locales para macOS con latencias bajas y sin cadena de dependencias externas.
+La relevancia actual es doble: por un lado, demuestra que un modelo hibrido de 1,7B puede ejecutarse con 1,08 GiB de RAM en un Mac o en un DGX Spark; por otro, sirve como referencia de como empaquetar modelos de Liquid AI para despliegues de baja latencia y sin dependencias pesadas. La licencia de los pesos es la LFM Open License v1.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tri-hibrido: 13x ShortConv + 6x Full GQA + 5x Sliding-Window Attention (Lfm3ForCausalLM) |
-| Parametros totales | 1.7B (aproximado, segun nombre del modelo) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Tri-hibrida: 13x ShortConv + 6x Full GQA + 5x Sliding-Window Attention (Lfm3ForCausalLM) |
+| Parametros totales | 1,7B (segun nombre del modelo) |
+| Parametros activos | no disponible (no es MoE segun la informacion) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX affine group_size=64 en 4, 6 y 8 bits |
+| Tipos de cuantizacion | MLX afín group_size=64 en 4, 6 y 8 bits |
 | Idiomas soportados | no disponible |
 | Licencia | LFM Open License v1.0 |
-| Formato de pesos | Pesos MLX cuantizados, empaquetados con kernels Metal (.metallib); no se indica safetensors ni GGUF |
-| Dimension oculta (D) | 2048 |
+| Formato de pesos | MLX (cuantizacion afín); librerias nativas Metal y CUDA |
+| Dimension del modelo (D) | 2048 |
 | Dimension FFN | 7680 |
 | RAM en inferencia | 1,08 GiB |
-| Kernels incluidos | lfm3.metallib (195 KB, Apple9) y lfm3_apple7.metallib (207 KB, Apple7/Apple8) |
-| Host de ejecucion | runbare-lfm3-metal (bare-engine-v1, IPC por socket Unix) |
+| Tamano del repo | 1,2 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo subyacente es un transformer tri-hibrido que intercala tres tipos de capa: 13 capas de ShortConv, 6 capas de Full GQA y 5 capas de Sliding-Window Attention. Esta combinacion busca reducir el coste computacional de la atencion completa en contextos largos manteniendo capacidad expresiva, algo caracteristico de la familia LFM de Liquid AI. La dimension oculta es 2048 y la FFN es de 7680, coherente con un modelo de aproximadamente 1.700 millones de parametros.
+La arquitectura del modelo base es una variante hibrida propietaria de Liquid AI: 13 capas ShortConv (convoluciones de corto alcance), 6 capas Full GQA (Grouped Query Attention completa) y 5 capas de Sliding-Window Attention, con dimension oculta D=2048 y FFN de 7680. Esta combinacion busca reducir el coste computacional del attention clasico manteniendo capacidad de modelado de secuencias largas, algo caracteristico de la familia LFM de Liquid AI.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO, ya que la model card proporcionada se centra en el empaquetado de inferencia y no en el proceso de entrenamiento del modelo original. La innovacion tecnica destacable de esta publicacion no esta en el entrenamiento sino en el runtime: kernels Metal nativos que usan bfloat nativo y simdgroup_matrix<bfloat, 8, 8> en Apple9 (M3/M4) y emulacion IEEE RNE BF16 con simdgroup_matrix<float, 8, 8> en Apple7/Apple8 (M1/M2), seleccionados automaticamente en tiempo de ejecucion segun device.supportsFamily(.apple9). Ademas, incorpora decodificacion especulativa greedy-exact basada en prompt-lookup con rollback O(1) y cache de prefijo de system prompt.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, ya que la model card del paquete runbare no las detalla. La innovacion destacable de esta publicacion no esta en el entrenamiento sino en el empaquetado: kernels Metal 3.1 nativos con tipo bfloat, seleccion automatica de metallib segun la generacion de Apple Silicon (Apple9 para M3/M4, Apple7/Apple8 para M1/M2), una biblioteca CUDA compilada para Blackwell sm_121 con Tensor Cores BF16 de cuBLAS, y un protocolo IPC por socket Unix (bare-engine-v1) que permite hablar con el motor sin frameworks intermedios.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva mediante el modelo LFM3-1.7B subyacente.
-- Razonamiento y generacion de codigo: capacidades heredadas del modelo base, aunque no se detallan en la informacion disponible.
-- Decodificacion especulativa exacta (greedy-exact) basada en prompt-lookup, que acelera la generacion cuando el prompt comparte tokens con la salida.
-- Cache de prefijo de system prompt para reutilizar computo en conversaciones multi-turno.
-- Comunicacion por socket Unix mediante bare-engine-v1, pensada para integrarse con el daemon bared.
-- Ejecucion bare-metal sobre GPU Apple Silicon sin dependencias de terceros.
-- Soporte de cuantizacion en 4, 6 y 8 bits con MLX affine group_size=64.
-- Soporte de tool calling, function calling, agentes o modo thinking: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Vision o audio: no disponible; el modelo es de texto (Lfm3ForCausalLM).
+- Generacion de texto autoregresiva mediante el motor bare-engine-v1.
+- Decodificacion especulativa (speculative verify) con lotes B=4 y B=8, segun los benchmarks publicados.
+- Inferencia en Apple Silicon (M1, M2, M3, M4) mediante Metal.
+- Inferencia en NVIDIA Blackwell (sm_121) mediante CUDA, orientada a DGX Spark.
+- Cuantizacion seleccionable en 4, 6 y 8 bits (MLX afín).
+- Capacidades de tool calling, agentes, vision, audio o modo thinking: no disponibles en la informacion proporcionada.
+- Idiomas soportados: no disponibles.
 
 ## Casos de uso
 
-- Asistentes locales en macOS: el modelo se ejecuta integramente en la GPU del Mac con 1,08 GiB de RAM, lo que permite desplegar un asistente de texto sin conexion a internet y sin enviar datos a la nube, adecuado para entornos con requisitos de privacidad.
-- Generacion de texto en aplicaciones de escritorio nativas: el host runbare-lfm3-metal se comunica por socket Unix con el daemon bared, de modo que una aplicacion Cocoa o un proceso CLI puede solicitar generaciones con baja latencia (14,68 ms/token en M3 sin especulacion).
-- Prototipado rapido de pipelines de IA en Apple Silicon: al no tener dependencias de terceros, el binario se puede distribuir junto con la aplicacion y arrancar en 893 ms en frio, lo que simplifica el empaquetado y las pruebas en CI sobre runners macOS con M1/M2/M3/M4.
-- Chat multi-turno con cache de prefijo: la cache de system prompt evita recalcular el prefill en cada turno, lo que reduce el coste en conversaciones largas y hace viable un chatbot local con contexto repetido.
-- Aceleracion de tareas de autocompletado o edicion: la decodificacion especulativa por prompt-lookup es especialmente util cuando la salida esperada comparte fragmentos con el prompt (por ejemplo, reescritura de texto, resumen extractivo o completado de plantillas), alcanzando 76-140+ tok/s en M3.
-- Evaluacion comparativa de kernels Metal: investigadores que trabajen en optimizacion de inferencia pueden usar este paquete como referencia de implementacion de bfloat nativo y emulacion BF16 en distintas generaciones de GPU Apple.
-- Despliegue en dispositivos con recursos limitados: con cuantizacion de 4 bits y 1,08 GiB de RAM, el modelo cabe en Mac con 8 GB de memoria unificada, lo que permite integraciones en equipos de gama de entrada.
+- Despliegue local en Mac para asistentes personales: el modelo cabe en 1,08 GiB de RAM y arranca en menos de un segundo (893 ms en M3), lo que permite tener un asistente siempre disponible en el portatil sin depender de la nube.
+- Prototipado rapido en Apple Silicon: gracias a la seleccion automatica de metallib y a la compilacion con swiftc -O, un desarrollador puede integrar el motor en una app macOS sin instalar PyTorch.
+- Inferencia de borde en DGX Spark: con 8.785 tok/s de prefill y 154,9 tok/s de decode, es adecuado para tareas interactivas en un dispositivo de borde con GPU Blackwell.
+- Servicio de generacion de texto de baja latencia: el decode a 6,45 ms/token en DGX Spark permite construir un endpoint HTTP con tiempos de respuesta por debajo de 200 ms para respuestas cortas.
+- Evaluacion comparativa de cuantizaciones: al incluir pesos en 4, 6 y 8 bits, sirve para medir el impacto de la cuantizacion en calidad y velocidad sobre el mismo modelo base.
+- Educacion e investigacion: el codigo abierto del host (engines/lfm3/metal/ y engines/lfm3/cuda/) permite estudiar como se implementa un motor de inferencia nativo para arquitecturas hibridas.
+- Decodificacion especulativa en produccion: los ceilings de 548 tok/s (B=4) y 673 tok/s (B=8) en DGX Spark hacen viable usar verificacion especulativa en pipelines de generacion con requisitos de throughput.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados corresponden a los benchmarks de inferencia del empaquetado en un Apple M3 con 100 GB/s de ancho de banda:
+Los unicos datos publicados son los del paquete runbare, medidos sobre el modelo LFM3-1.7B cuantizado:
 
-| Carga de trabajo | Metrica |
-|---|---|
-| Arranque en frio | 893 ms (1,08 GiB de RAM) |
-| Prefill (T=395 / 512) | 816,1 / 931,2 tok/s |
-| Decodificacion (B=1, no especulativa) | 68,1 tok/s (14,68 ms/tok) |
-| Decodificacion especulativa (prompt-lookup, greedy-exact) | 76 - 140+ tok/s (B=4, verificacion en 19,67 ms) |
+| Metrica | Apple M3 (100 GB/s) | NVIDIA DGX Spark GB10 (273 GB/s, sm_121) |
+|---|---:|---:|
+| Arranque en frio (1,08 GiB) | 893 ms | 772 ms |
+| Prefill (T=512) | 931,2 tok/s (550 ms) | 8.785,4 tok/s (58,3 ms) |
+| Decode plano (B=1) | 68,1 tok/s (14,68 ms/tok) | 154,9 tok/s (6,45 ms/tok) |
+| Verificacion especulativa (B=4) | 19,67 ms (techo 203 tok/s) | 7,29 ms (techo 548 tok/s) |
+| Verificacion especulativa (B=8) | 32,87 ms (techo 243 tok/s) | 11,89 ms (techo 673 tok/s) |
 
-No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 1,08 GiB para los pesos cuantizados en el empaquetado MLX affine group_size=64 (precision exacta no desglosada por bit en la informacion disponible).
-- GPU soportadas: Apple9 (M3 y M4) con lfm3.metallib; Apple7 y Apple8 (M1 y M2) con lfm3_apple7.metallib, seleccionado automaticamente en tiempo de ejecucion.
-- GPU NVIDIA o AMD: no soportadas por este empaquetado, que es especifico de Metal.
-- Cabe en GPU de consumo: si, en cualquier Mac con chip de la familia Apple Silicon M1 o posterior; no aplica a GPU discretas de consumo como RTX 4090.
-- Opciones de despliegue: runbare-lfm3-metal como host nativo con el daemon bared y protocolo bare-engine-v1 sobre socket Unix. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este empaquetado.
-- Latencia y throughput: 14,68 ms/token en decodificacion no especulativa y 76-140+ tok/s con especulacion en M3; el prefill alcanza 816-931 tok/s segun la longitud del prompt.
+- RAM de inferencia: 1,08 GiB con los pesos cuantizados incluidos.
+- Apple Silicon: M1, M2 (metallib Apple7/Apple8) y M3, M4 (metallib Apple9, Metal 3.1 nativo con bfloat).
+- NVIDIA: GPU Blackwell con compute capability sm_121 (DGX Spark GB10); requiere cuBLAS con Tensor Cores BF16.
+- Cabe en GPU de consumo: si, en cualquier Mac con Apple Silicon y en GPUs NVIDIA Blackwell compatibles con sm_121; no se mencionan otras arquitecturas NVIDIA.
+- Despliegue: motor propio bare-engine-v1 sobre socket Unix; no usa vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: 14,68 ms/token en M3 y 6,45 ms/token en DGX Spark en decode plano.
+- Throughput: 68,1 tok/s (M3) y 154,9 tok/s (DGX Spark) en decode B=1.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Como referencia de categoria, el modelo subyacente LFM3-1.7B de Liquid AI se situa en el rango de 1.700 millones de parametros con arquitectura hibrida, pero no se han facilitado datos de rendimiento ni de contexto que permitan una comparacion rigurosa con alternativas de la misma familia o tamano.
-
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| runbare-lfm3-1.7b | 1.7B | no disponible | LFM Open License v1.0 | Hugging Face (tlpinney) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| runbare-lfm3-1.7b | 1,7B | no disponible | LFM Open License v1.0 | Hugging Face (13 descargas) |
+| Liquid AI LFM3-1.7B (original) | 1,7B | no disponible | LFM Open License v1.0 | pesos originales de Liquid AI |
+| Alternativas de ~1-2B (p. ej. Qwen, Llama) | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de rendimiento de calidad para comparar con otras alternativas; la comparativa se limita a parametros y licencia.
 
 ## Limitaciones y advertencias
 
-- La informacion disponible no detalla sesgos conocidos del modelo base; se recomienda evaluar el comportamiento en dominios sensibles antes de usarlo en produccion.
-- Riesgo de alucinacion inherente a los modelos de lenguaje de 1.7B parametros; no se han publicado evaluaciones de fidelidad en la informacion disponible.
-- Limitaciones de contexto e idioma: no se especifican en la model card; la longitud de contexto y los idiomas soportados figuran como no disponibles.
-- Restricciones de licencia: los pesos se distribuyen bajo la LFM Open License v1.0, que puede imponer condiciones al uso comercial; es necesario revisar el archivo LICENSE incluido antes de desplegar en produccion.
-- Dependencia de hardware: el empaquetado solo funciona en Apple Silicon (M1 o posterior); no es portable a GPU NVIDIA, AMD ni a CPU generica.
-- Dependencia de macOS y Metal: requiere las versiones de Metal 3.0 o 3.1 segun la familia de chip, lo que limita el soporte a versiones recientes del sistema operativo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion de la comunidad ni reportes independientes de fallos.
-- El host runbare-lfm3-metal se describe como de dependencias cero, pero su madurez y soporte a largo plazo no estan documentados en la informacion disponible.
+- Es un paquete de inferencia, no un modelo nuevo: la calidad depende enteramente del LFM3-1.7B original de Liquid AI.
+- Solo soporta plataformas concretas: Apple Silicon (Metal) y NVIDIA Blackwell sm_121; no hay soporte documentado para GPUs NVIDIA anteriores ni para CPU x86.
+- La licencia LFM Open License v1.0 puede imponer restricciones al uso comercial; es necesario revisar el archivo LICENSE incluido.
+- No se documentan sesgos, riesgo de alucinacion ni limitaciones de contexto o idioma en la informacion proporcionada.
+- El repositorio tiene muy poca traccion (13 descargas, 0 likes) y fue creado en diciembre de 2026; no hay evidencia de mantenimiento continuo.
+- El uso de kernels nativos compilados implica que la portabilidad a otras plataformas requiere trabajo adicional.
+- No se ofrecen garantias de calidad ni benchmarks de tareas downstream.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tlpinney/runbare-lfm3-1.7b
-- Repositorio del host runbare-lfm3-metal: mencionado en la model card, sin URL disponible en la informacion proporcionada.
-- Modelo base LFM3-1.7B de Liquid AI: no se proporciona enlace directo en la informacion disponible.
-- Licencia LFM Open License v1.0: incluida en el repositorio como archivo LICENSE.
+- Modelo base Liquid AI LFM3-1.7B: no disponible en la informacion proporcionada
+- Paper, blog o demo del paquete runbare: no disponible en la informacion proporcionada
+- Repositorio del motor bare-engine-v1: no disponible en la informacion proporcionada

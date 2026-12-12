@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "KosmosAI/Hackshack86",
+  "slug": "kosmosai-hackshack86",
+  "author": "KosmosAI",
+  "url": "https://huggingface.co/KosmosAI/Hackshack86",
+  "created_at": "2026-12-12T02:48:06.000Z",
+  "updated_at": "2026-12-12T02:48:06.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "code",
+    "qwen-coder",
+    "finetune",
+    "text-generation",
+    "en",
+    "base_model:DeepHat/DeepHat-V1-7B",
+    "base_model:quantized:DeepHat/DeepHat-V1-7B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7615616512,
+  "parameters_human": "7.62B",
+  "storage_bytes": 120190405190,
+  "storage_human": "120.2 GB",
+  "context_length": 32768,
+  "base_model": "WhiteRabbitNeo/WhiteRabbitNeo-V3-7B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

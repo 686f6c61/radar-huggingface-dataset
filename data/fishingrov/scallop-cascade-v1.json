@@ -5,7 +5,7 @@
   "author": "FishingROV",
   "url": "https://huggingface.co/FishingROV/scallop-cascade-v1",
   "created_at": "2026-12-08T10:28:58.000Z",
-  "updated_at": "2026-12-10T14:27:20.000Z",
+  "updated_at": "2026-12-11T09:32:19.000Z",
   "license": "mit-classifier-detector-terms-unclear",
   "license_family": "oss",
   "pipeline_tag": "object-detection",

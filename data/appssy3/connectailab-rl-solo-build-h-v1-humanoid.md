@@ -2,113 +2,92 @@
 
 ## Resumen
 
-connectailab-rl-solo-build-H-v1-Humanoid es un agente de aprendizaje por refuerzo (RL) entrenado con PPO para el entorno Humanoid-v5 de Gymnasium/MuJoCo, el escenario de control continuo de mayor dificultad de la suite. Lo desarrolla el usuario appssy3 en el marco del programa formativo CONNECT AI LAB · AI CITY BUILDERS (lección 7 de refuerzo). No es un modelo de lenguaje: es una política neuronal que controla 17 motores articulares de un cuerpo humanoide simulado a partir de 348 observaciones por paso (ángulos, velocidades, inercia y fuerzas de contacto en las plantas de los pies).
+connectailab-rl-solo-build-H-v1-Humanoid es un agente de aprendizaje por refuerzo (RL) entrenado para el entorno Humanoid-v5 de MuJoCo, uno de los problemas de control continuo de mayor dificultad en Gymnasium. Lo desarrolla el autor appssy3 en el marco del curso "AI City Builders" de CONNECT AI LAB, y su objetivo es que un cuerpo humanoide simulado de 17 actuadores aprenda a mantenerse en pie y dar sus primeros pasos. No es un modelo de lenguaje: es una politica Actor-Critic entrenada con PPO que mapea 348 observaciones sensoriales a 17 comandos de par articular.
 
-El objetivo declarado del autor es la fase 1 de locomoción: mantener el equilibrio bípedo estable. Según la model card, tras 100.000 pasos de entrenamiento con visualización GUI, la política alcanza una recompensa media de 435,0 puntos, una supervivencia media de 94,7 pasos y un récord de 126,0 pasos por episodio. Estos valores son declarados por el autor y no están verificados de forma independiente (`verified: false` en el model-index).
+El interes de esta ficha es distinto al de un LLM. Se trata de un artefacto educativo y reproducible de RL: arquitectura MLP pequena, hiperparametros declarados y una evaluacion publicada en la model card. Su relevancia actual es la de servir como referencia de partida (baseline) para quien quiera comparar curvas de aprendizaje en Humanoid-v5 con un presupuesto de entrenamiento modesto de 100.000 pasos.
 
-El interés del artefacto es principalmente didáctico y de reproducibilidad: documenta hiperparámetros concretos (PPO con clipping 0,2 y GAE lambda 0,95, MLP actor-crítico de 2 capas con 256 unidades ocultas) y adjunta vídeo de replay y curva de aprendizaje. No obstante, el repositorio tiene 0 GB, 0 descargas y 0 likes, y la model card no incluye instrucciones de carga ni el código de entrenamiento, lo que limita su reutilización directa.
+El autor describe el estado del agente como "primera etapa de gateo": equilibrio bipedo conseguido, sin locomocion estable todavia. El repositorio ocupa 0,0 GB segun Hugging Face, lo que es coherente con un checkpoint de una red MLP de dos capas y 256 unidades ocultas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Actor-Critic con MLP de 2 capas (256 unidades ocultas) para política y función de valor |
-| Parametros totales | no disponible |
+| Arquitectura | Actor-Critic con MLP de 2 capas, 256 unidades ocultas |
+| Parametros totales | no disponible (estimable en el orden de 10^5, no declarado) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje; episodios de RL) |
+| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible (no procesa lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch (library_name: pytorch); formato de fichero concreto no disponible |
-
-Especificaciones del entorno y del entrenamiento, según la model card:
-
-| Parametro | Valor |
-|---|---|
-| Entorno | Gymnasium MuJoCo Humanoid-v5 |
-| Dimension de observacion | 348 (ángulos articulares, velocidades, inercia, contacto plantar) |
-| Dimension de accion | 17 (pares de torsión continuos en articulaciones) |
-| Algoritmo | PPO (clipping epsilon = 0,2; GAE lambda = 0,95) |
-| Pasos de entrenamiento | 100.000 timesteps (con visualización GUI) |
-| Framework | PyTorch |
+| Formato de pesos | no disponible (libreria declarada: pytorch) |
 
 ## Arquitectura y entrenamiento
 
-La política es una red neuronal de tipo actor-crítico con perceptrón multicapa de dos capas y 256 unidades ocultas por capa, entrenada con Proximal Policy Optimization sobre el entorno Humanoid-v5 de MuJoCo. La observación de 348 dimensiones se normaliza en tiempo real antes de alimentar la red, y la salida es un vector de 17 acciones continuas que representan pares de torsión aplicados a las articulaciones del cuerpo humanoide. PPO se configura con clipping de la ratio de probabilidad en 0,2 y estimación de ventaja generalizada (GAE) con lambda 0,95, valores estándar para control continuo.
+La politica es una red Actor-Critic con perceptron multicapa de dos capas y 256 unidades ocultas por capa. La entrada son 348 dimensiones de observacion del entorno Humanoid-v5: angulos articulares, velocidades, datos inerciales y fuerzas de contacto en las plantas de los pies, normalizadas en tiempo real. La salida son 17 acciones continuas de par motor, una por articulacion del cuerpo simulado.
 
-El entrenamiento declarado abarca 100.000 pasos temporales, una cifra muy reducida para Humanoid-v5: las políticas que logran marcha estable en este entorno suelen requerir del orden de millones de pasos (entre 10^7 y 10^8 en configuraciones habituales de PPO). Esto es coherente con el objetivo explícito de "fase 1" (mantener el equilibrio y dar los primeros pasos) y no con una locomoción completa. No se documenta composición de datos (es un entorno sintético), ni uso de RLHF/DPO (no aplica), ni innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+El algoritmo de optimizacion es PPO con recorte de epsilon de 0,2 y lambda de GAE de 0,95. El entrenamiento declarado es de 100.000 pasos temporales con visualizacion por GUI, una cifra muy baja para Humanoid-v5, donde las politicas de referencia suelen requerir varios millones de pasos. No se mencionan datos de RLHF, DPO ni innovaciones como decodificacion especulativa o atencion lineal, que no aplican a este dominio.
 
 ## Capacidades
 
-- Control motor continuo de 17 articulaciones en un cuerpo humanoide simulado (Humanoid-v5).
-- Procesamiento de observaciones proprioceptivas de 348 dimensiones con normalización en tiempo real.
-- Mantenimiento del equilibrio bípedo estático y primeros pasos (fase 1 de locomoción, según el autor).
-- Política estocástica entrenada con PPO, apta para despliegue en inferencia determinista o estocástica.
-- No soporta tool calling ni function calling (no es un modelo de lenguaje).
-- No soporta razonamiento multi-paso simbólico ni uso como agente conversacional.
-- Sin capacidades multilingües, de visión, audio o modo "thinking".
-- Sin capacidades de generación de texto, código o matemáticas.
+- Control continuo de un cuerpo humanoide simulado con 17 actuadores de par.
+- Normalizacion en linea de 348 senales sensoriales por paso de simulacion.
+- Equilibrio bipedo estatico: mantener la verticalidad y el centro de masas.
+- Aprendizaje de politica mediante PPO con funcion de ventaja generalizada.
+- Evaluacion reproducible sobre el entorno estandar Gymnasium MuJoCo Humanoid-v5.
+- No soporta tool calling, agentes multi-paso, vision, audio ni capacidades multilingues.
 
 ## Casos de uso
 
-- Docencia de aprendizaje por refuerzo: sirve como ejemplo completo de un pipeline PPO sobre un entorno MuJoCo de alta dimensionalidad, con hiperparámetros y métricas documentados, para ilustrar el ciclo entrenamiento-evaluación en cursos de RL.
-- Punto de partida para currículos de locomoción: al tratarse de una política de "fase 1" (equilibrio), puede usarse como inicialización o referencia para entrenamientos posteriores de marcha en Humanoid-v5 con más timesteps.
-- Evaluación comparativa de algoritmos: la configuración PPO documentada (clipping 0,2, GAE 0,95, MLP 256x2) permite reproducir el setup y comparar contra variantes como SAC o TD3 en el mismo entorno.
-- Análisis de curvas de aprendizaje: el repositorio incluye `learning_curve.png`, útil para estudiar la progresión de recompensa y supervivencia con presupuestos de entrenamiento reducidos (100.000 pasos).
-- Demostraciones visuales de simulación física: el vídeo `replay.mp4` permite mostrar en clase o en presentaciones cómo una política RL controla un humanoide en MuJoCo sin necesidad de reentrenar.
-- Pruebas de infraestructura de simulación: sirve para validar instalaciones de Gymnasium + MuJoCo + PyTorch y flujos de renderizado/visualización en entornos docentes o de laboratorio.
+- Docencia de RL: sirve como ejemplo ejecutable de un ciclo completo de PPO en un entorno de alta dimensionalidad, con hiperparametros y curva de aprendizaje publicados.
+- Baseline de comparacion: permite medir cuanto mejora una politica nueva frente a un agente de 100.000 pasos en Humanoid-v5 bajo la misma metrica de recompensa media.
+- Estudio de recompensas: util para analizar como evoluciona la recompensa de MuJoCo (que penaliza el esfuerzo de control y premia la velocidad frontal) en las primeras fases del entrenamiento.
+- Depuracion de entornos: al ser un checkpoint pequeno, se puede cargar rapido para validar que la instalacion de MuJoCo y Gymnasium funciona correctamente antes de lanzar entrenamientos largos.
+- Demostraciones visuales: el replay incluido en la model card sirve para ilustrar en clase o en articulos el paso de un agente que cae a uno que se sostiene.
+- Punto de partida para fine-tuning: el checkpoint puede inicializar un entrenamiento mas largo con curriculum o recompensas modificadas, aunque el autor no documenta esta practica.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente):
+Resultados declarados por el autor en la model card (no verificados de forma independiente, campo `verified: false`):
 
-| Metrica | Valor | Verificado |
+| Metrica | Valor | Entorno |
 |---|---|---|
-| Recompensa media (Mean Reward) | 435,0 | No |
-| Pasos de supervivencia medios | 94,7 pasos | No |
-| Pasos de supervivencia maximos | 126,0 pasos | No |
-| Entorno | Humanoid-v5 (MuJoCo) | — |
-| Presupuesto de entrenamiento | 100.000 timesteps | — |
+| Recompensa media (Mean Reward) | 435,0 | Humanoid-v5 (MuJoCo) |
+| Pasos de supervivencia medios | 94,7 pasos | Humanoid-v5 (MuJoCo) |
+| Pasos de supervivencia maximos | 126,0 pasos | Humanoid-v5 (MuJoCo) |
 
-No se han publicado en la informacion disponible resultados comparativos con otros modelos en MMLU, HumanEval, GSM8K ni benchmarks de lenguaje (no aplican a este artefacto). Tampoco se aportan métricas de recompensa de referencia de otras políticas sobre Humanoid-v5 en la información proporcionada.
+No se han publicado resultados de benchmarks adicionales (comparativas con otras politicas, curvas de evaluacion por semilla ni desviaciones estandar) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; una MLP de 2 capas con 256 unidades ocultas y entradas de 348 dimensiones ocupa del orden de cientos de kilobytes en fp32. Cabe holgadamente en cualquier GPU consumer, e incluso en CPU para inferencia por paso.
-- GPU recomendadas: no se especifican en la información disponible; cualquier GPU con soporte CUDA y PyTorch es suficiente para inferencia. Para reentrenar con MuJoCo, una GPU de gama media (por ejemplo, RTX 3060 o superior) es más que suficiente dado el presupuesto de 100.000 pasos.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna; también en CPU para inferencia.
-- Opciones de despliegue: PyTorch nativo con Gymnasium + MuJoCo para cargar la política y ejecutar episodios; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplican a un agente RL).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM: minima; una red MLP de dos capas y 256 unidades ocupa del orden de megabytes, por lo que cabe en cualquier GPU consumer e incluso en CPU para inferencia.
+- GPU recomendadas: ninguna en particular; una RTX 3060 o superior acelera el entrenamiento, pero la inferencia es viable en CPU.
+- Cabe en GPU consumer: si, sin restricciones practicas de memoria.
+- Despliegue: PyTorch con Gymnasium y MuJoCo; no hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un agente de RL.
+- Latencia y throughput: no disponibles; dependen principalmente del paso de simulacion de MuJoCo, no del coste de la red.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de otros artefactos RL publicados sobre Humanoid-v5 con métricas comparables (recompensa media, pasos de supervivencia y presupuesto de entrenamiento) para establecer una comparativa rigurosa. Como referencia cualitativa de la categoría:
-
-| Modelo | Entorno | Algoritmo | Presupuesto | Recompensa media | Licencia |
+| Modelo | Tipo | Entorno | Entrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| connectailab-rl-solo-build-H-v1-Humanoid | Humanoid-v5 | PPO | 100.000 timesteps | 435,0 (declarado) | no disponible |
-| Políticas de referencia de Stable-Baselines3 | Humanoid-v5 | PPO | millones de timesteps | no disponible en esta ficha | MIT (librería) |
-| Alternativas de la comunidad en Hugging Face | Humanoid-v5 | PPO/SAC | no disponible | no disponible | variable |
+| connectailab-rl-solo-build-H-v1-Humanoid | PPO, MLP Actor-Critic | Humanoid-v5 | 100.000 pasos | no disponible | Hugging Face |
+| Politicas de referencia de Stable-Baselines3 | PPO, MLP | Humanoid-v3/v4 | millones de pasos | MIT (libreria) | GitHub / Zoo |
+| CleanRL PPO | PPO, MLP | MuJoCo suite | configurable | MIT (libreria) | GitHub |
 
-Los datos de las filas de referencia no se han extraído de la información proporcionada y se indican como no disponibles para no inventar cifras; la comparativa cuantitativa queda pendiente.
+La comparacion con implementaciones de referencia es cualitativa: no se dispone de resultados de esos proyectos medidos en Humanoid-v5 con el mismo presupuesto de pasos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Métricas no verificadas: los valores de recompensa y supervivencia están marcados como `verified: false` y proceden únicamente del autor.
-- Presupuesto de entrenamiento muy limitado (100.000 timesteps): la política solo alcanza la fase 1 (equilibrio y primeros pasos); no se debe esperar marcha estable ni locomoción completa.
-- Repositorio vacío o casi vacío (0,0 GB, 0 descargas, 0 likes): no se confirma que los pesos estén publicados ni que existan instrucciones de carga; la reutilización directa no está garantizada.
-- Sin licencia declarada: no hay permiso explícito para uso comercial ni para redistribución; en ausencia de licencia, deben asumirse restricciones por defecto.
-- Sin información sobre sesgos: al operar en un simulador físico, los sesgos relevantes serían de simulación (sim-to-real gap), no documentados.
-- Riesgo de sobreajuste al entorno y a la semilla de entrenamiento: una sola ejecución de 100.000 pasos no permite evaluar robustez ni varianza entre semillas.
-- Sin soporte de lenguaje, visión ni audio: no es adecuado para tareas de NLP, agentes conversacionales o pipelines de generación.
-- Sin datos de latencia, throughput ni requisitos de despliegue en producción.
-- La model card está redactada mayoritariamente en coreano; la documentación técnica en inglés o castellano es inexistente.
+- El agente solo alcanza equilibrio bipedo; no hay locomocion estable ni marcha sostenida segun la propia model card.
+- Los resultados (435 de recompensa, 94,7 pasos medios) estan declarados por el autor y no verificados; no se indican semillas ni intervalos de confianza.
+- Con 100.000 pasos de entrenamiento, el agente esta lejos de la convergencia tipica en Humanoid-v5; el rendimiento no es representativo del maximo alcanzable en el entorno.
+- La licencia no esta declarada, lo que impide asumir permisos de uso comercial o redistribucion.
+- No hay informacion sobre sesgos, robustez ante perturbaciones ni generalizacion a variantes del entorno.
+- No es un modelo de lenguaje: no debe evaluarse con metricas de NLP ni desplegarse en tareas de texto.
+- El repositorio figura con 0,0 GB, por lo que conviene verificar la integridad de los pesos antes de cargarlos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/appssy3/connectailab-rl-solo-build-H-v1-Humanoid
-- Vídeo de replay (referenciado en la model card): https://huggingface.co/appssy3/connectailab-rl-solo-build-H-v1-Humanoid/resolve/main/replay.mp4
-- Curva de aprendizaje (referenciada en la model card): https://huggingface.co/appssy3/connectailab-rl-solo-build-H-v1-Humanoid/resolve/main/learning_curve.png
-- Entorno Humanoid-v5 (Gymnasium): https://gymnasium.farama.org/environments/mujoco/humanoid/
-- MuJoCo: https://mujoco.org/
-- PPO (paper original): https://arxiv.org/abs/1707.06347
+- Replay de entrenamiento: https://huggingface.co/appssy3/connectailab-rl-solo-build-H-v1-Humanoid/resolve/main/replay.mp4
+- Hub del desarrollador (SOLO BUILD-H): https://appssy3-art.github.io/solo-build-studio/
+- Canal de YouTube (SOLO BUILD): https://www.youtube.com/@solobuild.studio

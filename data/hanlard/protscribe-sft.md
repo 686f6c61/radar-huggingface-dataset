@@ -2,106 +2,100 @@
 
 ## Resumen
 
-ProtScribe-SFT es un modelo de 9.475 millones de parametros (9,47B) desarrollado por Hanlard, resultado de un ajuste fino supervisado (SFT) sobre el backbone Qwen3.5-9B. Su proposito es convertir una descripcion en lenguaje natural de una funcion proteica deseada en una secuencia de aminoacidos valida. Forma parte de la trayectoria de entrenamiento descrita en el preprint "Toward Bounded Recursive Self-Improvement in Protein Design" (bioRxiv, diciembre de 2026) y es uno de los cuatro checkpoints publicados de la misma trayectoria.
+ProtScribe-SFT es un modelo de lenguaje de proteinas de 9.475.349.744 parametros (aproximadamente 9B), desarrollado por Hanlard, que transforma una descripcion en lenguaje natural de una funcion proteica deseada en una secuencia de aminoacidos. Se construye mediante ajuste fino supervisado (SFT) sobre el checkpoint de preentrenamiento continuado ProtScribe-CPT, que a su vez parte del backbone Qwen/Qwen3.5-9B. El modelo forma parte de una trayectoria de entrenamiento en cuatro etapas descrita en el preprint "Toward Bounded Recursive Self-Improvement in Protein Design" (bioRxiv, doi:10.64898/2026.12.01.770703).
 
-El modelo se inicializa desde ProtScribe-CPT (pretraining continuado sobre un corpus anotado automaticamente de unos 60.000 millones de tokens) y se entrena con supervision filtrada por verificador: para cada punto de conocimiento se muestrean N candidatos, se conserva el mejor segun el verificador ProTrek (Best@N) y se escribe el par como supervision SFT, apuntando al 30% de puntos de conocimiento mas debiles. El resultado es el checkpoint con mayor recuperacion media de InterPro (78,11%) de todo el benchmark ProteinArena, ademas de la mayor tasa de secuencias validas (100,00% con filtrado).
+La relevancia de este checkpoint radica en que obtiene la mejor recuperacion media de InterPro de toda la familia evaluada en el benchmark ProteinArena (78,11 %, 2,21 puntos por encima de Claude Opus 5) y la mayor tasa de secuencias validas (100,00 % con filtrado de validez), ademas del mejor pLDDT entre las etapas posteriores al preentrenamiento continuado (77,69). Se distribuye con licencia Apache 2.0 y pesos en safetensors, y esta pensado para generacion de texto conversacional de un solo turno orientada al diseno de proteinas.
 
-Es relevante ahora porque demuestra que un modelo de lenguaje generalista de 9B puede adaptarse a generacion de secuencias cientificas con verifier-grounded training, superando en recuperacion funcional a referencias como Claude Opus 5 (0813) en la tarea de diseno condicionado por descripcion. La licencia Apache 2.0 y el formato estandar de transformers facilitan su evaluacion e integracion en pipelines de investigacion.
+El modelo se publica junto a otros tres checkpoints de la misma trayectoria (CPT, RL-Stage1 y RL-Stage2) para que el efecto del curriculum pueda inspeccionarse etapa por etapa. Su ventana de contexto, el numero de tokens de entrenamiento y los detalles de cuantizacion no estan disponibles en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3.5), checkpoint vision-language completo (`Qwen3_5ForConditionalGeneration`) con solo la ruta de lenguaje entrenada |
-| Parametros totales | 9.475.349.744 (9,47B) |
-| Parametros activos | no disponible (no es MoE segun la informacion) |
-| Longitud de contexto | no disponible (entrenamiento con secuencias empaquetadas de 16.384 tokens) |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
+| Arquitectura | Transformer (backbone Qwen/Qwen3.5-9B), ajuste fino supervisado |
+| Parametros totales | 9.475.349.744 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors (bf16, 18,9 GB en disco) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un checkpoint completo de Qwen3.5 vision-language (`Qwen3_5ForConditionalGeneration`), aunque solo la ruta de lenguaje se entrena para diseno de proteinas. Se carga con `AutoModelForImageTextToText` (o con vLLM usando `language_model_only=True` para servicio); la clase text-only `AutoModelForCausalLM` no coincide con los prefijos de pesos almacenados. El repositorio incluye `chat_template.jinja` para el formato conversacional.
+El modelo parte del backbone Qwen/Qwen3.5-9B (9B parametros, bf16) y se inicializa desde ProtScribe-CPT, el checkpoint de preentrenamiento continuado sobre un corpus anotado automaticamente de aproximadamente 60B tokens. Sobre esa base se aplica ajuste fino supervisado durante 950 pasos (checkpoint `top1sft_sft5e5_rl1e5-step950`). Para cada punto de conocimiento, el pipeline muestrea N candidatos y conserva el que el verificador ProTrek puntua mejor, de modo que el SFT se realiza sobre disenos filtrados por verificador (Best@N).
 
-El entrenamiento parte de ProtScribe-CPT y aplica SFT sobre disenos filtrados por el verificador ProTrek (Best@N). Se seleccionan los pares apuntando al 30% de puntos de conocimiento con peor tasa de secuencias validas y recuperacion de InterPro. Hiperparametros: learning rate 5e-5, batch size 64, secuencias empaquetadas de 16.384 tokens (Tabla 3 del paper); esta release es el checkpoint de 950 pasos. La trayectoria completa consta de cuatro etapas: pretraining continuado (~60B tokens), SFT, RL condicionado por recuperacion (RL-Stage1) y RL composicional (RL-Stage2), cada una publicada como repositorio independiente.
+La tarea es de un solo turno de chat: descripcion de funcion en lenguaje natural a secuencia de aminoacidos. La trayectoria completa consta de cuatro etapas (preentrenamiento continuado, SFT, RL condicionado por recuperacion y RL composicional), cada una publicada en su propio repositorio. No se detallan en la informacion disponible innovaciones como decodificacion especulativa o atencion lineal, ni la composicion exacta del dataset de SFT mas alla del filtrado por verificador.
 
 ## Capacidades
 
-- Generacion de secuencias de proteinas a partir de descripciones funcionales en vocabulario InterPro/GO (dominios, familias, superfamilias, funciones biologicas).
-- Generacion de texto conversacional de un solo turno (single-turn chat) para la tarea de diseno.
-- Razonamiento sobre restricciones funcionales multiples dentro de un mismo prompt (p. ej., dominio + clasificacion estructural + funcion).
-- Salida de secuencias de aminoacidos en mayusculas del alfabeto estandar de 20 aminoacidos, con longitud entre 1 y 1024 residuos (criterio de validez del benchmark).
-- Capacidad de generar pools de candidatos para cribado computacional posterior (plegamiento con ESMFold/AlphaFold, scoring con ProTrek).
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
+- Generacion de secuencias de proteinas a partir de descripciones en lenguaje natural de la funcion deseada.
+- Generacion de texto conversacional de un solo turno (pipeline text-generation, image-text-to-text segun los tags).
+- Diseno de proteinas con alta recuperacion de dominios InterPro y plegamiento plausible (pLDDT estimado con ESMFold).
+- Salida restringida al alfabeto de 20 aminoacidos estandar con longitud 1 <= |x| <= 1024 en la evaluacion.
 - Capacidades multilingues: solo ingles declarado.
-- Capacidades especiales: hereda la ruta de vision del backbone Qwen3.5, pero no se entrena para vision; thinking mode no disponible en la informacion.
+- Soporte de tool calling, agentes, vision, audio o modo de razonamiento: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Diseno condicionado de proteinas: dado un prompt con vocabulario InterPro/GO (p. ej., "Domain(s): Kazal domain for biological function; Structurally classified within Kazal domain superfamily"), el modelo devuelve una secuencia candidata. Adecuado porque es exactamente la distribucion de entrenamiento y su tasa de validez es del 100% con filtrado.
-- Generacion de pools de candidatos para cribado computacional: producir diez candidatos por prompt a temperatura 0,6 / top-p 0,95 con `max_tokens=2048`, plegarlos con ESMFold y puntuarlos con ProTrek o un pipeline de anotacion. El modelo esta optimizado para este flujo Best@N.
-- Anotacion funcional inversa asistida: usar el modelo como generador de hipotesis de secuencias que cumplan una anotacion InterPro dada, para contrastar con bases de datos existentes y medir novedad de secuencia.
-- Investigacion en bucles de entrenamiento con verificador: servir como checkpoint SFT de referencia para estudiar el efecto del curriculum (CPT -> SFT -> RL) en generacion de secuencias cientificas, comparando con ProtScribe-CPT y las etapas RL.
-- Filtrado y priorizacion de disenos en pipelines bioinformaticos: integrar el modelo en un pipeline que genere candidatos y aplique filtros de validez (alfabeto de 20 aminoacidos, longitud 1-1024), novedad y recuperacion de InterPro antes de cualquier analisis estructural.
-- Evaluacion comparativa de modelos generativos en biologia: usar el checkpoint como linea base SFT en ProteinArena (870 prompts, diez candidatos por prompt) frente a modelos generalistas como Claude Opus 5 (0813).
-- Generacion de secuencias con restricciones estructurales: prompts que combinen dominio funcional y clasificacion estructural (superfamilia homologa) para obtener candidatos con pLDDT razonable (77,69 en el benchmark).
+- Diseno de proteinas guiado por texto: un investigador describe la funcion deseada ("hidrolasa con plegamiento tipo TIM barrel") y el modelo devuelve candidatos de secuencia que despues se filtran con ESMFold e InterProScan.
+- Generacion de candidatos para cribado experimental: el modelo produce diez candidatos por prompt a temperatura 0,6 y top-p 0,95, lo que permite priorizar secuencias con pLDDT e InterPro recovery altos antes de sintetizarlas.
+- Ingenieria de proteinas de familia conocida: gracias a su mejor recuperacion InterPro (78,11 %), es adecuado para tareas donde se busca conservar dominios funcionales anotados.
+- Generacion de datos sinteticos para entrenamiento: las secuencias validas y novedosas pueden emplearse como corpus aumentado para otros modelos de proteinas.
+- Investigacion en diseno computacional: sirve como linea base SFT frente a los checkpoints RL de la misma familia para estudiar el efecto del curriculum.
+- Exploracion de espacio de secuencias: la alta tasa de validez (100,00 % con filtrado) reduce el coste de descartar salidas malformadas en pipelines automatizados.
 
 ## Benchmarks y rendimiento
 
-Metricas de la model card en ProteinArena design-track (870 prompts, diez candidatos por prompt, temperatura 0,6 / top-p 0,95, `max_tokens=2048`; validez contra alfabeto de 20 aminoacidos con 1 <= |x| <= 1024, pLDDT de ESMFold, recuperacion de InterPro con InterProScan, novedad de secuencia dura):
+Resultados en ProteinArena design track (870 prompts, diez candidatos por prompt; validez sobre todos los candidatos, pLDDT/IPR/novelty sobre los que pasan validez):
 
-| Modelo / etapa | ProTrek val. reward (x100) | SR | Rep5 | pLDDT | InterPro | Novelty |
-|---|---|---|---|---|---|---|
-| ProtScribe-CPT | +3,23 a +7,01 sobre base | 93,07 | 0,46 | 78,35 | 69,66 | 27,67 |
-| **ProtScribe-SFT** | **14,92** | **100,00** | 0,56 | 77,69 | **78,11** | 29,29 |
-| ProtScribe-RL-Stage1 | 23,74 | 99,89 | 0,66 | 71,19 | 68,09 | 34,01 |
-| ProtScribe-RL-Stage2 | 29,18 | ~99 | no disponible | 75,8 (grupo dificil) | no disponible | no disponible |
-| Referencia: datos de laboratorio | 28,44 | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Referencia: Claude Opus 5 (0813) | 25,24 | 79,89 | 1,12 | 76,23 | 75,90 | 34,05 |
+| Configuracion | SR / Valid | pLDDT | IPR | Novelty-Hard (Seq) |
+|---|---:|---:|---:|---:|
+| ProtScribe-SFT (este checkpoint) | 100,00 | 77,69 | 78,11 | 29,29 |
+| ProtScribe-CPT + rules | 100,00 | 76,80 | 73,10 | 30,70 |
+| ProtScribe-RL-Stage1 | 99,89 | 71,19 | 68,09 | 34,01 |
+| ProtScribe-RL-Stage2 (161k) | 95,30 | 75,04 | 72,55 | 26,58 |
+| Claude Opus 5 (0813) | 79,89 | 76,23 | 75,90 | 34,05 |
+| Datos de laboratorio (referencia) | -- | -- | -- | -- |
 
-ProtScribe-SFT presenta la mejor recuperacion media de InterPro del benchmark (78,11%, +2,21 puntos sobre Claude Opus 5), la mayor tasa de secuencias validas (100,00% con filtrado) y el mayor pLDDT de las etapas posteriores al CPT (77,69).
+Recompensa de validacion ProTrek (x100): 14,92 para SFT, frente a 23,74 en RL-Stage1, 29,18 en RL-Stage2 y 28,44 en datos de laboratorio. En la tabla por familia, la configuracion SFT + rules alcanza IPR 78,11 y pLDDT 77,69; la variante SFT + wiki + DPLM2 obtiene SR 82,72, pLDDT 73,09, IPR 67,19 y novelty 46,56.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 19 GB en bf16 (pesos de 18,9 GB mas overhead de activaciones y cache KV); no se publican cifras de cuantizacion.
-- GPU recomendadas: A100 40/80 GB, H100 80 GB para servicio en bf16 con margen; RTX 4090 (24 GB) puede alojar los pesos en bf16 pero con poco margen para contexto largo.
-- Cabe en GPU consumer: si, en RTX 4090 (24 GB) en bf16; en GPUs de 16 GB requeriria cuantizacion, no documentada por el autor.
-- Opciones de despliegue: transformers con `AutoModelForImageTextToText` y `device_map="auto"`; vLLM con `language_model_only=True` para servicio. `AutoModelForCausalLM` no es compatible con los prefijos de pesos.
-- Latencia y throughput: no disponibles en la informacion.
+- VRAM estimada para inferencia en bf16: aproximadamente 19 GB solo para pesos, mas overhead de activaciones y KV cache.
+- En cuantizacion de 8 bits cabria en GPUs de 24 GB (RTX 4090, A10G); en 4 bits, en GPUs de 16 GB, aunque no se confirman cuantizaciones oficiales.
+- GPU recomendadas para bf16 sin cuantizar: A100 40/80 GB, H100, L40S; en consumer, RTX 4090 con cuantizacion.
+- Opciones de despliegue: transformers (libreria declarada), endpoints compatibles; vLLM, llama.cpp, Ollama o TGI no se confirman en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | InterPro (ProteinArena) | ProTrek reward (x100) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ProtScribe-SFT | 9,47B | no disponible | 78,11 | 14,92 | Apache 2.0 | Hugging Face |
-| ProtScribe-RL-Stage2 | 9,47B (misma trayectoria) | no disponible | no disponible | 29,18 | Apache 2.0 | Hugging Face |
-| Claude Opus 5 (0813) | no disponible | no disponible | 75,90 | 25,24 | propietaria | API |
-| Datos de laboratorio (referencia) | no aplica | no aplica | no disponible | 28,44 | no aplica | no aplica |
-
-La comparacion relevante es interna a la trayectoria ProtScribe: el checkpoint SFT maximiza recuperacion funcional (InterPro) y validez, mientras que las etapas RL priorizan la recompensa ProTrek y la novedad a costa de pLDDT e InterPro. Frente a Claude Opus 5, el SFT supera la recuperacion de InterPro pero queda por debajo en recompensa ProTrek y en novedad.
+| Modelo | Parametros | Contexto | IPR (ProteinArena) | pLDDT | Licencia |
+|---|---:|---|---:|---:|---|
+| ProtScribe-SFT | 9B | no disponible | 78,11 | 77,69 | Apache 2.0 |
+| ProtScribe-RL-Stage1 | 9B | no disponible | 68,09 | 71,19 | Apache 2.0 |
+| ProtScribe-RL-Stage2 | 9B | no disponible | 72,55 | 75,04 | Apache 2.0 |
+| Claude Opus 5 (0813) | no disponible | no disponible | 75,90 | 76,23 | propietaria |
 
 ## Limitaciones y advertencias
 
-- No apto para uso clinico, terapeutico, relevante para bioseguridad ni para laboratorio humedo sin revision independiente; no sustituye la caracterizacion experimental.
-- Solo ingles declarado; los prompts deben usar el vocabulario InterPro/GO de los datos de entrenamiento para funcionar bien.
-- Riesgo de alucinacion: las secuencias generadas pueden ser validas sintacticamente pero no plegarse ni cumplir la funcion descrita; el propio autor recomienda filtrado con ESMFold/AlphaFold, ProTrek y anotacion.
-- Tasa de validez del 100% reportada solo con filtrado; sin filtrado la cifra puede ser inferior.
-- Ventana de contexto no documentada; el entrenamiento usa secuencias empaquetadas de 16.384 tokens, lo que no garantiza ese contexto en inferencia.
-- El backbone es vision-language pero la ruta de vision no se entrena; no debe esperarse capacidad de vision util.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero las advertencias de bioseguridad del autor siguen aplicando.
-- Checkpoint SFT con menor recompensa ProTrek (14,92) que las etapas RL posteriores (hasta 29,18); para maximizar calidad de diseno puede ser preferible ProtScribe-RL-Stage2.
-- Sin datos publicados de latencia, throughput ni cuantizacion; el despliegue en produccion requiere validacion propia.
+- Solo soporta ingles; no se declaran otros idiomas.
+- Tarea de un solo turno: no esta disenado para conversaciones multi-turno ni para uso como agente.
+- Riesgo de alucinacion: las secuencias generadas no estan garantizadas como funcionales; requieren validacion estructural (ESMFold) y funcional (InterProScan) antes de uso experimental.
+- La validez del 100,00 % se obtiene con filtro de validez aplicado; sin filtro, la tasa de secuencias validas puede ser menor (ver filas sin `rules`).
+- El checkpoint SFT tiene menor novelty (29,29) que los RL o que la variante wiki + DPLM2 (46,56), lo que puede implicar menor diversidad de candidatos.
+- Licencia Apache 2.0 permite uso comercial, pero no se detallan restricciones adicionales sobre datos de entrenamiento.
+- No se dispone de informacion sobre sesgos, contexto maximo ni cuantizaciones oficiales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Hanlard/ProtScribe-SFT
+- Hugging Face: https://huggingface.co/Hanlard/ProtScribe-SFT
+- Coleccion ProtScribe: https://huggingface.co/collections/Hanlard/protscribe-9b-protein-design
+- ProtScribe-CPT: https://huggingface.co/Hanlard/ProtScribe-CPT
+- ProtScribe-RL-Stage1: https://huggingface.co/Hanlard/ProtScribe-RL-Stage1
+- ProtScribe-RL-Stage2: https://huggingface.co/Hanlard/ProtScribe-RL-Stage2
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Checkpoint CPT: https://huggingface.co/Hanlard/ProtScribe-CPT
-- Checkpoint RL etapa 1: https://huggingface.co/Hanlard/ProtScribe-RL-Stage1
-- Checkpoint RL etapa 2: https://huggingface.co/Hanlard/ProtScribe-RL-Stage2
-- Coleccion ProtScribe: https://huggingface.co/collections/Hanlard/protscribe-9b-protein-design-6b10f41faeef5d8f199d549d
-- Preprint bioRxiv: https://www.biorxiv.org/content/10.64898/2026.12.01.770703v1
+- Paper (bioRxiv): https://www.biorxiv.org/content/10.64898/2026.12.01.770703v5
 - DOI: https://doi.org/10.64898/2026.12.01.770703
+- Codigo y resultados: https://github.com/HanlardResearch/ProtScribe-protein-design
+- Curvas de entrenamiento RL (SwanLab): https://swanlab.cn/@Hanlard_ZH_PCL/ProtScribe-2Stage-RL-Public/v1/392wng/runs

@@ -2,49 +2,48 @@
 
 ## Resumen
 
-El modelo `agentic-underground/llama-3.2-1b-to-3b-bridge` es un artefacto de tipo puente de modelos (model bridge) publicado por el colectivo agentic-underground. No se trata de un modelo de lenguaje entrenado de forma convencional, sino de un componente que, segun los tags del repositorio (kv-cache, latentport, model-bridge), parece operar sobre la cache KV para transferir representaciones latentes entre `meta-llama/Llama-3.2-1B-Instruct` y `meta-llama/Llama-3.2-3B-Instruct`. El repositorio ocupa 0,5 GB y se distribuye en formato safetensors.
+`agentic-underground/llama-3.2-1b-to-3b-bridge` es un artefacto de tipo "model bridge" o "latent port" publicado en Hugging Face por el colectivo agentic-underground. No se trata de un modelo entrenado desde cero, sino de un puente de pesos y de caché KV que, segun los tags del repositorio (`kv-cache`, `latentport`, `model-bridge`), permite transferir el estado latente de una sesion de inferencia desde `meta-llama/Llama-3.2-1B-Instruct` hacia `meta-llama/Llama-3.2-3B-Instruct`. El objetivo declarado por la nomenclatura es reutilizar el contexto ya procesado por el modelo pequeno en el modelo grande sin recomputar el prompt completo.
 
-La relevancia de este tipo de artefactos reside en la posibilidad de reutilizar estados internos de un modelo pequeno para alimentar a otro de mayor capacidad, o al reves, sin necesidad de reentrenar. Esto puede interesar a quienes investigan destilacion latente, decodificacion especulativa o sistemas multi-modelo con presupuesto computacional ajustado. Sin embargo, la informacion publica disponible es minima: no hay pipeline declarado, no se especifican idiomas y el autor no ha publicado tarjeta de modelo detallada.
+El repositorio ocupa 0,5 GB en formato safetensors y esta restringido (gated): requiere aceptar las condiciones de la licencia Llama 3.2 en Hugging Face antes de descargarlo. Los tags incluyen una referencia a un preprint con identificador arXiv 2609.25053, que no se ha podido verificar en la informacion disponible.
 
-El acceso esta restringido (gated) en Hugging Face y la licencia es la Llama 3.2 de Meta, lo que condiciona su uso comercial. Con cero descargas y cero likes en el momento de la consulta, se trata de un artefacto reciente y practicamente sin validacion externa, por lo que cualquier evaluacion debe tomarse con cautela.
+La relevancia de este tipo de artefactos radica en el ahorro de computo en pipelines con prompts largos y multi-turno: si el puente funciona, se evita el prefill completo en el modelo de 3B tras una primera fase de razonamiento o filtrado en el de 1B. Aun asi, la informacion publica es muy escasa (cero descargas, cero likes en el momento de la consulta), por lo que debe tratarse como material experimental.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (tags indican kv-cache y model-bridge sobre Llama 3.2) |
-| Parametros totales | no disponible (el repo pesa 0,5 GB; no equivale necesariamente a un modelo completo) |
-| Parametros activos | no aplica (no se describe como MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
-| Licencia | llama3.2 |
+| Arquitectura | Puente de pesos y cache KV entre dos transformers Llama 3.2 (no disponible el detalle del mecanismo de proyeccion) |
+| Parametros totales | No disponible (el repo pesa 0,5 GB; no es un modelo completo) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada de Llama 3.2, 128 000 tokens en los modelos base, aunque el puente no lo declara) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
+| Licencia | llama3.2 (Llama 3.2 Community License) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura en la informacion proporcionada. Los tags del repositorio (`kv-cache`, `latentport`, `model-bridge`) y los modelos base declarados (`meta-llama/Llama-3.2-1B-Instruct` y `meta-llama/Llama-3.2-3B-Instruct`) sugieren que el artefacto actua como puente entre ambos modelos, probablemente mediante la manipulacion o proyeccion de la cache KV y de estados latentes intermedios. El tag `arxiv:2609.25053` apunta a un paper asociado, pero no se ha facilitado su contenido.
+El artefacto se presenta como un "model bridge" con soporte de "latentport" y "kv-cache". La interpretacion mas plausible, a partir de los tags y del par de modelos base, es que contiene matrices de proyeccion que mapean los estados ocultos y las entradas de cache KV del espacio de representacion de Llama 3.2 1B (dimension oculta 2048, 16 capas) al de Llama 3.2 3B (dimension oculta 3072, 28 capas), junto con algun mecanismo de alineacion de cabezas de atencion entre ambos.
 
-No hay datos sobre volumen de entrenamiento, composicion del dataset, uso de RLHF o DPO, ni sobre innovaciones tecnicas concretas mas alla de la propia idea de puente latente entre modelos. El tamano del repositorio (0,5 GB) es coherente con un conjunto de pesos de proyeccion o adaptadores, no con un modelo de lenguaje completo de 1B o 3B parametros en safetensors de precision completa.
+No se dispone de informacion sobre el dataset de entrenamiento del puente, el numero de tokens utilizados, la funcion de perdida ni si hubo fases de RLHF o DPO. Tampoco se documenta si el mapeo es lineal, si emplea capas de atencion cruzada o si requiere calibracion especifica por tarea. El preprint referenciado en los tags (arXiv 2609.25053) no ha podido confirmarse en la busqueda realizada.
 
 ## Capacidades
 
-- No se documentan capacidades de generacion de texto, razonamiento, codigo o matematicas propias del artefacto.
-- Por herencia de los modelos base (Llama 3.2 Instruct 1B y 3B), cabria esperar soporte de instrucciones y conversacion, pero no esta confirmado en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (los idiomas no estan declarados).
-- Capacidades especiales (thinking mode, vision, audio): no disponibles.
-- La funcion declarada implicitamente por los tags es la transferencia de estados latentes o cache KV entre los dos modelos Llama 3.2.
+- Transferencia de estado latente desde Llama 3.2 1B Instruct hacia Llama 3.2 3B Instruct, segun la nomenclatura del repositorio.
+- Reutilizacion de cache KV, lo que en teoria evita recomputar el prefill en el modelo de destino.
+- Compatibilidad declarada con la familia Llama 3.2 Instruct (tags `base_model` y `base_model:finetune`).
+- No se documentan capacidades propias de generacion: el artefacto no es un modelo generativo autonomo.
+- Soporte de tool calling, agentes, vision, audio o modo thinking: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Investigacion en destilacion latente: usar el puente para estudiar si las representaciones internas del modelo de 1B pueden guiar o inicializar al de 3B, midiendo la calidad de las salidas frente a un entrenamiento convencional.
-- Decodificacion especulativa entre modelos: emplear el modelo pequeno como generador de borradores y el grande como verificador, aprovechando la cache KV compartida o proyectada para reducir latencia en inferencia.
-- Sistemas multi-modelo con presupuesto variable: enrutar peticiones sencillas al modelo de 1B y las complejas al de 3B, reutilizando estados latentes para mantener coherencia conversacional entre ambos.
-- Experimentos de interpretabilidad: analizar como se transforman las activaciones al pasar de un modelo a otro y que informacion se preserva en la cache KV.
-- Prototipado de pipelines agente: construir agentes que combinen un modelo rapido y barato con uno mas capaz, con el puente como mecanismo de continuidad de contexto.
-- Evaluacion academica de tecnicas de model bridging: servir como referencia reproducible para comparar con otras propuestas de transferencia de estados entre modelos de la misma familia.
+- Escalado dinamico de contexto en pipelines de agentes: procesar el historial largo con Llama 3.2 1B y transferir el estado al 3B solo cuando se requiere mayor calidad de razonamiento, evitando el coste de prefill completo en el modelo grande.
+- Enrutamiento por dificultad en atencion al cliente: mantener conversaciones multi-turno en el modelo de 1B y promover al de 3B en turnos criticos reutilizando el contexto ya codificado.
+- Investigacion en tecnicas de model bridging: banco de pruebas para estudiar la fidelidad de la transferencia de estados ocultos entre modelos de distinto tamano dentro de la misma familia.
+- Reduccion de latencia en sistemas con prompts fijos largos: si el puente preserva la cache, el primer token del modelo de 3B podria emitirse sin repetir el prefill del documento de referencia.
+- Experimentacion en destilacion inversa: usar el estado del 1B como inicializacion para el 3B en tareas de generacion aumentada por recuperacion.
+- Evaluacion de degradacion semantica: medir cuanto se pierde al proyectar representaciones entre espacios de distinta dimension en tareas de clasificacion o resumen.
 
 ## Benchmarks y rendimiento
 
@@ -52,30 +51,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el puente en si; para los modelos base, el Llama 3.2 1B Instruct en FP16 requiere aproximadamente 2-3 GB y el 3B Instruct alrededor de 6-7 GB, sin contar overhead de cache KV.
-- GPU recomendadas: no disponibles para el puente; para los modelos base, una RTX 4090 (24 GB) o superior permite ejecutar ambos en FP16; una A100 o H100 seria adecuada para experimentos con lotes grandes.
-- Compatibilidad con GPU de consumo: probable para los modelos base en cuantizacion de 4 u 8 bits, pero no confirmado para el puente.
-- Opciones de despliegue: no disponibles (no se declara soporte para vLLM, llama.cpp, Ollama o TGI).
+- VRAM estimada para inferencia: el repositorio pesa 0,5 GB, pero la inferencia real requiere cargar simultaneamente Llama 3.2 1B Instruct (aproximadamente 2,5 GB en fp16) y Llama 3.2 3B Instruct (aproximadamente 6,5 GB en fp16), mas la cache KV del contexto activo.
+- GPU recomendadas: una RTX 4090 (24 GB) permite alojar ambos modelos en fp16 con contexto moderado; para contextos largos conviene A100 40/80 GB o H100.
+- Cabe en GPU de consumo: si, en GPUs con 12-16 GB usando cuantizacion de los modelos base (el puente en si es pequeno), aunque la cuantizacion puede degradar la fidelidad de la transferencia.
+- Opciones de despliegue: no disponible documentacion oficial; el formato safetensors sugiere integracion con `transformers` y potencialmente con vLLM si se implementa el mecanismo de transferencia de cache.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada artefactos comparables de tipo model bridge entre Llama 3.2 1B y 3B, ni se dispone de datos de rendimiento para establecer una comparacion cuantitativa.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| agentic-underground/llama-3.2-1b-to-3b-bridge | No disponible (repo de 0,5 GB) | No disponible | Puente de estados y cache KV entre 1B y 3B | llama3.2 | Gated en Hugging Face |
+| meta-llama/Llama-3.2-1B-Instruct | 1,24 B | 128 000 tokens | LLM generativo | llama3.2 | Abierto con aceptacion de licencia |
+| meta-llama/Llama-3.2-3B-Instruct | 3,21 B | 128 000 tokens | LLM generativo | llama3.2 | Abierto con aceptacion de licencia |
+| Otros puentes entre modelos Llama | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay tarjeta de modelo detallada, ni pipeline declarado, ni idiomas especificados.
-- Sin validacion externa: cero descargas y cero likes en el momento de la consulta; no hay evidencia de que el artefacto funcione segun lo que sugieren sus tags.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion a la reproducibilidad.
-- Licencia Llama 3.2: impone restricciones al uso comercial y obliga a cumplir la politica de uso aceptable de Meta; no es una licencia de codigo abierto permisiva.
-- Riesgo de alucinacion: no evaluable sin benchmarks ni pruebas; al heredar los modelos base, persiste el riesgo habitual de los LLM.
-- Sesgos conocidos: no documentados para este artefacto; los modelos base Llama 3.2 tienen sesgos documentados por Meta que probablemente se hereden.
-- Limitaciones de contexto o idioma: no disponibles; no se puede confirmar la ventana de contexto efectiva del puente.
-- Caveat para produccion: sin pruebas de estabilidad, latencia ni calidad, no se recomienda su uso en entornos productivos sin una evaluacion independiente previa.
+- Artefacto experimental con cero descargas y cero likes en el momento de la consulta: no hay evidencia publica de validacion por terceros.
+- No es un modelo autonomo: no puede usarse para generar texto sin cargar los modelos base de Llama 3.2.
+- No se documenta la fidelidad de la transferencia: la proyeccion entre espacios de dimension 2048 y 3072 puede introducir perdida semantica no medida.
+- La licencia Llama 3.2 impone restricciones de uso comercial (clausula de 700 millones de usuarios mensuales, prohibiciones de uso especificas) y obliga a mantener la atribucion.
+- Acceso restringido: requiere aceptar terminos en Hugging Face, lo que complica la automatizacion en CI/CD y en entornos air-gapped.
+- Riesgo de alucinacion y sesgos: heredados de los modelos base, no evaluados en el contexto del puente.
+- Idiomas soportados no declarados: se asume la cobertura de Llama 3.2 (8 idiomas oficiales), pero no esta confirmado.
+- El preprint citado en los tags (arXiv 2609.25053) no ha podido verificarse; tratarlo con cautela hasta confirmacion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/agentic-underground/llama-3.2-1b-to-3b-bridge
-- Paper referenciado en tags: arxiv:2609.25053 (no se ha facilitado URL directa ni contenido)
 - Modelo base 1: https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct
 - Modelo base 2: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
+- Preprint referenciado en tags: https://arxiv.org/abs/2609.25053 (no verificado)

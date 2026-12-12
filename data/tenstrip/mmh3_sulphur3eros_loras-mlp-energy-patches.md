@@ -2,91 +2,99 @@
 
 ## Resumen
 
-MMH3_Sulphur3Eros_Loras-MLP-energy-patches es una colección de LoRAs extraídas y recomprimidas por el usuario TenStrip a partir de otros LoRAs populares para el modelo MiniMax-H3, un modelo de generación de vídeo a partir de texto. El repositorio no contiene un modelo base completo, sino un conjunto de adaptadores de bajo rango (LoRA) de tipo MLP-only, con un "energy downranking" aplicado para reducir su rango efectivo y hacerlos más compatibles con modelos fusionados, afinados o mezclados.
+MMH3_Sulphur3Eros_Loras-MLP-energy-patches es una coleccion de LoRAs (Low-Rank Adapters) extraidos y reescalados por energia para el modelo de generacion de video MiniMax-H3, publicada por el usuario TenStrip en Hugging Face. No se trata de un modelo base, sino de un conjunto de adaptadores de bajo rango que modifican el comportamiento de modelos derivados de MiniMax-H3, concretamente las variantes Sulphur-3 y Eros, que ya incorporan anatomia, desnudos y movimientos generalizados.
 
-El objetivo técnico declarado por el autor es mitigar el colapso que se produce cuando varios LoRAs de H3 se apilan sobre las mismas capas. Según su experiencia, los LoRAs entrenados tienden a concentrarse en los bloques 10-30, tanto en capas de atención como MLP, y el exceso de apilamiento en MLP provoca salidas incoherentes, problemas de diálogo e ignorancia del prompt. La extracción MLP-only con rango reducido busca conservar el efecto de concepto, movimiento y audio sin sobrecargar la estructura nativa del modelo.
+La aportacion tecnica principal es el "energy downranking": un proceso de extraccion que conserva unicamente las capas MLP de cada LoRA original, descarta las capas de atencion y reduce el rango efectivo mediante un umbral de energia (por defecto 0.995). El autor sostiene que las LoRAs de H3 entrenadas tienden a apilarse en los bloques 10-30 tanto en atencion como en MLP, y que ese apilamiento desestabiliza el modelo hasta producir colapso visual (desenfoque extremo, rejillas cuadradas) o fallos de dialogo. Al quedarse solo con MLP y bajar el rango, los adaptadores se combinan mejor con modelos fusionados o ajustados.
 
-El repositorio tiene un tamaño de 0,1 GB, está etiquetado como `not-for-all-audiences` y `text-to-video`, y depende de los modelos base Comfy-Org/MiniMax-H3-Image y FusionCow/Sulphur-3. Está pensado para usarse sobre modelos fusionados como Sulphur3 o Eros que ya incorporan anatomía, desnudez y movimientos generales, de modo que estos LoRAs actúen como modificadores o refuerzos sobre ellos.
+El repositorio tiene 1,1 GB, esta etiquetado como `not-for-all-audiences` y `text-to-video`, y contiene una docena de LoRAs orientadas a contenido explicito para adultos, con enlaces a sus originales en Civitai. La licencia no esta disponible y el modelo no declara idiomas soportados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptadores de bajo rango) sobre MiniMax-H3, extracción MLP-only |
-| Parametros totales | no disponible (repo de 0,1 GB) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | LoRAs de bajo rango extraidas de MiniMax-H3 (solo capas MLP, downranking por energia) |
+| Parametros totales | no disponible (adaptadores, no modelo completo) |
+| Parametros activos | no aplica |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; el script de ejemplo genera rangos 4-8) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repo de LoRAs, presumiblemente safetensors) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene LoRAs de tipo MLP-only extraídos de LoRAs de H3 de uso común. El autor aplica un proceso de "energy downranking" para reducir el rango efectivo de cada adaptador, con la indicación de que el rango máximo en un LoRA de H3 debería rondar 32; por encima de ese valor se altera la trayectoria del modelo más de lo necesario. La extracción se limita a las capas MLP, dejando fuera las capas de atención, que según el autor son las que habitualmente provocan el colapso al apilarse.
+Los artefactos son adaptadores LoRA, no un transformer completo. Cada uno se obtiene del LoRA original mediante un script (`resize_lora.py`) que aplica un modo de energia con umbral configurable, un rango nuevo (por ejemplo 8) y un rango minimo (por ejemplo 4), incluyendo exclusivamente la categoria MLP y eliminando el resto de capas. El comando de referencia del autor es `--mode energy --energy-threshold 0.995 --new-rank 8 --rank-floor 4 --include-category mlp`. El autor recomienda validar la fidelidad con `--dry-run`: si la captura cae por debajo del 90-80 %, conviene subir el rango.
 
-La hipótesis de trabajo del autor es que los LoRAs entrenados se acumulan en los bloques 10-30, tanto en atención como en MLP, y que la diferencia de forma en el apilamiento empuja esos bloques fuera de la distribución esperada por el resto del modelo, lo que produce un colapso con errores compuestos que se manifiestan como desenfoque extremo, rejilla cuadrada o salida destruida. El exceso de apilamiento en MLP, en cambio, se traduce en salidas sin sentido, problemas de diálogo e ignorancia del prompt. Las capas MLP transportan buena parte del carácter de audio y movimiento y son más robustas al apilamiento de cambios visuales, de ahí la estrategia de conservar solo esas capas con rango reducido.
-
-No se dispone de información sobre el dataset de entrenamiento, el número de tokens, ni sobre si hubo RLHF o DPO. Los LoRAs incluidos en el repositorio son adaptaciones de terceros, con sus autores y enlaces originales a Civitai indicados por el autor.
+La motivacion del diseno es estructural: segun el autor, las LoRAs de H3 se apilan en los bloques 10-30 en atencion y MLP, y la diferencia de forma respecto al resto del modelo no modificado provoca un colapso acumulativo. Las capas MLP transportan buena parte del caracter de audio y movimiento y son mas robustas al apilamiento visual, por lo que conservarlas y recortar atencion reduce el riesgo. El rango maximo recomendado para una LoRA de H3 es aproximadamente 32. No se documentan datos de entrenamiento, numero de tokens ni procesos de RLHF o DPO, ya que los adaptadores heredan el comportamiento de los modelos base Sulphur-3 y Eros.
 
 ## Capacidades
 
-- Modificación de concepto, movimiento y audio sobre modelos base MiniMax-H3 fusionados (Sulphur3, Eros).
-- Refuerzo de movimiento: el LoRA "Motion booster V2" de FourBunny acelera el empuje y el rebote del movimiento, con un peso recomendado de 0,5 a 1,0 o más.
-- Asistencia anatómica frontal: el LoRA "Penis Lora" de misterxrex ayuda en vistas frontales inferiores, con un peso recomendado de 0,7 a 1,0 o más.
-- Asistencia de penetración anal: el LoRA "Anel" de silveroxides actúa como objetivo y ayuda en escenas principalmente heterosexuales, con un peso recomendado de 0,6 a 1,0.
-- Apilamiento más estable que los LoRAs originales de H3, al limitar el rango y restringir la modificación a capas MLP.
-- Compatibilidad con modelos fusionados, afinados o mezclados, según el autor.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo, por tratarse de adaptadores de generación de vídeo.
+- Modificacion de generacion texto-a-video e imagen-a-video sobre modelos derivados de MiniMax-H3 (Sulphur-3, Eros).
+- Refuerzo de movimiento y audio: la LoRA Motion booster V2 funciona como control de intensidad de -2 (lento) a +2 (intensidad extrema).
+- Estilizacion anime y hentai con refuerzo de audio y movimiento para i2v.
+- Refuerzo de fisica de fluidos y eyaculacion (Cum Merge, combinacion de Furry Cumshot y HM Cumshot v2).
+- Ajuste de interacciones corporales especificas (breast play, ass jiggle, missionary) condicionado a prompt.
+- Refuerzo de conceptos explicitos complejos (penetracion, pullout) y de audio asociado.
+- Capacidad de razonamiento visual limitada: VBVR Pro v2 aporta mejora de movimiento 3D o animado, con captura baja por provenir de un LoRA de rango 128.
+- No soporta tool calling, function calling ni agentes: es un adaptador de difusion para video, no un LLM.
 
 ## Casos de uso
 
-- Generación de vídeo para adultos con modelos fusionados: los LoRAs se aplican sobre Sulphur3 o Eros para reforzar movimientos y detalles anatómicos concretos sin destruir la coherencia de la salida, gracias al rango reducido y a la extracción MLP-only.
-- Ajuste fino de movimiento en animación para adultos: el LoRA "Motion booster V2" permite intensificar el empuje y el rebote con pesos de 0,5 a 1,0, útil cuando el modelo base produce movimientos demasiado lentos.
-- Corrección de vistas anatómicas frontales inferiores: el LoRA "Penis Lora" se usa con pesos de 0,7 a 1,0 para mejorar la coherencia en planos frontales que el modelo base resuelve mal.
-- Composición de escenas heterosexuales con penetración anal: el LoRA "Anel" actúa como objetivo y ayuda con pesos de 0,6 a 1,0, orientado a escenas principalmente heterosexuales.
-- Apilamiento controlado de varios conceptos: al ser adaptadores de bajo rango y MLP-only, permiten combinar varios efectos sobre un mismo modelo fusionado con menor riesgo de colapso que los LoRAs originales de H3.
-- Iteración rápida en flujos de trabajo con ComfyUI: al depender de Comfy-Org/MiniMax-H3-Image, encajan en pipelines de ComfyUI para pruebas de concepto y ajuste de pesos sin reentrenar el modelo base.
-- Evaluación de técnicas de downranking: el repositorio sirve como referencia práctica para estudiar cómo el rango y la selección de capas afectan a la estabilidad del apilamiento de LoRAs en modelos de vídeo.
+- Postproduccion de video para adultos con modelos fusionados: aplicar las LoRAs sobre Sulphur-3 o Eros para reforzar movimiento y audio sin romper la estructura del modelo, gracias a que solo modifican capas MLP.
+- Control de intensidad de movimiento en i2v: usar Motion booster V2 como slider de -2 a +2 para ajustar la energia del movimiento segun la escena.
+- Estilizacion anime en pipelines de imagen-a-video: Anime NSFW v0.5 a fuerza 0.7-1.0 refuerza el estilo 2D, el audio y el movimiento cuando se combina con prompt e imagen de entrada.
+- Refuerzo de fisica de fluidos en escenas explicitas: Cum Merge a fuerza 1.0 como reforzador de activacion para eyaculacion en planos corporales o faciales, requiriendo prompt directo sobre direccion y destino.
+- Ajuste de interacciones corporales concretas: Breast play jiggle v2 o Ass Jiggle a fuerzas de 0.4-1.0 para detallar agarres o empujes segun el prompt.
+- Experimentacion con apilamiento de LoRAs en modelos ajustados: el downranking permite combinar varios adaptadores con menor riesgo de colapso visual, algo util para quien investiga la estabilidad de merges en H3.
+- Reutilizacion del script de extraccion: el flujo `resize_lora.py` sirve para reducir cualquier LoRA de H3 a su componente MLP con fidelidad controlada, como herramienta de investigacion sobre adaptadores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo aporta observaciones cualitativas sobre fidelidad de captura (90-95 % con rango 8) y sobre el efecto del apilamiento en los bloques 10-30.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del modelo base MiniMax-H3 sobre el que se apliquen los LoRAs, no del repositorio (0,1 GB).
-- GPU recomendadas: no disponible para los LoRAs; el requisito real lo marca el modelo base de vídeo.
-- Compatibilidad con GPU de consumo: no disponible; condicionada al modelo base y a su cuantización.
-- Opciones de despliegue: ComfyUI es el entorno implícito, dado que el modelo base referenciado es Comfy-Org/MiniMax-H3-Image; no se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a generación de vídeo.
+- VRAM estimada para inferencia: no disponible. Depende del modelo base MiniMax-H3 sobre el que se apliquen las LoRAs, no de los adaptadores (1,1 GB en total para todo el repositorio).
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; el autor advierte que el script no esta optimizado para configuraciones de memoria reducidas.
+- Opciones de despliegue: el autor menciona ModelUtils como alternativa para hacer downranking y eliminar capas no MLP; no se citan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un adaptador de difusion de video.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MMH3_Sulphur3Eros_Loras-MLP-energy-patches (este repo) | LoRAs MLP-only para MiniMax-H3 | no disponible (0,1 GB) | no disponible | no disponible | Hugging Face |
-| LoRAs originales de H3 (Motion booster V2, Penis Lora, Anel) | LoRAs completos (atención + MLP) | no disponible | no disponible | no disponible | Civitai / Hugging Face |
-| Modelo base Comfy-Org/MiniMax-H3-Image | Modelo de generación de vídeo texto-a-vídeo | no disponible | no disponible | no disponible | Hugging Face |
-| Modelo base FusionCow/Sulphur-3 | Modelo fusionado de MiniMax-H3 | no disponible | no disponible | no disponible | Hugging Face |
+| MMH3_Sulphur3Eros_Loras-MLP-energy-patches | Coleccion de LoRAs MLP para MiniMax-H3 | no disponible | no disponible | no disponible | Hugging Face (0 descargas, 86 likes) |
+| LoRAs originales en Civitai (NSFW Unlocked, VBVR Pro v2, Anime NSFW v0.5, etc.) | LoRAs completas de rango alto | no disponible | no disponible | segun cada autor en Civitai | Civitai |
+| FusionCow/Sulphur-3 | Modelo base fusionado de H3 | no disponible | no disponible | no disponible | Hugging Face |
+| Comfy-Org/MiniMax-H3-Image | Modelo base de MiniMax-H3 | no disponible | no disponible | no disponible | Hugging Face |
+
+La diferencia frente a los originales es el rango reducido, la eliminacion de capas de atencion y el menor tamano, orientados a mejorar el apilamiento sobre modelos fusionados.
 
 ## Limitaciones y advertencias
 
-- Contenido para adultos: el repositorio está etiquetado como `not-for-all-audiences` y los LoRAs incluidos están orientados a contenido sexual explícito.
-- Licencia no disponible: no se puede confirmar el uso comercial ni las condiciones de redistribución; además, los LoRAs derivan de trabajos de terceros con sus propias condiciones.
-- Dependencia de modelos base concretos: el autor indica que los LoRAs dependen de Sulphur3 o Eros, que ya aportan anatomía, desnudez y movimientos generales; sobre otros modelos el comportamiento puede degradarse.
-- Riesgo de colapso por apilamiento: aunque el downranking reduce el problema, apilar varios LoRAs sigue pudiendo producir desenfoque extremo, rejilla cuadrada, salidas sin sentido, problemas de diálogo o ignorancia del prompt.
-- Rango máximo recomendado de 32: superar ese valor altera la trayectoria del modelo más de lo necesario, según el autor.
-- Las observaciones del autor sobre el apilamiento en bloques 10-30 se presentan como "unfounded observation" (observación no fundamentada), sin validación formal publicada.
-- Sin datos de benchmarks, idiomas, cuantización ni rendimiento: no es posible evaluar calidad objetiva ni comparar con alternativas.
-- Repositorio sin descargas ni likes en el momento de la consulta, lo que limita la evidencia de uso en la comunidad.
-- Atribución requerida: si se publican resultados en Civitai, el autor pide crédito a los autores originales de cada LoRA.
+- Contenido explicito para adultos: el repositorio esta marcado `not-for-all-audiences` y todas las LoRAs estan disenadas para material NSFW.
+- Licencia no disponible: no hay terminos claros para uso comercial; ademas, los originales provienen de Civitai con condiciones propias de cada autor.
+- Dependencia de los modelos base: las LoRAs dependen de Sulphur-3 o Eros, que ya aportan anatomia y movimientos; usadas solas no reproducen esos conceptos.
+- Riesgo de colapso si se sube el rango: el autor advierte que rangos superiores a 32 impactan en la trayectoria del modelo y que el exceso de apilamiento MLP produce salidas sin sentido, problemas de dialogo e ignorancia del prompt.
+- Fuerzas de uso especificas por LoRA (0.2-1.0, 0.4-0.8, hasta 2.0 en VBVR Pro v2): aplicarlas fuera de rango degrada el resultado.
+- El script no esta optimizado para poca memoria y la fidelidad de captura puede caer por debajo del 90-80 %, lo que exige subir el rango.
+- Sin datos de benchmarks, idiomas ni sesgos; no hay evaluacion cuantitativa publicada.
+- Enlace roto en la documentacion: la entrada de la LoRA "Pe..." queda truncada en la model card.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/TenStrip/MMH3_Sulphur3Eros_Loras-MLP-energy-patches
-- Modelo base Comfy-Org/MiniMax-H3-Image: https://huggingface.co/Comfy-Org/MiniMax-H3-Image
-- Modelo base FusionCow/Sulphur-3: https://huggingface.co/FusionCow/Sulphur-3
-- LoRA original Motion booster V2 (FourBunny): https://civitai.red/models/2840146/faster-harder-shake-harder-or-h3-motion-boosteranime-edition-update?modelVersionId=3228867
-- LoRA original Penis Lora (misterxrex): https://civitai.red/models/2895526/penis-lora-h3?modelVersionId=3273413
-- LoRA original Anel (silveroxides): https://huggingface.co/silveroxides/mmh3-anel-lora/tree/main
+- Hugging Face: https://huggingface.co/TenStrip/MMH3_Sulphur3Eros_Loras-MLP-energy-patches
+- Modelo base: https://huggingface.co/Comfy-Org/MiniMax-H3-Image
+- Modelo base: https://huggingface.co/FusionCow/Sulphur-3
+- NSFW Unlocked (The_Midnight_Lab): https://civitai.red/models/2925727/minimax-h3-nsfw-unlocked
+- VBVR Pro v2 (MisticRain69): https://civitai.red/models/2497207/h3-ltx-23-i2v-t2v-video-reasoning-lora-vbvr?modelVersionId=3449495
+- Anime NSFW v0.5 (tazmannner379): https://civitai.red/models/2861135/2d-anime-style-nsfw-lora-h3?modelVersionId=3386948
+- Ass Jiggle (blo01): https://civitai.red/models/2880033/h3-ass-jiggle-i2v
+- Breast play jiggle v2 (definitelynotadog): https://civitai.red/models/2856004/breast-play-and-jiggle-for-minimax-h3?modelVersionId=3278283
+- Furry Cumshot: https://civitai.red/models/2854342/furry-cumshot-and-cum-physics-for-minimax-h3-ref2va?modelVersionId=3242952
+- HM Cumshot v2: https://civitai.red/models/2857340/hmcumshot-cumshot-lora-for-minimax-h3
+- FinalCut (Felldude): https://civitai.red/models/2970219/fast-animation-nsfw-minimaxh3?modelVersionId=3365799
+- Lactation (2_as_1): https://civitai.red/models/3043582/lactation-lactating-breasts-minimax-h3?modelVersionId=3459759
+- Missionary (nsfwstudio): https://civitai.red/models/3071886/missionary-minimax-h3-i2v-lora-or-renderoverse-edition?modelVersionId=3499342
+- Motion booster V2 (FourBunny): https://civitai.red/models/2840146/faster-harder-shake-harder-or-h3-motion-boosteranime-edition-update?modelVersionId=3228867

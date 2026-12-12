@@ -42,16 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - ayanoby/hexanima: Offline anime image generation on the ...",
-      "url": "https://github.com/ayanoby/hexanima/tree/main/",
-      "snippet": "Install Download HexAnima-<version>.apk from the Releases page and install it (allow installs from your browser or file manager). Open the app and pick a model in Models. The files are downloaded from Hugging Face (ayanoby/anima-npu-packs) the first time. Type a prompt (Danbooru-style tags work best), press Generate."
-    },
-    {
-      "title": "Releases · ayanoby/hexanima · GitHub",
-      "url": "https://github.com/ayanoby/hexanima/releases",
-      "snippet": "Contains Qualcomm AI Engine Direct runtime libraries under the Qualcomm AI Stack License (see Info -> Licenses). Unofficial: not affiliated with CircleStone Labs, NVIDIA, Qualcomm, Alibaba or the model authors."
-    }
-  ]
+  "sources": []
 }

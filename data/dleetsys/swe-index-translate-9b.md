@@ -2,51 +2,51 @@
 
 ## Resumen
 
-DLEETSYS/swe-index-translate-9b es un ajuste fino (SFT) del modelo IndexTeam/Index-Translate-9B, especializado en traduccion al sueco. Lo desarrolla DLEETSYS, un autor sin presencia publica relevante en el ecosistema, y se distribuye bajo una licencia propia denominada "dleetsys-evaluation-only", que restringe el uso a evaluacion. El modelo parte de una arquitectura etiquetada como qwen3_5 en Hugging Face, con 9.409.813.744 parametros totales segun los pesos en safetensors, y pipeline declarado de traduccion.
+DLEETSYS/swe-index-translate-9b es un ajuste fino (SFT) del modelo IndexTeam/Index-Translate-9B, desarrollado por el usuario DLEETSYS y publicado en Hugging Face con acceso restringido. El modelo parte de una arquitectura etiquetada como qwen3_5 en el repositorio y esta orientado a tareas de traduccion, con especial atencion al sueco (tag `swedish`) y con capacidad declarada de procesamiento image-text-to-text. Su pipeline oficial es `translation`.
 
-El interes tecnico es limitado pero concreto: se trata de un derivado de un modelo de traduccion de IndexTeam, afinado con datos en sueco y publicado tanto en safetensors como en GGUF (incluye cuantizaciones con imatrix), lo que facilita su despliegue en llama.cpp y entornos de inferencia local. La ficha de Hugging Face lo marca como compatible con endpoints y conversacional, y la etiqueta image-text-to-text sugiere que hereda capacidades multimodales del modelo base, aunque no hay documentacion que lo confirme.
+El modelo cuenta con 9.409.813.744 parametros totales segun los pesos en safetensors, lo que lo situa en la franja de los 9B, un tamano manejable para despliegue en infraestructura de una o varias GPU. El repositorio ocupa 23,5 GB e incluye pesos en safetensors y cuantizaciones GGUF, ademas de un fichero imatrix, lo que sugiere que se han generado cuantizaciones calibradas para inferencia en local.
 
-La relevancia practica esta condicionada por dos factores: la licencia de solo evaluacion, que impide su uso comercial, y la ausencia total de model card, benchmarks o datos de entrenamiento publicados. Cualquier evaluacion seria debe hacerse con validacion propia sobre el par de idiomas objetivo.
+La relevancia de esta ficha es limitada pero concreta: se trata de un modelo derivado, con muy poca traccion (3 descargas, 0 likes en el momento de la consulta) y una licencia no estandar (`dleetsys-evaluation-only`) que restringe el uso. Resulta util como caso de estudio de ajuste fino sobre un traductor base y para experimentacion controlada, no como opcion de produccion generalista.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_5 (etiqueta de Hugging Face; detalles no disponibles) |
+| Arquitectura | qwen3_5 (segun tags del repositorio); detalles internos no disponibles |
 | Parametros totales | 9.409.813.744 |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no se declara como MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (incluye variantes con imatrix); niveles concretos no disponibles |
-| Idiomas soportados | sueco (objetivo del ajuste); resto no disponible |
-| Licencia | dleetsys-evaluation-only (uso restringido a evaluacion) |
+| Tipos de cuantizacion | GGUF (incluye fichero imatrix para calibracion); niveles concretos no disponibles |
+| Idiomas soportados | sueco destacado por tag; lista completa no disponible |
+| Licencia | dleetsys-evaluation-only (licencia personalizada, uso de evaluacion) |
 | Formato de pesos | safetensors y GGUF |
+| Acceso | restringido (gated), requiere aceptar condiciones en Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible solo permite afirmar que el modelo deriva de IndexTeam/Index-Translate-9B mediante supervised fine-tuning (etiqueta sft) orientado a traduccion al sueco. La etiqueta qwen3_5 apunta a una familia Qwen de tercera generacion con variante 5, pero no se especifican detalles de atencion, capas, cabezas ni si incorpora componentes multimodales, pese a la etiqueta image-text-to-text.
+El modelo se construye sobre IndexTeam/Index-Translate-9B, un modelo base orientado a traduccion. La etiqueta de arquitectura `qwen3_5` en el repositorio apunta a una familia tipo transformer decoder-only, aunque la model card no detalla configuracion de capas, dimensiones ocultas, mecanismo de atencion ni tipo de tokenizador. Tampoco se especifica si el modelo base incorpora componentes multimodales pese a la etiqueta `image-text-to-text`; esta etiqueta puede reflejar la capacidad del pipeline del modelo base o una herencia de configuracion, pero no hay documentacion que lo confirme.
 
-No se han publicado el numero de tokens de entrenamiento, la composicion del dataset, si hubo RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa. La presencia de cuantizaciones GGUF con imatrix indica que el autor genero matrices de importancia para mejorar la calidad de la cuantizacion, un detalle practico pero no documentado en detalle.
+El entrenamiento realizado por DLEETSYS es un SFT (supervised fine-tuning) sobre el modelo base, segun los tags. No se dispone de informacion sobre el volumen de datos de ajuste, la composicion del dataset, el uso de RLHF/DPO, la longitud de contexto durante el entrenamiento ni hiperparametros. La presencia de un fichero imatrix y de pesos GGUF indica que se han preparado artefactos para cuantizacion con calibracion, habitual en flujos de despliegue con llama.cpp, pero no aporta datos sobre el proceso de entrenamiento.
 
 ## Capacidades
 
-- Traduccion al sueco: capacidad principal declarada por el pipeline y el ajuste SFT.
-- Generacion de texto conversacional: la etiqueta conversational sugiere soporte de dialogos multi-turno.
-- Entrada image-text-to-text: la etiqueta indica posible soporte multimodal heredado del modelo base, sin confirmacion documental.
-- Compatibilidad con endpoints: etiqueta endpoints_compatible, orientada a despliegue como API.
-- Tool calling y function calling: no disponible.
-- Razonamiento multi-paso y agentes: no disponible.
-- Capacidades multilingues adicionales: no disponible.
-- Modo thinking o audio: no disponible.
+- Traduccion de texto, con foco declarado en el sueco como idioma objetivo o fuente (tag `swedish`).
+- Conversacion multi-turno: el tag `conversational` sugiere formato de chat, aunque no se documenta plantilla de prompt concreta.
+- Procesamiento image-text-to-text segun tag del repositorio; sin confirmacion documental de soporte real de vision.
+- Generacion de texto general heredada del modelo base Index-Translate-9B.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo el sueco esta explicitamente etiquetado; el resto no disponible.
+- Modo thinking, vision o audio dedicados: no disponible.
 
 ## Casos de uso
 
-- Traduccion de documentacion tecnica al sueco: el modelo puede procesar textos largos y generar traducciones coherentes, adecuado para localizar manuales y guias de producto en sueco.
-- Localizacion de interfaces y cadenas de software: integrado en pipelines de CI/CD para traducir ficheros de recursos, con validacion humana posterior.
-- Traduccion de articulos y contenido editorial: util para medios o blogs que publican en sueco y necesitan un primer borrador rapido.
-- Traduccion de conversaciones de soporte: al ser conversacional, puede gestionar hilos multi-turno en atencion al cliente en sueco.
-- Generacion de subtitulos y transcripciones traducidas: para contenido audiovisual destinado al mercado sueco.
-- Evaluacion comparativa de modelos de traduccion: su licencia de solo evaluacion lo hace apto para benchmarks internos frente a otros traductores.
-- Prototipado de asistentes bilingues: combinado con un modelo de enrutamiento, puede servir como capa de traduccion en asistentes conversacionales.
+- Traduccion sueco-espanol en entornos de evaluacion: el modelo puede emplearse para traducir documentacion o contenidos del sueco a otros idiomas, aprovechando su ajuste especifico, siempre dentro de los terminos de la licencia de evaluacion.
+- Prototipado de pipelines de traduccion en investigacion: util como punto de partida para comparar el efecto del SFT frente al modelo base Index-Translate-9B en tareas concretas de traduccion.
+- Experimentacion con cuantizaciones GGUF: la disponibilidad de pesos GGUF e imatrix permite probar el modelo en llama.cpp u Ollama para medir degradacion por cuantizacion en tareas de traduccion.
+- Evaluacion de modelos derivados: sirve para estudiar como un ajuste fino de bajo perfil sobre un traductor base afecta a metricas de calidad, sin necesidad de entrenar desde cero.
+- Traduccion de contenido conversacional: gracias al tag `conversational`, puede probarse en dialogos multi-turno donde se requiera cambiar de idioma manteniendo contexto, aunque la ventana de contexto no esta documentada.
+- Docencia y formacion: como ejemplo practico de publicacion de un modelo derivado con licencia personalizada y acceso gated, util en cursos sobre ciclo de vida de modelos open source.
 
 ## Benchmarks y rendimiento
 
@@ -54,35 +54,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en fp16: aproximadamente 18,8 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, 24 GB o mas.
-- VRAM estimada en cuantizacion 8 bits: en torno a 9,5-10 GB.
-- VRAM estimada en cuantizacion 4 bits: en torno a 5-6 GB, con perdida de calidad no cuantificada.
-- GPU recomendadas: A100 40 GB, H100 o L40S para fp16 con contexto largo; RTX 4090 (24 GB) para fp16 ajustado o 8 bits.
-- GPU de consumo: cabe en RTX 4090 en 8 bits y en GPUs de 8-12 GB con cuantizacion 4 bits.
-- Despliegue: transformers, llama.cpp, Ollama y vLLM (si el modelo base lo soporta); TGI no confirmado.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en FP16/BF16: en torno a 19-20 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda al menos 24 GB.
+- VRAM estimada en cuantizacion GGUF Q4: aproximadamente 5-6 GB para pesos, lo que permite ejecucion en GPU consumer de 8 GB con contexto moderado.
+- GPU recomendadas: A100 40/80 GB o H100 para FP16 con contexto largo; RTX 4090 (24 GB) para FP16 con contexto limitado; RTX 3090/4080 para cuantizaciones Q8.
+- Cabe en GPU consumer: si, en cuantizaciones GGUF Q4/Q5 en tarjetas de 8-12 GB; en FP16 requiere 24 GB o mas.
+- Opciones de despliegue: transformers (libreria declarada), llama.cpp y Ollama para GGUF, vLLM y TGI para safetensors (compatibilidad no verificada).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| DLEETSYS/swe-index-translate-9b | 9,4 B | no disponible | solo evaluacion | gated en HF |
-| IndexTeam/Index-Translate-9B | no disponible | no disponible | no disponible | HF |
-| Qwen3 8B (referencia de familia) | ~8 B | no disponible | Apache 2.0 (segun version) | HF |
-| NLLB-200 (referencia de traduccion) | hasta 54 B | no disponible | CC-BY-NC | HF |
+| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
+|---|---|---|---|---|---|
+| DLEETSYS/swe-index-translate-9b | 9,4B | no disponible | dleetsys-evaluation-only | gated | SFT sobre Index-Translate-9B, foco sueco |
+| IndexTeam/Index-Translate-9B | no disponible | no disponible | no disponible | no disponible | Modelo base del que deriva |
+| Otros traductores open source de ~9B | no disponible | no disponible | no disponible | no disponible | Sin datos verificables en la informacion proporcionada |
 
-La comparativa es orientativa: no hay datos de rendimiento del modelo evaluado ni del base que permitan una comparacion cuantitativa fiable.
+No se dispone de informacion suficiente para comparar rendimiento con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Licencia "dleetsys-evaluation-only": prohibe el uso comercial y limita el uso a evaluacion; verificar los terminos exactos antes de cualquier despliegue.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face.
-- Sin model card ni documentacion de entrenamiento: no se puede auditar la composicion del dataset ni los sesgos.
-- Riesgo de alucinacion y de traducciones inconsistentes en dominios especializados (legal, medico, tecnico).
-- Cobertura idiomatica no documentada: el ajuste se orienta al sueco, pero se desconoce el comportamiento en otros pares de idiomas.
-- Longitud de contexto desconocida: no se puede garantizar el rendimiento en documentos largos.
-- Autor con cero descargas y cero likes: sin validacion comunitaria ni evidencia de calidad.
-- Posible herencia multimodal no confirmada: la etiqueta image-text-to-text no esta respaldada por documentacion.
+- Licencia `dleetsys-evaluation-only`: el uso comercial esta restringido o prohibido segun los terminos; es imprescindible revisar el texto completo de la licencia antes de cualquier despliegue.
+- Acceso gated: requiere aceptar condiciones en Hugging Face, lo que anade friccion a la integracion automatizada.
+- Documentacion muy escasa: no hay model card detallada, ni datos de entrenamiento, ni benchmarks, lo que impide evaluar su calidad de forma objetiva.
+- Riesgo de alucinacion: inherente a los modelos generativos, agravado por la ausencia de evaluaciones publicadas en tareas de traduccion.
+- Cobertura idiomatica incierta: solo el sueco esta etiquetado; el comportamiento en otros idiomas no esta verificado.
+- Traccion minima: 3 descargas y 0 likes indican ausencia de validacion por parte de la comunidad.
+- Capacidad multimodal no confirmada: la etiqueta `image-text-to-text` no viene respaldada por documentacion; no asumir soporte de vision en produccion.
+- Sin garantias de mantenimiento: el repositorio se creo y actualizo en la misma fecha (2026-12-10), sin historial posterior.
 
 ## Enlaces
 

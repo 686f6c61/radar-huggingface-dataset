@@ -2,91 +2,90 @@
 
 ## Resumen
 
-thox-pro-14b es una distribución configurada por Thox-ai del modelo Ministral-3-14B-Instruct-2512 de Mistral AI, empaquetada para inferencia local en un único dispositivo mediante Ollama. Se trata de un modelo multimodal de tipo image-text-to-text orientado a la comprensión de documentos, gráficos, diagramas y figuras, con procesamiento íntegramente local de los datos de imagen. THOX no ha entrenado los pesos: su aportación se limita a la configuración de runtime, la documentación y la capa de clustering MeshStack, mientras que las capas de pesos son byte-idénticas a la distribución upstream de Ollama (verificado por SHA-256 en la revisión del 31 de octubre de 2026).
+thox-pro-14b es una configuración y distribución del modelo Ministral-3-14B-Instruct-2512 de Mistral AI, publicada por Thox-ai bajo licencia Apache 2.0. No se trata de un modelo entrenado desde cero ni de un fine-tuning: THOX declara explícitamente que no ha entrenado estos pesos y que su aportación se limita a la configuración de despliegue, la capa de clustering MeshStack y la documentación. Los pesos de la distribución de Ollama son, según la model card, idénticos byte a byte a los de la distribución oficial del proveedor upstream.
 
-El modelo parte de la arquitectura de Ministral 3 14B, con 14.000 millones de parámetros y una ventana de contexto declarada de 256.000 tokens. La distribución se sirve en cuantización Q4_K_M en formato GGUF con un tamaño de 9,1 GB, lo que lo sitúa en el rango de ejecución viable en hardware de consumo. Acepta hasta 5 imágenes por petición con resolución de hasta 4K en formatos JPEG, PNG, TIFF, DICOM y PDF.
+El modelo está orientado a trabajo documental y de imagen en un solo dispositivo, con entrada de texto e imagen para documentos, gráficos, diagramas y figuras, y con toda la inferencia ejecutada en local. Se distribuye principalmente como build ejecutable en Ollama, con cuantización Q4_K_M en formato GGUF y un tamaño de descarga de 9,1 GB, lo que lo sitúa en el rango de equipos de consumo con suficiente memoria.
 
-La relevancia actual del modelo radica en su propuesta de inferencia local para flujos de trabajo profesionales con contenido visual sensible, donde el envío de documentos a servicios en la nube no es aceptable. No obstante, la model card es explícita sobre la ausencia de evaluaciones independientes ejecutadas por THOX y sobre la retirada de cifras de benchmark previamente publicadas que no procedían de mediciones propias.
+La relevancia actual del proyecto es limitada y conviene contextualizarla: el repositorio de Hugging Face contiene únicamente la model card y una imagen, sin pesos publicados (tamaño del repo de 0,0 GB), y no hay métricas de rendimiento, latencia ni throughput verificadas por THOX. La propia model card incluye una corrección pública en la que retira cifras de benchmarks y afirmaciones de cumplimiento (HIPAA, SOC 2) que no estaban respaldadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), basada en Ministral-3-14B-Instruct-2512 |
+| Arquitectura | Transformer multimodal (herencia de Ministral-3 14B; detalles no disponibles) |
 | Parametros totales | 14B |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | 256.000 tokens |
-| Tipos de cuantizacion | Q4_K_M (GGUF) en la distribucion publicada |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | Q4_K_M (GGUF) en la distribucion Ollama; no se documentan otras |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (distribucion Ollama); safetensors en el modelo base |
+| Formato de pesos | GGUF (build de Ollama); el repo de Hugging Face no contiene pesos |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a la del modelo base Ministral-3-14B-Instruct-2512 de Mistral AI, un transformer multimodal que procesa entradas de texto e imagen. THOX no documenta innovaciones arquitectónicas propias: la model card indica explícitamente que el trabajo de THOX reside en la capa de clustering MeshStack, la configuración de runtime y la documentación, nunca en los pesos. Las capas de pesos de la distribución Ollama son byte-idénticas a las del proveedor upstream, con verificación SHA-256 en la revisión del 31 de octubre de 2026.
+THOX no aporta información sobre la arquitectura interna más allá de su condición de modelo multimodal de 14B parámetros con entrada de texto e imagen, heredada de Ministral-3-14B-Instruct-2512 de Mistral AI. La model card no detalla si se trata de un transformer denso, el esquema de atención, el encoder visual ni la composición del dataset de entrenamiento. Tampoco se documentan fases de RLHF, DPO u otras etapas de alineación, ni innovaciones técnicas específicas de decodificación o atención.
 
-En cuanto al entrenamiento, THOX declara no haber ejecutado ningún fine-tuning, no haber aportado datasets ni procedimiento de entrenamiento propios para esta release. Los datos y el procedimiento de entrenamiento son los del proveedor del modelo base, y la model card remite a la ficha de Ministral-3-14B-Instruct-2512 para ese registro. Tampoco se documentan detalles sobre composición del dataset, número de tokens de entrenamiento ni si hubo RLHF o DPO en el modelo original dentro de la información disponible.
+Lo que sí se especifica con claridad es el alcance del trabajo de THOX: configuración de runtime, capa de clustering MeshStack (tecnología de comunicación dispositivo a dispositivo basada en conectores magnéticos MagStack) y documentación. Los pesos no han sido modificados por THOX y permanecen sujetos a los términos de licencia del proveedor upstream. No hay información disponible sobre el número de tokens de entrenamiento ni sobre la composición del corpus.
 
 ## Capacidades
 
-- Generación de texto y razonamiento sobre entradas multimodales de texto e imagen.
-- Comprensión de documentos con contenido visual: documentos escaneados, gráficos, dashboards, diagramas y figuras científicas.
-- Procesamiento de hasta 5 imágenes por petición, con resolución de hasta 4K.
-- Soporte de formatos de imagen JPEG, PNG y TIFF, además de DICOM y PDF (DICOM requiere conversión de formato adecuada).
-- Inferencia local completa: los datos de imagen se procesan en el dispositivo y no se suben a servicios externos.
-- Contexto largo de 256.000 tokens, adecuado para documentos extensos y conversaciones multi-turno prolongadas.
-- Capacidades multilingües limitadas al inglés según la metadata del modelo.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, audio ni modo thinking en la información disponible.
+- Generación de texto e interpretación de imágenes en un mismo pipeline (image-text-to-text), con soporte de hasta 5 imágenes por petición y resolución de hasta 4K.
+- Comprensión de documentos en formatos JPEG, PNG, TIFF, DICOM y PDF, orientada a revisión de expedientes y material visual profesional.
+- Interpretación de gráficos, dashboards y figuras científicas.
+- Inferencia completamente local: los datos de imagen se procesan en el dispositivo y no se suben a servidores externos, según declara el autor.
+- Despliegue mediante Ollama con un único comando (`ollama run Thox-ai/thox-pro-14b`).
+- Orquestación distribuida entre dispositivos mediante MeshStack, disponible como componente separado de esta descarga.
+- Soporte de tool calling, function calling, modo de razonamiento multi-paso o capacidades de agente: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según el campo `language` de la model card.
 
 ## Casos de uso
 
-- Revisión de expedientes y exhibiciones documentales: el modelo puede procesar documentos con contenido visual (escaneos, anexos, figuras) en un contexto de 256.000 tokens, lo que permite cargar expedientes completos y formular preguntas sobre ellos sin fragmentar el material.
-- Interpretación de gráficos y dashboards: adecuado para extraer tendencias, valores y relaciones de gráficos de negocio o informes financieros, con la ventaja de que los datos no salen del dispositivo.
-- Análisis de figuras científicas: permite describir y contextualizar figuras de publicaciones o informes técnicos, útil en flujos de revisión preliminar bajo supervisión de personal cualificado.
-- Cribado preliminar en entornos profesionales regulados: soporte de triaje inicial en contextos médicos, legales o financieros, siempre con verificación posterior por parte de un profesional licenciado, ya que la model card excluye explícitamente que las salidas constituyan diagnóstico, opinión legal o asesoramiento financiero.
-- Procesamiento de documentos PDF con imágenes embebidas: la aceptación de PDF y de hasta 5 imágenes por petición permite analizar informes con portadas, tablas y diagramas en una sola interacción.
-- Despliegue en hardware de consumo: con 9,1 GB en Q4_K_M y ejecución vía Ollama, es viable en estaciones de trabajo con GPU de gama alta para consumo o en equipos con suficiente memoria unificada, sin dependencia de infraestructura cloud.
-- Escenarios de soberanía de datos: organizaciones que no pueden enviar documentación sensible a APIs externas pueden ejecutar el modelo localmente y mantener el control sobre el procesamiento.
+- Revisión de expedientes con contenido visual: el modelo acepta hasta 5 imágenes por consulta y formatos como PDF, TIFF y DICOM, lo que permite procesar documentación escaneada y material clínico o técnico sin salir del dispositivo.
+- Interpretación de gráficos y dashboards: útil para extraer tendencias y descripciones de figuras en informes financieros o paneles operativos, con la ventaja de que los datos no se transmiten a terceros.
+- Análisis de figuras científicas: lectura de gráficas y diagramas en artículos o informes técnicos como apoyo a la revisión por parte de un especialista.
+- Cribado preliminar en entornos profesionales regulados: la model card lo plantea como soporte de screening previo, siempre con verificación por un profesional licenciado y sin valor de diagnóstico, opinión legal o asesoramiento financiero.
+- Despliegue en entornos con requisitos de soberanía del dato: al ejecutarse en local vía Ollama, encaja en organizaciones que no pueden enviar documentos a APIs en la nube.
+- Prototipado y evaluación de pipelines multimodales: al estar disponible como build de Ollama con cuantización Q4_K_M de 9,1 GB, permite montar pruebas de concepto en un portátil o estación de trabajo sin infraestructura dedicada.
+- Documentación técnica interna: descripción y resumen de diagramas de arquitectura o esquemas de sistemas a partir de capturas e imágenes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks verificados en la informacion disponible. La model card indica que las cifras aproximadas que aparecían anteriormente (MMMU, MMMU Pro, ChartQA, DocVQA, MathVista) fueron retiradas por no proceder de mediciones ejecutadas por THOX, y que la evaluación independiente de THOX para este modelo está pendiente. Tampoco se declaran cifras de throughput, latencia, concurrencia, uptime ni ahorro de costes para esta release.
+No se han publicado resultados de benchmarks en la información disponible. La model card incluye una corrección explícita en la que retira cifras aproximadas de MMMU, ChartQA, DocVQA y MathVista que figuraban en versiones anteriores, al no tratarse de mediciones ejecutadas por THOX. Tampoco se declaran cifras de throughput, latencia, concurrencia, disponibilidad ni ahorro de costes para esta versión.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 9,1 GB en Q4_K_M (tamaño del artefacto GGUF publicado), más overhead de contexto KV; con 256.000 tokens de contexto el consumo de memoria para la caché KV puede ser considerable y requerirá ajustar el tamaño de contexto en la práctica.
-- GPU recomendadas: no disponibles de forma específica en la información proporcionada; por tamaño, una RTX 4090 (24 GB) o GPUs profesionales tipo A100/H100 son holgadas para la cuantización publicada.
-- Viabilidad en GPU de consumo: sí, en GPUs con al menos 12-16 GB de VRAM para Q4_K_M con contextos moderados; en GPUs de 8 GB requeriría reducir contexto o recurrir a cuantizaciones menores no publicadas en esta distribución.
-- Opciones de despliegue: Ollama es el método documentado (`ollama pull Thox-ai/thox-pro-14b` y `ollama run Thox-ai/thox-pro-14b`). No se documentan integraciones con vLLM, TGI o llama.cpp en la información disponible, aunque el formato GGUF es compatible con runners basados en llama.cpp.
-- Latencia y throughput estimados: no disponibles; la model card no declara cifras de rendimiento para esta release.
+- VRAM estimada: el build publicado ocupa 9,1 GB en cuantización Q4_K_M, por lo que se necesita al menos ese espacio de memoria, más overhead de contexto; no se documentan requisitos oficiales.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Viabilidad en GPU de consumo: no confirmada oficialmente; el tamaño de 9,1 GB sugiere que podría ejecutarse en tarjetas con 12 GB o más de VRAM, pero es una estimación no verificada por el autor.
+- Opciones de despliegue: Ollama es la vía soportada (`ollama pull` y `ollama run`). No se documenta soporte para vLLM, llama.cpp directo, TGI u otros runtimes.
+- Orquestación multi-dispositivo: MeshStack, disponible como componente separado de esta descarga.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| thox-pro-14b | 14B | 256.000 tokens | Texto + imagen | Apache 2.0 | Ollama y Hugging Face |
-| Ministral-3-14B-Instruct-2512 (base) | 14B | 256.000 tokens (heredado) | Texto + imagen | Apache 2.0 (upstream) | Hugging Face y Ollama (upstream) |
-| Alternativas de 14B multimodales | no disponible | no disponible | no disponible | no disponible | no disponible |
+| thox-pro-14b | 14B | 256.000 tokens | Texto e imagen | Apache 2.0 | Build en Ollama; repo HF solo con model card |
+| Ministral-3-14B-Instruct-2512 (upstream) | 14B | 256.000 tokens (según esta card) | Texto e imagen | Según términos de Mistral AI | Distribución oficial del proveedor |
+| Otros modelos de 14B multimodales | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación más directa es con el propio modelo base, del que esta distribución no difiere en pesos. No se dispone de datos de benchmarks verificados para establecer comparaciones de rendimiento con otros modelos de la misma categoría.
+La comparación relevante es con el modelo upstream: thox-pro-14b no introduce cambios en los pesos, de modo que su rendimiento en tareas de inferencia debería ser equivalente al de Ministral-3-14B-Instruct-2512 en igual cuantización y runtime. La diferencia se limita al empaquetado, la configuración y la documentación. No se dispone de datos para comparar con alternativas de otros fabricantes.
 
 ## Limitaciones y advertencias
 
-- Máximo de 5 imágenes por petición; no está optimizado para vídeo (solo procesamiento fotograma a fotograma).
-- Las imágenes especializadas como DICOM requieren conversión de formato adecuada antes del procesamiento.
-- El operador es responsable de cumplir las obligaciones regulatorias aplicables a su despliegue; THOX no reclama ninguna certificación (HIPAA, SOC 2 u otras) para este modelo.
-- Las salidas en contextos médico, legal y financiero requieren supervisión de un profesional licenciado y no constituyen diagnóstico, opinión legal ni asesoramiento financiero.
-- El modelo no tiene acceso a información en línea; todo el procesamiento es local por diseño.
-- Idioma soportado limitado al inglés según la metadata, lo que restringe su uso en castellano sin evaluación adicional.
-- Riesgo de alucinación: no cuantificado en la información disponible; aplican las limitaciones generales de los modelos de lenguaje del tamaño del base.
-- Sesgos conocidos: no documentados en la información proporcionada.
-- La licencia Apache 2.0 permite uso comercial, pero los pesos siguen rigiéndose por los términos del proveedor upstream registrados en la model card.
-- Ausencia de evaluación independiente publicada por THOX: cualquier cifra de rendimiento debe tratarse con cautela hasta que se publique una evaluación con metodología y resultados.
-- La model card corrige afirmaciones previas: se retiraron cifras de benchmark no verificadas y se corrigió la licencia, que anteriormente figuraba erróneamente como MIT.
+- No es un modelo entrenado ni ajustado por THOX: los pesos son los del upstream y cualquier mérito o limitación de rendimiento corresponde a Ministral-3-14B-Instruct-2512.
+- El repositorio de Hugging Face no contiene pesos (0,0 GB); solo la model card y una imagen. El modelo ejecutable está únicamente en Ollama.
+- Sin benchmarks verificados: la model card retira las cifras publicadas anteriormente y declara que la evaluación independiente de THOX está pendiente.
+- Sin certificaciones de cumplimiento: THOX niega explícitamente cualquier certificación HIPAA o SOC 2 para este modelo, pese a que versiones previas de la card las presentaban como propiedades del producto.
+- Idioma: solo inglés declarado, lo que limita su uso en entornos en castellano sin evaluación adicional.
+- Riesgo de alucinación: no cuantificado por el autor; al tratarse de un modelo de 14B orientado a documentos, los errores de lectura de gráficos o cifras requieren verificación humana.
+- Uso profesional restringido: los resultados no constituyen diagnóstico, opinión legal ni asesoramiento financiero y requieren verificación por un profesional licenciado.
+- Licencia: Apache 2.0 para el empaquetado, pero los pesos se rigen por los términos del proveedor upstream recogidos en la card; conviene revisarlos antes de un uso comercial.
+- Trazabilidad: el proyecto incluye afirmaciones sobre patentes en preparación y una familia de hardware propia; no hay evidencia independiente publicada sobre el rendimiento del ecosistema MeshStack.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Thox-ai/thox-pro-14b
-- Modelo en Ollama: https://ollama.com/Thox-ai/thox-pro-14b
+- Build ejecutable en Ollama: https://ollama.com/Thox-ai/thox-pro-14b
 - Modelo base: https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512
-- Sitio del proyecto THOX: https://thox.ai
+- Sitio del ecosistema THOX: https://thox.ai

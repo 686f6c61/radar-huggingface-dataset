@@ -21,8 +21,6 @@
     "qwen3_5",
     "trl",
     "en",
-    "base_model:Guilherme34/S5-nano-abliterated",
-    "base_model:finetune:Guilherme34/S5-nano-abliterated",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us"

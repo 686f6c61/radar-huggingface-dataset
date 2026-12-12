@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "CobraCommander5665/Qwen2.5-Coder-7B-Instruct-OBLITERATED",
+  "slug": "cobracommander5665-qwen2-5-coder-7b-instruct-obliterated",
+  "author": "CobraCommander5665",
+  "url": "https://huggingface.co/CobraCommander5665/Qwen2.5-Coder-7B-Instruct-OBLITERATED",
+  "created_at": "2026-12-11T23:04:17.000Z",
+  "updated_at": "2026-12-11T23:04:17.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen2",
+    "obliteratus",
+    "abliteration",
+    "uncensored",
+    "obliterate",
+    "en",
+    "base_model:Qwen/Qwen2.5-Coder-7B-Instruct",
+    "base_model:finetune:Qwen/Qwen2.5-Coder-7B-Instruct",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4454948960,
+  "parameters_human": "4.45B",
+  "storage_bytes": 5862691569,
+  "storage_human": "5.9 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-Coder-7B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -38,16 +38,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Artificial Intelligence in Modern Deep-Learning QSAR",
-      "url": "https://www.researchgate.net/publication/398042651_Artificial_Intelligence_in_Modern_Deep-Learning_QSAR",
-      "snippet": "General workflow of AI-Driven QSAR modeling: Data collection → preprocessing → feature extraction → model building → validation → prediction."
-    },
-    {
-      "title": "Machine Learning- and AI-Driven QSAR Models for the Discovery of Novel ...",
-      "url": "https://pubs.acs.org/doi/10.1021/acs.jafc.5c07939",
-      "snippet": "To accelerate the identification of fungicides targeting acid phosphatase inhibition (FAPI), machine learning (ML), and artificial intelligence (AI)-driven quantitative structure–activity relationship (QSAR) models incorporating topological molecular descriptors have been employed to predict fungicidal activity."
-    }
-  ]
+  "sources": []
 }

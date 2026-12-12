@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Tohirju/tajik-chatterbox · Hugging Face",
-      "url": "https://huggingface.co/Tohirju/tajik-chatterbox",
-      "snippet": "Instructions to use Tohirju/tajik-chatterbox with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Libraries PEFT How to use Tohirju/tajik-chatterbox with PEFT:"
-    },
-    {
-      "title": "GitHub - resemble-ai/chatterbox: SoTA open-source TTS",
-      "url": "https://github.com/resemble-ai/chatterbox",
-      "snippet": "Chatterbox TTS Made with ♥️ by Chatterbox is a family of state-of-the-art, open-source text-to-speech models by Resemble AI."
-    },
-    {
-      "title": "Tohirju/sl-shale · Hugging Face",
-      "url": "https://huggingface.co/Tohirju/sl-shale",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "chatterbox/multilingual_app.py at master · resemble-ai/chatterbox",
-      "url": "https://github.com/resemble-ai/chatterbox/blob/master/multilingual_app.py",
-      "snippet": "SoTA open-source TTS. Contribute to resemble-ai/chatterbox development by creating an account on GitHub."
-    },
-    {
-      "title": "Chatterbox: Open Source Text-to-Speech | Resemble AI",
-      "url": "https://www.resemble.ai/learn/models/chatterbox",
-      "snippet": "Chatterbox is Resemble AI&#x27;s free, open-source TTS model, MIT-licensed with emotion control, real-time generation, and zero-shot voice cloning from 5 seconds of audio."
-    }
-  ]
+  "sources": []
 }

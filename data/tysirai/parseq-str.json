@@ -271,14 +271,14 @@
     {
       "task": null,
       "dataset": "str/benchmark@v1 average",
-      "metric": "Word accuracy, average",
-      "value": 92.11
+      "metric": "1 - NED, average",
+      "value": 97.29
     },
     {
       "task": null,
       "dataset": "str/benchmark@v1 average",
-      "metric": "1 - NED, average",
-      "value": 97.29
+      "metric": "Word accuracy, average",
+      "value": 92.11
     }
   ],
   "sources": []

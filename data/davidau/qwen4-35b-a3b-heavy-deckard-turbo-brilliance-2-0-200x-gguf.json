@@ -5,7 +5,7 @@
   "author": "DavidAU",
   "url": "https://huggingface.co/DavidAU/Qwen4-35B-A3B-Heavy-Deckard-Turbo-Brilliance-2.0-200x-GGUF",
   "created_at": "2026-12-09T02:45:21.000Z",
-  "updated_at": "2026-12-10T23:49:21.000Z",
+  "updated_at": "2026-12-11T05:14:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -87,7 +87,7 @@
     "region:us",
     "conversational"
   ],
-  "likes": 26,
+  "likes": 27,
   "downloads_30d": 1515,
   "trending_score": 23,
   "parameters": 56376690560,

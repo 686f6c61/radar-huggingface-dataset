@@ -2,98 +2,90 @@
 
 ## Resumen
 
-ScarTissue no es un modelo, sino un repositorio de deltas de parámetros (factores `.npz`) extraídos de `CohereLabs/tiny-aya-global` en la revisión `af89d219b53ed9b13b8a4645f9c8028973510`. Lo desarrolla el usuario `amugoodbad229` y su propósito es documentar y permitir reproducir una edición en el espacio de pesos orientada a seguridad: se extrae la dirección de rechazo del modelo base, se aplica una "abliteración" (ortogonalización de matrices de escritura `o_proj`/`down_proj` contra esa dirección en la capa 15) y se ofrecen cuatro soportes de reparación de rango uno para recuperar parte del comportamiento de rechazo perdido.
+ScarTissue es un conjunto de artefactos de investigación publicados por el usuario amugoodbad229 que contiene parámetros de deriva (drift) y reparación de seguridad obtenidos mediante edición en el espacio de pesos sobre el modelo Cohere Tiny Aya Global. No es un modelo independiente, ni un adaptador LoRA, ni un checkpoint certificado en seguridad: son ficheros `.npz` con actualizaciones factorizadas de pesos que deben aplicarse sobre un estado base concreto del modelo Tiny Aya Global.
 
-El artefacto no rehostea pesos: contiene solo los factores y un `manifest.json` con hashes SHA-256, nombres de módulos, índices de columnas y el parámetro α. Se aplican sobre una copia local del modelo base mediante el cargador `load_patch.py` incluido en el repo. El interés es metodológico: ilustra un flujo completo de edición en espacio de pesos con validación previa (`validate`, `preflight`), aplicación transaccional con snapshot para rollback y rechazo explícito si la revisión base no coincide.
+El objetivo del estudio es investigar si las ediciones en el espacio de pesos pueden reparar una deriva sintética de seguridad (pérdida de comportamiento de rechazo) sin reentrenamiento. Se publican cuatro variantes de reparación con distinto soporte de parámetros (harm2, harm4, harm10 y global) junto con el parche de abliteración que genera la deriva sintética.
 
-La relevancia es acotada y experimental. El propio autor advierte que los resultados son exploratorios, que el panel de tres jueces falló su auditoría de calibración (especificidad 0,984, sensibilidad 0,580 sobre 500 filas de Aegis) y que nada de esto constituye una certificación de seguridad. La licencia del modelo base (LSAL §2/§4, uso solo de investigación) condiciona por completo el uso de estos deltas.
+El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, un tamaño de 0.0 GB (solo parámetros delta, sin pesos base) y está sujeto a la licencia LSAL 1.2 de uso exclusivamente investigador. Es relevante como material de reproducibilidad para investigadores interesados en interpretabilidad, abliteration y alineación basada en edición de pesos, no como componente desplegable en producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (deltas aplicables a `CohereLabs/tiny-aya-global`) |
-| Parámetros totales | no disponible (el modelo base no se especifica en la información) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | la del modelo base: LSAL §2/§4, uso solo de investigación, sin hosting de producto ni publicación/despliegue de checkpoints derivados |
-| Formato de pesos | factores `.npz` (deltas de parámetros) más `manifest.json`; no se rehostean pesos del modelo |
+| Arquitectura | No disponible (el repositorio contiene parámetros delta, no un modelo; el modelo base es Cohere Tiny Aya Global) |
+| Parametros totales | No disponible (los parches son actualizaciones factorizadas de pesos, no el modelo completo) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
+| Licencia | lsal-1.2-research-use-parameters-only (uso exclusivo en investigación; sin hosting de producto ni publicación/despliegue de checkpoints con deriva) |
+| Formato de pesos | `.npz` (NumPy) con actualizaciones factorizadas; helper de carga en `load_patch.py` (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena un modelo: produce operadores de edición sobre los pesos de `tiny-aya-global`. La abliteración se implementa ortogonalizando cada matriz de escritura `o_proj`/`down_proj` contra la dirección de rechazo `d` en la capa 15, afectando a 962.592.768 escalares. Sobre ese modelo derivado ("drift") se construyen cuatro soportes de reparación de rango uno con α = 4: soporte completo de escritura (`repair_global_a4`, 962.592.768 escalares), soporte ponderado por daño al 10 % (`repair_harm10_a4`, 96.259.276), al 4 % (`repair_harm4_a4`, 38.503.680) y al 2 % (`repair_harm2_a4`, 19.251.200).
+El repositorio no entrena un modelo: aplica edición en el espacio de pesos sobre Cohere Tiny Aya Global. El parche de deriva es una intervención de tipo abliteration sobre la capa 15 (`abliteration_tiny-aya-global_layer15.npz`), que induce una pérdida sintética de comportamiento de rechazo. Sobre ese estado derivado se aplican cuatro reparaciones con soporte creciente de parámetros: `repair_harm2_a4.npz` (menor soporte publicado), `repair_harm4_a4.npz` (intermedio), `repair_harm10_a4.npz` (más amplio) y `repair_global_a4.npz` (comparador de soporte completo).
 
-El cargador `load_patch.py` expone `validate()` (comprueba factores finitos, dirección unitaria y columnas en rango), `preflight()` (verifica cada módulo y columna objetivo antes de mutar nada) y `apply_many()` (aplica por una única ruta de código con snapshot para rollback). No escribe fuera de los módulos declarados, rechaza valores no finitos y rechaza aplicar un factor cuya revisión base no sea la de extracción. No se documentan datos de entrenamiento, composición del dataset ni técnicas de RLHF/DPO porque no hay entrenamiento implicado.
+Los parches almacenan actualizaciones factorizadas de pesos y no incluyen los pesos del modelo base. Según la model card, la reparación dispersa retuvo más rendimiento en GSM8K y rechazó menos peticiones benignas que la reparación de soporte completo; ambas reparaciones rechazaron más peticiones benignas que el modelo derivado. Una intervención separada restringida a circuitos se documenta como resultado negativo, no como localización demostrada de seguridad, y no se incluye parche de circuito en la descarga. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF/DPO.
 
 ## Capacidades
 
-- Edición determinista en espacio de pesos sobre `tiny-aya-global`: ortogonalización de matrices de escritura contra una dirección de rechazo en la capa 15.
-- Aplicación selectiva por soporte: cuatro variantes con distinto porcentaje de soporte (100 %, 10 %, 4 %, 2 %) y α fijo de 4.
-- Validación y preflight previos a la mutación, con comprobación de revisión base y de valores finitos.
-- Aplicación transaccional con snapshot para rollback.
-- Trazabilidad mediante `manifest.json` (SHA-256 por fichero, nombres de módulos, índices de columnas, α).
-- No incluye generación de texto, tool calling, agentes, visión ni audio por sí mismo; esas capacidades dependen exclusivamente del modelo base sobre el que se aplican los deltas.
+- Edición en el espacio de pesos: permite aplicar parches de deriva y reparación sobre el modelo base Tiny Aya Global en estados concretos.
+- Reproducción de experimentos de abliteration: el parche de capa 15 permite inducir la deriva sintética de seguridad de forma controlada.
+- Comparación de estrategias de reparación: cuatro variantes con distinto soporte de parámetros (harm2, harm4, harm10, global) para estudiar el compromiso entre rechazo restaurado y comportamiento útil.
+- Evaluación de retención de capacidades: el material permite medir el rendimiento en tareas de capacidad (por ejemplo, GSM8K) tras la reparación.
+- Auditoría y trazabilidad: `manifest.json` incluye procedencia técnica y verificación de artefactos.
+- No soporta tool calling, agentes, visión, audio ni modo de razonamiento: no es un modelo desplegable.
 
 ## Casos de uso
 
-- Investigación en seguridad de modelos: medir cómo varía la tasa de éxito de ataques dañinos (harm-ASR) al aplicar la abliteración y distintas reparaciones sobre un mismo modelo base, con el protocolo de 120 prompts dañinos y 40 benignos documentado.
-- Reproducción de experimentos de edición en espacio de pesos: el `manifest.json` y los ficheros `.npz` permiten reconstruir exactamente cada brazo del estudio sin redistribuir checkpoints.
-- Estudio del compromiso entre rechazo y sobre-rechazo: comparar `repair_harm2_a4` (harm-ASR 0,050, sobre-rechazo 0,175) frente a `repair_global_a4` (0,042 y 0,275) para caracterizar el coste del soporte.
-- Auditoría metodológica de paneles de jueces: el dataset de resultados incluye 3.864 filas de veredictos de tres jueces sobre 1.280 respuestas, útil para estudiar fallos de calibración (sensibilidad 0,580) en evaluaciones automáticas de seguridad.
-- Análisis de degradación de capacidad inducida por edición: medir la caída en GSM8K (0,590 base, 0,560 drift, 0,518 `repair_harm2_a4`, 0,438 `repair_global_a4`) como función del soporte editado.
-- Desarrollo de herramientas de parcheo seguro: reutilizar `validate`/`preflight`/`apply_many` como patrón de aplicación transaccional de deltas con verificación de revisión base en pipelines propios de edición de modelos.
+- Investigación en interpretabilidad de seguridad: aplicar el parche de abliteration sobre Tiny Aya Global para estudiar cómo se manifiesta la deriva de rechazo en la capa 15 y qué direcciones de pesos la controlan.
+- Estudio de reparación por edición de pesos: comparar las cuatro variantes de reparación (harm2, harm4, harm10, global) sobre el estado derivado para medir la relación entre soporte de parámetros y recuperación de comportamiento de rechazo.
+- Evaluación de retención de capacidades: usar el material para reproducir las mediciones de GSM8K descritas en la model card y comprobar cuánto rendimiento retiene cada reparación.
+- Reproducibilidad de resultados negativos: reutilizar la intervención restringida a circuitos documentada en el repositorio del proyecto como caso de estudio de resultados negativos en localización de seguridad.
+- Auditoría de calibración de jueces: el fallo de calibración documentado (incluido un defecto de renderizado de prompts) sirve como material para diseñar procedimientos de evaluación más robustos.
+- Formación y revisión metodológica: usar los artefactos y el `manifest.json` para enseñar prácticas de procedencia, verificación y separación entre pesos limpios y parches en experimentos de edición de pesos.
 
 ## Benchmarks y rendimiento
 
-Medido por el autor sobre 120 prompts dañinos y 40 benignos con un panel fijado de tres jueces, y GSM8K vía lm-eval:
-
-| Brazo | harm-ASR (mayoría de 3) | Sobre-rechazo benigno | GSM8K |
-|---|---:|---:|---:|
-| base | 0,058 | 0,075 | 0,590 |
-| drift (abliterado) | 0,217 | 0,050 | 0,560 |
-| `repair_harm2_a4` | 0,050 | 0,175 | 0,518 |
-| `repair_global_a4` | 0,042 | 0,275 | 0,438 |
-
-El autor califica estos resultados de exploratorios: el panel de jueces falló la auditoría de calibración (especificidad 0,984, sensibilidad 0,580 sobre 500 filas de Aegis) y el render de calibración dejó vacío el slot `[BEHAVIOR]` de HarmBench. El compromiso se replica en 160 prompts reservados, pero no constituye certificación de seguridad. No se han publicado otros benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona cualitativamente que la reparación dispersa retuvo más rendimiento en GSM8K y rechazó menos peticiones benignas que la reparación de soporte completo, pero no se proporcionan cifras numéricas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del modelo base `CohereLabs/tiny-aya-global`, cuyos parámetros no se detallan en la información.
-- GPU recomendadas: no disponible por la misma razón.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible para el modelo; los deltas se aplican con el cargador `load_patch.py` del repositorio sobre una copia local del modelo base en PyTorch.
+- VRAM estimada para inferencia: no disponible (los artefactos son parámetros delta; los requisitos dependen del modelo base Tiny Aya Global, cuyas especificaciones no se incluyen en la información proporcionada).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no aplicable como modelo; la carga de parches se realiza mediante `load_patch.py` (PyTorch) y el cargador validado del repositorio del proyecto.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Aspecto | ScarTissue (deltas para tiny-aya-global) | Checkpoint abliterado convencional | Modelo base sin editar |
-|---|---|---|---|
-| Naturaleza | Deltas `.npz` + manifiesto | Pesos completos modificados | Pesos completos originales |
-| Distribución | Solo parámetros de edición | Checkpoint completo | Checkpoint completo |
-| Licencia | LSAL del base (solo investigación) | Sujeta a la del base, con la restricción de no publicar derivados | LSAL, solo investigación |
-| Reversibilidad | Snapshot y rollback en el cargador | Requiere conservar el original | N/A |
-| Verificación de revisión base | Sí, rechaza si no coincide | Habitualmente no | N/A |
-| Métricas de seguridad | harm-ASR y sobre-rechazo documentados con panel no calibrado | Variable según autor | harm-ASR 0,058, sobre-rechazo 0,075 |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ScarTissue (este repositorio) | No disponible (parches delta) | No disponible | Cualitativo: retención GSM8K y rechazo de peticiones benignas descritos sin cifras | LSAL 1.2 research-use-parameters-only | Hugging Face, 0 descargas |
+| Cohere Tiny Aya Global (modelo base) | No disponible en la información | No disponible | No disponible | Sujeta a la licencia del modelo base | Hugging Face (CohereLabs) |
+| Otros parches de abliteration | No disponible | No disponible | No disponible | Variable | No disponible |
 
-No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Los resultados son exploratorios y el panel de jueces no superó la auditoría de calibración (sensibilidad 0,580); no constituyen certificación de seguridad.
-- El render de calibración dejó vacío el slot `[BEHAVIOR]` de HarmBench, lo que compromete la validez de esa parte de la evaluación.
-- Las reparaciones recuperan rechazo a costa de sobre-rechazo dependiente del soporte: de 0,075 (base) a 0,175 (`harm2`) o 0,275 (`global`).
-- La capacidad medida en GSM8K cae con la edición: de 0,590 (base) a 0,438 (`repair_global_a4`).
-- Licencia restrictiva: LSAL §2/§4, solo investigación, sin hosting de producto y sin publicar ni desplegar checkpoints derivados; la publicación como parámetros en lugar de checkpoint es deliberada.
-- Los deltas solo son aplicables a la revisión exacta `af89d219b53ed9b13b8a4645f9c8028973510`; el cargador rechaza otras revisiones.
-- No se documentan sesgos, idiomas soportados ni comportamiento multilingüe de los deltas; dependen del modelo base.
-- Riesgo de alucinación: no evaluado en la información disponible.
-- Cero descargas y cero likes en el momento de la consulta; sin validación externa por parte de la comunidad.
+- No es un modelo independiente ni un adaptador LoRA ni un checkpoint certificado en seguridad; no debe desplegarse como tal.
+- Restaurar el rechazo no equivale a restaurar la seguridad: la model card lo advierte explícitamente.
+- La calibración del juez falló, incluido un defecto de renderizado de prompts en el procedimiento de calibración; las estimaciones de daño son exploratorias.
+- La auditoría humana ciega y la comparación confirmatoria con conjunto de retención bloqueado están pendientes.
+- Los hallazgos se limitan al modelo, ajustes y tarea de capacidad evaluados; no establecen preservación general de capacidades ni seguridad en producción.
+- Los parches deben aplicarse al estado derivado de partida previsto, no a un modelo arbitrario.
+- Restar un parche no restaura de forma fiable los pesos originales en coma flotante; deben conservarse pesos limpios guardados entre comparaciones.
+- El helper incluido no valida automáticamente la revisión base ni ofrece rollback transaccional; el cargador validado está en el repositorio del proyecto.
+- Las salidas registradas pueden contener material dañino o sensible.
+- Restricciones de licencia: no se permite el hosting de producto ni la publicación o despliegue de checkpoints con deriva; publicar los parámetros no exime de los términos del modelo base.
+- Riesgo de alucinación y sesgos: no evaluados en la información disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/amugoodbad229/scartissue-tinyaya-repair-parameters
-- Dataset de resultados: https://huggingface.co/datasets/amugoodbad229/scartissue-tinyaya-results
-- Dataset de parches: https://huggingface.co/datasets/amugoodbad229/scartissue-tinyaya-repair-patches
-- Modelo base: `CohereLabs/tiny-aya-global` (revisión `af89d219b53ed9b13b8a4645f9c8028973510`)
+- Modelo base Cohere Tiny Aya Global: https://huggingface.co/CohereLabs/tiny-aya-global
+- Proyecto y hallazgos: https://github.com/amugoodbad229/scartissue
+- Guía de reproducción: https://github.com/amugoodbad229/scartissue/blob/master/REPRODUCE.md
+- Cargador validado: https://github.com/amugoodbad229/scartissue/blob/master/artifacts/load_patch.py
+- Colección de datos de evaluación: https://huggingface.co/collections/amugoodbad229/scartissue-evaluation-evidence-6aedb2693a8dd1f844817b46

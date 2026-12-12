@@ -2,76 +2,89 @@
 
 ## Resumen
 
-Krea2 MuseYogi V4 6-20step es una cuantizacion GGUF del modelo de difusion text-to-image Krea2 MuseYogi V4, publicada por el usuario Lucifee. El repositorio no contiene un modelo entrenado desde cero, sino una version comprimida y calibrada del modelo original, empaquetada especificamente para inferencia en dispositivos moviles con 16 GB de RAM o mas. La cuantizacion emplea una matriz de importancia (iMatrix) para decidir que capas mantienen precision Q8 y cuales se comprimen a Q4.
+Krea2 MuseYogi V4 (6-20step) es una cuantización GGUF del modelo de difusión text-to-image Krea2 MuseYogi V4, publicada por el usuario Lucifee. El repositorio no contiene un modelo entrenado desde cero, sino una versión comprimida y calibrada del checkpoint original, empaquetada específicamente para inferencia en dispositivos móviles. El modelo base pertenece a la familia Krea 2, orientada a generación fotorrealista, y la variante MuseYogi se presenta como un ajuste enfocado en retrato realista, con atención particular al detalle de la piel y a la estructura facial de rasgos de Asia Oriental.
 
-El modelo resuelve el problema de ejecutar generacion de imagenes fotorrealistas en hardware de movil, un escenario donde el modelo original en precision completa no cabe. Segun la model card, la combinacion de Q8 en capas sensibles y Q4 en capas generales busca preservar poros de la piel, dispersion subsuperficial y estructura facial, evitando artefactos tipicos de las cuantizaciones agresivas.
+El paquete incluye un único archivo GGUF híbrido Q8/Q4 calibrado mediante una Importance Matrix (iMatrix) orientada a realismo. La propuesta técnica es conservar en Q8 las capas sensibles a la degradación de baja precisión y comprimir a Q4 las capas generales, de modo que el modelo quepa en dispositivos con 16 GB de RAM o más sin incurrir en artefactos típicos de la cuantización agresiva, como la piel con aspecto plástico. El resultado declarado son 12.820.073.036 parámetros y un repositorio de 7,7 GB.
 
-El pipeline declarado es text-to-image y la licencia es openrail. El repositorio tiene 7,7 GB y acumula 140 descargas. No se dispone de informacion sobre el numero de parametros del modelo base, el contexto (no aplica a difusion), los idiomas de los prompts ni los datos de entrenamiento originales.
+La relevancia actual del modelo es acotada pero concreta: cubre el nicho de generación de imagen fotorrealista ejecutable en hardware móvil, un espacio donde la mayoría de los modelos de difusión de gran tamaño requieren GPU de escritorio. No obstante, la información publicada es escasa: no hay datos de entrenamiento, benchmarks, idiomas ni documentación sobre el modelo base más allá de la atribución genérica a los creadores de Krea 2 y Stable Yogi.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusion (DiT, segun la model card) |
+| Arquitectura | DiT (diffusion transformer) de la familia Krea 2; detalles no disponibles |
 | Parametros totales | 12.820.073.036 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de difusion, no de texto) |
-| Tipos de cuantizacion | GGUF hibrida Q8/Q4 calibrada con iMatrix |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no disponible (modelo text-to-image; no aplica ventana de contexto de texto) |
+| Tipos de cuantizacion | GGUF híbrido Q8/Q4 con calibración iMatrix |
+| Idiomas soportados | no disponible (los prompts se procesan mediante el text encoder del modelo base, no documentado aquí) |
 | Licencia | openrail |
-| Formato de pesos | GGUF (un unico archivo hibrido Q8/Q4) |
+| Formato de pesos | GGUF (archivo `Krea2_MuseYogi_V4_6-20step_Q8_Q4_imat.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-La model card identifica el modelo como un DiT (Diffusion Transformer) y lo vincula a la familia Krea 2 Turbo. No se detalla el numero de bloques, la dimension de las capas ni el esquema de atencion. El repositorio no incluye informacion sobre el dataset de entrenamiento original, el numero de pasos de difusion usados en el preentrenamiento ni si hubo ajuste fino con preferencias humanas.
+El modelo sigue la arquitectura del checkpoint original Krea2 MuseYogi V4, que la model card describe como un modelo de difusión con pipeline text-to-image y que los tags identifican como DiT (diffusion transformer). No se proporciona información sobre el número de bloques, la dimensión de las activaciones, el text encoder utilizado ni el esquema de atención. El repositorio no documenta el proceso de entrenamiento del modelo base: no hay datos sobre volumen de tokens de texto, número de imágenes, composición del dataset, ni sobre si se aplicaron técnicas de alineación como RLHF o DPO (poco habituales en difusión, pero no descartables en forma de preference tuning).
 
-La innovacion tecnica del repositorio es la cuantizacion con matriz de importancia: durante la calibracion se mide la importancia de las activaciones de cada capa y se asignan precisiones Q8 a las capas sensibles y Q4 a las generales. El autor afirma que esto reduce la degradacion a bajos bits y evita el efecto de piel plastica. El archivo resultante esta pensado para cargarse en runtimes GGUF compatibles con DiT en movil, como Nightmare. Los ajustes recomendados son el muestreador er_sde (o los planificadores simple y beta), entre 6 y 20 pasos (8-12 recomendados en movil) y CFG 1.0.
+La aportación técnica propia de este repositorio es la cuantización. El autor aplica una Importance Matrix (iMatrix) que pondera los pesos según su importancia de activación durante la inferencia, combinada con una retención en Q8 de las capas sensibles y compresión Q4 en las capas generales. Según la model card, esta estrategia reduce la degradación de baja precisión y preserva poros de la piel, dispersión subsuperficial y transiciones de iluminación. El modelo está pensado para ejecutarse con 6 a 20 pasos de muestreo (recomendado 8-12 en móvil), con samplers `er_sde` o `euler` y schedulers `bong_tangent`, `simple` o `beta`, con CFG 1.0 siguiendo las recomendaciones de Krea 2 Turbo.
 
 ## Capacidades
 
-- Generacion de imagenes fotorrealistas a partir de prompts de texto.
-- Enfasis declarado en retrato realista: poros de la piel, dispersion subsuperficial y estructura facial de rasgos de Asia Oriental.
-- Ejecucion en dispositivos moviles con 16 GB o mas de RAM mediante el runtime Nightmare.
-- Rango de pasos configurable de 6 a 20, con equilibrio velocidad/calidad recomendado en 8-12 pasos.
-- Compatibilidad con muestreadores er_sde, simple y beta.
-- No se documentan capacidades de edicion de imagen, inpainting, control por imagen, tool calling ni agentes.
+- Generación de imágenes fotorrealistas a partir de prompts de texto (text-to-image).
+- Retrato realista con énfasis declarado en textura de piel, poros y dispersión subsuperficial.
+- Reproducción de estructura facial de rasgos de Asia Oriental, según la model card.
+- Generación rápida en pocos pasos (6-20, óptimo 8-12), adecuada para hardware limitado.
+- Inferencia en dispositivos móviles con 16 GB de RAM o más mediante runners compatibles con GGUF y DiT.
+- Compatibilidad con samplers y schedulers estándar de la familia Krea 2 (`er_sde`, `euler`, `bong_tangent`, `simple`, `beta`).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión de entrada, audio ni modo thinking; son capacidades ajenas al propósito del modelo.
 
 ## Casos de uso
 
-- Generacion de retratos en movil: el modelo esta cuantizado para cargarse en un telefono de 16 GB de RAM y producir retratos fotorrealistas en 8-12 pasos, lo que permite flujos de creacion de avatares sin conexion a un servidor.
-- Prototipado rapido de personajes: con CFG 1.0 y pocos pasos, un desarrollador puede iterar prompts de personajes fotorrealistas en local antes de pasar a un modelo mayor en la nube.
-- Aplicaciones de demostracion on-device: util para apps que necesitan generar imagenes sin enviar prompts a un servicio externo, reduciendo latencia y coste de API.
-- Generacion de material grafico para juegos o narrativa interactiva en dispositivos de gama alta, donde el realismo de piel y ojos es relevante.
-- Evaluacion de tecnicas de cuantizacion: el repositorio sirve como referencia practica de calibracion iMatrix con mezcla Q8/Q4 para investigadores que estudian la degradacion de modelos de difusion a bajos bits.
-- Pruebas de integracion con runtimes GGUF moviles: util para validar cargadores DiT compatibles con GGUF en Android o iOS antes de desplegar un pipeline de generacion de imagenes.
+- Generación de retratos fotorrealistas en aplicaciones móviles: el modelo está empaquetado para runners móviles con 16 GB de RAM, de modo que una app de edición fotográfica podría ofrecer generación de retratos sin conexión a servidores.
+- Prototipado rápido de personajes para ilustración y cómic: con 8-12 pasos y CFG 1.0, un artista puede iterar decenas de variaciones en minutos sobre un portátil o un dispositivo de gama alta.
+- Creación de avatares y fotos de perfil sintéticas: el ajuste orientado a realismo facial y piel lo hace adecuado para generar retratos consistentes en estudios de identidad visual.
+- Pruebas de concepto de pipelines text-to-image en local: sirve para validar integraciones con loaders GGUF y DiT antes de escalar a modelos mayores en GPU.
+- Generación de material visual para marketing de bajo coste: banners y retratos de producto con iluminación natural, ejecutables en hardware consumer sin infraestructura cloud.
+- Investigación sobre cuantización de modelos de difusión: el archivo híbrido Q8/Q4 con iMatrix es un caso de estudio útil para medir el impacto de la compresión selectiva en la calidad perceptual.
+- Demostraciones educativas de difusión en el aula: el tamaño de 7,7 GB y los pocos pasos requeridos permiten ejecutar ejemplos en equipos de estudiantes con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas cuantitativas (FID, CLIP score, SSIM, evaluación humana) ni comparaciones numéricas con el checkpoint original sin cuantizar.
 
 ## Requisitos de hardware
 
-- RAM: la model card indica 16 GB o mas para ejecucion movil; el repositorio ocupa 7,7 GB, por lo que se necesita espacio libre equivalente mas margen para el runtime.
-- GPU recomendadas: no disponible. El modelo esta orientado a inferencia movil, no a GPU de escritorio.
-- Cabe en GPU consumer: no confirmado. El tamano del archivo (7,7 GB) sugiere que podria cargarse en GPUs con 8-12 GB de VRAM, pero no hay documentacion al respecto.
-- Despliegue: runtime Nightmare u otros cargadores DiT compatibles con GGUF en movil.
-- Latencia y throughput: no disponibles; dependen del dispositivo y del numero de pasos (8-12 recomendados).
+- VRAM/RAM estimada: al menos 16 GB de RAM para la variante móvil, según la model card; el archivo GGUF ocupa 7,7 GB.
+- GPU recomendadas: no especificadas por el autor. Por tamaño, cabría en GPUs consumer con 12-16 GB de VRAM (RTX 3060 12 GB, RTX 4070 Ti, RTX 4080) y en GPUs de datacenter (A100, H100) sin problema, aunque el objetivo declarado es móvil.
+- Compatibilidad con GPU consumer: probable en tarjetas de 12 GB o más, aunque no está verificada en la documentación.
+- Opciones de despliegue: runner Nightmare (móvil) y loaders GGUF compatibles con DiT; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo de difusión de imagen.
+- Latencia y throughput: no disponibles. El autor solo indica que 8-12 pasos ofrecen el mejor equilibrio velocidad/calidad en móvil.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria con datos de parametros, contexto o rendimiento que permitan una comparacion rigurosa.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Krea2 MuseYogi V4 6-20step (este) | 12,82 B | no aplica | Text-to-image fotorrealista, GGUF móvil | openrail | Hugging Face |
+| Krea 2 Turbo (modelo base referenciado) | no disponible | no aplica | Text-to-image rápido | no disponible | no disponible en la información |
+| SDXL | ~2,6 B (UNet) + encoders | no aplica | Text-to-image generalista | openrail (CreativeML) | Amplia, ecosistema maduro |
+| FLUX.1 [dev] | ~12 B | no aplica | Text-to-image de alta calidad | no comercial | Hugging Face |
+
+La comparación con SDXL y FLUX.1 se ofrece como referencia de categoría; no se dispone de datos de rendimiento del modelo evaluado para establecer una comparación cuantitativa. El modelo base Krea 2 Turbo se menciona en la model card como referencia de parámetros de muestreo, pero no se aportan sus especificaciones.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos; al ser un modelo de retrato fotorrealista con enfasis en rasgos de Asia Oriental, puede reproducir sesgos de representacion del dataset original.
-- Riesgo de alucinacion visual: como todo modelo de difusion, puede generar detalles anatomicos o de iluminacion incoherentes, especialmente por debajo de 8 pasos.
-- La cuantizacion Q4 puede degradar detalles finos en prompts complejos; el autor solo garantiza la preservacion de piel, ojos y pelo.
-- No hay informacion sobre idiomas de los prompts; se desconoce si el encoder de texto subyacente soporta castellano con calidad.
-- Licencia openrail: permite uso comercial con condiciones, pero conviene revisar las restricciones de la licencia original del modelo base Krea2 MuseYogi V4, ya que la cuantizacion hereda sus terminos.
-- El repositorio tiene muy poca traccion (140 descargas, 0 likes) y no hay validacion independiente de la calidad de la cuantizacion.
-- El runtime Nightmare es el unico mencionado; la compatibilidad con otras herramientas no esta verificada.
+- Información muy escasa: no hay documentación sobre el dataset de entrenamiento, el text encoder ni el proceso de ajuste, lo que dificulta evaluar sesgos y calidad real.
+- Riesgo de alucinación visual: como todo modelo generativo de imagen, puede producir anatomía incorrecta, manos deformadas o texto ilegible en la imagen.
+- Sesgo demográfico: el ajuste declarado hacia estructura facial de Asia Oriental puede reducir la diversidad de rostros generados para otras poblaciones.
+- Degradación por cuantización: aunque la iMatrix mitiga artefactos, la compresión Q4 en capas generales puede afectar al detalle fino en escenas complejas; no hay métricas que lo cuantifiquen.
+- Licencia openrail: permite uso comercial con condiciones, pero conviene revisar las restricciones del modelo base Krea 2 y de Stable Yogi, cuyos términos no se detallan en el repositorio.
+- Sin garantías de producción: el autor no documenta pruebas de estabilidad, latencia ni calidad en distintos dispositivos; el soporte del runner Nightmare es específico y poco extendido.
+- Idiomas: no se especifica qué idiomas entiende el text encoder, por lo que los prompts en castellano podrían funcionar peor que en inglés.
+- Atribución: el repositorio es una cuantización de terceros, no el modelo original; la responsabilidad sobre los pesos originales recae en los creadores de Krea 2 y Stable Yogi.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Lucifee/Krea2_MuseYogi_V4_6-20step
-- Modelo base y creditos: Stable Yogi / Krea 2 (sin enlace directo en la informacion disponible)
+- Modelo base y creadores de Krea 2: no disponible en la información proporcionada
+- Stable Yogi: no disponible en la información proporcionada
+- Runner Nightmare (mobile inference): no disponible en la información proporcionada
+- Paper o blog técnico del modelo: no disponible en la información proporcionada

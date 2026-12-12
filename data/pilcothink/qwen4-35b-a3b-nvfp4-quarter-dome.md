@@ -2,86 +2,93 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NVFP4-Quarter-dome es un checkpoint cuantizado en precisión mixta NVFP4 del modelo base Qwen/Qwen4-35B-A3B, publicado por el usuario Pilcothink. Se trata de una variante de cuantización orientada al despliegue en hardware NVIDIA DGX Spark, que combina expertos enrutados en W4A4 NVFP4 con una cabeza de lenguaje objetivo en W4A16 y una tabla de embeddings N-gram que se mantiene en BF16. El resultado es un artefacto pensado para servir el modelo con vLLM y decodificación especulativa mediante un drafter separado DFlash2.
+Qwen4-35B-A3B-NVFP4-Quarter-dome es un checkpoint cuantizado en precision mixta NVFP4 del modelo Qwen4-35B-A3B, desarrollado por el usuario Pilcothink. Se trata de una variante orientada al despliegue local en hardware NVIDIA DGX Spark, que combina un cabezal de verificacion W4A16 con un drafter separado DFlash2 para decodificacion especulativa. El modelo base Qwen4-35B-A3B es un transformer de tipo mixture-of-experts (MoE) con capacidades multimodales image-text-to-text.
 
-El modelo base es un transformer de mezcla de expertos (MoE) con 35B parámetros nominales y 3B activos por token, según la nomenclatura A3B. Sin embargo, el recuento real de parámetros del safetensors asciende a 56.823.261.843, una diferencia que se explica por la inclusión de la tabla de embeddings N-gram en BF16 (40,96 GB) y otros componentes auxiliares. La ventana de contexto, los idiomas soportados y los detalles de entrenamiento del modelo base no están disponibles en la información proporcionada.
+La relevancia de este checkpoint radica en su estrategia de cuantizacion agresiva: los expertos enrutados se almacenan en W4A4 NVFP4, mientras que el LM head usa NVFP4 W4A16 con seleccion de escala ponderada por entrada y las embeddings N-gram se mantienen en BF16. Esto permite reducir el peso de los pesos (excluyendo la tabla N-gram) a 22,49 GB, aunque el payload completo de Safetensors alcanza 63,45 GB debido a la tabla N-gram en BF16 de 40,96 GB.
 
-La relevancia de este checkpoint es fundamentalmente práctica: reduce el peso de los expertos a 22,49 GB (excluyendo la tabla N-gram) para hacer viable la inferencia de un MoE de gran tamaño en una única DGX Spark, con soporte para caché KV en NVFP4 y decodificación especulativa. Es un artefacto de despliegue, no un modelo nuevo, y su evaluación de rendimiento está pendiente según la propia model card.
+El modelo esta publicado bajo licencia Apache 2.0 y esta pensado para servirse con vLLM mediante una imagen Docker especifica (pilcothink/vllm_spark:0.35-qwen4-b12x-dflash2) en una unica DGX Spark, con soporte para ventanas de contexto de hasta 1.048.576 tokens y parsers de razonamiento y tool calling para la familia Qwen4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) transformer, según tag `qwen4_moe` |
-| Parametros totales | 56.823.261.843 (recuento real del safetensors) |
-| Parametros activos | 3B nominales según nomenclatura A3B (no confirmado en la información disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 W4A4 en expertos enrutados; NVFP4 W4A16 en cabeza LM; BF16 en embeddings N-gram; caché KV en NVFP4 y caché de índice en FP8 |
+| Arquitectura | Mixture-of-Experts (MoE) transformer multimodal, tag qwen4_moe |
+| Parametros totales | 56.823.261.843 (segun safetensors) |
+| Parametros activos | no disponible (el nombre indica 3B activos, sin confirmacion en la model card) |
+| Longitud de contexto | 1.048.576 tokens (segun --max-model-len del ejemplo de servicio) |
+| Tipos de cuantizacion | NVFP4 W4A4 (expertos enrutados), NVFP4 W4A16 (LM head), BF16 (embeddings N-gram); formato ModelOpt mixed-precision |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors compatible con ModelOpt; 63,45 GB totales (22,49 GB sin tabla N-gram) |
+| Formato de pesos | safetensors (mixed-precision compatible con ModelOpt) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35B parámetros nominales y 3B activos, según la convención de nombres. La información proporcionada no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. La arquitectura concreta de atención, el esquema de enrutamiento y la ventana de contexto del modelo original no están disponibles en la documentación consultada.
+El modelo base Qwen4-35B-A3B es un transformer de tipo mixture-of-experts con capacidades multimodales (pipeline image-text-to-text). La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens ni si hubo fases de RLHF o DPO; estos datos no estan disponibles en la informacion proporcionada.
 
-La innovación técnica de este checkpoint reside en la cuantización post-entrenamiento (PTQ) realizada con el exportador propio de Pilcothink sobre PyTorch, que produce pesos compatibles con ModelOpt. Los expertos enrutados se cuantizan a W4A4 NVFP4, mientras que la cabeza LM usa W4A16 NVFP4 con selección de escala ponderada por la entrada. La tabla de embeddings N-gram se conserva en BF16 por sensibilidad a la precisión. El despliegue previsto emplea B12X QSA con caché KV en NVFP4 y caché de índice en FP8, junto con un drafter DFlash2 separado que usa atención FlashInfer y su propia caché KV en BF16, permitiendo entre uno y siete tokens borrador por paso (el ejemplo de la guía usa cuatro).
+La innovacion tecnica principal de este checkpoint es la cuantizacion post-entrenamiento (PTQ) en precision mixta realizada con un exportador propio de Pilcothink construido sobre PyTorch. Los expertos enrutados se cuantizan a W4A4 NVFP4, el LM head objetivo a NVFP4 W4A16 con seleccion de escala ponderada por entrada, y las embeddings N-gram se conservan en BF16. El despliegue incorpora decodificacion especulativa mediante un drafter DFlash2 separado (checkpoint Qwen4-35B-A3B-DFlash2-NVFP4-Quarter-dome), con atencion FlashInfer y cache KV BF16 independiente, mientras que el modelo objetivo usa B12X QSA con cache KV NVFP4 y cache de indexador FP8. La imagen de servicio admite entre uno y siete tokens de borrador por paso.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: heredadas del modelo base Qwen4-35B-A3B, aunque no se detallan capacidades específicas en la información disponible.
-- Procesamiento de imagen y texto: el pipeline declarado es `image-text-to-text`, lo que indica soporte multimodal de entrada.
-- Decodificación especulativa: integración con el drafter DFlash2 para acelerar la generación mediante tokens borrador verificados por la cabeza W4A16.
-- Tool calling y function calling: no confirmado en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la información disponible.
-- Capacidades multilingües: no disponible.
-- Modo de razonamiento explícito (thinking mode): no disponible.
+- Generacion de texto y razonamiento, con parser de razonamiento especifico (--reasoning-parser qwen4) que sugiere soporte de modo thinking mediante etiquetas think.
+- Procesamiento multimodal image-text-to-text (entrada de imagenes y texto).
+- Tool calling y function calling nativo (--tool-call-parser qwen4, --enable-auto-tool-choice).
+- Soporte de agentes y razonamiento multi-paso a traves de la integracion con vLLM y eleccion automatica de herramientas.
+- Contexto largo de hasta 1.048.576 tokens, adecuado para documentos extensos y conversaciones multi-turno.
+- Decodificacion especulativa con DFlash2 para acelerar la generacion.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue en DGX Spark: el checkpoint está diseñado específicamente para ejecutarse en una única NVIDIA DGX Spark, con pesos de expertos de 22,49 GB que caben en la memoria del dispositivo. Es el escenario principal para el que se publicó.
-- Inferencia multimodal en local: al declarar pipeline `image-text-to-text`, puede emplearse para tareas de descripción de imágenes, respuesta a preguntas visuales y extracción de información de documentos, siempre que se valide el comportamiento real del modelo base.
-- Servicio con vLLM: la etiqueta `vllm` y el formato ModelOpt permiten integrarlo en un servidor vLLM para exposición de API compatible con endpoints, útil en prototipos y entornos de investigación.
-- Aceleración de latencia con decodificación especulativa: el drafter DFlash2 con uno a siete tokens borrador por paso permite reducir la latencia en cargas interactivas donde el tiempo por token es crítico.
-- Evaluación de cuantización NVFP4: sirve como referencia para estudiar la pérdida de calidad de W4A4 en expertos frente a BF16, comparando con el checkpoint NVFP4 Spark del mismo autor.
-- Investigación en eficiencia de memoria: la combinación de caché KV NVFP4, caché de índice FP8 y tabla N-gram BF16 es un caso de estudio para técnicas de gestión de memoria en MoE de gran tamaño.
+- Asistencia conversacional de contexto largo: el modelo puede mantener conversaciones multi-turno con documentos extensos gracias a su ventana de hasta 1.048.576 tokens, util para analisis de contratos, informes o bases de conocimiento completas en una sola sesion.
+- Analisis de documentos con imagenes: al ser image-text-to-text, permite extraer y razonar sobre informacion de capturas, diagramas o documentos escaneados combinados con texto.
+- Agentes autonomos con tool calling: la integracion con vLLM y el parser qwen4 permiten construir agentes que invocan APIs y funciones externas en pipelines multi-paso.
+- Despliegue local en DGX Spark: pensado para entornos con una unica DGX Spark, donde la cuantizacion NVFP4 y la decodificacion especulativa permiten servir un MoE de 56,8 mil millones de parametros en hardware de escritorio de gama alta.
+- Generacion de codigo asistida: el soporte de tool calling y contexto largo facilita tareas de refactorizacion, revision de repositorios completos y generacion de parches dentro de pipelines de CI/CD.
+- Razonamiento con modo thinking: el parser de razonamiento qwen4 permite separar cadenas de pensamiento de la respuesta final, util en aplicaciones que requieren trazabilidad del razonamiento.
+- Prototipado e investigacion: al estar bajo Apache 2.0 y en formato safetensors compatible con transformers y vLLM, sirve para experimentar con tecnicas de cuantizacion NVFP4 y decodificacion especulativa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que los resultados de Quarter-dome están pendientes y remite a la evaluación del checkpoint anterior NVFP4 Spark, cuyos datos no se incluyen en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que los resultados de Quarter-dome estan pendientes y remite a la evaluacion del checkpoint anterior NVFP4 Spark, cuyos datos no se incluyen en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos sin la tabla N-gram ocupan 22,49 GB (20,94 GiB); el payload completo de safetensors es de 63,45 GB (59,09 GiB), incluyendo 40,96 GB (38,15 GiB) de tabla N-gram en BF16. La memoria total necesaria depende de si la tabla se carga completa en memoria.
-- GPU recomendadas: NVIDIA DGX Spark es el objetivo declarado. No se especifican otras GPU compatibles con NVFP4 en la información disponible.
-- Cabe en GPU de consumo: no disponible. NVFP4 requiere soporte de hardware específico y no se confirma compatibilidad con RTX 4090 u otras GPU de consumo.
-- Opciones de despliegue: vLLM (etiqueta declarada), transformers (librería declarada) y el stack B12X QSA con FlashInfer para el drafter. Las instrucciones de servicio están anunciadas como "coming soon" en la model card.
-- Latencia y throughput estimados: no disponible. La decodificación especulativa con DFlash2 admite de uno a siete tokens borrador por paso, lo que en principio reduce el número de pasos de verificación, pero no se publican cifras.
+- VRAM estimada: los pesos (excluyendo la tabla N-gram) ocupan 22,49 GB (20,94 GiB); el payload completo de Safetensors es de 63,45 GB (59,09 GiB) por la tabla N-gram BF16 de 40,96 GB. El ejemplo de servicio reserva 16.000.000.000 bytes para cache KV y usa --gpu-memory-utilization 0.85.
+- GPU recomendadas: NVIDIA DGX Spark (entorno objetivo del checkpoint). La model card menciona alternativas para PC con GPU NVIDIA (checkpoints NVFP4-spark e int4-AutoRound).
+- Cabe en GPU de consumo: no disponible en la informacion proporcionada; el tamano del payload completo (63,45 GB) supera la VRAM de GPUs de consumo habituales, aunque el peso efectivo de calculo es menor.
+- Opciones de despliegue: vLLM mediante la imagen Docker pilcothink/vllm_spark:0.35-qwen4-b12x-dflash2, con --quantization modelopt_mixed, backends b12x para linear y MoE, y decodificacion especulativa DFlash2. Tambien compatible con transformers (library_name: transformers).
+- Latencia y throughput: no disponibles en la informacion proporcionada; la model card no publica cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-NVFP4-Quarter-dome | 56,8B reales (35B/3B nominales) | no disponible | NVFP4 mixta + BF16 N-gram | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen4-35B-A3B (base) | 35B/3B nominales | no disponible | BF16 | Apache 2.0 | Hugging Face |
-| Pilcothink/Qwen4-35B-A3B-NVFP4-spark | no disponible | no disponible | NVFP4 | Apache 2.0 | Hugging Face, con evaluación publicada |
+| Qwen4-35B-A3B-NVFP4-Quarter-dome | 56,8 B (MoE) | 1.048.576 | NVFP4 mixta (W4A4/W4A16) | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-NVFP4-spark | no disponible | no disponible | NVFP4 | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-int4-AutoRound | no disponible | no disponible | INT4 AutoRound | Apache 2.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B (base) | 56,8 B (MoE) | no disponible | BF16 (original) | Apache 2.0 | Hugging Face |
+
+Los datos de rendimiento comparativo no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Evaluación pendiente: la model card declara que los benchmarks de Quarter-dome están por publicar, por lo que no hay evidencia de la degradación de calidad introducida por la cuantización W4A4 en los expertos.
-- Instrucciones de servicio incompletas: la sección de uso indica "coming soon", de modo que el despliegue requiere trabajo de integración propio.
-- Dependencia de hardware específico: NVFP4 y el stack B12X están orientados a DGX Spark; la portabilidad a otras GPU no está documentada.
-- Tamaño real superior al nominal: el safetensors contiene 56,8B parámetros por la tabla N-gram en BF16, lo que puede desbordar estimaciones de memoria basadas en los 35B nominales.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada; deben evaluarse sobre el modelo base.
-- Idiomas y contexto: sin datos publicados, no se puede garantizar comportamiento multilingüe ni ventanas largas.
-- Madurez del artefacto: 0 descargas y 0 likes en el momento de la consulta, con creación y actualización el mismo día; es un checkpoint reciente y sin validación comunitaria.
-- Licencia: Apache 2.0 permite uso comercial, pero debe verificarse que las dependencias del stack de despliegue (B12X, FlashInfer, DFlash2) tengan licencias compatibles.
+- Los benchmarks de este checkpoint estan pendientes; no hay evidencia publicada de su calidad frente al modelo base o a otras cuantizaciones.
+- La cuantizacion NVFP4 W4A4 en expertos y W4A16 en el LM head puede introducir degradacion de calidad respecto al modelo original en BF16; no se han publicado mediciones de esta perdida.
+- El payload completo de 63,45 GB incluye una tabla N-gram BF16 de 40,96 GB que debe gestionarse con cuidado en el despliegue (la configuracion de ejemplo la mantiene residente).
+- El checkpoint esta optimizado para DGX Spark y la imagen Docker de Pilcothink; el despliegue en otras GPUs requiere usar los checkpoints alternativos mencionados en la model card.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada; se aplican los del modelo base Qwen4-35B-A3B.
+- Idiomas soportados no especificados; conviene validar el comportamiento multilingue antes de usarlo en produccion.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el checkpoint cuantizado.
+- El repo tiene muy pocas descargas (66) y cero likes, lo que sugiere poca validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face del modelo: https://huggingface.co/Pilcothink/Qwen4-35B-A3B-NVFP4-Quarter-dome
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint de partida NVFP4 Spark: https://huggingface.co/Pilcothink/Qwen4-35B-A3B-NVFP4-spark
-- Drafter DFlash2: https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2
+- Checkpoint de partida NVFP4-spark: https://huggingface.co/Pilcothink/Qwen4-35B-A3B-NVFP4-spark
+- Checkpoint DFlash2: https://huggingface.co/Pilcothink/Qwen4-35B-A3B-DFlash2-NVFP4-Quarter-dome
+- Checkpoint int4-AutoRound: https://huggingface.co/Pilcothink/Qwen4-35B-A3B-int4-AutoRound
+- Guia de servicio en GitHub: https://github.com/gpdev-Pilcothink/DGX_Spark_vllm_Dockerfile/tree/main/0.35/Qwen4-35B-A3B-NVFP4-Quarter-dome
+- DFlash2 de incoai: https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2
 - Kernels B12X: https://github.com/local-inference-lab/b12x
 - PyTorch: https://github.com/pytorch/pytorch

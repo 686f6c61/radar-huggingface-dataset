@@ -2,63 +2,58 @@
 
 ## Resumen
 
-`naiss-se/sv-embed-saga-v2` es un modelo de embeddings de texto compacto especializado en sueco y lenguas escandinavas, desarrollado por Birger Moëll para la National Academic Infrastructure for Supercomputing in Sweden (NAISS) y publicado bajo el espacio de nombres `naiss-se`. Parte del modelo `SagaEmbed/saga-embed_v1` de Niclas Hertzberg y lo mejora mediante datos sinteticos con control de calidad, entrenamiento Matryoshka con prompt-dropout y fusion de pesos en el espacio de parametros. Con 394,8 millones de parametros reales (404,22M segun la model card) y una dimension nativa de 1024, se posiciona como la base semantica de la pila de IA sueca de NAISS.
+`naiss-se/sv-embed-saga-v2` es un modelo de embeddings de texto compacto especializado en sueco y lenguas escandinavas, desarrollado por Birger Moëll para la National Academic Infrastructure for Supercomputing in Sweden (NAISS) y construido sobre el modelo original `SagaEmbed/saga-embed_v1` de Niclas Hertzberg. Con 394,8 millones de parámetros y una dimensión nativa de 1024, emplea una arquitectura ModernBERT y Matryoshka Representation Learning (MRL) para permitir truncamientos de la representación a 512, 256, 128 y 64 dimensiones sin reentrenamiento.
 
-El modelo resuelve el problema de la recuperacion semantica soberana en sueco: permite construir sistemas RAG, busqueda empresarial, clustering y enrutamiento de decisiones sin exportar documentos sensibles a APIs externas. Su soporte de Matryoshka Representation Learning (MRL) permite truncar los embeddings a 512, 256, 128 o 64 dimensiones con perdida controlada de rendimiento, lo que reduce drasticamente los requisitos de almacenamiento en indices vectoriales a gran escala.
+El modelo resuelve el problema de la recuperación semántica de alta calidad en sueco sin depender de APIs externas, algo crítico para administraciones públicas, sanidad y universidades que manejan documentos sensibles. Su entrenamiento combina 214.150 tripletas suecas de recuperación, cross-lingual, STS y clustering que han pasado control de calidad ISO 2859-1, además de 250.000 muestras del dataset nórdico de DDSC, todo ello decontaminado contra MTEB Swedish y EuroEval.
 
-Es relevante ahora porque encabeza la tabla agregada de MTEB sueco (63,71 en la media de 6 tareas) por delante de modelos mucho mayores como `Qwen/Qwen3-Embedding-8B` (7.567M parametros, 57,99) o `BAAI/bge-m3` (568M, 57,96), demostrando que un encoder pequeno entrenado con datos especificos de dominio puede superar a modelos multilingues genericos en su idioma objetivo.
+Es relevante ahora porque lidera la clasificación agregada de seis tareas del MTEB sueco con 63,71 puntos, superando a modelos mucho mayores como `Qwen3-Embedding-8B` (7.567M parámetros) y a referentes multilingües como `bge-m3` o `multilingual-e5-large-instruct`. Además, su integración con ONNX y text-embeddings-inference lo hace desplegable en infraestructura propia con latencias inferiores a 10 ms en la primera capa de decisión de la pila NAISS.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | ModernBERT (encoder transformer) |
-| Parametros totales | 394.781.696 (safetensors); 404,22M segun model card |
-| Parametros activos | no disponible (no es MoE) |
+| Parámetros totales | 394.781.696 (~394,8M; la model card indica ~404,22M) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16 (evaluado); fp16 (mencionado para indices); no se detallan otras |
-| Idiomas soportados | sv, da, no, en |
+| Tipos de cuantización | no disponible explícitamente; se distribuyen pesos safetensors y ONNX, y se menciona uso en `fp16` para indexación |
+| Idiomas soportados | sueco (sv), danés (da), noruego (no), inglés (en) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Dimension de embedding | 1024 nativa; truncable a 512/256/128/64 (MRL) |
-| Tamano del repo | 1,6 GB |
-| Libreria | sentence-transformers |
-| Pipeline | sentence-similarity |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer basado en ModernBERT con 394,8M de parametros y una dimension de salida de 1024. Incorpora Matryoshka Representation Learning, lo que permite truncar los vectores de embedding a 512, 256, 128 o 64 dimensiones manteniendo la coherencia semantica; esta propiedad se explota en la model card para indexar 44.000 casos historicos de agencias en solo 43 MB en fp16 a 512 dimensiones. El entrenamiento parte de `SagaEmbed/saga-embed_v1` y aplica una fusion en el espacio de pesos (weight-space merging) junto con un regimen de prompt-dropout especifico para Matryoshka.
+El modelo es un encoder transformer ModernBERT de aproximadamente 400M de parámetros con una dimensión de embedding nativa de 1024. Incorpora Matryoshka Representation Learning (MRL), lo que permite truncar las representaciones a 512, 256, 128 o 64 dimensiones manteniendo la utilidad semántica, algo útil para reducir costes de almacenamiento e índice vectorial. La model card menciona además una técnica de "prompt-dropout Matryoshka training" y fusión en el espacio de pesos (weight-space merging) como innovaciones del entrenamiento.
 
-Los datos de entrenamiento consisten en 214.150 tripletas suecas de retrieval, cross-lingual, STS y clustering que pasaron un control de calidad ISO 2859-1, decontaminadas contra MTEB Swedish y EuroEval, excluyendo estrictamente los conjuntos `JO`, `COURTS` y datos con PII. A esto se anaden 250.000 ejemplos del dataset `DDSC/nordic-embedding-training-data`. La model card menciona un articulo tecnico completo en `paper/paper.pdf` que describe la metodologia de datos sinteticos con control de calidad, el entrenamiento Matryoshka con prompt-dropout y la fusion de pesos. No se detalla el numero total de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO (no aplicables tipicamente a encoders de embeddings).
+Los datos de entrenamiento ascienden a 214.150 tripletas suecas de recuperación, cross-lingual, STS y clustering que han superado un control de calidad conforme a ISO 2859-1, decontaminadas contra MTEB Swedish y EuroEval y excluyendo explícitamente los conjuntos `JO`, `COURTS` y datos con PII. A ello se suman 250.000 muestras del dataset `DDSC/nordic-embedding-training-data`. El objetivo declarado es doble: cubrir sueco estándar (*klarspråk*) y datos institucionales. No se detalla en la información disponible si hubo RLHF, DPO ni el número total de tokens de entrenamiento.
 
 ## Capacidades
 
-- Generacion de embeddings de frases y parrafos para similitud semantica y recuperacion densa.
-- Recuperacion bilingue y cross-lingual entre sueco, danes, noruego e ingles.
-- Truncamiento Matryoshka a 512, 256, 128 y 64 dimensiones para indices de bajo coste.
-- Clustering y deduplicacion de corpus suecos (23,79 en SwednClustering).
-- Deteccion de out-of-distribution (OOD) para gating de seguridad antes de invocar un LLM.
-- Recuperacion de precedentes (kNN) sobre casos administrativos historicos.
-- Mineria de negativos duros de contraste minimo para post-entrenamiento.
-- Compatibilidad con Text Embeddings Inference (TEI) y endpoints compatibles.
-- No soporta tool calling ni generacion de texto: es exclusivamente un encoder de embeddings.
+- Generación de embeddings de frases y pasajes para similitud semántica y recuperación de información.
+- Recuperación bilingüe y cross-lingual entre sueco, danés, noruego e inglés.
+- Truncamiento Matryoshka a 512, 256, 128 y 64 dimensiones para indexación eficiente.
+- Clustering y deduplicación de corpus suecos (evaluado en SwednClustering y SwednClusteringP2P).
+- Clasificación de texto (sentimiento sueco, Dalaj) mediante embeddings.
+- Detección de out-of-distribution (OOD) como puerta de seguridad previa a la invocación de un LLM.
+- Recuperación de precedentes administrativos (*Praxis-kNN*) mediante votación kNN sobre casos históricos.
+- Compatible con `sentence-transformers`, `text-embeddings-inference` y endpoints de Hugging Face.
+- No soporta tool calling ni razonamiento multi-paso: es un modelo de embeddings, no generativo.
 
 ## Casos de uso
 
-- RAG soberano en sueco: indexar documentacion municipal, academica o sanitaria con el encoder de 404M y recuperar pasajes relevantes sin enviar documentos sensibles a APIs externas; los 1024 dimensiones nativas ofrecen buena granularidad semantica.
-- Busqueda empresarial en agencias publicas: usar el modelo como retriever principal en un pipeline de busqueda sobre corpus administrativos suecos, aprovechando sus puntuaciones de 85,56 en SweFaqRetrieval y 86,14 en SwednRetrieval.
-- Enrutamiento de decisiones Tier-0: resolver en menos de 10 ms mas de la mitad de las decisiones administrativas de alta confianza antes de invocar un LLM en una cascada de tres niveles, reduciendo coste y latencia.
-- Recuperacion de precedentes (Praxis-kNN): indexar 44.000 casos historicos en 43 MB (fp16, 512 dimensiones) y realizar votacion kNN en menos de 2 ms para recuperar precedentes en el tribunal de apelacion sueco ÖNH (71,6 % de acierto, primer puesto entre 21 modelos).
-- Fusion de decisiones: combinar las probabilidades de precedentes con el modelo `sv-decision-qwen35-4b` para alcanzar 94,69 en SwedishDecisionBench v1 con ECE de 0,0070.
-- Clustering y deduplicacion de corpus: agrupar grandes volumenes de texto sueco para limpieza de datasets, deteccion de duplicados o analisis tematico, con la opcion de usar dimensiones truncadas para acelerar el proceso.
-- Gating OOD: clasificar entradas fuera de distribucion antes de pasarlas a un LLM, evitando respuestas no fundamentadas en produccion.
-- Busqueda cross-lingual nordica: consultar en danes o noruego sobre un corpus en sueco (o viceversa) gracias al entrenamiento multilingue sv/da/no/en.
+- RAG soberano para administraciones públicas: el modelo actúa como recuperador en pipelines de generación aumentada sobre documentos municipales, sanitarios o académicos sin exportar datos sensibles a APIs externas, gracias a su alto rendimiento en SweFAQ (85,56) y SwednRetrieval (86,14).
+- Enrutamiento de decisiones de capa 0 en menos de 10 ms: dentro de la cascada de decisión sueca de NAISS, resuelve más de la mitad de las decisiones administrativas de alta confianza en milisegundos antes de invocar un LLM, reduciendo coste y latencia.
+- Recuperación de precedentes (*Praxis-kNN*): indexar 44.000 casos históricos de agencias en 512 dimensiones Matryoshka ocupa solo 43 MB en `fp16`, permitiendo votación kNN en menos de 2 ms y alcanzando el primer puesto en el tribunal de apelación ÖNH (71,6%).
+- Deduplicación y clustering de corpus: agrupa grandes volúmenes de texto sueco para eliminar duplicados y organizar colecciones documentales, con un rendimiento de 23,79 en SwednClustering.
+- Minería de negativos duros para post-entrenamiento: genera pares de contraste mínimo que sirven para afinar modelos de decisión y LLMs suecos posteriores.
+- Filtrado OOD como salvaguarda: detecta entradas fuera de distribución antes de pasarlas a un LLM, evitando respuestas no fundamentadas en producción.
+- Búsqueda empresarial multilingüe nórdica: recuperación cross-lingual entre sueco, danés, noruego e inglés para intranets y bases de conocimiento corporativas.
 
 ## Benchmarks y rendimiento
 
-Evaluacion identica en NVIDIA H200 (bf16) con `mteb>=1.36`. Ranking por media agregada de 6 tareas suecas (SweFaqRetrieval, SwednRetrieval, SwednClustering, SwednClusteringP2P, SwedishSentimentClassification, DalajClassification).
+Evaluación realizada en NVIDIA H200 (`bf16`) con el mismo harness MTEB (`mteb>=1.36`). La puntuación agregada sueca es la media de seis tareas: SweFaqRetrieval, SwednRetrieval, SwednClustering, SwednClusteringP2P, SwedishSentimentClassification y DalajClassification.
 
-| Modelo | Parametros | Agregado sueco | SweFaq | SwednRet | SwednClust | SwednClustP2P | Sentiment | Dalaj | STS (EN) | Bornholm (DA) | NorCourts (NO) |
+| Modelo | Params | Agregado sueco (6 tareas) | SweFaq | SwednRetrieval | SwednClustering | SwednClustP2P | SwedishSentiment | Dalaj | STSBenchmark (EN) | Bornholm (DA) | NorCourts (NO) |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | `naiss-se/sv-embed-saga-v2` | 404,22M | **63,71** | **85,56** | **86,14** | **23,79** | 40,83 | **95,9** | 50,03 | 83,13 | 37,73 | 94,23 |
 | `SagaEmbed/saga-embed_v1` | 404M | 62,98 | 85,41 | 84,30 | 18,34 | 44,27 | 95,60 | 49,94 | 82,62 | 34,98 | 94,23 |
@@ -70,54 +65,46 @@ Evaluacion identica en NVIDIA H200 (bf16) con `mteb>=1.36`. Ranking por media ag
 | `microsoft/harrier-oss-v1-0.6b` | 596M | 55,40 | 66,45 | 61,36 | 18,67 | **45,07** | 90,80 | 50,03 | 82,53 | 39,69 | 92,47 |
 | `Snowflake/snowflake-arctic-embed-l-v2.0` | 568M | 54,49 | 78,46 | 80,37 | 11,05 | 22,95 | 84,01 | 50,07 | 79,22 | 42,06 | 92,54 |
 | `Qwen/Qwen3-Embedding-0.6B` | 596M | 52,80 | 67,23 | 68,79 | 14,85 | 31,62 | 84,14 | 50,17 | 84,63 | 53,65 | 92,03 |
-| `KBLab/bert-base-swedish-cased` | 125M | 38,88 | 33,98 | 25,28 | 11,25 | 25,29 | 85,58 | **51,89** | no disp. | no disp. | no disp. |
-
-Datos adicionales reportados en la model card: votacion kNN de precedentes en ÖNH del 71,6 % (primer puesto entre 21 modelos) y 94,69 SDB con 0,0070 ECE y 86,11 % Macro-F1 al fusionar con `sv-decision-qwen35-4b`.
+| `KBLab/bert-base-swedish-cased` | 125M | 38,88 | 33,98 | 25,28 | 11,25 | 25,29 | 85,58 | **51,89** | no disponible | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en bf16: aproximadamente 0,8 GB para los pesos (404M parametros a 2 bytes); en fp32 unos 1,6 GB. La huella real depende del tamano de batch y de la longitud de secuencia.
-- Cabe holgadamente en cualquier GPU consumer: RTX 3060 12 GB, RTX 4060 Ti, RTX 4090, asi como en GPUs de portatil con 4-8 GB. La model card indica que el entrenamiento se realizo en un MacBook Pro M5.
-- GPUs de datacenter recomendadas para produccion de alto throughput: A100, H100, H200 (la evaluacion de benchmarks se hizo en H200 en bf16).
-- Despliegue: sentence-transformers, Text Embeddings Inference (TEI), vLLM (soporte de embedding), llama.cpp (si se generan pesos GGUF, no confirmado en la informacion), Ollama (no confirmado).
-- Almacenamiento de indices: 44.000 casos en 43 MB con 512 dimensiones en fp16 (unos 976 bytes por vector, coherente con 512 x 2 bytes mas metadatos).
-- Latencia: la model card reporta menos de 10 ms para enrutamiento Tier-0 y menos de 2 ms para votacion kNN de precedentes; el throughput agregado no se detalla.
+- VRAM estimada para inferencia: aproximadamente 1,6 GB en `fp16` (394M parámetros × 2 bytes) y alrededor de 0,8 GB en `int8`; en `fp32` serían unos 1,6 GB adicionales.
+- GPU recomendadas: NVIDIA H200 o H100 para evaluación y despliegue a gran escala; A100 40/80 GB para servicios con alto throughput; RTX 4090 o superiores para desarrollo y despliegues pequeños.
+- Cabe en GPU de consumo: sí, en cualquier GPU con 4 GB o más de VRAM (RTX 3060, RTX 4060, etc.) e incluso en CPU para cargas moderadas.
+- Opciones de despliegue: `sentence-transformers`, `text-embeddings-inference` (compatible con endpoints de Hugging Face), ONNX Runtime, vLLM (con soporte de embeddings), llama.cpp/Ollama (si se genera GGUF a partir de los pesos).
+- Latencia y throughput: la model card cita latencias inferiores a 10 ms para la capa 0 de decisión y menos de 2 ms para votación kNN sobre 44.000 casos en 512 dimensiones. El throughput concreto de embeddings por segundo no está disponible.
 
 ## Comparativa con modelos similares
 
-| Criterio | `sv-embed-saga-v2` | `SagaEmbed/saga-embed_v1` | `BAAI/bge-m3` | `Qwen3-Embedding-8B` |
-|---|---|---|---|---|
-| Parametros | 404,22M | 404M | 568M | 7.567M |
-| Dimension nativa | 1024 (MRL a 64) | no disponible | 1024 | no disponible |
-| Contexto | no disponible | no disponible | 8.192 tokens | 32.768 tokens (segun documentacion publica de Qwen) |
-| Agregado sueco (6 tareas) | **63,71** | 62,98 | 57,96 | 57,99 |
-| Idiomas | sv, da, no, en | sv (principalmente) | multilingue (100+) | multilingue (100+) |
-| Licencia | no disponible | no disponible | MIT (segun repo publico) | Apache 2.0 (segun repo publico) |
-| Formato | safetensors | safetensors | safetensors, GGUF | safetensors, GGUF |
-| Disponibilidad | Hugging Face | Hugging Face | Hugging Face | Hugging Face |
+| Modelo | Params | Contexto | Agregado sueco | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `naiss-se/sv-embed-saga-v2` | 404,22M | no disponible | 63,71 | no disponible | Hugging Face, safetensors y ONNX |
+| `SagaEmbed/saga-embed_v1` | 404M | no disponible | 62,98 | no disponible | Hugging Face |
+| `intfloat/multilingual-e5-large-instruct` | 560M | no disponible | 58,63 | MIT (según su model card pública) | Hugging Face |
+| `BAAI/bge-m3` | 568M | 8.192 tokens (según su model card) | 57,96 | MIT (según su model card) | Hugging Face |
+| `Qwen/Qwen3-Embedding-8B` | 7.567M | 32.768 tokens (según su model card) | 57,99 | Apache 2.0 (según su model card) | Hugging Face |
 
-El modelo supera a `bge-m3` y a `Qwen3-Embedding-8B` en la media agregada sueca pese a ser 14 veces menor que el segundo, aunque queda por detras en Bornholm (danes) y en STS en ingles, donde los modelos multilingues genericos mantienen ventaja. Frente a `saga-embed_v1`, la mejora se concentra en SwednClustering (23,79 frente a 18,34) y SwednRetrieval (86,14 frente a 84,30), con un ligero retroceso en SwednClusteringP2P (40,83 frente a 44,27).
+La comparativa se limita a los datos de la tabla MTEB sueca proporcionada; los datos de contexto y licencia de los modelos alternativos provienen de sus fichas públicas y deben verificarse antes de uso en producción.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta disponible en la informacion proporcionada; es imprescindible verificar las condiciones de uso comercial antes de desplegarlo en produccion.
-- El rendimiento en danes (Bornholm 37,73) y noruego (NorCourts 94,23) es inferior al de modelos multilingues especializados; para corpus daneses `bge-m3` (45,93) o `Qwen3-Embedding-8B` (58,84) son mejores opciones.
-- En tareas de clustering P2P el modelo queda por detras de `saga-embed_v1` y de `microsoft/harrier-oss-v1-0.6b`; conviene validar en el dominio concreto antes de sustituir el modelo anterior.
-- La longitud de contexto no se especifica en la model card; asumir 512 tokens por defecto en ModernBERT puede ser arriesgado para documentos largos.
-- Riesgo de alucinacion no aplicable directamente (es un encoder, no genera texto), pero los embeddings pueden producir similitudes espurias en dominios muy alejados del entrenamiento (juridico-administrativo sueco).
-- El entrenamiento excluye explicitamente los conjuntos `JO`, `COURTS` y datos con PII, lo que puede limitar el rendimiento en dominios legales especificos si el corpus de produccion se solapa con esas fuentes.
-- La decontaminacion contra MTEB Swedish y EuroEval reduce el riesgo de sobreajuste a benchmarks, pero no lo elimina; los resultados de la tabla deben interpretarse como medicion en distribucion similar al entrenamiento.
-- El modelo esta optimizado para sueco; el soporte de ingles es funcional (STS 83,13) pero no compite con encoders nativos en ingles.
-- No se han publicado datos sobre sesgos demograficos o geograficos; se recomienda auditar el corpus de indexacion antes de desplegar en atencion al ciudadano.
+- La licencia no está disponible en la información proporcionada; es imprescindible confirmarla con el autor antes de cualquier uso comercial.
+- La longitud de contexto no está especificada, lo que impide planificar la indexación de pasajes largos sin validación empírica.
+- Es un modelo de embeddings, no generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- Aunque cubre danés y noruego, su entrenamiento está claramente sesgado hacia el sueco; el rendimiento en Bornholm (danés, 37,73) es inferior al de `Qwen3-Embedding-8B` (58,84) y `bge-m3` (44,05).
+- Riesgo de sesgo derivado de los datos institucionales suecos y de las muestras sintéticas de control de calidad; no se documentan auditorías de sesgo en la información disponible.
+- Riesgo de alucinación no aplica directamente al ser un modelo de recuperación, pero los sistemas RAG que lo usen pueden propagar errores si el corpus indexado contiene información obsoleta o incorrecta.
+- El rendimiento en tareas de clustering (SwednClustering, 23,79) es bajo en términos absolutos, aunque líder en la comparativa; conviene validar en el dominio concreto antes de confiar en el clustering como única señal.
+- La model card menciona exclusión de PII y decontaminación, pero no se detalla el proceso de auditoría; en entornos regulados conviene revisar el paper completo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/naiss-se/sv-embed-saga-v2
 - Modelo base: https://huggingface.co/SagaEmbed/saga-embed_v1
-- Articulo tecnico (PDF en el repo): `paper/paper.pdf`
-- Modelo de decision relacionado: https://huggingface.co/naiss-se/sv-decision-qwen35-4b
-- Modelo de decision relacionado: https://huggingface.co/naiss-se/sv-decision-gemma4-31b
-- Benchmark relacionado: https://huggingface.co/datasets/naiss-se/swedish-decision-bench-v1
-- Dataset de entrenamiento nordico: `DDSC/nordic-embedding-training-data`
+- Paper (PDF): https://huggingface.co/naiss-se/sv-embed-saga-v2/blob/main/paper/paper.pdf
+- Modelo de decisión `sv-decision-qwen35-4b`: https://huggingface.co/naiss-se/sv-decision-qwen35-4b
+- Modelo de decisión `sv-decision-gemma4-31b`: https://huggingface.co/naiss-se/sv-decision-gemma4-31b
+- Dataset de benchmark `swedish-decision-bench-v1`: https://huggingface.co/datasets/naiss-se/swedish-decision-bench-v1
+- Dataset nórdico de entrenamiento: https://huggingface.co/datasets/DDSC/nordic-embedding-training-data
 - Perfil del autor del modelo base: https://huggingface.co/nicher92
-- Contacto: birger@naiss.se; niclas.hertzberg@ai.se

@@ -46,16 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "byrizki/rusto-rs: Pure Rust OCR Library - GitHub",
-      "url": "https://github.com/byrizki/rusto-rs",
-      "snippet": "RustO! is a pure-Rust Optical Character Recognition (OCR) engine and multi-platform toolkit. Powered by PaddleOCR models and the RTen inference engine (.rten & .onnx), RustO! delivers fast, memory-safe text extraction with zero C++ or OpenCV dependencies."
-    },
-    {
-      "title": "Releases: byrizki/rusto-rs - GitHub",
-      "url": "https://github.com/byrizki/rusto-rs/releases",
-      "snippet": "Add model zip download releases and consumer decision guide (@byrizki) Improve iOS, React Native iOS, and Models & Tiers guides (@byrizki) Add website guides and installation for node, python, go, java, and flutter (@byrizki) Add ecosystem packages documentation and quickstarts for node, python, go, java, and flutter (@byrizki)"
-    }
-  ]
+  "sources": []
 }

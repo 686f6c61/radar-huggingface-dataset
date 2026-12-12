@@ -2,90 +2,82 @@
 
 ## Resumen
 
-RUKOPYS eval es el conjunto de código de evaluación que sustenta la RUKOPYS Leaderboard, una clasificación pública de modelos de OCR de página completa sobre documentos manuscritos en ucraniano. Lo desarrolla la UkrainianCatholicUniversity y se publica como repositorio de código en Hugging Face, no como un modelo con pesos entrenados: no contiene checkpoints, sino los scripts necesarios para ejecutar modelos de terceros sobre el split `test` del dataset RUKOPYS y puntuar sus respuestas con una métrica oficial de competición.
+RUKOPYS evaluation code es el conjunto de herramientas de evaluacion que respalda el RUKOPYS Leaderboard, un ranking publico de sistemas de OCR de pagina completa sobre documentos manuscritos en ucraniano. Lo desarrolla la Ukrainian Catholic University y se publica como repositorio de codigo en Hugging Face bajo licencia CC BY 4.0, el mismo identificador que el dataset RUKOPYS al que acompana. No es un modelo de aprendizaje automatico entrenado, sino infraestructura de evaluacion: scripts de inferencia, normalizacion, puntuacion y reproduccion de resultados.
 
-El problema que resuelve es la falta de un protocolo reproducible para comparar modelos de reconocimiento de escritura manual en ucraniano. El repositorio fija la imagen enviada (lado largo de 1568 px, JPEG q92), el prompt, las variantes de formato de caja (píxeles o fracciones), los runners para APIs comerciales (Anthropic, Gemini en Vertex AI, OpenAI) y para modelos abiertos servidos con vLLM, y la métrica de puntuación. Cualquier investigador puede re-puntuar las respuestas publicadas sin hacer llamadas a APIs y obtener exactamente los mismos números.
+El problema que resuelve es la falta de una evaluacion estandarizada y reproducible para OCR de escritura manuscrita en ucraniano. El repositorio define una metrica oficial de competicion (version v1.1), un protocolo de inferencia uniforme (una peticion por pagina, imagen de 1568 px de lado largo, sin system prompt ni herramientas) y runners para modelos comerciales (Anthropic, Gemini en Vertex AI, OpenAI) y modelos abiertos servidos con vLLM o con un servidor compatible con la API de OpenAI.
 
-Es relevante ahora porque el ucraniano es un idioma con poca cobertura en benchmarks de OCR manuscrito, y porque el repositorio separa explícitamente la evaluación de los modelos evaluados: los resultados y respuestas en bruto se publican aparte, lo que permite auditar cada cifra. La licencia CC BY 4.0 facilita su reutilización en investigación y en productos comerciales con atribución.
+Es relevante para investigadores y equipos que quieran comparar sistemas de OCR sobre el split `test` publico de RUKOPYS con criterios homogeneos, y para quienes necesiten reproducir exactamente las cifras publicadas en el leaderboard a partir de las respuestas en bruto almacenadas en el dataset de resultados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no aplica (repositorio de código de evaluación, sin pesos) |
-| Parámetros totales | no disponible (no es un modelo) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | ucraniano (documentos manuscritos); el código no está limitado a un idioma |
+| Arquitectura | no aplica (repositorio de codigo de evaluacion, no un modelo neuronal) |
+| Parametros totales | no aplica |
+| Parametros activos | no aplica |
+| Longitud de contexto | no aplica (los runners admiten `--max-tokens` hasta 65000 en los ejemplos publicados) |
+| Tipos de cuantizacion | no aplica (los modelos evaluados se sirven segun su propio formato) |
+| Idiomas soportados | ucraniano (dominio del dataset RUKOPYS) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | no disponible (no contiene pesos; los runners cargan modelos de terceros) |
+| Formato de pesos | no aplica (el repositorio contiene scripts Python, no pesos) |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura de red neuronal ni entrenamiento: el repositorio es una herramienta de evaluación. Se compone de módulos con responsabilidades separadas: `kaggle_metric.py` implementa la métrica oficial de la competición sin modificaciones; `rukopys_normalize.py` convierte la respuesta del modelo en una lista estructurada `[{bbox, type, text}]`; `prompts.py` define el prompt con dos formatos de caja (píxeles o fracciones); `data.py` descarga el split desde el Hub y prepara la imagen exacta que se envía; `run_api.py` ejecuta modelos de Anthropic, Gemini y OpenAI; `run_vllm.py` ejecuta modelos abiertos tras un servidor compatible con OpenAI; `hf_openai_server.py` sirve modelos de transformers (se usó solo para Gemma 4 12B con 1120 tokens de imagen); `score.py` calcula métricas globales y por fuente; y `reproduce.sh` documenta el comando exacto de servidor y de ejecución de cada run publicado.
+El repositorio no entrena ningun modelo. Su arquitectura es un pipeline de evaluacion compuesto por modulos con responsabilidades separadas: `kaggle_metric.py` implementa la metrica oficial de la competicion (v1.1), `rukopys_normalize.py` convierte la respuesta del modelo en una lista de regiones `[{bbox, type, text}]`, `prompts.py` define el prompt unico con dos formatos de caja (pixeles o fracciones), `data.py` carga el split desde el Hub y prepara la imagen exacta que se envia, y `score.py` calcula metricas globales y por fuente.
 
-El protocolo es estricto y está diseñado para minimizar la fuga de información: una petición por página con la imagen y el prompt, sin system prompt, herramientas ni ejemplos; la variante de prompt por modelo se elige sobre `dev_pages.txt` (48 páginas de entrenamiento) y nunca sobre test; los modelos abiertos usan decodificación greedy sin razonamiento o el muestreo indicado en su model card cuando se activa razonamiento; los modelos de API usan los valores por defecto del proveedor (Gemini sin razonamiento, temperatura 0). Una respuesta sin región parseable recibe un reintento y, si vuelve a fallar, la página se puntúa como vacía; los fallos de infraestructura se reintentan y las páginas ya terminadas se omiten al relanzar.
+Los runners cubren dos vias: `run_api.py` para Anthropic, Gemini (Vertex AI) y OpenAI, y `run_vllm.py` para modelos abiertos detras de un servidor compatible con OpenAI. Se incluye `hf_openai_server.py` para servir modelos con transformers (usado solo con Gemma 4 12B a 1120 tokens de imagen) y `ocr_page_runner.py` para modelos de OCR especializados (Chandra, dots.mocr) con su propio prompt de layout y division en lineas. El protocolo fija una peticion por pagina, imagen JPEG de calidad 92 con 1568 px de lado largo, sin system prompt, herramientas ni ejemplos; los tamanos alternativos son 2048 px, nativo (hasta 16.8 MP con `--max-model-len 65536` en vLLM) y, para Gemini, 2560 px con `media-resolution ultra_high`. La variante de prompt por modelo se elige sobre `dev_pages.txt` (48 paginas de entrenamiento), nunca sobre test. Los modelos abiertos usan decodificacion greedy sin razonamiento o el muestreo de su model card con razonamiento; los modelos de API usan los valores por defecto del proveedor. La metrica se define como `0.15·DetF1 + 0.05·ClassAcc + 0.30·(1 − RegionCER) + 0.50·(1 − PageCER)`. La version v1.1 (desde 2026-11-24) amplia la normalizacion de LaTeX a Unicode a las regiones `handwritten`, `printed` y `annotation`, no solo a `formula` y `table`, y resuelve LaTeX anidado por completo.
 
 ## Capacidades
 
-- Ejecución de modelos de OCR de página completa sobre imágenes de documentos manuscritos ucranianos.
-- Soporte de dos formatos de coordenadas de caja: píxeles absolutos y fracciones relativas a la imagen.
-- Parseo y normalización de respuestas heterogéneas a una estructura común con caja, tipo y texto.
-- Puntuación con la métrica oficial de competición, desglosada en métricas globales y por fuente documental.
-- Runners para APIs comerciales: Anthropic, Gemini (Vertex AI) y OpenAI.
-- Runner para modelos abiertos servidos con vLLM u otro servidor compatible con la API de OpenAI.
-- Servidor de transformers para modelos que requieren control fino del número de tokens de imagen.
-- Reproducibilidad verificable: re-puntuar las respuestas publicadas reproduce cada cifra publicada de forma exacta.
-- Reintentos controlados ante respuestas no parseables y ante fallos de infraestructura.
-- No incluye tool calling, agentes, visión general, audio ni modo de razonamiento propio; esas capacidades dependen del modelo evaluado, no del repositorio.
+- Evaluacion estandarizada de OCR de pagina completa sobre el split `test` publico de RUKOPYS (dataset revision `50b4cdc0`, v3.0).
+- Puntuacion con metrica oficial de competicion v1.1, con desglose global y por fuente.
+- Runners para modelos comerciales: Anthropic (incluido control de `thinking: disabled` y niveles de esfuerzo `low`, `medium`, `high`, `budget:<tokens>`), Gemini en Vertex AI y OpenAI.
+- Runners para modelos abiertos servidos con vLLM o cualquier servidor compatible con la API de OpenAI.
+- Soporte de modelos de OCR especializados con prompt de layout propio y division de bloques en lineas (Chandra, dots.mocr).
+- Reintento unico ante respuestas sin regiones parseables y re-peticion de fallos de infraestructura, con reanudacion que omite paginas ya completadas.
+- Reproduccion exacta de todas las cifras publicadas a partir de las respuestas en bruto del dataset de resultados.
+- Script `reproduce.sh` con el comando exacto de servidor y ejecucion de cada run publicado.
 
 ## Casos de uso
 
-- Evaluación comparativa de modelos de OCR manuscrito: permite enfrentar modelos comerciales y abiertos bajo un protocolo idéntico (misma imagen, mismo prompt, misma métrica) y publicar una tabla comparable.
-- Auditoría de resultados publicados: con `score.py` y los parquet de predicciones del dataset de resultados se recalcula cualquier cifra sin coste de API, útil para revisión por pares.
-- Selección de modelo para digitalización de archivos ucranianos: un equipo que deba procesar fondos manuscritos puede usar el leaderboard para elegir el modelo con mejor PageCER en su tipo de documento.
-- Investigación en OCR de lenguas de bajos recursos: el repositorio sirve como plantilla para montar evaluaciones equivalentes en otros idiomas con escritura manual.
-- Integración en pipelines de CI: `run_vllm.py` y `score.py` permiten automatizar la regresión de calidad de un modelo OCR propio antes de desplegarlo.
-- Reproducción de experimentos académicos: `reproduce.sh` documenta la línea de servidor y el comando de ejecución de cada run, lo que facilita replicar configuraciones exactas de decodificación y prompt.
-- Análisis de errores por fuente documental: las métricas por fuente que calcula `score.py` ayudan a identificar en qué tipo de documento falla cada modelo.
+- Benchmarking de proveedores de OCR en la nube: comparar Gemini, Claude y modelos de OpenAI sobre el mismo conjunto de paginas manuscritas ucranianas con un protocolo identico, eliminando diferencias de prompt, resolucion o parametros de muestreo.
+- Evaluacion de modelos abiertos autoalojados: servir un modelo con vLLM y ejecutar `run_vllm.py` para obtener una puntuacion directamente comparable con las de la API, util para decidir entre despliegue propio y servicio externo.
+- Reproduccion de resultados publicados: re-puntuar un parquet de predicciones con `score.py` sin llamadas a API, lo que permite auditar cifras del leaderboard o verificar el efecto de cambios en la metrica.
+- Investigacion en OCR de escritura manuscrita: usar el protocolo y la metrica como referencia metodologica en publicaciones sobre reconocimiento de texto en documentos historicos o administrativos en cirilico.
+- Validacion de pipelines internos de digitalizacion: adaptar los runners para medir un sistema propio contra el split de test y comparar el desglose por fuente con el de los sistemas del leaderboard.
+- Analisis de sensibilidad a resolucion y razonamiento: repetir runs con `--size 1568`, `--size 2048`, `--size 0` y distintos niveles de `--reasoning` para cuantificar el impacto de cada variable en PageCER y RegionCER.
+- Seleccion de prompt para OCR especializado: emplear `dev_pages.txt` y las variantes de `prompts.py` como marco para elegir configuracion sin contaminar el conjunto de test.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio remite a la RUKOPYS Leaderboard y al dataset `rukopys-leaderboard-results` para las cifras, pero esos valores no se incluyen en la información proporcionada.
-
-La métrica oficial que aplica `kaggle_metric.py` es:
-
-`0.15·DetF1 + 0.05·ClassAcc + 0.30·(1 − RegionCER) + 0.50·(1 − PageCER)`
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio remite al leaderboard y al dataset de resultados (`rukopys-leaderboard-results`) para las cifras de los sistemas evaluados, pero la informacion proporcionada no incluye valores numericos concretos.
 
 ## Requisitos de hardware
 
-- No aplica al repositorio en sí: la puntuación y el parseo son ligeros y se ejecutan en CPU.
-- Para re-puntuar runs publicados basta con Python y las dependencias de `requirements.txt`; no se requieren GPUs ni claves de API.
-- Para ejecutar modelos abiertos con `run_vllm.py` se necesita una GPU con VRAM suficiente para el modelo elegido; el repositorio no fija requisitos porque depende del modelo evaluado. Ejemplo documentado: Gemma 4 31B-it servido con vLLM.
-- Para el servidor de transformers (`hf_openai_server.py`) se necesita GPU; se usó con Gemma 4 12B a 1120 tokens de imagen.
-- Para modelos de API no se requiere hardware local, solo claves de entorno: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` o `GOOGLE_APPLICATION_CREDENTIALS` junto con `GOOGLE_CLOUD_PROJECT`.
-- Latencia y throughput: no disponibles; dependen del modelo y del proveedor.
+- No aplica para el repositorio en si: los scripts de puntuacion (`score.py`, `kaggle_metric.py`) se ejecutan en CPU con dependencias de Python instaladas via `requirements.txt`.
+- Los runners de API (`run_api.py`) solo requieren conectividad de red y credenciales (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY` o `GOOGLE_APPLICATION_CREDENTIALS` con `GOOGLE_CLOUD_PROJECT`).
+- Los runners de modelos abiertos (`run_vllm.py`) requieren una GPU con VRAM suficiente para el modelo elegido; el repositorio no especifica valores de VRAM, throughput ni latencia.
+- `hf_openai_server.py` sirve modelos con transformers, pensado para casos concretos como Gemma 4 12B a 1120 tokens de imagen.
+- Para el tamano nativo de imagen se recomienda `--max-model-len 65536` en vLLM, lo que incrementa los requisitos de memoria de la cache KV.
+- Opciones de despliegue documentadas: vLLM y servidor compatible con la API de OpenAI; no se mencionan llama.cpp, Ollama ni TGI.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo, por lo que no tiene comparables directos en parámetros o contexto. Como herramientas de evaluación de OCR, las alternativas habituales serían suites como OCRBench u otros leaderboards específicos, pero no se han proporcionado datos que permitan una comparación cuantitativa.
+No disponible. El repositorio es infraestructura de evaluacion, no un modelo, por lo que no existe una categoria de modelos comparables directa. Como alternativas funcionales cabria considerar otros frameworks de evaluacion de OCR, pero la informacion proporcionada no incluye ninguno con el que establecer una comparacion con datos verificables.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no contiene pesos ni permite inferencia por sí mismo; solo orquesta y puntúa modelos de terceros.
-- Los modelos de API pueden cambiar detrás del mismo nombre, de modo que nuevas ejecuciones dan resultados cercanos pero no idénticos a los publicados; solo las respuestas archivadas son reproducibles de forma exacta.
-- La evaluación se limita al split `test` público de RUKOPYS y al ucraniano manuscrito; no cubre otros idiomas, texto impreso ni documentos con otra estructura.
-- El protocolo fija una resolución concreta (1568 px de lado largo, JPEG q92) y un prompt; el rendimiento con otras resoluciones o prompts no está caracterizado.
-- La selección de la variante de prompt se hizo sobre 48 páginas de entrenamiento, una muestra pequeña que puede no representar toda la variabilidad del test.
-- Una respuesta no parseable tras un reintento se puntúa como página vacía, lo que puede penalizar modelos con formatos de salida poco rígidos.
-- Riesgo de sesgo derivado del corpus: el dataset proviene de una institución concreta y puede no representar la diversidad de escrituras, épocas o calidades de escaneo de otros fondos.
-- Licencia CC BY 4.0: permite uso comercial con atribución; debe conservarse la atribución a UkrainianCatholicUniversity y al dataset RUKOPYS.
-- El repositorio no publica análisis de sesgos ni de alucinación; en OCR, los errores de sustitución de caracteres son el modo de fallo principal y deben medirse con PageCER y RegionCER.
+- El alcance linguistico se limita al ucraniano y al dominio de documentos manuscritos de RUKOPYS; los resultados no son extrapolables a otros idiomas o tipos documentales sin revalidacion.
+- Las cifras de modelos de API pueden variar con el tiempo aunque el nombre del modelo no cambie, de modo que nuevas ejecuciones dan resultados cercanos pero no identicos a los publicados.
+- Claude Opus 5.5 y Fable no pueden ejecutarse sin razonamiento: la opcion `off` termina con error en esos modelos.
+- La metrica cambio a v1.1 el 2026-11-24, lo que afecta a la comparabilidad de runs anteriores; el changelog de `kaggle_metric.py` y el de resultados documentan el efecto.
+- Una respuesta sin regiones parseables recibe un unico reintento y, si vuelve a fallar, la pagina se puntua como vacia, lo que puede penalizar modelos con formatos de salida poco estables.
+- El repositorio no incluye pesos ni modelos; no sirve por si solo para realizar OCR, solo para evaluarlo.
+- La licencia CC BY 4.0 exige atribucion en usos derivados, incluido el uso comercial.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/UkrainianCatholicUniversity/rukopys-eval
-- Leaderboard RUKOPYS: https://huggingface.co/spaces/UkrainianCatholicUniversity/rukopys-leaderboard
+- Leaderboard: https://huggingface.co/spaces/UkrainianCatholicUniversity/rukopys-leaderboard
 - Dataset RUKOPYS: https://huggingface.co/datasets/UkrainianCatholicUniversity/rukopys
 - Resultados y respuestas en bruto: https://huggingface.co/datasets/UkrainianCatholicUniversity/rukopys-leaderboard-results

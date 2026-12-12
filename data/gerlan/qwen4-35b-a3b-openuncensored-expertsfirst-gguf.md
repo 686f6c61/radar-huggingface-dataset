@@ -2,98 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-OpenUncensored-ExpertsFirst-GGUF es una cuantizacion GGUF de precision mixta, publicada por el usuario Gerlan, del checkpoint OpenUncensored/Qwen4-35B-A3B-Uncensored. Se trata de un modelo de mezcla de expertos (MoE) de la familia Qwen4 con 55.518.065.792 parametros totales segun los pesos en safetensors del modelo base, de los cuales solo un subconjunto se activa por token (la nomenclatura A3B sugiere unos 3.000 millones de parametros activos). El pipeline declarado es image-text-to-text, por lo que incorpora un proyector de vision.
+Qwen4-35B-A3B-OpenUncensored-ExpertsFirst-GGUF es una cuantizacion experimental en formato GGUF del checkpoint OpenUncensored/Qwen4-35B-A3B-Uncensored, un modelo de mezcla de expertos (MoE) de la familia Qwen4 con 55.518.065.792 parametros totales y aproximadamente 3.000 millones de parametros activos por token (la designacion A3B indica 3B activos). El autor de la cuantizacion y del empaquetado es Gerlan, que parte del trabajo de cuantizacion previo del preset ExpertsFirst y aplica una mezcla de precisiones IQ2 para reducir el peso a 23,59 GB. El objetivo declarado es la inferencia local en una GPU de consumo con 12 GB de VRAM (RTX 3060) apoyandose en memoria de sistema.
 
-El objetivo de esta publicacion no es ofrecer un modelo nuevo, sino un empaquetado concreto para inferencia local en hardware modesto: un equipo con RTX 3060 de 12 GB de VRAM y 32 GB de RAM. Para ello aplica una estrategia de "experts-first" que separa los tensores de los expertos enrutados en los dos primeros shards (12,07 GB) y deja la tabla de embeddings por capa (11,52 GB) en un tercer shard, de modo que el runtime pueda mantener en GPU la parte critica y descargar a host el resto.
+El modelo resuelve el problema de ejecutar un MoE de gran tamano en hardware modesto mediante una distribucion por capas: los tensores de expertos enrutados se cuantizan a IQ2_XS e IQ2_S, la tabla de embeddings por capa se guarda en IQ4_NL y el proyector de vision va en un fichero separado Q8_0. El resultado es un modelo multimodal image-text-to-text con licencia Apache 2.0, pensado para un unico flujo de peticiones y con soporte de contexto de hasta 65.536 tokens en la configuracion de referencia.
 
-La relevancia es doble: por un lado demuestra que un MoE de ~55.000 millones de parametros puede ejecutarse en una GPU de consumo con cuantizaciones agresivas (IQ2_XS, IQ2_S, IQ4_NL) y comparticion de memoria host; por otro, se apoya en un runtime poco habitual, RustingStrata, y en una receta de cuantizacion reproducible documentada con benchmarks locales. La licencia declarada es Apache 2.0.
+La relevancia actual radica en que demuestra una ruta practica para servir un MoE de ~55B con calidad reducida pero funcional en una unica GPU consumer, usando el runtime RustingStrata en lugar de llama.cpp o vLLM. El modelo base es una variante "uncensored" (sin alineamiento restrictivo), lo que condiciona su uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), pipeline image-text-to-text con proyector de vision |
-| Parametros totales | 55.518.065.792 (safetensors del modelo base) |
-| Parametros activos | aproximadamente 3.000 millones (denominacion A3B; no confirmado en la model card) |
-| Longitud de contexto | 65.536 tokens de capacidad en el preset de referencia (configurado, no limite maximo del modelo) |
-| Tipos de cuantizacion | IQ2_XS (gate y up de expertos enrutados), IQ2_S (down de expertos enrutados), IQ4_NL (tabla de embeddings), Q8_0 (proyector de vision y cache KV) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Mezcla de expertos (MoE) tipo transformer, 40 capas MoE segun la model card; etiquetas "qwen4" y "experts-first" |
+| Parametros totales | 55.518.065.792 (55,5B) |
+| Parametros activos | Aproximadamente 3B (designacion A3B); no se detalla el reparto exacto por token |
+| Longitud de contexto | 65.536 tokens (capacidad configurada en el preset de referencia) |
+| Tipos de cuantizacion | Mezcla: IQ2_XS (gate y up de expertos enrutados), IQ2_S (down de expertos), IQ4_NL (tabla de embeddings por capa), Q8_0 (proyector de vision), cache KV Q8 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (3 shards numerados mas un fichero separado para el proyector de vision) |
+| Formato de pesos | GGUF (3 shards numerados + proyector de vision separado) |
+| Tamano del repo | 24,2 GB (23,59 GB el modelo cuantizado; 614 MB el proyector de vision) |
+| Modalidad | Image-text-to-text (multimodal, vision + texto) |
+| Runtime recomendado | RustingStrata 1.6.1 o superior (preset strata.toml) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos de la familia Qwen4, con 40 capas MoE segun la model card. La publicacion de Gerlan no entrena ni afina el modelo: parte del checkpoint OpenUncensored/Qwen4-35B-A3B-Uncensored (licencia Apache 2.0) y aplica una cuantizacion mixta. De los 890 tensores del modelo, 78 fueron editados en el fork upstream y se cuantizaron desde los pesos BF16 de dicho fork; los 804 restantes reutilizan las cargas cuantizadas del build ExpertsFirst original. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo original.
+La arquitectura es una mezcla de expertos con 40 capas MoE, segun la model card. La designacion A3B sugiere aproximadamente 3.000 millones de parametros activos por token sobre un total de 55,5B. El empaquetado ExpertsFirst reorganiza los tensores para priorizar la carga de expertos enrutados: el shard 1 contiene 75 tensores de expertos enrutados, el shard 2 contiene 45 tensores de expertos enrutados adicionales mas el resto de pesos, y el shard 3 contiene la tabla de embeddings por capa de 11,52 GB en IQ4_NL. Los dos primeros shards suman 12,07 GB y son los que se cargan en la arena de GPU en la prueba local.
 
-La innovacion tecnica principal es el empaquetado "experts-first": los tensores de los expertos enrutados se aislan en los dos primeros shards (75 y 45 tensores respectivamente, 12,07 GB en total) para que el runtime los cargue en la arena de GPU, mientras que la tabla de embeddings por capa (11,52 GB en IQ4_NL) queda en un tercer shard. El runtime RustingStrata habilita la comparticion de memoria host para las 40 capas MoE, lo que permite que un MoE de este tamano funcione en 12 GB de VRAM. El proyector de vision se distribuye como fichero Q8_0 independiente de 614 MB.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF, DPO u otras fases de alineamiento del modelo base. La model card solo indica que los 78 tensores editados en el checkpoint OpenUncensored se cuantizaron desde los pesos BF16 del fork, mientras que los 804 tensores sin cambios reutilizan las cargas cuantizadas del build ExpertsFirst original. La innovacion tecnica destacable es la mezcla de precisiones por tipo de tensor (IQ2_XS, IQ2_S, IQ4_NL) y el uso del mecanismo de host share del runtime para repartir los 40 niveles MoE entre VRAM y RAM del sistema. El preset desactiva MTP (multi-token prediction) y fija un unico request concurrente.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, segun el tag "conversational" del repositorio.
-- Procesamiento de imagen y texto combinados (pipeline image-text-to-text), mediante el proyector de vision Q8_0.
-- Razonamiento con modo de pensamiento desactivable: la model card menciona generacion "with reasoning disabled", lo que implica soporte de etiquetas think en el modelo base.
+- Generacion de texto conversacional multi-turno, con modo de razonamiento desactivable (las pruebas se hicieron con reasoning disabled).
+- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante un proyector de vision separado en Q8_0.
+- Razonamiento de varios pasos y cadenas de pensamiento, sujeto a la variante "uncensored" del modelo base.
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Variante "uncensored": el checkpoint upstream elimina o relaja los filtros de rechazo del modelo original, segun la denominacion del repositorio.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes: no disponible en la informacion proporcionada.
+- API compatible con el endpoint /v1 (formato OpenAI) a traves de RustingStrata en http://127.0.0.1:18787/v1.
+- Sin filtros de alineamiento restrictivos por ser una variante uncensored.
 
 ## Casos de uso
 
-- Inferencia local en GPU de consumo: el empaquetado esta disenado explicitamente para una RTX 3060 de 12 GB con 32 GB de RAM, lo que permite ejecutar un MoE de ~55.000 millones de parametros en un equipo de sobremesa sin GPU de datacenter. Adecuado para prototipado e investigacion en local.
-- Procesamiento de documentos con imagenes: al incluir proyector de vision, puede emplearse para extraer y razonar sobre contenido de capturas, diagramas o documentos escaneados en un flujo image-text-to-text.
-- Conversacion multi-turno con contexto largo: el preset de referencia configura 65.536 tokens de capacidad de contexto, suficiente para mantener conversaciones extensas o analizar documentos largos en una sola sesion.
-- Evaluacion de modelos sin censura: util para investigadores que necesitan estudiar el comportamiento de un modelo sin los filtros de rechazo del checkpoint original, comparando respuestas frente a la version censurada.
-- Pruebas de cuantizacion extrema: sirve como banco de pruebas para medir la degradacion de calidad de IQ2_XS e IQ2_S en un MoE grande, con datos de benchmark locales publicados (50,03 tokens/s en frio, 65,32 tokens/s en caliente).
-- Despliegue con API compatible OpenAI: el preset de RustingStrata expone un endpoint en http://127.0.0.1:18787/v1, lo que permite integrarlo en herramientas que hablan el protocolo de la API de OpenAI sin cambios de codigo.
-- Experimentacion con runtimes alternativos: caso de uso para desarrolladores interesados en RustingStrata como alternativa a llama.cpp u Ollama, con instrucciones de instalacion y un preset reproducible.
+- Inferencia local en estacion de trabajo con GPU consumer: el modelo cabe en una RTX 3060 de 12 GB combinando VRAM y 32 GB de RAM del sistema, con lo que un desarrollador puede ejecutar un MoE de 55B sin infraestructura de servidor. El throughput medido (50-67 tokens/s en decodificacion) es suficiente para prototipado interactivo.
+- Analisis de documentos e imagenes en local: al ser image-text-to-text, permite extraer informacion de capturas, diagramas o PDFs renderizados sin enviar datos a la nube, util en entornos con requisitos de privacidad.
+- Asistente conversacional de contexto largo: los 65.536 tokens de capacidad permiten mantener conversaciones o resumir documentos extensos en una sola ventana, con reutilizacion de cache de prompt (time to first token de 0,197 s en caliente).
+- Experimentacion con modelos sin censura: investigadores que estudian el comportamiento de modelos sin alineamiento restrictivo pueden desplegar esta variante en local y comparar respuestas frente a versiones alineadas.
+- Prototipado de pipelines multimodales: el endpoint compatible con /v1 permite integrar el modelo en aplicaciones existentes que ya hablan el protocolo OpenAI, sustituyendo el backend por RustingStrata.
+- Evaluacion de tecnicas de cuantizacion extrema: la mezcla IQ2_XS/IQ2_S/IQ4_NL sirve como banco de pruebas para medir la perdida de calidad de un MoE a 2 bits en expertos, con datos de benchmark reproducibles incluidos en el repo.
+- Generacion de codigo y matematicas en local: aunque no hay benchmarks publicados, el modelo base Qwen4 esta orientado a tareas de codigo y razonamiento; conviene validar la calidad tras la cuantizacion IQ2 antes de usarlo en produccion.
 
 ## Benchmarks y rendimiento
 
-La model card publica un benchmark local de velocidad de decodificacion, no de calidad. Entorno: Windows 11 Pro, Intel Core i7-9700F, 32 GB de RAM, RTX 3060 de 12 GB, RustingStrata v1.5.1, contexto de 65.536 tokens, cache KV en Q8, una peticion simultanea, 4 hilos y host share 2. Prompt de 32.744 tokens, generacion de 256 tokens con razonamiento desactivado.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card solo incluye un benchmark de rendimiento de inferencia local:
 
-| Cache de prompt | Ejecuciones | Tokens/s de decodificacion | Tiempo hasta el primer token |
-|---|---:|---:|---:|
-| Frio | 1 | 50,03 | 34,78 s |
-| Caliente | 3 | 65,32 (mediana) | 0,197 s (mediana) |
-
-Las muestras en caliente fueron 58,99, 65,32 y 67,47 tokens/s. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| Hardware | Windows 11 Pro, Intel Core i7-9700F, 32 GB RAM, RTX 3060 12 GB |
+| Runtime | RustingStrata v1.5.1 con parche Windows CUDA host-share |
+| Contexto configurado | 65.536 tokens, cache KV Q8, 1 request, 4 hilos, host share 2, MTP desactivado |
+| Prompt de prueba | 32.744 tokens de texto, generacion de 256 tokens, reasoning desactivado |
+| Decodificacion en frio (1 ejecucion) | 50,03 tokens/s, time to first token 34,78 s |
+| Decodificacion en caliente (3 ejecuciones) | 65,32 tokens/s mediana, time to first token 0,197 s mediana |
+| Muestras en caliente | 58,99 / 65,32 / 67,47 tokens/s |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 12 GB es suficiente para los dos primeros shards (12,07 GB) con comparticion de memoria host activada; el tercer shard (11,52 GB) y el proyector de vision (614 MB) se gestionan fuera de la arena de GPU.
-- RAM del sistema: 32 GB segun el equipo de referencia; imprescindible para alojar los tensores descargados a host.
-- GPU recomendadas: RTX 3060 de 12 GB es el objetivo minimo documentado. GPUs con mas VRAM (RTX 4090, A100, H100) permitirian mantener mas shards en GPU y reducir la dependencia de host share, aunque no se han publicado mediciones en esas configuraciones.
-- Cabe en GPU de consumo: si, en RTX 3060 de 12 GB con el preset documentado.
-- Opciones de despliegue: RustingStrata 1.6.1 o superior (runtime de referencia, con el preset strata.toml incluido). No se documenta compatibilidad con llama.cpp, Ollama, vLLM ni TGI en la informacion disponible.
-- Latencia y throughput: 50,03 tokens/s en frio y 65,32 tokens/s en caliente con el hardware de referencia; tiempo hasta el primer token de 34,78 s en frio y 0,197 s con cache de prompt.
+- VRAM estimada: 12 GB son suficientes en la configuracion de referencia, ya que los dos primeros shards (12,07 GB) se cargan en la arena de GPU y el resto se reparte via host share; el proyector de vision ocupa 614 MB adicionales.
+- RAM del sistema: 32 GB en la prueba de referencia; el shard 3 (tabla de embeddings de 11,52 GB) y los tensores no residentes en VRAM deben caber en memoria del sistema.
+- GPU recomendadas: RTX 3060 12 GB como minimo validado; GPUs con mas VRAM (RTX 4090 24 GB, A100 40/80 GB, H100) permitirian mantener mas capas en GPU y reducir el trafico por PCIe, aunque no hay mediciones publicadas para esos casos.
+- Cabe en GPU consumer: si, en RTX 3060 12 GB con 32 GB de RAM; en GPUs de 8 GB probablemente no sin degradar el contexto o la cache.
+- Opciones de despliegue: RustingStrata 1.6.1 o superior con el preset strata.toml incluido; no se documenta soporte para llama.cpp, Ollama, vLLM ni TGI en la informacion disponible.
+- Latencia y throughput: 34,78 s de time to first token en frio con un prompt de 32.744 tokens; 0,197 s en caliente por reutilizacion de cache; decodificacion de 50-67 tokens/s en un unico flujo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-OpenUncensored-ExpertsFirst (este) | 55.518.065.792 | 65.536 configurados en el preset | Apache 2.0 | GGUF IQ2 mixto | Optimizado para RTX 3060 de 12 GB; runtime RustingStrata |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored (base) | 55.518.065.792 | no disponible | Apache 2.0 | safetensors/BF16 | Checkpoint de origen sin cuantizar; requiere mucha mas VRAM |
-| Build ExpertsFirst original | 55.518.065.792 | no disponible | Apache 2.0 | GGUF IQ2 mixto | Mismo empaquetado sin el fork OpenUncensored (804 tensores reutilizados) |
+No se dispone de datos de benchmarks de calidad para comparar el rendimiento frente a alternativas. La comparacion se limita a caracteristicas estructurales:
 
-No se dispone de datos de benchmarks de calidad para establecer una comparacion de rendimiento con alternativas de la misma categoria. La comparativa se limita a parametros, formato y licencia.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-OpenUncensored-ExpertsFirst-GGUF (este) | 55,5B totales, ~3B activos | 65.536 | Apache 2.0 | GGUF mixto IQ2/IQ4/Q8 | Variante uncensored, runtime RustingStrata |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored (base) | 55,5B totales, ~3B activos | No disponible | Apache 2.0 | BF16 safetensors | Checkpoint de origen, requiere mas VRAM |
+| Build ExpertsFirst original | 55,5B totales, ~3B activos | No disponible | Apache 2.0 | GGUF mixto | Mismos 804 tensores cuantizados reutilizados |
+| Alternativas de la familia Qwen4 (no especificadas) | No disponible | No disponible | No disponible | No disponible | Sin datos en la informacion disponible |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion IQ2_XS e IQ2_S es muy agresiva (2 bits por peso en los expertos enrutados); es previsible una degradacion de calidad frente al checkpoint BF16, aunque no se han publicado mediciones.
-- El modelo es una variante "uncensored": puede generar contenido que el modelo original rechazaria. No es adecuado para aplicaciones de cara al publico sin filtros adicionales.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; inherente a los modelos de lenguaje de gran tamano.
-- Idiomas soportados: no disponibles; no se puede garantizar un rendimiento multilingue sin evaluacion.
-- Dependencia de un runtime especifico (RustingStrata) y de un preset concreto; la compatibilidad con otras herramientas de inferencia no esta documentada.
-- El benchmark de velocidad se ejecuto con un limite de CPU del 60 por ciento mediante Windows Job Object y con razonamiento desactivado; los numeros no son directamente extrapolables a otros entornos.
-- La model card indica que el modelo base tiene 35B en el nombre pero los safetensors declaran 55.518.065.792 parametros totales; conviene verificar la discrepancia antes de dimensionar el despliegue.
-- Uso comercial: la licencia Apache 2.0 lo permite, pero la naturaleza "uncensored" puede implicar obligaciones adicionales segun la jurisdiccion y el caso de uso.
-- El repositorio no tiene likes y registra 1.291 descargas en el momento de la consulta; se trata de una publicacion reciente (diciembre de 2026) sin validacion comunitaria amplia.
+- La cuantizacion IQ2_XS e IQ2_S en los expertos enrutados implica una perdida de calidad significativa frente al checkpoint BF16; no hay evaluaciones publicadas que cuantifiquen esa degradacion.
+- El modelo base es una variante "uncensored": puede generar contenido sin los filtros de alineamiento habituales, lo que supone un riesgo para despliegues en produccion orientados al publico general.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado por la cuantizacion agresiva a 2 bits en los expertos.
+- Idiomas soportados no documentados; no se garantiza un rendimiento equilibrado fuera del ingles y el chino.
+- El preset de referencia limita a un unico request concurrente, 4 hilos y MTP desactivado; el throughput en escenarios multiusuario no esta medido.
+- El time to first token en frio es alto (34,78 s con prompt de 32.744 tokens); la experiencia depende fuertemente de la reutilizacion de cache.
+- El despliegue esta ligado al runtime RustingStrata y a un preset concreto; no se documenta compatibilidad con llama.cpp, Ollama, vLLM o TGI.
+- La licencia Apache 2.0 permite uso comercial, pero el caracter uncensored del modelo base puede incumplir politicas de plataformas o requisitos regulatorios del sector.
+- El repositorio tiene 0 likes y 2.258 descargas en el momento de la consulta; es un artefacto experimental (v0.1) sin validacion comunitaria amplia.
+- La model card menciona un comando de descarga con un identificador de repositorio distinto (gerlanss/...) del ID publicado (Gerlan/...), lo que puede causar errores al seguir las instrucciones al pie de la letra.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Gerlan/Qwen4-35B-A3B-OpenUncensored-ExpertsFirst-GGUF
+- Modelo en Hugging Face: https://huggingface.co/Gerlan/Qwen4-35B-A3B-OpenUncensored-ExpertsFirst-GGUF
 - Checkpoint base: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
 - Revision concreta del checkpoint base: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored/tree/0b86787a3396095bc19ab2746ac58040ee53cc01
 - Runtime RustingStrata: https://github.com/RustingStudio/RustingStrata
 - Release RustingStrata 1.6.1: https://github.com/RustingStudio/RustingStrata/releases/tag/v1.6.1
-- PR de correccion CUDA para Windows: https://github.com/RustingStudio/RustingStrata/pull/227
+- PR con el parche CUDA host-share para Windows: https://github.com/RustingStudio/RustingStrata/pull/227
+- Apoyo al autor (Ko-fi): https://ko-fi.com/otimitare

@@ -2,107 +2,85 @@
 
 ## Resumen
 
-`bdatm-project/qwen-task1-learned-reordering-lora` es un repositorio publicado en Hugging Face por el usuario u organizacion `bdatm-project`. La model card es la plantilla generica autogenerada por Hugging Face: todos los apartados (descripcion, datos de entrenamiento, licencia, idiomas, evaluacion) siguen conteniendo el marcador `[More Information Needed]`, por lo que no existe documentacion tecnica real publicada por el autor. El repositorio pesa 0,0 GB y acumula 0 descargas y 0 likes desde su creacion el 22 de septiembre de 2026, lo que indica que no ha sido validado por la comunidad ni probablemente probado por terceros.
+`bdatm-project/qwen-task1-learned-reordering-lora` es un adaptador LoRA (Low-Rank Adaptation) publicado en Hugging Face por el usuario `bdatm-project`. Por el nombre del identificador, el adaptador se ha entrenado sobre un modelo base de la familia Qwen y esta orientado a una tarea denominada "learned reordering" (reordenacion aprendida), presumiblemente dentro de un pipeline de recuperacion de informacion o reranking. El repositorio ocupa 3,8 GB, un tamano considerable para un LoRA, lo que sugiere que los pesos incluyen el modelo base o que el adaptador tiene un rango y un conjunto de modulos adaptados amplios.
 
-Por el identificador del repositorio puede inferirse, con toda la cautela, que se trata de un adaptador LoRA (el sufijo `-lora`) asociado a un modelo base de la familia Qwen (el prefijo `qwen`) y orientado a una tarea de reordenacion aprendida (`learned-reordering`, `task1`), un tipo de tarea habitual en pipelines de recuperacion de informacion y reranking. Ninguna de estas inferencias esta confirmada por el autor en la informacion disponible y deben tratarse como hipotesis, no como especificacion.
+La model card es la plantilla autogenerada por Hugging Face y no contiene informacion sustantiva: no se especifican el modelo base exacto, el dataset de entrenamiento, los hiperparametros, la licencia ni los idiomas. El unico metadato tecnico adicional es la etiqueta `arxiv:1910.09700`, que corresponde al articulo de Lacoste et al. (2019) sobre el calculo del impacto ambiental del aprendizaje automatico, citado en la seccion de emisiones de CO2 de la plantilla; no es una referencia al metodo del modelo.
 
-La relevancia practica del repositorio es, a fecha de la informacion consultada, muy limitada: sin licencia declarada, sin idiomas declarados, sin pipeline declarado y sin resultados de evaluacion, no es posible recomendar su uso en produccion ni verificar que los pesos del adaptador correspondan a la tarea que sugiere el nombre.
+Por tanto, esta ficha debe leerse como una evaluacion de disponibilidad y de riesgos mas que como una descripcion tecnica cerrada. El modelo es relevante unicamente como artefacto experimental o de investigacion interna: sin model card, sin licencia declarada y sin benchmarks, no es apto para produccion sin una validacion previa por parte del equipo que lo adopte.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card no la declara; el tag `transformers` y el sufijo `-lora` sugieren un adaptador LoRA sobre un transformer, sin confirmar) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Adaptador LoRA sobre un modelo base de la familia Qwen (base exacto no disponible); arquitectura del adaptador: transformer con modulos de bajo rango |
+| Parametros totales | no disponible (el repositorio ocupa 3,8 GB; el numero de parametros del adaptador y del base no se declara) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen, sin especificar) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se publican variantes GGUF, AWQ ni GPTQ) |
+| Idiomas soportados | no disponible (presumiblemente los del modelo base Qwen, sin confirmar) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (unico formato confirmado por los tags del repositorio) |
-| Modelo base | no disponible (el identificador sugiere un modelo de la familia Qwen, sin confirmar) |
-| Tamano del repositorio | 0,0 GB |
-| Libreria declarada | transformers |
-| Tags del repositorio | transformers, safetensors, arxiv:1910.09700, endpoints_compatible, region:us |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-09-22 |
-| Ultima actualizacion | 2026-09-22 |
-
-Nota sobre el tag `arxiv:1910.09700`: corresponde a Lacoste et al. (2019), el articulo sobre estimacion de emisiones de carbono que aparece citado en el texto por defecto de la plantilla de Hugging Face. No es un paper del modelo ni aporta informacion sobre su arquitectura o entrenamiento.
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no incluye ninguna descripcion de arquitectura, objetivo de entrenamiento, numero de tokens, composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT. El campo "Training regime" conserva el valor por defecto `[More Information Needed]` y el apartado "Training Data" no enlaza a ninguna dataset card.
+El artefacto es un adaptador LoRA, es decir, un conjunto de matrices de bajo rango que se suman a las proyecciones de un transformer congelado. El nombre del repositorio indica que el modelo base pertenece a la familia Qwen y que la tarea es "learned reordering", un termino habitual en sistemas de recuperacion y reranking, donde un modelo aprende a reordenar candidatos devueltos por un retriever segun su relevancia. No se dispone de informacion sobre que capas se adaptaron, el rango `r`, el `alpha`, el dropout ni la funcion de perdida utilizada.
 
-El unico indicio estructural es el nombre del repositorio, que apunta a un adaptador LoRA (Low-Rank Adaptation) sobre un modelo base de la familia Qwen para una tarea de reordenacion. Si esa lectura fuese correcta, el adaptador seria un conjunto de matrices de bajo rango que se cargan junto al modelo base mediante PEFT sobre `transformers`, y su coste de almacenamiento seria de decenas de megabytes; esto es coherente con el tamano declarado del repositorio (0,0 GB redondeado), pero no constituye una confirmacion. El rango, el alpha, las capas objetivo y el dataset de ajuste no estan publicados.
+No hay datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. La unica referencia bibliografica de la model card (arXiv 1910.09700) es la calculadora de impacto ambiental de Lacoste et al., no un paper metodologico del modelo. Tampoco se documentan la infraestructura de computo, las horas de GPU ni las emisiones asociadas.
 
 ## Capacidades
 
-- Generacion de texto general: no confirmada ni descartada; depende integramente del modelo base, que no se declara.
-- Reordenacion o reranking de listas de elementos (pasajes, documentos, candidatos): capacidad sugerida por el nombre del repositorio, sin verificar ni documentar.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Compatibilidad de despliegue: el tag `endpoints_compatible` indica que el repositorio esta marcado como compatible con los Inference Endpoints de Hugging Face, lo que en la practica exige poder cargarse con la libreria declarada (`transformers`).
-
-No se debe asumir ninguna capacidad adicional a partir del nombre del repositorio.
+- Reordenacion de candidatos (reranking): la unica capacidad inferible del nombre del repositorio; se espera que puntue o reordene una lista de documentos o pasajes dada una consulta.
+- Generacion de texto: no confirmada de forma explicita, aunque un adaptador sobre Qwen conserva la capacidad generativa del base.
+- Razonamiento y codigo: no documentados para este adaptador concreto.
+- Tool calling y function calling: no documentados.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: no documentadas; dependen del modelo base Qwen, sin confirmar.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-Los siguientes escenarios son hipoteticos y se derivan exclusivamente de la lectura del identificador del repositorio (`qwen`, `task1`, `learned-reordering`, `lora`). No estan respaldados por documentacion, evaluacion ni ejemplos del autor, por lo que no deberian desplegarse sin una validacion previa del adaptador y de su modelo base.
-
-- Reranking en pipelines RAG: un adaptador de reordenacion se situaria despues de la fase de recuperacion inicial (busqueda vectorial o BM25) para reordenar los candidatos por relevancia antes de pasarlos al modelo generador. Es el uso mas plausible dado el nombre, pero no hay ninguna medicion de ganancia en nDCG, MRR o Recall@k publicada.
-- Ordenacion de resultados de busqueda interna: en un buscador corporativo, el adaptador podria reordenar los documentos recuperados para una consulta, priorizando los pasajes mas utiles sobre los meramente coincidentes en terminos.
-- Filtrado previo en sistemas de pregunta-respuesta sobre documentacion tecnica: reordenar fragmentos de manuales antes de construir el prompt final, reduciendo el ruido que llega al modelo generador.
-- Deduplicacion y agrupacion por relevancia: reordenar listas de respuestas candidatas de un sistema de FAQ para colocar primero la mas adecuada.
-- Investigacion academica sobre reordenacion aprendida: el prefijo `task1` sugiere un contexto de ejercicio o benchmark; el repositorio podria servir como punto de partida reproducible si el autor publicase la configuracion de entrenamiento, cosa que no ha hecho.
-- Experimentacion con LoRA y PEFT: como ejemplo de adaptador en formato safetensors cargable con `transformers` + PEFT, util para probar flujos de carga, fusion de pesos y exportacion.
-
-En todos los casos, la ausencia de licencia impide determinar si el uso comercial esta permitido.
+- Reranking en pipelines RAG: el adaptador se insertaria como segunda etapa tras un retriever vectorial o BM25 para reordenar los k candidatos recuperados antes de pasarlos al generador; es el uso que sugiere el nombre del repositorio, aunque requiere validacion empirica previa.
+- Evaluacion comparativa de tecnicas de reordenacion: util como artefacto de referencia en experimentos academicos sobre learned reordering frente a rerankers cross-encoder clasicos.
+- Prototipado interno de busqueda semantica: para equipos que ya trabajan con la familia Qwen y quieren probar un adaptador ligero sin reentrenar el base completo.
+- Reproduccion de experimentos: dado que el autor lo publica como "task1", puede servir para replicar resultados de un trabajo de investigacion o de un curso, siempre que se localice la documentacion original.
+- Base para fine-tuning adicional: al ser un LoRA, puede combinarse o continuar entrenandose con datos propios de un dominio concreto (legal, biomedico) si se confirma la licencia del base.
+- Analisis de artefactos del Hub: caso de uso meta, como ejemplo de repositorio sin model card para estudiar practicas de documentacion y trazabilidad en modelos open source.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La model card conserva el apartado "Evaluation" con el marcador `[More Information Needed]` en todas sus subsecciones (testing data, factors, metrics y results), y no se ha localizado ninguna evaluacion externa del repositorio.
-
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible para el adaptador en si. Si se confirma que es un adaptador LoRA, el requisito dominante seria el del modelo base, que no se declara; el adaptador anadiria tipicamente decenas de megabytes de pesos.
-- GPU recomendadas: no disponible.
-- Encaje en GPU de consumo: no disponible; depende por completo del modelo base, que no esta identificado.
-- Opciones de despliegue: `transformers` es la libreria declarada y el tag `endpoints_compatible` sugiere despliegue mediante Hugging Face Inference Endpoints. El soporte en vLLM, TGI, llama.cpp u Ollama no esta confirmado y, en el caso de llama.cpp/Ollama, requeriria conversion del adaptador a GGUF que el autor no documenta.
-- Latencia y throughput: no disponible.
-- Nota practica: cualquier estimacion de VRAM exigiria conocer primero el modelo base y su cuantizacion, datos que no se han publicado.
+- VRAM estimada para inferencia: no disponible con precision. El repositorio ocupa 3,8 GB, lo que sugiere que puede incluir pesos del modelo base ademas del adaptador; en ese caso la VRAM dependera del base Qwen concreto (tipicamente entre 8 y 24 GB en fp16 para modelos de 7B a 14B).
+- GPU recomendadas: no disponibles; como referencia generica para adaptadores LoRA sobre Qwen de 7B, una RTX 4090 (24 GB) o una A100 de 40/80 GB cubririan la inferencia en fp16 sin cuantizar.
+- Cabe en GPU de consumo: probablemente si, si el base es un Qwen de 7B y se carga en 4 u 8 bits; no confirmado.
+- Opciones de despliegue: transformers (libreria declarada), con posibilidad de vLLM o TGI si el adaptador es compatible con el base; llama.cpp u Ollama requeririan convertir el adaptador a GGUF, paso no documentado.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible establecer una comparativa rigurosa porque se desconocen los parametros, la longitud de contexto, la licencia y el rendimiento del modelo, y porque no se ha confirmado cual es su modelo base. Cualquier tabla comparativa con otros adaptadores de reordenacion o con modelos de reranking publicos (por ejemplo, cross-encoders tipo BGE-reranker o MiniLM) seria especulativa y no se incluye.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| bdatm-project/qwen-task1-learned-reordering-lora | no disponible | no disponible | Reranking (inferido) | no disponible | Hugging Face, 0 descargas |
+| BAAI/bge-reranker-v2-m3 | ~568M | 8192 tokens | Reranking cross-encoder | MIT (segun su model card publica) | Hugging Face, ampliamente usado |
+| cross-encoder/ms-marco-MiniLM-L-6-v2 | ~22M | 512 tokens | Reranking | Apache 2.0 (segun su model card publica) | Hugging Face, muy extendido |
 
-| Criterio | Este repositorio | Alternativas de la misma categoria |
-|---|---|---|
-| Parametros | no disponible | no disponible |
-| Longitud de contexto | no disponible | no disponible |
-| Rendimiento en reranking | no disponible | no disponible |
-| Licencia | no disponible | no disponible |
-| Documentacion | plantilla autogenerada sin completar | no aplica |
+La comparacion es orientativa: los dos rerankers de referencia tienen licencia y benchmarks publicos, mientras que el modelo evaluado carece de ambos. No se dispone de datos para comparar rendimiento numerico.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card es la plantilla por defecto de Hugging Face, sin ningun campo completado por el autor.
-- Licencia no declarada: no puede asumirse permiso de uso comercial, modificacion ni redistribucion. En ausencia de licencia, el uso en produccion conlleva riesgo legal.
-- Modelo base no identificado: sin saber sobre que modelo Qwen se aplica el adaptador (si esa lectura es correcta), no se pueden evaluar sus sesgos, su contexto maximo ni su comportamiento multilingue.
-- Riesgo de alucinacion: no evaluable en el adaptador; heredado del modelo base, que se desconoce.
-- Idiomas: no declarados; no hay garantia de soporte del castellano ni de ningun otro idioma.
-- Adopcion nula: 0 descargas y 0 likes, sin issues ni discusiones publicas, lo que implica ausencia de validacion por terceros.
-- Fecha de publicacion futura respecto a la informacion habitual de referencia (2026-09-22), con actualizacion en el mismo minuto de la creacion, lo que sugiere una subida automatizada sin curacion posterior.
-- Los resultados de busqueda web disponibles no contienen ninguna referencia util al modelo: son paginas de soporte de Microsoft sin relacion con el repositorio.
-- Recomendacion: no utilizar en produccion sin contactar previamente con el autor para obtener licencia, modelo base, configuracion de entrenamiento y datos de evaluacion.
+- Ausencia total de model card sustantiva: no se declara modelo base, dataset, hiperparametros ni evaluacion, lo que impide reproducir el entrenamiento.
+- Licencia no declarada: no puede asumirse uso comercial; hay que contactar con el autor o verificar la licencia del modelo base Qwen subyacente.
+- Cero descargas y cero likes en el momento de la consulta: sin validacion por parte de la comunidad.
+- Riesgo de alucinacion y sesgos: desconocido, pero heredado del modelo base Qwen y del dataset de reordenacion, no documentado.
+- Ambiguedad sobre el contenido del repositorio: 3,8 GB es un tamano anomalo para un LoRA puro, por lo que podria contener pesos del base o checkpoints intermedios; conviene inspeccionar los archivos antes de cargarlo.
+- Sin variantes cuantizadas ni formatos alternativos: el despliegue en entornos con poca VRAM requerira trabajo adicional de conversion.
+- Etiqueta `endpoints_compatible` presente, pero sin garantia de que el adaptador funcione con el base correcto sin especificarlo manualmente.
+- No apto para produccion sin una evaluacion propia sobre el dominio objetivo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/bdatm-project/qwen-task1-learned-reordering-lora
-- Paper citado en los tags del repositorio (Lacoste et al., 2019, sobre emisiones de carbono, no sobre el modelo): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ambiental referenciada en la plantilla de la model card: https://mlco2.github.io/impact
-- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales asociados al modelo en la busqueda web disponible.
+- Hugging Face: https://huggingface.co/bdatm-project/qwen-task1-learned-reordering-lora
+- Paper citado en la model card (Lacoste et al., 2019, impacto ambiental): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ambiental ML: https://mlco2.github.io/impact

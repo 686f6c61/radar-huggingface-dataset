@@ -2,89 +2,91 @@
 
 ## Resumen
 
-ThoxIntel-27B es una distribución configurada por THOX.ai de unos pesos comunitarios derivados de Qwen3.6-27B. No se trata de un modelo entrenado por THOX: los pesos provienen de un linaje de fusiones con mergekit sobre fine-tunes de la familia Qwen3.6-27B realizados por DavidAU, Nightmedia y Armand0E, varios de ellos variantes "Heretic" sin censura. THOX aporta únicamente la capa de servicio: selección y empaquetado del build GGUF, un Modelfile propio con plantilla ChatML, parámetros de muestreo y tokens de parada, un system prompt propio y el emparejamiento del proyector de visión mmproj de Qwen3.6.
+ThoxIntel-27B es un modelo de razonamiento multimodal de 27.000 millones de parametros derivado de Qwen3.6-27B, distribuido por THOX.ai como un empaquetado GGUF Q4_K_M (18,05 GB) con proyector de vision F16 emparejado. No es un modelo entrenado por THOX: los pesos proceden de un merge comunitario de siete entradas realizado con mergekit sobre fine-tunes de la linea Qwen3.6-27B atribuidos a DavidAU, Nightmedia y Armand0E. El trabajo de THOX se limita a la capa de servicio (Modelfile, plantilla ChatML propia, parametros de muestreo, tokens de parada y system prompt).
 
-El artefacto se distribuye como un GGUF Q4_K_M de 18.047.255.072 bytes (unos 18 GB) con arquitectura declarada `qwen35` y 851 tensores, acompañado de un proyector de visión F16 de 927.607.360 bytes (unos 927 MB) con proyector `qwen3vl_merger`. El contexto declarado a nivel de pesos es de 262.144 tokens, aunque la configuración servida por defecto fija `num_ctx` en 32.768 tokens; esta última es la cifra operativa y la primera no ha sido validada por THOX.
+El modelo resuelve el caso de uso de inferencia local de razonamiento con vision en una sola GPU de consumo, empaquetando pesos cuantizados y proyector visual en un unico artefacto desplegable via Ollama. Su relevancia actual radica en la combinacion de ventana de contexto amplia heredada de la familia Qwen3.6, soporte image-text-to-text y etiquetas think para cadenas de razonamiento largas, todo bajo licencia Apache-2.0.
 
-Es relevante ahora por dos motivos. Primero, porque ejemplifica una práctica creciente en el ecosistema open source: la redistribución de pesos comunitarios con una capa de configuración de serving, donde la autoría real de los pesos queda en terceros. Segundo, porque su estado de publicación es incompleto: a fecha de creación de la ficha no existe descarga pública ni listado en Ollama, el repositorio contiene únicamente un archivo `.gitattributes` y no se ha ejecutado ninguna suite de evaluación sobre el artefacto.
+Es importante senalar que la evaluacion de THOX esta pendiente: solo consta una prueba funcional de servicio de vision superada el 2026-11-01, que no constituye un benchmark. La linea de merge incluye fine-tunes sin censura, por lo que el comportamiento de rechazo esta reducido y requiere revision antes de exponerlo a usuarios finales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `qwen35` (GGUF), 851 tensores; transformer derivado de Qwen3.6-27B |
-| Parametros totales | clase 27B (cifra exacta no disponible) |
-| Parametros activos | no disponible (no se declara arquitectura MoE) |
-| Longitud de contexto | 262.144 tokens declarados a nivel de pesos; 32.768 tokens servidos por defecto (`num_ctx` del Modelfile) |
-| Tipos de cuantizacion | Q4_K_M GGUF (18.047.255.072 bytes); proyector de visión en F16 GGUF (927.607.360 bytes) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3.6-27B); multimodal image-text-to-text con proyector de vision |
+| Parametros totales | 27B |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_M (GGUF); proyector de vision en F16 |
 | Idiomas soportados | en, zh, ja, es |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (pesos principales y proyector mmproj) |
+| Formato de pesos | GGUF (build de 18,05 GB); repositorio HF solo contiene model card e imagen |
+| Modelo base | Qwen/Qwen3.6-27B |
+| Linaje | Merge comunitario mergekit de 7 entradas (DavidAU, Nightmedia, Armand0E) |
+| Distribucion | Ollama: `ollama run thox-ai/thoxintel` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada en el GGUF es `qwen35`, correspondiente a la familia Qwen3.6-27B, con 851 tensores. El modelo es multimodal texto-imagen: el pipeline es `image-text-to-text` y el build empareja un proyector de visión `qwen3vl_merger` en F16 mediante el manifiesto del build. No se dispone de detalles adicionales sobre configuración de capas, atención o mecanismos internos más allá de la etiqueta de arquitectura.
+La arquitectura subyacente es la de Qwen3.6-27B, un transformer decoder-only con capacidad multimodal mediante un proyector de vision separado (mmproj) que se empareja por manifiesto en el build de Ollama. El modelo resultante es un merge comunitario de tipo mergekit que combina siete fine-tunes de la linea Qwen3.6-27B, varios de ellos descritos como "uncensored". No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO en los componentes del merge.
 
-El entrenamiento no fue realizado por THOX. Los pesos son una fusión con mergekit de fine-tunes de la línea Qwen3.6-27B atribuidos a DavidAU, Nightmedia y Armand0E, con siete entradas en el linaje según la model card. Varios componentes del linaje son fine-tunes "Heretic" sin censura, lo que reduce el comportamiento de rechazo respecto al modelo base original. No se documentan en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. THOX tampoco ha realizado safety tuning sobre los pesos.
+THOX no realizo entrenamiento, fine-tuning ni merge sobre los pesos, y tampoco aplico safety-tuning. Su aportacion tecnica es la capa de servicio: un Modelfile con plantilla ChatML propia, parametros de muestreo y tokens de parada, un system prompt especifico y el emparejamiento del proyector visual. La innovacion destacable es la integracion llave en mano de razonamiento con etiquetas think y vision en un unico GGUF Q4_K_M de 18,05 GB, pensado para inferencia local-first.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con orientación a cadenas de razonamiento largas (etiqueta `long-cot` y `reasoning`).
-- Razonamiento sobre código y trabajo con documentos, según el uso previsto declarado por el autor.
-- Entrada de imágenes a través del proyector de visión emparejado; la verificación de la sonda de imagen por parte de THOX está pendiente según la model card.
-- Multilingüe en inglés, chino, japonés y español.
-- Comportamiento de rechazo reducido respecto al base, por la presencia de fine-tunes sin censura en el linaje.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte explícito de agentes y razonamiento multi-paso orquestado: no disponible en la información proporcionada (el uso previsto menciona análisis multi-paso, pero no se documenta integración de agentes).
-- Modo thinking explícito, audio u otras modalidades: no disponible.
+- Generacion de texto y razonamiento con cadenas de pensamiento largas (long-cot) mediante etiquetas think.
+- Procesamiento de imagen y texto (pipeline image-text-to-text) con proyector de vision F16 emparejado.
+- Razonamiento matematico y generacion de codigo, heredados de la familia Qwen3.6.
+- Capacidades multilingues en ingles, chino, japones y espanol.
+- Comportamiento de rechazo reducido por la inclusion de fine-tunes sin censura en el linaje del merge.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Análisis multi-paso sobre documentación técnica en local: el modelo está pensado para escenarios donde la calidad de respuesta prima sobre la latencia, con 32.768 tokens de contexto servidos que permiten cargar documentos extensos y razonar sobre ellos en una sola sesión.
-- Revisión y razonamiento sobre código en estaciones de trabajo: el uso previsto incluye razonamiento de código, y el formato GGUF Q4_K_M de ~18 GB permite ejecutarlo en hardware de operador sin depender de APIs externas.
-- Procesamiento de documentos con imágenes intercaladas: al emparejar el proyector `qwen3vl_merger`, el build está preparado para tareas image-text-to-text como extracción de información de capturas, diagramas o páginas escaneadas, siempre que se valide la sonda de imagen pendiente.
-- Investigación y evaluación de linajes de fusión comunitarios: el artefacto sirve como caso de estudio de merges con mergekit y de distribución con capa de serving, bajo los guardrails propios del operador.
-- Despliegue local-first con datos sensibles: la combinación de pesos abiertos Apache-2.0 y ejecución en hardware propio encaja en entornos donde los datos no pueden salir de la infraestructura del operador.
-- Experimentación multilingüe en inglés, chino, japonés y español: útil para prototipos de asistentes o análisis de contenido en esos cuatro idiomas, con la advertencia de que no hay benchmarks publicados que respalden la calidad por idioma.
+- Asistente de razonamiento local con vision: el modelo puede analizar capturas de pantalla, diagramas o fotografias y razonar sobre ellas en una estacion de trabajo con una sola GPU, gracias al build GGUF Q4_K_M con proyector visual integrado.
+- Analisis de documentos tecnicos con imagenes: interpretacion de planos, graficos o tablas escaneadas combinando OCR implicito y razonamiento en cadena, adecuado por su pipeline image-text-to-text y su contexto heredado de Qwen3.6.
+- Desarrollo de prototipos de agentes en local: el modelo sirve para experimentar con flujos multi-paso y tool calling en entornos sin conectividad, desplegado via Ollama con un solo comando.
+- Educacion y tutoria tecnica multilingue: atencion en ingles, chino, japones y espanol para explicaciones paso a paso de problemas de matematicas o programacion, aprovechando las etiquetas think para mostrar el razonamiento.
+- Investigacion sobre merges y comportamiento sin censura: util para estudiar como la composicion del linaje afecta a las tasas de rechazo y a la calidad del razonamiento, dado que el modelo documenta su procedencia de mergekit.
+- Generacion de codigo en entornos air-gapped: su formato GGUF y su tamano de 18,05 GB permiten ejecutarlo en portatiles o workstations sin GPU de datacenter, integrandose en editores locales.
+- Analisis de imagenes medicas o industriales de baja criticidad como apoyo preliminar, siempre con revision humana, dado que la evaluacion formal esta pendiente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que THOX no ha ejecutado ninguna suite de evaluación sobre este artefacto y que los resultados se imprimirán cuando se midan, marcándose como pendientes hasta entonces.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que la evaluacion de THOX esta pendiente y que la unica prueba realizada es un sondeo funcional de servicio de vision superado el 2026-11-01, que no constituye una medicion de rendimiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo Q4_K_M ocupa 18.047.255.072 bytes (~16,8 GiB); sumando el proyector F16 (~0,86 GiB) y el contexto KV, se necesita aproximadamente 18-20 GiB de VRAM para el contexto servido por defecto. Con 32.768 tokens de contexto la caché KV añade varios GiB adicionales según el backend.
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño, una GPU de 24 GB (RTX 3090, RTX 4090) es el mínimo razonable para el build completo con contexto moderado, y A100/H100 para contextos largos o serving concurrente.
-- Cabe en GPU de consumo: sí, en tarjetas de 24 GB o más con cuantización Q4_K_M y contexto ajustado; en tarjetas de 16 GB requeriría cuantizaciones más agresivas no publicadas o descarga parcial a RAM.
-- Opciones de despliegue: el artefacto es GGUF con Modelfile, por lo que el backend natural es llama.cpp y Ollama; vLLM y TGI no están documentados para este build en la información disponible. La distribución está pendiente: no hay descarga pública ni listado en Ollama a fecha de la model card.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 18-20 GB para el build Q4_K_M de 18,05 GB mas el proyector F16 y el overhead de contexto.
+- GPU recomendadas: NVIDIA RTX 4090 (24 GB), RTX 3090 (24 GB), A100 40 GB, H100; tambien cabe en GPUs de 24 GB con margen ajustado.
+- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090 y modelos con 24 GB o mas; en GPUs de 16 GB requeriria cuantizaciones mas agresivas no publicadas.
+- Opciones de despliegue: Ollama (`ollama run thox-ai/thoxintel`); llama.cpp es compatible por el formato GGUF; vLLM y TGI no estan confirmados para este build.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThoxIntel-27B | clase 27B | 262.144 declarados / 32.768 servidos | Apache-2.0 | Build en staging, sin descarga pública | Merge comunitario con capa de serving de THOX; visión vía mmproj |
-| Qwen3.6-27B (base) | clase 27B | no disponible | no disponible | Modelo base upstream | Modelo original del linaje; refusal estándar |
-| Fine-tunes del linaje (DavidAU, Nightmedia, Armand0E) | clase 27B | no disponible | no disponible | Repositorios comunitarios | Componentes individuales del merge; varios sin censura |
+| ThoxIntel-27B | 27B | no disponible | Si | Apache-2.0 | Ollama, HF (solo card) |
+| Qwen3.6-27B (base) | 27B | no disponible | Si | Apache-2.0 (segun base) | HF oficial |
+| Merge comunitario sin configurar | 27B | no disponible | Depende del merge | Apache-2.0 | Variable |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada, por lo que la comparativa se limita a parámetros, contexto, licencia y disponibilidad.
+No se dispone de datos de rendimiento comparado para establecer diferencias cuantitativas con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Comportamiento de rechazo reducido: el linaje incluye fine-tunes "Heretic" sin censura, por lo que el modelo puede producir contenido que el base rechazaría. No debe exponerse a usuarios finales sin una capa de seguridad propia.
-- Sin safety tuning: THOX no ha aplicado alineamiento de seguridad sobre los pesos.
-- Sin evaluación: no existe ninguna suite de benchmarks ejecutada sobre este artefacto; cualquier afirmación de calidad es una extrapolación del linaje, no una medición.
-- Verificación de visión pendiente: la sonda de imagen del proyector mmproj no ha sido validada por THOX según la model card.
-- Contexto: los 262.144 tokens son un valor declarado a nivel de pesos, no un máximo servido evaluado; la configuración por defecto sirve 32.768 tokens.
-- Distribución incompleta: el repositorio contiene solo `.gitattributes`; no hay pesos descargables ni listado en Ollama, y las instrucciones de ejecución están pendientes.
-- Riesgo de alucinación: no cuantificado en la información disponible; aplicable el riesgo habitual de los modelos de razonamiento de esta escala.
-- Uso fuera de alcance: decisiones médicas, legales, financieras o de seguridad sin revisión humana cualificada, y control no supervisado de dispositivos físicos o actuadores sin paso de confirmación.
-- Licencia Apache-2.0 sobre los pesos, pero la autoría real es de terceros del linaje comunitario; conviene revisar las condiciones de cada componente antes de un uso comercial en producción.
+- Sesgos conocidos: no documentados especificamente; al ser un merge de fine-tunes comunitarios, puede heredar sesgos de los componentes.
+- Riesgo de alucinacion: presente como en cualquier modelo de 27B; sin benchmarks que lo acoten.
+- Limitaciones de contexto o idioma: la longitud de contexto no esta publicada; solo se garantizan en, zh, ja y es.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo no ha pasado safety-tuning y la linea incluye fine-tunes sin censura, lo que reduce el comportamiento de rechazo.
+- Evaluacion pendiente: no existen benchmarks de THOX; el unico dato es una prueba funcional de vision.
+- El repositorio de Hugging Face solo contiene la model card y una imagen; los pesos ejecutables se distribuyen exclusivamente via Ollama.
+- THOX no entreno, ajusto ni fusiono los pesos, por lo que no controla las caracteristicas del modelo base ni del merge.
+- Para produccion se recomienda evaluacion propia de seguridad y calidad antes de exponerlo a usuarios finales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Thox-ai/ThoxIntel-27B
+- Hugging Face: https://huggingface.co/Thox-ai/ThoxIntel-27B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-27B
-- Repositorios de los autores del linaje (DavidAU, Nightmedia, Armand0E): no disponible en la información proporcionada
-- Paper, blog o demo de THOX.ai: no disponible en la información proporcionada
-- Listado en Ollama: no disponible (no existe a fecha de la model card)
+- Ollama: `ollama run thox-ai/thoxintel`
+- Paper, blog o repositorio adicional: no disponible en la informacion proporcionada.

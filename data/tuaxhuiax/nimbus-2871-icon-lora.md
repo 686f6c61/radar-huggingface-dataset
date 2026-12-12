@@ -2,85 +2,84 @@
 
 ## Resumen
 
-`nimbus-2871-icon-lora` es un adaptador LoRA publicado por el usuario TUaxhuiax bajo licencia MIT y etiquetado con las categorías `design-system`, `icons` y `lora`. Según su model card, su función es generar glifos con estilo de icono que respetan el sistema de trazo y radio de esquina de "Nimbus", y forma parte del tren de publicación del Nimbus Design Kit, mantenido por un equipo de design systems.
+nimbus-2871-icon-lora es un repositorio publicado en Hugging Face por el usuario TUaxhuiax bajo licencia MIT. A pesar del nombre, que sugiere un adaptador LoRA para generación de iconos, la model card describe un detector de especies para la cámara de fototrampeo Ridgeline NightOwl 4K (SKU RGL-NC4-4735). El artefacto principal es `payload/detector.onnx`, un detector cuantizado en formato ONNX que se ejecuta íntegramente en el dispositivo, sin enviar imágenes a servidores externos.
 
-La información publicada es mínima: no se identifica el modelo base sobre el que se aplica el adaptador, no se declaran parámetros, longitud de contexto, idiomas ni formato de pesos, y no se han divulgado resultados de evaluación. La única validación mencionada por el autor es contra el "icon token schema" de la librería interna de iconos con la que se entrenó.
+La información disponible es escasa y presenta inconsistencias notables: el identificador del repositorio no coincide con el contenido de la model card, no se especifican parámetros, arquitectura ni longitud de contexto, y el pipeline no está declarado. El modelo reporta 26 clases de especies, una precisión media (mAP@0.5) de 0,81 y un recall nocturno de 0,76, datos que solo aparecen en la model card y no están respaldados por documentación adicional.
 
-Su relevancia potencial está en el nicho: adaptadores que imponen restricciones geométricas de un design system concreto (grosor de trazo, radios de esquina) sobre la generación de iconografía, un caso donde la consistencia formal importa más que la variedad creativa. No obstante, sin modelo base declarado ni métricas, la ficha debe tratarse como un artefacto de disponibilidad incierta para producción.
+Por su naturaleza (detección de objetos sobre imagen, no generación de texto) y su empaquetado ONNX para inferencia en el borde, esta ficha debe interpretarse con cautela: muchos de los campos habituales de un modelo de lenguaje no aplican o no están disponibles. Se recomienda tratar el repositorio como un artefacto de detección de visión por computador de ámbito muy concreto (fauna en cámaras de campo), no como un modelo fundacional reutilizable.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (adaptador LoRA; el modelo base no se identifica en la model card) |
-| Parametros totales | no disponible (no se publica el tamaño del adaptador ni el rango/alpha del LoRA) |
-| Parametros activos | no aplica (no se describe una arquitectura MoE) |
-| Longitud de contexto | no disponible (depende del modelo base, que no se especifica) |
-| Tipos de cuantizacion | no disponible para el adaptador; al ser LoRA, podría fusionarse con el modelo base y cuantizarse según lo que este soporte, pero el autor no lo documenta |
-| Idiomas soportados | no disponible (la tarea declarada es generación de glifos, no texto; no se enumeran idiomas) |
+| Arquitectura | no disponible (detector de objetos, pesos en ONNX) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no de texto) |
+| Tipos de cuantizacion | pesos cuantizados en ONNX (esquema exacto no disponible) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (no se especifica; tampoco se confirma si se distribuyen safetensors, GGUF u otro contenedor) |
+| Formato de pesos | ONNX (`payload/detector.onnx`), con `config.json` y `preprocessor.json` |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el artefacto como un LoRA, es decir, un conjunto de matrices de bajo rango que se acoplan a un modelo base congelado. No se indica qué modelo base se utilizó, ni su arquitectura (transformer de lenguaje, modelo de difusión u otro), ni el rango, alpha, módulos objetivo o número de pasos de entrenamiento. Tampoco se detalla si hubo fases de ajuste adicionales como RLHF o DPO, algo poco habitual en un adaptador de estilo visual.
+No se dispone de información sobre la arquitectura interna (familia de detector, backbone, resolución de entrada o estrategia de anclajes). El paquete incluye un fichero de configuración de runtime (`payload/config.json`) y otro de preprocesado (`payload/preprocessor.json`) que definen normalización y redimensionado de entrada, pero su contenido no se detalla en la información proporcionada.
 
-En cuanto a datos, el autor afirma que el adaptador se entrenó con la librería de iconos interna y se validó contra el "icon token schema". No se publica el número de ejemplos, la resolución o rejilla de los iconos, la composición del dataset, ni el procedimiento de validación. La innovación declarada es de naturaleza restrictiva más que arquitectónica: forzar el cumplimiento del sistema de trazo y radio de esquina de Nimbus en los glifos generados.
+Tampoco se documentan el volumen de datos de entrenamiento, la composición del dataset, el uso de aumento de datos o técnicas de ajuste fino. La model card menciona un conjunto de pruebas de regresión nocturna (`pytest tests/night`) y un equipo propietario (Perception Team), lo que sugiere un ciclo de mantenimiento interno, pero no aporta detalles sobre el proceso de entrenamiento ni sobre validación externa.
 
 ## Capacidades
 
-- Generación de glifos con estilo de icono alineados con el sistema Nimbus (grosor de trazo y radio de esquina), según la model card.
-- Producción de iconografía coherente con una librería y un esquema de tokens preexistentes, de acuerdo con la validación declarada por el autor.
-- Aplicable, en principio, como adaptador de estilo sobre un modelo base no identificado; la capacidad final hereda las del modelo base.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Detección de especies de fauna en imágenes de cámara de fototrampeo, con 26 clases declaradas.
+- Inferencia totalmente en el dispositivo (on-device), sin envío de imágenes a la nube.
+- Funcionamiento en condiciones nocturnas, con un recall nocturno reportado de 0,76.
+- Integración con el pipeline de sensor 4K de la cámara Ridgeline NightOwl 4K.
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no aplican a este tipo de modelo).
+- No se documentan capacidades de visión generativa, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Generación por lotes de iconos para el Nimbus Design Kit: el adaptador se usaría para producir nuevos glifos que respeten el grosor de trazo y el radio de esquina definidos, reduciendo el trabajo manual de dibujo en los sets que se añaden al kit.
-- Extensión de la librería interna de iconos: cuando el equipo necesita una familia nueva (por ejemplo, iconos de estados o de dominio de negocio), el LoRA permitiría generar candidatos con el mismo lenguaje formal antes de la revisión humana.
-- Integración en herramientas de diseño: un plugin que invoque el modelo base con este adaptador podría sugerir variantes de un icono existente manteniendo la geometría del sistema, útil en flujos de trabajo sobre Figma u otras herramientas.
-- Auditoría de consistencia visual: usar el adaptador para regenerar iconos que supuestamente cumplen el sistema y comparar el resultado con las especificaciones de tokens, detectando desviaciones de radio o trazo antes de publicar una release.
-- Prototipado rápido de sets temáticos: generación de borradores de iconografía para propuestas de producto o presentaciones internas, donde se prioriza la coherencia estilística sobre el acabado final.
-- Pruebas de regresión visual en CI: generar candidatos de forma automática y pasarlos por comparadores de imagen o validadores de SVG contra el icon token schema, siempre que el pipeline tenga acceso a un modelo base compatible.
-- Documentación del design system: producir ejemplos ilustrativos para las guías de estilo que muestren cómo aplicar correctamente el trazo y los radios de Nimbus.
+- Observación de fauna en fototrampeo: el detector clasifica especies en las capturas de la cámara NightOwl 4K; su naturaleza on-device permite funcionar en campo sin conectividad.
+- Monitorización nocturna de biodiversidad: el recall nocturno de 0,76 lo hace utilizable para inventarios preliminares de especies en horario nocturno, siempre con revisión humana.
+- Filtrado automático de capturas: descartar imágenes sin fauna para reducir el almacenamiento y el consumo de batería en la cámara.
+- Investigación ecológica de campo: recopilación de avistamientos etiquetados por especie para estudios de distribución, con validación posterior por expertos.
+- Despliegue en el borde con ONNX Runtime: integración en el firmware de la cámara o en dispositivos con recursos limitados mediante el runtime ONNX.
+- Prototipado de pipelines de visión embebida: servir como referencia de empaquetado (config, preprocesador y pesos cuantizados) para otros proyectos de detección en el borde.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los únicos datos publicados en la model card son los siguientes:
+
+| Metrica | Valor |
+|---|---|
+| mAP@0.5 | 0,81 |
+| Recall nocturno | 0,76 |
+| Clases de especies | 26 |
+
+No se han publicado resultados comparativos con otros modelos, ni métricas por clase, ni detalles sobre el conjunto de evaluación. No se dispone de datos de latencia ni de throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al no identificarse el modelo base, no es posible estimar el consumo de memoria; el adaptador LoRA en sí suele ser un fichero pequeño, pero el coste real lo determina el modelo base.
-- GPU recomendadas: no disponible por el mismo motivo; la elección (A100, H100, RTX 4090 u otras) depende del modelo base y de la resolución de generación.
-- Cabe en GPU de consumo: no disponible. No se puede confirmar si el conjunto modelo base más adaptador cabe en una GPU de consumo sin conocer el modelo base ni la cuantización admitida.
-- Opciones de despliegue: no disponible. La model card no aclara si el adaptador es para un transformer de lenguaje (PEFT, vLLM, llama.cpp, TGI) o para un modelo de difusión (diffusers, ComfyUI), por lo que no se puede recomendar una herramienta concreta.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible; al ser un modelo ONNX cuantizado para el borde, se espera que quepa en memoria de dispositivos embebidos, pero no se confirma.
+- GPU recomendadas: no disponible; el diseño apunta a inferencia en CPU/NPU del dispositivo de la cámara.
+- Compatibilidad con GPU de consumo: no confirmada.
+- Opciones de despliegue: ONNX Runtime (formato nativo del artefacto); otras opciones no documentadas.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos para una comparativa cuantitativa: el autor no identifica el modelo base, no publica parámetros, contexto ni métricas, y no se han localizado adaptadores públicos equivalentes de iconografía con resultados divulgados.
-
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| nimbus-2871-icon-lora | no disponible | no disponible | no disponible | MIT | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. No se han identificado en la información proporcionada modelos comparables de detección de fauna para fototrampeo con los que contrastar parámetros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- Modelo base no declarado: sin saber a qué modelo se acopla el LoRA, no se puede reproducir el entrenamiento ni garantizar la compatibilidad con un checkpoint concreto.
-- Ausencia total de métricas: no hay evaluación cuantitativa del cumplimiento del sistema Nimbus, ni comparación con iconos de referencia, pese a la validación contra el icon token schema que menciona el autor.
-- Riesgo de glifos malformados: en generación de iconografía es habitual obtener trazos inconsistentes, uniones incorrectas o geometrías que violan la rejilla; sin validación automática, estos fallos pueden pasar a producción.
-- Procedencia de los datos opaca: se indica entrenamiento sobre una "librería interna" sin especificar titularidad ni permisos; conviene verificar los derechos antes de un uso comercial, aunque la licencia del artefacto sea MIT.
-- La licencia MIT cubre el adaptador, no necesariamente el modelo base ni los datos de entrenamiento; el uso comercial queda condicionado por la licencia del modelo base que se utilice.
-- Idiomas y contexto no documentados: cualquier aplicación que requiera texto multilingüe o ventanas largas queda fuera de lo que la model card permite verificar.
-- Sesgos: no disponible; no se han publicado análisis de sesgo, y en iconografía los sesgos suelen aparecer en la representación de personas, objetos y convenciones culturales.
-- Metadatos inconsistentes: la fecha de creación registrada en Hugging Face es 2026-10-25, posterior a la fecha habitual de consulta, lo que sugiere que los metadatos pueden no ser fiables.
-- Popularidad nula: cero descargas y cero "likes" en el momento de la consulta, sin señal de uso o revisión por parte de la comunidad.
+- Inconsistencia entre el identificador del repositorio (`nimbus-2871-icon-lora`, que sugiere un LoRA de iconos) y el contenido de la model card (detector de fauna); conviene verificar la procedencia antes de usarlo.
+- Uso previsto restringido por el autor: observación de fauna en cámaras de consumo; no destinado a seguridad, vigilancia ni decisiones críticas sobre especies.
+- Riesgo de falsos negativos en condiciones nocturnas (recall de 0,76) y de errores de clasificación entre especies similares; no se documenta el rendimiento por clase.
+- No se especifican sesgos del dataset de entrenamiento ni su composición, por lo que se desconoce su comportamiento fuera de las condiciones de captura previstas.
+- Licencia MIT para el artefacto, pero sin garantías explícitas sobre el uso comercial del modelo ni sobre los datos subyacentes.
+- Ausencia de documentación sobre cuantización, parámetros y arquitectura, lo que dificulta la auditoría y la reproducibilidad.
+- No apto para tareas de generación de texto, razonamiento o agentes; muchos campos habituales de una ficha de modelo de lenguaje no aplican.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/TUaxhuiax/nimbus-2871-icon-lora
-- No se han encontrado enlaces adicionales (papers, blogs, repositorios o demos) en la búsqueda web realizada.
+- Repositorio en Hugging Face: https://huggingface.co/TUaxhuiax/nimbus-2871-icon-lora
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

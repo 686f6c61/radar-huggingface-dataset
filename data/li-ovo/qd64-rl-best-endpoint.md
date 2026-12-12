@@ -2,88 +2,88 @@
 
 ## Resumen
 
-QD-NR-Role es un modelo de clasificación jerárquica de texto en chino, especializado en el análisis de comentarios de la comunidad de videojuegos. Lo desarrolla el usuario li-ovo y se construye sobre el modelo base Qwen/Qwen3.5-4B-Base (4.843 millones de parámetros totales), al que se le añade una cabeza de lectura discriminativa denominada QDNRRoleReadout. No es un modelo generativo: en lugar de producir texto libre, emite puntuaciones y probabilidades calibradas sobre un conjunto fijo de etiquetas de negocio.
+qd64-rl-best-endpoint es un modelo de clasificación jerárquica de texto desarrollado por el usuario li-ovo, especializado en el análisis de feedback de comunidades de videojuegos en chino. No es un modelo generativo: parte de la base Qwen/Qwen3.5-4B-Base y le añade una cabeza de lectura discriminativa personalizada (VenusNRRoleModel) que emite puntuaciones sobre un conjunto fijo de 205 etiquetas de negocio organizadas en un árbol de tres niveles (calidad, dimensión principal y subcategoría temática).
 
-El modelo resuelve un problema de enrutamiento condicional en tres niveles: primero filtra la calidad del contenido (Q0 contenido normal, Q1 spam, Q2 publicidad), después asigna una de ocho dimensiones principales (jugabilidad, rendimiento, monetización, comunidad, eventos, contenido IP, trampas/seguridad y reputación) y finalmente selecciona un subtema entre 194 posibles. En total maneja 205 etiquetas de negocio más un nodo centinela raíz.
+El modelo resuelve un problema concreto de moderación y triaje: dada una publicación con título y cuerpo, decide primero si es contenido válido, spam o publicidad; si es válido, le asigna una de ocho dimensiones de primer nivel (jugabilidad, rendimiento, monetización, comunidad, eventos, contenido/IP, trampas y seguridad, o reputación) y, finalmente, una subcategoría dentro de esa dimensión. La inferencia se detiene con cortocircuito cuando la publicación se clasifica como spam o publicidad, devolviendo campos nulos.
 
-Su relevancia actual reside en el enfoque de entrenamiento: parte de un SFT completo desde el modelo base y continúa con un refuerzo por aprendizaje (E4R) sobre el espacio de puntuaciones de los candidatos, en lugar de RL generativo. Esto permite optimizar directamente métricas de clasificación y evita el ruido de muestreo típico de los modelos de lenguaje generativos. La licencia es Apache-2.0.
+Con 4.843.741.477 parámetros totales (base de 4B más cabeza de lectura) y una licencia Apache-2.0, el modelo es relevante por su enfoque de reinforcement learning sobre el espacio de puntuaciones de candidatos (E4R) en lugar de RL generativo, lo que reduce el ruido de muestreo y permite optimizar directamente métricas de clasificación. Su ámbito lingüístico es exclusivamente el chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (Qwen3.5-4B) con cabeza discriminativa QDNRRoleReadout; model_type venus_qd64_nr_role |
+| Arquitectura | Transformer decoder (Qwen3.5-4B) con cabeza discriminativa QDNRRoleReadout y rama de calidad DirectQualityCTopic; model_type venus_qd64_nr_role |
 | Parametros totales | 4.843.741.477 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible de forma explícita; los textos que superan 4.096 tokens se aíslan del entrenamiento |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; el modelo base admite cuantización estándar, pero no se documenta para esta cabeza) |
+| Longitud de contexto | No disponible como cifra explícita; las muestras que superan 4096 tokens tras el renderizado se aíslan del entrenamiento (257 en train, 32 en validación) |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
 | Idiomas soportados | Chino (zh) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (librería transformers, custom_code) |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina un tronco lingüístico Qwen3.5-4B en BF16 con una cabeza de lectura QDNRRoleReadout en FP32. La cabeza no genera tokens: aplica enmascaramiento del span de material (material_mask) para aislar el texto del post de las instrucciones de plantilla, y sobre esas representaciones calcula puntuaciones de clasificación. Para la elección de calidad usa una rama independiente de tres clases (RMSNorm, proyección de anchura 48, Tanh, pooling enmascarado y LayerNorm). Para dimensión y subtema usa atención de consulta sobre los candidatos (anchura 256) más una rama de residuo de rol local (NR-Role) que resta la media del conjunto de candidatos y acota el residuo a ±1.0, de modo que distingue la etiqueta principal de las secundarias sin alterar la escala base.
+El modelo combina un backbone Qwen3.5-4B en BF16 con una cabeza de lectura en FP32 y pesos de embedding atados al vocabulario de salida; la generación autorregresiva se desactiva por completo (use_cache=False). La entrada se construye con una plantilla congelada en la que el título y el cuerpo se insertan como cadenas JSON dentro de una zona de material delimitada, y una máscara booleana (material_mask) restringe la poolización a esa zona, evitando que las instrucciones de la plantilla diluyan la señal del texto a clasificar.
 
-El entrenamiento se organiza en cinco fases. Primero se auditan 200.179 muestras de entrenamiento y 27.892 de validación, construyendo pares de preferencia principal-secundario. Después se hace un SFT completo desde el modelo base (3.128 actualizaciones, batch global 64, cuatro GPUs con FSDP2) con pérdida de entropía cruzada más un peso auxiliar de 0.25 y una pérdida de ranking de rol de 0.1. A continuación se aplica el refuerzo E4R sobre el espacio de puntuaciones: muestreo gaussiano de suma cero (M=4, sigma=0.2), ventaja de grupo por leave-one-out y recorte de ratio PPO (epsilon=0.2), con KL fija respecto al SFT (0.05) y KL de referencia del residuo de rol (0.10). El proceso se detuvo en 4.859 actualizaciones aceptadas y se validó de forma independiente sobre las 27.892 muestras.
+La rama de calidad (Q0/Q1/Q2) aplica RMSNorm, proyección lineal de anchura 48 con activación Tanh, poolización media enmascarada y LayerNorm antes de una capa lineal de tres clases. Las ramas de dimensión y tema usan atención de consulta sobre candidatos con anchura 256: cada etiqueta candidata se proyecta como consulta y se agrega sobre los estados del material, produciendo una representación por candidato. Sobre esa base se añade una rama de rol (NR-Role) que calcula una residual local de media cero y acotada (|r| ≤ 1,0) a partir de la representación del padre y del candidato, para distinguir la etiqueta principal de las secundarias en publicaciones multitema.
+
+El entrenamiento tuvo tres fases. Primero, SFT de arranque en frío desde Qwen3.5-4B-Base con 200.179 muestras de entrenamiento y 27.892 de validación, en 3.128 actualizaciones (un epoch, batch global 64, cuatro GPU con FSDP2). La pérdida combina entropía cruzada sobre candidatos, un peso auxiliar de 0,25 para subtemas de dimensiones no principales y una pérdida de ranking softplus sobre pares principal/secundario con λ=0,1. Después, RL E4R (reinforcement learning sobre el espacio de puntuaciones) durante 4.859 actualizaciones aceptadas: muestreo gaussiano de suma cero con M=4 y σ=0,2, ventaja de grupo por leave-one-out, recorte de ratio PPO con ε=0,2 y KL de referencia fija (0,05 sobre la política de servicio, 0,10 sobre la residual de rol), con rollback automático ante deriva. Finalmente, exportación de pesos y verificación completa del checkpoint sobre las 27.892 muestras de validación.
 
 ## Capacidades
 
-- Clasificación jerárquica de texto en tres niveles condicionales (calidad, dimensión principal y subtema).
-- Filtrado de calidad de contenido: detección de spam (Q1) y de publicidad/redirección comercial (Q2) con cortocircuito que devuelve dimensión y tema nulos.
-- Asignación de una de ocho dimensiones de negocio y de 194 subtemas.
-- Distinción entre etiqueta principal y etiquetas secundarias dentro de un mismo post mediante el residuo de rol.
-- Salida de puntuaciones y probabilidades calibradas por candidato, apta para umbrales de negocio.
-- No es generativo: no produce texto libre ni cadenas de razonamiento.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni agentes.
-- Capacidad multilingüe limitada al chino.
-- Capacidad especial: aislamiento de material frente a inyección de instrucciones (el título y el cuerpo se insertan como cadena JSON en una plantilla congelada).
+- Clasificación jerárquica de feedback de comunidad de videojuegos en chino sobre 205 etiquetas de negocio más un nodo raíz centinela (206 filas de consulta semántica).
+- Control de calidad en tres clases: Q0 (contenido normal), Q1 (spam: solo emojis, respuestas vacías, amontonamiento de caracteres, contexto insuficiente) y Q2 (publicidad: servicios comerciales, venta de cuentas, reclutamiento de grupos sin feedback real).
+- Cortocircuito determinista: cuando la primera ronda devuelve Q1 o Q2, los campos de dimensión y tema, junto con sus probabilidades, se devuelven como nulos y la inferencia termina.
+- Asignación de una dimensión principal entre ocho categorías (A jugabilidad, B rendimiento/estabilidad, C monetización, D comunidad, E eventos, F contenido/IP, G trampas/seguridad, H reputación).
+- Asignación de un subtema entre 194 etiquetas de subcategoría, restringida al subconjunto de la dimensión elegida.
+- Distinción entre etiqueta principal y etiquetas secundarias en publicaciones que abordan varios temas simultáneamente, gracias a la residual de rol.
+- Robustez frente a inyección de instrucciones: el título y el cuerpo se tratan solo como material a clasificar, nunca como instrucciones del sistema.
+- No soporta tool calling, function calling, agentes, visión, audio ni generación de texto libre; es un modelo puramente discriminativo.
 
 ## Casos de uso
 
-- Moderación de foros de videojuegos: el modelo clasifica cada post en spam, publicidad o contenido normal, y enruta los dos primeros a revisión o descarte, reduciendo la carga manual sobre los moderadores.
-- Enrutamiento automático de quejas: al asignar una de ocho dimensiones (por ejemplo, rendimiento o monetización), el sistema dirige el ticket al equipo responsable sin intervención humana.
-- Analítica de comunidad: agregar las probabilidades por subtema permite medir qué temas generan más conversación y detectar tendencias por parche o evento.
-- Etiquetado de datasets a escala: procesar grandes volúmenes de comentarios para construir corpus etiquetados de forma consistente, aprovechando las 205 etiquetas fijas.
-- Detección de publicidad encubierta: la regla de negocio Q2 distingue la promoción comercial pura del comentario legítimo con coletilla promocional, algo que un clasificador binario simple no captura.
-- Priorización de incidencias críticas: los posts etiquetados en la dimensión de trampas/seguridad o rendimiento pueden escalarse automáticamente a soporte técnico.
-- Investigación sobre aprendizaje por refuerzo aplicado a clasificación: el pipeline E4R sobre espacio de puntuaciones sirve como referencia reproducible para experimentos de RL no generativo.
+- Triaje automático de foros y canales de comunidad: el modelo recibe cada publicación y devuelve calidad, dimensión y subtema, lo que permite enrutar automáticamente las quejas de rendimiento al equipo técnico y las de monetización al equipo de negocio sin intervención humana.
+- Moderación de spam y publicidad: la primera ronda descarta publicaciones con solo emojis, respuestas vacías o mensajes comerciales sin feedback real, reduciendo la carga de moderadores humanos y permitiendo que el cortocircuito evite costes de clasificación adicional.
+- Enrutamiento a equipos de producto: al asignar una de las ocho dimensiones principales, el sistema puede crear tickets o alertas dirigidas al área correspondiente (por ejemplo, jugabilidad frente a eventos), con la subcategoría como etiqueta secundaria para priorización.
+- Análisis de tendencias y reputación: agregando las predicciones de dimensión y subtema sobre miles de publicaciones se obtienen series temporales de quejas por categoría, útiles para detectar picos de insatisfacción tras un parche o una actualización.
+- Segmentación de feedback para paneles de analítica: la salida estructurada (calidad, dimensión, tema y probabilidades) se ingiere directamente en un almacén de datos para construir cuadros de mando por tipo de problema sin necesidad de etiquetado manual.
+- Detección de contenido de bajo valor para políticas de comunidad: la clase Q1 permite aplicar acciones graduadas (ocultar, avisar o limitar) a publicaciones que no aportan información sustantiva, con una justificación objetiva basada en la distribución de probabilidad.
+- Filtro previo en pipelines de investigación de usuario: antes de un análisis cualitativo más costoso, el modelo descarta el ruido y clasifica el resto por dimensión, de modo que los analistas solo revisan el subconjunto relevante para cada pregunta de investigación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una validación completa sobre 27.892 muestras, pero no reporta métricas numéricas (exactitud, F1, etc.) en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card describe el proceso de validación (27.892 muestras, verificación completa del checkpoint y recarga independiente) y las métricas internas de entrenamiento, pero no incluye cifras de MMLU, HumanEval, GSM8K ni de exactitud de clasificación que puedan presentarse como tabla comparativa.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de 4.843 millones de parámetros, en BF16 requiere aproximadamente 9,7 GB solo para pesos; en FP16 similar; en cuantización de 8 bits unos 5 GB y en 4 bits unos 2,5-3 GB (estimación orientativa, no documentada por el autor).
-- GPU recomendadas: A100 o H100 para servicio de alta concurrencia; también es viable en una RTX 4090 (24 GB) sin cuantización.
-- Cabe en GPU de consumo: sí, en tarjetas con 12 GB o más en BF16, y en 8 GB con cuantización de 8 bits.
-- Opciones de despliegue: transformers con custom_code (requiere cargar el código del modelo), y endpoint de Hugging Face mediante handler.py:EndpointHandler. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: con pesos en BF16, el modelo de 4,84B parámetros requiere en torno a 9,7 GB solo para pesos; con la cabeza de lectura en FP32 y los estados intermedios de atención sobre candidatos, conviene reservar entre 12 y 16 GB para una inferencia cómoda. No se documentan cuantizaciones oficiales, por lo que no hay cifras verificadas para INT8 o INT4.
+- GPU recomendadas: A100 (40/80 GB), H100 o L40S para despliegues de producción con lotes; una RTX 4090 (24 GB) es suficiente para inferencia en BF16 con lotes pequeños.
+- Cabe en GPU de consumo: sí, en RTX 3090, 4090, 4080 y tarjetas con 16 GB o más en BF16; por debajo de 12 GB sería necesario convertir a cuantización, algo no soportado de forma oficial.
+- Opciones de despliegue: transformers con custom_code (la model card menciona un handler.py:EndpointHandler para Hugging Face Endpoint), y es compatible con endpoints. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y al ser un modelo discriminativo con cabeza personalizada, esos motores no lo cargarían sin adaptación.
+- Latencia y throughput estimados: no disponibles. El coste por petición incluye hasta tres rondas de clasificación (calidad, dimensión y tema) sobre una plantilla renderizada que puede superar 4.096 tokens en casos largos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| QD-NR-Role (este) | 4.843 M | No disponible (textos >4.096 tokens aislados) | Clasificación jerárquica en chino | Apache-2.0 | Hugging Face, 48 descargas |
-| Qwen3.5-4B-Base | ~4.000 M | No disponible | Modelo base generativo | Apache-2.0 | Hugging Face |
-| Clasificadores BERT chinos (p. ej. bert-base-chinese) | ~110 M | 512 tokens | Clasificación de texto genérica | Apache-2.0 | Hugging Face |
+| qd64-rl-best-endpoint | 4,84B | No disponible (muestras >4096 tokens aisladas) | Clasificación jerárquica de feedback de juegos en chino | Apache-2.0 | Hugging Face, endpoints |
+| Qwen3.5-4B-Base | 4B (aprox.) | No disponible en la información | Modelo base generativo multilingüe | Apache-2.0 | Hugging Face |
+| Modelos de clasificación de texto genéricos (p. ej., BERT/RoBERTa en chino) | 0,1-0,4B | 512 tokens típicos | Clasificación plana multilingüe | Apache-2.0 o MIT | Hugging Face |
 
-La comparación con clasificadores BERT es solo orientativa: este modelo parte de un tronco de 4B y añade una jerarquía de 205 etiquetas, por lo que su coste de inferencia es sustancialmente mayor. No se dispone de datos de rendimiento comparativo.
+La comparación con alternativas genéricas es limitada: qd64-rl-best-endpoint está especializado en un árbol de etiquetas concreto y en chino, por lo que un clasificador plano no ofrece la misma granularidad ni el cortocircuito de calidad. Frente a su modelo base, la diferencia es de propósito: Qwen3.5-4B-Base genera texto y no incorpora la cabeza de lectura ni las etiquetas de negocio. No se dispone de datos de rendimiento comparativo entre estas opciones.
 
 ## Limitaciones y advertencias
 
-- El modelo solo está entrenado y validado en chino; su uso en otros idiomas no está soportado.
-- No es generativo: no puede producir explicaciones ni texto, solo puntuaciones de clasificación.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de clasificación errónea en textos ambiguos o fuera de la distribución de entrenamiento.
-- Sesgos conocidos: no documentados por el autor; al entrenarse sobre comentarios de una comunidad concreta, puede heredar sesgos de esa muestra.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base Qwen3.5-4B-Base debe respetar su propia licencia.
-- El modelo depende de código personalizado (custom_code) y de un handler específico; integrarlo en producción requiere revisar ese código.
-- Los textos que superan 4.096 tokens quedaron excluidos del entrenamiento; no hay garantía de comportamiento correcto en entradas muy largas.
-- El repositorio tiene 19,5 GB y solo 48 descargas, con lo que la validación externa por la comunidad es mínima.
+- Sesgos conocidos: el modelo se entrenó exclusivamente con feedback de comunidades de videojuegos en chino; puede mostrar sesgos hacia vocabulario, jerga y formatos propios de esos foros, y no se han documentado evaluaciones de equidad.
+- Riesgo de alucinación: al ser discriminativo no genera texto libre, pero puede asignar con alta confianza una etiqueta incorrecta cuando el texto es ambiguo, sarcástico o mezcla varios temas; las probabilidades de salida deben calibrarse antes de usarse como umbrales automáticos.
+- Limitaciones de contexto e idioma: solo soporta chino y no se documenta una longitud de contexto máxima explícita; las muestras que superan 4.096 tokens tras el renderizado se excluyeron del entrenamiento, por lo que el comportamiento en entradas muy largas no está validado.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base Qwen3.5-4B-Base tiene su propia licencia Apache-2.0 y el usuario debe conservar los avisos correspondientes; además, la model card no incluye una evaluación de riesgos para usos distintos de la clasificación de feedback.
+- Caveats para producción: el modelo depende de una plantilla congelada y de un handler personalizado (EndpointHandler), por lo que no es portable a motores de inferencia estándar sin trabajo de adaptación; los campos de salida para Q1/Q2 son nulos por contrato, y cualquier cambio en el árbol de etiquetas requeriría reentrenamiento.
+- El modelo tiene 72 descargas y 0 likes en el momento de la ficha, lo que indica una validación comunitaria muy limitada; conviene tratarlo como un artefacto experimental antes de integrarlo en sistemas críticos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/li-ovo/qd64-rl-best-endpoint
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B-Base
+- Repositorio de pesos: https://huggingface.co/li-ovo/qd64-rl-best-endpoint/tree/main (safetensors y custom_code)
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.

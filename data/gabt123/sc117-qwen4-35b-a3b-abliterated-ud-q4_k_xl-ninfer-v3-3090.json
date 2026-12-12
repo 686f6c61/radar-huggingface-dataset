@@ -39,7 +39,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 109,
+  "downloads_30d": 110,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -54,8 +54,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Gabt123/Qwen4-35B-A3B-abliterated-UD-Q4_K_XL-Ninfer-V3-3090",
+  "renamed_at": "2026-12-12T03:29:20.274Z",
   "benchmarks": [],
   "sources": []
 }

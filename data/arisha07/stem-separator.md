@@ -2,118 +2,96 @@
 
 ## Resumen
 
-`arisha07/stem-separator` es un repositorio alojado en Hugging Face bajo el identificador de autor `arisha07`. La informacion publica disponible se limita a la licencia (MIT), la region de publicacion (US) y las fechas de creacion y actualizacion; no se ha publicado model card descriptiva, arquitectura, tamano, idiomas ni pipeline de inferencia. El repositorio registra 0 descargas y 0 likes en el momento de la consulta.
+Stem Separator es una exportación a ONNX del checkpoint preentrenado HTDemucs v4 de Meta Research (variante base, sin fine-tuning), publicada por el usuario arisha07 en Hugging Face. No se trata de un modelo de lenguaje ni de un modelo generativo de audio: es un modelo de separación de fuentes musicales que divide una mezcla estéreo en cuatro pistas (batería, bajo, otros y voz). Su relevancia radica en que está empaquetado específicamente para ejecutarse en el navegador mediante ONNX Runtime Web con aceleración WebNN (NPU/GPU), con retroceso a WebGPU y WASM.
 
-El nombre del repositorio, "stem-separator", sugiere por convencion de nomenclatura que el artefacto podria estar orientado a la separacion de pistas o componentes de una mezcla de audio (por ejemplo, separar voces, bateria, bajo y otros instrumentos). Esta interpretacion es una inferencia basada unicamente en el nombre y no esta confirmada por ninguna documentacion tecnica del autor, por lo que no debe tomarse como una caracteristica verificada del modelo.
+El repositorio contiene únicamente el grafo ONNX (aproximadamente 2,3 MB) y los pesos externos (aproximadamente 168 MB), lo que da un total de unos 0,3 GB. La exportación es de solo pasada directa (fwd-only): las etapas de STFT e iSTFT, que `torch.onnx.export` no puede trazar por el uso de operaciones con tensores complejos, se reimplementan en JavaScript en el cliente.
 
-Por tanto, esta ficha recoge de forma exhaustiva los metadatos disponibles y marca explicitamente como "no disponible" todos los parametros tecnicos que no han sido publicados. No es posible evaluar la idoneidad del modelo para produccion, su rendimiento ni sus requisitos de hardware sin informacion adicional del autor.
+El modelo forma parte de la demo Stem Separator del WebNN Developer Preview de Microsoft y está pensado para inferencia 100 % local en el navegador, sin enviar audio a ningún servidor. La licencia es MIT, heredada de facebookresearch/demucs.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se ha confirmado que sea un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | HTDemucs v4 (híbrido transformer + dominio de frecuencia/tiempo), exportado a ONNX |
+| Parámetros totales | no disponible (checkpoint base `955717e8-8726e21a.th`; pesos externos ~168 MB en fp16) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; segmentos de 343.980 muestras (~7,8 s a 44,1 kHz) con 50 % de solapamiento |
+| Tipos de cuantización | exportación en fp16 (MAE 9e-4 frente a referencia fp32); no se documentan otras |
+| Idiomas soportados | no disponible (modelo de audio, independiente del idioma) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
-
-Metadatos adicionales verificados:
-
-| Parametro | Valor |
-|---|---|
-| Identificador del repositorio | arisha07/stem-separator |
-| Autor | arisha07 |
-| Pipeline declarado | no disponible |
-| Region declarada | us |
-| Etiquetas | license:mit, region:us |
-| Descargas | 0 |
-| Likes | 0 |
-| Fecha de creacion | 2026-09-23T23:09:35.000Z |
-| Fecha de ultima actualizacion | 2026-09-23T23:09:35.000Z |
-| Contenido de la model card | unicamente la declaracion de licencia `license: mit` |
-
-Nota sobre los metadatos: la fecha de creacion registrada (23 de septiembre de 2026) es posterior a la fecha habitual de consulta de repositorios en produccion. Esto apunta a un posible error de metadatos en el repositorio o a un artefacto generado de forma automatica; conviene verificarlo antes de cualquier uso.
+| Formato de pesos | ONNX (`htdemucs_fwd.onnx` + `htdemucs_fwd.onnx.data`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card del repositorio contiene exclusivamente la declaracion de licencia MIT y no incluye ninguna seccion sobre tipo de red (transformer, convolucional, U-Net, modelo generativo, etc.), numero de parametros, mecanismo de atencion, longitud de contexto ni estrategia de decodificacion.
+HTDemucs v4 es una arquitectura híbrida que combina una rama en el dominio de la frecuencia (espectrograma CAC normalizado) con una rama en el dominio del tiempo (forma de onda estéreo). La entrada `x` tiene forma `[1, 4, 2048, 336]` y la entrada `xt` tiene forma `[1, 2, 343980]`; las salidas son `x_out` de forma `[1, 16, 2048, 336]` (4 pistas × 4 canales CAC) y `xt_out` de forma `[1, 8, 343980]` (4 pistas × estéreo). Los segmentos se procesan con `SEGMENT_LENGTH=343980` y `OVERLAP=171990`, y se reensamblan con suma solapada ponderada triangularmente.
 
-Tampoco hay datos sobre el entrenamiento: no se especifican el volumen de tokens o de horas de audio, la composicion del dataset, el uso de tecnicas de alineamiento como RLHF o DPO, ni cualquier innovacion tecnica destacable. No es posible, por tanto, describir el proceso de entrenamiento ni evaluar si se emplearon tecnicas como decodificacion especulativa, atencion lineal o arquitecturas hibridas.
+No se realizó ningún entrenamiento ni fine-tuning: es una conversión de formato del checkpoint base de Meta Research (firma `955717e8`, archivo `955717e8-8726e21a.th`), entrenado originalmente sobre MusDB18 según la configuración `config_musdb18_htdemucs.yaml`. La conversión se hizo con `convert_htdemucs_fwd_only.py`, derivado de las utilidades de conversión del fork RyanMetcalfeInt8/Music-Source-Separation-Training, con el objetivo de producir un ONNX limpio y con opset fijado para consumo web. La validación frente a una pipeline de referencia en Python fp32 reporta diferencias máximas de 9,5e-7 en STFT, 7,6e-6 en pre_forward, 1,8e-7 en post_forward y un MAE de 9e-4 en el paso ONNX en fp16.
 
 ## Capacidades
 
-- Generacion de texto: no disponible (no se ha confirmado que sea un modelo de lenguaje).
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Vision: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades de audio o separacion de fuentes: no confirmadas. El nombre del repositorio sugiere una posible funcion de separacion de pistas de audio, pero no existe documentacion que lo respalde.
+- Separación de fuentes musicales en cuatro pistas: batería, bajo, otros y voz.
+- Procesamiento de audio estéreo a 44,1 kHz por segmentos de aproximadamente 7,8 s con solapamiento del 50 %.
+- Inferencia 100 % en el cliente mediante ONNX Runtime Web, con aceleración WebNN (NPU/GPU) y retroceso a WebGPU y WASM.
+- Preprocesado y postprocesado (STFT/iSTFT) implementados en JavaScript, fuera del grafo ONNX.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto.
+- No tiene capacidades multilingües ni de visión o audio generativo; es un modelo puramente de audio-a-audio.
+- No dispone de modo de razonamiento (thinking mode) ni de etiquetas think.
 
 ## Casos de uso
 
-Los siguientes escenarios son hipoteticos y condicionales: solo serian aplicables si el repositorio resulta ser efectivamente un modelo de separacion de pistas de audio, extremo que no esta documentado. Se indican unicamente como orientacion para una evaluacion posterior.
-
-- Separacion de pistas para produccion musical: obtener pistas aisladas de voces, bateria, bajo y otros instrumentos a partir de una mezcla estereo, para facilitar remezclas o remasterizaciones. Requiere confirmar que el modelo realiza esta tarea.
-- Karaoke y eliminacion de voz: generar versiones instrumentales de canciones eliminando la pista vocal, util en aplicaciones de ocio y edicion de audio domestico.
-- Postproduccion de audio para video: aislar dialogos de musica y efectos para doblaje, reversion de mezcla o sustitucion de banda sonora.
-- Muestreo y creacion de librerias (sample packs): extraer fragmentos de instrumentos concretos para bibliotecas de samples utilizables en produccion musical.
-- Restauracion y archivo sonoro: separar componentes en grabaciones historicas para limpiar ruido o aislar fuentes en patrimonio sonoro, siempre que la calidad del modelo lo permita.
-- Transcripcion asistida: preprocesar audio separando la pista vocal antes de pasarla a un sistema de reconocimiento automatico del habla, con el objetivo de reducir el ruido instrumental.
-- Investigacion en procesamiento de audio: usar el modelo como linea base o componente de un pipeline experimental de source separation, sujeto a la verificacion de su arquitectura y licencia.
-
-En todos los casos, antes de plantear un uso en produccion es imprescindible que el autor publique la model card, los pesos, el formato de los mismos y las instrucciones de inferencia.
+- Edición musical en el navegador: un usuario carga una canción y obtiene las cuatro pistas por separado sin subir el audio a un servidor, lo que es adecuado por la ejecución local vía WebNN y el tamaño contenido del modelo.
+- Karaoke y eliminación de voz: se usa la pista de voz como referencia para atenuarla o eliminarla de la mezcla, aprovechando la separación de cuatro pistas del checkpoint base.
+- Remezclas y producción musical: productores que necesitan aislar la batería o el bajo para samplear o construir nuevas versiones, con segmentos de 7,8 s reensamblados por suma solapada.
+- Herramientas educativas de análisis musical: visualización y estudio de componentes de una mezcla en aplicaciones web, sin infraestructura de servidor.
+- Aplicaciones de accesibilidad auditiva: aislamiento de voz para mejorar la inteligibilidad en grabaciones musicales o contenido mixto.
+- Prototipado de demos web de IA en el dispositivo: integración en el WebNN Developer Preview para mostrar aceleración NPU/GPU en el navegador con un modelo de audio realista.
+- Procesamiento por lotes en el cliente: separación de varias pistas en una aplicación web progresiva, con la ventaja de que no hay coste de ancho de banda ni de cómputo en servidor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks (SDR, SIR, SAR sobre MusDB18 u otros) en la información disponible. La model card solo incluye métricas de validación numérica de la conversión frente a la referencia fp32:
 
-No existen datos de SDR, SIR, SAR, MMLU, HumanEval, GSM8K ni de cualquier otra metrica aplicable, ni comparaciones con modelos de referencia. No se deben asumir cifras de rendimiento a partir del nombre del repositorio.
+| Etapa | Diferencia máxima |
+|---|---|
+| STFT | 9,5e-7 |
+| pre_forward | 7,6e-6 |
+| ONNX fwd (fp16) | MAE 9e-4 |
+| post_forward | 1,8e-7 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Sin conocer el numero de parametros ni la arquitectura no es posible realizar una estimacion fiable.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo (RTX 4090, RTX 3090, etc.): no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, etc.): no disponible. No se ha confirmado el tipo de modelo ni el formato de pesos, por lo que no se puede determinar que runtime es compatible.
-- Latencia y throughput estimados: no disponible.
-
-Se recomienda al autor publicar el tamano del modelo, la precision de los pesos (fp32, fp16, int8) y un ejemplo de inferencia para poder calcular requisitos de memoria.
+- VRAM estimada: no disponible de forma explícita; los pesos externos ocupan aproximadamente 168 MB en fp16, por lo que la huella de memoria es moderada y compatible con GPUs de consumo.
+- GPU recomendadas: no disponible; al ejecutarse en navegador, depende del backend WebNN/WebGPU del dispositivo (NPU o GPU integrada/discreta compatible).
+- Cabe en GPU de consumo: sí, por el tamaño reducido de los pesos; no se especifican modelos concretos.
+- Opciones de despliegue: ONNX Runtime Web con WebNN, WebGPU o WASM; también es posible usar ONNX Runtime nativo con el grafo exportado.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible establecer una comparativa porque no se ha confirmado la categoria del modelo (modelo de lenguaje, modelo de audio, separador de fuentes u otra) ni sus parametros, contexto o licencia efectiva de uso mas alla de la licencia MIT declarada.
+| Modelo | Tipo | Pistas | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Stem Separator (este) | HTDemucs v4 base, fwd-only | 4 (drums, bass, other, vocals) | ONNX | MIT | Hugging Face |
+| HTDemucs v4 original (Meta) | HTDemucs v4 base | 4 | PyTorch `.th` | MIT | facebookresearch/demucs |
+| Demucs v3 | Demucs | 4 | PyTorch | MIT | facebookresearch/demucs |
 
-| Parametro | arisha07/stem-separator | Alternativa comparable |
-|---|---|---|
-| Categoria del modelo | no disponible | no disponible |
-| Parametros | no disponible | no disponible |
-| Contexto | no disponible | no disponible |
-| Licencia | MIT | no disponible |
-| Rendimiento publicado | no disponible | no disponible |
+No se dispone de datos de rendimiento comparativo (SDR u otras métricas) en la información proporcionada para establecer diferencias cuantitativas con las alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: la model card solo contiene la linea de licencia. No hay descripcion de uso previsto, limitaciones ni sesgos.
-- Imposibilidad de verificar la tarea: el nombre "stem-separator" sugiere separacion de pistas de audio, pero no esta confirmado por el autor.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no disponible. No se ha confirmado que el modelo genere texto.
-- Limitaciones de contexto o idioma: no disponible.
-- Licencia: MIT, lo que en principio permite uso comercial, modificacion y redistribucion, siempre que se conserve el aviso de copyright y la licencia. Conviene verificar que el repositorio incluya el fichero LICENSE completo y que los pesos no tengan terminos adicionales.
-- Repositorio sin traccion: 0 descargas y 0 likes, sin evidencia de uso en la comunidad ni de validacion externa.
-- Fechas incoherentes: la fecha de creacion registrada (2026-09-23) es anomala y sugiere un posible error de metadatos o una generacion automatica del repositorio.
-- Ausencia de pesos verificables: no se especifica el formato ni la ubicacion de los ficheros de pesos, por lo que no se puede confirmar que el repositorio sea funcional.
-- Recomendacion: no emplear este repositorio en produccion hasta que el autor publique la model card completa, los ficheros de pesos y una licencia con el texto integro.
+- Es una conversión de formato, no un modelo nuevo: hereda las limitaciones del checkpoint base de HTDemucs v4, sin fine-tuning.
+- Solo pasada directa: las etapas de STFT/iSTFT no están en el grafo y deben implementarse en el cliente; un uso incorrecto del pre/postprocesado degrada la calidad.
+- Procesamiento por segmentos de 7,8 s con solapamiento: la calidad en los bordes depende del reensamblado por suma solapada triangular.
+- No se documentan sesgos específicos, pero al ser un modelo entrenado sobre MusDB18 puede tener un rendimiento desigual según género musical y calidad de grabación.
+- Riesgo de artefactos y separación imperfecta (sangrado entre pistas), inherente a los modelos de separación de fuentes.
+- No es un modelo de lenguaje: no genera texto, no razona y no soporta agentes ni tool calling.
+- Licencia MIT: permite uso comercial, pero conviene conservar el aviso de copyright y la atribución a facebookresearch/demucs.
+- La fecha de creación indicada (2026-09-23) y las cero descargas sugieren un repositorio muy reciente y sin validación comunitaria; úsese con cautela en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/arisha07/stem-separator
-- Paper: no disponible
-- Blog o articulo tecnico: no disponible
-- Repositorio de codigo: no disponible
-- Demo: no disponible
+- Repositorio original de Demucs: https://github.com/facebookresearch/demucs
+- Checkpoint base: https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/955717e8-8726e21a.th
+- WebNN Developer Preview: https://github.com/microsoft/webnn-developer-preview
+- Demo Stem Separator: https://github.com/microsoft/webnn-developer-preview/tree/main/demos/stem-separator
+- Fork de conversión: https://github.com/RyanMetcalfeInt8/Music-Source-Separation-Training

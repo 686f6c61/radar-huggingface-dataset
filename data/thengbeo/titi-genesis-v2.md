@@ -2,55 +2,49 @@
 
 ## Resumen
 
-TiTi Genesis V2 es un checkpoint de investigación publicado por el desarrollador independiente Hồ Ngọc Thắng (usuario Thengbeo) en Hugging Face. Se trata de un transformer de tipo "all-attention" de 139 millones de parámetros, diseñado para modelado de lenguaje en vietnamita e inglés, con una longitud de contexto máxima de 4.096 tokens y un vocabulario BPE de 32.768 entradas. El modelo es una reescritura de su predecesor V1, que combinaba capas Mamba con capas de atención; en V2 se eliminan las capas de estado y se sustituyen por atención estándar en las 39 capas.
+Titi-genesis-v2 es un modelo de lenguaje publicado en Hugging Face por el usuario Thengbeo bajo licencia Apache 2.0. Segun los metadatos disponibles, se trata de un transformer con atencion de consultas agrupadas (GQA), orientado a tareas de matematicas y generacion de codigo, con soporte declarado para vietnamita (vi) e ingles (en). El repositorio tiene un tamano de 1408,3 GB, lo que sugiere un modelo de gran escala, aunque no se especifica el numero de parametros ni la longitud de contexto.
 
-La relevancia de este checkpoint es limitada en su estado actual: el propio autor indica explícitamente que se trata de un checkpoint de inicialización que **requiere preentrenamiento adicional**. Solo 19 de las 39 capas contienen pesos migrados desde V1 (capas de atención y FFN), mientras que las 20 capas restantes, que sustituyen a los bloques Mamba, están sin entrenar. El repositorio incluye scripts para completar el entrenamiento en Google Colab con una GPU T4.
+La relevancia de esta ficha es limitada por la escasez de informacion publica: no hay model card detallada, no se han publicado benchmarks y el acceso al repositorio esta restringido (gated), requiriendo aceptar condiciones en Hugging Face. El modelo registra 0 descargas y 1 like en el momento de la consulta, lo que indica una adopcion practicamente nula y ausencia de validacion por parte de la comunidad.
 
-A pesar de su estado incompleto, el modelo resulta interesante como ejercicio de migración arquitectónica: reduce el tamaño de 201M a 139M parámetros, recorta el vocabulario de 65.536 a 32.768 tokens (eliminando aproximadamente un 50% de entradas vacías), introduce weight tying entre embedding y cabeza de salida, y corrige el KV-cache roto de la versión anterior. El resultado es un artefacto de 532 MB frente a los 2,3 GB de V1.
+A pesar de las limitaciones informativas, la ficha se completa con los datos disponibles y se marcan explicitamente como "no disponible" todos aquellos campos que no pueden confirmarse a partir de la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer all-attention (39 capas, sin Mamba) |
-| Parametros totales | 139.481.088 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4.096 tokens |
-| Tipos de cuantizacion | no disponible (checkpoint en PyTorch `.pt`; no se publican variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | Vietnamita e ingles (segun model card) |
+| Arquitectura | Transformer con atencion de consultas agrupadas (GQA) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | vietnamita (vi), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`titi_v2_init.pt`), tokenizer BPE en JSON |
-| Dimension oculta | 512 |
-| Cabezas de atencion | 8 (head_dim = 64) |
-| FFN | SwiGLU, ffn_dim = 1.365 (8/3 x hidden) |
-| Vocabulario | 32.768 tokens BPE |
-| Weight tying | Si (embedding y cabeza de salida comparten pesos) |
-| KV-cache | Funcional (corregido respecto a V1) |
+| Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only de 39 capas con atención multi-cabeza convencional (8 cabezas, dimensión de cabeza 64), dimensión oculta 512 y FFN SwiGLU con dimensión intermedia 1.365. La decisión de diseño más relevante es la eliminación completa de los bloques Mamba que caracterizaban a V1, sustituyéndolos por capas de atención estándar. Esto simplifica la implementación, permite un KV-cache funcional (que en V1 estaba roto) y reduce el número total de parámetros de 201M a 139M, en parte gracias al recorte del vocabulario y al weight tying.
+La unica informacion arquitectonica confirmada por los tags del repositorio es que se trata de un transformer que emplea atencion de consultas agrupadas (GQA), una variante de la atencion multi-cabeza en la que varias cabezas de consulta comparten un mismo conjunto de claves y valores. Esta tecnica reduce el coste de memoria de la cache KV durante la inferencia y es habitual en modelos de gran escala orientados a despliegues con contextos largos.
 
-El entrenamiento está incompleto. Según la model card, 19 de las 39 capas heredan pesos de V1 mediante el script `migrate_v1_to_v2.py`, mientras que las 20 capas nuevas (las que reemplazan a los bloques Mamba) están sin entrenar. El autor proporciona `colab_pretrain_v2.py` para ejecutar el preentrenamiento en una GPU T4 de Colab, así como `pretrain_v2.py` para servidores locales. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del corpus, ni si se aplicaron fases de RLHF, DPO o SFT. Tampoco se documentan innovaciones como decodificación especulativa o atención lineal.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de RLHF o DPO, ni sobre innovaciones tecnicas adicionales. El tamano del repositorio (1408,3 GB) es coherente con pesos en precision completa o alta de un modelo de gran numero de parametros, pero sin la model card no es posible determinar la cifra exacta ni el formato de serializacion. Los tags indican especializacion declarada en matematicas y codigo, aunque no se documenta como se ha conseguido dicha especializacion.
 
 ## Capacidades
 
-- Generación de texto en vietnamita e inglés, condicionada a que el preentrenamiento se complete; en su estado actual las capas sin entrenar degradan la calidad de salida.
-- Modelado de lenguaje autoregresivo con contexto de hasta 4.096 tokens.
-- Soporte de KV-cache funcional, lo que permite inferencia incremental eficiente en comparación con V1.
-- Tokenizer BPE específico para vietnamita (`vietnamese_tokenizer_v3.json`) con 32.768 tokens, lo que reduce el desperdicio de vocabulario respecto a V1.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
-- No se documentan capacidades multilingües más allá del par vietnamita-inglés indicado.
+- Generacion de texto en ingles y vietnamita, segun los idiomas declarados en los tags.
+- Razonamiento matematico y resolucion de problemas cuantitativos, por la orientacion tematica del modelo.
+- Generacion de codigo, tambien declarada en los tags del repositorio.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multimodales (vision, audio): no disponible.
+- Modo de razonamiento explicito (thinking mode): no disponible.
 
 ## Casos de uso
 
-- Investigación sobre migración arquitectónica: el repositorio sirve como caso práctico para estudiar cómo trasvasar pesos de un modelo híbrido Mamba-attention a un transformer all-attention, usando `migrate_v1_to_v2.py` como referencia.
-- Experimentación académica con presupuesto reducido: al caber en una T4 y ocupar 532 MB, permite reproducir pipelines de preentrenamiento en entornos gratuitos o de gama baja.
-- Fine-tuning en vietnamita para tareas acotadas: una vez completado el preentrenamiento, el tokenizer y el vocabulario de 32.768 tokens lo hacen adecuado para clasificación de texto, análisis de sentimiento o resumen de documentos en vietnamita.
-- Prototipado de asistentes conversacionales en vietnamita: con 4.096 tokens de contexto puede gestionar diálogos multi-turno de longitud moderada en aplicaciones de demo.
-- Base para modelos pequeños de generación de código o texto técnico bilingüe vietnamita-inglés, tras un ajuste fino supervisado.
-- Docencia y formación: útil para ilustrar diferencias entre arquitecturas híbridas (SSM + attention) y puras de atención, así como el impacto del weight tying y del tamaño de vocabulario en el recuento de parámetros.
-- No se recomienda su uso en producción sin un preentrenamiento completo y una evaluación rigurosa, dado que el propio autor lo etiqueta como checkpoint incompleto.
+- Asistencia en resolucion de problemas matematicos: el modelo puede emplearse para generar explicaciones paso a paso de ejercicios de algebra, calculo o estadistica, aprovechando su orientacion declarada hacia matematicas, aunque la ausencia de benchmarks impide garantizar su precision.
+- Generacion de codigo en entornos de desarrollo: dado su enfoque en codigo, podria integrarse en editores o asistentes de programacion para autocompletar funciones y sugerir correcciones, si bien no se documenta soporte de tool calling ni integracion con pipelines.
+- Traduccion y generacion de contenido bilingue ingles-vietnamita: los idiomas declarados permiten su uso en tareas de traduccion o redaccion para el mercado vietnamita, un nicho con menos cobertura en modelos abiertos.
+- Prototipado de investigacion en tecnicas GQA: al ser un transformer con atencion de consultas agrupadas, puede servir como objeto de estudio para analizar el equilibrio entre calidad y coste de cache KV, siempre que se obtenga acceso al repositorio.
+- Experimentacion academica con modelos de gran escala bajo licencia permisiva: la licencia Apache 2.0 facilita su uso en entornos de investigacion y en productos comerciales, sujeto a las condiciones de acceso del repositorio.
+- Evaluacion comparativa interna: equipos que necesiten un modelo base para comparar frente a alternativas consolidadas en tareas de codigo y matematicas en vietnamita e ingles.
 
 ## Benchmarks y rendimiento
 
@@ -58,40 +52,28 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 0,56 GB solo para pesos (139M x 4 bytes), más activaciones y KV-cache; en la práctica, menos de 2 GB para contextos moderados.
-- VRAM estimada en FP16/BF16: alrededor de 0,28 GB para pesos; cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060, T4). Para entrenamiento, el autor apunta explícitamente a una T4 de Colab.
-- Cabe en GPU consumer: sí, en todas las GPU modernas de NVIDIA, AMD e incluso en iGPU con memoria unificada suficiente.
-- Opciones de despliegue: el repositorio proporciona código PyTorch propio (`agi_v2/`); no se publican pesos en GGUF, por lo que llama.cpp u Ollama requerirían conversión previa. vLLM y TGI no están soportados de forma nativa sin adaptar el código.
-- Latencia y throughput: no disponibles; al ser un modelo de 139M con contexto de 4.096, se espera un throughput alto en GPU consumer, pero no se aportan cifras medidas.
+- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros. El tamano del repositorio (1408,3 GB) sugiere que la inferencia en precision completa requeriria hardware de varios nodos con GPUs de alta gama, pero no puede confirmarse.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; por el tamano del repositorio, es poco probable que quepa en una unica GPU de consumo sin cuantizacion agresiva, pero no hay datos para afirmarlo.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se documenta el formato de pesos ni la compatibilidad con estos frameworks.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Estado |
-|---|---|---|---|---|---|
-| TiTi Genesis V2 | 139M | 4.096 | Vietnamita, ingles | Apache 2.0 | Checkpoint sin preentrenar completamente |
-| TiTi Genesis V1 | 201M | no disponible | Vietnamita, ingles | no disponible | Modelo previo, KV-cache roto |
-| Qwen2.5-0.5B | 494M | 32.768 | Multilingue (incluye vietnamita) | Apache 2.0 | Modelo publicado y evaluado |
-| SmolLM2-135M | 135M | 8.192 | Ingles principalmente | Apache 2.0 | Modelo publicado y evaluado |
-| Phoenix (variantes vietnamitas) | variable | variable | Vietnamita | variable | Modelos de la comunidad |
-
-La comparación con modelos de tamaño similar revela que TiTi Genesis V2 se sitúa en la misma escala de parámetros que SmolLM2-135M, pero carece de los datos de entrenamiento y evaluación públicamente disponibles de este último. Frente a Qwen2.5-0.5B, ofrece un contexto cuatro veces menor y no está validado. Su principal diferenciación es el enfoque específico en vietnamita y su naturaleza de experimento abierto de migración arquitectónica.
+No disponible. La informacion proporcionada no permite identificar modelos comparables con certeza, dado que se desconocen el numero de parametros, el contexto y el rendimiento. A modo orientativo, podria situarse en la categoria de modelos abiertos especializados en codigo y matematicas con soporte de vietnamita, pero sin datos de benchmarks ni de arquitectura completa la comparacion no seria rigurosa.
 
 ## Limitaciones y advertencias
 
-- Checkpoint incompleto: 20 de las 39 capas no tienen pesos entrenados, por lo que la calidad de generación será deficiente hasta completar el preentrenamiento.
-- No se documentan datos de entrenamiento, composición del corpus ni procesos de alineación (RLHF, DPO, SFT), lo que impide evaluar sesgos y riesgos de alucinación.
-- Contexto limitado a 4.096 tokens, insuficiente para tareas de documentación larga o análisis de repositorios.
-- Idiomas restringidos a vietnamita e inglés; no se garantiza un comportamiento aceptable en castellano u otras lenguas.
-- Ausencia de benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente a alternativas.
-- El pipeline de Hugging Face no está definido, lo que complica su uso directo con `transformers` sin código adicional.
-- No se publican pesos cuantizados (GGUF, AWQ, GPTQ), lo que limita el despliegue en entornos de inferencia estándar.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, la ausencia de un modelo entrenado y evaluado hace desaconsejable su empleo en producción.
-- El modelo se publicó con fecha de creación de 2026-11-01 según los metadatos, dato que conviene verificar por si se trata de un error de marcado temporal.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
+- Ausencia de model card detallada: no se documentan datos de entrenamiento, sesgos, ni procedimientos de evaluacion, lo que dificulta la evaluacion de riesgos.
+- Riesgo de alucinacion: inherente a los modelos generativos; sin benchmarks ni evaluaciones publicadas no puede acotarse su magnitud.
+- Idiomas limitados: solo se declaran vietnamita e ingles; el rendimiento en castellano no esta garantizado ni documentado.
+- Sin validacion de la comunidad: 0 descargas y 1 like indican ausencia de uso real y de retroalimentacion, por lo que no hay evidencia externa de calidad.
+- Licencia Apache 2.0: permite uso comercial y modificacion, pero el acceso gated puede imponer condiciones adicionales que deben revisarse antes de su uso en produccion.
+- Ausencia de benchmarks: no es posible verificar las capacidades declaradas de matematicas y codigo con datos objetivos.
+- Fecha de creacion futura (2026-11-01): la marca temporal del repositorio es posterior a la fecha habitual de consulta, lo que puede indicar metadatos anomalos y aconseja precaucion sobre la fiabilidad del repositorio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Thengbeo/titi-genesis-v2
-- Checkpoint de datos de entrenamiento referenciado: https://huggingface.co/Thengbeo/titicheckpoint1
-- Repositorio de código: incluido en el propio repo (`agi_v2/`, `colab_pretrain_v2.py`, `pretrain_v2.py`, `migrate_v1_to_v2.py`)
-- No se han encontrado papers, blogs, demos ni repositorios adicionales en la información disponible.
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

@@ -2,51 +2,51 @@
 
 ## Resumen
 
-gemma-4-31b-it-sparrow-GGUF es una cuantizacion en formato GGUF del modelo scronkfinkle/gemma-4-31b-it-sparrow, un derivado de la familia Gemma 4 de Google con tecnicas de "abliteration" o "decensoring" aplicadas (etiquetado como heretic, uncensored, decensored y abliterated). El trabajo de cuantizacion lo firma mradermacher, un conocido publicador de cuantizaciones GGUF, y se distribuye bajo licencia Apache 2.0 enlazada a la licencia oficial de Gemma 4.
+`mradermacher/gemma-4-31b-it-sparrow-GGUF` es una cuantizacion estatica en formato GGUF del modelo `scronkfinkle/gemma-4-31b-it-sparrow`, una variante "abliterated" o "decensored" de Gemma 4 31B en su version instruction-tuned. El trabajo de cuantizacion lo firma mradermacher, un mantenedor habitual de pesos GGUF en Hugging Face, y el resultado se publica bajo licencia Apache 2.0 con fecha de diciembre de 2026.
 
-El modelo cuenta con 30.697.345.596 parametros totales (aproximadamente 30,7 mil millones), lo que lo situa en la gama de modelos densos de gran tamano. Se publica unicamente en ingles y esta pensado para inferencia conversacional local mediante el formato GGUF, con soporte multimodal a traves de los ficheros mmproj (proyeccion multimodal) incluidos en el repositorio.
+El modelo parte de una base de aproximadamente 30.700 millones de parametros (30,7 B), lo que lo situa en la gama de modelos densos de gran tamano orientados a inferencia local en hardware de gama alta. La etiqueta "abliterated" indica que se han aplicado tecnicas de supresion de direcciones de rechazo en el espacio de activaciones, de modo que el modelo responde a peticiones que el Gemma original rechazaria por politicas de seguridad.
 
-El repositorio ocupa 104,8 GB e incluye varias cuantizaciones estaticas (Q2_K, Q4_K_S, Q8_0, entre otras) junto con los suplementos multimodales. Es relevante para quienes buscan ejecutar un modelo de ~31B con capacidades multimodales y un comportamiento menos restrictivo que el modelo original, en hardware de consumo o en servidores con GPU unica.
+La relevancia de esta ficha radica en que combina tres elementos poco habituales: un modelo base grande (Gemma 4 31B), una modificacion de alineamiento (abliteration) y un empaquetado en multiples cuantizaciones GGUF (desde Q2_K hasta Q8_0, ademas de un proyector multimodal mmproj). Esto lo hace util para quienes quieren ejecutar un modelo de 31 B sin censura en llama.cpp u Ollama, pero tambien exige advertencias claras sobre sesgos, calidad y responsabilidad de uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Gemma 4; detalles de atencion no disponibles) |
+| Arquitectura | Transformer denso (heredero de la familia Gemma 4; detalles exactos no disponibles) |
 | Parametros totales | 30.697.345.596 (~30,7 B) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
+| Parametros activos | no disponible (no es MoE segun los datos disponibles) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, f16 (segun metadatos); ficheros publicados: Q2_K, Q4_K_S, Q8_0 y mmproj Q8_0/f16 |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 (enlace a la licencia oficial de Gemma 4) |
-| Formato de pesos | GGUF (con ficheros mmproj para multimodal) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | en (segun la model card; el modelo base Gemma suele ser multilingue, pero no se declara) |
+| Licencia | apache-2.0 (con enlace a la licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de que se trata de un derivado de Gemma 4 de aproximadamente 30,7 mil millones de parametros, denso, con capacidad multimodal (los ficheros mmproj indican soporte de entrada de imagenes). El modelo base scronkfinkle/gemma-4-31b-it-sparrow aplica tecnicas de abliteration/decensoring sobre el modelo original Gemma 4 instruct, orientadas a reducir los rechazos y el comportamiento de censura.
+La informacion disponible no detalla la arquitectura interna mas alla de que se trata de un transformer denso de ~30,7 B de parametros, derivado de Gemma 4 31B instruction-tuned. No se especifican numero de capas, dimensiones ocultas, mecanismo de atencion (si usa atencion lineal, ventanas deslizantes o atencion completa) ni tamano de vocabulario. Tampoco se documenta el proceso de entrenamiento original de Gemma 4 (numero de tokens, composicion del corpus, fases de RLHF o DPO).
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO en el modelo original o en el derivado. La cuantizacion realizada por mradermacher es de tipo estatico (convert_type: hf, quantize_version 2), y segun la model card las cuantizaciones ponderadas/imatrix no estaban disponibles en el momento de la publicacion.
+Lo que si se documenta es la modificacion respecto al modelo original: la variante "sparrow" es una version "abliterated" o "decensored", es decir, se ha eliminado o atenuado la direccion de rechazo en el espacio de activaciones para que el modelo no se niegue a responder a ciertas peticiones. Esta tecnica suele implicar intervenciones en las capas medias del transformer y puede degradar ligeramente capacidades generales. El empaquetado GGUF incluye ademas un proyector multimodal (mmproj) en dos precisiones, lo que sugiere que el modelo base conserva capacidad de vision, aunque no se detalla en la model card.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Razonamiento y respuesta a instrucciones (modelo de tipo instruct, "it").
-- Capacidad multimodal: los ficheros mmproj permiten entrada de imagenes (vision).
-- Comportamiento "decensored"/abliterated: menor tendencia a rechazar peticiones.
-- Soporte de conversaciones multi-turno (pipeline conversacional declarado en los tags).
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun los metadatos.
+- Generacion de texto conversacional en ingles, con modo instruction-tuned heredado de Gemma 4.
+- Razonamiento de proposito general y respuesta a preguntas, con la salvedad de que la abliteration puede alterar el comportamiento en temas sensibles.
+- Capacidad multimodal probable (el repo incluye ficheros `mmproj`), aunque no se documenta que modalidades cubre exactamente.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: la model card solo declara ingles (`en`); el comportamiento en otros idiomas no esta verificado.
+- Modo "thinking" o etiquetas think: no disponible en la informacion proporcionada.
+- Respuesta sin rechazo a peticiones que el modelo original bloquearia (comportamiento "uncensored").
 
 ## Casos de uso
 
-- Asistente conversacional local en ingles: el modelo puede gestionar dialogos multi-turno y desplegarse con llama.cpp u Ollama a partir de los GGUF publicados, sin depender de servicios en la nube.
-- Analisis de imagenes con descripcion textual: usando los ficheros mmproj Q8_0 o f16 junto con el modelo principal, se pueden procesar entradas visuales y generar descripciones o respuestas sobre ellas.
-- Experimentacion en investigacion sobre alineacion y censura: al ser un derivado abliterated, sirve para estudiar como cambia el comportamiento del modelo al eliminar capas de rechazo, comparandolo con el Gemma 4 original.
-- Prototipado rapido en estaciones de trabajo con una sola GPU: la cuantizacion Q4_K_S (17,9 GB) permite ejecutar un modelo de ~31B en GPUs de 24 GB, agilizando iteraciones de desarrollo.
-- Generacion de contenido creativo sin restricciones excesivas: util en entornos controlados donde se necesita que el modelo no rechace peticiones por motivos de politica de contenido.
-- Evaluacion de cuantizaciones: el repositorio ofrece varios niveles (Q2_K, Q4_K_S, Q8_0) para medir el impacto de la cuantizacion en calidad y velocidad sobre el mismo modelo base.
+- Investigacion sobre alineamiento y abliteration: comparar las respuestas del modelo con las del Gemma 4 31B original para estudiar como cambia el comportamiento al eliminar la direccion de rechazo, usando las distintas cuantizaciones para ajustar el coste computacional.
+- Generacion creativa sin restricciones: escritura de ficcion, guiones o dialogos que aborden temas que los modelos alineados suelen declinar, ejecutando el Q4_K_M en una GPU de 24 GB o en CPU con llama.cpp.
+- Prototipado local en ingles: despliegue en Ollama o llama.cpp para asistentes de texto en ingles donde se prioriza la ausencia de filtros sobre la seguridad por defecto, con la cuantizacion Q4_K_S como opcion rapida.
+- Evaluacion de cuantizaciones: usar el conjunto de ficheros (Q2_K a Q8_0) para medir la degradacion de perplejidad y calidad conversacional a distintos niveles de compresion, aprovechando la grafica de referencia de ikawrakow enlazada en la model card.
+- Analisis de sesgos: estudiar como la abliteration afecta a la toxicidad, los estereotipos y la coherencia en temas delicados, comparando con el Gemma 4 base.
+- Inferencia multimodal experimental: cargar el `mmproj` junto con el modelo principal en llama.cpp para probar tareas de imagen-texto, siempre que el runtime lo soporte, aunque la documentacion es escasa.
+- Fine-tuning o destilacion sobre la variante sin censura: usar el modelo como profesor o base para experimentos de investigacion que requieran un modelo de 31 B sin rechazo, teniendo en cuenta la licencia Apache 2.0 declarada.
 
 ## Benchmarks y rendimiento
 
@@ -54,45 +54,51 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun tamano de fichero GGUF):
-  - Q2_K: ~12 GB.
-  - Q4_K_S: ~18 GB (recomendado por el autor como rapido).
-  - Q8_0: ~33 GB.
-  - f16: ~61 GB (estimado a partir de los 30,7 B de parametros).
-  - mmproj adicional: ~0,9-1,3 GB.
-- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_S; A100 40/80 GB o H100 para Q8_0 y f16.
-- Cabe en GPU de consumo: si, con Q4_K_S en GPUs de 24 GB (RTX 3090/4090) y con Q2_K en GPUs de 16 GB, con posible offload parcial a CPU.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el tag endpoints_compatible sugiere compatibilidad con servidores de endpoints tipo OpenAI.
+- VRAM estimada para inferencia (solo pesos, sin cache KV):
+  - Q2_K: ~12,0 GB
+  - Q3_K_S: ~13,9 GB
+  - Q4_K_S: ~17,9 GB
+  - Q4_K_M: ~18,8 GB
+  - Q5_K_M: ~21,9 GB
+  - Q6_K: ~25,3 GB
+  - Q8_0: ~32,7 GB
+- A la VRAM anterior hay que sumar la cache KV y el overhead del runtime, que crecen con la longitud de contexto; no se dispone de cifras exactas de contexto maximo.
+- GPU recomendadas: para Q4_K_M y superiores, una RTX 4090 (24 GB) o A100/H100 de 40-80 GB; para Q2_K y Q3_K, una RTX 3090/4090 o una RTX 4080 de 16 GB con offload parcial.
+- Cabe en GPU consumer: si, en RTX 4090 (24 GB) con Q4_K_M o Q5_K_M; en GPUs de 16 GB solo con cuantizaciones Q2/Q3 y offload parcial a RAM.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base es compatible con transformers, pero esta ficha se refiere al empaquetado GGUF.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| gemma-4-31b-it-sparrow-GGUF | ~30,7 B | no disponible | apache-2.0 | GGUF | Derivado abliterated de Gemma 4, multimodal, solo ingles |
-| scronkfinkle/gemma-4-31b-it-sparrow | ~30,7 B | no disponible | apache-2.0 | safetensors (presumible) | Modelo base del que deriva esta cuantizacion |
-| Gemma 4 31B it (original de Google) | ~31 B | no disponible | licencia Gemma 4 | safetensors | Version oficial sin decensoring |
+| gemma-4-31b-it-sparrow-GGUF (este) | ~30,7 B | no disponible | apache-2.0 | GGUF | Abliterated, multimodal probable, solo en |
+| mradermacher/Qwen3-30B-A3B-abliterated-GGUF | ~30 B (MoE, ~3 B activos) | no disponible | no disponible | GGUF | Abliterated, MoE mas eficiente en inferencia |
+| mradermacher/Qwen3.8-9B-Distill-uncensored-heretic | ~9 B | no disponible | no disponible | GGUF | Mucho mas pequeno, mas facil de ejecutar en consumer |
+| Gemma 4 31B IT original | ~30,7 B | no disponible | licencia Gemma 4 | safetensors/GGUF | Version alineada, con rechazo a ciertas peticiones |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+La comparativa es limitada porque no se dispone de datos de benchmarks ni de contexto para ninguno de los modelos citados. La principal diferencia practica frente al Qwen3-30B-A3B es que este ultimo es MoE (solo ~3 B activos), lo que reduce el coste de inferencia, mientras que el modelo de esta ficha es denso y requiere mover los ~30,7 B en cada token.
 
 ## Limitaciones y advertencias
 
-- Modelo unicamente en ingles; no se garantiza un comportamiento correcto en castellano u otros idiomas.
-- Al ser un derivado abliterated/decensored, puede generar contenido inapropiado, ofensivo o inseguro con mayor facilidad; requiere filtros y supervision en produccion.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fiabilidad.
-- La licencia se declara como Apache 2.0, pero enlaza a la licencia oficial de Gemma 4; conviene verificar los terminos de uso comercial de la licencia Gemma antes de desplegar en produccion.
-- No hay informacion sobre la longitud de contexto soportada, lo que limita la planificacion de casos de uso con documentos largos.
-- Las cuantizaciones de baja precision (Q2_K) degradan la calidad; el autor recomienda Q4_K_S como equilibrio velocidad/calidad.
-- No se dispone de cuantizaciones ponderadas/imatrix en el momento de la publicacion.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay evidencia de uso comunitario ni validacion externa.
+- La abliteration puede degradar capacidades generales (razonamiento, coherencia, matematicas) respecto al Gemma 4 31B original; no hay benchmarks que cuantifiquen esa perdida.
+- Riesgo elevado de alucinacion y de respuestas toxicas o inexactas en temas sensibles, al haberse eliminado el mecanismo de rechazo.
+- Solo se declara ingles; el comportamiento en castellano u otros idiomas no esta verificado y puede ser deficiente.
+- La licencia declarada es Apache 2.0, pero la model card enlaza a la licencia de Gemma 4; conviene revisar los terminos de uso comercial de Gemma antes de desplegar en produccion.
+- La model card no documenta el contexto maximo, el proceso de entrenamiento ni los datos de la abliteration, lo que dificulta evaluar su calidad de forma rigurosa.
+- El repo ocupa 213,9 GB por incluir todas las cuantizaciones; descargar solo el fichero necesario.
+- Uso responsable: la ausencia de filtros traslada al operador la responsabilidad legal y etica sobre el contenido generado.
+- No se dispone de informacion sobre tool calling, agentes ni modo thinking, por lo que no deberia asumirse su soporte.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/gemma-4-31b-it-sparrow-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/gemma-4-31b-it-sparrow-GGUF
 - Modelo base: https://huggingface.co/scronkfinkle/gemma-4-31b-it-sparrow
+- Cuantizaciones con imatrix: https://huggingface.co/mradermacher/gemma-4-31b-it-sparrow-i1-GGUF
 - Pagina de descargas del autor: https://hf.tst.eu/model#gemma-4-31b-it-sparrow-GGUF
-- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Analisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- nethype GmbH: https://www.nethype.de/
+- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Grafica de perplejidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Ejemplo de README de TheBloke para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- GitHub de mradermacher: https://github.com/mradermacher

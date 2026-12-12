@@ -58,32 +58,38 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Unified · frozen transfer",
-      "dataset": "Unified · frozen transfer (project evaluation)",
+      "task": "Raw model · authored code/instruction/evidence prompts",
+      "dataset": "Genesis runtime v2 · 12 frozen text prompts · strict format",
+      "metric": "Strict request passes (4/12, %)",
+      "value": 33.333333
+    },
+    {
+      "task": "Historical · Unified · frozen transfer",
+      "dataset": "Historical · Unified · frozen transfer (project evaluation)",
       "metric": "Requests fully completed (1/14, %)",
       "value": 7.14
     },
     {
-      "task": "Unified · fresh memory",
-      "dataset": "Unified · fresh memory (project evaluation)",
+      "task": "Historical · Unified · fresh memory",
+      "dataset": "Historical · Unified · fresh memory (project evaluation)",
       "metric": "Source-checked responses passing (28/30, %)",
       "value": 93.33
     },
     {
-      "task": "Unified · mixed requests, first exposure",
-      "dataset": "Unified · mixed requests, first exposure (project evaluation)",
+      "task": "Historical · Unified · mixed requests, first exposure",
+      "dataset": "Historical · Unified · mixed requests, first exposure (project evaluation)",
       "metric": "Requests passing (20/26, %)",
       "value": 76.92
     },
     {
-      "task": "Raw SFT 3 · fixed public coding subset",
-      "dataset": "Raw SFT 3 · fixed public coding subset (project evaluation)",
+      "task": "Historical · Raw SFT 3 · fixed public coding subset",
+      "dataset": "Historical · Raw SFT 3 · fixed public coding subset (project evaluation)",
       "metric": "Complete HumanEval functions passing (1/16, %)",
       "value": 6.25
     },
     {
-      "task": "Unified · Afterlight Editions",
-      "dataset": "Unified · Afterlight Editions (project evaluation)",
+      "task": "Historical · Unified · Afterlight Editions",
+      "dataset": "Historical · Unified · Afterlight Editions (project evaluation)",
       "metric": "Desktop browser checks passing (12/12, %)",
       "value": 100
     }

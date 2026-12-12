@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "ArsalanKaleem/sindhijev",
+  "slug": "arsalankaleem-sindhijev",
+  "author": "ArsalanKaleem",
+  "url": "https://huggingface.co/ArsalanKaleem/sindhijev",
+  "created_at": "2026-12-11T21:09:17.000Z",
+  "updated_at": "2026-12-11T21:09:29.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-text",
+  "library": "onnx",
+  "languages": [
+    "sd"
+  ],
+  "tags": [
+    "onnx",
+    "ocr",
+    "ocr-error-detection",
+    "sindhi",
+    "arabic-script",
+    "low-resource",
+    "image-to-text",
+    "sd",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 29580436,
+  "storage_human": "30 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

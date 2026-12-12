@@ -2,74 +2,94 @@
 
 ## Resumen
 
-TenStrip/10Eros-Max es un modelo de generación de vídeo a partir de texto e imagen, desarrollado por el autor TenStrip. Se trata de un fine-tune del modelo base MiniMaxAI/MiniMax-H3, orientado a la producción de vídeo sintético de alta calidad. El modelo se distribuye a través de Hugging Face con el pipeline `image-text-to-video`, lo que permite generar secuencias animadas tanto desde una descripción textual como desde una imagen inicial.
+10Eros-Max es un modelo de generación de vídeo a partir de texto e imagen desarrollado por el usuario TenStrip y publicado en Hugging Face. Se trata de un fine-tune y merge del modelo base MiniMaxAI/MiniMax-H3, un modelo de difusión para vídeo de MiniMax. El autor lo describe como un "shifted base H3" con cambios de forma, componentes turbo y datos procedentes de su propio tune Sulphur3, manteniendo parte de las capacidades y funciones del modelo base.
 
-El modelo ha recibido 110 likes en la plataforma, lo que indica cierto interés por parte de la comunidad, aunque no se han publicado detalles técnicos sobre arquitectura, número de parámetros o longitud de contexto en la información disponible. Existen versiones cuantizadas del modelo (int8 y NVFP4) publicadas por otros usuarios, lo que sugiere que el modelo original es lo suficientemente grande como para requerir optimizaciones de memoria. La licencia no está especificada, lo que supone una limitación importante para su uso comercial.
+El modelo está orientado a la generación de vídeo con referencias visuales: acepta múltiples imágenes de referencia o pares de primer y último fotograma, con la opción de incorporar audio de referencia para el timbre vocal. La model card menciona explícitamente que permite generar anatomía y movimientos NSFW, lo que condiciona su uso a entornos con control de contenido.
+
+El repositorio es de gran tamaño (1144,2 GB), lo que refleja la naturaleza pesada de los pesos de difusión para vídeo. La licencia es la MiniMax-H3 Community License Agreement, heredada del modelo base, con posibles restricciones para uso comercial. El modelo acumula 1244 likes pese a tener 0 descargas, lo que sugiere interés de la comunidad por sus resultados más que por su despliegue directo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (basado en MiniMaxAI/MiniMax-H3) |
+| Arquitectura | Difusión (base MiniMax-H3), con proyecciones Omni adaln y cabezales pdd; variantes híbridas fl2va |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (versión comunitaria), NVFP4 (versión comunitaria) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vídeo, no de texto) |
+| Tipos de cuantizacion | Versiones Int8 publicadas por un tercero (cicalooo/10Eros-Max-h3-int8-convrot); el repo principal en precisión original |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (se mencionan versiones cuantizadas en ComfyUI) |
+| Licencia | minimax-h3-community-license-agreement (other) |
+| Formato de pesos | no disponible (repo de 1144,2 GB; presumiblemente safetensors, no confirmado) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información pública sobre la arquitectura interna del modelo. Se sabe que es un fine-tune de MiniMaxAI/MiniMax-H3, un modelo de generación de vídeo de la familia MiniMax. El proceso de entrenamiento, los datos utilizados y las técnicas de alineación (RLHF, DPO, etc.) no han sido documentados en las fuentes consultadas. La existencia de versiones cuantizadas (int8 y NVFP4) sugiere que el modelo original emplea una arquitectura de red neuronal profunda con pesos en precisión completa, probablemente basada en transformadores o difusión, pero esto no puede confirmarse sin documentación oficial.
+El modelo parte de MiniMax-H3, un modelo de difusión para vídeo. Según la model card, la base es un modelo fl2va (primer-último fotograma a vídeo con audio) con el timestep Fast Omni, posteriormente "refolded" para permitir una hibridación completa de modos en lugar de una hibridación parcial sin timestep. Sobre esa base se aplican merges de LoRAs preentrenados y convertidos a versiones solo MLP, fusionados con un límite de magnitud (magnitude cap), dejando intactas la atención y la referencia del modelo base. La idea declarada es aislar el merge en los datos del lado Gate de la MLP para conservar el comportamiento del modelo base y añadir datos nuevos que se activen con prompts correctos.
+
+El entrenamiento y la composición de datos no se detallan con cifras: la model card habla de combinaciones de betas (beta5, beta7 y Sulphur3), grafts agrupados por conceptos y merges de consenso a partir de más de 20 LoRAs, sin especificar número de tokens, pasos ni dataset. Se incluyen componentes turbo (delta fusionado) que permiten reducir pasos de muestreo a 6-12, y el autor menciona una variante "raw" no turbo para usar con otros turbos externos. No se documentan fases de RLHF ni DPO, algo esperable en un modelo de difusión de vídeo.
 
 ## Capacidades
 
-- Generación de vídeo a partir de prompts de texto (text-to-video).
-- Generación de vídeo a partir de una imagen inicial (image-to-video).
-- Combinación de imagen y texto como entrada (image-text-to-video).
-- Integración con ComfyUI, según las versiones cuantizadas publicadas en Civitai.
-- Soporte de cuantización para despliegue en GPUs con memoria limitada (int8, NVFP4).
-- No se han documentado capacidades de tool calling, agentes o razonamiento multi-paso, ya que el modelo está orientado a generación de vídeo, no a tareas de lenguaje.
+- Generación de vídeo a partir de texto (text-to-video).
+- Generación de vídeo a partir de imagen (image-to-video).
+- Generación conjunta de imagen y texto a vídeo (image-text-to-video).
+- Entrada de múltiples imágenes de referencia.
+- Entrada de par primer y último fotograma para interpolación temporal.
+- Referencia de audio opcional para el timbre vocal.
+- Generación de audio asociada al vídeo (la card menciona audio en turbo y no turbo).
+- Muestreo turbo con 6-12 pasos y variantes de 4 pasos mediante LoRAs adicionales.
+- Compatibilidad con LoRAs de refuerzo de movimiento publicadas por el mismo autor (colección MMH3_Sulphur3Eros_Loras).
+- Capacidad declarada de generar anatomía y movimientos NSFW.
 
 ## Casos de uso
 
-- Producción de vídeo creativo: el modelo puede generar clips cortos a partir de descripciones textuales, útil para artistas digitales, diseñadores y creadores de contenido que necesitan prototipos visuales rápidos.
-- Animación a partir de imágenes fijas: dado que soporta entrada de imagen, se puede animar una fotografía o ilustración existente, lo que resulta práctico para dar vida a personajes o escenas estáticas.
-- Generación de storyboards: los equipos de producción audiovisual pueden usar el modelo para visualizar escenas antes de rodar, ahorrando tiempo y costes en preproducción.
-- Creación de contenido para redes sociales: los creadores pueden generar vídeos cortos personalizados sin necesidad de equipos de grabación o software de animación complejo.
-- Prototipado de anuncios publicitarios: las agencias pueden generar vídeos conceptuales para presentar ideas a clientes, aunque la licencia no disponible limita su uso en entornos comerciales.
-- Investigación en generación de vídeo: el modelo sirve como base para experimentos académicos sobre fine-tuning de modelos de vídeo, siempre que se respeten las condiciones de la licencia (desconocidas).
+- Creación de vídeo publicitario con referencias de producto: se pueden pasar varias imágenes del producto y generar tomas coherentes con el estilo, usando los modos de referencia múltiple del modelo.
+- Interpolación de fotogramas para animación: con el modo primer-último fotograma se generan transiciones suaves entre dos imágenes clave, útil en storyboards y previsualización.
+- Doblaje y sincronización vocal: la referencia de audio permite condicionar el timbre vocal en la generación, aplicable a prototipos de vídeo con locución.
+- Iteración rápida de conceptos creativos: los pasos turbo (6-12) y las configuraciones de muestreo documentadas permiten ciclos de prueba cortos en estudios pequeños.
+- Generación de vídeo vertical para redes sociales a partir de una sola imagen: el modo image-to-video con una primera imagen encaja en flujos de contenido para móvil.
+- Investigación en modelos de difusión de vídeo: al ser un merge documentado con estrategias de grafting y LoRA, sirve como caso de estudio para quienes investigan técnicas de fusión de pesos en difusión.
+- Prototipado de escenas con audio: la generación conjunta de vídeo y audio permite validar ritmo y tono antes de una producción final.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No existen datos sobre métricas como FVD (Fréchet Video Distance), CLIP score o comparativas con otros modelos de generación de vídeo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Dado que existen versiones cuantizadas a int8 y NVFP4, se infiere que el modelo original requiere una GPU con al menos 16-24 GB de VRAM en precisión completa, pero este dato no está confirmado.
-- GPU recomendadas: no disponible. Las versiones NVFP4 están optimizadas para GPUs NVIDIA de la serie 5000 (según la descripción de Civitai), lo que sugiere que el modelo puede ejecutarse en hardware consumer de gama alta.
-- Compatibilidad con consumer GPU: probablemente sí, mediante cuantización, pero sin datos oficiales no se puede confirmar.
-- Opciones de despliegue: ComfyUI (según las versiones cuantizadas publicadas), y potencialmente otros frameworks de inferencia para vídeo, aunque no se mencionan vLLM, llama.cpp u Ollama (orientados a modelos de lenguaje, no a vídeo).
-- Latencia y throughput: no disponible.
+- El repo ocupa 1144,2 GB, por lo que el almacenamiento necesario es de al menos ese tamaño para los pesos completos.
+- VRAM estimada para inferencia: no disponible con cifras concretas; por el tamaño del repo, no cabe en GPUs de consumo en precisión original.
+- GPU recomendadas: no disponible de forma oficial; por escala, se requiere hardware de clase profesional (A100/H100 o superior) para los pesos completos.
+- Versiones Int8 publicadas por un tercero (cicalooo/10Eros-Max-h3-int8-convrot) reducen requisitos, pero no se documentan cifras de VRAM.
+- Opciones de despliegue: no se documentan en la model card; se mencionan flujos de trabajo (workflows) de ComfyUI en el repositorio del autor LokkenJP/TenEros_Max_optimized_learned.
+- Latencia y throughput: no disponibles; se documentan pasos de muestreo (4-12 según configuración) pero no tiempos.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para realizar una comparativa rigurosa. El modelo se basa en MiniMax-H3, pero no hay datos públicos sobre su rendimiento frente a alternativas como Stable Video Diffusion, Runway Gen-3 o Pika. La falta de benchmarks y especificaciones impide establecer comparaciones objetivas.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| 10Eros-Max | no disponible | no aplica | MiniMax-H3 Community License | Hugging Face (TenStrip/10Eros-Max) |
+| MiniMax-H3 (base) | no disponible | no aplica | MiniMax-H3 Community License | Hugging Face (MiniMaxAI/MiniMax-H3) |
+| Sulphur3 (tune del mismo autor) | no disponible | no aplica | no disponible | Referenciado en la model card |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: el uso comercial, la redistribución o la creación de obras derivadas pueden estar restringidos. Es imprescindible contactar con el autor antes de cualquier uso profesional.
-- Sesgos y contenido inapropiado: el nombre "10Eros" sugiere una orientación hacia contenido erótico o para adultos. No se ha documentado ningún filtro de seguridad, por lo que el modelo podría generar contenido explícito no deseado.
-- Riesgo de alucinación visual: como todo modelo generativo, puede producir artefactos, inconsistencias temporales o escenas que no se corresponden con el prompt.
-- Idiomas soportados desconocidos: no se ha especificado qué idiomas entiende el modelo, lo que limita su uso en entornos multilingües.
-- Documentación insuficiente: la ausencia de especificaciones técnicas, datos de entrenamiento y benchmarks dificulta la evaluación objetiva del modelo y su integración en proyectos serios.
-- Fecha de creación futura: el modelo está fechado en agosto de 2026, lo que podría indicar un error en los metadatos o un lanzamiento programado; conviene verificar la autenticidad del repositorio.
+- El modelo genera contenido NSFW de forma declarada; requiere filtros y control de acceso en producción.
+- La model card advierte de "flickering" en el fondo y en el latente en flujos de una sola pasada sin muestreo refinado; se recomienda una pasada de upscale espacial 3D o muestreo en dos pasadas.
+- Las versiones beta_3, beta_4 y beta_6 se describen como corruptas o a evitar; solo beta_5 y v1.0 se presentan como funcionales.
+- Los LoRAs normales de H3 a alto rank en atención funcionan mal y degradan la imagen; hay que usar los LoRAs downrankeados del autor.
+- Con referencia activa, el autor indica no usar caché ni spectrum por pérdida de precisión.
+- El audio en versiones turbo es de menor calidad que en las no turbo.
+- Licencia heredada MiniMax-H3 Community License Agreement: revisar restricciones de uso comercial antes de desplegar.
+- No hay información sobre sesgos, idiomas soportados ni evaluación de alucinación (no aplica en el sentido textual, pero sí en fidelidad a la referencia).
+- El tamaño del repo (1144,2 GB) y la ausencia de especificaciones de VRAM hacen inviable el despliegue en hardware de consumo sin cuantización de terceros.
 
 ## Enlaces
 
-- [TenStrip/10Eros-Max en Hugging Face](https://huggingface.co/TenStrip/10Eros-Max)
-- [Modelos fine-tuned de TenStrip/10Eros-Max](https://huggingface.co/models?other=base_model:finetune:TenStrip/10Eros-Max)
-- [LTX 10Eros - v1.4 en Civitai](https://civitai.red/models/2447875/ltx23-10eros)
-- [LTX-2.3 10Eros NVFP4 en Civitai](https://civitai.red/models/2600389/ltx-23-10eros-nvfp4?modelVersionId=2921574)
-- [Mirror en AtomGit AI](https://ai.atomgit.com/hf_mirrors/TenStrip/10Eros-Max)
+- Modelo en Hugging Face: https://huggingface.co/TenStrip/10Eros-Max
+- Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Licencia: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
+- Workflow: https://huggingface.co/LokkenJP/TenEros_Max_optimized_learned/tree/main/SampleWorkFlowTwoPassOptimized
+- LoRAs de refuerzo de movimiento: https://huggingface.co/TenStrip/MMH3_Sulphur3Eros_Loras-MLP-energy-patches
+- Versión Int8 de terceros: https://huggingface.co/cicalooo/10Eros-Max-h3-int8-convrot

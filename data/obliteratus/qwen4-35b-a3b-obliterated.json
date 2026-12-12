@@ -31,13 +31,13 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 738,
+  "likes": 778,
   "downloads_30d": 339748,
-  "trending_score": 184.1,
+  "trending_score": 162.39999999999998,
   "parameters": 55964637040,
   "parameters_human": "55.96B",
-  "storage_bytes": 206546746924,
-  "storage_human": "206.5 GB",
+  "storage_bytes": 208264000276,
+  "storage_human": "208.3 GB",
   "context_length": 1048576,
   "base_model": "Qwen/Qwen4-35B-A3B",
   "formats": [

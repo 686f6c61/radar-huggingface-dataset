@@ -1,95 +1,102 @@
 # Atlas3D/Ergo-1.1T-Cleaved-50pct-MXFP4
 
 ## Resumen
-Ergo-1.1T-Cleaved-50pct-MXFP4 es una variante podada físicamente del modelo Amazon-FMR/Ergo, un transformer MoE de gran escala desarrollado originalmente por Amazon FMR. La modificación, publicada por Atlas3D, reduce el número de expertos enrutados por capa de 256 a 128 en las 63 capas MoE, eliminando 8.064 expertos y 541,2 mil millones de parámetros enrutados, mientras conserva intactos la capa densa, las capas de atención, los embeddings, la cabeza LM, el experto compartido y la cuantización MXFP4 original.
 
-El resultado es un checkpoint de 564.250 millones de parámetros lógicos con unos 56.850 millones activos por token (52.550 millones sin embeddings con top_k = 8), que mantiene la misma carga computacional de expertos activos que el modelo base pero reduce el peso en disco un 45,99 por ciento, de 583 GiB a 314,88 GiB. Esta reducción permite desplegar el modelo en configuraciones de 4 GPU H200, B200 o B300, e incluso en 8 GPU H100 de 80 GB mediante el kernel Marlin MXFP4 de vLLM.
+Ergo-1.1T-Cleaved-50pct-MXFP4 es un checkpoint derivado de `Amazon-FMR/Ergo`, un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por Amazon FMR. Este checkpoint concreto, publicado por Atlas3D, aplica una poda física del 50 % de los expertos enrutadores (de 256 a 128 por capa) sobre las 63 capas MoE del modelo original, y cuantiza los pesos a MXFP4 (aproximadamente 4 bits en formato microscaling). El resultado es un modelo de 564.252.925.824 parámetros totales (frente al billón aproximado del original) con un payload de pesos de 338,10 GB repartido en 65 shards safetensors.
 
-La relevancia actual del checkpoint radica en que hace viable el servicio de un modelo de escala billón de parámetros en hardware relativamente asequible sin reentrenamiento ni dequantización, y con paridad de logits bit a bit verificada frente al recorte en tiempo de ejecución sobre el modelo base. La licencia es la Amazon Ergo Open-Weights License, heredada sin cambios del modelo original.
+El problema que aborda es el coste de despliegue del Ergo original: reducir a la mitad los expertos enrutadores y cuantizar a MXFP4 busca hacer viable el servicio en clústeres de 4 a 8 GPUs de gama alta (H200, B200, B300, H100), manteniendo el comportamiento de las capas densas y de los expertos conservados. La model card es inusualmente explícita sobre el alcance de la validación: la paridad de pesos se ha medido en una sola capa MoE real (L31) y mediante tests sintéticos, pero no se ha ejecutado una pasada completa de 64 capas sobre el checkpoint repackado ni un servicio real con vLLM o SGLang.
+
+La relevancia actual radica en su enfoque metodológico: separa afirmaciones falsables (checksums, conteos de tensores, paridad de slicing) de decisiones de ingeniería no falsables (estrategia de poda, ausencia de fine-tuning de recuperación), y documenta la degradación medida en prosa (KLD de 1,30393, precisión next-token del 43,59 % frente al 66,23 % original). Es, por tanto, un artefacto de investigación sobre compresión de MoE más que un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ErgoForCausalLM (transformer MoE, 64 capas: 1 densa + 63 MoE) |
-| Parametros totales | 564.252.925.824 (564,25B) |
-| Parametros activos | 56,85B por token (52,55B sin embeddings, top_k = 8) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MXFP4 (uint8 E2M1 + escalas de bloque uint8 UE8M0), 8 bits |
+| Arquitectura | Transformer MoE (Mixture of Experts), 64 capas, 63 capas MoE |
+| Parametros totales | 564.252.925.824 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (el modelo base se asocia a tareas de 1M tokens según la model card, sin confirmación en este checkpoint) |
+| Tipos de cuantizacion | MXFP4 (8-bit en tags, microscaling de 4 bits); sin otras variantes publicadas en este repo |
 | Idiomas soportados | en (inglés) |
-| Licencia | amazon-ergo-open-weight-license |
-| Formato de pesos | safetensors (MXFP4 empaquetado) |
+| Licencia | amazon-ergo-open-weight-license (license: other) |
+| Formato de pesos | safetensors (65 shards, 1.275 tensores) |
 
 ## Arquitectura y entrenamiento
-El modelo sigue la arquitectura ErgoForCausalLM: 64 capas en total, con una capa densa inicial (L0) y 63 capas MoE (L1 a L63). Cada capa MoE contiene un experto compartido con activación ReLU² e intermedio de 8192 en BF16, más un conjunto de expertos enrutados mediante un router de tipo sigmoid_topk plano y sin agrupación (num_expert_groups = 1). El checkpoint original tenía 256 expertos enrutados por capa con 8 activos por token; esta variante conserva 128 por capa manteniendo los mismos 8 activos.
 
-No hubo reentrenamiento ni post-entrenamiento: la poda se realizó cortando directamente los tensores MXFP4 empaquetados, el gate_kernel, el router_bias y la escala de normalización de salida de experto, en orden estrictamente ascendente de índice, usando la herramienta Atlas3D/ergo-1t-cleave-atlas con la estrategia low_orth_cm (ranking de energía ortogonal al subespacio Código+Matemáticas). La única modificación en config.json es num_experts: 128. La verificación reporta una diferencia máxima absoluta de logits de 0,0 frente al recorte dinámico con mask_router al 50 por ciento sobre el checkpoint base de 256 expertos, lo que garantiza equivalencia bit a bit en tiempo de ejecución.
+El modelo base `Amazon-FMR/Ergo` es un transformer MoE con 64 capas, de las cuales 63 son capas MoE (L1..L63) y una es densa. Este checkpoint no reentrena ni hace fine-tuning: parte de la revisión `5700ec7df58ec686f71aff5705e640c03aa530f9` del modelo original y aplica una poda física de expertos. La única diferencia en `config.json` respecto al upstream es `num_experts: 256 -> 128`, según la afirmación falsable declarada por el autor. La selección de expertos se realizó con la estrategia `low_orth_cm`, que prioriza la retención de capacidades de código y matemáticas sobre prosa; se conservan 128 expertos por capa y se descartan 128 disjuntos, con conjuntos estrictamente ascendentes y sin solapamiento en las 63 capas MoE.
+
+No hay recuperación mediante fine-tuning tras la poda, ni RLHF ni DPO adicionales en este checkpoint. La innovación técnica principal es la separación entre poda en tiempo de ejecución (runtime `mask_router` al 50 %) y repackado físico de los shards: el autor verifica que el slicing físico reproduce el enmascaramiento en runtime con `max_abs_diff` de 0,0 y coincidencia top-k de 128/128 en la capa L31 (16 tokens, 69/128 expertos activos conservados) y en tests sintéticos multi-shard. La procedencia de la poda se guarda en `cleave_manifest.json` (no en `config.json` ni en las cabeceras safetensors), una decisión de compatibilidad de esquema. La cuantización a MXFP4 se aplica sobre los pesos podados, dando el total de 338.102.943.232 bytes.
 
 ## Capacidades
-- Generación de texto conversacional en inglés.
-- Razonamiento y generación de código, con énfasis en el subespacio Código+Matemáticas conservado por la estrategia de poda.
-- Razonamiento matemático, evaluado específicamente en el conjunto Code+Math del sondeo ciego.
-- Capacidades MoE con enrutamiento top-8 sobre 128 expertos por capa.
-- Compatibilidad directa con vLLM y SGLang sin parches de código.
-- Soporte de expert parallelism (EP) en configuraciones de 1, 2, 4, 8, 16, 32, 64 y 128.
-- Tool calling y capacidades de agente: no disponible en la información proporcionada.
-- Capacidades multimodales (visión, audio): no disponible.
-- Modo thinking explícito: no disponible en la información proporcionada.
+
+- Generación de texto conversacional en inglés, con pipeline `text-generation` y tag `conversational`.
+- Razonamiento y generación de código: el tag `coding` y la estrategia de poda orientada a Code+Math indican que la retención de capacidades de programación fue un objetivo explícito.
+- Capacidades matemáticas: incluidas en el conjunto de anclas de evaluación Code+Math (4.862 tokens de diagnóstico).
+- Soporte de tool calling / function calling: no disponible (no documentado en la model card).
+- Soporte de agentes y razonamiento multi-paso: no disponible; la model card advierte que los guardrails agénticos pueden cambiar tras la eliminación del 50 % de expertos.
+- Capacidades multilingües: limitadas a inglés (`language: en`); no se ha evaluado en dominios no ingleses.
+- Modo thinking: no disponible (no se mencionan etiquetas think en la información proporcionada).
+- Visión y audio: no disponible.
 
 ## Casos de uso
-- Servicio de inferencia a gran escala en 4 GPU H200 de 141 GB: el checkpoint ocupa 78,72 GiB por GPU con TP4/EP4, dejando margen para caché KV y permitiendo atender cargas conversacionales con un modelo de 564B parámetros lógicos.
-- Despliegue en clústeres de 8 GPU H100 de 80 GB: con 39,36 GiB de pesos por GPU vía TP8/EP8 y el kernel Marlin MXFP4 de vLLM, se puede servir el modelo en infraestructura Ampere/Hopper ampliamente disponible en entornos cloud.
-- Generación de código en producción: la poda prioriza el subespacio Código+Matemáticas, con una precisión de siguiente token del 62,61 por ciento en el conjunto Code+Math, lo que lo hace adecuado para asistentes de programación y autocompletado en pipelines de CI/CD.
-- Razonamiento matemático asistido: útil en entornos educativos o de verificación simbólica donde se requiere un modelo grande con buen rendimiento en tareas cuantitativas y baja huella de despliegue.
-- Evaluación comparativa de técnicas de poda MoE: el checkpoint sirve como referencia reproducible para investigar el impacto del recorte de expertos en calidad, dado que incluye métricas auditadas de KLD y precisión frente al modelo base.
-- Sustitución directa del modelo base en infraestructuras existentes: al mantener la misma arquitectura y solo cambiar num_experts a 128, cualquier despliegue vLLM o SGLang con Ergo puede migrar reduciendo requisitos de VRAM sin cambios de código.
-- Experimentación en investigación sobre cuantización MXFP4: el formato empaquetado sin dequantización permite estudiar el comportamiento de kernels MXFP4 en hardware Blackwell y Hopper.
+
+- Investigación en compresión de MoE: servir como checkpoint de referencia para reproducir y auditar la metodología de poda `low_orth_cm` al 50 % y la paridad entre slicing físico y `mask_router` en runtime, usando `cleave_manifest.json` y `SHA256SUMS.txt` como base de verificación.
+- Evaluación de cuantización MXFP4 en modelos de gran escala: comparar la degradación medida (KLD de 0,08776 en Code+Math, 1,30393 en prosa) con otras estrategias de cuantización sobre el mismo modelo base, siempre que se disponga de la infraestructura de 4 a 8 GPUs.
+- Generación de código asistida en pipelines internos: el sesgo de retención hacia Code+Math (precisión next-token del 62,61 % en el conjunto de anclas) lo hace adecuado para tareas de autocompletado y generación de fragmentos en inglés, con revisión humana obligatoria por la ausencia de evaluación en SWE-bench.
+- Experimentos de serving distribuido: validar el arranque de `vllm serve` (imagen `vllm/vllm-openai:amazon-fmr-ergo`, PR #71117) y `sglang.launch_server` (PR #54467) en configuraciones TP4/EP4 sobre 4× H200/B200/B300 o TP8/EP8 sobre 8× H100, un escenario que el autor declara explícitamente no probado.
+- Estudio de degradación por poda sin recuperación: usar la caída documentada en prosa (de 66,23 % a 43,59 % de precisión next-token) como caso de control para investigar técnicas de recuperación mediante fine-tuning ligero.
+- Docencia y divulgación sobre licencias de pesos abiertos: analizar las implicaciones de la `amazon-ergo-open-weight-license` en un artefacto derivado, dado que `LICENSE.md` es byte-idéntico al upstream según los checksums declarados.
 
 ## Benchmarks y rendimiento
 
-| Arm (mask_router al 50 por ciento) | KLD Code+Math | Precisión siguiente token Code+Math | KLD Prosa | Precisión siguiente token Prosa | Micro-eval greedy 24 prompts (CM / Prosa / Total) |
-|---|---:|---:|---:|---:|---:|
-| Base Amazon-FMR/Ergo (256 expertos, 0 por ciento) | 0,00000 | 63,43 por ciento | 0,00000 | 66,23 por ciento | 12/12 (100 por ciento) / 12/12 (100 por ciento) / 24/24 |
-| low_orth_cm (este checkpoint, 128 expertos) | 0,08776 | 62,61 por ciento | 1,30393 | 43,59 por ciento | 11/12 (91,7 por ciento) / 12/12 (100 por ciento) / 23/24 (95,8 por ciento) |
-| low_total_cm (128 expertos, ranking alternativo) | 0,08736 | 62,61 por ciento | 1,29946 | 43,26 por ciento | 10/12 (83,3 por ciento) / no disponible / no disponible |
+Los datos disponibles son métricas de diagnóstico internas del autor, medidas con `mask_router` al 50 % sobre el modelo base `Amazon-FMR/Ergo`, no sobre el checkpoint repackado. No son comparables con benchmarks estándar.
 
-Los datos provienen de un sondeo ciego auditado con 240 anclas retenidas (4.862 tokens Code+Math, 2.076 tokens de prosa) más una micro-evaluación disjunta de 24 prompts con 16 tokens greedy.
+| Metrica | Valor medido | Notas |
+|---|---|---|
+| Code+Math KLD (held-out) | 0,08776 | 240 anclas de diagnóstico, 4.862 tokens Code+Math |
+| Code+Math next-token accuracy | 62,61 % | mismo conjunto |
+| Prose KLD (held-out) | 1,30393 | 2.076 tokens de prosa |
+| Prose next-token accuracy | 43,59 % | frente a 66,23 % del modelo sin podar |
+| Micro-eval (24 prompts, greedy 16 tokens) | 23/24 | 12 Code+Math, 12 Prose |
+| Paridad de slicing físico (L31) | max_abs_diff 0,0; top-k 128/128 | 16 tokens, 69/128 expertos activos |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, SWE-bench, Terminal-Bench) en la información disponible. El autor declara explícitamente que este checkpoint no ha sido evaluado en SWE-bench, Terminal-Bench, tareas de contexto largo de 1M tokens, dominios no ingleses ni el Frontier Model Safety Framework de Amazon.
 
 ## Requisitos de hardware
-- Pesos MXFP4 totales: 314,88 GiB (338,10 GB).
-- TP4/EP4: 78,72 GiB por GPU; cabe en 4 GPU H200 de 141 GB, 4 GPU B200 de 180 GB y 4 GPU B300.
-- TP8/EP8: 39,36 GiB por GPU; cabe en 8 GPU H100 de 80 GB con caché KV mediante vLLM Marlin W4A16 MXFP4, y en 8 GPU H200 o B200.
-- El modelo base de 256 expertos requería 145,75 GiB por GPU en TP4/EP4, lo que no cabía en 4 GPU H200 o B200 con caché KV, y 72,88 GiB en TP8/EP8, que excedía 8 GPU H100 de 80 GB.
-- No cabe en GPU de consumo (RTX 4090, etc.) por el tamaño del checkpoint.
-- Opciones de despliegue: vLLM (imagen vllm/vllm-openai:amazon-fmr-ergo) y SGLang (Blackwell SM100+ con MXFP4 estático). En vLLM es obligatorio --enable-expert-parallel cuando --tensor-parallel-size > 1, porque Ergo aplica RMSNorm de salida por experto antes de la suma top-k.
-- En SGLang, el kernel persistente de expertos Vera Rubin (sm_107) con SGLANG_OPT_ERGO_PERSISTENT_EXPERTS=1 requiere num_experts == 256 y cae automáticamente a la ruta MoE regular con una advertencia.
-- Latencia y throughput: no disponible en la información proporcionada.
+
+- VRAM estimada para inferencia: el payload de pesos es de 338,10 GB en MXFP4; el total en memoria debe sumar pesos más caché KV, cuyo tamaño no está documentado en la información disponible.
+- GPU recomendadas según el autor: 4× H200, 4× B200 o 4× B300 en TP4/EP4; 8× H100 de 80 GB en TP8/EP8. Estas configuraciones están declaradas como no probadas en este repositorio.
+- Consumer GPU: no cabe en ninguna GPU de consumo actual; el tamaño mínimo viable exige un clúster multi-GPU de gama alta.
+- Opciones de despliegue: vLLM (imagen `vllm/vllm-openai:amazon-fmr-ergo`, PR #71117) y SGLang (PR #54467). No hay soporte documentado para llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponible; no se han publicado mediciones de rendimiento en serving.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Activos por token | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Contexto | Licencia | Formato | Estado de validacion |
 |---|---|---|---|---|---|
-| Atlas3D/Ergo-1.1T-Cleaved-50pct-MXFP4 | 564,25B | 56,85B | no disponible | amazon-ergo-open-weight-license | Hugging Face, 213 descargas |
-| Amazon-FMR/Ergo (base) | 1.105,55B | 56,91B | no disponible | amazon-ergo-open-weight-license | Hugging Face |
-| low_total_cm (variante hermana) | 564,25B | 56,85B | no disponible | amazon-ergo-open-weight-license | no disponible como checkpoint independiente en la información |
+| Atlas3D/Ergo-1.1T-Cleaved-50pct-MXFP4 | 564.252.925.824 | no disponible | amazon-ergo-open-weight-license | safetensors MXFP4 | Paridad en 1 capa real y tests sinteticos; serving sin probar |
+| Amazon-FMR/Ergo (base) | no disponible (aprox. 1,1T segun el nombre del checkpoint) | no disponible | amazon-ergo-open-weight-license | safetensors | Modelo upstream de referencia |
+| Alternativas de tamano comparable | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa con modelos de otros desarrolladores (por ejemplo, otros MoE de escala similar) no está disponible en la información proporcionada.
+No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos de la misma categoría en la información proporcionada, por lo que la comparativa cuantitativa no está disponible.
 
 ## Limitaciones y advertencias
-- El modelo solo declara soporte de inglés; no se garantiza calidad en otros idiomas.
-- La poda degrada notablemente el rendimiento en prosa: la precisión de siguiente token cae del 66,23 al 43,59 por ciento y la KLD sube a 1,30393, frente a una degradación mucho menor en Code+Math (63,43 a 62,61 por ciento). No es recomendable para generación de texto general de alta calidad.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones específicas de factualidad.
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Longitud de contexto no especificada; no se puede garantizar el comportamiento en conversaciones de contexto largo.
-- Licencia Amazon Ergo Open-Weights License: es necesario revisar LICENSE.md para conocer las restricciones de uso comercial, que no se detallan en la información disponible.
-- El checkpoint no ha sido reentrenado ni ajustado; hereda cualquier limitación del modelo base Amazon-FMR/Ergo.
-- El uso del kernel persistente de expertos en SGLang no está disponible para esta variante de 128 expertos y cae a la ruta regular.
-- La licencia se distribuye byte a byte idéntica al modelo base, por lo que las obligaciones de atribución y uso se mantienen.
+
+- Degradación medida en prosa sin recuperación: KLD de 1,30393 y caída de precisión next-token del 66,23 % al 43,59 %. No usar para tareas de generación de prosa de calidad sin evaluación propia.
+- Validación incompleta: no se ha ejecutado una pasada completa de 64 capas sobre el checkpoint repackado; la paridad solo se midió en la capa L31 y en tests sintéticos. El propio autor marca `certifies_zero_unknowns: false`.
+- Serving no probado: el arranque de vLLM y SGLang en 4× H200/B200/B300 y 8× H100, así como el ajuste de VRAM y caché KV, están declarados como no testeados.
+- Sin evaluación de seguridad: no se ha aplicado el Frontier Model Safety Framework de Amazon; el comportamiento de rechazo y los guardrails agénticos pueden haber cambiado tras eliminar el 50 % de expertos.
+- Idiomas: solo inglés; sin evaluación en dominios no ingleses.
+- Contexto largo: no evaluado en tareas de 1M tokens, pese a la asociación del modelo base con esa ventana.
+- Riesgo de alucinación: no cuantificado en la información disponible; la poda sin fine-tuning de recuperación incrementa el riesgo en dominios fuera de Code+Math.
+- Licencia: `amazon-ergo-open-weight-license` (license: other); es imprescindible revisar `LICENSE.md` antes de cualquier uso comercial, ya que las condiciones no se detallan en la información proporcionada.
+- Integridad de checksums: `SHA256SUMS.txt` incluye una entrada para un `README.md` anterior; editar la documentación sin regenerar el fichero deja ese digest desactualizado, aunque los 65 shards y los 10 ficheros companion permanecen intactos.
+- Procedencia de la poda en fichero separado: `cleave_manifest.json` contiene los expertos conservados por capa; las herramientas que solo lean `config.json` no verán el detalle de la poda.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/Atlas3D/Ergo-1.1T-Cleaved-50pct-MXFP4
 - Modelo base: https://huggingface.co/Amazon-FMR/Ergo
-- Herramienta de poda: https://huggingface.co/Atlas3D/ergo-1t-cleave-atlas
-- Licencia: LICENSE.md (incluido en el repositorio)
-- vLLM PR #71117: no disponible como enlace directo en la información proporcionada
-- SGLang PR #54467: no disponible como enlace directo en la información proporcionada
+- Repositorio de tests de repackado (referenciado en la model card): `Atlas3D/ergo-1t-cleave-atlas` (ruta del repositorio no disponible como URL completa en la información proporcionada)
+- vLLM PR #71117 (imagen `vllm/vllm-openai:amazon-fmr-ergo`): no disponible como URL en la información proporcionada
+- SGLang PR #54467: no disponible como URL en la información proporcionada

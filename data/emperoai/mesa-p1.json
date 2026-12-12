@@ -30,8 +30,8 @@
     "base_model:finetune:yandex/AliceAI-Foundation-80B-A3B-Base",
     "region:us"
   ],
-  "likes": 3,
-  "downloads_30d": 0,
+  "likes": 4,
+  "downloads_30d": 16,
   "trending_score": 0,
   "parameters": 79417927300,
   "parameters_human": "79.42B",

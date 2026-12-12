@@ -2,92 +2,102 @@
 
 ## Resumen
 
-ACT (Action Chunking Transformer) para apilar vasos, entrenado sobre el dataset `LunLi/cup_stacking_r3` en un entorno de simulacion Isaac Sim. Es un checkpoint intermedio del proyecto de curso "physical-ai26" del autor LunLi, concebido como baseline antes de la ronda 4 y conservado para comparacion con el checkpoint final `LunLi/act_cup_stacking_r4`.
+ACT (Action Chunking Transformer) para apilado de vasos (cup stacking), publicado por el usuario LunLi como parte de un curso de IA fisica. Se trata de un modelo de politica robotica (vision-lenguaje-accion, aunque sin componente linguistico) entrenado con la libreria LeRobot de Hugging Face sobre el dataset propio `LunLi/cup_stacking_r3`, generado en Isaac Sim. El checkpoint parte de un entrenamiento base de 50.000 pasos y se afina durante 20.000 pasos adicionales con aumento de datos basado en frames obsoletos (stale-frame augmentation).
 
-El modelo parte de un `act_r3` entrenado 50.000 pasos y se afina 20.000 pasos adicionales con aumento de datos basado en fotogramas obsoletos (stale-frame augmentation). Con 51,67 millones de parametros y un repositorio de 0,2 GB, es un modelo compacto de politica visomotora, no un modelo de lenguaje: no genera texto ni razona, sino que predice secuencias de acciones de robot a partir de observaciones visuales.
+El modelo resuelve una tarea concreta de manipulacion: apilar vasos en un entorno simulado. No es un modelo de proposito general, sino un artefacto de investigacion reproducible que sirve como linea base (baseline) antes de una cuarta ronda de entrenamiento. Su relevancia es metodologica: documenta una receta de entrenamiento concreta (ACT + temporal ensembling + re-planificacion cada 20 pasos) y ofrece resultados de evaluacion oficial medidos sobre multiples semillas, lo que permite comparar variantes.
 
-Su relevancia es acotada y practica: sirve como referencia reproducible de ingenieria de entrenamiento (ensamblado temporal, frecuencia de replanificacion, robustez a latencia de sensores) para quien trabaje con LeRobot en tareas de manipulacion. La evaluacion oficial reporta 398/400 en modo ensamblado temporal sobre las semillas 1-7 y 42, y 140/150 en la variante de replanificacion cada 20 pasos sobre las semillas 1, 2 y 42.
+Con 51,67 millones de parametros y un repositorio de 0,2 GB, es un modelo pequeno y ligero, disenado para inferencia en tiempo real en robots simulados o reales de bajo coste. La model card indica explicitamente que se conserva para comparacion con el checkpoint de la ronda 4, que es el envio definitivo del proyecto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ACT (Action Chunking Transformer), politica visomotora con encoder visual y decoder transformer de acciones |
+| Arquitectura | ACT (Action Chunking Transformer) |
 | Parametros totales | 51.673.736 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; ventana de observacion y horizonte de accion definidos por configuracion) |
-| Tipos de cuantizacion | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF publicadas) |
 | Idiomas soportados | no disponible (modelo de robotica, sin capacidades linguisticas) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (libreria lerobot) |
+| Formato de pesos | safetensors |
+| Libreria | lerobot |
+| Pipeline | robotics |
+| Dataset de entrenamiento | LunLi/cup_stacking_r3 |
+| Pasos de entrenamiento | 50.000 (base) + 20.000 (fine-tuning con stale-frame augmentation) |
+| Tamano del repositorio | 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-ACT es un transformer de troceado de acciones: un backbone visual procesa las imagenes de camara y un decoder autorregresivo predice un bloque de acciones futuras (chunk), lo que reduce el error de acumulacion frente a politicas paso a paso. El checkpoint se entrena sobre `LunLi/cup_stacking_r3`, un dataset de demostraciones de apilado de vasos generado en Isaac Sim.
+ACT (Action Chunking Transformer) es una arquitectura de politica visomotora basada en transformer que predice secuencias de acciones (chunks) a partir de observaciones visuales, en lugar de acciones individuales paso a paso. El modelo consume imagenes de camara y el estado del robot, y emite un bloque de acciones futuras que se ejecutan de forma abierta o con ensamblado temporal.
 
-El proceso de entrenamiento consta de dos fases: 50.000 pasos sobre el dataset base (`act_r3`) y 20.000 pasos adicionales de ajuste fino con stale-frame augmentation, una tecnica que simula retrasos de fotogramas para hacer la politica mas robusta a latencias reales de sensores. El repositorio incluye dos configuraciones de inferencia: la raiz con ensamblado temporal (`n_action_steps=1`, coeficiente 0,01) y `h20/config.json`, que replanifica cada 20 pasos. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
+El entrenamiento se realizo en dos fases: una base de 50.000 pasos sobre el dataset `LunLi/cup_stacking_r3`, seguida de un fine-tuning de 20.000 pasos con aumento de datos de frames obsoletos (stale-frame augmentation), una tecnica que introduce desfases temporales en las observaciones para hacer la politica mas robusta a latencias de inferencia y a frames retrasados. El dataset se genero en Isaac Sim, segun las etiquetas del repositorio.
+
+La configuracion de inferencia incluye dos variantes: la raiz usa temporal ensembling con `n_action_steps=1` y coeficiente 0,01; la carpeta `h20/config.json` replanifica cada 20 pasos. La model card advierte que, para ejecutar la variante h20, hay que copiar la carpeta y colocar el fichero de configuracion en la copia, sin sobrescribir el `config.json` raiz. No se documentan detalles sobre el numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO, que no aplican a este tipo de modelo.
 
 ## Capacidades
 
-- Prediccion de secuencias de acciones de robot (action chunking) para tareas de manipulacion.
-- Percepcion visual a partir de observaciones de camara en simulacion Isaac Sim.
-- Apilado de vasos como tarea especifica entrenada.
-- Ensamblado temporal de predicciones para suavizar la salida de acciones.
-- Replanificacion configurable (cada 20 pasos en la variante `h20`).
-- Robustez a fotogramas obsoletos gracias al aumento de datos con stale frames.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
+- Control visomotor para manipulacion robotica: predice chunks de acciones a partir de observaciones visuales y estado del robot.
+- Ejecucion de la tarea de apilado de vasos (cup stacking) en entornos simulados tipo Isaac Sim.
+- Ensamblado temporal de acciones (temporal ensembling) para suavizar la ejecucion y reducir ruido en las predicciones.
+- Replanificacion periodica configurable (variante h20, cada 20 pasos).
+- Robustez a frames obsoletos o retrasados gracias al aumento de datos aplicado en el fine-tuning.
+- No soporta tool calling, function calling, agentes multi-paso ni razonamiento textual.
+- No tiene capacidades multilingues, de vision general, audio ni modo thinking: es una politica robotica especializada, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Baseline de referencia en experimentos de apilado: util para comparar variantes de entrenamiento (aumento de datos, frecuencia de replanificacion) contra un punto de partida reproducible con metricas publicadas.
-- Investigacion sobre robustez a latencia: el ajuste con stale-frame augmentation permite estudiar como degrada una politica ACT cuando los fotogramas llegan con retraso, un escenario habitual en robots reales.
-- Evaluacion de ensamblado temporal: la configuracion raiz (`n_action_steps=1`, coeficiente 0,01) sirve para medir el efecto del suavizado de acciones frente a la replanificacion cada 20 pasos.
-- Docencia y cursos de IA fisica: el modelo y el repositorio de codigo asociado permiten reproducir el pipeline completo de LeRobot en un entorno simulado.
-- Pruebas de simulación a realidad: al estar entrenado en Isaac Sim, es un candidato para experimentos de transferencia a un brazo real en tareas de pick-and-place de objetos cilindricos.
-- Integracion en pipelines LeRobot: sirve como checkpoint de politica dentro de flujos de entrenamiento e inferencia de LeRobot para validar configuraciones antes de lanzar entrenamientos largos.
+- Linea base reproducible para experimentos de apilado de vasos: sirve para comparar el efecto de cambios en la receta de entrenamiento frente al checkpoint de la ronda 4 (`LunLi/act_cup_stacking_r4`), que es el envio definitivo del proyecto.
+- Docencia y cursos de IA fisica: el modelo y su codigo asociado permiten reproducir un pipeline completo de LeRobot, desde la generacion de datos en Isaac Sim hasta la evaluacion con multiples semillas.
+- Investigacion sobre robustez a latencia: el fine-tuning con stale-frame augmentation lo convierte en un caso de estudio para medir como afectan los retrasos de inferencia a politicas visomotoras.
+- Evaluacion de estrategias de ensamblado temporal: las dos configuraciones publicadas (temporal ensembling con `n_action_steps=1` y replanificacion cada 20 pasos) permiten comparar politicas de ejecucion sobre el mismo checkpoint.
+- Prototipado de control robotico de bajo coste: con 51,67 millones de parametros y 0,2 GB, cabe en GPUs de consumo y permite iterar rapidamente en simulacion antes de transferir a hardware real.
+- Referencia para pipelines de LeRobot: el repositorio y el codigo del proyecto en GitHub sirven como plantilla para entrenar y evaluar politicas ACT en otras tareas de manipulacion.
+- Validacion de tecnicas de aumento de datos en robotica: el modelo documenta una receta concreta (20.000 pasos de fine-tuning con frames obsoletos) que puede replicarse en otros dominios de manipulacion.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la model card son las tasas de exito de la evaluacion oficial:
+Los unicos resultados publicados son las evaluaciones oficiales de la model card, expresadas como exitos sobre intentos totales:
 
-| Configuracion | Metrica | Resultado | Semillas |
-|---|---|---|---|
-| Ensamblado temporal (raiz) | Exito | 398/400 | 1-7 y 42 |
-| Replanificacion cada 20 pasos (`h20`) | Exito | 140/150 | 1, 2 y 42 |
+| Configuracion | Resultado | Semillas |
+|---|---|---|
+| Temporal ensembling (`n_action_steps=1`, coeff 0,01) | 398/400 | 1-7 y 42 |
+| Replanificacion cada 20 pasos (h20) | 140/150 | 1, 2, 42 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que no aplican a este tipo de modelo.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, ya que no aplican a un modelo de robotica.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; con 51,67 M de parametros en fp32 el peso ocupa aproximadamente 0,2 GB, por lo que la VRAM dominante sera la del encoder visual y los buffers de inferencia.
-- GPU recomendadas: cualquier GPU con soporte CUDA es suficiente por tamano; no se especifican modelos concretos en la informacion disponible.
-- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU consumer moderna, aunque el dato no esta confirmado en la model card.
-- Opciones de despliegue: libreria LeRobot; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables a una politica de robotica).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en precision completa (51,67 millones de parametros, aproximadamente 0,2 GB de pesos en safetensors); el consumo real dependera del codigo de LeRobot y del buffer de imagenes.
+- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM es suficiente; una RTX 3060, RTX 4060 o superior cubre holgadamente la inferencia.
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU moderna de consumo, e incluso podria ejecutarse en CPU para pruebas lentas.
+- Opciones de despliegue: libreria LeRobot (formato nativo del checkpoint); no se han publicado variantes GGUF ni soporte documentado para vLLM, TGI, llama.cpp u Ollama, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la informacion proporcionada; la variante h20 replanifica cada 20 pasos, lo que reduce la frecuencia de inferencia necesaria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Resultado publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LunLi/act_cup_stacking_r3s | 51,67 M | Apilado de vasos (ACT) | no aplica | no disponible | Hugging Face |
-| LunLi/act_cup_stacking_r4 | no disponible | Apilado de vasos (ACT) | no aplica | no disponible | Hugging Face |
-| act_r3 (base) | no disponible | Apilado de vasos (ACT) | no aplica | no disponible | Referenciado en la model card |
+| LunLi/act_cup_stacking_r3s | 51,67 M | no disponible | 398/400 (TE), 140/150 (h20) | no disponible | Hugging Face |
+| LunLi/act_cup_stacking_r4 | no disponible | no disponible | no disponible en la informacion | no disponible | Hugging Face (checkpoint de envio) |
+| ACT original (referencia de arquitectura) | no disponible | no disponible | no disponible | no disponible | Paper y repositorio publicos |
 
-La comparativa directa con `act_cup_stacking_r4` es el proposito declarado del checkpoint; no se dispone de sus metricas en la informacion proporcionada.
+No se dispone de datos suficientes para comparar con otras politicas ACT de la misma tarea fuera del propio proyecto del autor.
 
 ## Limitaciones y advertencias
 
-- Modelo especifico de una unica tarea (apilado de vasos) y de un unico entorno simulado (Isaac Sim); no generaliza a otras tareas sin reentrenamiento.
-- No es un modelo de lenguaje: no procesa texto, no responde preguntas y no admite instrucciones en lenguaje natural.
-- El rendimiento reportado (398/400 y 140/150) procede de evaluacion en simulacion; no hay evidencia de transferencia a robot real.
-- Licencia no disponible: no se puede confirmar el uso comercial ni las condiciones de redistribucion.
-- Riesgo de sobreajuste al dataset `cup_stacking_r3` y a las condiciones visuales de Isaac Sim.
-- Cero descargas y cero likes en el momento de la consulta: sin validacion externa por parte de la comunidad.
-- Sin documentacion sobre sesgos, datos de entrenamiento ni procedencia de las demostraciones.
+- Modelo especializado en una unica tarea (apilado de vasos) y un unico entorno simulado (Isaac Sim); no generaliza a otras tareas de manipulacion sin reentrenamiento.
+- No es un modelo de lenguaje: no procesa texto, no responde preguntas y no tiene capacidades de razonamiento simbolico.
+- El rendimiento reportado (398/400 y 140/150) corresponde a evaluaciones en simulacion; no hay evidencia publicada de transferencia a un robot real.
+- La licencia no esta disponible, por lo que no puede confirmarse si se permite uso comercial; conviene contactar con el autor antes de cualquier uso en produccion.
+- La model card advierte de un detalle operativo: la variante h20 requiere copiar la carpeta y colocar el fichero de configuracion en la copia, sin sobrescribir el `config.json` raiz; ignorar esto puede producir una configuracion incorrecta.
+- Riesgo de sobreajuste al dataset y a las condiciones de iluminacion, camara y disposicion de objetos del simulador; cambios en el entorno pueden degradar el exito de la tarea.
+- No se documentan sesgos, riesgos de alucinacion ni limitaciones de contexto o idioma en el sentido habitual, ya que no aplican a este tipo de modelo.
+- El checkpoint se conserva como linea base y no como version final; el autor recomienda la ronda 4 para el envio definitivo del proyecto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/LunLi/act_cup_stacking_r3s
-- Dataset: https://huggingface.co/datasets/LunLi/cup_stacking_r3
-- Checkpoint de comparacion: https://huggingface.co/LunLi/act_cup_stacking_r4
+- Dataset de entrenamiento: https://huggingface.co/datasets/LunLi/cup_stacking_r3
+- Checkpoint de la ronda 4: https://huggingface.co/LunLi/act_cup_stacking_r4
 - Codigo del proyecto (rama `cup-stacking`): https://github.com/LiLOUIS0803/physical-ai26-course-project
+- Libreria LeRobot: https://github.com/huggingface/lerobot

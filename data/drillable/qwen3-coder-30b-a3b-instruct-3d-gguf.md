@@ -2,100 +2,108 @@
 
 ## Resumen
 
-Drillable-3D es una compresión del modelo Qwen3-Coder-30B-A3B-Instruct, desarrollado originalmente por Alibaba Qwen y adaptado por Drillable mediante una técnica propietaria de compresión tridimensional que combina poda de expertos, poda de profundidad y cuantización de precisión mixta. El resultado es un checkpoint GGUF de 6,54 GiB que cabe en un Mac de 16 GB o en GPUs consumer de 8-12 GB, manteniendo capacidad de generación de código cercana al modelo original.
+Qwen3-Coder-30B-A3B-Instruct-3D es una compresión del modelo Qwen3-Coder-30B-A3B-Instruct de Alibaba, publicada por el usuario Drillable. Se trata de un modelo MoE (mezcla de expertos) de la familia Qwen3 orientado a generación de código, que ha sido reducido mediante una técnica propietaria de compresión tridimensional que combina poda de expertos (64 de 128), reducción de profundidad (44 de 48 capas) y cuantización de precisión mixta. El resultado es un GGUF de 6,54 GiB que cabe en un portátil de 16 GB de RAM o en una GPU consumer de 8-12 GB, ejecutable con llama.cpp, Ollama y LM Studio sin kernels personalizados.
 
-El modelo base es un transformer MoE con 128 expertos y 48 capas, 30.500 millones de parámetros totales y 3.300 millones activos por token, entrenado específicamente para tareas de código. La compresión Drillable-3D reduce la arquitectura a 64 expertos y 44 capas, logrando un archivo un 61% más pequeño que el cuantizado estándar a 4 bits (~16 GiB) sin degradación estadísticamente significativa frente a alternativas de poda 1D más grandes.
+El modelo base Qwen3-Coder-30B-A3B-Instruct es un MoE con 30.000 millones de parámetros totales y aproximadamente 3.300 millones activos por token, con una ventana de contexto nativa de 256K tokens y soporte de tool calling. La versión 3D de Drillable preserva esas capacidades (contexto largo y llamada a herramientas) a una fracción del coste de memoria, a cambio de una pérdida medible de precisión en tareas de código de un solo intento.
 
-Su relevancia actual radica en que permite ejecutar un modelo de código de clase 30B en hardware de consumo con contexto de 32K, manteniendo compatibilidad nativa con llama.cpp, Ollama y LM Studio sin kernels personalizados ni forks del runtime.
+La relevancia de esta ficha reside en que ofrece una alternativa práctica para desarrolladores que quieren un asistente de código local con contexto largo y agentes multi-turno en hardware modesto, sacrificando algo de precisión puntual frente a modelos densos más grandes pero mucho más lentos en el mismo equipo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen3-MoE), 64 expertos × 44 capas tras compresión Drillable-3D |
-| Parametros totales | 14.746.317.824 (checkpoint comprimido); base original: 30.500 millones |
-| Parametros activos | 3.300 millones (modelo base); no disponible para el checkpoint comprimido |
-| Longitud de contexto | 32K tokens (recomendado 16K-32K en 16 GB); contexto nativo del base: 256K |
-| Tipos de cuantizacion | Q3_K_S (6,54 GiB) e IQ3_M con imatrix (6,59 GiB) |
-| Idiomas soportados | No disponible (el modelo base soporta principalmente inglés y chino, más multilingüe limitado) |
+| Arquitectura | Transformer MoE (qwen3_moe), podado a 64/128 expertos y 44/48 capas |
+| Parámetros totales | 14.746.317.824 (según safetensors del repo; el modelo base declara 30B-A3B) |
+| Parámetros activos | Aproximadamente 3.300 millones por token |
+| Longitud de contexto | 256K tokens (heredada del modelo base; el ejemplo de la model card usa 16.384) |
+| Tipos de cuantización | Q3_K_S (Q3KS) e IQ3_M (IQ3M), con precisión mixta e imatrix |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp); existe variante MLX separada |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3-Coder-30B-A3B-Instruct es un transformer con arquitectura Mixture-of-Experts de 128 expertos y 48 capas, con 30.500 millones de parámetros totales y 3.300 millones activos por token. Fue entrenado por Alibaba Qwen sobre un corpus masivo de código y texto, con fases de preentrenamiento, ajuste supervisado y optimización por preferencias (RLHF/DPO) orientadas a instrucciones de programación.
+El modelo base es un transformer de tipo mezcla de expertos con 128 expertos por capa y activación dispersa, diseñado por Alibaba para tareas de código. La versión 3D aplica una compresión conjunta en tres ejes: poda de expertos (de 128 a 64), reducción de profundidad (de 48 a 44 capas) y cuantización de precisión mixta guiada por imatrix. Esta combinación permite reducir el peso en disco hasta 6,54 GiB, por debajo incluso de una cuantización de 1 bit del mismo modelo padre (UD-TQ1_0, 7,46 GiB).
 
-La compresión Drillable-3D aplica una poda conjunta en tres ejes: reduce expertos de 128 a 64, capas de 48 a 44, y aplica cuantización de precisión mixta. Según el autor, esta aproximación multidimensional supera a la poda 1D REAP estándar, que al reducir a tamaño similar (6,5 GiB) pierde 13 puntos porcentuales de rendimiento. El checkpoint resultante mantiene compatibilidad total con llama.cpp estándar, sin necesidad de kernels personalizados ni forks del runtime.
+No se dispone de información sobre el proceso de entrenamiento posterior del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) en la información proporcionada. La model card indica que la compresión 3D se realizó sin kernels personalizados y que el resultado es compatible con llama.cpp estándar, Ollama y LM Studio. La técnica de poda se etiqueta como REAP en los tags, aunque la descripción detalla una compresión multidimensional propia de Drillable.
 
 ## Capacidades
 
-- Generación de código en Python, con rendimiento medido de 82,3% en HumanEval-164 y 73,0% en MBPP-200.
-- Resolución de bugs en repositorios reales (52% en Repo-Bug-25) y casos límite (80% en Edge-Stress-25).
-- Razonamiento multi-paso y tareas de instrucción conversacional (pipeline text-generation, tag conversational).
-- Soporte de tool calling y function calling heredado del modelo base Qwen3-Coder.
-- Capacidades de agente y razonamiento multi-paso propias de la familia Qwen3-Coder.
-- Ejecución local nativa en llama.cpp, Ollama y LM Studio con Flash Attention.
-- Compatible con endpoints OpenAI mediante `llama-server`.
-- Capacidades multilingües limitadas heredadas del base (no verificadas en el checkpoint).
+- Generación de código en Python y otros lenguajes, con énfasis en funciones ejecutables y tareas de reparación de bugs en repositorios.
+- Razonamiento multi-turno y flujos agénticos en entornos de desarrollo integrado (IDE).
+- Soporte de tool calling y function calling, heredado del modelo base Qwen3-Coder.
+- Ventana de contexto larga (256K tokens en el modelo base) adecuada para conversaciones extensas y contexto de repositorio.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo de razonamiento extendido (etiquetas think) heredado de la familia Qwen3, aunque no se detalla su comportamiento tras la compresión.
+- Ejecución local en hardware consumer (16 GB de RAM o GPU de 8-12 GB) con latencia interactiva.
 
 ## Casos de uso
 
-- Asistencia de código en portátiles de 16 GB: el archivo de 6,54 GiB permite ejecutar el modelo junto con IDE, navegador y 32K de contexto en un Mac M4 de 16 GB, algo imposible con el cuantizado estándar de ~16 GiB.
-- Autocompletado y generación en GPUs consumer de 8-12 GB: cabe en RTX 3060/4060 Ti y similares, habilitando un asistente de código local sin dependencia de la nube.
-- Endpoint local compatible con OpenAI: mediante `llama-server` se puede exponer el modelo en el puerto 8080 y conectarlo a herramientas que usen la API de OpenAI (Continue, Cline, Aider).
-- Reparación de bugs en repositorios: el rendimiento medido en Repo-Bug-25 (52%) lo hace útil para tareas de depuración asistida sobre fragmentos de código con tests unitarios.
-- Generación de tests unitarios y código de validación: su rendimiento en MBPP y HumanEval lo respalda para producir funciones Python verificables por ejecución.
-- Prototipado rápido en entornos con recursos limitados: ideal para desarrolladores que quieren un modelo de código de clase 30B sin infraestructura GPU dedicada.
-- Integración en pipelines de CI/CD locales: al ser GGUF compatible con llama.cpp, puede ejecutarse en runners sin GPU dedicada con cuantización Q3.
+- Asistente de código en IDE local: el modelo puede mantener conversaciones multi-turno con contexto de hasta 256K tokens, lo que permite cargar archivos completos o fragmentos de repositorio y recibir sugerencias contextualizadas sin salir del equipo del desarrollador.
+- Generación de funciones y tests unitarios: con un 82,3% en HumanEval y un 73,0% en MBPP, es adecuado para producir funciones Python ejecutables y tests asociados en un flujo de trabajo iterativo, aceptando que en casos límite puede requerir un segundo intento.
+- Reparación de bugs en repositorios: la evaluación incluye 25 tareas de tipo Repo-Bug con un 66% de éxito, lo que lo hace útil para tareas de depuración asistida donde el contexto del repositorio es relevante.
+- Agente de CI/CD con tool calling: al soportar function calling y ejecutarse tras un endpoint compatible con OpenAI (llama-server), puede integrarse en pipelines para revisar diffs, ejecutar comandos y proponer parches en un bucle agéntico.
+- Prototipado rápido en portátiles de 16 GB: con 27-29 tok/s a 4K de contexto en un M4, permite iterar en tiempo real sobre código sin depender de la nube ni de GPU dedicada.
+- Despliegue en GPU consumer de 8-12 GB: al ocupar 6,54 GiB en disco, deja margen para el contexto y el sistema en tarjetas como la RTX 3060 de 12 GB o la RTX 4060 Ti de 16 GB, habilitando un endpoint de código local para un equipo pequeño.
+- Evaluación y experimentación con técnicas de compresión: útil para investigadores que quieran comparar poda de expertos, reducción de profundidad y cuantización mixta sobre un mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor sobre 414 tareas ejecutables de Python en Apple M4 de 16 GB, greedy (temp=0.0):
+Resultados publicados en la model card sobre 414 tareas de código Python evaluadas con ejecución real de tests unitarios (HumanEval 164, MBPP 200, Repo-Bug 25, Edge-Stress 25) en un Apple M4 de 16 GB:
 
-| Modelo | Runtime | Tamano disco | HumanEval (164) | MBPP (200) | Repo+Edge (50) | Total 414 |
+| Modelo | Runtime | Tamaño | HumanEval | MBPP | Repo + Edge | Total 414 |
 |---|---|---|---|---|---|---|
-| Drillable-3D Q3KS (64E × 44L) | llama.cpp | 6,54 GiB | 82,3% | 73,0% | 66% | 75,85% |
-| Drillable-3D MLX (64E × 44L) | mlx-lm | 6,61 GiB | 83,5% | 73,0% | 58% | 75,36% |
-| 1D REAP-62% (48E × 48L) | mlx-lm | 6,51 GiB | 75,6% | 67,5% | 42% | 67,63% |
-| 1D REAP-50 (64E × 48L) | mlx-lm | 8,41 GiB | 86,0% | 75,0% | 62% | 77,78% |
+| Drillable-3D Q3KS (este repo) | llama.cpp | 6,54 GiB | 82,3% | 73,0% | 66% | 75,9% (314/414) |
+| Drillable-3D MLX | mlx-lm | 6,61 GiB | 83,5% | 73,0% | 58% | 75,4% (312/414) |
+| 1D REAP-62% (base mismo tamaño) | mlx-lm | 6,51 GiB | 75,6% | 67,5% | 42% | 67,6% (280/414) |
+| 1D REAP-50 (+1,9 GiB) | mlx-lm | 8,41 GiB | 86,0% | 75,0% | 62% | 77,8% (322/414) |
 
-Comparación estadística: frente a 1D REAP-62% del mismo tamaño, Drillable-3D Q3KS obtiene +8,22 pp (McNemar p = 0,000045). Frente a 1D REAP-50 (8,41 GiB, 22,2% más grande), la diferencia de +1,9 pp no es significativa (p = 0,322).
+Comparación de compromiso frente a un denso de 14B y cuantizaciones de 1 bit (122 funciones Python independientes, primer intento pass@1, M4 de 16 GB):
 
-Velocidad nativa en M4 16 GB (B=1): Q3KS 39,1 tok/s en contexto corto y 27,1 tok/s a 4K de contexto (356 tok/s de prefill a 4K); IQ3M 46,1 tok/s en corto y 28,9 tok/s a 4K (387 tok/s de prefill).
+| Modelo | Tamaño | Parámetros activos | Velocidad a 4K | Pass@1 primer intento (n=122) |
+|---|---|---|---|---|
+| Drillable-3D Q3KS (GGUF) | 6,54 GiB | 3,3B | 27,1 tok/s (3,0×) | 80,3% (98/122) |
+| Drillable-3D MLX | 6,61 GiB | 3,3B | 40,1 tok/s (4,4×) | 79,5% (97/122) |
+| Qwen2.5-Coder-14B-Instruct-IQ3_M | 6,44 GiB | 14,7B | 9,1 tok/s (1,0×) | 90,2% (110/122) |
+| unsloth/Qwen3-Coder-30B-A3B (UD-TQ1_0) | 7,46 GiB | 3,3B | — | no cabe en ≤ 6,6 GiB |
+
+Rendimiento en Apple M4 16 GB (B=1):
+
+| Cuantización | Decodificación corta | Decodificación a 4K | Prefill a 4K |
+|---|---|---|---|
+| Q3KS (6,54 GiB) | 39,1 tok/s | 27,1 tok/s | 356 tok/s |
+| IQ3M (6,59 GiB) | 46,1 tok/s | 28,9 tok/s | 387 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: ~6,5 GiB en disco; ~10,1 GiB de pico de RAM a 4K de contexto (referencia del autor para el modelo de 8,41 GiB; el de 6,54 GiB requiere menos).
-- Cabe en Mac de 16 GB (M4 medido) con IDE y 32K de contexto abiertos.
-- Cabe en GPUs consumer de 8-12 GB (RTX 3060, 4060 Ti, 4070) con cuantización Q3.
-- GPUs recomendadas para mayor velocidad: RTX 4090, A100, H100 (no medidas por el autor en este checkpoint).
-- Despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama, LM Studio; variante MLX para Apple Silicon.
-- Latencia/throughput medidos: 39,1 tok/s corto y 27,1 tok/s a 4K en M4 16 GB con Q3KS; 46,1 tok/s corto con IQ3M.
-- Flash Attention recomendado (`-fa on`) y `-ngl 99` para descarga completa en GPU.
+- VRAM/RAM estimada para inferencia: aproximadamente 6,5-7 GiB para los pesos; la model card reporta un pico de 10,1 GiB de RAM para el baseline REAP-50 de 8,41 GiB, por lo que se recomienda al menos 8 GB libres para el modelo 3D y 12-16 GB para trabajar con contexto largo.
+- GPU recomendadas: NVIDIA RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB, RTX 4090, A100 y H100 (estas dos últimas sobradas); en Apple Silicon, cualquier Mac con 16 GB unificados.
+- Cabe en GPU consumer: sí, en tarjetas de 8-12 GB, y en portátiles de 16 GB de RAM.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama, LM Studio y mlx-lm (para la variante MLX).
+- Latencia y throughput estimados: 27-29 tok/s a 4K de contexto y 39-46 tok/s en decodificación corta en un M4 de 16 GB; prefill de 356-387 tok/s a 4K. En GPU dedicada no se han publicado cifras en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tamano disco | HumanEval | Licencia |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Drillable-3D Q3KS | 64E × 44L (base 30B-A3B) | 32K recomendado (base 256K) | 6,54 GiB | 82,3% | Apache 2.0 |
-| 1D REAP-62% | 48E × 48L | 32K | 6,51 GiB | 75,6% | Apache 2.0 (derivado) |
-| 1D REAP-50 | 64E × 48L | 32K | 8,41 GiB | 86,0% | Apache 2.0 (derivado) |
-| Qwen3-Coder-30B-A3B-Instruct (4-bit estándar) | 128E × 48L | 256K | ~16 GiB | No medido aquí | Apache 2.0 |
+| Drillable-3D Q3KS (este repo) | 30B totales / 3,3B activos (podado) | 256K (base) | 75,9% en 414 tareas | Apache 2.0 | GGUF en HF |
+| Qwen3-Coder-30B-A3B-Instruct (base) | 30B totales / 3,3B activos | 256K | No disponible en esta ficha | Apache 2.0 | HF |
+| Qwen2.5-Coder-14B-Instruct-IQ3_M | 14,7B densos | No disponible | 90,2% pass@1 en 122 tareas | Apache 2.0 | GGUF en HF |
+| 1D REAP-50 (baseline de compresión) | 30B podado | No disponible | 77,8% en 414 tareas | Apache 2.0 | MLX en HF |
 
 ## Limitaciones y advertencias
 
-- Modelo derivado por compresión agresiva: la poda de expertos y capas puede degradar tareas distintas a las medidas (código Python). No se han evaluado matemáticas, razonamiento general ni otros lenguajes de programación.
-- Los benchmarks son del autor, sobre 414 tareas Python y un único hardware (M4 16 GB); no han sido replicados de forma independiente.
-- El contexto práctico recomendado es 32K, muy por debajo de los 256K nativos del modelo base; el contexto largo puede degradar el rendimiento en 16 GB.
-- Idiomas soportados no verificados en el checkpoint; el modelo base está orientado a inglés y chino principalmente.
-- Riesgo de alucinación de APIs y librerías inherente a modelos de código; los tests unitarios son imprescindibles en producción.
-- Sesgos heredados del corpus de entrenamiento del modelo base (no documentados en la información disponible).
-- Licencia Apache 2.0 permite uso comercial, pero el autor solicita mantener "Drillable-3D" en el nombre del archivo al redistribuir y establecer `base_model: drillable/Qwen3-Coder-30B-A3B-Instruct-3D-GGUF`.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta; madurez de la comunidad aún no contrastada.
+- La compresión 3D introduce una pérdida de precisión medible: 80,3% de pass@1 en el primer intento frente al 90,2% de un denso de 14B en el mismo tamaño, con necesidad de un segundo intento en aproximadamente 1 de cada 10 casos límite.
+- El modelo está podado a 64 de 128 expertos y 44 de 48 capas, por lo que no es equivalente al Qwen3-Coder-30B-A3B-Instruct original; los resultados del modelo base no se trasladan directamente.
+- Riesgo de alucinación inherente a los modelos de código, especialmente en APIs poco comunes o lógica de negocio específica; la evaluación se limita a Python y a tareas de tipo HumanEval/MBPP.
+- Idiomas soportados no disponibles en la información proporcionada; el énfasis de la evaluación es código Python en inglés.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base Qwen3-Coder y citar adecuadamente a Alibaba y a Drillable.
+- El rendimiento publicado se ha medido en Apple M4 de 16 GB con llama.cpp y mlx-lm; el throughput en GPU NVIDIA no está documentado en la información disponible.
+- La model card no detalla el proceso de entrenamiento ni la composición del dataset del modelo base, lo que limita la evaluación de sesgos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/drillable/Qwen3-Coder-30B-A3B-Instruct-3D-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct
+- Hugging Face (este repo): https://huggingface.co/drillable/Qwen3-Coder-30B-A3B-Instruct-3D-GGUF
 - Variante MLX: https://huggingface.co/drillable/Qwen3-Coder-30B-A3B-Instruct-3D-MLX
-- Sitio del autor: https://drillable.com
+- Modelo base: https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct
+- Drillable: https://drillable.com

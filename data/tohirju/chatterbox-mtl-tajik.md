@@ -2,80 +2,84 @@
 
 ## Resumen
 
-Tohirju/chatterbox-mtl-tajik es un modelo de síntesis de voz (text-to-speech) fine-tuneado sobre la arquitectura base ResembleAI/chatterbox, desarrollado por el autor Tohirju para el idioma tayiko (tg). Se trata de un modelo especializado en la generación de habla natural en una lengua de Asia Central con escasa representación en los sistemas TTS comerciales. El repositorio tiene un tamaño de 3,2 GB y su acceso está restringido (gated), por lo que requiere aceptar condiciones en Hugging Face antes de su descarga.
+Tohirju/chatterbox-mtl-tajik es un ajuste fino (finetune) del modelo Chatterbox de Resemble AI, especializado en síntesis de voz (text-to-speech) en lengua tayika (código ISO `tg`). Lo desarrolla el usuario Tohirju y se distribuye bajo licencia MIT, aunque el acceso al repositorio está restringido y requiere aceptar las condiciones en Hugging Face. El modelo hereda la arquitectura y el pipeline de Chatterbox, un TTS de código abierto orientado a clonación de voz y generación expresiva, y lo adapta a una lengua de bajos recursos dentro de la familia de lenguas túrquicas de Asia Central.
 
-El modelo hereda las capacidades del sistema Chatterbox de Resemble AI, que incluyen control de emociones, generación en tiempo real y clonación de voz zero-shot a partir de unos pocos segundos de audio. Al estar fine-tuneado específicamente para tayiko, pretende cubrir un hueco en la disponibilidad de voces sintéticas de alta calidad para esta lengua. Su relevancia actual radica en la creciente demanda de herramientas de accesibilidad, doblaje y asistentes de voz en idiomas minoritarios, donde los modelos multilingües genéricos suelen ofrecer resultados deficientes.
+La relevancia del modelo radica en su carácter de recurso lingüístico: el tayiko dispone de muy pocos sistemas TTS públicos de calidad, y este finetune cubre ese hueco reutilizando un backbone ya entrenado. El repositorio ocupa 3,2 GB, lo que sugiere pesos en precisión completa o fp16 junto con los componentes auxiliares del pipeline (encoder de voz, vocoder y tokenizador). El pipeline declarado es `text-to-speech` y la librería es `chatterbox`.
 
-La licencia MIT permite uso comercial sin restricciones, lo que facilita su integración en productos. Sin embargo, al ser un modelo derivado de Chatterbox, hereda sus limitaciones y requiere conocer las condiciones específicas de uso impuestas por el autor en el repositorio.
+No se dispone de información publicada sobre el número de parámetros, la longitud de contexto ni los datos exactos de entrenamiento empleados en el ajuste. La ficha refleja únicamente lo verificable en la información del repositorio y en las características conocidas del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (basado en ResembleAI/chatterbox) |
+| Arquitectura | Derivada de ResembleAI/chatterbox (TTS neuronal con clonación de voz); detalles internos no disponibles |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Tayiko (tg) |
+| Idiomas soportados | tayiko (`tg`) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (repositorio de 3,2 GB) |
+| Formato de pesos | no disponible (repo de 3,2 GB; presumiblemente safetensors/checkpoint, sin confirmar) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información pública detallada sobre la arquitectura interna del modelo base Chatterbox. Según la documentación oficial de Resemble AI, Chatterbox es un modelo de síntesis de voz de última generación, open source y con licencia MIT, que incorpora control de emociones, generación en tiempo real y clonación de voz zero-shot. El fine-tune para tayiko se ha realizado sobre este modelo base, pero no se especifican los datos de entrenamiento, el número de tokens ni las técnicas de ajuste empleadas (por ejemplo, si se usó fine-tuning supervisado, RLHF u otros). Tampoco se detalla si el entrenamiento se realizó sobre habla natural, transcripciones alineadas u otro tipo de corpus.
+El modelo es un finetune del checkpoint ResembleAI/chatterbox, un sistema TTS de código abierto de Resemble AI diseñado para síntesis de voz expresiva y clonación de voz zero-shot. La arquitectura concreta del backbone (componentes de encoder de texto, modelo acústico y vocoder) no se detalla en la información disponible; el tag `base_model:finetune:ResembleAI/chatterbox` confirma la relación de ajuste fino sobre el modelo original.
 
-La ausencia de información técnica impide evaluar innovaciones concretas del modelo adaptado. Se sabe que Chatterbox soporta múltiples idiomas en su versión original, pero este fine-tune se centra exclusivamente en tayiko, presumiblemente para mejorar la naturalidad y precisión fonética en dicha lengua.
+No se han publicado datos sobre el volumen de horas de audio tayiko utilizado, la composición del corpus, ni si hubo etapas de alineación o ajuste perceptual posteriores. Tampoco se documentan innovaciones técnicas específicas del finetune más allá de la adaptación lingüística al tayiko. Cualquier afirmación sobre número de tokens, dataset o metodología de entrenamiento sería especulativa y no se incluye.
 
 ## Capacidades
 
-- Generación de voz sintética en tayiko a partir de texto.
-- Clonación de voz zero-shot: puede imitar una voz a partir de aproximadamente 5 segundos de audio de referencia (capacidad heredada de Chatterbox).
-- Control de emociones en la síntesis, según las capacidades del modelo base.
-- Generación en tiempo real o casi tiempo real, dependiendo del hardware.
-- Soporte para inferencia local mediante la librería `chatterbox` de Hugging Face.
-- Posibilidad de uso en aplicaciones multilingües si se combina con otros modelos, aunque este checkpoint está especializado en tayiko.
+- Síntesis de voz (text-to-speech) en tayiko a partir de texto de entrada.
+- Clonación de voz, heredada de las capacidades del modelo base Chatterbox (condicionamiento por audio de referencia).
+- Generación de habla expresiva, según las características del backbone original.
+- Integración con la librería `chatterbox` para inferencia programática.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada más allá del condicionamiento de voz propio del TTS.
+- Cobertura multilingüe limitada al tayiko según el tag de idioma del repositorio; no se confirma soporte de otras lenguas.
 
 ## Casos de uso
 
-- Audiolibros y narración de contenido en tayiko: el modelo puede convertir textos largos en audio natural, facilitando el acceso a la literatura y documentación en esta lengua.
-- Asistentes de voz para aplicaciones móviles o dispositivos IoT dirigidos a hablantes de tayiko, aprovechando su capacidad de generación en tiempo real.
-- Doblaje de vídeos y material audiovisual: permite sustituir voces originales por síntesis en tayiko, útil para localización de contenido.
-- Accesibilidad para personas con discapacidad visual: integración en lectores de pantalla que necesiten voces de alta calidad en tayiko.
-- Sistemas de respuesta de voz interactiva (IVR) en servicios de atención al cliente para empresas que operan en Tayikistán o comunidades tayikas.
-- Creación de contenido educativo: generación de material de aprendizaje de idiomas, pronunciación y ejercicios de escucha en tayiko.
+- Locución de contenidos en tayiko para medios digitales: el modelo permite generar narraciones en tayiko sin depender de hablantes nativos en estudio, útil para podcasts, audionoticias y boletines.
+- Accesibilidad para hablantes de tayiko: conversión de texto a voz para lectores de pantalla y aplicaciones de accesibilidad dirigidas a una comunidad lingüística con escaso soporte TTS.
+- Preservación lingüística: generación de material audioeducativo en tayiko para escuelas y programas de revitalización, aprovechando la licencia MIT para uso institucional.
+- Doblaje y localización de vídeo: síntesis de pistas de voz en tayiko para contenidos formativos o divulgativos, con clonación de voz para mantener coherencia de locutor.
+- Asistentes de voz en tayiko: integración en interfaces conversacionales de dominio restringido (información pública, transporte, sanidad) donde se requiere salida de voz en la lengua local.
+- Prototipado de productos de voz: gracias a la licencia MIT y al ecosistema `chatterbox`, equipos pequeños pueden experimentar con TTS en tayiko sin costes de licencia, validando casos de negocio antes de invertir en datos propios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No existen métricas objetivas de calidad de síntesis (MOS, WER, etc.) ni comparaciones con otros modelos TTS para tayiko.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Tamaño del repositorio: 3,2 GB, lo que sugiere que el modelo puede ejecutarse en GPUs de consumo medio, aunque no se especifica la VRAM mínima.
-- No se indican requisitos concretos de VRAM ni GPUs recomendadas. Como referencia, modelos TTS de tamaño similar suelen requerir entre 4 y 8 GB de VRAM para inferencia en FP16.
-- Es probable que funcione en GPUs como RTX 3060, RTX 4060 o superiores, pero no hay confirmación oficial.
-- Opciones de despliegue: la librería `chatterbox` de Hugging Face es la vía principal; también podría usarse con frameworks de inferencia como TGI o vLLM si se adapta, aunque no está documentado.
+- VRAM estimada para inferencia: no disponible con precisión; el tamaño del repositorio (3,2 GB) sugiere que los pesos caben en GPUs de consumo con 8-12 GB de VRAM en fp16, aunque no se confirma.
+- GPU recomendadas: no disponible. Por el tamaño del artefacto, una RTX 3060/4060 con 8 GB o superior sería un punto de partida razonable, sin garantía documentada.
+- Cabe en GPU de consumo: probablemente sí, en función del componente vocoder y del modo de inferencia; no confirmado por el autor.
+- Opciones de despliegue: librería `chatterbox` (declarada en el repositorio). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que en general no aplican a pipelines TTS de este tipo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para realizar una comparativa fiable. Existen otros modelos TTS multilingües como VITS, Tacotron2 o Coqui TTS, pero no hay datos públicos sobre el rendimiento de este fine-tune en tayiko frente a ellos. Tampoco se conocen otros modelos específicos para tayiko con los que comparar. Por tanto, la comparativa se considera no disponible.
+| Modelo | Idioma principal | Parametros | Contexto | Licencia | Acceso |
+|---|---|---|---|---|---|
+| Tohirju/chatterbox-mtl-tajik | Tayiko | no disponible | no disponible | MIT | Restringido (gated) |
+| ResembleAI/chatterbox | Inglés y multilingüe | no disponible | no disponible | MIT | Abierto |
+| Coqui XTTS v2 | Multilingüe (incluye lenguas de bajos recursos limitadas) | no disponible | no disponible | Coqui Public Model License (no comercial) | Abierto |
+| VITS finetunes comunitarios | Variable por lengua | no disponible | no disponible | Variable | Abierto |
+
+La comparación cuantitativa no es posible con los datos disponibles; la tabla recoge solo atributos verificables de licencia y acceso.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar condiciones adicionales en Hugging Face antes de poder descargar el modelo, lo que puede limitar su uso en entornos automatizados.
-- Sin información sobre sesgos: al no publicarse detalles del corpus de entrenamiento, no se puede evaluar si existen sesgos de género, edad o dialecto en las voces generadas.
-- Riesgo de alucinación fonética: como todo modelo TTS, puede producir pronunciaciones incorrectas en palabras poco frecuentes o nombres propios no vistos durante el entrenamiento.
-- Limitación idiomática: el modelo está especializado en tayiko y no debe usarse para otros idiomas sin fine-tuning adicional.
-- Dependencia del modelo base Chatterbox: cualquier limitación de este (por ejemplo, en la gestión de emociones o en la clonación de voz) se hereda en este fine-tune.
-- Falta de documentación técnica: no se especifican parámetros, arquitectura interna ni metodología de entrenamiento, lo que dificulta la reproducibilidad y el diagnóstico de errores.
-- Para uso en producción, se recomienda realizar pruebas exhaustivas de calidad de audio y robustez antes de integrarlo en aplicaciones críticas.
+- Acceso restringido: el repositorio es gated y exige aceptar condiciones en Hugging Face antes de descargar los pesos.
+- Cobertura monolingüe: el tag de idioma es únicamente `tg`; no se garantiza un comportamiento correcto con texto en otras lenguas o con mezcla de scripts.
+- Sin datos de evaluación: no hay benchmarks publicados de naturalidad (MOS), inteligibilidad (WER) ni similitud de hablante, por lo que la calidad real del finetune no está verificada de forma independiente.
+- Riesgo de alucinación acústica: los sistemas TTS pueden producir artefactos, prosodia incorrecta o pronunciaciones erróneas en palabras poco frecuentes; en tayiko, con corpus limitados, este riesgo es mayor.
+- Sesgos de hablante: si el corpus de ajuste es reducido o de un solo locutor, la voz generada puede reproducir un acento o registro concreto y no representar la diversidad dialectal del tayiko.
+- Uso comercial: la licencia MIT lo permite, pero debe verificarse la licencia del modelo base y de los datos de voz empleados en el finetune, no documentados aquí.
+- Clonación de voz: la capacidad de clonación exige consentimiento explícito del hablante y cumplimiento de la normativa aplicable sobre deepfakes y protección de datos.
+- Mantenimiento incierto: el repositorio tiene 0 descargas y un único autor; no hay garantía de soporte, actualizaciones ni corrección de errores.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/Tohirju/chatterbox-mtl-tajik
-- Repositorio alternativo (posible versión anterior): https://huggingface.co/Tohirju/tajik-chatterbox
-- Repositorio de Chatterbox en GitHub: https://github.com/resemble-ai/chatterbox
-- Página oficial de Chatterbox en Resemble AI: https://www.resemble.ai/learn/models/chatterbox
-- Archivo de aplicación multilingüe de Chatterbox: https://github.com/resemble-ai/chatterbox/blob/master/multilingual_app.py
-- Otro repositorio del autor (sin relación aparente): https://huggingface.co/Tohirju/sl-shale
+- Modelo en Hugging Face: https://huggingface.co/Tohirju/chatterbox-mtl-tajik
+- Modelo base Chatterbox: https://huggingface.co/ResembleAI/chatterbox

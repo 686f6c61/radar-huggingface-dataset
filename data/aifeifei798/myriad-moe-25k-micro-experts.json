@@ -52,31 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "aifeifei798 (aifeifei) - Hugging Face",
-      "url": "https://huggingface.co/aifeifei798",
-      "snippet": "roleplay Project SmolMoE-8x135M: From Zero to a Custom Mixture-of-Experts Model"
-    },
-    {
-      "title": "aifeifei798 (aifeifei) - Hugging Face",
-      "url": "https://huggingface.co/aifeifei798/collections",
-      "snippet": "aifeifei798 (aifeifei) - Hugging Face ... roleplay"
-    },
-    {
-      "title": "[2507.23279] Unveiling Super Experts in Mixture-of-Experts Large ...",
-      "url": "https://arxiv.org/abs/2507.23279",
-      "snippet": "In this study, we report, for the first time, the discovery and systematic investigation of a distinct subset of experts that play a pivotal role in the MoE LLMs&#x27; forward inference. These experts are prevalent in open-source MoE LLMs, and despite their extremely limited number, pruning them results in a substantial decline in model performance (e.g., prune just three out of 6,144 causes Qwen3 ..."
-    },
-    {
-      "title": "Mixture of experts - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Mixture_of_experts",
-      "snippet": "Mixture of experts (MoE) is a machine learning technique where multiple expert networks (learners) are used to divide a problem space into homogeneous regions. [1]"
-    },
-    {
-      "title": "Best Mixture-of-Experts (MoE) Models in 2026: More Knowledge, Less Compute",
-      "url": "https://www.aimadetools.com/blog/best-moe-models-2026/",
-      "snippet": "Mixture-of-Experts (MoE) models are the reason AI got cheap in 2026. They pack hundreds of billions of parameters (knowledge) into a model that only activates a fraction per token (compute)."
-    }
-  ]
+  "sources": []
 }

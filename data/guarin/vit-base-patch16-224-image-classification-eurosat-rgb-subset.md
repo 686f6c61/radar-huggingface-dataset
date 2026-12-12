@@ -1,87 +1,77 @@
 # guarin/vit-base-patch16-224-image-classification-eurosat-rgb-subset
 
 ## Resumen
+El modelo `guarin/vit-base-patch16-224-image-classification-eurosat-rgb-subset` es un ajuste fino (fine-tuning) del Vision Transformer base de Google (`google/vit-base-patch16-224`) para clasificación de imágenes, presumiblemente orientado al conjunto de datos EuroSAT en su variante RGB (el nombre lo sugiere, aunque la model card no lo confirma). Lo desarrolla el usuario de Hugging Face `guarin` y se distribuye bajo licencia Apache 2.0. Con 85,8 millones de parámetros, es un modelo compacto pensado para tareas de clasificación de imágenes de resolución 224x224.
 
-El modelo `guarin/vit-base-patch16-224-image-classification-eurosat-rgb-subset` es un clasificador de imágenes basado en la arquitectura Vision Transformer (ViT-Base) con parches de 16x16 píxeles y resolución de entrada de 224x224. Lo publica el usuario `guarin` en Hugging Face y, por el nombre del identificador, está ajustado para clasificar imágenes de satélite del conjunto de datos EuroSAT en su variante RGB. Se trata, por tanto, de un modelo de visión por computador orientado a la teledetección, no de un modelo de lenguaje.
+El problema que resuelve es la clasificación automática de imágenes en categorías predefinidas, un caso de uso clásico en visión por computador. Su relevancia radica en que ofrece un punto de partida ya entrenado y con métricas declaradas de accuracy del 98,05% sobre el conjunto de evaluación, lo que puede ser útil para tareas de teledetección o clasificación de uso del suelo si el dataset es efectivamente EuroSAT. No obstante, la información publicada es muy escasa: la model card está generada automáticamente y no detalla el dataset, las clases ni los idiomas.
 
-El modelo cuenta con 85.806.346 parámetros totales en formato safetensors y un tamaño de repositorio de 0,3 GB, lo que corresponde a un ViT-Base estándar (aproximadamente 86 millones de parámetros). La model card es la plantilla automática de Hugging Face y no aporta información sobre datos de entrenamiento, hiperparámetros, licencia ni evaluación, por lo que muchos detalles técnicos deben considerarse no disponibles.
-
-Su relevancia es limitada y muy específica: sirve como punto de partida para tareas de clasificación de uso del suelo en imágenes Sentinel-2 (EuroSAT), un caso habitual en investigación aplicada de teledetección. No es un modelo generalista ni compite con los grandes modelos multimodales actuales.
+La arquitectura es un transformer de visión (ViT) con parches de 16x16 y resolución de entrada de 224x224, heredada del modelo base. El contexto no aplica en el sentido de modelos de lenguaje, ya que se trata de un clasificador de imágenes. El modelo se entrenó con Hugging Face Jobs en hardware `a10g-small` durante 500 pasos.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT-Base, patch 16, resolución 224) |
+| Arquitectura | Vision Transformer (ViT) base, patch size 16, resolución 224x224 |
 | Parametros totales | 85.806.346 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imagen 224x224) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización posible vía herramientas externas) |
-| Idiomas soportados | no aplica (clasificación de imágenes) |
-| Licencia | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de clasificación de imágenes) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+El modelo es un ViT base con parches de 16x16 y resolución de entrada de 224x224, la arquitectura estándar de `google/vit-base-patch16-224`. Consta de 12 capas transformer, un tamaño oculto de 768 y 12 cabezas de atención, lo que suma 85,8 millones de parámetros. La cabeza de clasificación se ha reemplazado y ajustado para el número de clases del dataset de destino, que no se especifica en la model card.
 
-La arquitectura es un Vision Transformer estándar de tipo ViT-Base, con parches de 16x16 y resolución de 224x224, tal como indica el identificador del modelo y confirma el recuento de parámetros (unos 86 millones, coherente con ViT-B/16). El modelo transforma la imagen en una secuencia de parches embebidos y aplica bloques de autoatención para producir una representación global que alimenta una cabeza de clasificación.
-
-No se dispone de información sobre el procedimiento de entrenamiento: la model card no documenta el número de épocas, el optimizador, la composición exacta del dataset, si hubo aumento de datos ni si se aplicaron técnicas de regularización. Por el nombre, se infiere un ajuste fino sobre el subconjunto RGB de EuroSAT, pero no hay confirmación en la información proporcionada. Tampoco se documenta si se partió de pesos preentrenados en ImageNet ni qué variante de ViT se usó como base.
+El entrenamiento se realizó con Hugging Face Jobs en una instancia `a10g-small`, con un learning rate de 5e-5, optimizador AdamW con betas (0,9, 0,999) y epsilon 1e-8, scheduler coseno con un 10% de warmup, batch size de 64 y 500 pasos totales (aproximadamente 4,5 épocas según la tabla de resultados). No se menciona el número de tokens ni la composición del dataset, ni si hubo RLHF/DPO (no aplica a un clasificador de imágenes). La única innovación técnica destacable es el uso de `hf_jobs` para el entrenamiento, pero no hay detalles sobre aumentación de datos ni técnicas adicionales.
 
 ## Capacidades
-
-- Clasificación de imágenes: asigna una etiqueta a una imagen de entrada de 224x224 píxeles.
-- Especialización probable en imágenes de satélite del conjunto EuroSAT (variante RGB), orientada a categorías de uso del suelo.
-- Inferencia estándar de Hugging Face `transformers` con la pipeline `image-classification`.
-- Compatible con endpoints de Hugging Face (tag `endpoints_compatible`).
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto.
-- No tiene capacidades multilingües ni de audio.
-- No dispone de modo de razonamiento explícito ni de etiquetas think.
+- Clasificación de imágenes en categorías predefinidas (el número exacto de clases no se indica en la información disponible).
+- Entrada de imágenes RGB de 224x224 píxeles.
+- Generación de logits por clase y predicción de la clase más probable.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingües (no procesa texto).
+- No dispone de modo de pensamiento (thinking), visión más allá de la clasificación, audio ni otras modalidades.
+- Específicamente orientado a imágenes de satélite si el dataset es EuroSAT, aunque esto no se confirma en la model card.
 
 ## Casos de uso
-
-- Clasificación de uso del suelo en imágenes Sentinel-2: el modelo puede etiquetar recortes de 224x224 en categorías como bosque, cultivo, urbano o agua, útil para inventarios territoriales a pequeña escala.
-- Prototipado rápido en teledetección: sirve como línea base para comparar con modelos más grandes o con arquitecturas específicas de segmentación.
-- Etiquetado asistido de datasets: permite preanotar imágenes satelitales y reducir el esfuerzo manual en la construcción de nuevos conjuntos.
-- Monitorización medioambiental: clasificación de cobertura vegetal en series temporales de imágenes de satélite para detectar cambios.
-- Docencia e investigación: ejemplo didáctico de ajuste fino de ViT sobre un dataset pequeño de imágenes.
-- Integración en pipelines de Hugging Face: al ser compatible con la librería `transformers` y con endpoints, puede desplegarse como servicio de clasificación de imágenes en entornos que ya usan ese ecosistema.
+- Clasificación de uso del suelo en imágenes satelitales: si el modelo se entrenó con EuroSAT, puede clasificar parcelas en categorías como bosque, agua, urbano o agrícola, útil para teledetección y monitorización medioambiental.
+- Etiquetado automático de imágenes en pipelines de datos: se puede integrar en un flujo de preprocesamiento para asignar etiquetas a grandes volúmenes de imágenes de 224x224 y filtrar o enrutar según la clase predicha.
+- Detección de cambios en series temporales de imágenes: al ser un clasificador rápido y ligero, se puede aplicar frame a frame para identificar variaciones en la cobertura del suelo.
+- Clasificación de imágenes médicas o industriales: aunque no se especifica el dominio, el modelo puede reentrenarse o usarse como extractor de características para dominios similares.
+- Prototipado rápido en investigación: su tamaño compacto (85,8M parámetros) y licencia Apache 2.0 permiten usarlo como baseline en experimentos de visión por computador.
+- Despliegue en dispositivos con recursos limitados: al ser un ViT base, puede ejecutarse en GPUs de consumo medio o incluso en CPU para inferencia por lotes pequeños, aunque no se han publicado latencias.
 
 ## Benchmarks y rendimiento
+Los resultados declarados por el autor en la model card son los siguientes (conjunto de evaluación no especificado):
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Métrica | Valor |
+|---|---|
+| Loss (evaluación) | 0,0686 |
+| Accuracy | 0,9805 |
+
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que no aplican a un modelo de clasificación de imágenes. Tampoco se comparan con modelos similares en la model card.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en fp32: aproximadamente 0,35 GB solo para pesos, más memoria para activaciones; en la práctica cabe en cualquier GPU con 2 GB o más.
-- En fp16: alrededor de 0,17 GB de pesos.
-- GPU recomendadas: cualquier GPU moderna, incluida una RTX 3060, RTX 4090, A100 o H100; el modelo es muy ligero.
-- Cabe holgadamente en GPU de consumo e incluso puede ejecutarse en CPU con latencia aceptable para lotes pequeños.
-- Opciones de despliegue: `transformers` con pipeline `image-classification`, TorchServe, o exportación a ONNX; no se documenta soporte específico para vLLM, llama.cpp u Ollama (herramientas orientadas a modelos de lenguaje).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: al tratarse de un ViT base de 85,8M parámetros, en FP32 requiere aproximadamente 343 MB solo para pesos, más activaciones y memoria de entrada. En FP16, unos 172 MB. En la práctica, con batch size pequeño, cabe en GPUs con 2-4 GB de VRAM.
+- GPU recomendadas: cualquier GPU moderna con al menos 4 GB de VRAM, como NVIDIA GTX 1650, RTX 3050, RTX 4090, A100, H100. Para entrenamiento, se usó una A10G small.
+- Cabe en GPU de consumo: sí, en la mayoría de GPUs consumer con 4 GB o más.
+- Opciones de despliegue: transformers (PyTorch), ONNX Runtime, TorchScript, posible conversión a TensorRT. No se mencionan vLLM, llama.cpp ni Ollama, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto/entrada | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| guarin/vit-base-patch16-224-image-classification-eurosat-rgb-subset | 85,8 M | imagen 224x224 | Clasificación EuroSAT | no disponible | Hugging Face |
-| google/vit-base-patch16-224 | 86,6 M | imagen 224x224 | Clasificación ImageNet | Apache 2.0 | Hugging Face |
-| microsoft/resnet-50 | 25,6 M | imagen 224x224 | Clasificación ImageNet | Apache 2.0 | Hugging Face |
-
-La comparación con alternativas específicas de EuroSAT no está disponible en la información proporcionada.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Se podría comparar con otros fine-tunes de ViT para EuroSAT, pero no se han encontrado datos en la búsqueda web. Por tanto, se indica "no disponible".
 
 ## Limitaciones y advertencias
-
-- La model card no documenta sesgos, datos de entrenamiento ni evaluación, por lo que no es posible evaluar su robustez ni su equidad.
-- Riesgo de alucinación no aplica en sentido estricto, pero sí de clasificaciones erróneas fuera de la distribución de EuroSAT.
-- El modelo está especializado en imágenes de satélite RGB; su rendimiento en fotografías convencionales u otras resoluciones es desconocido.
-- La licencia no está especificada, lo que impide confirmar si el uso comercial está permitido.
-- No se documentan métricas de precisión ni validación, por lo que no debería usarse en producción sin una evaluación propia.
-- El número de descargas y likes es cero, lo que sugiere que no ha sido validado por la comunidad.
-- La fecha de creación indicada (2026-12-08) es futura respecto a la mayoría de referencias actuales; conviene verificar la integridad del repositorio.
+- La model card está generada automáticamente y no especifica el dataset de entrenamiento ni las clases, lo que impide conocer su dominio exacto de aplicación.
+- El nombre sugiere EuroSAT RGB, pero no se confirma; un uso fuera de ese dominio puede dar resultados pobres.
+- Riesgo de alucinación no aplica (no genera texto), pero sí puede producir clasificaciones erróneas en imágenes fuera de distribución.
+- No se han documentado sesgos conocidos, pero al ser un modelo de visión, puede heredar sesgos del dataset de entrenamiento (no especificado).
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la procedencia de los datos de entrenamiento por posibles restricciones adicionales.
+- No hay información sobre el número de idiomas (no aplica) ni sobre el contexto (no aplica).
+- Para producción, es crucial validar el modelo con datos propios y confirmar el número de clases y su significado, ya que no se documentan.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/guarin/vit-base-patch16-224-image-classification-eurosat-rgb-subset
-- Paper de ViT (referenciado en los tags): https://arxiv.org/abs/2010.11929
-- Paper citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto medioambiental: https://ml2co2.github.io/impact
+- Hugging Face: https://huggingface.co/guarin/vit-base-patch16-224-image-classification-eurosat-rgb-subset
+- Modelo base: https://huggingface.co/google/vit-base-patch16-224
+- Resultados de búsqueda web: no se han encontrado enlaces relevantes al modelo (los resultados de búsqueda corresponden a Fredy Guarín, futbolista, y no guardan relación).

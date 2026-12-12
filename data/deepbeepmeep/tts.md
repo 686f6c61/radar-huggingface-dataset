@@ -2,47 +2,48 @@
 
 ## Resumen
 
-DeepBeepMeep/TTS es un repositorio de Hugging Face que agrupa los modelos de síntesis de voz (text-to-speech) utilizados por WanGP, la interfaz de generación de vídeo desarrollada por DeepBeepMeep. No se trata de un modelo único con una arquitectura propia documentada, sino de una colección de pesos empaquetados en formato diffusion-single-file pensados para ser consumidos directamente por la herramienta Wan2GP (WanGP). El repositorio está etiquetado como `diffusion-single-file`, lo que indica que los archivos siguen el formato de checkpoint único empleado por los pipelines de difusión de esa familia de herramientas.
+DeepBeepMeep/TTS es un repositorio de pesos de modelos de síntesis de voz (TTS) y generación de audio musical empaquetados en formato de archivo único para su uso con WanGP (Wan2GP), la interfaz de generación audiovisual desarrollada por el mismo autor, DeepBeepMeep. No se trata de un modelo entrenado desde cero por el autor, sino de una colección de checkpoints adaptados y redistribuidos para encajar en el ecosistema de WanGP, que prioriza la accesibilidad en GPUs de gama baja. El repositorio incluye, según la model card, checkpoints basados en ACE Music v1 Flash para la generación de música y audio.
 
-La relevancia del repositorio radica en su función práctica: permite a los usuarios de WanGP incorporar capacidades de narración y doblaje sobre los vídeos generados sin tener que gestionar manualmente los distintos modelos TTS. El tamaño del repositorio, 347,5 GB, sugiere que contiene múltiples variantes de modelos y probablemente pesos en varias precisiones, aunque la model card no detalla su composición interna.
+El interés del repositorio reside en su función práctica: permite a usuarios de WanGP descargar automáticamente los pesos TTS y de audio adaptados a su arquitectura de GPU, con requisitos de VRAM que el autor sitúa tan bajos como 6 GB en ciertos modelos del ecosistema. El repositorio es de gran tamaño (363,7 GB) y acumula más de 153.000 descargas, lo que refleja un uso extendido dentro de la comunidad de WanGP.
 
-La información pública disponible es muy limitada: no se especifican parámetros, contexto, idiomas soportados ni licencia. Cualquier evaluación técnica debe hacerse por tanto con cautela y verificando directamente el contenido del repositorio y la documentación de Wan2GP.
+La información pública disponible es limitada: no se especifican parámetros, longitud de contexto, idiomas soportados ni resultados de benchmarks. La arquitectura subyacente de los checkpoints de audio corresponde a modelos de difusión (etiqueta `diffusion-single-file`), y la licencia aplicable a los archivos de ACE Music es la ACE Music v1 Flash Community License Agreement, no una licencia abierta estándar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de modelos TTS para WanGP; etiquetado `diffusion-single-file`) |
+| Arquitectura | Modelos de difusion (tag `diffusion-single-file`); checkpoints basados en ACE Music v1 Flash (DiT + LM) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los checkpoints single-file suelen incluir varias precisiones, pero no se detalla) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors de archivo unico) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (checkpoint unico, `diffusion-single-file`) |
+| Licencia | ACE Music v1 Flash Community License Agreement (para los archivos de ACE Music); resto no disponible |
+| Formato de pesos | safetensors (archivo unico) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna de los modelos TTS alojados. El tag `diffusion-single-file` indica únicamente el formato de empaquetado: un único archivo de pesos compatible con los cargadores de la familia de herramientas de difusión usadas por WanGP, no una arquitectura concreta. No se documentan datos de entrenamiento, número de tokens, composición del dataset ni procesos de alineación como RLHF o DPO.
+El repositorio no documenta el entrenamiento de los modelos, ya que DeepBeepMeep redistribuye y adapta checkpoints de terceros. La model card indica que los checkpoints `ACE_Music_Flash_DiT_*`, junto con los archivos bajo `ACE_Music_Flash_LM/` y `ace_music/`, derivan de ACE Music v1 Flash, un sistema de generación musical de ACE Music. La nomenclatura sugiere una arquitectura compuesta por un modelo de difusión basado en transformer (DiT) para la síntesis de audio y un modelo de lenguaje (LM) auxiliar, patrón habitual en sistemas TTS y de generación musical modernos.
 
-El contexto técnico relevante es el ecosistema WanGP, que soporta modelos de vídeo como Wan y derivados, Hunyuan Video, Flux 1 y 2, Qwen, Z-Image y LTV, con requisitos de VRAM tan bajos como 6 GB para ciertos modelos y compatibilidad con GPUs antiguas (RTX 10XX, 20XX). Los modelos TTS de este repositorio se integran en ese pipeline para añadir audio a las generaciones de vídeo.
+No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset, ni sobre etapas de RLHF o DPO. La adaptación realizada por el autor consiste en el empaquetado en formato de archivo único y la integración con la canalización de WanGP, que gestiona la descarga automática de pesos según la arquitectura de GPU del usuario. La model card incluye avisos de modificación y un fichero NOTICE, lo que implica que los archivos redistribuidos han sido alterados respecto a los originales.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) para narración de vídeos generados con WanGP.
-- Integración con el pipeline de generación de vídeo de Wan2GP, incluyendo herramientas de edición de máscara, mejora de prompt y generación temporal y espacial.
-- Soporte de LoRAs para personalizar los modelos del ecosistema WanGP (no se confirma que aplique específicamente a los TTS).
-- Descarga automática de los pesos adaptados a la arquitectura del usuario dentro de la interfaz de WanGP.
-- No se documentan capacidades de clonación de voz, multilingüismo, control de prosodia ni tool calling.
+- Síntesis de voz (TTS) y generación de audio, según la descripción del repositorio.
+- Generación de música mediante los checkpoints basados en ACE Music v1 Flash.
+- Integración con WanGP para descarga automática de pesos adaptados a la GPU del usuario.
+- Soporte de LoRAs para personalizar los modelos dentro del ecosistema WanGP (capacidad de la plataforma, no necesariamente de estos checkpoints).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo.
+- No se documentan modos especiales como thinking mode, visión o audio de entrada.
 
 ## Casos de uso
 
-- Doblaje y narración de vídeos generados: el modelo se usa dentro de WanGP para añadir una pista de voz a los clips producidos por los modelos de vídeo, evitando un paso externo de postproducción.
-- Prototipado rápido de contenido audiovisual: creadores que generan vídeos cortos con la interfaz web de WanGP pueden obtener audio narrado en el mismo flujo de trabajo.
-- Generación por lotes con cola: el sistema de colas de WanGP permite encolar varias generaciones de vídeo con voz y recuperarlas más tarde, útil para producción de contenido en serie.
-- Pruebas de concepto en hardware limitado: al estar integrado en una herramienta que funciona con 6 GB de VRAM en ciertos modelos, permite experimentar con TTS en GPUs de consumo.
-- Educación y demostraciones: generación de material audiovisual narrado para presentaciones o clases sin depender de servicios de TTS en la nube.
-- Investigación sobre pipelines multimodales: punto de partida para estudiar la integración de TTS en flujos de difusión de vídeo y evaluar su calidad frente a soluciones dedicadas.
+- Generación musical automatizada: los checkpoints de ACE Music v1 Flash permiten crear fragmentos musicales a partir de descripciones textuales, integrados en el flujo de trabajo de WanGP.
+- Doblaje y locución de vídeos generados: al convivir en el mismo ecosistema que los modelos de vídeo de WanGP, el TTS puede añadir pistas de voz a las generaciones audiovisuales.
+- Prototipado de aplicaciones de audio en GPUs de gama baja: la promesa de funcionar con tan solo 6 GB de VRAM en ciertos modelos del ecosistema facilita pruebas en equipos consumer.
+- Creación de contenido para redes y demos: generación rápida de voz o música de acompañamiento sin depender de servicios en la nube.
+- Investigación en pipelines de difusión de audio: el formato de archivo único y safetensors simplifica la carga y la experimentación con los checkpoints.
+- Integración en flujos con cola de trabajos: la interfaz de WanGP permite encolar generaciones y recuperarlas después, útil para lotes de audio o vídeo con locución.
 
 ## Benchmarks y rendimiento
 
@@ -50,28 +51,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para los modelos TTS; el ecosistema WanGP declara funcionamiento con tan solo 6 GB de VRAM para ciertos modelos de vídeo.
-- GPUs recomendadas: no disponible de forma específica; WanGP soporta GPUs antiguas (RTX 10XX, 20XX en adelante) y es más rápido en GPUs recientes.
-- Compatibilidad con GPU de consumo: sí, según las afirmaciones de la model card sobre requisitos bajos de VRAM.
-- Opciones de despliegue: interfaz web de Wan2GP (https://github.com/deepbeepmeep/Wan2GP); no se documentan otros servidores de inferencia como vLLM, TGI o llama.cpp.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible para estos checkpoints concretos; el ecosistema WanGP declara funcionamiento desde 6 GB de VRAM en ciertos modelos.
+- GPU recomendadas: no disponible de forma específica; WanGP declara soporte para GPUs antiguas (RTX 10XX, 20XX) y mayor velocidad en GPUs recientes.
+- Cabe en GPU consumer: sí, según las afirmaciones generales de WanGP sobre requisitos bajos de VRAM, aunque no se detalla por checkpoint.
+- Opciones de despliegue: WanGP (interfaz web propia del autor); no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no identifica los modelos TTS concretos incluidos ni ofrece datos que permitan compararlos con alternativas como XTTS, Bark, Piper o Coqui TTS.
+No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones de modelos comparables de TTS o generación musical.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta licencia, lo que impide confirmar si el uso comercial está permitido; debe verificarse antes de cualquier despliegue en producción.
-- No se especifican los idiomas soportados ni la calidad por idioma.
-- No hay información sobre sesgos, riesgo de alucinación en el audio generado ni robustez ante textos largos o dominios especializados.
-- El repositorio es una colección de pesos vinculada a una herramienta concreta (WanGP); su uso fuera de ese ecosistema no está documentado y puede requerir adaptaciones.
-- El tamaño de 347,5 GB implica un coste de almacenamiento y descarga considerable; conviene descargar solo las variantes necesarias mediante la descarga automática de WanGP.
-- Solo 1 like frente a más de 206.000 descargas sugiere un uso instrumental (descargas automáticas de la herramienta) más que una adopción comunitaria documentada; la validación técnica independiente es escasa.
+- La licencia de los archivos de ACE Music es la ACE Music v1 Flash Community License Agreement, con política de uso aceptable; no es una licencia de código abierto estándar y puede restringir el uso comercial.
+- El repositorio no documenta parámetros, idiomas, contexto ni benchmarks, lo que dificulta evaluar su idoneidad en producción.
+- Los pesos han sido modificados respecto a los originales (avisos de modificación y NOTICE), por lo que pueden diferir del comportamiento del modelo de referencia.
+- No se documentan sesgos, tasas de alucinación ni limitaciones idiomáticas.
+- El tamaño del repositorio (363,7 GB) implica requisitos de almacenamiento considerables y descargas largas.
+- El uso está pensado para la plataforma WanGP; la compatibilidad con otras herramientas de inferencia no está documentada.
+- Solo hay un "like" registrado, lo que sugiere poca validación comunitaria explícita en la plataforma, pese al alto número de descargas.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/DeepBeepMeep/TTS
-- Wan2GP (GitHub): https://github.com/deepbeepmeep/Wan2GP
+- README de los checkpoints de ACE Music: https://huggingface.co/DeepBeepMeep/TTS/blob/main/ace_music/README.md
+- Licencia de ACE Music v1 Flash: https://huggingface.co/DeepBeepMeep/TTS/blob/main/ace_music/LICENSE
+- NOTICE: https://huggingface.co/DeepBeepMeep/TTS/blob/main/ace_music/NOTICE
+- Repositorio WanGP (Wan2GP): https://github.com/deepbeepmeep/Wan2GP
+- ACE Music: https://acemusic.ai
 - Servidor de Discord de WanGP: https://discord.gg/g7efUW9jGV
-- Twitter/X de DeepBeepMeep: https://x.com/deepbeepmeep
+- Twitter/X del autor: https://x.com/deepbeepmeep

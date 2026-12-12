@@ -2,87 +2,109 @@
 
 ## Resumen
 
-JamsilMonkey/gemma4-e4b-auslaw-v0.1 es un modelo de generacion de texto derivado de la familia Gemma (etiquetado como "gemma4" por el autor) y publicado en Hugging Face. Con 7.463.013.376 parametros totales y un tamano de repositorio de 6,6 GB, se distribuye en formato MLX cuantizado a 4 bits, lo que lo orienta a la inferencia en hardware Apple Silicon. El nombre del repositorio sugiere un ajuste fino orientado a derecho australiano ("auslaw"), aunque la model card no aporta ninguna descripcion textual que lo confirme.
+`gemma4-e4b-auslaw-v0.1` es un ajuste fino experimental de Gemma 4 E4B orientado al dominio juridico australiano, desarrollado por el usuario JamsilMonkey. Se construye sobre la cuantizacion OptiQ de 4 bits mixta de `mlx-community/gemma-4-e4b-it-OptiQ-4bit` (derivada de `google/gemma-4-e4b-it`), a la que se fusiona un adaptador LoRA en dos etapas: adaptacion al dominio (`domain-v0.1`) y SFT anclado a fuentes (`sft-v0.1`). El resultado son aproximadamente 6,53 GB de pesos en safetensors listos para inferencia local en Apple Silicon mediante MLX.
 
-La relevancia de esta ficha es limitada: el modelo no tiene descargas ni likes, no declara licencia y su model card practicamente no contiene informacion tecnica. Se trata, por tanto, de una publicacion de autor individual sin documentacion de entrenamiento, sin benchmarks y sin garantias de calidad. Resulta util como referencia para quien quiera evaluar el ecosistema de derivados comunitarios de Gemma en MLX, pero no como base para produccion sin una validacion exhaustiva previa.
+El modelo resuelve el problema de adaptar un modelo generalista de 7.463 millones de parametros a terminologia, estructura y estilo argumentativo del derecho australiano (legislacion federal, estatal, High Court y Federal Court) sin requerir GPUs dedicadas. Su relevancia actual radica en que demuestra un flujo completo de ajuste fino y fusion nativo en macOS con `mlx-lm`, algo poco habitual en el ecosistema de modelos juridicos.
 
-La informacion disponible no permite confirmar la arquitectura exacta, el contexto maximo, la composicion del dataset de ajuste ni el proceso de alineacion. Todo lo que sigue se limita a lo verificable en los metadatos de Hugging Face y en la model card, marcando explicitamente como "no disponible" cualquier dato ausente.
+Se trata de un prototipo de investigacion (`v0.1`), no de un producto listo para produccion juridica. El autor advierte explicitamente de que no constituye asesoramiento legal y de que las citas y referencias normativas deben verificarse contra fuentes primarias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (derivado de la familia Gemma; el autor lo etiqueta "gemma4") |
+| Arquitectura | Transformer decoder-only (Gemma 4 E4B), ajuste fino con LoRA y fusion |
 | Parametros totales | 7.463.013.376 |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4-bit (unica variante publicada en el repo) |
-| Idiomas soportados | Ingles (segun metadatos) |
-| Licencia | No disponible |
-| Formato de pesos | MLX (safetensors), libreria `mlx` |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible en la model card; el ajuste fino uso `max_seq_length: 1024` |
+| Tipos de cuantizacion | 4 bits mixta (OptiQ): 155 capas sensibles a 8 bits, 224 capas robustas a 4 bits, group size 64 |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Gemma (heredada de `google/gemma-4-e4b-it`) |
+| Formato de pesos | safetensors (formato MLX), ~6,53 GB |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna mas alla de que se trata de un modelo de generacion de texto derivado de Gemma y empaquetado para MLX. El recuento de parametros (7,46 mil millones) es coherente con un transformer denso de escala 7B-8B, pero la model card no confirma si se trata de un transformer estandar, de una variante con atencion lineal o de otra topologia. Tampoco se especifica la longitud de contexto nativa.
+El modelo parte de Gemma 4 E4B, un transformer decoder-only de 7.463 millones de parametros, en su variante OptiQ de cuantizacion mixta: 155 capas se mantienen a 8 bits por su sensibilidad y 224 a 4 bits, con group size 64. Sobre esa base se aplica un ajuste fino LoRA en dos etapas secuenciales ejecutadas en Apple Silicon con `mlx==0.32.5` y `mlx-lm==0.32.2`. Los hiperparametros compartidos son: LoRA en 16 capas, rango 8, escala 20,0, dropout 0,0, optimizador Adam con tasa de aprendizaje 1e-5, batch size 1 con gradient checkpointing y longitud maxima de secuencia 1024.
 
-Respecto al entrenamiento, la model card no documenta el numero de tokens, la composicion del dataset, ni si hubo RLHF, DPO o ajuste supervisado. El sufijo "auslaw" y la version "v0.1" sugieren un ajuste fino sobre un corpus de derecho australiano, pero se trata de una inferencia a partir del nombre del repositorio y no de un dato confirmado. No hay informacion sobre innovaciones tecnicas como decodificacion especulativa o modos de razonamiento extendido.
+La primera etapa (`domain-v0.1`) es un continued pretraining sin enmascarado del prompt (`mask_prompt: false`) durante 5.416 iteraciones, aproximadamente una pasada sobre un corpus juridico australiano estratificado de 5.003.350 tokens y 976 documentos. La composicion es: legislacion de la Commonwealth (25%, 1.250.737 tokens, 282 documentos), legislacion estatal (25%, 1.250.866 tokens, 253 documentos), High Court of Australia (20%, 1.000.265 tokens, 160 documentos), Federal Court of Australia (15%, 750.519 tokens, 147 documentos) y decisiones de NSW (15%, 750.963 tokens, 134 documentos). Se excluyeron del corpus de dominio todos los documentos fuente de los conjuntos de QA y se eliminaron pasajes duplicados y solapamientos de alias de fuentes.
+
+La segunda etapa (`sft-v0.1`) es un SFT con enmascarado del prompt (`mask_prompt: true`) reanudado desde el adaptador de la etapa 1, durante 3.358 iteraciones (unas dos pasadas sobre 1.679 ejemplos de entrenamiento, 860.234 tokens). El adaptador final se fusiono en los pesos base OptiQ de 4 bits con `mlx_lm.fuse`. El modelo conserva el modo de razonamiento de Gemma 4, que puede desactivarse mediante `enable_thinking: false` en la plantilla de chat.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun el pipeline declarado (`text-generation`, `conversational`).
-- Idiomas: unicamente ingles declarado en los metadatos; no se confirma soporte multilingue.
-- Ajuste presunto a dominio legal australiano (no confirmado por la model card).
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades de vision o audio: no disponible.
-- Modo de razonamiento extendido (etiquetas think): no disponible.
+- Generacion de texto conversacional en ingles con estilo y terminologia del derecho australiano.
+- Razonamiento juridico guiado por fuentes: sintesis de principios de interpretacion estatutaria, estandares probatorios y doctrina de tribunales australianos.
+- Modo de razonamiento configurable (etiquetas think) activable o desactivable por plantilla de chat.
+- Generacion de respuestas ancladas a fuentes cuando se le proporciona contexto (RAG), gracias al entrenamiento SFT con `mask_prompt: true`.
+- Soporte de plantilla de chat y servidor local compatible con la API de OpenAI mediante `mlx_lm.server`.
+- Capacidades generales heredadas del modelo base Gemma 4 E4B (generacion, resumen, pregunta-respuesta) en ingles.
+- No se documentan capacidades de vision, audio, tool calling ni agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Consulta de normativa australiana en prototipos: el modelo podria emplearse para responder preguntas sobre legislacion australiana en entornos de prueba, siempre que se valide cada respuesta contra la fuente oficial, dado que no hay documentacion del corpus de ajuste.
-- Asistencia en redaccion de borradores legales: generacion de primeros borradores de clausulas o resumenes de documentos, con revision obligatoria por un profesional cualificado.
-- Experimentacion con MLX en Apple Silicon: sirve como banco de pruebas para medir el rendimiento de un modelo de 7,46B cuantizado a 4 bits en chips M-series mediante la libreria `mlx`.
-- Investigacion sobre ajuste fino de dominio: util para estudiar como un ajuste comunitario sobre Gemma afecta al comportamiento en un dominio especializado, comparandolo con el modelo base.
-- Generacion de texto general en ingles: tareas de redaccion, resumen o parafraseo en ingles en entornos locales sin GPU dedicada.
-- Evaluacion comparativa de derivados comunitarios: como punto de referencia en estudios sobre la calidad de modelos publicados sin model card detallada.
+- Asistente de investigacion juridica local: el modelo resume principios de interpretacion estatutaria australiana y doctrina de la High Court ejecutandose integramente en un Mac con Apple Silicon, sin enviar datos a la nube.
+- Generacion aumentada por recuperacion (RAG) sobre expedientes: dado que el ajuste fino limita la secuencia a 1024 tokens, se trocean documentos legales largos y se inyectan como contexto recuperado; el SFT con enmascarado de prompt favorece respuestas ancladas a ese contexto.
+- Prototipado de herramientas legales internas: despachos y equipos de compliance pueden desplegar un servidor local compatible con OpenAI (`mlx_lm.server`) para probar flujos de consulta sobre normativa federal y estatal sin coste de API.
+- Formacion y docencia: explicacion de conceptos como el estandar de Briginshaw en derecho probatorio australiano, con la advertencia de que las respuestas deben contrastarse con fuentes primarias.
+- Benchmarking de ajuste fino en Apple Silicon: sirve como referencia reproducible de un pipeline LoRA en dos etapas con `mlx-lm`, util para investigadores que quieran replicar la metodologia en otros dominios.
+- Filtrado y clasificacion de textos legales australianos: el continued pretraining sobre legislacion y jurisprudencia mejora la perplejidad en ese dominio (de 153,8 a 7,47 en la etapa 1), lo que lo hace util para tareas de modelado de lenguaje y puntuacion de relevancia en corpus juridicos.
+- Generacion de borradores de resumenes de sentencias: con verificacion humana obligatoria, para preprocesar decisiones de la Federal Court o de NSW antes de su revision por un jurista.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card unicamente reporta perdida y perplejidad en los conjuntos de test reservados:
+
+| Etapa del modelo | Domain test loss | Domain test PPL | SFT test loss | SFT test PPL |
+|---|---:|---:|---:|---:|
+| Base (`gemma-4-e4b-it-OptiQ-4bit`) | 5,036 | 153,824 | 2,910 | 18,360 |
+| Etapa 1 (`domain-v0.1`) | 2,011 | 7,470 | 2,400 | 11,020 |
+| Etapa 2 (`sft-v0.1`, fusionada) | 3,030 | 20,705 | 2,679 | 14,575 |
+
+El autor senala que en esta version `v0.1` la etapa 2 presenta mayor perplejidad que la etapa 1 en solitario, lo que indica margen de mejora en la tasa de aprendizaje y el schedule.
+
+Datos de inferencia medidos por el autor en un MacBook Pro de 2023 con M3 Pro y 36 GB de RAM, via CLI Contextual:
+
+| Metrica | Valor |
+|---|---|
+| Tokens de entrada | 3.588 |
+| Time to first token | 0,51 s |
+| Tokens de salida | 1.366 |
+| Throughput | 29,49 tokens/s |
 
 ## Requisitos de hardware
 
-- VRAM estimada: al estar cuantizado a 4 bits con 7,46B parametros, el peso de los pesos ronda los 4 GB; el repositorio ocupa 6,6 GB, lo que incluye posibles ficheros adicionales.
-- GPU recomendadas: el formato MLX esta disenado para Apple Silicon (chips M1, M2, M3, M4 y variantes Pro/Max/Ultra). No se distribuyen pesos en formatos CUDA (safetensors estandar, GGUF) en este repositorio.
-- Cabe en GPU de consumo: si, en el ecosistema Apple Silicon con memoria unificada suficiente (16 GB o mas recomendable). En GPUs NVIDIA no es directamente utilizable sin conversion.
-- Opciones de despliegue: `mlx` y `mlx-lm` en macOS. No se proporcionan pesos para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM/unified memory estimada: los pesos fusionados ocupan ~6,53 GB; con overhead de inferencia en MLX conviene disponer de al menos 12-16 GB de memoria unificada.
+- GPU recomendadas: Apple Silicon (M1/M2/M3/M4) con 16 GB o mas de memoria unificada; el autor valido el modelo en un M3 Pro con 36 GB.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon; no esta pensado para GPUs NVIDIA y la libreria `mlx` no las soporta.
+- Opciones de despliegue: `mlx-lm` (CLI `mlx_lm.generate`), servidor local compatible con OpenAI (`mlx_lm.server`) y la CLI Contextual. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI con estos pesos.
+- Latencia y throughput: 0,51 s hasta el primer token y 29,49 tokens/s en M3 Pro con 36 GB, segun el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| JamsilMonkey/gemma4-e4b-auslaw-v0.1 | 7,46B | No disponible | No disponible | MLX 4-bit | Hugging Face, 0 descargas |
-| Gemma 2 9B (Google) | 9B | 8.192 tokens | Gemma Terms of Use | Safetensors, GGUF, MLX | Amplia, muy documentado |
-| Llama 3.1 8B (Meta) | 8B | 128.000 tokens | Llama 3.1 Community License | Safetensors, GGUF, MLX | Amplia, muy documentado |
-| Mistral 7B v0.3 (Mistral AI) | 7,2B | 32.000 tokens | Apache 2.0 | Safetensors, GGUF | Amplia, muy documentado |
+| `gemma4-e4b-auslaw-v0.1` | 7.463 M | ajuste a 1024 tokens | 4 bits mixta (OptiQ) | Gemma | Derecho australiano, MLX |
+| `google/gemma-4-e4b-it` | 7.463 M | no disponible | completa (bf16/fp16) | Gemma | Generalista, ingles |
+| `mlx-community/gemma-4-e4b-it-OptiQ-4bit` | 7.463 M | no disponible | 4 bits mixta (OptiQ) | Gemma | Generalista, optimizado para Apple Silicon |
 
-La comparativa se limita a parametros y disponibilidad porque no hay benchmarks publicados para el modelo analizado. Frente a las alternativas, carece de licencia declarada, de documentacion de contexto y de soporte en formatos distintos de MLX.
+La comparativa con modelos juridicos especializados de otros dominios o tamanos no esta disponible en la informacion proporcionada. Frente a sus antecesores directos, la unica diferencia medible son las perplejidades de dominio y SFT de la tabla anterior.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay informacion sobre dataset, proceso de entrenamiento ni evaluacion.
-- Licencia no declarada: no se puede asumir uso comercial permitido; es imprescindible contactar con el autor antes de cualquier despliegue productivo.
-- Riesgo elevado de alucinacion en materia legal: un modelo ajustado a derecho sin evaluacion publicada puede generar citas normativas inexactas o inventadas.
-- Solo ingles declarado: no apto para castellano ni otros idiomas sin validacion previa.
-- Formato exclusivamente MLX: no desplegable en infraestructura NVIDIA sin conversion manual y sin garantia de equivalencia numerica.
-- Sin descargas ni likes: no hay evidencia de uso comunitario ni de validacion por terceros.
-- Version "v0.1": probablemente inestable y sujeta a cambios.
-- Contexto desconocido: no se puede planificar su uso en tareas de contexto largo.
+- Ambito jurisdiccional restringido: entrenado con materiales de la Commonwealth, NSW, High Court y Federal Court; no esta pensado para otras jurisdicciones, incluida Espana.
+- Ventana de contexto efectiva limitada: el ajuste fino uso `max_seq_length: 1024`, por lo que documentos legales largos requieren troceo o RAG.
+- Version temprana (`v0.1`): la etapa 2 muestra peor perplejidad que la etapa 1, lo que sugiere inestabilidad en el ajuste; no debe usarse para decisiones legales, academicas o de compliance sin verificacion humana.
+- Riesgo de alucinacion en citas normativas y jurisprudenciales: el propio autor exige verificar todas las referencias contra fuentes primarias.
+- Solo ingles: no hay soporte multilingue documentado, lo que limita su uso en castellano.
+- Sesgos: no se documentan evaluaciones de sesgo; al entrenarse sobre jurisprudencia y legislacion, puede reproducir sesgos presentes en esas fuentes.
+- Licencia Gemma: el uso comercial esta sujeto a los Terminos de Uso de Gemma de Google, que imponen restricciones y obligaciones adicionales.
+- Dependencia de Apple Silicon: la libreria `mlx` no funciona en GPUs NVIDIA ni en CPU x86 convencionales, lo que limita el despliegue en infraestructura de servidor tradicional.
+- Sin datos publicos de benchmarks estandar ni de tool calling, por lo que su idoneidad para pipelines de agentes no esta validada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/JamsilMonkey/gemma4-e4b-auslaw-v0.1
-- Libreria MLX: https://github.com/ml-explore/mlx
-- MLX-LM: https://github.com/ml-explore/mlx-lm
-- Familia Gemma (Google): https://huggingface.co/google
+- Modelo en Hugging Face: https://huggingface.co/JamsilMonkey/gemma4-e4b-auslaw-v0.1
+- Modelo base cuantizado: https://huggingface.co/mlx-community/gemma-4-e4b-it-OptiQ-4bit
+- Modelo base original: https://huggingface.co/google/gemma-4-e4b-it
+- CLI Contextual: https://github.com/staffordlumsden/Contextual
+- Terminos de Uso de Gemma: https://ai.google.dev
+- DOI del modelo: 10.57967/hf/12326

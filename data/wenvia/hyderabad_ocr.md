@@ -2,114 +2,117 @@
 
 ## Resumen
 
-Arjuna-OCR [Te&En] es un sistema de OCR para documentos impresos en telugu e inglés, publicado por Wenvia bajo el identificador `Wenvia/Hyderabad_OCR`. No es un único modelo, sino un pipeline de tres modelos ONNX: un modelo de layout, un detector de texto y un reconocedor CTC telugu+inglés. El reconocedor es el trabajo original del autor; el layout y el detector se reutilizan sin cambios del proyecto previo `anandkaman/arjuna-ocr-kn-en` (kannada+inglés), validados sobre páginas en telugu antes de su reutilización.
+Arjuna-OCR [Te&En] es un sistema de OCR para documentos impresos en telugu e ingles, publicado por Wenvia bajo el identificador `Wenvia/Hyderabad_OCR`. No es un unico modelo, sino un conjunto de tres modelos ONNX que cubren el pipeline completo de lectura de documentos: un modelo de layout (15 clases), un detector de texto de la estirpe PP-OCRv6 y un reconocedor CTC de 206 clases especifico para telugu e ingles. El reconocedor es trabajo original del autor; el layout y el detector se reutilizan sin cambios del proyecto Kannada `anandkaman/arjuna-ocr-kn-en`.
 
-El sistema está diseñado para ejecución exclusiva en CPU, sin GPU y sin modelo de lenguaje auxiliar, lo que lo hace adecuado para despliegues ligeros en entornos con recursos limitados. El reconocedor es un SVTRv2-B con adaptadores LoRA/ConvLoRA fusionados y una cabeza CTC de 206 clases, entrenado sobre un corpus sintético de aproximadamente 398 000 líneas con 53 tipografías, mezclado con líneas reales etiquetadas en proporción 0,85/0,15.
+La relevancia del modelo esta en su enfoque de eficiencia: todo el pipeline funciona en CPU, sin GPU y sin modelo de lenguaje auxiliar, con un repositorio de solo 0,2 GB. El reconocedor es un SVTRv2-B (arquitectura de reconocimiento de texto basada en vision transformer) con adaptadores LoRA/ConvLoRA fusionados y una cabeza CTC de 206 clases, entrenado sobre un corpus sintetico de aproximadamente 398 000 lineas con 53 tipografias, mezclado con lineas reales de libros etiquetadas en proporcion 0,85/0,15.
 
-La relevancia actual del modelo reside en su enfoque en un idioma poco cubierto por los sistemas OCR comerciales (telugu, con más de 80 millones de hablantes) y en la publicación de métricas de error medidas sobre un conjunto de test congelado de libros no vistos durante el entrenamiento, algo poco habitual en modelos de OCR de nicho.
+El dato diferencial es la validacion: el autor publica una evaluacion sobre 200 recortes de linea reales procedentes de 12 libros no vistos en entrenamiento, con un CER global de 3,67 y una precision de caracter del 96,33 %. La ficha detalla tambien las debilidades medidas, algo poco habitual en model cards de OCR.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de tres modelos ONNX: layout (DocLayout-YOLO lineage), detector de texto (PP-OCRv6 lineage) y reconocedor SVTRv2-B con LoRA/ConvLoRA fusionados y cabeza CTC de 206 clases |
+| Arquitectura | Pipeline de 3 modelos: layout (DocLayout-YOLO), detector de texto (PP-OCRv6) y reconocedor SVTRv2-B con LoRA/ConvLoRA fusionados y cabeza CTC de 206 clases |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de reconocimiento de línea, no de contexto de tokens) |
-| Tipos de cuantizacion | no disponible (se distribuye en ONNX, sin variantes cuantizadas publicadas) |
-| Idiomas soportados | telugu (te) e inglés (en) |
-| Licencia | Apache-2.0 para el reconocedor y `predict_te.py`; AGPL-3.0 para el modelo de layout |
-| Formato de pesos | ONNX (`models/rec/arjuna_rec_te.onnx`, `models/det/inference.onnx`, `models/layout/arjuna_layout_v15.onnx`) |
+| Longitud de contexto | no aplica (modelo de vision por linea, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX, sin variantes cuantizadas publicadas) |
+| Idiomas soportados | telugu (te) e ingles (en) |
+| Licencia | Apache-2.0 para reconocedor y `predict_te.py`; el modelo de layout es AGPL-3.0 |
+| Formato de pesos | ONNX (ejecutado con onnxruntime); incluye `MANIFEST.json` con sha256 de cada fichero |
 | Tamano del repositorio | 0,2 GB |
-| Libreria de inferencia | onnxruntime |
-| Pipeline declarado | image-to-text |
+| Entrada | recortes de linea de texto normalizados a 32 px de alto |
+| Salida | texto con 206 clases CTC; normalizacion a 150 DPI de referencia |
 
 ## Arquitectura y entrenamiento
 
-El reconocedor es un SVTRv2-B con adaptadores LoRA y ConvLoRA fusionados en los pesos base, seguido de una cabeza CTC de 206 clases. El entrenamiento combina un corpus sintético de telugu+inglés de aproximadamente 398 000 líneas generadas con 53 tipografías, mezclado con líneas reales de libros etiquetadas en una proporción 0,85/0,15. Las imágenes de entrenamiento se renderizan desde un punto de vista de 150 DPI y cada recorte se normaliza a 32 píxeles de alto. El modelo de layout cubre 15 clases y proviene de la línea DocLayout-YOLO; el detector de texto pertenece a la línea PP-OCRv6. Ambos se reutilizan del release de kannada+inglés y se validaron sobre páginas en telugu antes de su reutilización.
+El reconocedor es un SVTRv2-B (Scene Text Recognition with a Single Visual Model, variante B) con adaptadores LoRA y ConvLoRA fusionados en los pesos base y una cabeza CTC de 206 clases. El pipeline completo encadena un modelo de layout de 15 clases para segmentar la pagina, un detector de texto de la linea PP-OCRv6 para localizar lineas y el reconocedor para transcribirlas. La inferencia es enteramente CPU mediante onnxruntime, sin dependencia de GPU ni de modelo de lenguaje.
 
-La innovación técnica principal es la combinación de un reconocedor CTC ligero con adaptadores LoRA fusionados, lo que permite un modelo compacto que se ejecuta en CPU sin dependencia de un modelo de lenguaje para corrección posterior. El pipeline completo (layout, detección, orden de lectura, tablas y salida en Markdown/hOCR/ALTO) se distribuye a través del paquete `arjuna-ocr`, mientras que `predict_te.py` reproduce exactamente la ruta de inferencia evaluada para recortes de línea individuales.
+El entrenamiento del reconocedor uso un corpus sintetico de telugu e ingles de aproximadamente 398 000 lineas generadas con 53 tipografias, mezclado con lineas reales de libros etiquetadas en una proporcion 0,85/0,15. Las imagenes se renderizan desde un punto de vista de 150 DPI y se normalizan a 32 px de alto. La version v2 corrige dos defectos de etiquetado detectados ampliando los recortes a 5-7x: la omision de la vocal arasunna (ఁ) en el gold y la emision de U+200C (ZWNJ) en decodificacion, que se elimina ahora en `predict_te.py` porque no aparece en ninguna linea real etiquetada.
 
 ## Capacidades
 
-- Reconocimiento de texto impreso en telugu e inglés sobre recortes de línea, con normalización de recortes a 32 píxeles de alto.
-- Análisis de layout de página con 15 clases (bloques de texto, tablas, figuras, etc.) mediante el modelo de layout.
-- Detección de regiones de texto en página completa mediante el detector PP-OCRv6.
-- Orden de lectura y reconstrucción de tablas en la salida del runtime completo.
-- Generación de salida en formatos Markdown, hOCR y ALTO a través del paquete `arjuna-ocr`.
-- Inferencia en CPU exclusivamente, sin GPU ni modelo de lenguaje.
-- Procesamiento por lotes de recortes con salida JSON (`predict_te.py crops/*.png --json`).
-- Manejo de dígitos ASCII con una precisión del 98,5 % y sin descartes en el conjunto de test.
+- Reconocimiento de texto impreso en telugu e ingles a nivel de linea, con cabeza CTC de 206 clases.
+- Analisis de layout de pagina con 15 clases (bloques de texto, tablas, figuras, etc.).
+- Deteccion de texto sobre pagina completa mediante el detector PP-OCRv6.
+- Generacion de orden de lectura y salida en Markdown, hOCR y ALTO a traves del runtime `arjuna-ocr`.
+- Ejecucion en CPU sin GPU y sin modelo de lenguaje, lo que reduce requisitos de despliegue.
+- Inferencia por lotes mediante `predict_te.py` con salida JSON (`--json`).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo de vision puro.
+- No soporta audio ni vision general; solo texto impreso en los dos idiomas indicados.
 
 ## Casos de uso
 
-- Digitalización de libros y publicaciones en telugu: el pipeline completo permite procesar páginas escaneadas, detectar bloques de texto y extraer el contenido en Markdown u hOCR, adecuado para bibliotecas digitales y archivos que necesitan preservar textos en telugu sin depender de servicios OCR comerciales.
-- Extracción de texto de documentos administrativos bilingües telugu-inglés: el reconocedor maneja ambos idiomas en la misma línea, lo que resulta útil en formularios, notificaciones y documentos oficiales de la India con mezcla de scripts.
-- Procesamiento de recortes de línea en pipelines de document AI: `predict_te.py` acepta recortes de línea y devuelve texto con salida JSON, lo que facilita su integración en flujos existentes de preprocesado y postprocesado.
-- Indexación y búsqueda de contenido en corpus de libros en telugu: la salida estructurada (Markdown/hOCR/ALTO) permite alimentar motores de búsqueda o sistemas de recuperación de información sobre textos previamente no digitalizados.
-- Automatización de la extracción de tablas en informes y documentos técnicos: el modelo de layout de 15 clases identifica regiones de tabla y el runtime reconstruye su estructura, útil para digitalizar informes financieros o técnicos bilingües.
-- Despliegue en entornos sin GPU: al ejecutarse exclusivamente en CPU con onnxruntime, el sistema puede desplegarse en servidores modestos, contenedores sin aceleración o dispositivos de borde donde no hay acceso a GPU.
-- Preservación de patrimonio documental en telugu: la combinación de detector y reconocedor validados sobre páginas reales permite procesar colecciones de libros antiguos escaneados a 150 DPI o superior.
+- Digitalizacion de libros en telugu: el pipeline completo (`arjuna-ocr`) segmenta paginas escaneadas, detecta lineas y transcribe con un CER medido de 3,83 en telugu, adecuado para corpus de investigacion linguistica y preservacion digital.
+- Procesamiento de documentos administrativos bilingues te/en: el reconocedor maneja ambas escrituras en la misma linea, util en formularios y expedientes de la India con campos en ingles y contenido en telugu.
+- Extraccion de texto para motores de busqueda internos: la salida hOCR/ALTO permite indexar documentos escaneados manteniendo coordenadas de cada linea.
+- Pipelines de archivo sin GPU: al ejecutarse solo en CPU con onnxruntime, se puede desplegar en servidores modestos o en lotes nocturnos sin coste de GPU.
+- Preprocesado para modelos de lenguaje: convertir paginas escaneadas a Markdown antes de alimentar un LLM o un sistema RAG, usando el runtime publicado para el orden de lectura.
+- Validacion de calidad de escaneos: el detector y el layout permiten comprobar si una pagina esta correctamente digitalizada antes de pasarla al reconocedor.
+- Investigacion en OCR de escrituras indias: el codigo de inferencia autocontenido y el manifiesto con sha256 facilitan reproducir la evaluacion publicada.
 
 ## Benchmarks y rendimiento
 
-Conjunto de test congelado de 200 recortes de línea reales procedentes de 12 libros no vistos durante el entrenamiento:
+Evaluacion del reconocedor sobre 200 recortes de linea reales de 12 libros no vistos en entrenamiento:
 
-| Slice | Lineas | CER | Precision de caracteres | Lineas totalmente correctas |
+| Particion | Lineas | CER | Precision de caracter | Lineas totalmente correctas |
 |---|---|---|---|---|
-| Todas | 200 | 3,95 | 96,05 % | 48,0 % |
-| Telugu | 168 | 4,13 | 95,87 % | 38,1 % |
-| Inglés | 9 | 0,00 | 100,00 % | 100,0 % |
-| 24–32 px | 81 | 3,43 | 96,57 % | 40,7 % |
-| 32–48 px | 83 | 3,98 | 96,02 % | 53,0 % |
-| 48+ px | 30 | 6,66 | 93,34 % | 50,0 % |
+| Global | 200 | 3,67 | 96,33 % | 46,5 % |
+| Telugu | 168 | 3,83 | 96,17 % | 36,9 % |
+| Ingles | 9 | 0,48 | 99,52 % | 88,9 % |
+| 24-32 px | 81 | 3,04 | 96,96 % | 39,5 % |
+| 32-48 px | 83 | 3,87 | 96,13 % | 53,0 % |
+| 48+ px | 30 | 6,22 | 93,78 % | 46,7 % |
 
-Debilidades medidas por el autor:
+Comparativa v1 frente a v2 sobre los mismos recortes:
 
-| Debilidad | Dato medido |
-|---|---|
-| Palabras aisladas | 89,1 % de precisión de caracteres frente a 96,4 % en líneas de 4–7 palabras |
-| Espaciado | 28 % de todas las operaciones de edición son solo espaciado |
-| Números en telugu | Una línea solo de dígitos a veces se emite vacía (n=3 en el test); los dígitos ASCII tienen 98,5 % de precisión sin descartes |
-| Pares visualmente similares | `ద/డ`, `వ/ప`, `స/న` son las sustituciones más frecuentes |
+| Particion | v1 | v2 |
+|---|---|---|
+| Global | 3,93 | 3,67 |
+| 48+ px | 6,51 | 6,22 |
+| Palabras aisladas (n=39) | 8,91 | 7,89 |
+| Lineas de 2-3 palabras (n=34) | 6,39 | 5,61 |
+| Lineas de 4+ palabras (n=106) | 3,28 | 3,15 |
 
-Nota del autor: la cifra de inglés se basa en 9 líneas y 209 caracteres, insuficiente para afirmar una precisión de inglés; el conjunto sintético de validación en inglés (419 líneas, ~95 % de precisión por línea) no ha transferido a páginas reales en este proyecto. La evaluación con lotes con padding da 4,08 de CER frente a 3,95 con un recorte a la vez, que es la ruta que reproduce `predict_te.py`.
+El CER en libros vistos en entrenamiento es de 0,30, frente a 3,67 en los 12 libros reservados; la diferencia se atribuye a generalizacion de tipografia. La cifra de ingles se basa en solo 9 lineas y 209 caracteres, por lo que el propio autor advierte que no sostiene una afirmacion de precision en ingles.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el sistema está diseñado para ejecución exclusiva en CPU con onnxruntime.
-- GPU recomendadas: no aplica; no requiere GPU.
-- Compatibilidad con GPU de consumo: no aplica; no se ejecuta en GPU por diseño.
-- Opciones de despliegue: onnxruntime (CPU), paquete `arjuna-ocr` para el pipeline completo de página, `predict_te.py` para recortes de línea. Dependencias: `onnxruntime` y `opencv-python-headless`.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Tamano del repositorio: 0,2 GB, lo que permite su despliegue en entornos con almacenamiento limitado.
+- Inferencia exclusivamente en CPU mediante onnxruntime; no requiere GPU.
+- VRAM: no aplica; memoria RAM estimada no disponible, pero el repositorio completo ocupa 0,2 GB, por lo que el modelo cabe holgadamente en cualquier equipo moderno.
+- GPU recomendadas: ninguna necesaria. El pipeline no usa CUDA.
+- Cabe en cualquier portatil consumer y en entornos sin acelerador; no se publican cifras de latencia ni throughput.
+- Opciones de despliegue: `pip install arjuna-ocr` para el pipeline completo (layout, deteccion y reconocimiento) y `predict_te.py` para reconocimiento de recortes de linea. Dependencias: `onnxruntime` y `opencv-python-headless`.
+- El modelo de layout requiere aceptar AGPL-3.0; si no es viable, el reconocedor y el detector funcionan sin el.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idiomas | Arquitectura | Licencia | Contexto / alcance | Notas |
+| Modelo | Parametros | Idiomas | Enfoque | Licencia | Notas |
 |---|---|---|---|---|---|
-| Wenvia/Hyderabad_OCR (Arjuna-OCR Te&En) | telugu, inglés | Pipeline ONNX: layout + detector + SVTRv2-B CTC | Apache-2.0 (reconocedor y script); AGPL-3.0 (layout) | Recortes de línea y páginas completas vía runtime | CPU only, sin modelo de lenguaje |
-| anandkaman/arjuna-ocr-kn-en | kannada, inglés | Pipeline ONNX con detector y layout reutilizados | no disponible | Recortes de línea y páginas completas | Origen del detector y layout reutilizados; el reconocedor es distinto |
-| Tesseract OCR | más de 100 idiomas, incluido telugu | LSTM + motor de segmentación | Apache-2.0 | Páginas completas | No disponible comparación de métricas en la información proporcionada |
-| PaddleOCR | multilingüe, incluido telugu | PP-OCR (detector + reconocedor) | Apache-2.0 | Páginas completas | El detector de este modelo pertenece a la línea PP-OCRv6; no disponible comparación de métricas |
+| Arjuna-OCR [Te&En] (este) | no disponible | te, en | 3 modelos ONNX, CPU | Apache-2.0 (layout AGPL-3.0) | CER 3,67 en 12 libros reservados |
+| anandkaman/arjuna-ocr-kn-en | no disponible | kn, en | Mismo pipeline, reconocedor kannada | Apache-2.0 / AGPL-3.0 | Origen del layout y detector reutilizados |
+| Tesseract (telugu) | no disponible | multi | OCR clasico LSTM | Apache-2.0 | Sin evaluacion comparativa publicada en esta ficha |
+| PaddleOCR | no disponible | multi | Detector + reconocedor | Apache-2.0 | Linaje PP-OCRv6 compartido con el detector |
 
-No se han publicado resultados de benchmarks comparativos con estos modelos en la información disponible.
+No se dispone de resultados de benchmarks de los modelos alternativos en la informacion proporcionada, por lo que no se ofrece comparacion numerica.
 
 ## Limitaciones y advertencias
 
-- El reconocedor está entrenado exclusivamente para telugu e inglés; no cubre otros idiomas ni scripts.
-- Las palabras aisladas rinden notablemente peor (89,1 % de precisión de caracteres) que las líneas con contexto (96,4 %), por lo que el modelo no es adecuado para reconocimiento de tokens sueltos.
-- El 28 % de las operaciones de edición corresponden solo a espaciado; algunas líneas perfectamente legibles puntúan como error por este motivo.
-- Las líneas compuestas únicamente por dígitos en telugu pueden emitirse vacías en algunos casos (n=3 en el test).
-- Existen confusiones sistemáticas entre pares de caracteres visualmente similares: `ద/డ`, `వ/ప`, `స/న`.
-- La cifra de precisión en inglés (100 % sobre 9 líneas) no es evidencia suficiente; el autor lo advierte explícitamente.
-- El modelo de layout se distribuye bajo AGPL-3.0, lo que impone obligaciones de copyleft si se usa en un servicio en red; el reconocedor y el detector son Apache-2.0 y funcionan sin el layout.
-- No hay datos publicados sobre sesgos demográficos o de dominio; el entrenamiento se basa en un corpus sintético con 53 tipografías y líneas reales de libros, lo que puede limitar la generalización a otros tipos de documento (formularios, manuscritos, prensa).
-- No se han publicado resultados de benchmarks comparativos con otros sistemas OCR en la información disponible.
-- Riesgo de alucinación: no aplica en el sentido de modelos generativos, pero el CTC puede producir sustituciones de caracteres en pasajes degradados o de baja resolución.
+- Confusion de consonantes visualmente similares: el 32 % de todos los errores de caracter, con casos como ద/డ (11 errores en ambas direcciones), ట/ఱ (6), స/న (5) y వ/ప (3). Es la clase de error mas frecuente y no mejoro con mas corpus sintetico.
+- Palabras aisladas: precision de caracter del 92,1 % frente al 96,9 % en lineas de 4+ palabras; un token aislado no da contexto al lector CTC.
+- Tipografias no vistas: el CER pasa de 0,30 en libros vistos a 3,67 en los 12 libros reservados.
+- Espaciado: el 15 % de los errores de caracter son solo de espaciado; algunas lineas se leen bien y aun asi puntuan error.
+- Numeros telugu: una linea compuesta solo de digitos a veces se emite vacia (3 casos en el conjunto de prueba); los digitos ASCII tienen 98,5 % de precision sin omisiones.
+- La cifra de ingles (0,48 de CER) se apoya en 9 lineas y 209 caracteres; no es concluyente.
+- El modelo de layout es AGPL-3.0 (linaje DocLayout-YOLO), lo que puede impedir su uso en productos propietarios; el reconocedor y el detector son Apache-2.0 y funcionan sin el layout.
+- El reconocedor trabaja sobre recortes de linea, no sobre paginas completas; para paginas hay que usar el runtime `arjuna-ocr`.
+- Riesgo de alucinacion: no se documenta, pero al ser un modelo CTC de vision no genera texto libre; el riesgo principal es la sustitucion de caracteres, no la invencion de contenido.
+- No se publican sesgos demograficos ni de dominio; la evaluacion se limita a libros impresos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Wenvia/Hyderabad_OCR
-- Modelo de origen del detector y layout (kannada+inglés): https://huggingface.co/anandkaman/arjuna-ocr-kn-en
+- Modelo base reutilizado (kannada): https://huggingface.co/anandkaman/arjuna-ocr-kn-en
+- Runtime del pipeline completo: `pip install arjuna-ocr`
 - Contacto del autor: kamananand98@gmail.com
+- No se han encontrado papers, blogs ni demos adicionales en la informacion disponible.

@@ -2,95 +2,99 @@
 
 ## Resumen
 
-Bloom Calcium v6.3 es un modelo de lenguaje denso de 12B parámetros publicado por el desarrollador independiente Insometic bajo el identificador `/nsometic`. Se trata de un ajuste fino del modelo `google/gemma-4-12b-it` de Google, distribuido exclusivamente en formato GGUF cuantizado Q4_K_M para su uso con llama.cpp. El objetivo declarado del autor es ofrecer un modelo "local-first" capaz de operar con menos de 12 GB de VRAM manteniendo una ventana de contexto completa de 32.768 tokens, lo que lo sitúa en el segmento de modelos de tamaño medio orientados a despliegue en hardware de consumo.
+Bloom-Calcium-12B-v6.3-GGUF es una distribucion en formato GGUF de un ajuste fino del modelo denso google/gemma-4-12b-it, publicado por el usuario Insometic bajo el sello /nsometic. El modelo se presenta como una propuesta "local-first": su objetivo declarado es ofrecer razonamiento y generacion de texto de calidad en GPUs de consumo, con un pico de VRAM de entre 10,0 y 11,5 GB manteniendo una ventana de contexto completa de 32.768 tokens. El repositorio contiene los pesos cuantizados en Q4_K_M para su uso con llama.cpp.
 
-El modelo se distribuye como un único archivo GGUF de aproximadamente 14,8 GB de tamaño de repositorio y cuenta con 11.907.350.576 parámetros reales según los pesos originales en safetensors del modelo base. Está pensado para conversación multilingüe (alemán, inglés, francés y español) y para tareas de razonamiento matemático e instrucciones, con un ecosistema complementario propietario del autor (`/nsometic`) que incluye un embedder ONNX-INT8, memoria a largo plazo con ChromaDB y un enrutador de razonamiento en tres niveles.
+Con 11.907.350.576 parametros totales (aproximadamente 12B) y arquitectura densa derivada de la familia Gemma, el modelo cubre cuatro idiomas (aleman, ingles, frances y espanol) y esta pensado para despliegues conversacionales y de razonamiento en entornos sin acceso a la nube. La model card menciona un ecosistema complementario propio que incluye un embedder multilingue ONNX-INT8, memoria a largo plazo con ChromaDB, RAG de espacio de trabajo y un enrutador de razonamiento en tres niveles.
 
-Su relevancia actual radica en la combinación de contexto largo (32k) con un consumo de VRAM contenido mediante cuantización agresiva de la caché KV (`q4_0`), lo que permite ejecutarlo en GPUs de consumo de gama alta. No obstante, conviene señalar que el modelo es un ajuste comunitario de escasa tracción (696 descargas y 1 like en el momento de la consulta) y que parte de sus benchmarks declarados dependen de un pipeline externo no incluido en el archivo GGUF.
+Es relevante ahora porque ocupa el nicho de modelos de ~12B que caben en tarjetas de 12 GB con contexto largo, y porque el autor ha publicado una version posterior (v1.1) que, segun sus propias cifras, mejora la adherencia a instrucciones y el rendimiento matematico. La ficha se centra en la version v6.3/v1.0 documentada en este repositorio, que el autor mantiene con fines de archivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Gemma 4, `google/gemma-4-12b-it`) |
-| Parametros totales | 11.907.350.576 (11,9B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer denso (derivado de Gemma 4, base google/gemma-4-12b-it) |
+| Parametros totales | 11.907.350.576 (~12B) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
 | Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | Q4_K_M (única publicada en el repo) |
-| Idiomas soportados | Alemán (de), inglés (en), francés (fr), español (es) |
-| Licencia | Gemma Terms of Use (licencia `gemma`) |
-| Formato de pesos | GGUF (`bloom-calcium-v6.3-Q4_K_M.gguf`) para llama.cpp |
+| Tipos de cuantizacion | Q4_K_M (fichero principal); KV-cache en q4_0 |
+| Idiomas soportados | aleman (de), ingles (en), frances (fr), espanol (es) |
+| Licencia | Gemma Terms of Use (license: gemma) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de 12B parámetros heredado de la arquitectura Gemma 4 (`google/gemma-4-12b-it`). No se dispone de información sobre el proceso de ajuste fino: la model card no detalla el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF, DPO o SFT. Tampoco se especifica si el ajuste se realizó sobre los pesos completos o mediante algún método de bajo rango. Todos estos datos deben considerarse no disponibles.
+El modelo es un transformer denso de aproximadamente 12B parametros construido sobre la arquitectura Gemma 4 y derivado del checkpoint instructivo google/gemma-4-12b-it. No se trata de una arquitectura MoE ni hibrida: todos los parametros se activan en cada token, lo que explica el pico de VRAM relativamente alto para su tamano cuando se ejecuta con contexto completo. La cuantizacion Q4_K_M reduce el peso de los pesos a unos 7 GB, pero el coste de la KV-cache a 32k tokens con cache q4_0 eleva el consumo total hasta el rango de 10,0-11,5 GB indicado por el autor. La model card menciona el uso de imatrix en el proceso de cuantizacion, segun la etiqueta del repositorio.
 
-La innovación técnica destacable no reside en la arquitectura del modelo en sí, sino en la configuración de despliegue: el autor recomienda cuantizar la caché KV a `q4_0` tanto en claves como en valores, lo que permite mantener 32.768 tokens de contexto dentro de un presupuesto de VRAM de aproximadamente 10,0 a 11,5 GB. La model card menciona además un "ecosistema complementario" `/nsometic` que incluye un embedder multilingüe ONNX-INT8 sin PyTorch, memoria a largo plazo con ChromaDB, RAG de espacio de trabajo y un enrutador de razonamiento en tres niveles (Standard, Medium, Heavy); ninguno de estos componentes forma parte del archivo GGUF distribuido.
+No se dispone de informacion detallada sobre el dataset de ajuste fino, el numero de tokens de entrenamiento, la composicion de los datos ni si se aplicaron tecnicas de RLHF o DPO. La model card tampoco documenta innovaciones arquitectonicas propias; el valor diferencial declarado esta en el ajuste fino y en el ecosistema de inferencia (enrutador de razonamiento en tres niveles, pipeline de verificacion Deep-Path + Cryo-Verify) que acompana al modelo, aunque ese pipeline no forma parte del fichero GGUF y debe reproducirse externamente.
 
 ## Capacidades
 
-- Generación de texto conversacional multilingüe en alemán, inglés, francés y español.
-- Razonamiento matemático de varios pasos, con resultados declarados en MATH-500 cuando se ejecuta dentro del pipeline de verificación del autor.
-- Seguimiento de instrucciones con formato estricto, evaluado mediante IFEval.
-- Capacidad de razonamiento multi-paso mediante el enrutador de tres niveles del ecosistema `/nsometic` (no incluido en el GGUF).
-- Compatibilidad con llama.cpp y, por extensión, con servidores compatibles con la API de endpoints (el tag `endpoints_compatible` sugiere integración con servicios tipo OpenAI API).
-- No se documenta soporte de tool calling, function calling, visión ni audio en la información disponible.
-- No se documenta un modo de razonamiento explícito con etiquetas think en el archivo GGUF; el comportamiento "single-pass" se describe como estándar de un solo turno.
+- Generacion de texto conversacional multi-turno en aleman, ingles, frances y espanol.
+- Razonamiento paso a paso y resolucion de problemas matematicos, con resultados reportados en MATH-500 cuando se ejecuta dentro del pipeline de verificacion del autor.
+- Seguimiento de instrucciones verificables, medido con IFEval.
+- Soporte de contexto largo de hasta 32.768 tokens, adecuado para documentos extensos y conversaciones prolongadas.
+- Compatibilidad con endpoints de tipo OpenAI (etiqueta endpoints_compatible) para integracion en servidores compatibles.
+- Capacidad de operar con memoria a largo plazo y RAG si se integra con el ecosistema /nsometic descrito (ChromaDB, embedder ONNX-INT8).
+- No se documenta soporte nativo de tool calling, function calling, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local multilingüe: el modelo puede gestionar conversaciones multi-turno en cuatro idiomas europeos con 32k tokens de contexto, adecuado para despliegues en estaciones de trabajo sin conexión a la nube.
-- Razonamiento matemático asistido: para problemas de competición o cálculo simbólico de varios pasos, siempre que se acepte que el rendimiento declarado del 77,4% en MATH-500 requiere el pipeline externo de verificación y no se reproduce con el GGUF en modo de una sola pasada.
-- Generación de texto con instrucciones estrictas: útil en tareas de extracción de datos, reformateo de documentos o generación de respuestas con formato fijo, donde IFEval mide el cumplimiento de restricciones.
-- Procesamiento de documentos largos: con 32.768 tokens de contexto y caché KV cuantizada, permite resumir o analizar contratos, informes o hilos de correo extensos en una GPU de consumo.
-- Desarrollo y pruebas de pipelines RAG: el ecosistema `/nsometic` (embedder ONNX, ChromaDB) está pensado para construir recuperación aumentada local, aunque requiere componentes adicionales no incluidos en el repo.
-- Prototipado de agentes locales: la compatibilidad con llama.cpp y servidores de endpoints permite integrarlo en flujos de agentes de un solo paso o enrutados manualmente, sin depender de APIs externas.
-- Evaluación comparativa de ajustes comunitarios: útil para investigadores que quieran medir el efecto de ajustes finos sobre Gemma 4 12B en tareas multilingües.
+- Asistente conversacional local: el modelo puede mantener dialogos multi-turno con 32k tokens de contexto en una GPU de 12 GB, lo que permite desplegarlo en estaciones de trabajo sin conexion a servicios en la nube.
+- Razonamiento matematico asistido: con el pipeline de verificacion del autor, se reporta un 77,4% en MATH-500; en modo de una sola pasada sirve para resolver problemas de nivel medio en entornos educativos o de analisis.
+- Procesamiento de documentos largos: la ventana de 32.768 tokens permite resumir contratos, informes o articulos completos sin truncar el texto, en cualquiera de los cuatro idiomas soportados.
+- Atencion al cliente multilingue: cubre aleman, ingles, frances y espanol con un unico modelo, lo que simplifica el despliegue en empresas con clientela europea.
+- Generacion de codigo y explicaciones tecnicas: aunque no se documenta un benchmark de codigo, el modelo puede usarse para autocompletar, explicar fragmentos y generar scripts en un entorno de desarrollo local con llama.cpp.
+- Prototipado de agentes con RAG: combinado con el embedder ONNX-INT8 y ChromaDB del ecosistema /nsometic, sirve para construir asistentes que consultan una base documental propia sin salir de la maquina.
+- Investigacion y evaluacion de modelos: al ser un ajuste fino sobre Gemma 4 12B con licencia Gemma, es util para estudiar el efecto del ajuste fino y de la cuantizacion Q4_K_M en tareas de razonamiento e instrucciones.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Modo / configuración | Resultado | Notas |
+Los unicos datos publicados por el autor en la model card son los siguientes. Deben interpretarse con cautela porque el resultado de MATH-500 se obtuvo dentro de un pipeline externo de verificacion en varios pasos, no en modo de una sola pasada.
+
+| Benchmark | Modo / configuracion | Resultado | Notas |
 |---|---|---|---|
 | HuggingFaceH4/MATH-500 | Medium (Deep-Path + Cryo-Verify) | 77,4% (387/500) | Sin herramientas externas (ni Python ni web) |
 | google/IFEval | Standard (Fast-Path) | 67,3% prompt-strict / 75,8% instruction-strict | TTFT inferior a un segundo |
 
-El propio autor advierte que la puntuación de 77,4% en MATH-500 se midió dentro del pipeline de verificación multi-paso `/nsometic` (Deep-Path + Cryo-Verify). Ejecutar el archivo `.gguf` de forma independiente en modo de una sola pasada produce el comportamiento estándar de un solo turno, por lo que la cifra no es directamente reproducible con el artefacto distribuido. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otras evaluaciones en la información disponible.
+El autor advierte explicitamente que ejecutar el fichero GGUF en modo de una sola pasada producira el comportamiento estandar de un solo turno, no las cifras del pipeline. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 10,0–11,5 GB en pico con contexto completo de 32k y caché KV en `q4_0`, según el autor.
-- GPU recomendadas: tarjetas con 12 GB o más de VRAM. Encajan GPUs de consumo como RTX 3060 12 GB, RTX 4070, RTX 4070 Ti, RTX 4080 y RTX 4090; en el segmento profesional, A100, H100 y L40S ofrecen margen sobrado.
-- Cabe en GPU de consumo: sí, en modelos con al menos 12 GB de VRAM, siempre que se use la cuantización Q4_K_M y la caché KV cuantizada.
-- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`), y por compatibilidad de formato, frontends como Ollama, LM Studio o text-generation-webui que acepten GGUF. No se documenta soporte de vLLM ni TGI para este artefacto.
-- Latencia y throughput: el autor menciona TTFT inferior a un segundo en modo Standard (Fast-Path) para IFEval, pero no se publican cifras de tokens por segundo ni de latencia en otros modos.
+- VRAM estimada: entre 10,0 y 11,5 GB en pico con contexto completo de 32k y KV-cache q4_0, segun el autor.
+- GPU recomendadas: tarjetas con 12 GB o mas, como RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090, A100 o H100. El modelo esta disenado para el limite de 12 GB.
+- Cabe en GPU de consumo: si, en tarjetas de 12 GB o superiores; en GPUs de 8 GB no cabria con contexto completo y requeriria reducir la ventana o descargar capas a CPU.
+- Opciones de despliegue: llama.cpp (llama-server), y por extension cualquier frontend compatible con GGUF como Ollama o llama-cpp-python. La etiqueta endpoints_compatible sugiere compatibilidad con servidores de API de tipo OpenAI.
+- Parametros de inferencia sugeridos por el autor: temperatura 0,30, min-p 0,05, repeat-penalty 1,02, -ngl 99.
+- Latencia y throughput: no disponibles mas alla de la mencion de TTFT inferior a un segundo en modo Fast-Path.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Bloom Calcium v6.3 | 11,9B denso | 32.768 | Gemma Terms of Use | GGUF Q4_K_M | Ajuste comunitario de Gemma 4 12B, 696 descargas |
-| google/gemma-4-12b-it | 12B denso | No disponible en la información | Gemma Terms of Use | Safetensors y GGUF oficiales | Modelo base; referencia directa |
-| Gemma 2 9B IT | 9B denso | 8.192 | Gemma Terms of Use | Safetensors, GGUF | Generación anterior de Google, contexto menor |
-| Mistral 7B Instruct | 7B denso | 32.768 | Apache 2.0 | Safetensors, GGUF | Alternativa de licencia permisiva y menor tamaño |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Bloom-Calcium-12B-v6.3 (este) | ~11,9B densos | 32.768 | Gemma Terms of Use | GGUF en Hugging Face |
+| google/gemma-4-12b-it (base) | ~12B densos | no disponible en la informacion | Gemma Terms of Use | Pesos originales en Hugging Face |
+| Bloom-Calcium-12B-v1.1 (version posterior del autor) | ~12B densos | no disponible en la informacion | Gemma Terms of Use | GGUF en Hugging Face |
 
-La comparación con Gemma 2 9B y Mistral 7B es orientativa por categoría de tamaño y despliegue local; no se dispone de resultados de benchmarks comparables entre estos modelos y Bloom Calcium v6.3 en la información proporcionada. La principal ventaja diferencial de Bloom Calcium es la combinación de contexto de 32k con cuantización Q4_K_M y caché KV `q4_0`, mientras que su principal desventaja frente a Mistral es la licencia Gemma, más restrictiva que Apache 2.0.
+No se dispone de datos de benchmarks de la base google/gemma-4-12b-it ni de la version v1.1 en la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa fiable. La model card de v1.1 afirma un 90,9% en IFEval (+23,6 pp) y un 81,8% en MATH-500 (+4,4 pp) bajo 12 GB de VRAM, pero esas cifras no son verificables con los datos de este repositorio.
 
 ## Limitaciones y advertencias
 
-- Tracción muy baja: 696 descargas y 1 like en el momento de la consulta, lo que reduce la validación comunitaria y la reproducibilidad de los resultados.
-- Benchmarks no reproducibles de forma directa: el 77,4% en MATH-500 depende del pipeline `/nsometic` (Deep-Path + Cryo-Verify), no incluido en el archivo GGUF; en modo single-pass el rendimiento será inferior y no cuantificado.
-- Ausencia de datos de entrenamiento: no se documenta el dataset, el número de tokens ni las técnicas de alineación, lo que dificulta evaluar sesgos y calidad.
-- Riesgo de alucinación: inherente a los modelos de 12B sin verificación externa; el autor lo mitiga con su pipeline, pero el GGUF desnudo no lo incorpora.
-- Cobertura lingüística limitada a cuatro idiomas (de, en, fr, es); no se garantiza un rendimiento adecuado en otros idiomas, incluido el catalán, el gallego o el euskera.
-- Licencia Gemma Terms of Use: impone restricciones de uso comercial y una política de usos prohibidos; no es una licencia de código abierto permisiva como Apache 2.0 o MIT.
-- Única cuantización publicada (Q4_K_M): no hay variantes Q5, Q6, Q8 ni de menor precisión, lo que limita el ajuste fino del equilibrio calidad/VRAM.
-- Ecosistema complementario propietario: el embedder ONNX, ChromaDB y el enrutador de razonamiento no forman parte del repo; su disponibilidad y mantenimiento no están garantizados.
-- Model card en estado "update in progress" hacia Bloom Calcium 1.1, lo que sugiere posibles cambios próximos en el artefacto.
+- El resultado de MATH-500 (77,4%) depende de un pipeline externo de verificacion en varios pasos; en inferencia estandar el rendimiento sera inferior y no esta cuantificado.
+- No hay informacion publica sobre sesgos, datos de entrenamiento ni procesos de alineacion, lo que dificulta evaluar riesgos de sesgo y de alucinacion.
+- El modelo solo cubre cuatro idiomas (de, en, fr, es); el rendimiento en otros idiomas, incluido el castellano con variantes regionales, no esta documentado.
+- La licencia Gemma Terms of Use y la Prohibited Use Policy imponen restricciones al uso comercial y al uso aceptable; es obligatorio revisarlas antes de desplegar en produccion.
+- El autor mantiene este repositorio con fines de archivo y recomienda la version v1.1, que es 100% standalone; usar v6.3/v1.0 implica depender de un pipeline externo para reproducir las cifras publicadas.
+- El contexto maximo de 32k con KV-cache q4_0 puede degradar la calidad en comparacion con cache en precision completa; no se han publicado evaluaciones de degradacion por longitud.
+- No se documenta soporte de tool calling ni de agentes multi-paso nativos, por lo que su uso en pipelines agenticos requiere orquestacion externa.
+- El consumo de VRAM cercano a 12 GB deja poco margen en GPUs de 12 GB para otros procesos graficos simultaneos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Insometic/Bloom-Calcium-12B-v6.3-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Insometic/Bloom-Calcium-12B-v6.3-GGUF
+- Version posterior recomendada por el autor: https://huggingface.co/Insometic/Bloom-Calcium-12B-v1.1-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-12b-it
-- llama.cpp (repositorio de referencia para GGUF): https://github.com/ggerganov/llama.cpp
-- Gemma Terms of Use: https://ai.google.dev/gemma/terms
-- No se han encontrado en la información proporcionada papers, blogs, demos ni repositorios adicionales del autor.
+- Benchmark MATH-500: https://huggingface.co/datasets/HuggingFaceH4/MATH-500
+- Benchmark IFEval: https://huggingface.co/datasets/google/IFEval
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms
+- Politica de uso prohibido de Gemma: https://ai.google.dev/gemma/prohibited_use_policy

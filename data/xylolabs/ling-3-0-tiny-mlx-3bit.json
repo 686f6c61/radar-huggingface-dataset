@@ -1,0 +1,57 @@
+{
+  "schema": 2,
+  "id": "Xylolabs/Ling-3.0-tiny-MLX-3bit",
+  "slug": "xylolabs-ling-3-0-tiny-mlx-3bit",
+  "author": "Xylolabs",
+  "url": "https://huggingface.co/Xylolabs/Ling-3.0-tiny-MLX-3bit",
+  "created_at": "2026-12-11T20:42:56.000Z",
+  "updated_at": "2026-12-11T20:45:07.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "mlx",
+  "languages": [],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "bailing_hybrid",
+    "quantized",
+    "text-generation",
+    "conversational",
+    "custom_code",
+    "base_model:inclusionAI/Ling-3.0-tiny",
+    "base_model:quantized:inclusionAI/Ling-3.0-tiny",
+    "license:mit",
+    "3-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7893392800,
+  "parameters_human": "7.89B",
+  "storage_bytes": 4074529652,
+  "storage_human": "4.1 GB",
+  "context_length": null,
+  "base_model": "inclusionAI/Ling-3.0-tiny",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "我的DISCORD一直卡在cheking for updates 一直转 昨天前天还好好的 …",
+      "url": "https://www.zhihu.com/question/309741403",
+      "snippet": "补充环境：WIN10 20H2 2021.4.22个案：我打开官网最新下载的就一直checking update，始终无反应，开了vpn显示update failing …"
+    }
+  ]
+}

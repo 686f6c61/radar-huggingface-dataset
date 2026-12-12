@@ -2,58 +2,54 @@
 
 ## Resumen
 
-UGG es un modelo de difusión de vídeo desarrollado por el usuario amanim71 (repositorio `amanim71/UGG` en Hugging Face), construido como un fine-tuning de Wan2.2-TI2V-5B. Su particularidad es que genera de forma conjunta vídeo RGB, mapas de profundidad por fotograma y rayos de cámara (camera rays), lo que le permite resolver seis tareas distintas de reconstrucción y síntesis 4D con un único checkpoint: desde vídeo a 4D hasta texto a 4D, pasando por imagen más cámara a 4D o profundidad a 4D.
+UGG (Unified Generative Geometry Model) es un modelo de difusion de video desarrollado por el autor amanim71 que genera de forma conjunta RGB, rayos de camara por fotograma y mapas de profundidad. Se construye sobre Wan2.2-TI2V-5B, el modelo de generacion de video texto-imagen de Wan-AI, y lo extiende a una mezcla de transformers con expertos separados para cada una de las tres modalidades, sumando 12.6B parametros en total. El resultado es un unico checkpoint capaz de resolver seis tareas distintas de reconstruccion y generacion 4D segun que subconjunto de modalidades se le proporcione como entrada.
 
-El modelo parte de los 5.000 millones de parámetros de Wan2.2-TI2V-5B y los extiende a una mezcla de transformers (mixture of transformers) con expertos separados para RGB, rayos y profundidad, alcanzando 12.600 millones de parámetros en total. Esta arquitectura permite condicionar la generación con cualquier subconjunto de las tres modalidades y completar automáticamente las restantes, lo que lo convierte en una propuesta relevante como world model para tareas de novel view synthesis, estimación de pose de cámara y generación de vídeo condicionada geométricamente.
+La propuesta central es la unificacion: en lugar de encadenar modelos especializados de profundidad, estimacion de pose de camara y generacion de video, UGG rellena las modalidades que faltan de forma condicional sobre las que se le dan. Esto cubre desde la conversion de video a 4D (anadir profundidad y camaras a un clip existente) hasta la sintesis de novel view, pasando por texto a 4D o profundidad a 4D.
 
-El modelo se publica bajo licencia MIT, con pesos en formato safetensors (bf16) y un tamaño de repositorio de 29,6 GB. La resolución de salida es de 288×384 píxeles y la inferencia requiere una GPU de 80 GB. Es un proyecto de investigación con cero descargas en el momento de la consulta y una única interacción, por lo que debe considerarse una propuesta emergente y no un modelo consolidado en producción.
+El modelo se presenta junto al paper "UGG: Unified Generative Geometry Model" (arXiv:2611.14440) y un repositorio de codigo publico. Los pesos se distribuyen bajo licencia MIT, aunque los componentes base de Wan2.2 (VAE y codificador de texto UMT5-XXL) se obtienen por separado del repositorio original de Wan-AI bajo su propia licencia. Es relevante para investigacion en generacion de video, comprension de escena 4D y world models.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de transformers (mixture of transformers) con expertos RGB, rayos y profundidad, construida sobre Wan2.2-TI2V-5B (difusión de vídeo) |
-| Parametros totales | 12.600 millones (12,6B) |
-| Parametros activos | No disponible (no se especifica si todos los expertos se activan por consulta) |
-| Longitud de contexto | No disponible (la longitud de clip debe cumplir `num_frames % 4 == 2`, por ejemplo 10, 26 o 50 fotogramas) |
-| Tipos de cuantizacion | No disponible (los pesos se publican en bf16) |
-| Idiomas soportados | No disponible |
-| Licencia | MIT (los componentes base de Wan2.2 se distribuyen bajo su propia licencia) |
+| Arquitectura | Mezcla de transformers (MoE) sobre Wan2.2-TI2V-5B, con expertos para RGB, rayos de camara y profundidad |
+| Parametros totales | 12.6B |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (clip de video; `num_frames % 4 == 2`, p. ej. 10, 26 o 50 fotogramas) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
+| Idiomas soportados | no disponible |
+| Licencia | MIT (pesos UGG); componentes Wan2.2 bajo licencia de Wan-AI |
 | Formato de pesos | safetensors (`ugg_release.safetensors`, bf16) |
-| Resolucion de salida | 288×384 |
-| Tamano del repositorio | 29,6 GB |
-| Pipeline | image-to-video |
-| Libreria | PyTorch |
 
 ## Arquitectura y entrenamiento
 
-UGG se construye sobre Wan2.2-TI2V-5B, un modelo de difusión de vídeo de 5.000 millones de parámetros, y lo extiende a una mezcla de transformers con tres expertos dedicados: RGB, rayos de cámara y profundidad. El resultado son 12.600 millones de parámetros totales. La innovación central es que el modelo acepta cualquier subconjunto de las tres modalidades como entrada y genera las restantes, lo que unifica en un solo checkpoint seis tareas de reconstrucción y síntesis 4D (vídeo a 4D, imagen más cámara a 4D, primera y última imagen más cámara a 4D, texto a 4D, cámara a 4D y profundidad a 4D).
+UGG parte de Wan2.2-TI2V-5B y lo extiende a una mezcla de transformers con expertos dedicados a tres modalidades: RGB, rayos de camara (representacion de pose por pixel) y profundidad. El modelo aprende la distribucion conjunta de las tres, de modo que cualquier subconjunto de modalidades puede actuar como condicion y el resto se genera de forma condicional. La generacion es de tipo difusion sobre video, con resolucion de salida fija de 288×384 y clips cuya longitud debe cumplir `num_frames % 4 == 2`.
 
-El checkpoint publicado (`ugg_release.safetensors`) contiene el transformer completo de UGG en bf16 junto con las estadísticas de normalización del espacio latente del VAE. El VAE de Wan2.2 y el codificador de texto UMT5-XXL no se duplican en el repositorio: el código los descarga desde `Wan-AI/Wan2.2-TI2V-5B`. No se han publicado en la información disponible detalles sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones adicionales como decodificación especulativa o atención lineal.
+Los detalles de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF/DPO, receta exacta) no estan disponibles en la informacion proporcionada; la model card remite a la receta de entrenamiento publicada en el repositorio de GitHub. El checkpoint publicado incluye el transformer completo en bf16 junto con las estadisticas de normalizacion del espacio latente del VAE. El VAE y el codificador de texto UMT5-XXL no se duplican en el repositorio y se descargan desde `Wan-AI/Wan2.2-TI2V-5B`.
 
 ## Capacidades
 
-- Generación conjunta de vídeo RGB, profundidad por fotograma y rayos de cámara (camera rays) en una sola pasada.
-- Reconstrucción 4D a partir de vídeo: dada una secuencia completa, estima profundidad y cámaras.
-- Síntesis de vídeo condicionada por cámara: a partir de un primer fotograma y una trayectoria, genera vídeo y profundidad.
-- Interpolación entre primer y último fotograma con trayectoria de cámara especificada.
-- Generación texto a 4D: desde un prompt de texto, produce vídeo, profundidad y cámaras.
-- Generación condicionada solo por cámara (y prompt opcional).
-- Generación condicionada por profundidad (con prompt y fotogramas opcionales).
-- Estimación de pose de cámara e intrínsecos (`pred.c2w`, `pred.intrinsics`).
-- Novel view synthesis a partir de las representaciones 4D generadas.
-- No se documenta soporte de tool calling, function calling, agentes ni modo thinking.
-- Capacidades multilingües: no disponibles.
+- Generacion conjunta de video RGB, profundidad por fotograma y rayos de camara por fotograma.
+- Conversion de video a 4D: a partir de todos los fotogramas de un clip, estima profundidad y camaras.
+- Imagen + trayectoria de camara a 4D: genera video y profundidad condicionado por el primer fotograma y la trayectoria.
+- Primer y ultimo fotograma + trayectoria a 4D: interpolacion condicionada por camara.
+- Texto a 4D: genera video, profundidad y camaras a partir de un prompt.
+- Camara a 4D: genera video y profundidad a partir de una trayectoria (y opcionalmente un prompt).
+- Profundidad a 4D: genera video y camaras a partir de mapas de profundidad (con prompt y fotogramas opcionales).
+- Sintesis de novel view y modelado de escena 4D.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Reconstrucción 4D de vídeo existente: usar `model.video_to_4d("clip.mp4")` para obtener profundidad y poses de cámara por fotograma a partir de un clip grabado, útil en pipelines de fotogrametría ligera o previsualización de escenas.
-- Novel view synthesis: dada una imagen y una trayectoria de cámara, generar vistas nuevas coherentes con la geometría estimada, aplicable a visualización arquitectónica o creación de contenido.
-- Generación de vídeo controlada por cámara: especificar una trayectoria y un primer fotograma para producir un plano con movimiento de cámara determinista, útil en previsualización cinematográfica.
-- Interpolación de planos con control geométrico: proporcionar primer y último fotograma más la trayectoria para generar la transición intermedia con profundidad consistente.
-- World model para investigación en IA: emplear el modelo como simulador de escenas 4D para entrenar o evaluar agentes que requieran comprensión geométrica del entorno.
-- Generación texto a 4D para prototipado: a partir de un prompt, obtener vídeo, profundidad y cámaras para iterar rápidamente en conceptos de escena.
-- Datos sintéticos para visión por computador: generar pares vídeo-profundidad-cámara etiquetados para aumentar datasets de entrenamiento en tareas de SLAM o estimación de profundidad.
+- Reconstruccion 4D de video existente: dado un clip, UGG anade profundidad y poses de camara por fotograma, lo que permite obtener una representacion 4D de la escena para investigacion en vision por computador sin pipeline separado de depth y SLAM.
+- Sintesis de novel view: con una imagen y una trayectoria de camara, genera video y profundidad desde puntos de vista nuevos, util para realidad aumentada, previsualizacion y generacion de datos sinteticos.
+- Generacion de video condicionada por camara: a partir de una trayectoria (y opcionalmente un prompt) produce video y profundidad, adecuado para prototipado de planos con control de camara en preproduccion.
+- Interpolacion entre fotogramas clave: con primer y ultimo fotograma mas trayectoria, genera el video intermedio y su profundidad, util para completar animaciones o generar transiciones con geometria coherente.
+- Generacion texto a 4D: a partir de un prompt genera video, profundidad y camaras, lo que sirve para crear escenas sinteticas con geometria asociada para entrenamiento de modelos de vision.
+- World models para investigacion en robotica y simulacion: la salida conjunta de RGB, profundidad y camara permite construir representaciones de escena 4D que alimenten entornos simulados o estudios de percepcion.
+- Generacion de datasets de profundidad y pose: usar profundidad como entrada para generar video y camaras, invirtiendo el flujo habitual y produciendo pares de datos etiquetados geometricamente.
 
 ## Benchmarks y rendimiento
 
@@ -61,37 +57,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: una GPU de 80 GB según la model card (no se documentan opciones de cuantización que reduzcan este requisito).
-- GPU recomendadas: A100 80 GB, H100 80 GB o equivalentes con 80 GB de memoria.
-- No cabe en GPU de consumo (RTX 4090 de 24 GB, RTX 3090 de 24 GB) en la configuración publicada.
-- Opciones de despliegue: el repositorio oficial proporciona `infer.py` y una API Python (`from ugg import UGG`); no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
-- Resolución de salida fija de 288×384; longitud de clip restringida a `num_frames % 4 == 2` (por ejemplo 10, 26 o 50 fotogramas).
+- VRAM estimada para inferencia: la model card indica que la inferencia requiere una GPU de 80 GB (p. ej. A100 80 GB o H100 80 GB). No se dispone de estimaciones para cuantizaciones inferiores.
+- GPU recomendadas: A100 80 GB, H100 80 GB. No hay datos sobre ejecucion en GPU de consumo.
+- Cabe en GPU de consumo: no disponible; con 12.6B parametros en bf16 y los componentes base, no se espera que quepa en GPUs de consumo sin cuantizacion, pero no hay datos confirmados.
+- Opciones de despliegue: el codigo oficial (`infer.py` y la API Python `ugg`) esta pensado para PyTorch. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
+- Resolucion de salida fija: 288×384; longitud de clip condicionada a `num_frames % 4 == 2`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / longitud | Tareas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Salida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| UGG | 12,6B (mezcla de transformers) | Clip con `num_frames % 4 == 2` | Vídeo, profundidad, cámaras, 4D | MIT | Hugging Face, 0 descargas |
-| Wan2.2-TI2V-5B | 5B | No disponible | Image-to-video | Licencia propia de Wan-AI | Hugging Face (modelo base) |
-| Alternativas de video diffusion con depth | No disponible | No disponible | No disponible | No disponible | No disponible |
+| UGG | 12.6B (MoE, 3 expertos) | Clip de video, imagen, trayectoria, texto o profundidad | RGB + profundidad + camaras | MIT (pesos); base Wan2.2 con su licencia | Hugging Face y GitHub |
+| Wan2.2-TI2V-5B | 5B (modelo base) | Texto e imagen | Video RGB | Licencia de Wan-AI | Hugging Face |
+| Modelos especializados de depth/pose (p. ej. pipelines separados) | Variable | Video o imagen | Profundidad o pose por separado | Variable | Variable |
 
-No se dispone de información sobre benchmarks comparativos ni de otros modelos de la misma categoría (difusión de vídeo con salida conjunta de profundidad y cámaras) en la documentación proporcionada.
+No se dispone de datos de rendimiento comparativo entre UGG y alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Proyecto de investigación con cero descargas y una única interacción en Hugging Face; no hay evidencia de validación en producción.
-- Resolución de salida baja (288×384), insuficiente para aplicaciones comerciales de vídeo de alta calidad.
-- Longitud de clip restringida por la regla `num_frames % 4 == 2`, lo que limita la duración de las secuencias.
-- Requiere una GPU de 80 GB, lo que restringe su uso a entornos con hardware de gama alta.
-- No se documentan sesgos conocidos, pero al derivar de Wan2.2 y de un codificador de texto UMT5-XXL, puede heredar sesgos de esos componentes.
-- Riesgo de alucinación geométrica: la profundidad y las cámaras generadas pueden ser inconsistentes en escenas complejas; no se aportan métricas de error.
-- Idiomas soportados no documentados; el comportamiento multilingüe del prompt de texto es incierto.
-- Licencia MIT para los pesos de UGG, pero los componentes base de Wan2.2 se rigen por su propia licencia, que debe verificarse para uso comercial.
-- No se documenta soporte de tool calling, agentes ni integración con frameworks de despliegue estándar (vLLM, TGI, Ollama).
+- La model card advierte de que las salidas pueden contener geometria inexacta o contenido sintetico; no debe usarse en aplicaciones criticas para la seguridad sin validacion independiente.
+- Riesgo de alucinacion geometrica: profundidad y poses de camara generadas pueden ser inconsistentes con la escena real.
+- Resolucion de salida fija y baja (288×384), lo que limita su uso en produccion de alta calidad sin postproceso.
+- Restriccion de longitud de clip (`num_frames % 4 == 2`), que condiciona la integracion en pipelines con clips arbitrarios.
+- Requiere una GPU de 80 GB para inferencia, lo que limita su despliegue a entornos de investigacion con hardware dedicado.
+- Los pesos UGG son MIT, pero los componentes base de Wan2.2 se rigen por la licencia de Wan-AI; es necesario revisar ambas para uso comercial.
+- No hay informacion sobre sesgos, cobertura idiomatica ni comportamiento multilingue.
+- Uso previsto exclusivamente de investigacion en generacion de video y comprension de escena 4D; el autor pide divulgar el contenido generado y evitar usos enganosos o invasivos de la privacidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/amanim71/UGG
-- Repositorio de código, muestras y receta de entrenamiento: https://github.com/amanikiruga/UGG
-- Modelo base: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B
+- Modelo en Hugging Face: https://huggingface.co/amanim71/UGG
+- Paper (arXiv): https://huggingface.co/papers/2611.14440
+- Project page: https://ugg-model.github.io/
+- Codigo y receta de entrenamiento: https://github.com/amanikiruga/UGG
+- Modelo base Wan2.2-TI2V-5B: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B

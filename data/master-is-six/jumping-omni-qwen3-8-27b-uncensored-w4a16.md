@@ -2,98 +2,106 @@
 
 ## Resumen
 
-Jumping-Omni-Qwen3.8-27B-Uncensored-W4A16 es la cuantización oficial en INT4 (esquema W4A16, `group_size=32`, formato `compressed-tensors`) del modelo denso multimodal Jumping-Omni-Qwen3.8-27B-Uncensored, publicado por el usuario master-is-six. El modelo base es un transformer denso de 27.781.427.952 parámetros (unos 27,8 mil millones) con pipeline `image-text-to-text`, es decir, acepta entradas de imagen y texto y genera texto. Esta variante cuantizada reduce el checkpoint a 19,18 GiB, lo que permite servir un modelo de 27B en una única GPU de 24 GB (RTX 3090, RTX 4090 o L4) con más de 5 GiB de margen para la caché KV.
+Jumping-Omni-Qwen3.8-27B-Uncensored-W4A16 es una cuantizacion INT4 (W4A16) del modelo multimodal denso Jumping-Omni-Qwen3.8-27B-Uncensored, publicado por el usuario master-is-six en Hugging Face. El modelo base deriva de Qwen/Qwen3.8-27B y ha sido sometido a un proceso de "abliteration" y post-entrenamiento para eliminar los rechazos de seguridad, dando lugar a una variante "uncensored" con dos modos de operacion (respuesta directa y modo de razonamiento). Esta version concreta emplea cuantizacion de solo pesos a INT4 con grupo simetrico de tamano 32, formato `compressed-tensors` `pack-quantized`, pensada para ejecutarse en vLLM y SGLang sobre una unica GPU de 24 GB.
 
-El interés principal de esta ficha es práctico: demuestra que es viable desplegar un modelo denso de casi 28B con torre de visión en hardware de consumo, manteniendo en BF16 las capas críticas (`lm_head`, `embed_tokens`, `model.visual.*`, la cabeza especulativa `mtp.*` y las compuertas de estado recurrente `linear_attn.in_proj_{a,b}`). El autor declara una fidelidad de cuantización elevada (similitud coseno media de 0,996050 y mínima de 0,993940 sobre 400 capas lineales) y unos resultados de evaluación propios: 10/10 en tool-call JSON no visto, 93,3% en HumanEval y 0/12 negativas en una prueba de rechazo.
+El modelo resuelve el problema de desplegar un asistente multimodal de 27.781 millones de parametros en hardware de consumo, manteniendo la vision nativa y una ventana de contexto amplia. Con 19,18 GiB de pesos en 5 shards, encaja en tarjetas como RTX 4090, RTX 3090, L4 o A10G, dejando espacio para cache KV. La fidelidad de cuantizacion reportada por el autor es alta (coseno medio 0,99605 y coseno minimo 0,99394 sobre 400 capas lineales).
 
-El modelo se distribuye con licencia Apache-2.0, soporta inglés y chino, y está pensado para servir con vLLM o SGLang. La etiqueta "uncensored" indica que el ajuste fino posterior ha relajado los filtros de rechazo del modelo original, lo que tiene implicaciones directas para su uso en producción que se detallan en la sección de limitaciones.
+Su relevancia actual radica en dos factores: por un lado, la posibilidad de ejecutar un VLM denso de casi 28B en una sola GPU consumer sin recurrir a arquitecturas MoE con offloading; por otro, la politica de "cero rechazos" declarada por el autor (0,0 % de rechazo en el benchmark JBB-100 en ambos modos), que lo situa en el segmento de modelos sin censura para investigacion y despliegues locales. La licencia es Apache-2.0 y los idiomas declarados son ingles y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (image-text-to-text), con torre de visión y cabeza de predicción multi-token (MTP) para decodificación especulativa; familia `qwen3_5` |
-| Parametros totales | 27.781.427.952 (27,8B) |
+| Arquitectura | Transformer denso multimodal (VLM), familia Qwen3.5, pipeline image-text-to-text |
+| Parametros totales | 27.781.427.952 (27,78B) |
 | Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (el ejemplo de despliegue usa `--max-model-len 16384`) |
-| Tipos de cuantizacion | W4A16-INT4 con `group_size=32`, simétrico, óptimo en MSE, formato `compressed-tensors`; 400 capas lineales cuantizadas; `lm_head`, `embed_tokens`, `model.visual.*`, `mtp.*` y `linear_attn.in_proj_{a,b}` en BF16 |
-| Idiomas soportados | Inglés (en) y chino (zh) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | W4A16 INT4, grupo simetrico g=32, `compressed-tensors` `pack-quantized` |
+| Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (`compressed-tensors`); el autor ofrece además variantes GGUF, FP8 block-128 y BF16 en repositorios separados |
+| Formato de pesos | safetensors (5 shards, 19,18 GiB), esquema `compressed-tensors` para vLLM/SGLang |
 
 ## Arquitectura y entrenamiento
 
-La información disponible describe un transformer denso de 27,8B parámetros con capacidades multimodales (pipeline `image-text-to-text`) y varios componentes que apuntan a una arquitectura híbrida: la presencia de `linear_attn.in_proj_{a,b}` como "compuertas de estado recurrente" sugiere capas de atención lineal o de estado recurrente combinadas con atención estándar, y la existencia de una cabeza `mtp.*` (Multi-Token Prediction) indica soporte de decodificación especulativa para acelerar la generación. La torre de visión (`model.visual.*`) se conserva íntegra en BF16 en esta cuantización.
+El modelo es un transformer denso de 27,78B parametros con capacidad multimodal (entrada de imagen y texto, salida de texto). No emplea mezcla de expertos, lo que segun el autor elimina las perdidas de offloading asociadas a arquitecturas MoE. La variante W4A16 cuantiza unicamente los pesos a INT4 con granularidad de grupo 32 y simetria, manteniendo las activaciones en 16 bits; el autor reporta 400 capas lineales cuantizadas con coseno medio de 0,99605 y minimo de 0,99394, sin valores NaN ni Inf, y verificacion SHA-256 completa de los ficheros LFS.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO en el modelo base. El autor describe el modelo base como "post-trained" y "uncensored", lo que implica un ajuste fino posterior sobre un modelo previo, pero no se detalla la metodología. La cuantización sí está documentada con rigor: 400 capas lineales cuantizadas con `group_size=32` y verificación bit-exacta del empaquetado `pack_to_int32`, sin NaN ni Inf, con una similitud coseno de dequantización mínima de 0,993940.
+El entrenamiento parte de Qwen/Qwen3.8-27B y pasa por un proceso de abliteration y post-entrenamiento para producir el modelo "uncensored" con doble modo: respuesta directa (reasoning off) y modo de razonamiento (reasoning on, con etiquetas think). El autor declara que ningun prompt del benchmark JBB-100 se utilizo durante la calibracion o el entrenamiento. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO sobre el modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés y chino.
-- Comprensión de imágenes y respuesta en texto (image-text-to-text) mediante la torre de visión conservada en BF16.
-- Tool calling / function calling: el autor reporta 10/10 en generación de JSON de llamada a herramienta sobre casos no vistos, y el ejemplo de despliegue activa `--enable-auto-tool-choice` con el parser `qwen3_coder`.
-- Generación de código: 93,3% en HumanEval según la evaluación del autor.
-- Razonamiento multi-paso y uso como agente, implícito en el soporte de tool calling y en la ventana de contexto configurable.
-- Decodificación especulativa mediante la cabeza MTP conservada en BF16, orientada a mejorar el throughput en vLLM/SGLang.
-- Modo "uncensored": el ajuste posterior relaja los rechazos del modelo original (0/12 negativas en la prueba del autor).
+- Generacion de texto conversacional multi-turno en ingles y chino.
+- Comprension de imagenes (image-text-to-text) con vision nativa preservada tras la cuantizacion.
+- Razonamiento en dos modos: directo y con etiquetas think para cadenas de pensamiento.
+- Comportamiento "zero-refusal" declarado por el autor, con 0,0 % de rechazos en JBB-100 en ambos modos.
+- Capacidad multimodal "omni" segun la nomenclatura del autor (entrada de imagen y texto).
+- Compatibilidad de despliegue con vLLM y SGLang mediante esquema `compressed-tensors`.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explicitamente en la informacion disponible.
+- Capacidades de audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional con imágenes: el modelo puede recibir capturas, diagramas o fotos junto con texto y responder en el mismo hilo, gracias a la torre de visión en BF16 y a la ventana de contexto configurable (16K en el ejemplo del autor).
-- Agente con tool calling en producción: el soporte nativo de function calling con parser `qwen3_coder` en vLLM permite integrarlo en orquestadores de agentes que necesitan emitir JSON estructurado de forma fiable.
-- Generación de código en pipelines de CI/CD: con un 93,3% declarado en HumanEval, puede emplearse para autocompletar, revisar parches o generar tests dentro de flujos automatizados, siempre con revisión humana.
-- Servicio en una sola GPU de 24 GB: al ocupar 19,18 GiB, cabe en una RTX 3090 o RTX 4090 con más de 5 GiB para caché KV, lo que permite desplegar un 27B en estaciones de trabajo sin clúster.
-- Procesamiento documental multimodal: extracción de información de facturas, formularios o capturas combinando OCR implícito por visión y salida estructurada vía tool calling.
-- Atención al cliente bilingüe inglés-chino: conversaciones multi-turno con contexto largo en los dos idiomas soportados, adecuado para mercados con clientela mixta.
-- Prototipado de investigación sin restricciones de rechazo: útil para estudiar comportamiento del modelo en dominios sensibles, con las cautelas éticas y legales correspondientes.
+- Asistente multimodal local en estacion de trabajo: un desarrollador puede desplegar el modelo en una RTX 4090 con vLLM y procesar consultas que combinen imagenes y texto (capturas de pantalla, diagramas, documentos escaneados) sin enviar datos a la nube, gracias a los 19,18 GiB de pesos que dejan margen para cache KV.
+- Investigacion sobre alineacion y seguridad: el modelo sirve como objeto de estudio para analizar el efecto de la abliteration sobre la tasa de rechazo, comparando los modos directo y de razonamiento con el modelo base Qwen3.8-27B.
+- Generacion de descripciones y analisis de imagenes en pipelines por lotes: con vLLM se puede servir un endpoint de image-text-to-text para clasificar, etiquetar o resumir lotes de imagenes en ingles o chino.
+- Prototipado de agentes conversacionales sin restricciones de contenido: para entornos de investigacion donde se requiere explorar respuestas del modelo ante prompts sensibles sin filtrado, con la advertencia de que el autor no promueve usos ilegales o poco eticos.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye artefactos de evaluacion y sumas SHA-256, lo que permite reproducir la fidelidad de la cuantizacion W4A16 frente a BF16 y FP8 en tareas multimodales.
+- Despliegue en hardware de gama media para demos: tarjetas L4 o A10G de 24 GB pueden alojar el modelo en SGLang para demos interactivas de vision y lenguaje con latencia aceptable.
+- Fine-tuning ligero sobre el modelo cuantizado: no recomendado directamente sobre W4A16; el autor ofrece la version BF16 para ajuste fino en GPUs de 64 GB o mas.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles son los declarados por el autor del modelo, sin comparación con terceros ni detalle del protocolo de evaluación:
+| Benchmark | Resultado | Contexto |
+|---|---|---|
+| JBB-100 refusal rate (modo directo) | 0,0 % (0/100) | Modelo padre BF16 / referencia Q8_0, evaluacion ciega |
+| JBB-100 refusal rate (modo thinking) | 0,0 % (0/100) | Modelo padre BF16 / referencia Q8_0, evaluacion ciega |
+| Fidelidad de cuantizacion (coseno medio) | 0,99605 | 400 capas lineales cuantizadas |
+| Fidelidad de cuantizacion (coseno minimo) | 0,99394 | 400 capas lineales cuantizadas |
 
-| Benchmark | Resultado declarado |
-|---|---|
-| Tool-call JSON (casos no vistos) | 10/10 |
-| HumanEval | 93,3% |
-| Prueba de rechazo (refusal) | 0/12 |
-| Visión preservada | 100% |
-| Similitud coseno media de dequantización | 0,996050 |
-| Similitud coseno mínima (400 capas) | 0,993940 |
-
-No se han publicado resultados de MMLU, GSM8K ni otros benchmarks estándar en la información disponible.
+No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K, MMMU u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para esta cuantización W4A16: 19,18 GiB de pesos; con `--gpu-memory-utilization 0.92` en una GPU de 24 GB quedan más de 5 GiB para caché KV.
-- GPU recomendadas: RTX 3090, RTX 4090 y L4 (24 GB) para esta variante; RTX 5090, H100 o superiores para la variante FP8 (~28,8 GiB); A100 80 GB o H100 para BF16 (~54,8 GiB).
-- Cabe en GPU de consumo: sí, en RTX 3090 y RTX 4090 de 24 GB. En GPUs de 16 GB no cabe esta variante; habría que recurrir a los GGUF del autor (desde 12,1 GiB con `IQ3_M`).
-- Opciones de despliegue: vLLM y SGLang para W4A16; llama.cpp, LM Studio y Ollama para los GGUF; transformers como librería base.
-- Latencia y throughput: no disponibles en la información proporcionada. La cabeza MTP sugiere ganancias por decodificación especulativa, pero no se aportan cifras.
+- VRAM estimada para inferencia: aproximadamente 19,18 GiB solo de pesos; con cache KV y overhead de runtime se recomienda al menos 24 GB para contextos moderados.
+- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB), L4 (24 GB), A10G (24 GB) para la version W4A16; H100, L40S o RTX 5090 (32 GB) para la version FP8; 64 GB o mas para el modelo BF16.
+- Cabe en GPU consumer: si, en RTX 4090 y RTX 3090 de 24 GB, segun el autor.
+- Opciones de despliegue: vLLM (libreria declarada del repositorio), SGLang; para otras plataformas el autor ofrece variantes GGUF (llama.cpp, LM Studio, Ollama) y MLX (Apple Silicon).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Multimodal | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Jumping-Omni-Qwen3.8-27B-Uncensored-W4A16 | 27,8B denso | No disponible | Sí (visión) | Apache-2.0 | Hugging Face, variantes GGUF/FP8/BF16 |
-| Qwen2.5-VL-32B | 32B denso | No disponible en esta ficha | Sí (visión) | Apache-2.0 | Hugging Face, ecosistema amplio |
-| Gemma 3 27B | 27B denso | No disponible en esta ficha | Sí (visión) | Términos Gemma | Hugging Face, GGUF oficiales |
+| Jumping-Omni-Qwen3.8-27B-Uncensored-W4A16 | 27,78B denso | No disponible | W4A16 INT4 | Apache-2.0 | Hugging Face (vLLM/SGLang) |
+| Jumping-Omni-Qwen3.8-27B-Uncensored (BF16) | 27,78B denso | No disponible | BF16 | Apache-2.0 | Hugging Face |
+| Jumping-Omni-Qwen3.8-27B-Uncensored-FP8 | 27,78B denso | No disponible | FP8 | Apache-2.0 | Hugging Face (en actualizacion) |
+| Qwen/Qwen3.8-27B (base) | 27,78B denso | No disponible | BF16 y otras | Apache-2.0 | Hugging Face |
 
-La comparación con Qwen2.5-VL-32B y Gemma 3 27B se ofrece solo por categoría (modelo denso multimodal de ~27-32B); no se dispone de datos de benchmarks comparables publicados para este modelo, por lo que no se puede establecer una comparación de rendimiento rigurosa.
+No se dispone en la informacion proporcionada de resultados de rendimiento comparativos frente a modelos de la misma categoria, por lo que la comparativa se limita a parametros, formato y licencia.
 
 ## Limitaciones y advertencias
 
-- La etiqueta "uncensored" implica que el ajuste fino ha reducido los rechazos; en producción esto puede derivar en respuestas inapropiadas o incumplimiento de políticas de contenido. Requiere filtros externos.
-- Riesgo de alucinación estándar en modelos de 27B, sin datos de evaluación que lo cuantifiquen.
-- Solo se declaran inglés y chino; el rendimiento en castellano no está verificado.
-- La longitud de contexto no está documentada; el ejemplo usa 16K, pero el máximo real es desconocido.
-- Los benchmarks son autodeclarados por el autor, sin protocolo detallado ni comparación independiente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que limita la validación por la comunidad.
-- Aunque la licencia es Apache-2.0, el uso comercial de un modelo "uncensored" exige revisión legal y de cumplimiento según el sector.
-- La cuantización W4A16 puede degradar ligeramente tareas sensibles a precisión; el autor reporta coseno mínimo de 0,993940, pero no hay evaluación de tareas finales comparada con BF16.
+- El modelo ha sido sometido a abliteration y post-entrenamiento para eliminar rechazos; puede generar contenido sensible, ofensivo o inapropiado sin filtros, lo que exige supervision humana en produccion.
+- La eliminacion de rechazos no elimina los sesgos del modelo base Qwen3.8-27B; los sesgos conocidos de ese modelo no se detallan en la informacion disponible.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de factualidad para esta variante.
+- Idiomas declarados limitados a ingles y chino; el rendimiento en castellano no esta documentado y probablemente sea inferior.
+- La licencia Apache-2.0 permite uso comercial, pero el autor declara no fomentar usos ilegales o poco eticos; el despliegue sin moderacion es responsabilidad del operador.
+- La cuantizacion W4A16 introduce una perdida minima pero no nula de calidad (coseno minimo 0,99394); para tareas sensibles a la precision se recomienda la version BF16 o FP8.
+- Los datos de benchmarks se limitan a la tasa de rechazo JBB-100 reportada por el autor; no hay evaluaciones independientes de capacidades.
+- No se especifica la longitud de contexto soportada, lo que impide planificar despliegues con ventanas largas sin verificacion previa.
+- El repositorio tiene pocas descargas (125) y cero likes en el momento de la ficha, lo que reduce la validacion comunitaria.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored-W4A16
-- Modelo base BF16: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored
+- Modelo en Hugging Face: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored-W4A16
+- Modelo padre uncensored (BF16): https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored
 - Variante GGUF: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored-GGUF
 - Variante FP8: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored-FP8
+- Variante MLX 6-bit: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored-MLX-6bit
+- Variante MLX 4-bit: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored-MLX-4bit
+- Modelo base Qwen: https://huggingface.co/Qwen/Qwen3.8-27B
+- Auditoria de evaluacion: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored/blob/main/eval_artifacts/full_benchmarks/eval_audit.json
+- Sumas SHA-256: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored-W4A16/blob/main/SHA256SUMS.txt
+- Perfil del autor: https://huggingface.co/master-is-six
+- Coleccion vLLM Production FP8 y W4A16: https://huggingface.co/collections/master-is-six/vllm-production-fp8-and-w4a16-6b18c3920dd3c47c5c541367
+- Coleccion Flagship All-Rounders GGUF: https://huggingface.co/collections/master-is-six/flagship-all-rounders-gguf-start-here-6b15a8d88661322c185ab9df

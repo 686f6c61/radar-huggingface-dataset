@@ -2,104 +2,101 @@
 
 ## Resumen
 
-InSpatio-World 1.5 es un modelo de mundo 4D orientado a la síntesis de vistas novedosas (novel-view synthesis) y a la simulación espacio-temporal interactiva a partir de una o varias imágenes de entrada. El modelo original lo desarrolla el equipo InSpatio y se publica con el paper "INSPATIO-WORLD: A Real-Time 4D World Simulator via Spatiotemporal Autoregressive Modeling" (arXiv:2604.07209). La ficha que nos ocupa, `blanchon/inspatio-world-v1.5`, es un reempaquetado de todos los pesos necesarios para inferencia en un único repositorio, preparado por el usuario `blanchon` para su reimplementación mínima `inspatio-world`, de modo que no sea necesario descargar dependencias desde otros repositorios.
+InSpatio-World 1.5 es un modelo generativo de video orientado a la sintesis de vistas novedosas (novel-view synthesis) y a la simulacion de entornos 4D con control explicito de camara. Lo desarrolla el equipo InSpatio, y esta publicacion concreta (blanchon/inspatio-world-v1.5) es un reempaquetado de los pesos originales realizado por Julien Blanchon para una reimplementacion minima del modelo. El objetivo es permitir que un agente o un usuario genere video coherente a partir de una imagen o escena de entrada mientras mueve la camara de forma interactiva, algo relevante para simuladores, videojuegos, robotica y creacion de contenido.
 
-Técnicamente se trata de un pipeline de image-to-video compuesto por un DiT causal derivado de Wan2.1-1.3B (1,42 B de parámetros, en formato EMA), el VAE causal de vídeo de Wan2.1 (127 M), el codificador de texto umT5-XXL (5,7 B), un decodificador rápido de previsualización TAEHV (9,8 M) y un módulo de profundidad y estimación de cámaras Depth-Anything-3 DA3NESTED-GIANT-LARGE (1,7 B). El conjunto suma aproximadamente 9 B de parámetros y ocupa 17,8 GB en el repositorio.
+Tecnicamente es un modelo de difusion basado en un DiT causal derivado de Wan2.1-1.3B (1,42 B de parametros en bf16), acompanado de un VAE causal de video, un text encoder umT5-XXL, un modulo de profundidad y camaras (Depth-Anything-3 nested giant-large) y un captioner Florence-2-base. La inferencia es autoregresiva por bloques de frames (12 frames de 480x832 en el ejemplo de la model card), lo que permite generar video de forma incremental y en tiempo real sobre una trayectoria de camara.
 
-Su relevancia actual reside en que combina generación de vídeo condicionada por cámara con estimación de profundidad y trayectorias de cámara, lo que permite construir entornos navegables y controlables de forma autoregresiva, un paso hacia simuladores de mundo utilizables en tiempo de ejecución. La salida se entrega en bloques de 12 fotogramas a resolución 480x832 píxeles, en formato uint8.
+La relevancia de este repositorio es practica: agrupa en un unico paquete todos los componentes necesarios para inferencia, con una libreria propia (`inspatio-world`) y una CLI, sin dependencias de descargas adicionales. Conviene advertir que las licencias son heterogeneas (Apache-2.0, MIT y CC BY-NC 4.0), lo que condiciona el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT causal (diffusion transformer) basado en Wan2.1-1.3B, con VAE causal de vídeo, text encoder umT5-XXL, decoder TAEHV y Depth-Anything-3 para profundidad y cámaras |
-| Parametros totales | ~8,96 B en el pipeline completo (DiT 1,42 B + VAE 127 M + umT5-XXL 5,7 B + TAEHV 9,8 M + depth 1,7 B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de imagen/vídeo, no de texto) |
-| Tipos de cuantizacion | bf16 (DiT, VAE, text encoder, TAEHV), fp8 opcional para el DiT, fp32 para parte del módulo de profundidad; no se documentan GGUF ni otras cuantizaciones |
-| Idiomas soportados | no disponible |
-| Licencia | mixed (DiT Apache-2.0; VAE, text encoder y tokenizer Apache-2.0; TAEHV MIT; Depth-Anything-3 CC BY-NC 4.0 no comercial) |
+| Arquitectura | DiT causal (Wan2.1-1.3B) + VAE causal de video + text encoder umT5-XXL; modulos auxiliares de profundidad/camaras y captioning |
+| Parametros totales | 1,42 B (DiT) + 127 M (VAE) + 5,7 B (text encoder) + 1,7 B (depth) + 0,23 B (captioner) + 11,3 M (TAEHV) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (generacion por bloques de 12 frames) |
+| Tipos de cuantizacion | bf16 (oficial); fp8 en la configuracion de ejemplo de la API (`dit_precision="fp8"`); fp32 en el captioner y parte del modulo de profundidad |
+| Idiomas soportados | no disponible (el text encoder umT5 es multilingue, pero la model card no detalla cobertura) |
+| Licencia | mixta: DiT Apache-2.0, Wan2.1 Apache-2.0, TAEHV MIT, Florence-2 MIT, Depth-Anything-3 CC BY-NC 4.0 (no comercial) |
 | Formato de pesos | safetensors (`config.json` + `model.safetensors` por componente) |
 
 ## Arquitectura y entrenamiento
 
-El núcleo es un transformer de difusión (DiT) causal construido sobre Wan2.1-1.3B, con pesos en versión EMA. El pipeline se organiza en carpetas independientes cargables con `from_pretrained`: `dit/`, `vae/`, `text_encoder/`, `tokenizer/`, `taehv/`, `depth/` y `examples/`. La generación se plantea de forma autoregresiva espacio-temporal: el modelo produce bloques de 12 fotogramas condicionados por acciones de cámara (avance, giro, combinaciones como `turn-right+forward`) gestionadas mediante una `CameraRig`. El módulo `depth/` aporta la estimación de profundidad y de parámetros de cámara que ancla la geometría de la escena.
+El nucleo es un Diffusion Transformer causal derivado de Wan2.1-T2V-1.3B, ajustado por el equipo InSpatio para modelado espacio-temporal autoregresivo (segun el titulo del paper, "Real-Time 4D World Simulator via Spatiotemporal Autoregressive Modeling"). El repositorio incluye los pesos EMA del DiT original y los componentes auxiliares: el VAE causal de Wan2.1 para codificar y decodificar video, el text encoder umT5-XXL para condicionamiento textual, y TAEHV (`taew2_1`) como encoder/decoder rapido que sustituye al VAE en escenarios de baja latencia.
 
-El proceso de conversión del reempaquetado se limita a renombrar claves (fusionando las proyecciones q/k/v del DiT y las k/v de cross-attention), eliminar ramas no utilizadas del módulo de profundidad (cabezas de rayos y de Gaussian splatting) y castear cada módulo al dtype con el que se ejecuta en el flujo original. Según el autor, al mantener DiT, VAE y text encoder en bf16 las salidas no cambian respecto al modelo original. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO.
+El pipeline incorpora Depth-Anything-3 (DA3NESTED-GIANT-LARGE) para estimar profundidad y parametros de camara, lo que habilita el control explicito de trayectoria, y Florence-2-base para generar prompts de video a partir de imagenes o clips subidos. La conversion realizada por Blanchon solo renombra claves (fusiona las proyecciones q/k/v y k/v de atencion cruzada del DiT), elimina ramas no usadas de DA3 (cabezas de rayos y Gaussian splatting) y ajusta el dtype de cada modulo; segun la model card, las salidas son identicas a las del modelo original. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de vídeo a partir de imágenes (image-to-video) con salida en bloques de 12 fotogramas a 480x832 píxeles.
-- Síntesis de vistas novedosas (novel-view synthesis) a partir de una escena de entrada.
-- Control explícito de cámara mediante acciones discretas y combinables (`forward`, `turn-right`, `yaw`, etc.).
-- Simulación de mundo 4D con modelado autorregresivo espacio-temporal.
-- Estimación de profundidad y de parámetros de cámara a través del módulo Depth-Anything-3.
-- Previsualización rápida mediante el decodificador TAEHV (`taew2_1`).
-- Integración programática en Python a través de la librería `inspatio-world`, con API de sesión interactiva paso a paso.
-- Ejecución con cuantización fp8 del DiT y compilación opcional para acelerar la inferencia.
-- Soporte de tool calling, function calling, agentes, razonamiento multi-paso y capacidades multilingües: no disponibles (no es un modelo de lenguaje).
+- Generacion de video condicionada por imagen o escena (image-to-video) con coherencia temporal entre bloques de frames.
+- Control de camara explicito: acciones como avance, giro (yaw), combinaciones tipo `turn-right+forward` y trayectorias predefinidas.
+- Sintesis de vistas novedosas: genera perspectivas no observadas de una escena a partir de una o varias imagenes de referencia.
+- Modelado 4D: mantiene consistencia espacio-temporal a lo largo de la secuencia generada.
+- Estimacion de profundidad y camaras mediante el modulo DA3 integrado.
+- Generacion automatica de prompts de video con Florence-2-base para escenas de entrada.
+- Inferencia interactiva por pasos (`session.step`) con peticion de frames bajo demanda.
+- Decodificacion rapida opcional con TAEHV en lugar del VAE completo.
+- Soporte de compilacion (`compile=True`) y precision fp8 para reducir latencia y memoria.
+- No se documentan capacidades de tool calling, agentes multi-paso ni audio.
 
 ## Casos de uso
 
-- Síntesis de vistas novedosas para fotografía computacional: dada una imagen de una escena, se generan vistas desde ángulos no capturados, útil para reconstrucción 3D aproximada y efectos de paralaje.
-- Previsualización cinematográfica: el control de cámara por acciones permite ensayar movimientos de cámara virtuales sobre una sola toma antes de rodar o renderizar en 3D.
-- Simulación de entorno para robótica y navegación: el modelo puede generar trayectorias visuales consistentes desde un punto de vista inicial, sirviendo como entorno sintético para probar políticas de navegación.
-- Entornos interactivos y videojuegos: la generación por bloques con bucle de sesión (`session.step`) permite ir produciendo fotogramas a medida que el usuario mueve la cámara.
-- Aumento de datos para visión por computador: generar variaciones de punto de vista sobre una escena para entrenar modelos de profundidad, odometría visual o detección.
-- Prototipado de experiencias VR/AR: convertir una fotografía en un espacio navegable de bajo coste para demos conceptuales.
-- Investigación en world models: base reproducible para experimentar con modelado autorregresivo espacio-temporal y control de cámara.
+- Simulacion de entornos para videojuegos y prototipado: a partir de una imagen de escena, el modelo genera video navegable con control de camara, util para previsualizar niveles o entornos antes de modelarlos en 3D.
+- Creacion de contenido audiovisual: generar planos con movimiento de camara definido (avance, giro) desde una fotografia, reduciendo el trabajo de rodaje o animacion.
+- Robotica y navegacion: el modulo de profundidad y camaras permite construir vistas sinteticas desde trayectorias, utiles para aumentar datos de entrenamiento de politicas de navegacion.
+- Gemelos digitales y recorridos virtuales: generar recorridos continuos por una escena inmobiliaria o arquitectonica a partir de unas pocas imagenes.
+- Investigacion en world models: banco de pruebas reproducible para estudiar modelado autoregresivo espacio-temporal y control de camara, con pesos y scripts de conversion publicos.
+- Efectos visuales y postproduccion: sintetizar movimientos de camara plausibles sobre material existente, con estimacion de profundidad integrada para composicion.
+- Demos interactivas: el repositorio incluye un Space de Hugging Face y una CLI (`inspatio-world generate`) para generar clips a partir de una imagen y una secuencia de movimientos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 17,8 GB, lo que da una cota inferior del espacio en disco necesario.
-- VRAM estimada en bf16: el text encoder umT5-XXL (5,7 B) ronda los 11-12 GB, el DiT (1,42 B) unos 3 GB, el VAE y el módulo de profundidad suman varios GB más; en conjunto el pipeline completo requiere del orden de 18-20 GB si todos los módulos están cargados simultáneamente en bf16.
-- Con `dit_precision="fp8"` el DiT reduce su huella, lo que puede permitir ejecución en GPUs de 24 GB (RTX 3090, RTX 4090) con gestión cuidadosa de la memoria.
-- GPU de datacenter recomendadas: A100 40/80 GB, H100, L40S, para ejecución holgada con todos los módulos en bf16.
-- No se documenta compatibilidad con GPUs de gama baja ni con menos de 16 GB de VRAM.
-- Opciones de despliegue: la librería propia `inspatio-world` (instalable vía `pip install "inspatio-world @ git+..."`), además de una demo interactiva publicada como Space de Hugging Face.
-- Compatibilidad con vLLM, llama.cpp, Ollama o TGI: no disponible (no es un modelo de lenguaje y estos motores no aplican).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: el repositorio pesa 18,6 GB en safetensors; en bf16, la suma de DiT (1,42 B), VAE (127 M), text encoder (5,7 B), depth (1,7 B) y captioner (0,23 B) ronda los 9,2 B de parametros, lo que implica del orden de 18-20 GB solo en pesos, mas activaciones y cache de frames. Con fp8 en el DiT y decodificacion TAEHV la huella baja de forma apreciable, pero no se publican cifras oficiales.
+- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, cabria esperar A100/H100 para bf16 completo y GPUs consumer de 24 GB (RTX 3090/4090) con fp8 y TAEHV, aunque esto no esta confirmado por el autor.
+- Cabe en GPU consumer: no confirmado; probablemente solo con cuantizacion fp8 y usando TAEHV, sin datos oficiales.
+- Opciones de despliegue: libreria propia `inspatio-world` (instalacion via pip desde el repositorio de GitHub), CLI `inspatio-world generate`, API Python (`WorldModel`, `CameraRig`, `CameraAction`), y Space de Hugging Face. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusion de video).
+- Latencia y throughput: la model card describe el modelo como simulador "en tiempo real", pero no se aportan cifras de FPS ni de latencia por bloque.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / salida | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| blanchon/inspatio-world-v1.5 | ~8,96 B (pipeline completo) | Bloques de 12 fotogramas a 480x832 | mixed (incluye CC BY-NC 4.0 no comercial en el módulo de profundidad) | Hugging Face y GitHub |
-| Wan-AI/Wan2.1-T2V-1.3B | ~1,3 B (solo DiT) | Texto a vídeo | Apache-2.0 | Hugging Face |
-| inspatio/world-1.5 | 1,42 B (DiT) | Modelo de mundo 4D | no disponible con detalle | Hugging Face |
-| depth-anything/DA3NESTED-GIANT-LARGE | 1,7 B | Profundidad y cámaras | CC BY-NC 4.0 (no comercial) | Hugging Face |
+| Modelo | Parametros | Contexto / formato | Control de camara | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| InSpatio-World 1.5 (este repo) | 1,42 B (DiT) + auxiliares | bloques de 12 frames, 480x832 | Si, explicito | Mixta (incluye CC BY-NC 4.0) | Hugging Face + GitHub |
+| Wan2.1-T2V-1.3B | 1,3 B (DiT) | text-to-video | No nativo | Apache-2.0 | Hugging Face |
+| Depth-Anything-3 (DA3NESTED-GIANT-LARGE) | 1,7 B | profundidad y camaras | No aplica (estimacion) | CC BY-NC 4.0 | Hugging Face |
+| Florence-2-base | 0,23 B | captioning / vision | No aplica | MIT | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia mixta: aunque el DiT, el VAE, el text encoder y el tokenizer son Apache-2.0 y TAEHV es MIT, el módulo de profundidad (Depth-Anything-3) es CC BY-NC 4.0, es decir, no comercial. El pipeline completo hereda esta restricción si se utiliza el módulo de profundidad.
-- Riesgo de degradación acumulativa en generación autorregresiva de bloques largos: no se documentan mecanismos de mitigación ni métricas de consistencia temporal.
-- Riesgo de alucinación geométrica: las vistas generadas pueden no ser consistentes con la escena real, especialmente fuera del rango de movimiento observado.
-- Sesgos conocidos: no disponibles.
-- Idiomas soportados: no disponibles; el text encoder umT5-XXL es multilingüe por diseño, pero no se documenta el comportamiento en castellano.
-- Contexto de vídeo limitado a bloques de 12 fotogramas a 480x832; no se especifica la duración máxima mantenible con coherencia.
-- No hay resultados de benchmarks publicados que permitan validar calidad frente a alternativas.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta, lo que indica escasa validación por parte de la comunidad.
-- Se trata de un reempaquetado de pesos ajenos: cualquier incidencia debe contrastarse con los repositorios originales de InSpatio y Wan-AI.
-- No apto para tareas de lenguaje, razonamiento, código o matemáticas: es un modelo generativo de vídeo/imagen.
+- Licencia mixta: el modulo de profundidad (Depth-Anything-3) es CC BY-NC 4.0, lo que restringe el uso comercial del pipeline completo tal como se distribuye; habria que sustituirlo por una alternativa con licencia permisiva.
+- Los ejemplos de Mixkit estan bajo la Mixkit Stock Video Free License y se incluyen solo para demostracion; no son datos de entrenamiento reutilizables sin revisar sus terminos.
+- Riesgo de alucinacion visual: como modelo generativo, puede producir geometria inconsistente, artefactos en oclusiones o deriva temporal en secuencias largas; no se documentan metricas de fidelidad.
+- Consistencia a largo plazo: la generacion es autoregresiva por bloques, por lo que los errores pueden acumularse en trayectorias largas.
+- Cobertura de idiomas no documentada; el condicionamiento textual depende de umT5-XXL, pero no se especifica calidad por idioma.
+- No hay datos publicados de sesgos, benchmarks ni evaluaciones de seguridad.
+- El repositorio declara 0 descargas y 1 like en el momento de la consulta; es un artefacto reciente y poco validado por la comunidad.
+- La model card no detalla requisitos minimos de hardware ni latencias, lo que dificulta planificar despliegues en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/blanchon/inspatio-world-v1.5
-- Modelo original: https://huggingface.co/inspatio/world-1.5
-- Modelo base de vídeo: https://huggingface.co/Wan-AI/Wan2.1-T2V-1.3B
-- Módulo de profundidad: https://huggingface.co/depth-anything/DA3NESTED-GIANT-LARGE
-- Repositorio original de InSpatio: https://github.com/inspatio/inspatio-world-v1.5
-- Reimplementación de julien-blanchon: https://github.com/julien-blanchon/inspatio-world-v1.5
-- Script de conversión de checkpoints: https://github.com/julien-blanchon/inspatio-world-v1.5/blob/main/scripts/convert_checkpoints.py
-- Ejemplos originales: https://github.com/inspatio/inspatio-world-v1.5/tree/main/examples
+- Hugging Face: https://huggingface.co/blanchon/inspatio-world-v1.5
+- Space de demostracion: https://huggingface.co/spaces/blanchon/inspatio-world-v1.5
+- Repositorio de la reimplementacion: https://github.com/julien-blanchon/inspatio-world-v1.5
+- Repositorio upstream: https://github.com/inspatio/inspatio-world-v1.5
 - Paper: https://arxiv.org/abs/2604.07209
-- Decodificador TAEHV: https://github.com/madebyollin/taehv
-- Demo interactiva: https://huggingface.co/spaces/blanchon/inspatio-world-v1.5
-
-Nota: la búsqueda web realizada no devolvió resultados relevantes sobre el modelo; los enlaces obtenidos correspondían a una empresa de productos para el tratamiento de la madera sin relación con este repositorio.
+- Demo online: https://world.inspatio.com/
+- Pesos originales del DiT: https://huggingface.co/inspatio/world-1.5
+- Wan2.1-T2V-1.3B: https://huggingface.co/Wan-AI/Wan2.1-T2V-1.3B
+- Depth-Anything-3: https://huggingface.co/depth-anything/DA3NESTED-GIANT-LARGE
+- Florence-2-base: https://huggingface.co/florence-community/Florence-2-base
+- TAEHV: https://github.com/madebyollin/taehv
+- Ejemplos upstream: https://github.com/inspatio/inspatio-world-v1.5/tree/main/examples
+- Mixkit (stock footage): https://mixkit.co
+- Licencia Mixkit: https://mixkit.co/license/#videoFree

@@ -2,78 +2,78 @@
 
 ## Resumen
 
-RollerDuck-Skate es una politica de aprendizaje por refuerzo entrenada para controlar un robot bípedo de 14 grados de libertad (14-DoF) equipado con patines de ruedas pasivas. El modelo, desarrollado por ConnectAI Lab dentro de su serie SoloBuild, aprende a propulsarse sobre ruedas aprovechando la fricción del suelo y el momento de inercia, en lugar de ejecutar una marcha convencional. Se entrenó con PPO en el simulador físico MuJoCo durante 43 millones de pasos, y se distribuye como pesos ONNX optimizados para inferencia en tiempo real.
+RollerDuck-Skate es un modelo de política de refuerzo (reinforcement learning) entrenado para controlar un robot bípedo de 14 grados de libertad (14-DoF) equipado con patines de ruedas pasivas. Lo desarrolla ConnectAI Lab dentro de su serie SoloBuild, y su propósito es que el robot aprenda a deslizarse y desplazarse aprovechando la baja fricción de las ruedas y el momento de inercia, en lugar de caminar. El entrenamiento se realizó con el algoritmo PPO sobre el simulador físico MuJoCo, acumulando 43 millones de pasos de simulación.
 
-El interés técnico reside en el modelado de la dinámica de contacto: las ruedas pasivas ofrecen una resistencia a la rodadura muy baja en el eje longitudinal y un agarre de canto (edge grip) en el eje lateral, lo que obliga a la politica a gestionar deslizamiento, deriva lateral y estabilidad postural de forma coordinada. La card reporta una tasa de caída del 0 % tras el entrenamiento, junto con un modo de agachado (crouching) que baja el centro de gravedad para evitar vuelcos a alta velocidad.
+El modelo no es un modelo de lenguaje ni un transformer generativo: es una política neuronal compacta que mapea un estado de observación de 14 dimensiones (correspondiente a los 14 actuadores) a un vector de pares (torques) de acción, ejecutada a 50 Hz (ciclo de control de 0,02 s). Se distribuye en formato ONNX para inferencia en tiempo real, junto con una variante de "crouching" que baja el centro de gravedad para mejorar el cornering y la estabilidad a alta velocidad.
 
-No se trata de un modelo de lenguaje ni de un modelo generativo multimodal: es un controlador de robótica. Por tanto, muchas de las filas habituales de una ficha de LLM (contexto, idiomas, cuantización) no aplican y se marcan como no disponibles.
+Su relevancia es acotada y de nicho: demuestra un caso de ingeniería de recompensas específica para locomoción sobre ruedas pasivas, un dominio poco habitual frente a la locomoción bípeda convencional. La model card reporta una tasa de caídas del 0 % tras el entrenamiento, aunque no se han publicado métricas cuantitativas de velocidad, consumo energético ni comparaciones con otras políticas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Politica de control entrenada con PPO (red neuronal feed-forward; topologia exacta no disponible) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (observacion de estado del robot, no secuencia de texto) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX; no se documenta FP16/INT8) |
-| Idiomas soportados | no aplica (no es un modelo de lenguaje) |
-| Licencia | MIT (segun la model card); el campo de licencia del repo figura como no disponible |
-| Formato de pesos | ONNX (`roller.onnx`, `roller_crouch.onnx`); repo etiquetado tambien como pytorch |
+| Arquitectura | Política de reinforcement learning (PPO); arquitectura de red neuronal no especificada en la model card |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (se distribuye en ONNX float32 según el ejemplo de inferencia) |
+| Idiomas soportados | no disponible (no procesa lenguaje) |
+| Licencia | MIT (según la model card); el campo de licencia del repositorio HF figura como no disponible |
+| Formato de pesos | ONNX (`roller.onnx`, `roller_crouch.onnx`); repositorio etiquetado como pytorch |
 
 ## Arquitectura y entrenamiento
 
-La politica se entrena con Proximal Policy Optimization (PPO) sobre MuJoCo, con un bucle de control a 50 Hz (paso de 0,02 s) que permite detectar micro-deslizamientos y corregir en tiempo real los ángulos de pelvis, rodilla y tobillo. La observación es un vector de estado de 14-DoF y la acción es un vector de pares (torques) para los 14 servomotores. El entorno modela ruedas pasivas en las plantas de los pies con baja resistencia a la rodadura en dirección longitudinal y fricción de agarre lateral, lo que introduce una dinámica de contacto no trivial que la politica debe explotar para ganar velocidad sin levantar los pies.
+La política se entrena con PPO en MuJoCo sobre el robot RollerDuck, un bípedo de 14 servomotores con patines de ruedas pasivas en las plantas de los pies. El modelado físico distingue dos regímenes de fricción: resistencia a la rodadura muy baja en el eje longitudinal y agarre de canto (edge grip) en el eje lateral, lo que permite deslizar hacia delante pero limita el deslizamiento lateral. El bucle de control opera a 50 Hz y corrige en tiempo real las desviaciones de ángulo de pelvis, rodilla y tobillo.
 
-El elemento diferenciador es la ingeniería de recompensa específica para patinaje, con cuatro términos: recompensa por velocidad de deslizamiento (crecimiento exponencial de la velocidad de avance mientras se mantiene el contacto con el suelo), penalización por caída (indicador de estado caído), penalización por velocidad lateral (para limitar la deriva) y recompensa de postura basada en el coseno del ángulo del torso. Además del checkpoint principal (`roller.onnx`), se entrena en paralelo un modo de agachado (`roller_crouch.onnx`) que reduce el centro de gravedad para mejorar el paso por curva y la estabilidad a alta velocidad. La card menciona que en la generación cero el agente caía 447 veces en 9 pasos, y que tras 43 millones de pasos de simulación se alcanzó una tasa de caída del 0 %.
+La innovación principal está en la ingeniería de recompensas, específica para patinaje: una función que combina un término de velocidad de deslizamiento (con recompensa exponencial al aumentar la inercia de avance manteniendo el contacto con el suelo), una penalización por caída, una penalización por velocidad lateral y un término de postura basado en el coseno del ángulo del torso. Se entrenaron simultáneamente dos variantes, una de marcha normal y otra en cuclillas (`roller_crouch.onnx`) para reducir el centro de gravedad. La model card menciona que en la generación inicial el agente cayó 447 veces en 9 pasos, dato que ilustra la dificultad del problema; no se detalla la composición del dataset de entrenamiento ni si hubo fases de ajuste fino adicionales.
 
 ## Capacidades
 
-- Control de locomocion sobre ruedas pasivas: propulsion por deslizamiento sin fase de vuelo, explotando baja resistencia a la rodadura.
-- Control de 14 grados de libertad con lazo cerrado a 50 Hz (pelvis, rodillas, tobillos y servomotores asociados).
-- Gestion de friccion anisotropa: mantiene traccion longitudinal y limita la deriva lateral mediante correcciones de angulo.
-- Modo de agachado (crouching) para reducir el centro de gravedad y mejorar estabilidad en alta velocidad y curvas.
-- Estabilizacion postural activa basada en el angulo del torso.
-- Inferencia en tiempo real via ONNX Runtime, sin dependencia de frameworks de RL en produccion.
-- No dispone de tool calling, agentes multi-paso, capacidades multilingues, vision ni audio.
+- Control de locomoción bípeda sobre ruedas pasivas: genera pares de acción para 14 servomotores a partir de observaciones de 14 dimensiones.
+- Deslizamiento y planeo (gliding): mantiene el contacto con el suelo y aprovecha la inercia para desplazarse sin levantar los pies.
+- Control de equilibrio y centro de gravedad: corrige la postura del torso y evita vuelcos, con una tasa de caídas reportada del 0 %.
+- Modo de cuclillas (crouching): variante entrenada para bajar el centro de gravedad, orientada a cornering y alta velocidad.
+- Detección y compensación de microdeslizamientos en tiempo real a 50 Hz.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Control en tiempo real de un robot bípedo con patines: cargar `roller.onnx` en ONNX Runtime y ejecutar inferencia a 50 Hz sobre el vector de observacion de 14-DoF para emitir torques a los servomotores; adecuado por la optimizacion ONNX y el bajo coste computacional de una politica feed-forward.
-- Investigacion en locomotion sobre ruedas: usar el checkpoint como linea base para estudiar friccion anisotropa, deriva lateral y control de momento angular en robots con ruedas pasivas.
-- Desarrollo de modos de marcha conmutables: alternar entre `roller.onnx` (velocidad) y `roller_crouch.onnx` (estabilidad y curvas) segun la tarea, integrándolo en una maquina de estados de alto nivel.
-- Simulacion y evaluacion de politicas en MuJoCo: replicar el entorno de entrenamiento para comparar variantes de recompensa o de morfologia del robot antes de transferir a hardware.
-- Benchmark de algoritmos de RL para robotica: usar los 43 millones de pasos y la metrica de tasa de caida como referencia reproducible en estudios comparativos de PPO y variantes.
-- Prototipado educativo y demos: el modelo es ligero en formato ONNX y la licencia MIT permite incluirlo en cursos, talleres y demostraciones de robotica con patines.
-- Analisis de robustez frente a cambios de friccion: modificar los parametros de contacto en el simulador para medir la degradacion de la politica y estudiar estrategias de domain randomization.
+- Investigación en locomoción con ruedas pasivas: sirve como política de referencia para estudiar cómo un bípedo aprende a deslizarse en lugar de caminar, comparando regímenes de fricción y recompensas.
+- Prototipado de robots de reparto o mensajería sobre superficies lisas: la política de deslizamiento permite desplazamientos más rápidos y con menor coste energético que la marcha, adecuada para almacenes o pasillos con suelo uniforme.
+- Validación de pipelines de simulación a realidad (sim-to-real): el ONNX exportado puede desplegarse en el controlador del robot físico para probar la transferencia de la política entrenada en MuJoCo.
+- Benchmark de ingeniería de recompensas: el término de recompensa de deslizamiento documentado permite reproducir y comparar variantes de funciones de recompensa en otros robots con patines.
+- Educación y divulgación en robótica: el modelo y el vídeo de replay (`replay.mp4`) sirven como material didáctico para explicar PPO, fricción y control de equilibrio.
+- Control de bajo nivel en tiempo real: al ser una política ONNX ligera, puede ejecutarse en el bucle de control del robot a 50 Hz sin infraestructura de GPU dedicada, integrándose en el firmware de control.
+- Pruebas de robustez frente a perturbaciones: la variante de cuclillas permite evaluar la estabilidad en giros y cambios de dirección a velocidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta metricas cualitativas del entrenamiento: 43 000 000 pasos de simulacion, 447 caidas en 9 pasos en la generacion cero y una tasa de caida del 0 % al final del entrenamiento. No se proporcionan valores numericos de velocidad de avance, error de seguimiento, retorno medio por episodio ni comparaciones con otras politicas.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta datos cualitativos y de entrenamiento: 43 000 000 pasos de simulación, una tasa de caídas del 0 % al final del entrenamiento y 447 caídas en 9 pasos durante la exploración inicial. No hay cifras de velocidad de desplazamiento, consumo energético, error de seguimiento ni comparaciones con otras políticas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,0 GB y los pesos son ONNX de una politica de control, por lo que la huella en memoria es muy reducida (orden de megabytes, no verificable con los datos disponibles).
-- GPU recomendadas: no disponible. Una politica de este tipo suele ejecutarse en CPU con ONNX Runtime a 50 Hz, pero no se documenta el hardware usado en el entrenamiento ni en la evaluacion.
-- Compatibilidad con GPU de consumo: previsiblemente si, dado el tamano del repositorio, aunque no hay datos confirmados.
-- Opciones de despliegue: ONNX Runtime (Python) segun el ejemplo de la card; otros runtimes ONNX no documentados. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponible. Solo se conoce la frecuencia del bucle de control, 50 Hz (periodo de 0,02 s), que fija el presupuesto temporal por paso de inferencia.
+- VRAM estimada para inferencia: no disponible; al tratarse de una política ONNX de tamaño no especificado (repositorio de 0,0 GB), es presumiblemente muy reducida, pero no hay cifras publicadas.
+- GPU recomendadas: no disponible. El ejemplo de la model card usa `onnxruntime` en CPU, lo que sugiere que la inferencia no requiere GPU.
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño del repositorio, aunque no se confirma con datos.
+- Opciones de despliegue: ONNX Runtime (Python), según el quickstart de la model card; también podría exportarse a otros runtimes ONNX, pero no se documenta.
+- Latencia y throughput estimados: no disponibles; el único dato es la frecuencia del bucle de control, 50 Hz (0,02 s por ciclo).
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye otras politicas de control para robots bípedos con ruedas ni checkpoints comparables de la serie SoloBuild, por lo que no es posible establecer una comparacion con parametros, contexto, rendimiento y licencia.
+No disponible. No se han identificado en la información proporcionada políticas comparables de locomoción bípeda sobre patines de ruedas con las que establecer una comparación de parámetros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- Ambito restringido: es una politica de control para una morfologia concreta (RollerDuck, 14-DoF con patines pasivos); no es un modelo de lenguaje ni un modelo generativo.
-- Dependencia del simulador: entrenada en MuJoCo con un modelo de friccion concreto; el rendimiento puede degradarse en hardware real por diferencias de contacto, latencia de actuadores y ruido de sensores. La card no documenta resultados de transferencia sim-to-real.
-- Sin datos de parametros ni de arquitectura de red: no se puede auditar el tamano del modelo ni planificar recursos con precision.
-- Licencia ambigua: la card declara MIT, pero el campo de licencia del repositorio figura como no disponible; conviene verificar antes de uso comercial.
-- Ausencia de benchmarks numericos: las afirmaciones de rendimiento (0 % de caidas) son cualitativas y no verificables con metricas publicadas.
-- Riesgo de sobreajuste a la distribucion de entrenamiento: sin datos sobre domain randomization, no se puede evaluar la robustez ante cambios de masa, friccion o pendiente.
-- Contenido de la card en coreano e ingles, con emojis y formulas: la documentacion tecnica es escasa y no detalla hiperparametros de PPO, arquitectura de la red ni composicion del curriculum.
+- La model card no documenta sesgos, pero al ser una política entrenada en simulación, puede presentar un gap de sim-to-real no cuantificado.
+- Riesgo de fallo fuera de distribución: el comportamiento ante terrenos irregulares, pendientes o perturbaciones externas no está evaluado.
+- El dato de licencia es contradictorio: la model card indica MIT, pero el campo de licencia del repositorio de Hugging Face figura como no disponible; conviene verificar antes de un uso comercial.
+- No hay información sobre el dataset de entrenamiento, la arquitectura exacta de la red ni el número de parámetros, lo que dificulta la reproducibilidad.
+- El repositorio tiene 0 descargas y 0 likes, sin evidencia de validación por parte de la comunidad.
+- La información está redactada mayoritariamente en coreano; la documentación en inglés es limitada.
+- No es un modelo de lenguaje: no debe evaluarse con métricas de NLP ni usarse para tareas de texto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/appssy3/connectailab-rl-solo-build-H-RollerDuck-Skate
-- YouTube (SoloBuild Studio): https://www.youtube.com/@solobuild.studio
+- Modelo en Hugging Face: https://huggingface.co/appssy3/connectailab-rl-solo-build-H-RollerDuck-Skate
+- Hub del desarrollador (SOLO BUILD-H): https://appssy3-art.github.io/solo-build-studio/
+- Canal de YouTube (SoloBuild): https://www.youtube.com/@solobuild.studio

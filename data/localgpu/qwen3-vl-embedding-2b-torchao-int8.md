@@ -2,86 +2,86 @@
 
 ## Resumen
 
-LocalGpu/Qwen3-VL-Embedding-2B-torchao-INT8 es una distribucion cuantizada del modelo Qwen3-VL-Embedding-2B, un modelo de embeddings multimodales (texto e imagen) desarrollado originalmente por el equipo Qwen de Alibaba. Esta version concreta, publicada por el usuario LocalGpu, aplica cuantizacion INT8 mediante la libreria torchao, con el objetivo de reducir el consumo de memoria y facilitar el despliegue en hardware modesto sin renunciar a la capacidad de generar representaciones vectoriales densas.
+LocalGpu/Qwen3-VL-Embedding-2B-torchao-INT8 es una exportación cuantizada a INT8 del modelo Qwen/Qwen3-VL-Embedding-2B, un modelo de embeddings multimodales (texto e imagen) de la familia Qwen3-VL desarrollada por Alibaba. Esta versión concreta la publica el usuario LocalGpu y aplica cuantización de solo pesos (weight-only) INT8 mediante TorchAO sobre las capas lineales del cuerpo del modelo, manteniendo en coma flotante los embeddings, las normalizaciones, las convoluciones 3D y la cabeza de salida del reranker.
 
-El modelo base pertenece a la familia Qwen3-VL, que combina un codificador visual con un transformer de lenguaje para producir embeddings alineados entre modalidades. Con aproximadamente 2000 millones de parametros, se situa en la gama media, lo que lo hace atractivo para tareas de recuperacion, busqueda semantica y clasificacion que requieran procesar imagenes y texto conjuntamente.
+El modelo resuelve tareas de representación vectorial: genera embeddings densos para texto e imágenes que se emplean en búsqueda semántica, recuperación de información multimodal, clustering y reranking. Con 2.129.170.432 parámetros totales y un repositorio de 2,5 GB, está pensado para entornos con recursos limitados donde cargar los pesos BF16 originales resulta caro en memoria.
 
-La relevancia de esta ficha radica en que la model card publicada por el autor es practicamente vacia: solo declara la licencia Apache 2.0. No se aportan detalles tecnicos, datos de entrenamiento ni resultados de evaluacion, por lo que gran parte de la informacion de esta ficha se marca como no disponible. El modelo se publico el 8 de diciembre de 2026 y no registra descargas ni interacciones en el momento de la consulta.
+La relevancia de esta ficha radica en que es una variante de cuantización de producción: no requiere código Python remoto ni conversión BF16 a INT8 en el arranque, y expone un fichero de auditoría (`localgpu_quantization.json`) con la fuente fijada, la auditoría de capas y las versiones del productor. Está bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de embeddings multimodales Qwen3-VL; detalles no confirmados en la informacion proporcionada) |
-| Parametros totales | aproximadamente 2B (segun el nombre del modelo) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal de la familia Qwen3-VL (visión + lenguaje), orientado a embeddings |
+| Parametros totales | 2.129.170.432 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 (via torchao) |
+| Tipos de cuantizacion | INT8 weight-only (TorchAO) en capas lineales del cuerpo; embeddings, norms, Conv3D y cabeza de reranker en coma flotante |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | no disponible (cuantizacion torchao; el formato exacto de los ficheros no se especifica) |
+| Formato de pesos | safetensors (sin código Python remoto) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura en la model card proporcionada. Por el nombre del modelo se infiere que se trata de una variante de embeddings de la familia Qwen3-VL, que en su version base combina un modulo de vision con un transformer de lenguaje para producir representaciones vectoriales alineadas entre texto e imagen. Sin embargo, la model card no confirma ni detalla esta composicion, ni el numero de capas, dimensiones ocultas o tamano del codificador visual.
+El modelo base es Qwen3-VL-Embedding-2B, un transformer multimodal que combina un codificador visual con un modelo de lenguaje de la familia Qwen3-VL y produce representaciones vectoriales tanto de texto como de imágenes. Esta exportación no reentrena el modelo: parte de los pesos BF16 oficiales y aplica cuantización de solo pesos INT8 con TorchAO a las capas lineales del cuerpo, incluyendo las del codificador visual y los proyectores. Permanecen en coma flotante las capas de embeddings, las normalizaciones, las convoluciones 3D y la cabeza de salida del reranker.
 
-Tampoco se documentan los datos de entrenamiento: no se indica el numero de tokens, la composicion del dataset, ni si se aplicaron tecnicas de alineamiento como RLHF o DPO. La unica informacion tecnica cierta es la aplicacion de cuantizacion INT8 mediante torchao, una libreria de PyTorch orientada a la cuantizacion consciente del entrenamiento y post-entrenamiento. Se desconoce si la cuantizacion es de pesos unicamente o tambien de activaciones, y no se aportan metricas de degradacion respecto al modelo original.
+En inferencia, el autor indica que en CPU se ejecutan operaciones en FP32 y en GPU en BF16, mientras que los pesos lineales se almacenan en INT8. La exportación está pensada para ser persistente: no hay conversión BF16 a INT8 en el arranque ni código Python remoto, y se incluye un fichero `localgpu_quantization.json` con la fuente fijada, la auditoría de capas y las versiones del productor. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de embeddings densos a partir de entradas de texto, segun el proposito declarado en el nombre del modelo.
-- Procesamiento de imagenes para producir embeddings multimodales, dado el sufijo VL del modelo base.
-- Aplicaciones de recuperacion y busqueda semantica multimodal, si la alineacion texto-imagen del modelo base se conserva tras la cuantizacion.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no disponibles.
-- No se documentan modos especiales como thinking mode, audio o video.
+- Generación de embeddings densos para texto, utilizables en búsqueda semántica y recuperación.
+- Generación de embeddings para imágenes, lo que habilita recuperación multimodal (texto-imagen e imagen-imagen).
+- Reranking de candidatos mediante la cabeza de salida conservada en coma flotante.
+- Representación vectorial para clustering, deduplicación y clasificación por similitud.
+- Ejecución en CPU con operaciones FP32 y en GPU con BF16.
+- Carga sin código remoto: solo safetensors, apto para entornos restringidos.
+- Soporte de tool calling, agentes o modo thinking: no disponible (es un modelo de embeddings, no generativo).
 
 ## Casos de uso
 
-- Busqueda semantica de imagenes por descripcion textual: el modelo puede indexar un corpus de imagenes generando embeddings visuales y compararlos con la representacion del texto de consulta mediante similitud coseno, aprovechando su naturaleza multimodal.
-- Motor de recomendacion visual: en un catalogo de productos, generar embeddings de las imagenes y del texto descriptivo para calcular afinidades y sugerir articulos similares.
-- Clasificacion y deduplicacion de contenido multimedia: agrupar imagenes o documentos por similitud de embedding para detectar duplicados o etiquetar categorias de forma no supervisada.
-- Moderacion de contenido asistida: representar imagenes y textos en un mismo espacio vectorial para detectar contenido proximo a patrones previamente marcados como problematicos.
-- Recuperacion aumentada en pipelines RAG multimodales: usar el modelo como recuperador que acepta consultas de texto y devuelve fragmentos de documentos con imagenes incrustadas.
-- Sistemas de busqueda en archivos historicos o bibliotecas digitales: indexar fotografias y metadatos textuales para permitir consultas en lenguaje natural sobre colecciones heterogeneas.
-- Despliegue en entornos con recursos limitados: gracias a la cuantizacion INT8, el modelo puede ejecutarse en GPUs de consumo para prototipos y pruebas de concepto, aunque no se aportan cifras de rendimiento que lo confirmen.
+- Búsqueda semántica multimodal en catálogos de producto: indexar descripciones e imágenes de artículos y recuperar por consulta en lenguaje natural, aprovechando que el modelo genera embeddings en el mismo espacio para ambas modalidades.
+- Motor de recuperación en sistemas RAG: generar embeddings de fragmentos de documentos y de la consulta del usuario para alimentar un pipeline de recuperación aumentada, con la ventaja de que los pesos INT8 reducen la memoria frente a la versión BF16.
+- Reranking de resultados de búsqueda: usar la cabeza de reranker conservada en coma flotante para reordenar los candidatos recuperados por un índice vectorial aproximado.
+- Moderación de contenido visual: comparar embeddings de imágenes entrantes contra un conjunto de referencia para detectar duplicados o contenido similar.
+- Deduplicación de datasets multimodales: calcular embeddings de imágenes y textos de un corpus para agrupar elementos casi idénticos antes del entrenamiento.
+- Despliegue en hardware modesto: al mantener los pesos lineales en INT8 y no requerir conversión en el arranque, es adecuado para servicios de embeddings en CPU o en GPU de gama media con latencia predecible.
+- Clasificación y etiquetado zero-shot: usar la similitud entre embeddings de texto e imagen para asignar etiquetas sin entrenamiento adicional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona un informe separado de comparación BF16/FP32/INT8, pero no incluye cifras en el repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un modelo de aproximadamente 2B parametros en INT8 requeriria del orden de 2 GB solo para los pesos, mas el codificador visual y las activaciones, aunque esta cifra no esta confirmada por el autor.
-- GPU recomendadas: no especificadas por el autor. Por tamano, cabria esperar compatibilidad con GPUs de consumo de gama media-alta, pero no hay datos que lo verifiquen.
-- Compatibilidad con GPU de consumo: probable por tamano, no confirmada.
-- Opciones de despliegue: al estar cuantizado con torchao, el despliegue natural seria mediante PyTorch con soporte de torchao; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma oficial. Como referencia, el repositorio ocupa 2,5 GB en safetensors INT8; la inferencia en GPU usa BF16 para las operaciones en coma flotante, por lo que el pico de memoria puede superar el tamaño de los pesos.
+- GPU recomendadas: no disponible. Por tamaño, cabría esperar que quepa en GPU de consumo con al menos 8-12 GB de VRAM, pero el autor no lo confirma.
+- Cabe en GPU de consumo: probablemente sí en modelos con 8 GB o más, sujeto a verificación con el informe de comparación del autor.
+- Opciones de despliegue: el autor indica el uso del adaptador LocalGPU VL; no se documentan vLLM, llama.cpp, Ollama ni TGI para esta variante.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| LocalGpu/Qwen3-VL-Embedding-2B-torchao-INT8 | ~2B | no disponible | Apache 2.0 | Hugging Face |
-| Qwen3-VL-Embedding-2B (modelo base) | ~2B | no disponible en esta ficha | Apache 2.0 (presumiblemente) | Hugging Face |
-| Alternativas de embeddings multimodales (p. ej. CLIP, SigLIP, E5-V) | variable | no disponible | variable | Hugging Face |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LocalGpu/Qwen3-VL-Embedding-2B-torchao-INT8 | 2.129.170.432 | no disponible | INT8 weight-only (TorchAO) | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-VL-Embedding-2B (base) | 2.129.170.432 | no disponible | BF16 | Apache 2.0 | Hugging Face |
+| Otras variantes de embeddings multimodales de 2B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento del modelo cuantizado que permitan una comparacion cuantitativa con alternativas. La comparacion con el modelo base solo puede establecerse por tamano y licencia, no por calidad de embedding.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card esta practicamente vacia: no hay informacion sobre sesgos, datos de entrenamiento ni evaluaciones, lo que impide valorar riesgos de forma rigurosa.
-- La cuantizacion INT8 puede degradar la calidad de los embeddings respecto al modelo original; no se aportan metricas de dicha degradacion.
-- Riesgo de alucinacion: al ser un modelo de embeddings y no generativo, el riesgo se traslada a representaciones erroneas o poco discriminativas, no a texto inventado.
-- Limitaciones de contexto e idioma: no documentadas.
-- Aunque la licencia es Apache 2.0, conviene verificar que el modelo base Qwen3-VL-Embedding-2B mantiene esa misma licencia y que la redistribucion cuantizada cumple sus terminos.
-- El repositorio no registra descargas ni validacion por parte de la comunidad, por lo que su fiabilidad en produccion no esta contrastada.
-- No se documenta el formato exacto de los pesos ni instrucciones de carga, lo que puede complicar la integracion.
+- El autor advierte explícitamente de que una serialización correcta no garantiza la calidad ni el funcionamiento en todo el hardware; recomienda consultar el informe de comparación BF16/FP32/INT8 antes de habilitar esta variante en un catálogo.
+- Al ser un modelo de embeddings y no generativo, no produce texto libre ni razonamiento; no debe emplearse para tareas de generación.
+- No se documentan sesgos conocidos ni riesgos de alucinación específicos de esta variante; al ser un modelo de representación, el riesgo principal es la similitud espuria entre elementos.
+- No se especifican los idiomas soportados, por lo que el rendimiento multilingüe no está garantizado.
+- La cuantización INT8 puede degradar ligeramente la calidad de los embeddings frente a BF16; no hay cifras publicadas que cuantifiquen esa pérdida.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3-VL-Embedding-2B.
+- El repositorio tiene pocas descargas (38) y ningún like, por lo que su validación comunitaria es escasa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/LocalGpu/Qwen3-VL-Embedding-2B-torchao-INT8
-- Modelo base (referencia por nombre, no verificado en la busqueda): Qwen3-VL-Embedding-2B
-- Libreria torchao: no disponible en la informacion proporcionada
-- Paper, blog o demo: no disponibles en la informacion proporcionada
+- Modelo en Hugging Face: https://huggingface.co/LocalGpu/Qwen3-VL-Embedding-2B-torchao-INT8
+- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-Embedding-2B
+- Fichero de auditoría de cuantización: `localgpu_quantization.json` (incluido en el repositorio)
+- Paper, blog o repositorio adicional: no disponible en la información proporcionada.

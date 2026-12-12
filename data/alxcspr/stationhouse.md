@@ -2,111 +2,94 @@
 
 ## Resumen
 
-Station House es un conjunto de 20 autoencoders dispersos (sparse autoencoders, SAE) de tipo TopK entrenados sobre las activaciones de las capas MLP de marin-32b-base, un modelo de 32.000 millones de parámetros con arquitectura Qwen3-32B (64 capas, SwiGLU). Lo desarrolla alxcspr y se publica bajo licencia Apache-2.0. No es un modelo generativo: es una herramienta de interpretabilidad mecanicista pensada para descomponer las activaciones internas del modelo base en características latentes interpretables.
+stationhouse es un repositorio de investigación publicado por el usuario alxcspr en Hugging Face que contiene un conjunto de autoencoders dispersos (SAE, sparse autoencoders) entrenados sobre las activaciones internas de Marin-32B, un modelo de lenguaje de 32.000 millones de parámetros. No es un modelo generativo en sí mismo, sino una infraestructura de interpretabilidad: 64 SAE TopK, uno por cada capa del transformer, con anchura de 65.536 características y k=32, más una familia previa de anchura 32.768 y unos sondeos de anchura 131.072.
 
-El artefacto resuelve un problema concreto en el estudio de redes neuronales: dado un vector de activación de dimensión 27.648 (la salida `silu(gate)·up` de una capa MLP), el SAE aprende una representación dispersa de 32.768 latentes con solo k=32 activos por token, lo que permite aislar características monosenánticas y analizar qué representaciones internas se activan ante distintos estímulos. Se trata de la variante "topk" del SAE, que fuerza la dispersión directamente mediante la selección de los k latentes de mayor magnitud en lugar de usar una penalización L1.
+El propósito del artefacto es el análisis de características ("neuron-atlas") del modelo base: cada SAE descompone las activaciones de una capa en un diccionario disperso de rasgos interpretables, lo que permite auditar qué representa internamente el modelo. El repositorio documenta exhaustivamente la metodología de entrenamiento, los checkpoints finales por capa, los censos de activación y las métricas de validación (FVU, fracción de varianza no explicada).
 
-El conjunto forma parte del piloto marin-32b-neuron-atlas: se ejecutó un barrido completo de 64 capas, pero este repositorio recoge solo las 20 capas que ya reconstruían bien tras 6.000 pasos de entrenamiento y que por tanto se saltaron la ronda de consolidación posterior. Es relevante para investigadores que quieran hacer ingeniería inversa de las representaciones de un modelo de 32B de escala media sin tener que entrenar sus propios SAE.
+La relevancia actual del repositorio es doble: por un lado, ofrece una cobertura completa de capas de un modelo de 32B con un tamaño de diccionario grande; por otro, su model card documenta con notable franqueza un fallo de convención de entrada (normalización por neurona desactivada silenciosamente en el barrido de 64k) que invalida las comparaciones cruzadas de FVU entre anchuras. Es un caso práctico de buenas prácticas de trazabilidad en investigación de interpretabilidad. El repositorio ocupa 761,1 GB y no incluye pesos del modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | TopK sparse autoencoder (SAE) sobre activaciones MLP de un transformer SwiGLU |
-| Parámetros totales | no disponible (20 SAE de 27.648 × 32.768 latentes en bf16 cada uno) |
-| Parámetros activos | no disponible (k=32 latentes activos por token en el SAE) |
-| Longitud de contexto | no disponible (el modelo base usa secuencia 2048) |
-| Tipos de cuantización | no disponible (pesos en bf16) |
-| Idiomas soportados | en (inglés) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (bf16) + cfg.json, census.parquet, stats.json, train_log.jsonl |
+| Arquitectura | Autoencoders dispersos TopK (SAE) sobre activaciones de un transformer (Marin-32B) |
+| Parametros totales | No disponible (depende de la anchura y la dimensión de activación del modelo base) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (artefacto de interpretabilidad, no modelo generativo) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (el tag de idioma del repo es "en", referido al modelo base) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Checkpoints propios (safetensors presumiblemente, no confirmado), Parquet (census), JSON/JSONL (stats y logs), PNG (grids), TXT (sha256) |
 
 ## Arquitectura y entrenamiento
 
-Cada SAE es un autoencoder de una sola capa con 32.768 latentes, activación TopK con k=32 y precisión bf16, implementado con la librería eai-sparsify 1.3.3 de EleutherAI. La entrada son vectores de activación de dimensión d_in = 27.648, correspondientes a la salida `silu(gate)·up` de la capa MLP, normalizados por la escala por neurona del atlas (`neuron_scale.parquet`). La salida del decoder se renormaliza a norma unitaria en cada paso. El entrenamiento usa AdamW con lr 3e-4 (β 0.9/0.95), pérdida FVU (fraction of variance unexplained) y 6.000 pasos × 1.024 tokens = 6,14 millones de tokens, aproximadamente 0,6 épocas del slice de capa. Cada capa se entrenó como una tarea independiente en una A100-40 (Apocrita).
+Cada SAE es un autoencoder TopK con anchura de 65.536 características y k=32, entrenado sobre las activaciones de una capa concreta de Marin-32B. El barrido canónico cubre las 64 capas del modelo, con checkpoints finales por capa (`sae_LNNw64_final_s*`), parada temprana por meseta y selección del mejor checkpoint por validación. El entrenamiento se ejecutó en la línea A100 denominada sbg5 (job 35453930, 6-7 de noviembre de 2026), con un coste de entre 44 y 75 minutos por capa. La validación usa un holdout de las 1,92 millones de filas finales del corpus.
 
-Las activaciones se capturaron de marin-32b-base en el commit f19b3466 (bf16, secuencia 2048) sobre FineWeb (subconjunto de documentos largos `sample-10BT`, 4.883 documentos y 9.995.501 tokens, filtrado por contenido). Los vectores de entrada son la reconstrucción top-64 del tier disperso del atlas. Las 20 capas incluidas (0-11, 37-41 y 56-58) se seleccionaron porque sus diccionarios de 6.000 pasos ya reconstruían bien (fvu muestreado entre 0,5530 y 0,8961 en un censo de 200.704 tokens) y no requirieron la pasada de consolidación que sí se aplicó al resto del barrido de 64 capas.
+El repositorio incluye además una familia previa de anchura 32.768, entrenada con normalización por neurona, y sondeos de anchura 131.072 en las capas 45, 57 y 63; la anchura de 128k se descartó porque la ganancia mediana de validación (0,0044) quedó por debajo del umbral de 0,02. La innovación metodológica destacable es la documentación explícita de una discrepancia de convención de entrada: en el barrido de 64k, un fallo de parseo de la etiqueta de capa (`LNNw64`) desactivó silenciosamente el vector de escala por neurona, de modo que los SAE de 64k se entrenaron y validaron sobre activaciones crudas, mientras que los de 32k usan activaciones normalizadas. Por ello las comparaciones de FVU entre anchuras son inválidas hasta unificar convenciones; dentro de una misma familia, las comparaciones validación-contra-validación y censo-contra-censo siguen siendo válidas. Los censos de 64k se rehicieron sobre activaciones crudas (v2) y el censo con entrada escalada se conserva como artefacto etiquetado.
 
 ## Capacidades
 
-- Descomposición de activaciones MLP de marin-32b-base en 32.768 características latentes por capa, con k=32 activas por token.
-- Análisis de monosenanticidad y de activaciones máximas por latente (el censo incluye `max_act` y `fire_frac` por latente).
-- Reconstrucción de vectores de activación con FVU medido entre 0,5530 y 0,8961 según capa.
-- Cobertura de 20 capas concretas: 0 a 11 (capas tempranas), 37 a 41 (capas medias) y 56 a 58 (capas tardías).
-- Inspección de latentes vivos: entre 22.046 y 32.764 latentes activos de 32.768 por capa.
-- Integración con el ecosistema eai-sparsify para carga y análisis.
-- No soporta generación de texto, tool calling, agentes ni multimodalidad: es un artefacto de interpretabilidad, no un modelo de lenguaje.
+- Extracción de características interpretables de las activaciones de Marin-32B en las 64 capas.
+- Análisis de activaciones por capa mediante censos uniformes (Parquet) y estadísticas agregadas (JSON).
+- Evaluación de calidad de reconstrucción mediante FVU (fracción de varianza no explicada) sobre holdout.
+- Comparación válida de FVU dentro de una misma familia de anchura (32k o 64k).
+- Sondeo de anchura para decidir el tamaño de diccionario (64k frente a 128k).
+- Trazabilidad de artefactos mediante hashes SHA-256 y logs de entrenamiento y validación.
+- Visualización de rejillas de características (PNG) por barrido.
+- No soporta generación de texto, tool calling, agentes ni capacidades multimodales: es un artefacto de análisis, no un modelo de inferencia.
 
 ## Casos de uso
 
-- Ingeniería inversa de características en capas tempranas: cargar los SAE de las capas 0-11 para identificar las representaciones léxicas y sintácticas que marin-32b-base construye a bajo nivel, usando el censo para localizar latentes con alta frecuencia de activación.
-- Análisis de circuitos en capas medias: los SAE de las capas 37-41 permiten estudiar cómo se componen representaciones semánticas de orden superior y trazar relaciones entre latentes y comportamientos del modelo base.
-- Detección de características en capas tardías: los SAE de las capas 56-58, con `max_feat_act` muy elevado (hasta 3.680 en la capa 57), sirven para estudiar latentes de alta magnitud asociados a la predicción final del modelo.
-- Auditoría de sesgos y seguridad: al descomponer activaciones en latentes interpretables, se pueden buscar características asociadas a conceptos sensibles y cuantificar su frecuencia de activación en el corpus FineWeb.
-- Investigación en monosenanticidad: comparar el FVU y el número de latentes vivos entre capas para estudiar la hipótesis de superposición (superposition) y la evolución de la dispersión a lo largo de la profundidad del modelo.
-- Reproducibilidad de experimentos de interpretabilidad: los `train_log.jsonl`, `stats.json` y `sha256.txt` permiten auditar el entrenamiento y verificar la integridad de los pesos antes de publicar resultados.
-- Desarrollo de métodos de SAE: servir como referencia de configuración TopK (32k latentes, k=32, 6k pasos) para comparar variantes de entrenamiento o de arquitectura de SAE.
+- Auditoría de representaciones internas: inspeccionar qué rasgos activa Marin-32B en cada capa para detectar conceptos, sesgos o circuitos latentes antes de desplegar el modelo en producción.
+- Investigación en interpretabilidad mecanicista: usar los 64 SAE como base para estudios de superposición (superposition) y de estructura de características a lo largo de la profundidad del modelo.
+- Detección de rasgos problemáticos: localizar características asociadas a contenido tóxico, sesgado o de dominio específico y documentarlas para guiar ajustes posteriores del modelo base.
+- Construcción de clasificadores ligeros sobre características: entrenar sondas lineales sobre los códigos dispersos del SAE en lugar de sobre activaciones densas, reduciendo dimensionalidad y mejorando la interpretabilidad del clasificador.
+- Reproducibilidad de experimentos: el repositorio incluye logs, hashes y censos que permiten replicar el pipeline de entrenamiento y validación en otra infraestructura A100.
+- Metodología de referencia: el caveat de convención de entrada sirve como caso documentado de control de calidad en pipelines de entrenamiento de SAE, útil para equipos que diseñen sus propios barridos.
+- Análisis comparativo de anchuras: evaluar el compromiso coste-calidad entre diccionarios de 32k, 64k y 128k dentro de una misma convención de entrada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas internas de reconstrucción y censo por capa:
+| Metrica | Resultado |
+|---|---|
+| Ganancia mediana de validacion, 128k frente a 64k | 0,0044 (por debajo del umbral de 0,02; 128k descartado) |
+| Coste de entrenamiento por capa (A100, sbg5) | 44-75 minutos |
+| Cobertura del barrido canonico | 64 capas, anchura 65.536, k=32 |
+| Holdout de validacion | 1,92 millones de filas finales |
+| FVU por capa | Publicado en `stats.json` y `val_log.jsonl` por capa; no reproducido en esta ficha |
 
-| Capa | fvu_sampled | Latentes vivos (de 32.768) | max_feat_act |
-|---|---|---|---|
-| 0 | 0,7317 | 24.457 | 7,66 |
-| 1 | 0,6488 | 22.046 | 19,88 |
-| 2 | 0,7604 | 28.508 | 109,5 |
-| 3 | 0,7676 | 25.597 | 16,75 |
-| 4 | 0,7629 | 24.806 | 24,25 |
-| 5 | 0,8040 | 24.159 | 17,75 |
-| 6 | 0,8436 | 28.397 | 27,88 |
-| 7 | 0,8562 | 25.562 | 27,00 |
-| 8 | 0,8676 | 25.310 | 26,25 |
-| 9 | 0,8748 | 26.306 | 44,00 |
-| 10 | 0,8791 | 27.398 | 36,00 |
-| 11 | 0,8926 | 29.312 | 41,50 |
-| 37 | 0,8931 | 32.538 | 338,0 |
-| 38 | 0,8961 | 32.764 | 362,0 |
-| 39 | 0,8611 | 26.691 | 724,0 |
-| 40 | 0,8867 | 26.543 | 552,0 |
-| 41 | 0,8880 | 29.314 | 388,0 |
-| 56 | 0,8946 | 32.392 | 1.304,0 |
-| 57 | 0,5530 | 31.027 | 3.680,0 |
-| 58 | 0,8720 | 31.552 | 2.304,0 |
+No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Espacio en disco: el repositorio ocupa 72,5 GB en total, distribuido entre los 20 SAE en bf16 más los ficheros de censo, estadísticas y logs.
-- VRAM estimada para inferencia: cada SAE individual tiene una matriz de 27.648 × 32.768 en bf16 (aproximadamente 1,8 GB por capa); cargar una sola capa requiere unos 2-3 GB de VRAM, mientras que cargar las 20 simultáneamente supera los 36 GB.
-- GPU recomendadas: una A100-40 o H100 para trabajar con varias capas a la vez; una RTX 4090 (24 GB) permite cargar varias capas individuales pero no el conjunto completo.
-- Cabe en GPU de consumo: sí, capa a capa, en tarjetas con 8 GB o más (por ejemplo RTX 3060/4060 para una sola capa). El conjunto completo no cabe en GPU de consumo.
-- Opciones de despliegue: la carga se realiza con eai-sparsify (`Sae.load_from_disk("sae-32k/layer=NN/sae_LNN_final")`); no se documentan opciones para vLLM, llama.cpp, Ollama o TGI porque no es un modelo generativo.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Almacenamiento: el repositorio completo ocupa 761,1 GB; conviene descargar solo las capas de interés mediante descarga selectiva de ficheros.
+- Entrenamiento: se realizó en GPUs A100 (línea sbg5); no se documenta el número exacto de GPUs por job.
+- Inferencia de los SAE: cada SAE de anchura 65.536 sobre activaciones de un modelo de 32B requiere cargar el modelo base y ejecutar forward passes; la VRAM depende de la cuantización del modelo base, no del SAE.
+- GPU de consumo: no se documenta viabilidad en RTX 4090 u otras GPU de consumo; el cuello de botella es el modelo base de 32B, no los SAE.
+- Despliegue: no se especifican frameworks (vLLM, llama.cpp, Ollama, TGI); el artefacto se consume mediante scripts de análisis propios.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Latentes | k | Capas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Station House (este) | marin-32b-base | 32.768 | 32 | 20 | Apache-2.0 | Hugging Face |
-| SAE de Qwen3-32B (genéricos) | Qwen3-32B | no disponible | no disponible | no disponible | no disponible | no disponible |
-| SAE de Llama-3.1-8B (EleutherAI) | Llama-3.1-8B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Artefacto | Modelo base | Anchura | Cobertura | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| stationhouse (este repo) | Marin-32B | 32k, 64k, sondeo 128k | 64 capas | Apache 2.0 | Hugging Face |
+| Alternativas de SAE publicas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos verificables sobre SAE comparables de la misma escala en la información proporcionada, por lo que la comparativa cuantitativa se marca como no disponible.
+No se dispone de información sobre otros repositorios de SAE comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni responde a prompts; cualquier uso como modelo generativo es un error de categoría.
-- Cobertura parcial: solo incluye 20 de las 64 capas del modelo base, y precisamente las que se saltaron la ronda de consolidación, por lo que no representan el barrido completo.
-- FVU relativamente alto en varias capas (hasta 0,8961 en la capa 38), lo que indica que una fracción considerable de la varianza de las activaciones no se explica por los latentes.
-- Entrenado solo con inglés (FineWeb) y sobre un subconjunto de 9.995.501 tokens, lo que limita la generalización a otros dominios e idiomas.
-- El SAE está acoplado a una versión concreta de marin-32b-base (commit f19b3466) y a la normalización por neurona del atlas; usar pesos de otra versión del modelo invalida los resultados.
-- Riesgo de interpretaciones espurias: los latentes pueden correlacionar con conceptos sin ser causalmente relevantes; se recomienda validación con intervenciones (ablación, steering) antes de extraer conclusiones.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo base marin-32b-base y el atlas tienen sus propias condiciones que deben verificarse por separado.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria ni resultados de terceros que confirmen la calidad de los latentes.
+- No es un modelo generativo: no puede usarse para texto, código, razonamiento ni ninguna tarea de inferencia lingüística.
+- El caveat de convención de entrada invalida las comparaciones de FVU entre las familias de 32k y 64k hasta que se unifiquen las convenciones; usar esos números cruzados induce a error.
+- Los censos con entrada escalada de 64k son artefactos (FVU cercano a 1,0 por desajuste de normalización, no por calidad); no deben citarse como métricas del modelo.
+- El tag de idioma "en" del repositorio se refiere al modelo base, no a una capacidad multilingüe verificada del artefacto.
+- El repositorio no incluye los pesos de Marin-32B; para usar los SAE hay que obtener el modelo base por separado y respetar su licencia.
+- El tamaño de 761,1 GB impone requisitos de almacenamiento y ancho de banda considerables; la descarga completa no es práctica para la mayoría de equipos.
+- La licencia Apache 2.0 permite uso comercial del artefacto, pero no exime de las obligaciones de la licencia del modelo base sobre el que se calcularon las activaciones.
+- Los resultados de FVU son sensibles a la distribución del holdout; el propio autor advierte que FVU de distribuciones distintas no se comparan directamente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/alxcspr/stationhouse
-- Modelo base: https://huggingface.co/marin-community/marin-32b-base
-- Dataset del atlas: https://huggingface.co/datasets/Station-house/marin-32b-neuron-atlas
-- Librería eai-sparsify: https://github.com/EleutherAI/sparsify
+- Repositorio en Hugging Face: https://huggingface.co/alxcspr/stationhouse
+- No se han encontrado en la busqueda web papers, blogs, repositorios de codigo ni demos adicionales asociados a este modelo.

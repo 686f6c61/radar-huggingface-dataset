@@ -2,86 +2,107 @@
 
 ## Resumen
 
-Web-Qwen4-35B-A3B-Uncensored-FP8 es una cuantización en FP8 (formato `float8_e4m3fn` con bloques de 128×128) del modelo multimodal Web-Qwen4-35B-A3B-Uncensored, publicado por el usuario master-is-six. El modelo base deriva de la familia Qwen4 de Alibaba, en su variante MoE de 35B de parámetros con aproximadamente 3B activos (denominación A3B), y ha sido sometido a un proceso de "abliteration" (eliminación de rechazos) y post-entrenamiento multietapa, orientado a reducir las restricciones de contenido. Esta versión FP8 busca preservar la calidad del original reduciendo el peso en memoria para despliegue en vLLM y SGLang.
+Web-Qwen4-35B-A3B-Uncensored-FP8 es una cuantización en FP8 (formato `float8_e4m3fn`, esquema Block-128×128) del modelo Web-Qwen4-35B-A3B-Uncensored, un post-entrenamiento de dominio realizado por el usuario master-is-six sobre el modelo base Qwen/Qwen4-35B-A3B. El resultado es un modelo multimodal (image-text-to-text) de arquitectura MoE con 56.823 millones de parámetros totales según los safetensors reales, orientado a despliegue de alta concurrencia en vLLM y SGLang sobre GPUs de centro de datos (H100, H200 o configuraciones de 2×48 GB).
 
-El interés actual de esta ficha radica en dos aspectos: por un lado, es una cuantización FP8 de bloques con integridad verificada por el autor (similitud coseno mínima de dequantización de 0,999647 por experto, sin valores NaN/Inf en las 31.488 proyecciones de expertos cuantizadas); por otro, mantiene en BF16 sin pérdida componentes críticos como la torre de visión, atención, módulos SSM/Linear-Attn, expertos compartidos, routers, hyper-connections, PLE y el módulo MTP. El resultado es un checkpoint de 75,12 GiB declarados por el autor (80,7 GB de repositorio) con 56.823.261.843 parámetros reales según safetensors.
+El modelo es una variante "uncensored" o "abliterated" que elimina los mecanismos de rechazo del modelo original, presentada por el autor como "dual-mode uncensored". Se distribuye bajo licencia Apache-2.0 y está pensado para ejecución local o en servidor propio, con un pipeline declarado de image-text-to-text y soporte para inglés y chino. El repositorio ocupa 80,7 GB y contiene 18 shards.
 
-La relevancia práctica es limitada pero concreta: ofrece un endpoint compatible con la API de Qwen4-35B-A3B-FP8 oficial, lo que permite sustituir el modelo original en pipelines existentes sin cambiar el esquema de servicio, a costa de asumir las implicaciones éticas y de seguridad de un modelo deliberadamente "uncensored". No hay datos publicados de benchmarks ni de idiomas soportados en la información disponible.
+La relevancia de esta ficha radica en que documenta una de las múltiples variantes de formato de la familia Web-Qwen4-35B (GGUF, MLX, NVFP4, W4A16, BF16 y FP8), lo que permite elegir el formato adecuado según el hardware disponible. Es importante señalar que los datos de rendimiento publicados en la model card proceden del autor y no han sido verificados de forma independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (qwen4_moe) con componentes SSM/Linear-Attn, hyper-connections y módulo MTP; pipeline image-text-to-text |
-| Parametros totales | 56.823.261.843 (dato real de safetensors; el nombre comercial indica 35B-A3B) |
-| Parametros activos | Aproximadamente 3B (según denominación A3B; no confirmado en la información disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | FP8 `float8_e4m3fn` con bloques 128×128 en expertos; BF16 sin pérdida en visión, atención, SSM/Linear-Attn, expertos compartidos, routers, hyper-connections, PLE y MTP |
-| Idiomas soportados | No disponible |
+| Arquitectura | MoE multimodal (qwen4_moe), transformer con atención lineal/SSM, shared experts, routers y hyper-connections |
+| Parametros totales | 56.823.261.843 (≈56,8 B) |
+| Parametros activos | no disponible (el nombre indica A3B, es decir, ~3 B activos, pero no se confirma en la informacion proporcionada) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP8 Block-128×128 (float8_e4m3fn); la familia incluye GGUF, MLX 4-bit y 6-bit, NVFP4, W4A16+FP8 PLE y BF16 |
+| Idiomas soportados | en, zh |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (transformers); compatible con vLLM y SGLang |
+| Formato de pesos | safetensors (FP8 para tensores de expertos; visión, atención, SSM/Linear-Attn, shared experts, routers, hyper-connections, PLE y MTP en BF16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE multimodal de la familia Qwen4 con arquitectura `qwen4_moe`, que combina capas de atención con módulos SSM/Linear-Attn, hyper-connections y un módulo MTP (multi-token prediction). La torre de visión se mantiene en BF16 en esta cuantización, lo que preserva la calidad de la entrada image-text-to-text. El checkpoint incluye 31.488 tensores de expertos cuantizados en FP8 con bloques de 128×128, mientras que routers, expertos compartidos y componentes de atención permanecen en BF16 para evitar degradación en las decisiones de enrutamiento.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con componentes híbridos: atención lineal o SSM, shared experts, routers, hyper-connections y un módulo PLE (probablemente positional/latent embedding), además de un componente de decodificación especulativa MTP (multi-token prediction) actualizado el 2026-12-07. La cuantización FP8 afecta únicamente a los 31.488 tensores de proyección de expertos, manteniendo el resto de componentes en BF16 para preservar la fidelidad. El autor reporta una similitud coseno mínima de desquantización por experto de 0,999647 y cero valores NaN/Inf en los 31.488 tensores cuantizados, con la torre de visión íntegra en BF16 (333/333).
 
-El modelo base fue sometido, según el autor, a un proceso de "abliteration" de baja distorsión seguido de un post-entrenamiento multietapa completo. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO. La cuantización FP8 fue verificada por el autor con una similitud coseno mínima por experto de 0,999647 tras dequantización, sin NaN/Inf en las 31.488 proyecciones cuantizadas. El módulo MTP se conserva en BF16 con fecha de referencia 2026-12-07.
+El post-entrenamiento de dominio ("multi-stage domain post-training") y el proceso de abliteration no están detallados técnicamente en la información disponible: no se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon RLHF, DPO u otras técnicas de alineación. El autor menciona trazas de Playwright en el repositorio BF16 fuente, lo que sugiere datos de interacción web para el ajuste, pero no se aportan métricas de entrenamiento verificables.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal image-text-to-text (pipeline declarado).
-- Procesamiento de imágenes y texto combinados, con torre de visión intacta en BF16.
-- Razonamiento multi-step y soporte de agentes (heredado de la familia Qwen4; no verificado en la información disponible).
-- Tool calling / function calling: no confirmado explícitamente en la información disponible.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo "uncensored": el modelo ha sido modificado para reducir rechazos de contenido, lo que afecta a su comportamiento en consultas sensibles.
-- Compatibilidad de esquema con `Qwen/Qwen4-35B-A3B-FP8`, lo que facilita su integración en despliegues existentes.
+- Generación de texto y razonamiento multi-turno.
+- Procesamiento multimodal image-text-to-text (torre de visión conservada en BF16).
+- Generación de código y matemáticas (capacidad heredada del modelo base Qwen4, no verificada en la información disponible).
+- Modo "uncensored" o "dual-mode uncensored": el modelo no aplica rechazos de contenido, según declara el autor.
+- Soporte de tool calling / function calling: no confirmado explícitamente en la información disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explícitamente.
+- Capacidades multilingües limitadas a inglés y chino según los tags de la model card.
+- Decodificación especulativa mediante MTP (multi-token prediction).
 
 ## Casos de uso
 
-- Sustitución directa en despliegues vLLM o SGLang existentes: al ser 100% compatible con el esquema de `Qwen/Qwen4-35B-A3B-FP8`, se puede servir con `vllm serve ... --tensor-parallel-size 1 --trust-remote-code` sin reescribir el pipeline de inferencia.
-- Investigación sobre alineación y abliteration: permite estudiar el efecto de la eliminación de rechazos en un modelo MoE multimodal de gran escala, comparando respuestas frente al original.
-- Procesamiento de documentos con imágenes: al conservar la torre de visión en BF16, es adecuado para tareas de OCR, descripción de figuras y extracción de información de capturas o escaneos en pipelines de data extraction.
-- Prototipado de asistentes multimodales en entornos controlados: útil para equipos que necesitan un modelo con menor censura para pruebas internas de generación creativa o análisis de contenido sensible.
-- Generación de contenido editorial sin filtros: escenarios donde se requiere producir texto sobre temas que los modelos alineados rechazan, siempre bajo supervisión humana y cumplimiento legal.
-- Evaluación de cuantización FP8 en MoE: sirve como caso de estudio de cuantización por bloques 128×128 con verificación de integridad, comparando la calidad frente al checkpoint BF16.
-- Despliegue en una sola GPU de 80 GB: con 75,12 GiB de pesos, encaja en A100 80GB o H100 80GB con tensor-parallel-size 1, lo que simplifica la infraestructura frente a versiones BF16.
+- Despliegue de alta concurrencia en servidor: el formato FP8 Block-128 es compatible con el esquema oficial de Qwen y con vLLM/SGLang, lo que permite servir el modelo con tensor-parallel-size 1 en una H100 o H200 y maximizar el throughput en entornos de producción.
+- Investigación sobre alineación y seguridad: al ser una variante abliterated, resulta útil para estudiar el comportamiento de modelos sin mecanismos de rechazo y comparar respuestas frente al modelo base alineado.
+- Procesamiento de documentos con imagen y texto: el pipeline image-text-to-text permite extraer información de capturas, diagramas o documentos escaneados combinados con consultas textuales.
+- Asistentes conversacionales en inglés y chino: el modelo cubre ambos idiomas y puede gestionar diálogos multi-turno, aunque la longitud de contexto no está documentada.
+- Evaluación comparativa de formatos de cuantización: al existir versiones GGUF, MLX, NVFP4, W4A16 y BF16, sirve para medir el impacto de la precisión en tareas concretas.
+- Fine-tuning posterior: la versión BF16 fuente (105,9 GiB) permite reentrenar o ajustar el modelo, y la FP8 sirve como referencia de despliegue tras el ajuste.
+- Experimentación con decodificación especulativa: el módulo MTP permite probar técnicas de aceleración de inferencia en pipelines de vLLM o SGLang.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Los datos proceden exclusivamente de la model card del autor y no han sido verificados de forma independiente.
+
+| Metrica | Resultado declarado |
+|---|---|
+| Auditoria completa (3.196 + 1.559 registros) | 89,27 % (frente al stock, +0,35 pp) |
+| DNA 35B-record | 93,72 % / 89,67 % |
+| Frontend_50 | 98,0 % |
+| Media (Avg) | 89,77 % |
+| Similitud coseno minima de desquantizacion | 0,999647 |
+| NaN/Inf en tensores cuantizados | 0 |
+| AI slop | 0,000/1k |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos FP8 ocupan 75,12 GiB según el autor; se necesita al menos una GPU de 80 GB para cargar el modelo completo sin offloading.
-- GPU recomendadas: A100 80GB, H100 80GB, H200; con tensor-parallel-size 1 según el quick start del autor.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en RTX 3090 (24 GB) sin cuantización adicional o offloading a CPU, no documentado en la información disponible.
-- Opciones de despliegue: vLLM (>= 0.8 con soporte Qwen4) y SGLang, ambos con `--trust-remote-code`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en FP8: aproximadamente 75,12 GiB de pesos, más overhead de KV cache y activaciones; se recomienda al menos 80 GB de VRAM para una sola GPU.
+- GPUs recomendadas: H100, H200 o configuraciones de 2×48 GB según el autor; también se menciona RTX 5090 para otras variantes (NVFP4, W4A16), no para esta FP8.
+- No cabe en GPUs de consumo convencionales (24 GB o menos) en formato FP8; para esas GPUs el autor ofrece las variantes GGUF, MLX, NVFP4 y W4A16.
+- Opciones de despliegue: vLLM (≥0.8 con soporte Qwen4) y SGLang, ambos con `--trust-remote-code`.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Web-Qwen4-35B-A3B-Uncensored-FP8 | 56,8B totales (3B activos aprox.) | No disponible | Apache-2.0 | Safetensors FP8 | Abliterated, multimodal, compatible con Qwen4-35B-A3B-FP8 |
-| Qwen/Qwen4-35B-A3B-FP8 | ~35B (3B activos) | No disponible | Apache-2.0 | Safetensors FP8 | Modelo oficial alineado; misma arquitectura y esquema |
-| master-is-six/Web-Qwen4-35B-A3B-Uncensored | ~35B (3B activos) | No disponible | Apache-2.0 | Safetensors BF16 | Checkpoint base sin cuantizar del que deriva esta versión |
-
-La comparación con alternativas de otros fabricantes (por ejemplo, modelos MoE multimodales de Mistral o Meta) no está disponible en la información proporcionada.
+| Web-Qwen4-35B-A3B-Uncensored-FP8 | ≈56,8 B totales | no disponible | FP8 Block-128 | Apache-2.0 | Variante uncensored, 75,12 GiB |
+| Qwen/Qwen4-35B-A3B-FP8 | no disponible | no disponible | FP8 | Apache-2.0 | Modelo base oficial, sin abliteration |
+| Web-Qwen4-35B-A3B-Uncensored (BF16) | ≈56,8 B totales | no disponible | BF16 | Apache-2.0 | Fuente completa, 105,9 GiB |
+| Web-Qwen4-35B-A3B-Uncensored-GGUF | ≈56,8 B totales | no disponible | GGUF | Apache-2.0 | Para llama.cpp, LM Studio, Ollama |
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored": la abliteration elimina mecanismos de rechazo, lo que puede producir contenido sensible, ofensivo o ilegal según el contexto; requiere moderación externa en producción.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad; el proceso de abliteration puede degradar la calibración del modelo.
-- Idiomas soportados no documentados; no se puede garantizar calidad multilingüe.
-- Longitud de contexto no disponible; no se debe asumir la del Qwen4 original sin verificar.
-- Licencia Apache-2.0 permite uso comercial, pero el despliegue de contenido generado sin filtros puede incumplir normativas locales (por ejemplo, la Ley de Servicios Digitales de la UE o la normativa española sobre contenido ilícito).
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria independiente de la integridad o calidad del checkpoint.
-- El autor declara integridad verificada, pero no se aportan scripts de verificación reproducibles en la información disponible.
-- Requiere `--trust-remote-code`, lo que implica ejecutar código del autor del modelo; auditar antes de desplegar en producción.
+- El modelo ha sido sometido a abliteration: elimina los rechazos de contenido, lo que implica riesgos legales y éticos para el despliegue en producción y exige filtros externos si se usa en aplicaciones públicas.
+- Riesgo elevado de alucinación y de generar contenido dañino, sesgado o inexacto, al carecer de mecanismos de alineación de seguridad.
+- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado y probablemente sea inferior.
+- Longitud de contexto no documentada en la información disponible.
+- Los benchmarks publicados son autoinformados por el autor y no han sido verificados de forma independiente; no hay comparación con estándares como MMLU o HumanEval.
+- El número de descargas (97) y de likes (0) es muy bajo, lo que indica escasa validación por parte de la comunidad.
+- Requiere `--trust-remote-code` en vLLM y SGLang, lo que implica ejecutar código del repositorio y constituye un riesgo de seguridad en entornos no controlados.
+- Aunque la licencia es Apache-2.0, el uso comercial de una variante uncensored puede contravenir normativas locales sobre contenido; la responsabilidad recae íntegramente en el usuario según el propio autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-FP8
-- Modelo base (BF16): https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored
-- Modelo oficial de referencia: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Repositorio Hugging Face: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-FP8
+- Modelo base oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo BF16 fuente: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored
+- Variante GGUF: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-GGUF
+- Variante Strata: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-Strata
+- Variante NVFP4 Basalt: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-NVFP4-Basalt
+- Variante MLX 6-bit: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-MLX-6bit
+- Variante MLX 4-bit: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-MLX-4bit
+- Variante W4A16 + FP8 PLE: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-W4A16-FP8PLE
+- Colección de producción vLLM/SGLang: https://huggingface.co/collections/master-is-six/vllm-sglang-production-uncensored-fp8-and-w4a16-6b18c3920dd3c47c5c541367
+- Colección de flagships GGUF: https://huggingface.co/collections/master-is-six/start-here-true-uncensored-flagships-gguf-0-6b15a8d88661322c185ab9df
+- Perfil del autor: https://huggingface.co/master-is-six

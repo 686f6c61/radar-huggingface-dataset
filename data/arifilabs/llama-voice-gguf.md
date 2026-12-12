@@ -2,114 +2,120 @@
 
 ## Resumen
 
-`ArifiLabs/llama-voice-gguf` es un paquete de modelos GGUF preconvertidos y verificados por checksum para el runtime local de voz `llama-voice.cpp`, desarrollado por ArifiLabs. No se trata de un unico modelo de lenguaje, sino de una coleccion de 15 artefactos que cubren las distintas etapas de un pipeline de voz completo: reconocimiento automatico del habla (STT/ASR), sintesis de voz (TTS), mejora y denoising de senal, deteccion de actividad vocal (VAD), deteccion de palabra de activacion, identificacion de hablante y diarizacion.
+llama-voice-gguf es un paquete de descarga en formato GGUF que sirve de soporte al motor de inferencia llama-voice.cpp, desarrollado por ArifiLabs. No se trata de un modelo de lenguaje único, sino de un bundle que agrupa los pesos de 17 motores neuronales de voz nativos en C++20 con ggml, mas 5 etapas DSP de consumo practicamente nulo, todo empaquetado para descargarse con un solo comando mediante `llama-voice-cli --download <pack>`. El objetivo es ofrecer un pipeline de audio-audio completamente local, sin Python en la ruta critica y con un binario de unos 3,5 MB.
 
-El runtime subyacente es una implementacion pura en C++20 sobre `ggml`, sin dependencias de Python, que integra 14 motores de voz en un unico binario y expone interfaces HTTP compatible con OpenAI, WebSocket y el protocolo Wyoming de Home Assistant. El paquete esta disenado para despliegues locales en GPU o CPU, con presets de descarga que mapean cada fichero a un rol concreto.
+El repositorio integra tareas muy distintas dentro del procesamiento de voz: sintesis de voz (TTS), reconocimiento automatico del habla (STT/ASR), restauracion de senal a 48 kHz, deteccion de turno de palabra en duplex completo, identificacion y diarizacion de hablantes, deteccion de actividad de voz (VAD), deteccion de palabra de activacion (wake word) y transcripcion multilingue de respaldo. Cada componente mantiene su propio repositorio dedicado en la coleccion de ArifiLabs, con sus propias tarjetas de benchmarks y sumas SHA-256.
 
-La relevancia actual reside en la combinacion de licencias estrictamente permisivas (MIT y Apache-2.0) en todos los componentes, el enfoque "cero Python" y la posibilidad de ejecutar un asistente de voz completo en hardware de consumo, incluido un modo CPU-only para maquinas con 4-8 GB de RAM. El repo ocupa 2.5 GB y acumula 560 descargas desde su publicacion en diciembre de 2026.
+Su relevancia radica en el enfoque de despliegue: el paquete esta pensado para ejecutarse en hardware modesto, desde portatiles de 8 GB sin GPU hasta mini-PC con iGPU o hubs de domotica de 48 GB, con un consumo de memoria medido y declarado de forma explicita. La licencia Apache-2.0 y la disponibilidad de pesos en GGUF facilitan su integracion en productos comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Coleccion heterogenea: Cohere Transcribe 2.0 (ASR transformer), Kokoro-82M (TTS), DPDFNet (denoising), Silero VAD (RNN), openWakeWord, WeSpeaker ResNet34 (speaker embedding), Whisper Tiny (ASR) |
-| Parametros totales | 455.944.695 (suma agregada del repositorio, segun safetensors); por componente: Cohere Full ~2B, Cohere Nano no disponible, Kokoro-82M 82M, Whisper Tiny 39M, WeSpeaker ResNet34 ~6.3M |
+| Arquitectura | Conjunto de 17 motores neuronales nativos en C++20 + ggml, mas 5 etapas DSP; no es un transformer unico |
+| Parametros totales | 455.944.695 (dato de safetensors del repo); el bundle completo ocupa 2,5 GB |
 | Parametros activos | No aplica (no es un modelo MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K, Q5_0, Q8_0, F16 |
-| Idiomas soportados | Cohere Transcribe: 14 idiomas; Kokoro: 9 idiomas (54 voces); Whisper Tiny: 99 idiomas |
-| Licencia | Apache-2.0 (mayoria de componentes); MIT (Silero VAD, Whisper Tiny) |
-| Formato de pesos | GGUF (con `SHA256SUMS.txt` para verificacion FIPS-180-4) |
+| Tipos de cuantizacion | GGUF con variantes Q4_K, Q5_0 y Q8_0 segun componente |
+| Idiomas soportados | en, ar, ro, bs, hr, sr, es, fr, de, it, pt, zh, ja, ko (segun tags); cobertura adicional de 600+ idiomas en OmniVoice y 99 idiomas en el fallback Whisper Tiny |
+| Licencia | Apache-2.0 (algunos componentes del bundle son MIT, como Silero VAD v5 y Whisper Tiny) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El paquete no define una arquitectura propia, sino que agrega modelos preentrenados de terceros convertidos a GGUF para su ejecucion sobre `ggml`. Los componentes principales son: `Cohere Transcribe 2.0` y su variante `2.0 Nano` para ASR (con marcas de tiempo de 10 ms y soporte de keyterms), `Kokoro-82M` para TTS multilingue con 54 voces en 9 idiomas, `DPDFNet` en cinco variantes para denoising de 16 kHz y 48 kHz, `Silero VAD v5` para deteccion de voz y barge-in, `openWakeWord` para deteccion en streaming de palabra de activacion, `WeSpeaker ResNet34-LM` para embeddings de hablante y diarizacion, y `Whisper Tiny` en tres cuantizaciones como ASR ultraligero de 99 idiomas.
+El paquete no corresponde a un unico modelo entrenado de forma monolotica, sino a una coleccion de motores especializados que comparten el runtime llama-voice.cpp. Entre los componentes destacados figuran k2-fsa OmniVoice (613M parametros, TTS con soporte de mas de 600 idiomas e instrucciones `[instruct]`), LavaSR v2 (14M, restaurador de voz a 48 kHz), Srota-Turn (deteccion de turno de palabra en duplex completo), Cohere Transcribe 2.0 Nano y Cohere Transcribe 2.0 de 2B (STT), Kokoro-82M (TTS multilingue con 54 voces y 9 idiomas), Ceva-IP DPDFNet (reductor de ruido), WeSpeaker ResNet34-LM (identificacion y diarizacion de hablantes), Silero VAD v5, openWakeWord y Whisper Tiny como respaldo de 99 idiomas.
 
-No se proporcionan datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si los modelos upstream emplearon RLHF o DPO. La innovacion tecnica destacable no esta en los pesos sino en el runtime: un unico binario C++20 que orquesta 14 motores, con verificacion criptografica de descargas, perfiles preconfigurados (`smart-home`, `smart-home-cpu`, `dictation`, `voice-chat`) y una consola web de voz embebida. El modo `voice-chat` permite conversacion full-duplex conectando a cualquier servidor local de `llama.cpp` mediante `--llm-url`.
+La innovacion tecnica principal es el propio motor: inferencia nativa en C++20 sobre ggml, sin dependencias de Python en la ruta caliente, con carga perezosa de modelos (OmniVoice Q5_0 y Whisper Turbo despiertan en 178 ms partiendo de 0 MiB en reposo) y modos de ahorro energetico (`--idle-sleep-s` reduce el consumo a unos 0,20 GiB). No se dispone de informacion sobre volumen de tokens de entrenamiento, composicion de datasets ni si se aplicaron tecnicas de RLHF o DPO en los componentes individuales.
 
 ## Capacidades
 
-- Reconocimiento de voz (ASR/STT) con Cohere Transcribe 2.0 en variante Full (~2B, maxima precision) y Nano (Q5_0 y Q4_K, para GPU y CPU respectivamente).
-- Transcripcion con marcas de tiempo de 10 ms y fusion de keyterms personalizados en el preset `dictation`.
-- Soporte de 14 idiomas en Cohere Transcribe y 99 idiomas en Whisper Tiny.
-- Sintesis de voz (TTS) multilingue con Kokoro-82M: 54 voces en 9 idiomas.
-- Denoising de voz en 16 kHz y 48 kHz con DPDFNet, incluyendo modo "natural" para eliminar artefactos metalicos, con 0 VRAM.
-- Deteccion de actividad vocal (VAD) neuronal y barge-in con Silero VAD v5.
-- Deteccion de palabra de activacion en streaming con openWakeWord, integrada en el "Stage-2 Wake Shield" que combina deteccion acustica con verificacion por LLR del ASR.
-- Identificacion de hablante, enrolamiento de voz y diarizacion con WeSpeaker ResNet34.
-- Conversacion de voz full-duplex integrable con cualquier servidor local de `llama.cpp`.
-- Interfaces de integracion: HTTP compatible con OpenAI, WebSocket y protocolo Wyoming de Home Assistant.
-- Sin dependencias de Python en tiempo de ejecucion.
+- Sintesis de voz multilingue con OmniVoice (600+ idiomas, control por instrucciones) y Kokoro-82M (54 voces, 9 idiomas).
+- Reconocimiento automatico del habla con Cohere Transcribe 2.0 Nano (14 idiomas) y Cohere Transcribe 2.0 de 2B (mayor precision).
+- Transcripcion de respaldo en 99 idiomas mediante Whisper Tiny.
+- Restauracion y mejora de senal de voz a 48 kHz con LavaSR v2.
+- Deteccion de turno de palabra en conversaciones de duplex completo con Srota-Turn.
+- Identificacion de hablante y diarizacion con WeSpeaker ResNet34-LM.
+- Deteccion de actividad de voz (VAD) con Silero VAD v5, incluyendo Smart-EOS y barge-in.
+- Deteccion de palabra de activacion 24/7 con openWakeWord (bundle de 5 wake words).
+- Reduccion de ruido con Ceva-IP DPDFNet en modo Natural Mode v3.
+- Pipeline completo de audio a audio ejecutable de forma local y sin conexion.
+- No se menciona soporte de tool calling, function calling ni razonamiento multi-paso en la informacion disponible, ya que no es un modelo de lenguaje generativo de proposito general.
 
 ## Casos de uso
 
-- Domotica y asistente de hogar: el preset `smart-home` combina Cohere Nano, Kokoro, DPDFNet8, Silero VAD, wake-word y speaker ID para construir un asistente local integrable en Home Assistant via Wyoming, sin enviar audio a la nube.
-- Despliegue en hardware restringido: el preset `smart-home-cpu-pack` usa Cohere Nano Q4_K y esta pensado para maquinas CPU-only con 4-8 GB de RAM, lo que permite montar un asistente de voz en mini-PC o Raspberry Pi de gama alta.
-- Dictado profesional con vocabulario tecnico: el preset `dictation` emplea Cohere Transcribe 2.0 Full (~2B) con fusion de keyterms y denoising a 48 kHz, adecuado para transcripcion de reuniones, entrevistas o notas medicas donde la precision terminologica es critica.
-- Limpieza de audio en produccion: `dpdfnet8-48khz-hr` permite eliminar ruido de fondo de grabaciones a 48 kHz con 0 VRAM, util para postproduccion de podcast, limpieza de llamadas o preprocesado antes de ASR.
-- Conversacion de voz en tiempo real con LLM local: el perfil `voice-chat` conecta el pipeline de voz a un servidor `llama.cpp` local, habilitando un asistente conversacional full-duplex completamente offline.
-- Biometria de voz y diarizacion: WeSpeaker ResNet34 permite identificar y separar hablantes en una reunion o verificar la identidad de un usuario antes de ejecutar comandos sensibles.
-- Preprocesado para pipelines de ASR en entornos ruidosos: los denoisers DPDFNet (desde 2.4 MiB, hasta 184x tiempo real) pueden insertarse antes del reconocedor para reducir la tasa de error en cocina, coche o espacios publicos.
-- Integracion en aplicaciones de escritorio o embebidas: al no requerir Python, el binario puede distribuirse como dependencia unica en apps de escritorio, kioscos o dispositivos empotrados.
+- Asistentes de voz locales en domotica: el bundle permite mantener un hub siempre activo con 1,05 GiB de memoria total en reposo (202,5 MiB de CPU y 870,6 MiB de GPU) en un SER7 con Radeon 780M, combinando wake word, VAD y STT para activar rutinas del hogar sin enviar audio a la nube.
+- Transcripcion de reuniones y actas: Cohere Transcribe 2.0 de 2B ofrece un 6,5 % de WER y un 3,4 % de error en nombres propios, con diarizacion mediante WeSpeaker para separar interlocutores y generar actas etiquetadas por hablante.
+- Subtitulado y doblaje de contenido audiovisual: la combinacion de STT multilingue, TTS con OmniVoice y restauracion a 48 kHz de LavaSR permite generar pistas dobladas o subtitulos con calidad de emision en local.
+- Atencion al cliente telefonica automatizada: Srota-Turn aporta deteccion de turno de palabra con 0,894 de AUC en TurnBench v2 y 8,35 ms por tick, lo que habilita conversaciones fluidas con barge-in y sin solapamientos.
+- Procesamiento por lotes en servidores sin GPU: Cohere Transcribe 2.0 Nano alcanza 78,7x de tiempo real en CPU y 177,4x en Vulkan, adecuado para transcribir grandes volumenes de audio en infraestructura modesta.
+- Aplicaciones de accesibilidad: la sintesis de voz Kokoro-82M con 54 voces y carga perezosa de 160 ms permite lectores de pantalla y asistentes personales que responden con baja latencia en portatiles de 8 GB.
+- Limpieza de grabaciones de campo: DPDFNet reduce ruido en grabaciones a 16 y 48 kHz con 0 MiB de VRAM, util para entrevistas, periodismo o investigacion de campo en dispositivos sin GPU.
 
 ## Benchmarks y rendimiento
 
-La model card solo aporta una metrica de calidad y varias de velocidad relativas, sin comparaciones con modelos de referencia. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, WER absoluto por idioma) en la informacion disponible.
+Los datos disponibles en la informacion proporcionada son los siguientes, medidos por el autor:
 
-| Metrica reportada | Valor |
-|---|---|
-| WER de Cohere Nano Q4_K en CPU | 7.0 % |
-| Aceleracion de Cohere Nano Q4_K en CPU AVX-512 | +32 % frente a la variante de referencia |
-| Throughput DPDFNet baseline 16 kHz | 184x tiempo real |
-| Throughput DPDFNet2 16 kHz | 76x tiempo real |
-| Throughput DPDFNet2 48 kHz HR | 35x tiempo real |
-| Throughput DPDFNet8 48 kHz HR | 15x tiempo real |
-| VRAM de los denoisers DPDFNet | 0 VRAM |
+| Componente | Metrica | Valor |
+|---|---|---|
+| OmniVoice Q5_0 | Velocidad Vulkan | 4,52x tiempo real; 436 ms de TTFA en la primera clausula |
+| LavaSR v2 Q8_0 | Velocidad | 310,9x RT en Vulkan; 153,8x RT en CPU |
+| Srota-Turn | TurnBench v2 (Sesame) | 0,894 AUC (primero entre pesos abiertos); 8,35 ms por tick |
+| Cohere Transcribe 2.0 Nano | Velocidad por lotes | 177,4x RT en Vulkan; 78,7x RT en CPU (273 MiB Q4_K) |
+| Cohere Transcribe 2.0 (2B) | Precision | 6,5 % WER; 3,4 % de error en nombres; 10 ms de alineamiento |
+| Kokoro-82M | Velocidad y carga | 13,5x RT; carga perezosa de 160 ms |
+| DPDFNet | Calidad de ruido | DNSMOS 3,28 en Natural Mode v3 |
+| WeSpeaker ResNet34-LM | Diarizacion | 37,3x RT |
+| Silero VAD v5 | Velocidad | 1.819x RT |
+| openWakeWord | Robustez | 17/17 clips de reunion rechazados; 0/81 falsos positivos con TV |
+
+No se han publicado resultados de benchmarks comparativos tipo MMLU, HumanEval o GSM8K, ya que no se trata de un modelo de lenguaje generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los denoisers, VAD, wake-word y speaker ID funcionan con 0 VRAM (CPU). El ASR Cohere Nano Q5_0 (315 MiB) y Kokoro F16 (216 MiB) caben holgadamente en cualquier GPU de consumo. Cohere Full Q5_0 (1.43 GiB) requiere al menos ~2 GB de VRAM libre para inferencia comoda.
-- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA (RTX 3060 en adelante) para los presets con GPU; para Cohere Full, RTX 4090, A100 o H100 no son necesarias pero ofrecen mayor margen de concurrencia.
-- Cabe en GPU de consumo: si, en todas las variantes; el paquete completo esta disenado para ejecutarse en hardware de gama media y baja.
-- Modo CPU-only: soportado explicitamente mediante `smart-home-cpu-pack` para maquinas con 4-8 GB de RAM; Cohere Nano Q4_K es la variante recomendada en este escenario.
-- Opciones de despliegue: el runtime propio `llama-voice-server` con perfiles (`smart-home`, `smart-home-cpu`, `dictation`, `voice-chat`); integracion con `llama.cpp` para el LLM conversacional; exposicion via HTTP compatible con OpenAI, WebSocket y Wyoming (Home Assistant). No se menciona soporte nativo de vLLM, TGI, Ollama o llama.cpp directo para estos pesos, ya que el formato GGUF esta adaptado al runtime `llama-voice.cpp`.
-- Latencia y throughput: solo se publican cifras relativas de los denoisers (15x-184x tiempo real); no hay datos de latencia de ASR ni TTS.
+- VRAM estimada: 0 MiB en configuracion CPU-only; entre 202,5 MiB y 870,6 MiB de GPU en configuracion con iGPU segun el componente activo.
+- Memoria total medida: aproximadamente 0,40 GiB en portatil o mini-PC de 8 GB sin GPU; 0,78 GiB en iGPU de 16 GB (Ryzen o Mac Mini), reducible a 0,20 GiB con `--idle-sleep-s`; 1,05 GiB en reposo en un SER7 de 48 GB con Radeon 780M.
+- GPU recomendadas: no requiere GPU dedicada; funciona en iGPU Radeon 780M y en Mac Mini. No se especifican modelos como A100, H100 o RTX 4090 porque el diseno esta orientado a hardware de consumo y edge.
+- Cabe en cualquier mini-PC de 4 GB en adelante (Whisper Tiny Q5_0 ocupa 36,9 MiB y corre en un mini-PC de 4 GB).
+- Opciones de despliegue: llama-voice.cpp mediante `llama-voice-cli --download <pack>`; el binario es nativo C++20 sobre ggml, sin Python en la ruta caliente. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: TTFA de 436 ms en OmniVoice, carga perezosa de 178 ms para OmniVoice Q5_0 y Whisper Turbo, 8,35 ms por tick en Srota-Turn, y velocidades de tiempo real detalladas en la seccion de benchmarks.
 
 ## Comparativa con modelos similares
 
-| Modelo / paquete | Parametros | Contexto | Idiomas | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ArifiLabs/llama-voice-gguf | 455.9M agregados (componente mayor ~2B) | No disponible | 14 (ASR) / 9 (TTS) / 99 (Whisper) | Apache-2.0 + MIT | Paquete de voz completo en GGUF para runtime C++ |
-| whisper.cpp (ggml-org) | 39M-1.5B segun variante | No disponible | 99 | MIT | Runtime C++ de ASR Whisper |
-| Coqui TTS / XTTS v2 | ~470M | No disponible | 17 | Coqui Public Model License (no comercial) | TTS multilingue con clonacion |
-| Piper (rhasspy) | ~5M-60M por voz | No disponible | Decenas | MIT / GPL segun voz | TTS ligero para dispositivos embebidos |
-| Silero VAD (standalone) | ~1M | No aplica | No aplica | MIT | VAD neuronal |
+| llama-voice-gguf (ArifiLabs) | 455,9M en el repo; bundle de 2,5 GB | No disponible | Suite de voz todo en uno (TTS, STT, VAD, diarizacion, wake word) en C++/ggml | Apache-2.0 y MIT segun componente | Hugging Face y GitHub |
+| Whisper (OpenAI) | 39M a 1,55B segun variante | 30 s por ventana | STT multilingue | MIT | Amplia, con multiples runtimes |
+| Kokoro-82M (hexgrad) | 82M | No disponible | TTS multilingue ligero | Apache-2.0 | Hugging Face y ONNX |
+| Silero VAD (snakers4) | ~1M | No aplica | VAD | MIT | Hugging Face y ONNX |
 
-La propuesta de ArifiLabs se diferencia de whisper.cpp o Piper en que agrupa ASR, TTS, denoising, VAD, wake-word y biometria en un unico paquete con runtime comun y licencias homogeneas permisivas. Frente a XTTS v2, la ventaja es la licencia Apache-2.0/MIT sin restricciones comerciales, aunque no se documentan capacidades de clonacion de voz.
+La comparativa directa es limitada porque llama-voice-gguf no es un modelo unico sino un paquete de motores; su ventaja diferencial es la integracion de todas las tareas de voz en un solo runtime C++ con consumo de memoria declarado, frente a soluciones que requieren orquestar varios frameworks y dependencias de Python.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto libre ni razona; es un conjunto de componentes de voz. Para la parte conversacional requiere un LLM externo (por ejemplo, un servidor `llama.cpp`).
-- No se publican resultados de benchmarks estandar ni WER por idioma mas alla del 7.0 % de Cohere Nano Q4_K en CPU; la evaluacion de calidad queda a cargo del usuario.
-- Sesgos conocidos: no documentados en la model card. Los modelos upstream (Whisper, Cohere, Kokoro, WeSpeaker) pueden heredar sesgos acusticos y de hablante (acento, genero, edad) no auditados aqui.
-- Riesgo de alucinacion en ASR: los modelos de transcripcion pueden generar texto plausible en segmentos ruidosos o silenciosos; se recomienda combinar con VAD para mitigarlo.
-- Limitaciones de contexto: no se especifica la ventana de contexto de los modelos de ASR ni la longitud maxima de audio procesable por fichero.
-- Dependencia del runtime propietario: aunque los pesos son GGUF, estan pensados para `llama-voice.cpp`; su uso con otros motores (llama.cpp, Ollama, vLLM) no esta garantizado.
-- Licencia: Apache-2.0 y MIT permiten uso comercial sin restricciones adicionales, pero conviene verificar la licencia de cada componente upstream (todas listadas como permisivas en la model card).
-- Verificacion de integridad: se debe comprobar `SHA256SUMS.txt` tras la descarga para descartar corrupcion o manipulacion.
-- Fecha de publicacion futura (diciembre de 2026) y solo 560 descargas: ecosistema joven, poca validacion independiente y posible inestabilidad de la API del runtime.
+- El repositorio es un bundle de descarga, no un modelo autonomo: requiere el binario llama-voice.cpp para su uso.
+- No se dispone de informacion sobre sesgos, composicion de datasets ni evaluaciones de equidad para los distintos componentes.
+- Riesgo de alucinacion en la transcripcion y en la sintesis, especialmente en idiomas con menos cobertura o en audio con ruido; el WER declarado del 6,5 % en Cohere Transcribe 2.0 implica errores residuales en produccion.
+- La cobertura linguistica varia mucho entre componentes: OmniVoice declara 600+ idiomas, Cohere Transcribe 2.0 Nano 14, Kokoro 9 y Whisper Tiny 99; conviene verificar el componente concreto para cada idioma.
+- La licencia Apache-2.0 permite uso comercial, pero algunos componentes del bundle son MIT y otros pueden tener condiciones propias; es necesario revisar cada repositorio dedicado antes de redistribuir.
+- Las cifras de rendimiento y memoria proceden del autor y estan medidas en hardware concreto (SER7 con Radeon 780M, Linux con `fdinfo`); pueden no reproducirse en otras plataformas.
+- No se documentan garantias de soporte a largo plazo ni versionado semantico mas alla de la etiqueta v0.6.0.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ArifiLabs/llama-voice-gguf
-- Repositorio GitHub: https://github.com/ArifiLabs/llama-voice.cpp
-- Guia de recetas y hardware: https://github.com/ArifiLabs/llama-voice.cpp/blob/main/docs/RECIPES.md
-- Product hub: https://arifilabs.com/llama-voice-cpp/
-- Cohere Transcribe 2.0: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
-- Cohere Transcribe 2.0 Nano: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-- Kokoro-82M: https://huggingface.co/hexgrad/Kokoro-82M
-- DPDFNet: https://github.com/Ceva-IP/DPDFNet
-- Silero VAD: https://github.com/snakers4/silero-vad
-- openWakeWord: https://github.com/dscripka/openWakeWord
-- WeSpeaker: https://github.com/wenet-e2e/wespeaker
-- OpenAI Whisper: https://github.com/openai/whisper
+- Repositorio Hugging Face: https://huggingface.co/ArifiLabs/llama-voice-gguf
+- Motor en GitHub: https://github.com/ArifiLabs/llama-voice.cpp
+- Product hub y laboratorio A/B: https://arifilabs.com/llama-voice-cpp/
+- Nota de la version v0.6.0: https://arifilabs.com/news/llamavoice-v0-6-0/
+- Coleccion completa de repositorios GGUF: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
+- OmniVoice GGUF: https://huggingface.co/ArifiLabs/OmniVoice-GGUF
+- LavaSR v2 GGUF: https://huggingface.co/ArifiLabs/LavaSR-v2-GGUF
+- Srota-Turn GGUF: https://huggingface.co/ArifiLabs/Srota-Turn-GGUF
+- Cohere Transcribe 2.0 Nano GGUF: https://huggingface.co/ArifiLabs/Cohere-Transcribe-2.0-Nano-GGUF
+- Cohere Transcribe 2.0 GGUF: https://huggingface.co/ArifiLabs/Cohere-Transcribe-2.0-GGUF
+- Kokoro-82M GGUF: https://huggingface.co/ArifiLabs/Kokoro-82M-GGUF
+- DPDFNet GGUF: https://huggingface.co/ArifiLabs/DPDFNet-GGUF
+- WeSpeaker ResNet34-LM GGUF: https://huggingface.co/ArifiLabs/WeSpeaker-ResNet34-LM-GGUF
+- Silero VAD v5 GGUF: https://huggingface.co/ArifiLabs/Silero-VAD-v5-GGUF
+- openWakeWord GGUF: https://huggingface.co/ArifiLabs/openWakeWord-GGUF
+- Whisper Tiny GGUF: https://huggingface.co/ArifiLabs/Whisper-Tiny-GGUF
+- Espacio interactivo de demostracion: https://huggingface.co/spaces/ArifiLabs/llama-voice-showcase

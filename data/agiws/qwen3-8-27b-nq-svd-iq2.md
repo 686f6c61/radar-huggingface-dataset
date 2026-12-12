@@ -2,80 +2,87 @@
 
 ## Resumen
 
-El repositorio `agiws/Qwen3.8-27B-NQ-SVD-IQ2` es un proyecto experimental de cuantización del modelo denso multimodal Qwen3.8-27B, desarrollado por el usuario agiws. Su objetivo es aplicar una factorización de bajo rango mediante descomposición en valores singulares (SVD) a las capas lineales del modelo, cuantizando posteriormente cada factor con esquemas de 2 bits (IQ2) y 1 bit (ternario). La herramienta empleada es NeuralQuant (NQ), un motor de cuantización propio del autor.
+Qwen3.8-27B-NQ-SVD-IQ2 es un repositorio experimental de cuantizacion publicado por el usuario agiws sobre el modelo base Qwen/Qwen3.8-27B. No se trata de un modelo entrenado desde cero, sino de un artefacto de compresion que aplica factorizacion de bajo rango por SVD sobre las matrices de las capas lineales y cuantiza cada factor resultante con codebooks de 2 bits (IQ2). La herramienta empleada es NeuralQuant (NQ), un motor de cuantizacion del mismo autor.
 
-En el momento de la publicación, el modelo no está listo para su uso: la model card indica explícitamente que los pesos se publicarán una vez validado el proceso, y que el soporte SVD en NeuralQuant está aún en desarrollo. Esto lo convierte en una propuesta técnica de interés para la comunidad, pero no en un modelo utilizable hoy. La relevancia radica en explorar los límites de la compresión extrema para modelos de 27B, con el fin de permitir su despliegue en hardware con recursos muy limitados.
+El interes tecnico reside en la estrategia de descomposicion: en lugar de cuantizar directamente la matriz de pesos W, se aproxima como W ≈ A·B + E, donde A se cuantiza a IQ2/IQ3, B a IQ2 y el residuo E a IQ1 o representacion ternaria. Este enfoque busca reducir el error de reconstruccion frente a la cuantizacion uniforme de muy baja precision, un problema abierto en la compresion de modelos de decenas de miles de millones de parametros.
+
+La relevancia practica es limitada por ahora: el propio autor advierte que el repositorio esta en desarrollo activo, que el soporte SVD en la libreria NeuralQuant aun se esta implementando y que los pesos no se publicaran hasta que el modelo este validado. El tamano actual del repositorio (1,1 GB) es coherente con esa situacion de artefacto incompleto, no con un modelo de 27B completamente cuantizado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal con atención híbrida (16 capas full attention + 48 capas linear attention) |
-| Parametros totales | 27B (del modelo base) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | IQ2 (factores A y B), IQ1/ternario (residual E), según la factorización SVD |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | No disponible (no se han publicado pesos) |
+| Arquitectura | Transformer (heredada del modelo base Qwen/Qwen3.8-27B); capas lineales factorizadas por SVD |
+| Parametros totales | 27B nominales segun el nombre del modelo base; no disponible el recuento exacto tras la factorizacion |
+| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | IQ2 e IQ3 para el factor A, IQ2 para el factor B, IQ1 o ternario para el residuo E |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible (los pesos aun no se han publicado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B es un LLM denso multimodal con una arquitectura híbrida de atención: solo 16 de sus 64 capas utilizan atención completa, mientras que las otras 48 emplean atención lineal con un estado recurrente constante. Esta combinación reduce el coste computacional sin sacrificar capacidad de modelado. La cuantización propuesta en este repositorio aplica una descomposición SVD a cada capa lineal del modelo, aproximando la matriz de pesos `W` como `W ≈ A·B + E`, donde `A` y `B` son factores de bajo rango cuantizados (IQ2/IQ3) y `E` es un residual cuantizado a 1 bit o ternario. El proceso se realiza mediante NeuralQuant, que aún está en desarrollo para soportar SVD.
+El artefacto no incluye entrenamiento propio. Se parte de los pesos de Qwen/Qwen3.8-27B y se aplica una descomposicion de bajo rango sobre cada matriz de pesos de las capas lineales: W ≈ A·B + E. Los factores A y B concentran la energia principal de la matriz y el residuo E recoge la componente de menor magnitud que la factorizacion no captura. Cada uno de los tres terminos se cuantiza por separado con distinta agresividad: A a IQ2 o IQ3, B a IQ2 y E a IQ1 o ternario.
 
-No se ha publicado información sobre el entrenamiento original del modelo base ni sobre un eventual fine-tuning posterior a la cuantización. La cuantización es un proceso de post-entrenamiento, no un entrenamiento completo.
+La innovacion declarada es el uso de codebooks IQ (estilo llama.cpp) sobre los factores SVD en lugar de sobre la matriz original. Al distribuir el presupuesto de bits de forma no uniforme entre factor y residuo, se pretende contener el error de reconstruccion que la cuantizacion a 2 bits introduce de forma directa. El motor NeuralQuant gestiona el pipeline de factorizacion y cuantizacion; el autor indica que el soporte SVD dentro de la libreria esta en implementacion en el momento de redactar la model card.
+
+No se especifican datos de entrenamiento, numero de tokens, composicion del dataset ni fases de RLHF o DPO, ya que el artefacto no entrena: hereda las capacidades del modelo base sin modificarlas mas alla del error introducido por la compresion.
 
 ## Capacidades
 
-Dado que el modelo no ha sido publicado ni validado, no se pueden confirmar capacidades específicas de esta versión cuantizada. Sin embargo, el modelo base Qwen3.8-27B es multimodal y está orientado a tareas de codificación, agentes y automatización de oficina. En principio, una cuantización bien calibrada debería heredar estas capacidades, pero con una degradación esperada por la pérdida de precisión en los pesos.
-
-- Generación de texto y razonamiento (heredado del base, sin confirmar)
-- Comprensión de imágenes y visión (nativo multimodal del base)
-- Generación de código y soporte de herramientas (tool calling)
-- Flujos de trabajo agénticos y automatización
-- Capacidad multilingüe (idiomas no especificados en la card)
+- Generacion de texto y razonamiento: heredadas del modelo base Qwen3.8-27B, sujetas a la degradacion que introduzca la cuantizacion a 2 bits.
+- Generacion de codigo y matematicas: presumiblemente presentes por herencia del modelo base; no verificadas en este artefacto.
+- Tool calling y function calling: no disponible; depende del modelo base y de que la cuantizacion preserve el formato de plantilla.
+- Soporte de agentes y razonamiento multi-paso: no disponible; no validado en este repositorio.
+- Capacidades multilingues: no disponible; no se declaran idiomas en los metadatos.
+- Modo de razonamiento explicito: no disponible; la model card no menciona etiquetas think ni modos de pensamiento.
+- Vision o audio: no disponible; no se declaran modalidades adicionales.
 
 ## Casos de uso
 
-No es posible definir casos de uso concretos hasta que el modelo esté publicado y validado. El repositorio es experimental y los pesos no están disponibles. Si se completara con éxito, podría permitir:
-
-- Despliegue de un modelo de 27B en hardware con menos de 8 GB de VRAM, gracias a la compresión extrema a ~2 bits.
-- Uso en entornos edge o de baja latencia para tareas de generación de texto o código.
-- Pruebas de investigación sobre el impacto de la cuantización SVD en la calidad de modelos multimodales.
-
-Hasta que se publique, no hay casos de uso realistas.
+- Evaluacion de tecnicas de cuantizacion extrema: el repositorio sirve como banco de pruebas para medir la perdida de calidad de la factorizacion SVD con factores IQ2 frente a la cuantizacion directa a 2 bits, comparando perplejidad y benchmarks sobre el modelo base sin comprimir.
+- Investigacion en compresion de modelos: util para estudiar como se distribuye la energia entre los factores A y B y el residuo E en distintas capas, y para calibrar el reparto de bits entre ellos.
+- Desarrollo de la libreria NeuralQuant: el artefacto documenta el estado de implementacion del soporte SVD y permite reproducir el pipeline de factorizacion y cuantizacion sobre otros modelos.
+- Despliegue en entornos con memoria muy restringida, una vez validado: si la calidad se mantiene aceptable, un modelo de 27B a ~2 bits efectivos podria caber en GPU de consumo, aunque esta posibilidad no esta confirmada.
+- Pruebas de regresion de pipelines de inferencia: verificar que motores como llama.cpp o vLLM cargan correctamente pesos con codebooks IQ y factores SVD, una vez publicados.
+- Analisis de robustez ante cuantizacion agresiva: medir la degradacion en tareas de codigo y matematicas, que suelen ser las mas sensibles a la perdida de precision en los pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se puede evaluar el rendimiento real del modelo cuantizado.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No se han especificado requisitos de hardware para la versión cuantizada. Dado que el modelo base tiene 27B parámetros y la cuantización busca reducir el tamaño a aproximadamente 2 bits por parámetro, se estimaría un uso de VRAM cercano a 6-7 GB, pero esta cifra es especulativa y no se ha confirmado. Tampoco se conocen las opciones de despliegue (vLLM, llama.cpp, etc.) para esta variante.
+- VRAM estimada: no disponible con precision. Como referencia teorica, 27B parametros a 2 bits efectivos suponen unos 6,75 GB solo de pesos, a los que habria que sumar overhead de codebooks, cache KV y activaciones; el repositorio actual de 1,1 GB no contiene los pesos completos.
+- GPU recomendadas: no disponible; no se han publicado mediciones.
+- Viabilidad en GPU de consumo: no confirmada. Si la cuantizacion a ~2 bits se materializa, podria plantearse en tarjetas con 12-24 GB de VRAM, pero no hay validacion.
+- Opciones de despliegue: no disponible. El formato de pesos no se especifica; la nomenclatura IQ sugiere compatibilidad potencial con llama.cpp, pero no esta confirmada.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas publicadas con otros modelos de la misma categoría (cuantizaciones extremas de modelos 27B). Se puede comparar conceptualmente con el modelo base Qwen3.8-27B y con otras cuantizaciones como AWQ o GPTQ, pero no hay datos numéricos.
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Estado |
+|---|---|---|---|---|---|
+| agiws/Qwen3.8-27B-NQ-SVD-IQ2 | 27B (nominal) | no disponible | IQ2/IQ3 con factores SVD | Apache 2.0 | Experimental, pesos no publicados |
+| Qwen/Qwen3.8-27B (base) | 27B | no disponible | FP16/BF16 original | Apache 2.0 | Publicado |
+| Otras cuantizaciones IQ2 del mismo base | 27B | no disponible | IQ2 directa sin SVD | Apache 2.0 | No disponible en la informacion proporcionada |
 
-| Modelo | Parametros | Cuantizacion | Contexto | Licencia |
-|---|---|---|---|---|
-| Qwen3.8-27B (base) | 27B | BF16 | No disponible | Apache-2.0 |
-| agiws/Qwen3.8-27B-NQ-SVD-IQ2 | 27B | IQ2 (SVD) | No disponible | Apache-2.0 |
-| (Otras cuantizaciones) | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- El modelo es experimental y no está listo para uso. Los pesos no se han publicado y la validación está pendiente.
-- La cuantización extrema a 2 bits puede degradar significativamente la calidad de las respuestas, especialmente en tareas de razonamiento complejo.
-- No se han evaluado sesgos ni riesgos de alucinación en esta versión.
-- La licencia Apache-2.0 permite uso comercial, pero al no estar listo, no se recomienda su uso en producción.
-- La documentación es mínima; no se detalla el proceso de validación ni los resultados esperados.
+- Estado experimental: el autor declara explicitamente que el modelo no esta listo y que los pesos se publicaran solo tras la validacion.
+- Pesos incompletos: el repositorio de 1,1 GB no contiene un modelo de 27B cuantizado; no es utilizable para inferencia en su estado actual.
+- Soporte SVD incompleto: la funcionalidad de factorizacion en NeuralQuant esta en implementacion, por lo que el pipeline puede no ser reproducible.
+- Degradacion esperada: la cuantizacion a 2 bits con residuo a 1 bit o ternario implica una perdida de calidad significativa, especialmente en razonamiento y codigo.
+- Sin validacion de sesgos ni alucinacion: no se han publicado evaluaciones de seguridad, sesgo o tasa de alucinacion para este artefacto.
+- Idiomas no declarados: no se especifica cobertura multilingue; se desconoce el comportamiento fuera del ingles.
+- Licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre la calidad del artefacto derivado.
+- Sin soporte documentado: no hay issues, discusiones ni demos que permitan evaluar la madurez del proyecto.
 
 ## Enlaces
 
-- Repositorio Hugging Face: [agiws/Qwen3.8-27B-NQ-SVD-IQ2](https://huggingface.co/agiws/Qwen3.8-27B-NQ-SVD-IQ2)
-- Modelo base en Hugging Face: [Qwen/Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B)
-- GitHub de Qwen3.8: [QwenLM/Qwen3.8](https://github.com/QwenLM/Qwen3.8)
-- GitHub de AlibabaCloud-Official: [AlibabaCloud-Official/Qwen3.8-27B](https://github.com/AlibabaCloud-Official/Qwen3.8-27B)
-- Página en QwenCloud: [https://www.qwencloud.com/models/qwen3.8-27b](https://www.qwencloud.com/models/qwen3.8-27b)
-- Herramienta NeuralQuant: [agiws/NeuralQuant](https://huggingface.co/agiws/NeuralQuant)
+- Repositorio Hugging Face: https://huggingface.co/agiws/Qwen3.8-27B-NQ-SVD-IQ2
+- Motor de cuantizacion NeuralQuant: https://huggingface.co/agiws/NeuralQuant
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B

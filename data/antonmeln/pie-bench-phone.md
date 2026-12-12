@@ -2,47 +2,47 @@
 
 ## Resumen
 
-`antonmeln/pie-bench-phone` no es un modelo de lenguaje en sentido estricto, sino un repositorio de artefactos empaquetados (`.metal.zt`) para la aplicacion Pie Bench en iOS. Cada artefacto contiene los pesos de un modelo de terceros recompuestos para su ejecucion sobre Metal, el backend grafico y de computo de Apple. El repositorio lo publica el usuario antonmeln y ocupa 9,7 GB en total.
+`antonmeln/pie-bench-phone` no es un modelo de lenguaje entrenado desde cero, sino un repositorio de artefactos empaquetados para la aplicacion Pie Bench en plataformas Apple. Contiene cuatro artefactos en formato `.metal.zt` generados con el comando `pie model import <repo> --deployment <sku>` sobre el commit `fdc91d79` de la herramienta Pie, y esta pensado para que la app descargue el fichero correspondiente a su propia compilacion desde la ruta `metal/<pie commit>/<artifact>.metal.zt`.
 
-El contenido son cuatro modelos de la familia Qwen 3.5 y Gemma 4, en sus variantes de 4 bits procedentes de la organizacion `mlx-community`: Qwen3.5-0.8B, Qwen3.5-4B, Gemma-4-E2B y Gemma-4-E4B. Los artefactos se generaron con el comando `pie model import <repo> --deployment <sku>` sobre el commit `fdc91d79` de Pie, y la aplicacion descarga el artefacto correspondiente a su propia build bajo la ruta `metal/<pie commit>/<artifact>.metal.zt`.
+Los pesos subyacentes no son propios del autor: se reempaquetan modelos ya publicados por `mlx-community` en cuantizacion de 4 bits. En concreto, el repositorio agrupa Qwen3.5-0.8B, Qwen3.5-4B, Gemma-4-E2B-it y Gemma-4-E4B-it, todos en variante MLX de 4 bits. El autor indica explicitamente que los pesos pertenecen a los modelos de origen y que sus licencias respectivas se aplican al uso de cada artefacto.
 
-Su relevancia es practica y acotada: sirve como canal de distribucion de pesos ya cuantizados y adaptados para inferencia local en dispositivos Apple, no como un modelo nuevo con entrenamiento propio. No aporta arquitectura, dataset ni ajuste propios; la licencia y las condiciones de uso son las de los modelos de origen, que el autor declara explicitamente como aplicables.
+La relevancia de este repositorio es por tanto operativa mas que de investigacion: sirve como canal de distribucion de modelos pequenos optimizados para inferencia en dispositivos Apple mediante el backend Metal de Pie. El tamano del repo (19,4 GB) refleja la suma de los cuatro artefactos empaquetados, no un unico modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (artefactos derivados de Qwen 3.5 y Gemma 4; arquitectura propia de cada modelo de origen) |
-| Parametros totales | no disponible (los artefactos cubren variantes de 0,8B, 4B, E2B y E4B) |
+| Arquitectura | no disponible (artefactos empaquetados de modelos de origen; no se detalla en la model card) |
+| Parametros totales | no disponible como conjunto; los artefactos corresponden a modelos de 0,8B, 4B, E2B y E4B |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (sufijo `mlx4` en los nombres de artefacto); KV cache en bf16 segun los SKU (`kv-bf16`) |
+| Tipos de cuantizacion | 4 bits (sufijo `mlx4` en los artefactos; `u4g64` en los identificadores de despliegue) |
 | Idiomas soportados | no disponible |
-| Licencia | other (se aplican las licencias de los modelos de origen) |
-| Formato de pesos | `.metal.zt` (artefacto propietario de Pie para Metal); origen en formato MLX de 4 bits |
+| Licencia | `other` (se aplican las licencias de los modelos de origen) |
+| Formato de pesos | `.metal.zt` (artefacto Pie para backend Metal); origen en MLX de 4 bits |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ni modifica modelos: reempaqueta pesos ya existentes. Los cuatro artefactos provienen de repositorios `mlx-community` con cuantizacion de 4 bits, y se reordenan para el runtime de Pie sobre Metal mediante el comando de importacion documentado en la model card. Los SKU de despliegue (`qwen35-d0.8b-u4g64-kv-bf16`, `qwen35-d4b-u4g64-kv-bf16`, `gemma4-e2b-u4g64-kv-bf16`, `gemma4-e4b-u4g64-kv-bf16`) indican cuantizacion de pesos a 4 bits con grupo de 64 y cache KV en bf16.
+No se proporciona informacion sobre la arquitectura interna ni sobre el proceso de entrenamiento de los modelos subyacentes en la model card de este repositorio. El contenido es un empaquetado de artefactos: el autor ejecuto `pie model import` sobre cuatro repositorios de `mlx-community` y genero ficheros `.metal.zt` con identificadores de despliegue del tipo `qwen35-d0.8b-u4g64-kv-bf16`, `qwen35-d4b-u4g64-kv-bf16`, `gemma4-e2b-u4g64-kv-bf16` y `gemma4-e4b-u4g64-kv-bf16`. Estos identificadores sugieren cuantizacion de pesos en grupos de 64 (`u4g64`) y cache KV en bfloat16 (`kv-bf16`), aunque la model card no lo confirma de forma explicita.
 
-No se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion como RLHF o DPO, porque el autor no realiza entrenamiento alguno. La unica innovacion tecnica atribuible al repositorio es el reempaquetado de pesos para el backend Metal de Pie, que permite a la aplicacion iOS descargar el artefacto exacto correspondiente a su build.
+Los modelos de origen son Qwen3.5-0.8B y Qwen3.5-4B (familia Qwen) y Gemma-4-E2B-it y Gemma-4-E4B-it (familia Gemma, variantes con sufijo E). No hay datos en la informacion proporcionada sobre numero de tokens de entrenamiento, composicion del dataset, RLHF/DPO ni innovaciones tecnicas de decodificacion. Cualquier detalle de arquitectura o entrenamiento debe consultarse en las model cards de los repositorios de origen enlazados.
 
 ## Capacidades
 
-- Las capacidades funcionales son las de los modelos de origen (Qwen 3.5 0.8B y 4B, Gemma 4 E2B y E4B), no las de este repositorio.
-- Generacion de texto y conversacion: los cuatro artefactos corresponden a variantes instruct (`-it` en Gemma 4) o a modelos base de chat de Qwen 3.5.
-- Ejecucion local en dispositivo Apple mediante Metal: el formato `.metal.zt` esta pensado para inferencia en la app Pie Bench para iOS.
-- Seleccion de modelo por tamano: el repositorio ofrece dos escalas (0,8B y 4B en Qwen 3.5; E2B y E4B en Gemma 4) para ajustar el consumo de memoria del dispositivo.
-- Tool calling, agentes, vision, audio, modo thinking o capacidades multilingues: no disponible en la informacion proporcionada para estos artefactos concretos.
+- Distribucion de modelos para inferencia local en dispositivos Apple mediante el backend Metal de la aplicacion Pie Bench.
+- Incluye modelos de distinto tamano (0,8B, 4B, E2B, E4B) para adaptarse a distintos presupuestos de memoria y latencia en telefono.
+- Los modelos de origen son instructivos (sufijo `-it` en Gemma-4-E2B/E4B y variantes MLX de Qwen3.5), por lo que se espera soporte de generacion de texto e instrucciones, aunque la model card no lo detalla.
+- No se documentan en este repositorio capacidades de tool calling, agentes, vision, audio ni modo de razonamiento.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en iPhone o iPad mediante la app Pie Bench: la aplicacion descarga el artefacto `metal/fdc91d79/<artifact>.metal.zt` correspondiente a su build y ejecuta el modelo sobre Metal sin conexion.
-- Desarrollo y pruebas de la app Pie Bench: los cuatro artefactos permiten validar el pipeline de descarga, carga y ejecucion en distintas escalas de modelo (0,8B frente a 4B, y E2B frente a E4B).
-- Prototipado de asistentes conversacionales en dispositivo: el artefacto Qwen3.5-4B en 4 bits sirve para probar respuestas de chat en local con un tamano manejable para memoria de movil.
-- Escenarios con requisitos estrictos de privacidad: al ejecutarse en el dispositivo, los datos no salen del terminal, lo que encaja en aplicaciones donde no se permite enviar texto a un servidor.
-- Pruebas de rendimiento comparativo en hardware Apple: los cuatro SKU permiten medir latencia y consumo de memoria de modelos de 0,8B a 4B sobre el backend Metal de Pie.
-- Distribucion de pesos para builds concretas: el versionado por commit de Pie (`metal/fdc91d79/`) permite fijar la version del artefacto que consume cada build de la aplicacion.
+- Inferencia local en iPhone o iPad: la app Pie Bench descarga el artefacto `.metal.zt` correspondiente a su build y ejecuta el modelo en el dispositivo usando Metal, sin depender de servidores externos.
+- Prototipado de asistentes conversacionales offline: los artefactos de 0,8B y E2B permiten respuestas rapidas en dispositivos con poca memoria, utiles para demos de chat sin conexion.
+- Evaluacion comparativa de modelos pequenos en hardware Apple: al reunir cuatro modelos en un mismo formato de empaquetado, facilita probar Qwen3.5 frente a Gemma-4 en el mismo entorno de inferencia.
+- Aplicaciones de accesibilidad con procesamiento en dispositivo: modelos de 4B o E4B en cuantizacion de 4 bits permiten tareas de resumen o reescritura sin enviar datos a la nube.
+- Integracion en pipelines de distribucion de modelos: el esquema de rutas `metal/<pie commit>/<artifact>.metal.zt` permite versionar artefactos por commit de la herramienta Pie y servir la version correcta a cada build de la app.
+- Pruebas de regresion de la app Pie Bench: los cuatro artefactos cubren distintos tamanos y familias, lo que permite validar el backend Metal con cargas diversas antes de publicar una version.
 
 ## Benchmarks y rendimiento
 
@@ -50,36 +50,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Almacenamiento: el repositorio completo ocupa 9,7 GB; cada artefacto individual corresponde a un modelo cuantizado a 4 bits de 0,8B, 4B, E2B o E4B.
-- VRAM/memoria unificada estimada: no disponible de forma explicita; por el tamano de los modelos de origen, los artefactos de 0,8B y E2B son los mas ligeros y los de 4B y E4B los mas exigentes, pero no se publican cifras concretas.
-- GPU recomendadas: el formato `.metal.zt` esta disenado para Metal, es decir, para hardware Apple (iPhone, iPad y, previsiblemente, Mac con GPU Apple). No se documenta soporte para A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: solo en el ecosistema Apple, segun el diseno del formato; no hay datos de ejecucion en GPU NVIDIA o AMD.
-- Opciones de despliegue: la app Pie Bench para iOS con el runtime Pie en el commit `fdc91d79`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: no disponible de forma explicita. El repo completo ocupa 19,4 GB, pero cada artefacto individual es una fraccion de ese total; el tamano exacto por fichero no se detalla.
+- Los artefactos estan orientados a hardware Apple con soporte Metal (iPhone, iPad y presumiblemente Apple Silicon), no a GPU NVIDIA.
+- No se indica compatibilidad con A100, H100 ni RTX 4090; el formato `.metal.zt` es especifico del backend Metal de Pie.
+- Opciones de despliegue: aplicacion Pie Bench (descarga de artefactos `.metal.zt`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato |
 |---|---|---|---|---|---|
-| `antonmeln/pie-bench-phone` (Qwen3.5-0.8B) | 0,8B | no disponible | `.metal.zt` (4 bits) | other (la del origen) | Hugging Face, 0 descargas |
-| `antonmeln/pie-bench-phone` (Qwen3.5-4B) | 4B | no disponible | `.metal.zt` (4 bits) | other (la del origen) | Hugging Face, 0 descargas |
-| `mlx-community/Qwen3.5-0.8B-4bit` | 0,8B | no disponible | MLX (4 bits) | la del modelo de origen | Hugging Face |
-| `mlx-community/Qwen3.5-4B-4bit` | 4B | no disponible | MLX (4 bits) | la del modelo de origen | Hugging Face |
-| `mlx-community/gemma-4-e2b-it-4bit` | E2B | no disponible | MLX (4 bits) | la del modelo de origen | Hugging Face |
-| `mlx-community/gemma-4-e4b-it-4bit` | E4B | no disponible | MLX (4 bits) | la del modelo de origen | Hugging Face |
+| pie-bench-phone (Qwen3.5-0.8B) | 0,8B | no disponible | 4 bits | other (la del origen) | `.metal.zt` |
+| pie-bench-phone (Qwen3.5-4B) | 4B | no disponible | 4 bits | other (la del origen) | `.metal.zt` |
+| pie-bench-phone (Gemma-4-E2B-it) | E2B | no disponible | 4 bits | other (la del origen) | `.metal.zt` |
+| pie-bench-phone (Gemma-4-E4B-it) | E4B | no disponible | 4 bits | other (la del origen) | `.metal.zt` |
 
-La comparativa relevante es contra los repositorios MLX de origen: mismos pesos y misma cuantizacion, pero en formato MLX estandar en lugar del artefacto `.metal.zt` especifico de Pie. Para uso fuera de la app Pie Bench, los repositorios `mlx-community` son la opcion directa.
+No se dispone de datos de rendimiento ni de modelos comparables alternativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado: no aporta mejoras de calidad, alineacion ni datos propios; hereda todas las limitaciones de los modelos de origen.
-- Licencia `other`: el autor remite a las licencias de los modelos de origen, que deben verificarse antes de cualquier uso, incluido el comercial. No se detalla su contenido en la informacion disponible.
-- Formato propietario: los artefactos `.metal.zt` solo son utiles con el runtime Pie en el commit `fdc91d79`; no son cargables por herramientas estandar como llama.cpp, vLLM u Ollama.
-- Dependencia de version: la ruta incluye el commit de Pie, de modo que una actualizacion del runtime puede invalidar los artefactos.
-- Plataforma limitada: disenado para Metal y la app iOS; no hay soporte documentado para otros aceleradores.
-- Idiomas, contexto y sesgos: no disponible en la informacion proporcionada; deben consultarse en las model cards de Qwen 3.5 y Gemma 4.
-- Riesgo de alucinacion: el propio de los modelos de lenguaje de ese tamano; no se documenta ninguna mitigacion adicional en este repositorio.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
+- No es un modelo entrenado por el autor: los pesos pertenecen a `mlx-community/Qwen3.5-0.8B-4bit`, `mlx-community/Qwen3.5-4B-4bit`, `mlx-community/gemma-4-e2b-it-4bit` y `mlx-community/gemma-4-e4b-it-4bit`, y sus licencias se aplican individualmente.
+- La licencia declarada es `other`, sin texto de licencia en la model card; es imprescindible revisar la licencia de cada modelo de origen antes de un uso comercial.
+- El formato `.metal.zt` esta atado al commit `fdc91d79` de Pie y al backend Metal; no es portable a otros runtimes sin reconversion.
+- No hay informacion sobre sesgos, riesgo de alucinacion, limitaciones de contexto o idioma en la informacion disponible.
+- El repositorio tiene 0 descargas y 0 likes, y no se ha publicado pipeline ni evaluacion; su madurez y soporte son limitados.
+- Los resultados de busqueda web proporcionados no guardan relacion con el modelo (tratan sobre un supermercado Lidl en Evry) y no aportan informacion tecnica utilizable.
 
 ## Enlaces
 

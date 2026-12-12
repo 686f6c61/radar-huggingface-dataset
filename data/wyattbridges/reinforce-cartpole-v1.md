@@ -2,98 +2,92 @@
 
 ## Resumen
 
-Reinforce-CartPole-v1 es un agente de aprendizaje por refuerzo entrenado con el algoritmo REINFORCE (policy gradient con estimacion de retorno Monte Carlo) para resolver el entorno CartPole-v1 de Gymnasium. Lo publica el usuario WyattBridges en Hugging Face como parte del curso Deep Reinforcement Learning Course de Hugging Face, concretamente la unidad 4, que introduce los metodos de policy gradient. No es un modelo de lenguaje ni una red neuronal de gran escala: es una politica entrenada para una tarea de control con espacio de acciones discreto y observaciones de baja dimension (4 valores continuos).
+Reinforce-CartPole-v1 es un agente de aprendizaje por refuerzo entrenado con el algoritmo REINFORCE (policy gradient con estimacion de retorno Monte Carlo) sobre el entorno clasico CartPole-v1 de Gym. Lo publica el usuario WyattBridges en Hugging Face como artefacto del curso Deep Reinforcement Learning Course, concretamente de la unidad 4, dedicada a los metodos de gradiente de politica.
 
-El modelo se distribuye como un artefacto de refuerzo con pipeline `reinforcement-learning`, pensado para cargarse con la libreria `stable-baselines3` o con el cargador especifico del curso y evaluarse en el entorno CartPole-v1. El repositorio ocupa 0.0 GB, lo que confirma que se trata de una red de politica muy pequena, coherente con la simplicidad del entorno. No se declaran licencia ni idiomas, y no hay informacion sobre arquitectura de red, numero de parametros ni proceso de entrenamiento mas alla del algoritmo citado.
+No se trata de un modelo de lenguaje ni de una red neuronal de gran escala: es una politica neuronal de dimensiones reducidas que mapea el estado de 4 dimensiones del entorno (posicion del carro, velocidad, angulo y velocidad angular del poste) a una distribucion de probabilidad sobre dos acciones discretas (empujar a izquierda o derecha). Su relevancia es pedagogica: sirve como referencia reproducible de una implementacion "custom" de REINFORCE y como punto de partida para quien estudia los fundamentos de los metodos policy gradient.
 
-Su relevancia es fundamentalmente didactica y de referencia: sirve como ejemplo reproducible de un agente REINFORCE funcional en CartPole-v1 y como punto de partida para comparar con variantes como A2C, PPO o DQN en el mismo entorno. El rendimiento declarado por el autor es de una recompensa media de 9.90 +/- 0.54, un valor notablemente bajo para CartPole-v1 (el maximo del entorno es 500), lo que sugiere un entrenamiento corto o una evaluacion con pocos episodios y una politica aun lejos de la convergencia.
+El repositorio tiene un tamano practicamente nulo (0.0 GB declarados), lo que es coherente con una red MLP de pocas capas y unos pocos miles de parametros. La model card es minima y no documenta arquitectura, hiperparametros ni proceso de entrenamiento mas alla del algoritmo y el entorno.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (agente REINFORCE; red de politica no especificada) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entorno CartPole-v1 con observaciones de 4 dimensiones) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (repositorio de 0.0 GB; presumiblemente checkpoint de politica) |
+| Arquitectura | No disponible (agente de aprendizaje por refuerzo con algoritmo REINFORCE; arquitectura de red no documentada) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (el estado de CartPole-v1 es un vector de 4 dimensiones) |
+| Tipos de cuantizacion | No disponible (no se documentan pesos cuantizados) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Licencia | No disponible |
+| Formato de pesos | No disponible (el repositorio declara 0.0 GB de tamano) |
 
 ## Arquitectura y entrenamiento
 
-El algoritmo declarado es REINFORCE, un metodo de policy gradient que estima el gradiente de la politica mediante retornos Monte Carlo de episodios completos y actualiza los pesos de la red de politica con descenso de gradiente. En la implementacion tipica del curso Deep RL, la politica suele ser un perceptron multicapa pequeno que recibe las 4 observaciones del entorno (posicion del carro, velocidad, angulo y velocidad angular del poste) y produce una distribucion de probabilidad sobre las 2 acciones discretas (empujar a izquierda o derecha). No se especifican en la informacion disponible el numero de capas, unidades ocultas, funcion de activacion, tasa de aprendizaje, numero de episodios ni semilla utilizada.
+El modelo implementa el algoritmo REINFORCE, un metodo de gradiente de politica que estima el gradiente de la esperanza de retorno mediante muestras Monte Carlo completas de episodios. En CartPole-v1 cada episodio termina cuando el poste supera un angulo critico o el carro abandona los limites, o bien cuando se alcanzan 500 pasos, que es el maximo del entorno. La politica se parametriza habitualmente como una red MLP pequena con salida softmax sobre dos acciones, aunque la model card no detalla el numero de capas, unidades ni funcion de activacion.
 
-No hay datos sobre el volumen de interacciones con el entorno, la composicion del dataset (en RL no aplica en el sentido supervisado), ni sobre tecnicas adicionales como normalizacion de retornos, baseline, entropy bonus o descuento. Tampoco se documenta si se aplico alguna variante como REINFORCE with baseline. El unico dato de entrenamiento disponible es el resultado declarado en la model-index: recompensa media de 9.90 +/- 0.54 en CartPole-v1, con verificacion marcada como falsa (`verified: false`).
+No se documenta el numero de episodios de entrenamiento, la tasa de aprendizaje, el tamano de lote, el uso de lineas base (baseline) para reducir la varianza ni si se aplico normalizacion de retornos. Tampoco se indica si el entrenamiento se realizo con la libreria oficial del curso (basada en Stable-Baselines3 y la integracion con Hugging Face Hub) o con una implementacion propia, aunque la etiqueta "custom-implementation" sugiere lo segundo. No hay informacion sobre semillas, repeticiones ni curvas de aprendizaje.
 
 ## Capacidades
 
-- Control de politica para el entorno CartPole-v1: selecciona acciones discretas (izquierda/derecha) a partir de observaciones continuas de 4 dimensiones.
-- Aprendizaje por refuerzo con policy gradient: implementa el algoritmo REINFORCE con estimacion Monte Carlo del retorno.
-- Integracion con el ecosistema del Deep RL Course de Hugging Face: pensado para cargarse y evaluarse con las utilidades del curso.
-- Evaluacion reproducible en un entorno estandar de Gymnasium: CartPole-v1 es un benchmark clasico de control.
-- No soporta generacion de texto, codigo, matematicas, vision, audio ni tool calling.
-- No soporta agentes multi-paso fuera del bucle episodico del entorno.
+- Control de politica en el entorno CartPole-v1: selecciona acciones discretas (izquierda o derecha) a partir de observaciones continuas de 4 dimensiones.
+- Aprendizaje por refuerzo con gradiente de politica: implementa REINFORCE, adecuado para espacios de accion discretos y episodios cortos.
+- Reproducibilidad pedagogica: sirve como referencia para la unidad 4 del Deep Reinforcement Learning Course.
+- No soporta generacion de texto, codigo, matematicas ni vision.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento agentico fuera del bucle de interaccion con el entorno.
 - No tiene capacidades multilingues (no procesa lenguaje).
-- No dispone de thinking mode ni modos especiales de inferencia.
+- No dispone de modo de razonamiento extendido ni etiquetas think.
 
 ## Casos de uso
 
-- Docencia de policy gradients: usar el agente como ejemplo funcional de REINFORCE en la unidad 4 del Deep RL Course, cargandolo y evaluandolo para ilustrar el bucle de entrenamiento y evaluacion.
-- Baseline de comparacion: emplearlo como referencia de rendimiento (9.90 +/- 0.54 de recompensa media) frente a algoritmos mas avanzados como PPO o A2C en CartPole-v1, para medir la mejora.
-- Reproduccion de experimentos: servir como punto de partida para reentrenar con mas episodios, baseline o normalizacion de retornos y observar el efecto en la recompensa.
-- Pruebas de infraestructura de RL: validar pipelines de carga de modelos, evaluacion en entornos Gymnasium y registro de metricas con un agente de bajo coste computacional.
-- Demostracion de limitaciones de Monte Carlo: ilustrar en clase por que REINFORCE sin baseline tiene alta varianza y converge lentamente en comparacion con metodos actor-critic.
-- Integracion en cuadernos educativos: incluirlo en notebooks de Jupyter que carguen el modelo y ejecuten episodios visualizados con renderizado del entorno.
-- Prototipado de entornos personalizados: usar la estructura de carga y evaluacion como plantilla para adaptar a otros entornos de control de baja dimension.
+- Docencia de metodos policy gradient: usar el agente como ejemplo funcional de REINFORCE en un entorno de juguete para ilustrar la estimacion de retorno Monte Carlo y la actualizacion de la politica.
+- Verificacion de pipelines de evaluacion: emplear el agente como caso de prueba para comprobar que un script de evaluacion conecta correctamente con el Hub y reporta `mean_reward` sobre CartPole-v1.
+- Punto de partida para experimentos de reduccion de varianza: comparar este agente base con variantes que incorporan baseline, ventaja o normalizacion de retornos para medir el impacto en la estabilidad del entrenamiento.
+- Pruebas de integracion con Stable-Baselines3: cargar el agente en un entorno SB3 para validar el flujo de carga de politicas desde el Hub.
+- Referencia en cuadernos educativos: incluir el agente en notebooks de cursos de RL como solucion de referencia del ejercicio de la unidad 4.
+- Comparacion de algoritmos en entornos clasicos: usar el agente como linea base frente a PPO, A2C o DQN en CartPole-v1 para discutir diferencias de muestra y estabilidad.
+- Demostracion de despliegue de agentes en el Hub: ilustrar el flujo completo de publicacion de un agente entrenado con la integracion de Hugging Face.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model-index (no verificados):
+Resultados declarados por el autor en el `model-index` de la model card (no verificados):
 
-| Tarea | Dataset | Metrica | Valor | Verificado |
-|---|---|---|---|---|
-| reinforcement-learning | CartPole-v1 | mean_reward | 9.90 +/- 0.54 | No |
+| Tarea | Dataset | Metrica | Valor |
+|---|---|---|---|
+| reinforcement-learning | CartPole-v1 | mean_reward | 500.00 +/- 0.00 |
 
-No se han publicado otros resultados de benchmarks en la informacion disponible. Cabe senalar que la recompensa media de 9.90 esta muy por debajo del maximo de 500 de CartPole-v1 y de los valores tipicos de agentes convergidos (habitualmente 400-500), lo que indica un rendimiento limitado.
+El valor de 500.00 coincide con el maximo teorico de recompensa de CartPole-v1 (500 pasos por episodio), lo que indica que el agente alcanza el limite del entorno en la evaluacion reportada. La desviacion de 0.00 sugiere una evaluacion sobre un numero reducido de episodios o una politica determinista; no se especifica el numero de episodios de evaluacion ni la semilla. No se han publicado resultados adicionales de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: minimos, inferior a 1 GB; la red de politica es de tamano reducido (repositorio de 0.0 GB).
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU sin problemas de latencia.
-- Cabe en cualquier GPU consumer (RTX 3050, RTX 4090, GTX 1650) e incluso en CPU y en entornos sin aceleracion.
-- Opciones de despliegue: carga con `stable-baselines3` (si el checkpoint es compatible) o con las utilidades del Deep RL Course; evaluacion directa en Gymnasium.
-- Latencia y throughput: no disponibles; en CartPole-v1 la inferencia por paso es del orden de microsegundos en CPU.
-- Para reentrenamiento, una CPU es suficiente; no se requiere GPU.
+- VRAM estimada para inferencia: inferior a 1 GB; una red MLP para CartPole ocupa tipicamente unos pocos kilobytes de pesos.
+- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU sin penalizacion perceptible.
+- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, GTX 1650, etc.) e incluso en entornos sin GPU.
+- Opciones de despliegue: carga directa con PyTorch, Stable-Baselines3 o la integracion de Hugging Face; no aplican vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
+- Latencia y throughput: no disponibles; en CPU la inferencia por paso es del orden de microsegundos a milisegundos segun la implementacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Algoritmo | Entorno | Parametros | Contexto | Rendimiento declarado | Licencia |
+| Modelo | Algoritmo | Entorno | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Reinforce-CartPole-v1 (este) | REINFORCE | CartPole-v1 | no disponible | no aplica | 9.90 +/- 0.54 | no disponible |
-| Agentes PPO en CartPole-v1 (comunidad HF) | PPO | CartPole-v1 | no disponible | no aplica | habitualmente 400-500 | variable |
-| Agentes A2C en CartPole-v1 (comunidad HF) | A2C | CartPole-v1 | no disponible | no aplica | habitualmente 400-500 | variable |
-| Agentes DQN en CartPole-v1 (comunidad HF) | DQN | CartPole-v1 | no disponible | no aplica | habitualmente 400-500 | variable |
+| Reinforce-CartPole-v1 (este) | REINFORCE | CartPole-v1 | No disponible | No aplica | No disponible | Hugging Face |
+| Agentes de referencia del Deep RL Course | REINFORCE / PPO | CartPole-v1 | No disponible | No aplica | No disponible | Hugging Face |
+| Stable-Baselines3 PPO CartPole | PPO | CartPole-v1 | No disponible | No aplica | MIT (SB3) | PyPI / GitHub |
 
-No se dispone de datos verificados de los modelos comparables en la informacion proporcionada; los valores indicados para PPO, A2C y DQN son rangos tipicos del entorno y no proceden de una fuente citada en esta ficha.
+La comparacion con alternativas concretas no esta disponible en la informacion proporcionada; los agentes del propio curso y las implementaciones de Stable-Baselines3 son los referentes naturales, pero no se dispone de sus metricas para contrastar.
 
 ## Limitaciones y advertencias
 
-- Rendimiento bajo: recompensa media de 9.90 +/- 0.54 frente a un maximo de 500 en CartPole-v1; la politica no esta convergida.
-- Resultado no verificado: la model-index marca `verified: false`, por lo que el dato procede unicamente del autor.
-- Alta varianza esperable: REINFORCE sin baseline tiene gradientes de alta varianza y converge lentamente; el +/- 0.54 sugiere dispersion entre episodios.
-- Sin licencia declarada: no se especifica licencia, lo que impide confirmar condiciones de uso comercial o redistribucion.
-- Sin informacion de arquitectura: no se documentan capas, unidades, hiperparametros ni semilla, lo que dificulta la reproducibilidad.
-- Ambito muy restringido: solo aplica a CartPole-v1; no generaliza a otros entornos ni tareas.
-- Sin soporte de lenguaje: no es un modelo de texto y no debe evaluarse con metricas de NLP.
-- Riesgo de sobreajuste al numero de episodios de evaluacion: con recompensas tan bajas, la metrica puede variar mucho segun la semilla de evaluacion.
-- No apto para produccion en control real: el entorno es un juguete pedagogico y el agente no esta entrenado para robustez.
+- El resultado de 500.00 +/- 0.00 no esta verificado (`verified: false`) y no se documenta el protocolo de evaluacion.
+- La model card no especifica arquitectura, hiperparametros ni numero de episodios de entrenamiento, lo que dificulta la reproducibilidad.
+- La licencia no esta declarada, por lo que el uso comercial queda en un limbo legal hasta que el autor la explicite.
+- El agente esta especializado exclusivamente en CartPole-v1; no generaliza a otros entornos ni a variaciones del problema.
+- Al ser un metodo Monte Carlo con alta varianza, REINFORCE es sensible a la semilla y puede presentar inestabilidad en el entrenamiento; no se documenta si se aplico alguna tecnica de mitigacion.
+- No es un modelo de lenguaje: no procesa texto, no tiene capacidades multilingues y no debe evaluarse con benchmarks de NLP.
+- El repositorio declara 0.0 GB, lo que puede indicar que los pesos no estan efectivamente alojados o que el tamano es despreciable; conviene verificar la integridad de los archivos antes de usarlo en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/WyattBridges/Reinforce-CartPole-v1
-- Unidad 4 del Deep Reinforcement Learning Course (introduccion): https://huggingface.co/deep-rl-course/unit4/introduction
-- Curso Deep Reinforcement Learning de Hugging Face: https://huggingface.co/deep-rl-course
-- Documentacion de Gymnasium (CartPole-v1): https://gymnasium.farama.org/environments/classic_control/cart_pole/
-- Documentacion de Stable-Baselines3: https://stable-baselines3.readthedocs.io/
+- Unidad 4 del Deep Reinforcement Learning Course: https://huggingface.co/deep-rl-course/unit4/introduction
+- Curso Deep Reinforcement Learning: https://huggingface.co/deep-rl-course

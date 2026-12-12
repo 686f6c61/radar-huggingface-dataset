@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "BohdanZasymovych/MamayLM-4B-uk-math-lora-vote",
+  "slug": "bohdanzasymovych-mamaylm-4b-uk-math-lora-vote",
+  "author": "BohdanZasymovych",
+  "url": "https://huggingface.co/BohdanZasymovych/MamayLM-4B-uk-math-lora-vote",
+  "created_at": "2026-12-11T22:07:49.000Z",
+  "updated_at": "2026-12-11T22:08:03.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "uk"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "math",
+    "ukrainian",
+    "unsloth",
+    "uk",
+    "base_model:INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0",
+    "base_model:adapter:INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0",
+    "license:gemma",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1192455680,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": "INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

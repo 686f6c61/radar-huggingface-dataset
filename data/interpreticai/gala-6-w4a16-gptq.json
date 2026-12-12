@@ -5,7 +5,7 @@
   "author": "InterpreticAI",
   "url": "https://huggingface.co/InterpreticAI/GALA-6-W4A16-GPTQ",
   "created_at": "2026-12-10T22:07:06.000Z",
-  "updated_at": "2026-12-10T22:12:06.000Z",
+  "updated_at": "2026-12-11T19:28:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 19,
   "trending_score": 0,
   "parameters": 26848441856,
   "parameters_human": "26.85B",

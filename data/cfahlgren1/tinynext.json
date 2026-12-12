@@ -53,6 +53,43 @@
   "removal_pattern": null,
   "renamed_to": "paperweight/tinynext",
   "renamed_at": "2026-11-14T05:25:03.202Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Autocomplete (typing saved at a 50% cutoff)",
+      "dataset": "Wikipedia articles (held out)",
+      "metric": "Typing saved (%)",
+      "value": 3.9
+    },
+    {
+      "task": "Autocomplete (typing saved at a 50% cutoff)",
+      "dataset": "Wikipedia articles (held out)",
+      "metric": "Suggestions that were right (%)",
+      "value": 78
+    },
+    {
+      "task": "Autocomplete (typing saved at a 50% cutoff)",
+      "dataset": "OpenAssistant messages, validation split",
+      "metric": "Typing saved (%)",
+      "value": 8.8
+    },
+    {
+      "task": "Autocomplete (typing saved at a 50% cutoff)",
+      "dataset": "OpenAssistant messages, validation split",
+      "metric": "Suggestions that were right (%)",
+      "value": 75
+    },
+    {
+      "task": "Autocomplete (typing saved at a 50% cutoff)",
+      "dataset": "Enron emails from held-out senders",
+      "metric": "Typing saved (%)",
+      "value": 4
+    },
+    {
+      "task": "Autocomplete (typing saved at a 50% cutoff)",
+      "dataset": "Enron emails from held-out senders",
+      "metric": "Suggestions that were right (%)",
+      "value": 78
+    }
+  ],
   "sources": []
 }

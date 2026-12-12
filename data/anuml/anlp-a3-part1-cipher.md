@@ -2,84 +2,86 @@
 
 ## Resumen
 
-El modelo `anuml/anlp-a3-part1-cipher` es un checkpoint de investigación publicado por el usuario `anuml` en Hugging Face, asociado a la asignación 3 de un curso de ANLP (Advanced Natural Language Processing). Se trata de un transformer decoder-only de tipo Prefix-LM entrenado para mapear entradas cifradas a caracteres en claro, es decir, una tarea de descifrado criptográfico a nivel de carácter. El repositorio incluye tanto el checkpoint de un transformer como referencias a una variante basada en Mamba SSM, y ocupa 0,1 GB.
+El modelo `anuml/anlp-a3-part1-cipher` es un conjunto de checkpoints publicados por el usuario `anuml` como parte de la asignación 3 de un curso de Procesamiento de Lenguaje Natural Avanzado (ANLP). No se trata de un modelo de propósito general, sino de un artefacto académico orientado a una tarea muy concreta: la desencriptación de texto cifrado, formulada como un problema de secuencia a secuencia con un modelo decoder-only de tipo prefix-LM que mapea caracteres cifrados a caracteres en claro.
 
-El modelo es extremadamente pequeño (2.916.096 parámetros, aproximadamente 2,9 M) y está pensado como artefacto académico, no como modelo de producción. Su tokenizador es de nivel de carácter con un alfabeto fijo de 86 tokens, y la formulación es la de un Prefix-LM decoder-only que recibe el texto cifrado como prefijo y genera la salida en claro. La relevancia actual es limitada fuera del contexto educativo: sirve como referencia para experimentos de descifrado con arquitecturas modernas (RMSNorm, RoPE, GQA) y como comparación frente a SSM.
+El repositorio contiene cuatro variantes arquitectónicas distintas: un transformer decoder-only con RMSNorm, RoPE y GQA; un modelo Mamba (SSM); un híbrido; y un Gated DeltaNet. Todos comparten una tokenización a nivel de carácter con un alfabeto fijo de 86 tokens, lo que refleja que el dominio de trabajo es el texto cifrado carácter a carácter, no el lenguaje natural en sentido amplio. El tamaño de los modelos es muy reducido, entre 1,35 y 2,92 millones de parámetros.
 
-No se dispone de información sobre el corpus de entrenamiento, el número de tokens vistos ni el proceso de alineación. La model card solo aporta un punto de validación (epoch 3) con métricas muy bajas, lo que sugiere que el entrenamiento no está ajustado o que la tarea es intrínsecamente difícil para el tamaño del modelo.
+Su relevancia es fundamentalmente didáctica y de investigación comparativa: permite contrastar el comportamiento de arquitecturas attention pura frente a alternativas SSM e híbridas en una tarea de manipulación simbólica de secuencias. No está pensado para uso en producción ni para aplicaciones de NLP general, y no se han publicado especificaciones de contexto, idiomas ni datos de entrenamiento más allá de lo que indica la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder-only Transformer (RMSNorm, RoPE, GQA) con formulación Prefix-LM; el repo menciona también una variante Mamba SSM |
-| Parametros totales | 2.916.096 (transformer) |
+| Arquitectura | Transformer decoder-only (RMSNorm, RoPE, GQA), Mamba SSM, híbrido y Gated DeltaNet (cuatro checkpoints) |
+| Parametros totales | 1.354.800 (gated_deltanet), 1.564.568 (hybrid), 1.774.336 (mamba), 2.916.096 (transformer) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (checkpoint PyTorch en FP32/BF16 según `torch.load`) |
-| Idiomas soportados | no disponible (tokenizador de carácter con alfabeto de 86 tokens) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (tokenizador a nivel de carácter con alfabeto de 86 tokens) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`best_model.pt`, `state_dict` + `config`) |
+| Formato de pesos | PyTorch (`best_model.pt`, checkpoint con `config` y `model_state_dict`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only con normalización RMSNorm, embeddings posicionales rotatorios (RoPE) y atención con query grouping (GQA). La formulación es Prefix-LM: el texto cifrado se pasa como prefijo y el modelo genera la secuencia en claro carácter a carácter. El tokenizador es de nivel de carácter con un alfabeto fijo de 86 tokens, lo que evita problemas de tokenización en cadenas cifradas y permite cubrir mayúsculas, minúsculas, dígitos y signos de puntuación habituales.
+La model card describe cuatro formulaciones distintas bajo una misma tarea: un decoder-only prefix-LM que transforma entradas cifradas en caracteres en claro. El checkpoint `transformer` emplea un transformer decoder-only con RMSNorm, RoPE y atención con query grouping (GQA). El checkpoint `mamba` usa una arquitectura de espacio de estados (SSM). El checkpoint `hybrid` combina ambos paradigmas, y `gated_deltanet` implementa una variante de atención lineal con compuertas. La tokenización es a nivel de carácter sobre un alfabeto fijo de 86 símbolos, coherente con la naturaleza del cifrado.
 
-La model card menciona también una variante basada en Mamba SSM, aunque no se aportan métricas para ella en la tabla de validación. No hay información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni técnicas de decodificación especulativa. El único dato de entrenamiento disponible es que el checkpoint reportado corresponde a la epoch 3, con una pérdida de validación de 1,1532.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste fino supervisado. Los checkpoints publicados corresponden a épocas concretas (época 1 para hybrid, mamba y gated_deltanet; época 2 para transformer), lo que sugiere un entrenamiento corto y de carácter experimental dentro del contexto de la asignatura.
 
 ## Capacidades
 
-- Descifrado de texto a nivel de carácter: el modelo está entrenado específicamente para mapear secuencias cifradas a texto en claro.
-- Generación autorregresiva con formulación Prefix-LM: el prefijo cifrado condiciona la generación de la salida.
-- Manejo de un alfabeto fijo de 86 caracteres, adecuado para cifrados que operan sobre ese conjunto (por ejemplo, sustituciones simples o cifrados clásicos).
-- No se ha documentado soporte de tool calling, function calling ni uso como agente.
-- No se ha documentado capacidad multilingüe más allá del alfabeto de 86 caracteres.
-- No se ha documentado modo de razonamiento explícito (thinking mode), visión ni audio.
+- Desencriptación de texto cifrado a nivel de carácter: el modelo está entrenado específicamente para mapear secuencias cifradas a su texto en claro correspondiente.
+- Procesamiento de secuencias simbólicas: el tokenizador de 86 caracteres permite manejar alfabetos restringidos propios de esquemas de cifrado.
+- Comparación arquitectónica: el repositorio ofrece cuatro variantes (transformer, Mamba, híbrido, Gated DeltaNet) para evaluar el mismo problema bajo distintos paradigmas.
+- Generación autoregresiva (prefix-LM): la formulación decoder-only permite generar la salida carácter a carácter condicionada al prefijo cifrado.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
+- Capacidades multilingües: no disponibles; el modelo opera sobre caracteres, no sobre lenguas identificadas.
 
 ## Casos de uso
 
-- Práctica académica de descifrado: el modelo sirve como base para experimentos de la asignación ANLP 3, permitiendo a estudiantes comparar transformers decoder-only con SSM en una tarea controlada de mapeo cifrado a claro.
-- Investigación en tokenización de carácter: su alfabeto fijo de 86 tokens lo hace útil para estudiar cómo afecta la tokenización a tareas de transformación secuencia a secuencia de bajo nivel.
-- Comparación de arquitecturas: al incluir referencias a transformer y Mamba SSM, permite reproducir comparativas controladas de rendimiento y convergencia en una tarea pequeña.
-- Prototipado de pipelines de descifrado: puede integrarse en scripts de evaluación que midan exactitud por carácter, exactitud por palabra, F1 y distancia de Levenshtein.
-- Docencia de métricas de NLP: sus métricas de validación (Char Acc, Word Acc, F1, Levenshtein) sirven como ejemplo práctico de evaluación en tareas de generación.
-- Reproducibilidad de experimentos: el script `sync_models.py` y el ejemplo de carga en Python facilitan la reproducción local en CPU sin necesidad de GPU.
+- Práctica académica de desencriptación: usar los checkpoints como referencia para resolver ejercicios de criptoanálisis clásico donde el texto cifrado se representa carácter a carácter y se espera recuperar el mensaje original.
+- Estudio comparativo de arquitecturas: emplear las cuatro variantes para medir cómo se comportan transformer, Mamba, híbrido y Gated DeltaNet en una tarea de mapeo simbólico con alfabeto reducido, comparando pérdida de validación y precisión por carácter.
+- Investigación en atención lineal y SSM: el checkpoint `gated_deltanet` y el `mamba` sirven como base reproducible para experimentos sobre eficiencia y calidad en secuencias cortas de símbolos.
+- Docencia en NLP: el repositorio incluye scripts de sincronización (`sync_models.py`, `sync_models.sh`) y un ejemplo de carga en Python, lo que facilita montar prácticas de laboratorio sobre carga de checkpoints y evaluación de modelos.
+- Prototipado de pipelines de cifrado/descifrado simbólico: integrar el modelo como componente de un sistema de prueba que transforme cadenas cifradas en texto legible dentro de un entorno controlado y de dominio restringido.
+- Reproducción de resultados de la asignación: descargar los checkpoints de la época indicada y reproducir las métricas de validación publicadas (Char Acc, Word Acc, F1, Levenshtein) para verificar el comportamiento reportado.
 
 ## Benchmarks y rendimiento
 
-Datos de validación publicados en la model card (epoch 3, transformer):
+Resultados de validación publicados en la model card:
 
-| Modelo | Epoch | Val loss | Char acc | Word acc | F1 | Levenshtein | Parametros |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| transformer | 3 | 1,1532 | 0,0690 | 0,0479 | 0,4203 | 780,01 | 2.916.096 |
+| Modelo | Época | Val loss | Char acc | Word acc | F1 | Levenshtein | Parámetros |
+|---|---|---|---|---|---|---|---|
+| hybrid | 1 | 1,2204 | 0,4042 | 0,3677 | 0,6137 | 769,86 | 1.564.568 |
+| transformer | 2 | 1,3912 | 0,1109 | 0,0087 | 0,4814 | 242,00 | 2.916.096 |
+| mamba | 1 | 1,1309 | 0,2984 | 0,2306 | 0,5411 | 779,96 | 1.774.336 |
+| gated_deltanet | 1 | 1,1739 | 0,3165 | 0,2676 | 0,5683 | 772,09 | 1.354.800 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Las métricas anteriores son específicas de la tarea de descifrado y no son comparables con benchmarks generales.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32 (2,9 M de parámetros), por lo que cabe holgadamente en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; no requiere A100, H100 ni RTX 4090.
-- Cabe en GPU consumer: sí, en cualquier modelo con 2 GB o más (GTX 1050, RTX 3050, etc.).
-- Opciones de despliegue: carga directa con PyTorch (`torch.load` + `DecoderOnlyTransformer`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; por el tamaño del modelo se espera latencia muy baja en CPU y GPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 para cualquiera de las variantes, dado que el mayor checkpoint ronda los 2,9 millones de parámetros (unos 12 MB en FP32).
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no se requiere A100, H100 ni RTX 4090. Una GTX 1650, RTX 3060 o incluso CPU son adecuadas.
+- Cabe en cualquier GPU consumer y en CPU sin problemas.
+- Opciones de despliegue: carga directa con PyTorch mediante `torch.load` y la clase `DecoderOnlyTransformer` incluida en el repositorio; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; por el tamaño del modelo se espera inferencia prácticamente instantánea en CPU y GPU, pero no se han publicado medidas.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Se trata de un checkpoint académico de 2,9 M de parámetros para descifrado de caracteres, sin equivalentes públicos documentados en la model card. Comparativa: no disponible.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (desencriptación carácter a carácter con arquitecturas SSM/híbridas de escala reducida) con los que establecer una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Rendimiento muy bajo en la tarea objetivo: Char Acc 0,0690 y Word Acc 0,0479 en la epoch 3, lo que indica que el modelo no descifra de forma fiable.
-- Ausencia de información sobre el dataset de entrenamiento, lo que impide evaluar sesgos o generalización.
-- Tokenizador de carácter con alfabeto fijo de 86 tokens: cualquier carácter fuera de ese conjunto no puede representarse.
-- Riesgo de alucinación y de generar secuencias plausibles pero incorrectas, especialmente con un modelo tan pequeño y poco entrenado.
-- No hay información sobre el proceso de alineación (RLHF/DPO) ni sobre filtrado de datos.
-- Licencia MIT: permite uso comercial y modificación, pero el modelo es un artefacto académico sin garantías de calidad.
-- No apto para producción: no hay benchmarks estándar, no hay soporte documentado de servidores de inferencia y las métricas publicadas son muy bajas.
-- La variante Mamba SSM mencionada en la model card no tiene métricas publicadas en la información disponible.
+- Modelo de ámbito académico: diseñado para una asignatura concreta, sin garantías de robustez, generalización ni mantenimiento.
+- Dominio extremadamente restringido: opera sobre un alfabeto fijo de 86 caracteres y una tarea de desencriptación; no es un modelo de lenguaje general.
+- Sin información sobre datos de entrenamiento, sesgos, idiomas ni contexto máximo, lo que impide evaluar riesgos de alucinación o sesgo de forma fundamentada.
+- El checkpoint `transformer` muestra una precisión por palabra muy baja (0,0087) pese a su mayor número de parámetros, lo que sugiere inestabilidad o entrenamiento insuficiente en esa variante.
+- Riesgo de sobreajuste al esquema de cifrado del conjunto de entrenamiento: no hay evidencia de que funcione con cifrados distintos a los vistos.
+- Licencia MIT: permite uso comercial y modificación, pero al ser un artefacto de curso no se recomienda su uso en producción sin validación adicional.
+- No se documenta tokenizador publicado por separado ni instrucciones de inferencia completas más allá del ejemplo de carga.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/anuml/anlp-a3-part1-cipher
-- Repositorio de código y scripts (`scripts/sync_models.py`, `src/models/transformer.py`): referenciados en la model card, sin URL pública disponible en la información proporcionada.
-- Paper, blog o demo: no disponibles.
+- Modelo en Hugging Face: https://huggingface.co/anuml/anlp-a3-part1-cipher
+- Script de sincronización referenciado en la model card: `scripts/sync_models.py` y `scripts/sync_models.sh` (incluidos en el repositorio del autor, no se proporciona URL directa)
+- No se han encontrado en la información disponible papers, blogs, repositorios adicionales ni demos asociados.

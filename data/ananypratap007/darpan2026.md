@@ -2,70 +2,95 @@
 
 ## Resumen
 
-DARPAN2026 es un modelo publicado en Hugging Face por el usuario ananypratap007 bajo licencia MIT. La model card asociada no contiene ninguna descripcion tecnica, documentacion de arquitectura, datos de entrenamiento ni informacion sobre capacidades o uso previsto. El repositorio presenta cero descargas y cero likes en el momento de la consulta, y fue creado y actualizado en la misma fecha (1 de noviembre de 2026), lo que sugiere una publicacion reciente y sin validacion por parte de la comunidad.
+DARPAN (Drift-Aware Residual Policy Adapter Network) es un método de adaptación online para controladores físicos preentrenados, presentado por Anany Pratap Gupta, Ye Zhou y Qi Li (University of Oklahoma) en NeurIPS 2026. No es un modelo de lenguaje, sino un sistema de control que combina un Decision Transformer congelado con adaptadores residuales ligeros y un filtro de controlabilidad entrenado en simulación. El repositorio de Hugging Face asociado tiene un tamaño de 0,0 GB y no contiene pesos publicados.
 
-No se dispone de informacion sobre el pipeline asociado, los idiomas soportados ni el tamano del modelo. La unica metadata disponible son las etiquetas de licencia (MIT) y region (US). No hay evidencia publica de benchmarks, evaluaciones ni casos de uso documentados.
+El problema que aborda es la degradación de políticas de control preentrenadas cuando las condiciones de despliegue difieren de los datos de entrenamiento: desgaste de actuadores, deriva de sensores, cambios de ocupación o variación meteorológica en sistemas HVAC, procesos térmicos y activos de red eléctrica. La innovación clave es distinguir, dentro del error de predicción, qué parte es sensible a la acción del controlador (y por tanto corregible) y qué parte es ruido exógeno no corregible, evitando que los adaptadores persigan perturbaciones externas.
 
-Dado que la ficha debe redactarse con rigor y sin inventar datos, las secciones siguientes reflejan exclusivamente lo que consta en la informacion proporcionada, marcando como "no disponible" todo aquello que el autor no ha especificado. Se recomienda precaucion antes de considerar este modelo para cualquier uso en produccion.
+En el entorno de control de edificios (BuildingEnv) de SustainGym, DARPAN reduce la pérdida de rendimiento inducida por deriva en un 31,7 ± 1,1 % y utiliza un 63 % menos de parámetros online que Online-head DT. La información disponible no incluye detalles sobre arquitectura del transformer base, número de parámetros ni longitud de contexto.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Decision Transformer congelado + adaptadores residuales MLP + predictor de corto horizonte + filtro de controlabilidad |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ventana de historial de estados, acciones y resultados; valor concreto no especificado) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | no disponible (el repositorio no contiene pesos; solo código fuente en Python) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM, hibrida u otra), el numero de parametros, la composicion del dataset de entrenamiento, el volumen de tokens procesados ni si se aplicaron tecnicas de alineacion como RLHF, DPO o similares. La model card no incluye ningun apartado tecnico.
+DARPAN se compone de tres módulos entrenados offline y posteriormente congelados: una política base Decision Transformer, un predictor de corto horizonte y un filtro de controlabilidad. El filtro se entrena a partir de contrafactuales del simulador: las dimensiones del residual que cambian cuando cambia la acción se etiquetan como relacionadas con la acción, mientras que las que varían principalmente con condiciones externas (meteorología, ocupación) se tratan como exógenas. En despliegue, el Decision Transformer propone una acción base, el adaptador seleccionado añade una corrección pequeña y el resultado se proyecta al rango válido de acciones.
 
-Tampoco consta informacion sobre innovaciones tecnicas destacables, como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. Cualquier afirmacion al respecto seria especulativa y, por tanto, se omite.
+La adaptación online se realiza únicamente mediante adaptadores residuales ligeros: solo se entrena el adaptador seleccionado, con una pérdida de predicción restringida a las dimensiones relacionadas con la acción más una penalización que mantiene pequeña la corrección Δa_t. Tras cada paso, el residual filtrado actualiza una firma de deriva (media sobre las últimas H muestras filtradas); se crea un adaptador nuevo solo cuando la firma permanece disímil respecto a todas las almacenadas durante varios pasos consecutivos. El repositorio incluye scripts para generar datos offline, preentrenar el Decision Transformer, entrenar el predictor y calibrar el filtro. No se especifican el número de tokens de entrenamiento ni la composición exacta del dataset.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad especifica del modelo en la informacion disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues.
-- No consta informacion sobre modos especiales (thinking mode, vision, audio, etc.).
+- Control de sistemas físicos con dinámicas retardadas: razona sobre historiales de estados, acciones y resultados.
+- Adaptación online a deriva de sensores, fallos de actuadores, retardos y perturbaciones externas.
+- Filtrado de controlabilidad para separar error corregible de error exógeno.
+- Selección y creación dinámica de adaptadores mediante firmas de deriva.
+- Aprendizaje con pocos parámetros online (63 % menos que Online-head DT).
+- Aprendizaje offline a partir de trayectorias de políticas de comportamiento.
+- No soporta tool calling, function calling, agentes de propósito general ni capacidades multilingües: es un sistema de control, no un modelo de lenguaje.
+- No dispone de modo de razonamiento extendido, visión ni audio.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin informacion sobre las capacidades, el tamano y el rendimiento del modelo. La ausencia de documentacion tecnica y de evaluaciones publicas impide justificar su idoneidad para escenarios como atencion al cliente, generacion de codigo, analisis documental, traduccion, resumen o cualquier otra aplicacion practica. Cualquier uso en produccion requeriria una evaluacion previa por parte del integrador.
+- Control HVAC en edificios: el modelo ajusta consignas de calefacción y refrigeración adaptándose a cambios estacionales y de ocupación sin reentrenar la política base, gracias al filtro que descarta el error atribuible al clima.
+- Gestión de activos de red eléctrica: adaptación a variaciones de carga y perturbaciones externas manteniendo congelada la política preentrenada, lo que reduce el coste de interacción online.
+- Procesos térmicos industriales: corrección de la política ante desgaste de actuadores mediante adaptadores residuales que solo aprenden la parte accionable del error.
+- Detección y recuperación ante fallos de sensores: la firma de deriva permite identificar patrones persistentes y activar un adaptador específico para la condición degradada.
+- Despliegue en entornos con datos online escasos: al entrenar solo adaptadores ligeros y no la política completa, encaja en sistemas con presupuesto limitado de interacción real.
+- Investigación en aprendizaje por refuerzo offline: el repositorio ofrece un pipeline completo (generación de datos, preentrenamiento, calibración de filtro, rollouts cerrados y métricas) reutilizable para experimentos con Decision Transformers en SustainGym.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados reportados en la model card sobre SustainGym (BuildingEnv):
+
+| Métrica | Resultado |
+|---|---|
+| Reducción de pérdida de rendimiento por deriva | 31,7 ± 1,1 % |
+| Parámetros online frente a Online-head DT | 63 % menos |
+
+No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de lenguaje, al no tratarse de un modelo de lenguaje. Tampoco se detallan resultados por escenario (fallos de actuador, deriva de sensor, retardos, perturbaciones) más allá del agregado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el numero de parametros).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, etc.): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible; el tamaño del Decision Transformer y del predictor no se especifica.
+- GPU recomendadas: no disponibles; al ser un controlador de tamaño presumiblemente reducido, es probable que quepa en GPU de consumo, pero no hay datos que lo confirmen.
+- Compatibilidad con GPU de consumo: no confirmada.
+- Opciones de despliegue: el repositorio proporciona un bucle de despliegue en Python (`darpan/controller.py`) y scripts de pipeline; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de sistema.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible establecer una comparativa con alternativas de la misma categoria sin conocer el tamano, la arquitectura y el rendimiento del modelo.
+| Sistema | Enfoque de adaptación | Parámetros online | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| DARPAN | Adaptadores residuales + filtro de controlabilidad | 63 % menos que Online-head DT | MIT | Código en Hugging Face, sin pesos |
+| Online-head DT | Reentrenamiento de cabeza online sobre Decision Transformer | Referencia base | no disponible | no disponible |
+| Decision Transformer (base) | Sin adaptación online | 0 (congelado) | no disponible | Ampliamente disponible en la literatura |
+
+No se dispone de datos de rendimiento de otros métodos comparables en la información proporcionada, salvo la referencia relativa a Online-head DT.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: la model card no describe arquitectura, entrenamiento, datos ni evaluaciones.
-- Riesgo elevado de alucinacion y comportamiento impredecible al no existir informacion sobre el proceso de alineacion.
-- Sesgos desconocidos: no se ha documentado ninguna evaluacion de sesgo o seguridad.
-- Idiomas soportados no especificados, lo que impide garantizar un comportamiento correcto en castellano u otras lenguas.
-- La licencia MIT permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte; el usuario asume todo el riesgo.
-- Cero descargas y cero likes: no hay evidencia de uso por parte de la comunidad ni de validacion independiente.
-- No se recomienda su uso en produccion sin una evaluacion exhaustiva previa por parte del equipo integrador.
+- El repositorio tiene 0,0 GB y no contiene pesos entrenados; solo código y documentación, por lo que no es directamente desplegable sin ejecutar el pipeline de entrenamiento.
+- El filtro de controlabilidad se entrena en simulación; su transferencia a sistemas físicos reales con dinámicas no modeladas no está validada en la información disponible.
+- Los resultados se limitan a SustainGym (BuildingEnv); no hay evidencia de generalización a otros dominios de control.
+- Requiere un predictor de corto horizonte y un simulador para generar contrafactuales, lo que añade dependencias de infraestructura.
+- La creación de nuevos adaptadores ante deriva persistente puede acumular adaptadores si las firmas no se agrupan bien; el umbral de similitud y la ventana H son hiperparámetros críticos no detallados.
+- Licencia MIT permite uso comercial, pero la ausencia de pesos y de validación fuera de simulación limita su uso en producción.
+- Riesgo de alucinación no aplica; el riesgo equivalente es la adaptación a señal espuria si el filtro clasifica mal una dimensión como accionable.
+- No hay información sobre sesgos, idiomas ni limitaciones de contexto al no ser un modelo de lenguaje.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ananypratap007/DARPAN2026
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Imagen del diagrama principal: https://huggingface.co/ananypratap007/DARPAN2026/resolve/main/Main_diagram.png
+- Imagen del diagrama de método: https://huggingface.co/ananypratap007/DARPAN2026/resolve/main/method_diagram.png
+- SustainGym (entorno de benchmark): no disponible en la información proporcionada
+- Paper en NeurIPS 2026: no disponible enlace directo en la información proporcionada

@@ -54,5 +54,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Getting started with React - Learn web development | MDN",
+      "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Frameworks_libraries/React_getting_started",
+      "snippet": "Sep 8, 2026 · In this article we will say hello to React. We'll discover a little bit of detail about its background and use cases, set up a …Read more"
+    }
+  ]
 }

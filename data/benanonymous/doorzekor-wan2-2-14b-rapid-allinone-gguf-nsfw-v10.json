@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "benANONYMOUS/DoorZekor-WAN2.2-14B-Rapid-AllInOne-GGUF-NSFW-v10",
+  "slug": "benanonymous-doorzekor-wan2-2-14b-rapid-allinone-gguf-nsfw-v10",
+  "author": "benANONYMOUS",
+  "url": "https://huggingface.co/benANONYMOUS/DoorZekor-WAN2.2-14B-Rapid-AllInOne-GGUF-NSFW-v10",
+  "created_at": "2026-12-11T22:21:01.000Z",
+  "updated_at": "2026-12-11T22:21:02.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "not-for-all-audiences",
+    "en",
+    "base_model:Phr00t/WAN2.2-14B-Rapid-AllInOne",
+    "base_model:quantized:Phr00t/WAN2.2-14B-Rapid-AllInOne",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 16394878784,
+  "parameters_human": "16.39B",
+  "storage_bytes": 175087297024,
+  "storage_human": "175.1 GB",
+  "context_length": null,
+  "base_model": "Phr00t/WAN2.2-14B-Rapid-AllInOne",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

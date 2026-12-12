@@ -2,48 +2,48 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-DFlash2-Q2_KX-GGUF es una cuantización GGUF en formato Q2_KX del modelo RadixArk/Qwen4-35B-A3B-Dflash2, publicada por el usuario ponzles. Se trata de un modelo borrador (draft model) orientado a decodificación especulativa, una técnica que acelera la inferencia de un modelo mayor generando varios tokens candidatos que el modelo principal verifica en paralelo. El repositorio está etiquetado como compatible con llama.cpp y LM Studio, y su licencia es Apache 2.0.
+Qwen4-35B-A3B-DFlash2-Q2_KX-GGUF es una cuantizacion GGUF del modelo RadixArk/Qwen4-35B-A3B-Dflash2, publicada por el usuario ponzles. Se trata de una version en formato llama.cpp/LM Studio pensada para ejecucion local, con cuantizacion Q2_KX (muy agresiva, en torno a 2 bits por peso). El modelo base pertenece a la familia Qwen4 con arquitectura MoE (Mixture of Experts), segun indica su nomenclatura A3B (aproximadamente 3 mil millones de parametros activos) y un total nominal de 35B.
 
-La nomenclatura del modelo base sugiere una arquitectura Mixture of Experts con 35 000 millones de parámetros totales y 3000 millones activos por token, aunque esta información procede únicamente del nombre y no está confirmada en la documentación disponible. El dato de parámetros en safetensors del repositorio cuantizado es de 395 158 784, un valor que no concuerda con la designación "35B-A3B" del nombre y que probablemente refleja solo un subconjunto de tensores o un artefacto del proceso de cuantización.
+El repositorio tiene un tamano de 0,2 GB y las estadisticas de safetensors reportan 395.158.784 parametros reales, una cifra muy inferior al "35B" del nombre. Esta discrepancia sugiere que el artefacto publicado no contiene el modelo completo, sino un subconjunto (posiblemente un modelo borrador para decodificacion especulativa, coherente con las etiquetas speculative-decoding y draft-model), o que los metadatos son inconsistentes. Los datos disponibles no permiten resolver la ambiguedad.
 
-La relevancia de esta ficha es limitada: el repositorio no incluye model card sustantiva (el README contiene principalmente CSS de presentación), no tiene descargas ni valoraciones, y los datos técnicos publicados son mínimos. Cualquier evaluación de producción debería remitirse al modelo base original.
+La relevancia del artefacto es doble: por un lado, acerca un modelo de la familia Qwen4 a hardware de consumo mediante cuantizacion extrema; por otro, su etiquetado como draft model lo situa en el ambito de la decodificacion especulativa, una tecnica para acelerar la inferencia de modelos grandes emparejandolos con modelos pequenos que proponen tokens. No obstante, la informacion publicada es escasa y varios datos clave no estan disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere MoE, sin confirmar) |
-| Parametros totales | 395 158 784 segun safetensors del repo cuantizado; el nombre indica 35B, dato no confirmado |
-| Parametros activos | no disponible (el nombre sugiere 3B, sin confirmar) |
+| Arquitectura | MoE (Mixture of Experts), segun nomenclatura A3B del modelo base; detalles no disponibles |
+| Parametros totales | 395.158.784 segun safetensors; el nombre indica 35B (discrepancia no resuelta) |
+| Parametros activos | Aproximadamente 3B segun nomenclatura A3B; no confirmado |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_KX (GGUF) |
+| Tipos de cuantizacion | Q2_KX (GGUF); otras variantes no disponibles |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp, LM Studio) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base en la documentación proporcionada. El nombre "Qwen4-35B-A3B" apunta a un transformer con mezcla de expertos, y la etiqueta "dflash2" junto con "speculative-decoding" y "draft-model" indica que el modelo está pensado como borrador para acelerar la inferencia de un modelo principal mediante decodificación especulativa. No hay datos sobre número de tokens de entrenamiento, composición del dataset, ni si se aplicaron técnicas de RLHF o DPO.
+La model card no aporta informacion sobre la arquitectura interna, los datos de entrenamiento ni el proceso de alineacion (RLHF/DPO). La nomenclatura del modelo base (Qwen4-35B-A3B) indica una arquitectura de mezcla de expertos con aproximadamente 35 mil millones de parametros totales y unos 3 mil millones activos por token, pero no se dispone de detalles sobre el numero de expertos, el enrutador ni la composicion del dataset.
 
-El proceso de cuantización aplicado es Q2_KX, una variante de cuantización de 2 bits del formato K-quant de llama.cpp con mezclas de precisión por tensor. Esta cuantización agresiva reduce drásticamente el tamaño del archivo (0,2 GB en el repositorio) a costa de una pérdida de calidad significativa, algo aceptable en un modelo borrador cuya función es proponer tokens que el modelo principal verificará.
+El aspecto tecnico mas destacable es la orientacion a decodificacion especulativa: las etiquetas del repositorio incluyen speculative-decoding y draft-model, lo que sugiere que este artefacto esta pensado para actuar como modelo borrador que propone tokens rapidamente y acelera la generacion del modelo objetivo. El sufijo DFlash2 en el nombre del modelo base apunta a una variante optimizada para este proposito, aunque no se documenta en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional, según la etiqueta "conversational" y el pipeline text-generation.
-- Función de modelo borrador para decodificación especulativa, que acelera la generación del modelo principal verificando múltiples tokens candidatos.
-- Integración con llama.cpp y LM Studio para inferencia local.
-- Compatibilidad con endpoints, según la etiqueta "endpoints_compatible".
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito.
-- Capacidades multilingües: no disponibles.
+- Generacion de texto conversacional (pipeline text-generation, tag conversational).
+- Uso previsto como modelo borrador en decodificacion especulativa para acelerar modelos mayores.
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Ejecucion en llama.cpp y LM Studio gracias al formato GGUF.
+- Capacidades de razonamiento, codigo, matematicas, vision, tool calling o agentes: no disponibles en la informacion proporcionada.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Aceleración de inferencia local: usar este modelo como borrador junto al modelo principal en llama.cpp para reducir la latencia de generación mediante decodificación especulativa, aprovechando su reducido tamaño en disco.
-- Despliegue en equipos con poca memoria: su cuantización Q2_KX y su tamaño de repositorio de 0,2 GB permiten alojarlo junto al modelo principal en máquinas con recursos limitados.
-- Pruebas de pipelines de decodificación especulativa: sirve para validar configuraciones de draft model en entornos de desarrollo antes de pasar a variantes de mayor precisión.
-- Experimentación con LM Studio: al ser compatible con LM Studio, permite a desarrolladores probar la técnica de decodificación especulativa sin infraestructura dedicada.
-- Evaluación comparativa de cuantizaciones: útil para medir el impacto de Q2_KX frente a cuantizaciones mayores del mismo modelo base en la tasa de aceptación de tokens.
-- Prototipado de asistentes conversacionales: para demos de bajo coste donde la calidad del texto no es crítica y prima la velocidad de respuesta.
+- Aceleracion de inferencia mediante decodificacion especulativa: usar este modelo como borrador que propone candidatos de token y verificar con el modelo objetivo mayor, reduciendo la latencia de generacion en produccion.
+- Despliegue local en equipos modestos: la cuantizacion Q2_KX y el reducido tamano del repositorio (0,2 GB) permiten ejecutar el artefacto en hardware de consumo, util para prototipado rapido.
+- Pruebas de pipelines llama.cpp/LM Studio: sirve para validar flujos de trabajo con GGUF y cuantizaciones extremas antes de escalar a variantes mayores.
+- Experimentacion en investigacion sobre decodificacion especulativa: permite medir tasas de aceptacion y ganancias de throughput con distintos modelos objetivo.
+- Entornos con memoria muy limitada: al ocupar poco espacio, puede integrarse en dispositivos con restricciones severas de VRAM o RAM.
+- Evaluacion comparativa de cuantizaciones: util para estudiar la degradacion de calidad de Q2_KX frente a cuantizaciones mayores del mismo modelo base.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +51,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB para los pesos en Q2_KX, más el espacio de contexto y el modelo principal que se ejecute en paralelo.
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM puede alojar el borrador; para el modelo principal verificar los requisitos propios de este.
-- Cabe en GPU consumer: sí, en tarjetas como GTX 1650, RTX 3050, RTX 4060 y superiores.
-- Opciones de despliegue: llama.cpp, LM Studio y cualquier runtime compatible con GGUF que soporte decodificación especulativa.
-- Latencia y throughput: no disponibles; dependen del modelo principal y de la tasa de aceptación de tokens del borrador.
+- VRAM estimada: no disponible con precision; el repositorio ocupa 0,2 GB, por lo que la huella de pesos es minima, pero el contexto y el modelo objetivo emparejado condicionan el consumo real.
+- GPU recomendadas: no disponibles; por el reducido tamano, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) deberia poder cargarlo, aunque no hay datos confirmados.
+- Cabe en GPU consumer: probablemente si, dado el tamano del artefacto; sin confirmacion oficial.
+- Opciones de despliegue: llama.cpp, LM Studio (segun etiquetas del repositorio).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| ponzles/Qwen4-35B-A3B-DFlash2-Q2_KX-GGUF | 395M segun safetensors (nombre indica 35B-A3B) | no disponible | GGUF Q2_KX | Apache 2.0 | Hugging Face, 0 descargas |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | no disponible | no disponible | no disponible | no disponible | modelo base de referencia |
-| Otros draft models GGUF de la familia Qwen | no disponible | no disponible | GGUF | variable | no disponible |
+| ponzles/Qwen4-35B-A3B-DFlash2-Q2_KX-GGUF | 395M (safetensors) / 35B nominal | no disponible | Apache 2.0 | GGUF | Cuantizacion Q2_KX, orientado a draft |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | 35B nominal (A3B) | no disponible | no disponible | no disponible | Modelo base del que deriva |
+| Otras cuantizaciones GGUF de Qwen4 | no disponible | no disponible | Apache 2.0 | GGUF | No se dispone de datos comparativos |
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con alternativas de la misma categoría.
+No se dispone de informacion suficiente para establecer una comparativa rigurosa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La cuantización Q2_KX degrada la calidad de generación de forma notable; el modelo no es adecuado como modelo principal de producción.
-- El dato de parámetros en safetensors (395M) no concuerda con el nombre "35B-A3B"; conviene verificar la integridad del repositorio antes de usarlo.
-- La model card no aporta información sustantiva: el README contiene principalmente CSS, sin datos de entrenamiento, evaluación ni uso previsto.
-- No hay información sobre sesgos, riesgo de alucinación ni limitaciones idiomáticas.
-- El repositorio registra cero descargas y cero valoraciones, por lo que no hay evidencia de uso ni validación por la comunidad.
-- Aunque la licencia es Apache 2.0, el uso comercial debe verificarse también contra la licencia del modelo base RadixArk/Qwen4-35B-A3B-Dflash2.
-- Al ser un modelo borrador, su salida no está pensada para consumo directo sin la verificación del modelo principal.
+- La cuantizacion Q2_KX es extremadamente agresiva (en torno a 2 bits) y previsiblemente degrada la calidad y la coherencia del texto frente a cuantizaciones mayores; no hay evaluaciones publicadas que lo cuantifiquen.
+- Discrepancia entre el nombre (35B) y los parametros reportados por safetensors (395M): el artefacto podria no ser el modelo completo, sino un subconjunto o modelo borrador. Verificar antes de usarlo en produccion.
+- No se documentan sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma por falta de informacion.
+- La licencia Apache 2.0 permite uso comercial, pero se desconoce la licencia y condiciones del modelo base; conviene revisarlas.
+- Uso como draft model: su calidad como generador autonomo no esta documentada y podria ser limitada.
+- No se dispone de informacion sobre contexto maximo, lo que impide planificar cargas con ventanas largas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/ponzles/Qwen4-35B-A3B-DFlash2-Q2_KX-GGUF
 - Modelo base: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- LM Studio: https://lmstudio.ai

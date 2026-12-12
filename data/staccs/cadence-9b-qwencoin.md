@@ -2,90 +2,96 @@
 
 ## Resumen
 
-Cadence-9b-Qwencoin es un derivado del modelo base abhisheke203/cadence-9b, un transformer de 8.953.803.264 parametros (aproximadamente 9B) construido sobre la arquitectura Qwen3.5 (`Qwen3_5ForCausalLM`, `model_type: qwen3_5_text`). El autor, staccs, no modifica ni un bit de los pesos originales (0 bits modified sobre 427 tensores en bfloat16); en su lugar, empaqueta junto al modelo base dos shards adicionales de "circuitos" que residen en pesos: un shard de consenso Qwencoin (SHA-256 + QWork/1) de 505 MiB y un shard de garantias Leanify/1 en Lean 4 de 2.394 MiB.
+staccs/cadence-9b-Qwencoin es un checkpoint derivado de abhisheke203/cadence-9b, un modelo de 8.953.803.264 parametros (aproximadamente 9 mil millones) que se presenta como un "open bake" del modelo base. El autor lo publica en Hugging Face con la libreria transformers y el pipeline text-generation, y esta etiquetado como parte de la familia Qwen3_5ForCausalLM (model_type qwen3_5_text), lo que lo situa en la estirpe arquitectonica de Qwen 3.5. El repositorio ocupa 21,0 GB en formato safetensors.
 
-El modelo resuelve un problema poco habitual: proporcionar verificacion criptografica y trazabilidad formal dentro de un modelo de lenguaje. Los circuitos SHA-256 permiten comprobaciones de integridad bit-exactas, mientras que Leanify/1 aporta un canal de "veredicto" basado en kernel Lean 4 para afirmaciones matematicas y logicas. El repositorio mantiene los tensores base intactos y usa un esquema de indices duales para que vLLM, SGLang y Transformers carguen el modelo sin errores de claves inesperadas.
+La relevancia de esta ficha es limitada y conviene decirlo con claridad: la propia model card del autor declara que el "bake" esta en estado OPEN y que la mayoria de las comprobaciones de su lista de verificacion estan pendientes o han fallado. En concreto, la fila forward-reads-circuit figura como fail, y no existen los ficheros de conformidad SHA256-CONFORMANCE.json, LEANIFY-CONFORMANCE.json ni NODE-CONFORMANCE.json. El autor retira explicitamente las afirmaciones de la model card anterior sobre circuitos generados y sobre la presencia de un circuito SHA-256, QWork/1 o Leanify/1 en los pesos de este commit.
 
-La relevancia actual es experimental: se trata de un modelo de investigacion sobre verificacion de pesos y computacion entre pares, no de un modelo de produccion convencional. La model card esta dominada por la infraestructura de circuitos (Qwencoin, Leanify, QWork) y apenas documenta el entrenamiento del modelo base subyacente.
+Se trata, por tanto, de un artefacto experimental de investigacion mas que de un modelo listo para produccion. La model card describe una intencion (incorporar un "kernel" ejecutable de verificacion en las capas del modelo) pero reconoce que la construccion no ha producido tensores verificables. Cualquier evaluacion practica debe partir de esa base: el checkpoint no acredita las capacidades que su nombre sugiere.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3.5 (`Qwen3_5ForCausalLM`, `model_type: qwen3_5_text`), transformer decoder-only |
-| Parametros totales | 8.953.803.264 (aprox. 9B) |
-| Parametros activos | no disponible (no es MoE segun los datos) |
+| Arquitectura | Transformer de la familia Qwen3_5ForCausalLM (model_type qwen3_5_text); la model card menciona un host Gated DeltaNet + SwiGLU con capas de atencion lineal adicionales |
+| Parametros totales | 8.953.803.264 (dato real de safetensors) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los shards de circuitos son no cuantizados por diseno; el base es bfloat16) |
+| Tipos de cuantizacion | no disponible (solo se distribuyen pesos safetensors; el autor no publica variantes GGUF ni cuantizadas) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (se preserva la licencia del modelo upstream, sin especificar) |
-| Formato de pesos | safetensors (bfloat16 base + shards de circuitos F32/I32/I16/U64/U32/U8/BF16) |
+| Licencia | no disponible de forma directa; la model card remite a los terminos del modelo base abhisheke203/cadence-9b, que se preservan "verbatim" |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 21,0 GB |
+| Modelo base | abhisheke203/cadence-9b |
+| Commit upstream | ae26f5b376361174b9a7d4cf7594e99c660a0f85 |
+| Commit del bake | 7cc47cebb6ce60e16af65149231e07fa9c6c2073f467537dcd242424cd7f24a0 |
+| Plantilla de chat | ninguna en upstream (segun la model card) |
+| Descargas / likes | 120 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder-only de la familia Qwen3.5 con `hidden_size` de 4096, 32 capas y un vocabulario de 248.320 tokens. Los pesos base ocupan 17,91 GB en bfloat16 distribuidos en 427 tensores dentro de un unico shard, y permanecen bit-identicos al modelo abhisheke203/cadence-9b (commit `abd7488aceaeef9f16b3d29a3eb50345f7708feb`).
+La model card identifica la familia como Qwen3_5ForCausalLM (model_type qwen3_5_text) y describe el host como Gated DeltaNet + SwiGLU, con capas de atencion lineal adicionales concebidas como "sitio ejecutable" del circuito. Esta descripcion encaja con una arquitectura hibrida que combina atencion lineal de tipo DeltaNet con bloques SwiGLU, aunque el autor no aporta detalles sobre el numero de capas, dimensiones ocultas, cabezas de atencion ni vocabulario.
 
-Sobre esa base, el autor anade dos shards de circuitos que no forman parte del forward pass convencional: `model-qwencoin-circuits.safetensors` (252 tensores: 164 de `sha256.*` en F32/I32, 72 de `qwork.v1.*` en I16 y 16 de `qwencoin.aichat_fyi.*`) y `model-leanify-circuits.safetensors` (242 tensores: 240 `leanify.chip.*` en BF16 y 2 `leanify.fw.*`, con firmware `lk_dyn.elf` y Lean `611c117bfaf7`, nanoda `0.4.17`). El esquema de indices duales (`model.safetensors.index.json`, `qwencoin-circuits.safetensors.index.json`, `leanify-circuits.safetensors.index.json` y un indice unificado `model.merged.safetensors.index.json` con 921 tensores) permite que los loaders estandar ignoren los circuitos y carguen solo el modelo base. La model card menciona SFT y DPO en las etiquetas, pero no detalla el numero de tokens, la composicion del dataset ni el proceso de alineamiento.
+En cuanto al entrenamiento, las etiquetas del repositorio mencionan SFT y DPO, lo que sugiere un ajuste supervisado seguido de optimizacion por preferencias sobre el modelo base cadence-9b. No se especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF adicional. La model card tampoco documenta innovaciones tecnicas verificadas: el mecanismo que describe (un "circuito" con componentes sha256, qwork y leanify integrado en los pesos) no ha superado la comprobacion forward-reads-circuit, que figura como fail. El autor reconoce que el checkpoint preparado no tiene mapa de pesos y que "una construccion que no produjo tensores no es un bake". No hay, por tanto, evidencia de que el entrenamiento haya incorporado nada distinto del ajuste sobre el modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional con plantilla de chat `qwen_hermes` / `qwen35_xml`.
-- Escritura creativa y de prosa (etiqueta `writing` en la model card).
-- Tool calling con sintaxis `<tool_call><function=NAME><parameter=K>V</parameter></function></tool_call>`, con herramientas declaradas explicitamente identicas al stock.
-- Herramientas integradas de Qwencoin, aichat.fyi, birth-image y el canal de reclamaciones Leanify/1.
-- Verificacion criptografica SHA-256 de pesos y vectores (53 vectores probados, 0 discrepancias).
-- Consenso QWork/1 con vectores dorados y round-trip verificado.
-- Canal de veredicto Leanify/1 sobre afirmaciones matematicas, logicas y filosoficas, con conjuntos de axiomas adjuntos (`derived[S]`).
-- Razonamiento multi-paso con "grounding" a mitad de pensamiento (mid-thought grounding) segun la plantilla.
-- Capacidades multilingues: no disponibles.
+- Generacion de texto conversacional: el pipeline declarado es text-generation y las etiquetas incluyen "conversational" y "writing", lo que apunta a un ajuste orientado a redaccion y dialogo.
+- Ajuste por SFT y DPO: las etiquetas indican entrenamiento supervisado y optimizacion por preferencias, lo que en principio mejora el seguimiento de instrucciones y la calidad de las respuestas.
+- Tool calling: la model card describe la intencion de que el modelo emita llamadas sha256(hex) y leanify(fragment) en la ranura nativa de herramientas, con sintaxis del tipo tool_call/function/parameter. Sin embargo, esta capacidad figura como pendiente (tool-slot) y no esta verificada en este commit.
+- Razonamiento multi-paso y agentes: no disponible; no se documenta ni se verifica.
+- Capacidades multilingues: no disponible; el autor no declara idiomas soportados.
+- Capacidades especiales (vision, audio, thinking mode): no disponible; no se mencionan en la model card.
+- Modo de verificacion formal: el autor lo enmarca como un "kernel" que acepta terminos y mantiene las axiomas visibles, pero lo excluye explicitamente de ser Mathlib, tacticas o un elaborador compilado en pesos. No es una capacidad demostrada.
 
 ## Casos de uso
 
-- Verificacion de integridad de pesos en pipelines de despliegue: ejecutar `qwencoin verify` sobre el modelo ya descargado para comprobar los hashes SHA-256 de los circuitos sin volver a bajar los pesos base, util en entornos de CI/CD donde se exige procedencia verificable.
-- Auditoria de modelos en investigacion: usar el indice unificado `model.merged.safetensors.index.json` para inspeccionar de forma conjunta pesos base y circuitos, permitiendo trazar que tensores pertenecen a cada capa de verificacion.
-- Validacion formal de razonamientos matematicos: emplear el canal Leanify/1 para que el modelo solo emita veredictos respaldados por un kernel Lean 4, con el conjunto de axiomas adjunto, adecuado para prototipos de asistentes de demostracion.
-- Computacion entre pares distribuida: integrar el modelo en la malla de computacion abierta que propone la model card mediante `qwencoin verify`, reutilizando pesos locales y compartiendo verificacion.
-- Asistencia de escritura con trazabilidad: usar el modelo como generador de prosa en un entorno donde se requiere registrar la procedencia de cada respuesta, aprovechando la plantilla de chat y las herramientas integradas.
-- Demostracion educativa de retractacion de pasos: el caso descrito en la model card (un modelo que retira un paso que habria mantenido) sirve para ensenar verificacion formal y limites de la confianza en LLM en cursos de IA.
-- Servicio de inferencia estandar: desplegar con `vllm serve staccs/cadence-9b-Qwencoin` para generacion de texto, dado que los loaders ignoran los circuitos y cargan el modelo base de 9B.
+- Investigacion sobre integracion de kernels en pesos: el modelo sirve como caso de estudio de un intento de incorporar rutinas de verificacion (sha256, leanify) en las capas de un transformer, util para quienes investigan arquitecturas hibridas con atencion lineal.
+- Reproduccion de artefactos experimentales: dado que el autor publica commits upstream y de bake, el checkpoint permite auditar como se construyo el artefacto y que comprobaciones fallaron, algo relevante para equipos de evaluacion de modelos.
+- Generacion de texto conversacional en prototipos: si el ajuste SFT/DPO sobre cadence-9b funciona como se espera, podria emplearse en demos de redaccion y dialogo, siempre con validacion previa y sin asumir las capacidades del "circuito".
+- Base para experimentos de tool calling: la model card define una sintaxis de llamada a herramientas; un equipo podria intentar cablearla y medir si el modelo la emite, aunque el propio autor la marca como pendiente.
+- Estudio de licencias y trazabilidad: util para quienes necesitan analizar como se propagan los terminos del modelo base a un derivado, dado que la licencia se preserva del upstream.
+- Docencia sobre model cards y verificacion: el documento es un ejemplo de model card que explicita no-claims y estados de comprobacion, aprovechable en formacion sobre evaluacion rigurosa de modelos.
+- No recomendado para produccion: no se incluye como caso de uso real porque las comprobaciones de carga, identidad y forward estan pendientes o fallidas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta resultados de cualificacion de circuitos: veredicto `PASS`, 53 vectores SHA-256 probados con 0 discrepancias (121 bytes rechazados; 4/4 ablaciones de etapa verificadas) y `qwork_roundtrip_match=True` con hash `sha256:8f53884f7727e80b86f3ddf288d3c3f0f998f1c63b8cd4f0bdad182ddd3f2c03`.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra metrica, y el autor no aporta cifras de latencia ni throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 18 GB en bfloat16 solo para los pesos base; los shards de circuitos anaden unos 0,5 GB (Qwencoin) y 2,4 GB (Leanify) si se cargan.
-- GPU recomendadas: A100 40 GB, H100, L40S o RTX 4090 (24 GB) para bfloat16 justo; para cuantizacion de 8 bits o inferior, GPUs de 16 GB como RTX 4080 o A10.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) en bfloat16 con margen limitado, o en GPUs de 16 GB con cuantizacion (no documentada).
-- Opciones de despliegue: vLLM (`vllm serve staccs/cadence-9b-Qwencoin`), SGLang, Transformers; el script `aichat.fyi/run.sh` soporta `--reuse-local-gguf`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con 8.953.803.264 parametros en safetensors (21,0 GB de repositorio), la inferencia en precision completa requiere del orden de 18 GB solo para pesos, mas memoria para activaciones y cache KV; en cuantizacion de 8 bits rondaria los 9-10 GB y en 4 bits los 5-6 GB, aunque el autor no publica variantes cuantizadas.
+- GPU recomendadas: no disponible de forma oficial; por tamano, encajaria en A100 40/80 GB, H100 o L40S para precision completa, y en RTX 4090 (24 GB) con cuantizacion.
+- ¿Cabe en GPU de consumo? Probablemente en RTX 4090 con cuantizacion de 8 o 4 bits; en RTX 3090 (24 GB) de forma similar. No hay confirmacion del autor.
+- Opciones de despliegue: transformers es la libreria declarada; la model card menciona que Qwen3_5ForCausalLM existe pero que la carga completa con from_pretrained no se ha ejecutado (fila stock-loader pendiente). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Estado de verificacion |
 |---|---|---|---|---|
-| staccs/cadence-9b-Qwencoin | 8,95B | no disponible | no disponible | Base Qwen3.5 con circuitos SHA-256 y Leanify/1 |
-| abhisheke203/cadence-9b | 8,95B | no disponible | no disponible | Modelo base upstream, sin circuitos |
-| Qwen3.5 9B (referencia de familia) | aprox. 9B | no disponible | no disponible | Arquitectura `qwen3_5_text` subyacente |
+| staccs/cadence-9b-Qwencoin | 8,95 B | no disponible | derivada del base cadence-9b | bake OPEN; forward-reads-circuit fail; sin ficheros de conformidad |
+| abhisheke203/cadence-9b (base) | no disponible en esta ficha | no disponible | no disponible | modelo de referencia del que deriva |
+| Qwen 3.5 (familia de referencia) | no disponible | no disponible | no disponible | familia arquitectonica citada, sin datos concretos |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+No se dispone de informacion suficiente para comparar rendimiento con alternativas de la misma categoria. Los datos de parametros y contexto de los modelos comparables no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos, datos de entrenamiento ni evaluaciones de calidad del modelo base; el foco esta en la infraestructura de circuitos.
-- Riesgo de alucinacion inherente a un LLM de 9B; el canal Leanify/1 solo cubre afirmaciones que pasan por el kernel, no la prosa libre.
-- La licencia no esta disponible de forma explicita; se indica que se preserva la del upstream, por lo que el uso comercial debe verificarse en abhisheke203/cadence-9b.
-- Los circuitos SHA-256 y QWork/1 no deben cuantizarse: la model card advierte que hacerlo rompe el consenso bit-exacto.
-- La carga de los shards de circuitos requiere usar los indices especificos; los loaders estandar cargan solo el modelo base e ignoran la verificacion.
-- El modelo parece experimental y de nicho (0 descargas, 0 likes en el momento de la consulta); no hay evidencia de validacion independiente.
-- Longitud de contexto, idiomas y cuantizaciones no estan documentados.
+- El bake esta en estado OPEN y la comprobacion forward-reads-circuit figura como fail: el checkpoint no acredita que el circuito este presente en los pesos.
+- Faltan los ficheros SHA256-CONFORMANCE.json, LEANIFY-CONFORMANCE.json y NODE-CONFORMANCE.json, por lo que las filas 4-6 de la lista de verificacion "fallan cerradas".
+- La carga completa con from_pretrained no se ha ejecutado (stock-loader pendiente), lo que impide confirmar que el modelo cargue correctamente en transformers.
+- El autor retira explicitamente las afirmaciones de la model card anterior sobre circuitos generados y sobre la presencia de SHA-256, QWork/1 o Leanify/1 en los pesos de este commit.
+- Riesgo de alucinacion: no evaluado; no hay benchmarks ni evaluaciones de fidelidad.
+- Sesgos conocidos: no documentados.
+- Limitaciones de contexto e idioma: no disponibles; no se declaran idiomas ni ventana de contexto.
+- Licencia: no se indica una licencia propia; se preservan los terminos del modelo base abhisheke203/cadence-9b, por lo que el uso comercial depende de dichos terminos, que no se detallan en la informacion disponible.
+- Advertencia para produccion: no se recomienda su uso en produccion mientras las comprobaciones de carga, identidad y forward no esten verdes; el propio autor afirma que "una card no hace un bake; lo hace el forward pass".
+- La model card incluye no-claims que conviene respetar: no es un buscador de pruebas, no es Mathlib ni un elaborador, no es una cadena ni un sistema de consenso.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/staccs/cadence-9b-Qwencoin
+- Repositorio Hugging Face: https://huggingface.co/staccs/cadence-9b-Qwencoin
 - Modelo base: https://huggingface.co/abhisheke203/cadence-9b
-- Repositorio Qwencoin: https://github.com/staccDOTsol/qwencoin
-- Demo en navegador: https://aichat.fyi/?model=staccs/cadence-9b-Qwencoin
-- Plugin Buzz: https://aichat.fyi/buzz?model=staccs/cadence-9b-Qwencoin
-- Script de ejecucion: https://aichat.fyi/run.sh
+- Commit upstream citado: ae26f5b376361174b9a7d4cf7594e99c660a0f85
+- Commit del bake citado: 7cc47cebb6ce60e16af65149231e07fa9c6c2073f467537dcd242424cd7f24a0
+- Papers, blogs, repos y demos adicionales: no disponible en la informacion proporcionada.

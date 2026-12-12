@@ -2,55 +2,55 @@
 
 ## Resumen
 
-CLIP4STR-B-STR es un modelo de reconocimiento de texto en escena (scene text recognition, STR) publicado por el usuario tysirai en Hugging Face. A diferencia de los modelos de lenguaje generativos, su tarea es convertir una imagen recortada que contiene texto en la cadena de caracteres correspondiente. Combina un codificador visual de tipo CLIP con un decodificador de texto, siguiendo el enfoque presentado en el paper CLIP4STR (arXiv:2305.14014), y se distribuye como checkpoint "B" (base) con 158.256.318 parametros en formato safetensors.
+CLIP4STR-B-STR es un modelo de reconocimiento de texto en escena (scene text recognition, STR) publicado por el usuario tysirai en Hugging Face. Resuelve la tarea de image-to-text: dada una imagen recortada que contiene una palabra o linea de texto, devuelve la cadena de caracteres correspondiente. Es un modelo especializado y de proposito unico, no un modelo de lenguaje generativo, por lo que no mantiene conversaciones ni genera texto libre.
 
-El modelo esta pensado para integrarse en pipelines de OCR donde la deteccion de texto ya se ha resuelto y solo queda la fase de reconocimiento. Cubre tanto texto regular (horizontal, curvo) como escenarios dificiles: texto artistico, multi-orientado, texto en escenas naturales y numeros de casa. Su licencia Apache-2.0 facilita el uso comercial, y el tamano del repositorio (0,6 GB) permite desplegarlo en hardware modesto.
+El modelo sigue la estirpe CLIP4STR, que combina un codificador visual derivado de CLIP con un decodificador de texto autorregresivo para la transcripcion. Con 158.256.318 parametros (unos 158 M) y un repositorio de 0,6 GB en formato safetensors, esta pensado para integrarse en pipelines de OCR y digitalizacion documental donde se necesita reconocimiento preciso de recortes de texto.
 
-Es relevante ahora porque los resultados declarados por el autor en el leaderboard STR 2026.3 son competitivos en los benchmarks clasicos (IIIT5K 98,73 %, SVT 97,99 %, CUTE80 98,96 % de word accuracy) con un modelo de solo 158 M de parametros, lo que lo situa como una opcion ligera frente a reconocedores de mayor tamano.
+Su relevancia practica radica en el rendimiento reportado por el autor en los benchmarks clasicos de STR (IIIT5K, SVT, IC03, IC13, IC15, SVTP, CUTE80) y en conjuntos mas dificiles (Union14M-L, TextZoom, COCO-Text). La licencia Apache-2.0 facilita su uso comercial, aunque la procedencia de los datos de entrenamiento figura como desconocida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador visual tipo CLIP + decodificador de texto (CLIP4STR) |
+| Arquitectura | CLIP4STR (codificador visual tipo CLIP + decodificador de texto para STR); detalles internos no disponibles |
 | Parametros totales | 158.256.318 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (entrenado con datasets multilingues: MLT19, ReCTS, ArT, LSVT) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de reconocimiento, no de contexto textual) |
+| Tipos de cuantizacion | no disponible (pesos safetensors; no se documentan variantes GGUF/INT8) |
+| Idiomas soportados | no disponible (los datasets de entrenamiento incluyen texto latino y MLT19, multilingue, pero no se declara lista de idiomas) |
 | Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento: desconocido |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura CLIP4STR descrita en el paper arXiv:2305.14014: un backbone visual basado en CLIP que extrae caracteristicas de la imagen de entrada y un decodificador de texto que genera la secuencia de caracteres. El checkpoint corresponde a la variante "B" (base), con 158 M de parametros totales. El repositorio tiene un tamano de 0,6 GB y los pesos se distribuyen en safetensors.
+El modelo pertenece a la familia CLIP4STR, que emplea un backbone visual basado en CLIP para extraer caracteristicas de la imagen de entrada y un modulo de decodificacion de texto que produce la secuencia de caracteres. El paper de referencia (arXiv:2305.14014) describe este enfoque como un puente entre la representacion visual preentrenada de CLIP y el reconocimiento de texto en escena. La informacion disponible no detalla el numero exacto de capas, dimensiones ocultas ni el mecanismo de atencion concreto de esta variante B.
 
-Segun los metadatos de la model card, el entrenamiento utilizo los datasets COCO-Text, RCTW17, Uber-Text, ArT, LSVT, MLT19, ReCTS y TextOCR, ademas de una entrada etiquetada como OpenVINO. No se especifica el numero de tokens, la composicion exacta del dataset ni si hubo etapas de ajuste fino con RLHF o DPO (no aplicables a esta tarea). La model card no detalla innovaciones adicionales como decodificacion especulativa; el interes tecnico reside en el uso del espacio de representacion CLIP para alinear vision y texto en la fase de reconocimiento.
+En cuanto a datos de entrenamiento, la model card lista los datasets COCO-Text, RCTW17, Uber-Text, ArT, LSVT, MLT19, ReCTS, TextOCR y OpenVINO, lo que sugiere un entrenamiento sobre una mezcla amplia de texto en escena, incluyendo escenarios multilingues y de dominio abierto. No se especifica el numero de tokens ni de imagenes, la composicion exacta de la mezcla, ni si hubo etapas de ajuste fino supervisado adicionales (RLHF/DPO no aplica a esta tarea). Tampoco se documentan innovaciones tecnicas adicionales mas alla del propio diseno CLIP4STR.
 
 ## Capacidades
 
-- Reconocimiento de texto en escena a partir de imagenes recortadas (image-to-text).
-- Manejo de texto regular: horizontal, curvo y multi-orientado.
-- Reconocimiento de texto artistico y estilizado (benchmark artistic de Union14M-L).
-- Reconocimiento de numeros de casa y texto en escenas naturales (SVHN, COCO-Text).
-- Cobertura multilingue derivada de los datasets de entrenamiento (MLT19, ReCTS, ArT, LSVT), aunque la lista exacta de idiomas no esta documentada.
-- Tarea especializada STR; no es un modelo conversacional ni soporta tool calling, agentes ni generacion de codigo.
+- Reconocimiento de texto en escena a partir de recortes de imagen (image-to-text), devolviendo la cadena transcrita.
+- Manejo de texto regular y de escenas dificiles: curvado, multi-orientado, artistico, baja resolucion y texto en fotografias naturales.
+- Reconocimiento sobre dominios variados: documentos, senalizacion, texto en productos y escenas urbanas.
+- Soporte multilingue parcial derivado de los datasets de entrenamiento (MLT19, ReCTS), aunque sin lista declarada de idiomas.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo de vision especializado, no un LLM.
+- No dispone de modo thinking, vision general, audio ni generacion de texto libre.
 
 ## Casos de uso
 
-- Digitalizacion de documentos y facturas: tras una etapa de deteccion de lineas de texto, el modelo reconoce cada recorte y permite reconstruir el contenido textual para su indexacion o extraccion de campos.
-- Lectura de matricula o senalizacion en imagenes de trafico: su buen rendimiento en SVTP (96,59 %) y en texto multi-orientado lo hace adecuado para reconocer placas y rotulos en fotografias tomadas en angulo.
-- Accesibilidad: extraccion del texto presente en capturas de pantalla o fotografias para convertirlo en voz o en texto ampliable, aprovechando su ligereza para ejecutarse en dispositivos de borde.
-- Procesamiento de carteles y rotulos comerciales: el rendimiento en el benchmark artistic (86,44 %) permite leer tipografias decorativas en imagenes de retail o turismo.
-- Analisis de imagenes de redes sociales y moda: reconocimiento de texto sobreimpreso en fotografias (COCO-Text-V2, 83,09 % de word accuracy) para moderacion o etiquetado automatico.
-- Pipelines de OCR en produccion a gran escala: con 158 M de parametros y licencia Apache-2.0, se puede servir en CPU o GPU de gama media para procesar lotes masivos de recortes con coste bajo.
-- Reconocimiento de numeros en imagenes de calle (SVHN, 87,5 %): util en tareas de lectura de numeracion de portales o matriculas parciales.
+- Digitalizacion de documentos escaneados: el modelo transcribe recortes de lineas o palabras de facturas, formularios y tickets, integrándose en un pipeline OCR previo a la extraccion de campos estructurados.
+- Lectura de matricula y senalizacion: reconocimiento de texto en fotografias de vehiculos, carteles y paneles, aprovechando su buen rendimiento en SVT e IC13.
+- Procesamiento de texto en escenas naturales: transcripcion de rotulos y letreros en imagenes de calle, adecuado por sus resultados en IC15 y SVTP.
+- Analisis de texto artistico o estilizado: reconocimiento en logotipos y disenos con tipografias no estandar, respaldado por los resultados en el benchmark artistic de Union14M-L.
+- Extraccion de texto en imagenes de baja resolucion o zoom: util para recortes pequenos o ampliados, gracias a los resultados en TextZoom.
+- Moderacion y busqueda de contenido visual: indexacion de texto presente en imagenes subidas por usuarios para busqueda o filtrado, usando la salida del modelo como metadato.
+- Automatizacion de accesibilidad: generacion de transcripciones de texto en imagenes para lectores de pantalla en aplicaciones moviles.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (leaderboard STR 2026.3, run 1fdd03e82a93b0b2; no verificados de forma independiente):
+Resultados declarados por el autor en el model-index (no verificados de forma independiente; fuente: TysirAI str board 2026.6).
 
-| Dataset | Word accuracy | 1 - NED |
+| Dataset | Word accuracy (%) | 1 - NED (%) |
 |---|---|---|
 | IIIT5K | 98,73 | 99,63 |
 | SVT | 97,99 | 99,50 |
@@ -64,41 +64,39 @@ Resultados declarados por el autor (leaderboard STR 2026.3, run 1fdd03e82a93b0b2
 | TextZoom | 95,08 | 97,72 |
 | Union14M-L curve | 96,33 | 99,28 |
 | Union14M-L multi-oriented | 95,76 | 98,81 |
-| Union14M-L artistic | 86,44 | no disponible en el extracto |
+| Union14M-L artistic | no disponible en la informacion proporcionada | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 para 158 M de parametros; en la practica, menos de 2 GB incluyendo activaciones y buffers de imagen.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es sobredimensionada; tambien funciona en CPU para lotes pequenos.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con 4 GB o mas, e incluso en iGPU.
-- Opciones de despliegue: al ser un modelo de vision especializado, requiere el codigo de inferencia del autor o una implementacion compatible con CLIP4STR; no se documenta soporte nativo en vLLM, llama.cpp u Ollama. El tag OpenVINO sugiere posible exportacion a ese runtime.
+- VRAM estimada para inferencia: con 158 M de parametros en FP32 son aproximadamente 0,63 GB de pesos; en FP16 unos 0,32 GB. Sumando activaciones y buffers, cabe holgadamente en cualquier GPU consumer con 2 GB o mas.
+- GPU recomendadas: cualquier GPU moderna sirve; para lotes grandes se recomienda RTX 3060/4060 o superiores, y A100/H100 solo si se procesan volumenes masivos en paralelo.
+- Cabe en GPU consumer: si, incluidas GTX 1650, RTX 3050 y modelos integrados con suficiente memoria compartida.
+- Opciones de despliegue: al ser un modelo de vision con pesos safetensors y libreria propia (tysirai), el despliegue tipico es via PyTorch/TorchScript o exportacion a ONNX/OpenVINO (el dataset OpenVINO figura en la model card). No se documenta soporte nativo en vLLM, llama.cpp, Ollama o TGI, que estan orientados a LLM.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Word accuracy IIIT5K | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Word accuracy (IIIT5K) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CLIP4STR-B-STR (este) | 158 M | no aplica | 98,73 | Apache-2.0 | Hugging Face |
-| Alternativas STR comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| CLIP4STR-B-STR | 158 M | no aplica | 98,73 | Apache-2.0 | Hugging Face |
+| CLIP4STR (paper, variantes) | no disponible | no aplica | no disponible | no disponible | Repositorio del paper |
+| PARSeq / ABINet (STR clasicos) | no disponible | no aplica | no disponible | no disponible | Repositorios publicos |
 
-No se dispone de datos de benchmarks de modelos alternativos en la informacion proporcionada para establecer una comparacion cuantitativa fiable.
+No se dispone de datos comparativos verificados de otros modelos STR en la informacion proporcionada; la comparativa con alternativas concretas queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en reconocimiento de texto: no genera lenguaje libre, no razona y no soporta conversacion ni tool calling.
 - Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente (campo `verified: false`).
-- El rendimiento cae de forma notable en escenas naturales y texto artistico: COCO-Text-V2 83,09 % y artistic 86,44 %, frente a mas del 97 % en datasets controlados.
-- La lista exacta de idiomas soportados no esta documentada; la cobertura multilingue es inferida de los datasets, no garantizada.
-- La procedencia y licencia de los datos de entrenamiento figuran como "unknown", lo que puede afectar a auditorias de cumplimiento en produccion.
-- Riesgo de confusion en tipografias decorativas, texto muy degradado o baja resolucion; conviene combinar con un detector robusto y validacion posterior.
-- No se documentan sesgos especificos, pero al entrenar sobre datasets de escenas urbanas puede tener menor cobertura en dominios no representados.
+- El rendimiento cae en escenas muy dificiles: SVHN (87,50 %) y COCO-Text-V2 (83,09 %) son notablemente inferiores a los benchmarks limpios.
+- La procedencia de los datos de entrenamiento figura como desconocida, lo que impide evaluar sesgos o riesgos de copyright en los pesos.
+- No se declara una lista de idiomas soportados; el soporte multilingue es incierto fuera de los idiomas presentes en los datasets de entrenamiento.
+- Es un modelo de reconocimiento, no un LLM: no admite instrucciones en lenguaje natural, tool calling ni razonamiento.
+- Riesgo de error en texto ambiguo, tipografias extremas o imagenes con ruido; conviene validar con umbrales de confianza en produccion.
+- La licencia Apache-2.0 permite uso comercial, pero la incertidumbre sobre los datos de entrenamiento debe evaluarse en entornos con requisitos legales estrictos.
+- No se documentan variantes cuantizadas ni soporte en runtimes de inferencia de LLM; la integracion requiere el stack de la libreria tysirai o exportacion manual.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tysirai/CLIP4STR-B-STR
-- Paper CLIP4STR: https://arxiv.org/abs/2305.14014
-- Resultados del leaderboard STR: https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.3
-- Dataset IIIT5K-STR: https://huggingface.co/datasets/tysirai/IIIT5K-STR
-- Dataset SVT-STR: https://huggingface.co/datasets/tysirai/SVT-STR
-- Dataset IC03-STR: https://huggingface.co/datasets/tysirai/IC03-STR
-- Dataset Union14M-L-STR: https://huggingface.co/datasets/tysirai/Union14M-L-STR
+- Paper de referencia CLIP4STR: https://arxiv.org/abs/2305.14014
+- Resultados del leaderboard STR: https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.6

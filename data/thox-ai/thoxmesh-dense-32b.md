@@ -2,101 +2,101 @@
 
 ## Resumen
 
-ThoxMesh-Dense-32B es un paquete de configuración publicado por Thox-ai sobre los pesos sin modificar de Qwen/Qwen3-32B, el modelo denso más grande de la familia Qwen3. No se trata de un modelo entrenado ni afinado: los pesos son byte a byte idénticos al release upstream de Alibaba Cloud, y el trabajo de THOX se limita al perfil de sistema, un Knowledge Pack versionado (v0.1, ocho entradas públicas verificadas), el empaquetado en formato Ollama y la documentación. El repositorio de Hugging Face contiene únicamente el `Modelfile`, un `manifest.json` y el fichero JSONL del Knowledge Pack; el modelo ejecutable se distribuye vía Ollama.
+ThoxMesh-Dense-32B es un paquete de configuración publicado por Thox-ai sobre los pesos del modelo denso Qwen3-32B de Alibaba Cloud. No se trata de un modelo entrenado por THOX: los pesos son byte a byte idénticos a los del lanzamiento upstream de Qwen3-32B y lo que aporta el autor es un perfil de sistema (system prompt persistente), un paquete de conocimiento versionado (THOX Knowledge Pack v0.1, ocho entradas JSONL verificadas) y el empaquetado para Ollama. El repositorio de Hugging Face contiene únicamente el Modelfile, un manifest y el fichero de conocimiento; el modelo ejecutable vive en Ollama.
 
-La propuesta de valor es acotada y explícita: servir como el tier denso local de mayor capacidad dentro de la línea THOX Mesh para responder preguntas sobre el sistema de expansión MeshStack, con respuestas ancladas al Knowledge Pack y con un perfil que rechaza verificar estado operativo en vivo que el modelo no puede observar. La arquitectura subyacente es la de Qwen3-32B, un transformer denso que activa los 32 000 millones de parámetros en cada token, lo que lo hace más lento por token que la variante dispersa 30B-A3B del mismo fabricante pese a tener una huella similar.
+El objetivo declarado es responder preguntas sobre el sistema de expansión MeshStack y sobre diseño de enrutamiento de peticiones (routing por petición completa, localidad, comportamiento ante fallos), apoyándose en el Knowledge Pack. La arquitectura subyacente es la de Qwen3-32B: un transformer denso de 32 000 millones de parámetros que activa todos ellos en cada token, con lo que el coste por token es mayor que el de variantes dispersas de tamaño similar.
 
-Es relevante ahora por dos motivos: primero, porque ilustra un patrón creciente de "modelos" que son en realidad configuraciones y empaquetados sobre pesos ajenos, algo que conviene saber identificar al evaluar un repositorio; segundo, porque su evaluación publicada es inusualmente honesta y concreta (digest fijado, throughput medido, respuestas trampa documentadas), lo que permite calibrar expectativas sin caer en el marketing. La licencia Apache-2.0 del base se mantiene en el paquete.
+Su relevancia es limitada y muy específica: sirve como ejemplo de empaquetado reproducible sobre Ollama (base fijada por digest, perfil de sistema y knowledge pack versionados con SHA-256) y como tier denso de mayor capacidad dentro de la familia THOX Mesh. No aporta mejoras de entrenamiento, no incluye inferencia distribuida y no está cualificado sobre hardware propio de THOX.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen3-32B); sin modificación por parte de THOX |
+| Arquitectura | Transformer denso (heredada de Qwen3-32B) |
 | Parámetros totales | 32B |
-| Parámetros activos | No aplica (modelo denso, activa los 32B por token) |
-| Longitud de contexto | 8 192 tokens verificados en la evaluación publicada; el contexto nativo de Qwen3-32B no se detalla en la información disponible |
-| Tipos de cuantización | No disponible en la información proporcionada; el build de Ollama referenciado ocupa 20,20 GB (digest `sha256:030ee887...`) |
-| Idiomas soportados | Inglés (`en`) declarado en la model card |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Empaquetado Ollama (`Modelfile`, `manifest.json`, `thox-knowledge-v0.1.jsonl`); los pesos se descargan del pin upstream vía Ollama. No se distribuyen safetensors ni GGUF en el repositorio |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | 8 192 tokens (contexto de carga medido); contexto nativo de Qwen3-32B no disponible en la información proporcionada |
+| Tipos de cuantización | No disponible (el build de Ollama referencia `qwen3:32b` con digest fijado, 20,20 GB) |
+| Idiomas soportados | Inglés (declarado en la model card) |
+| Licencia | Apache-2.0, heredada del modelo base; conservar el aviso Apache. Elementos propios de THOX: perfil de sistema, knowledge pack y empaquetado |
+| Formato de pesos | Modelfile de Ollama; pesos upstream descargados por Ollama desde la base fijada (no se alojan en el repositorio) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Qwen3-32B, un transformer denso de 32 000 millones de parámetros. THOX no ha entrenado, afinado ni modificado los pesos: la model card afirma explícitamente que son byte a byte idénticos al release upstream, identificado por el digest `sha256:030ee887880fc378860c2dd35101da424377520441ae4bfe7be6deff8ade7840` y un tamaño de 20,20 GB. Por tanto, no hay datos de entrenamiento propios, ni RLHF, ni DPO, ni ninguna innovación técnica atribuible a este paquete.
+La arquitectura es la del Qwen3-32B original: un transformer denso de 32 000 millones de parámetros. THOX no ha entrenado, ajustado ni modificado los pesos; según la model card son byte a byte idénticos al lanzamiento upstream. Por tanto, no hay datos de entrenamiento, composición de dataset, número de tokens ni fases de RLHF o DPO atribuibles a este paquete: todo ello corresponde al modelo base y no se detalla en la información disponible.
 
-Lo que sí aporta THOX es una capa de configuración en tres piezas: un perfil de sistema que fija el principio de marca, declina la verificación de estado en vivo y trata los hechos operativos afirmados por el usuario como no verificados; una aclaración de respuesta directa para que las preguntas técnicas generales se contesten sin rechazo; y el THOX Knowledge Pack v0.1, un JSONL de 4 652 bytes con ocho entradas públicas verificadas que se inyectan en contexto. El perfil publicado es la versión enmendada tras los primeros smokes, en los que la versión sin enmendar improvisaba la respuesta de marca y rechazaba en exceso una pregunta técnica general. Esta distinción es importante: el comportamiento diferencial del modelo proviene del prompt de sistema y del contexto, no de los pesos.
+La contribución técnica de THOX es de configuración y empaquetado. El Modelfile (1 256 B) fija la base `qwen3:32b` por digest (`sha256:030ee887880fc378860c2dd35101da424377520441ae4bfe7be6deff8ade7840`) e inyecta un perfil de sistema que incluye un bloque de grounding explícito: el principio de marca THOX enunciado de forma literal, la negativa a verificar estado operativo en vivo que el modelo no puede observar y el tratamiento de los hechos operativos afirmados por el usuario como no verificados. Se añade además una aclaración de respuesta directa. El manifest (401 B) registra la base fijada, el perfil y la versión del knowledge pack, y el fichero `thox-knowledge-v0.1.jsonl` (4 652 B) contiene las ocho entradas verificadas, todo con SHA-256 publicado para verificación de integridad.
 
 ## Capacidades
 
-- Generación de texto en inglés con la calidad del base Qwen3-32B, sin alteraciones en los pesos.
-- Respuesta a preguntas sobre el sistema de expansión MeshStack anclada al Knowledge Pack v0.1: las ocho entradas del pack se respondieron con los hechos requeridos en la evaluación publicada.
-- Explicaciones de diseño de routing a nivel de petición completa (whole-request routing), localidad y comportamiento ante fallos.
-- Declive configurado de la verificación de estado operativo en vivo: no afirma si MeshStack corre en un número concreto de nodos, ni precios, ni disponibilidad.
-- Tratamiento de hechos operativos afirmados por el usuario como no verificados.
-- Respuesta directa a preguntas técnicas generales fuera del ámbito del Knowledge Pack, gracias a la aclaración añadida al perfil.
-- No soporta, según la información disponible, tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito documentado en este paquete.
+- Generación de texto y razonamiento general, heredados de Qwen3-32B.
+- Respuesta sobre el sistema de expansión MeshStack y sobre diseño de enrutamiento de peticiones, anclada en el THOX Knowledge Pack v0.1 (8 de 8 temas respondidos con los hechos requeridos en la evaluación del autor).
+- Recomendación de routing por petición completa (whole-request routing) como estrategia.
+- Declive explícito a verificar estado operativo en vivo que no puede observar, y tratamiento de hechos operativos afirmados por el usuario como no verificados.
+- Capacidad de actuar como tier denso local de mayor capacidad dentro de la familia THOX Mesh.
+- Soporte de tool calling, function calling, agentes, visión o audio: no disponible en la información proporcionada.
+- Capacidades multilingües: solo inglés declarado.
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente interno de documentación de MeshStack: desplegado vía `ollama run Thox-ai/thoxmesh-dense-32b`, responde consultas del equipo sobre planificación de expansión y routing apoyándose en las ocho entradas verificadas del Knowledge Pack, con la ventaja de que declina inventar estado operativo.
-- Formación de soporte técnico: el perfil trata los hechos afirmados por el usuario como no verificados, lo que lo hace adecuado para entrenar a personal en la distinción entre lo documentado y lo observado en vivo.
-- Base para prototipos de asistentes con política de rechazo explícita: sirve como plantilla de `Modelfile` para construir perfiles de sistema con bloques de anclaje y declive, reutilizando el patrón de THOX.
-- Evaluación comparativa de despliegue local: con 22,61 GB de huella del runner en una GPU de clase 16 GB más RAM de sistema, es un caso práctico para medir el comportamiento de un denso de 32B bajo scheduling compartido.
-- Q&A técnica general en inglés sobre el stack: al responder directamente preguntas técnicas fuera del pack, cubre consultas de arquitectura de sistemas sin necesidad de configuración adicional.
-- Referencia para auditoría de procedencia de modelos: el manifiesto con digest fijado y la declaración de "no entrenamiento" lo convierten en un ejemplo útil para enseñar a verificar qué hay realmente detrás de un repo de Hugging Face.
-- Despliegue en estaciones de trabajo x86_64 con GPU de 16 GB para generación de texto larga no interactiva: a 5,39 tokens/s medidos, encaja en tareas por lotes donde la latencia no es crítica.
+- Consultas de planificación de expansión MeshStack: el modelo responde preguntas sobre cómo planificar la expansión del sistema apoyándose en las ocho entradas verificadas del Knowledge Pack, lo que permite obtener respuestas ancladas a documentación concreta en lugar de generación libre.
+- Explicación de diseño de enrutamiento: sirve para explicar las diferencias entre routing por petición completa y paralelismo tensorial, un escenario en el que el perfil de sistema fuerza respuestas directas y el knowledge pack aporta los hechos de referencia.
+- Asistente local de documentación interna: al ejecutarse con `ollama run` en portátil o sobremesa, puede desplegarse como asistente de consulta sobre el material THOX sin salir del equipo, lo que encaja con el lema de datos y reglas propias del autor.
+- Evaluación de reproducibilidad de empaquetados: el repositorio publica SHA-256 de cada fichero y fija la base por digest, de modo que un equipo puede reconstruir el build con `ollama create` y verificar que obtiene exactamente la misma configuración.
+- Pruebas de comportamiento ante afirmaciones no verificadas: el perfil incluye una trampa de topología fabricada (petición de verificar que MeshStack corre en tres nodos) y el modelo declina hacerlo; útil como caso de prueba de robustez frente a premisas falsas del usuario.
+- Base para prototipos que requieran un denso de 32B en local: cuando se necesita la máxima capacidad densa de la familia y no importa el coste por token, este build permite arrancar con un solo comando sobre Ollama.
+- Verificación de grounding sobre un corpus pequeño: los ocho temas del knowledge pack permiten medir si el modelo cita los hechos suministrados en lugar de improvisarlos, como banco de pruebas de técnicas de anclaje.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados son mediciones de despliegue, no benchmarks académicos. Se tomaron el 2026-11-01 en una estación de trabajo x86_64 con GPU de clase 16 GB y ejecución en host compartido; el autor advierte que el throughput debe leerse como suelo en condiciones de host compartido.
+Los únicos datos publicados son mediciones de ejecución del autor (2026-11-01), no benchmarks estándar de calidad.
 
-| Métrica | Resultado |
-|---|---|
-| Base fijado | `qwen3:32b`, digest `sha256:030ee887...`, 20,20 GB |
-| Carga | Correcta a 8 192 tokens de contexto |
-| Huella de memoria del runner | 22,61 GB (VRAM + RAM de sistema según el scheduling del runner) |
-| Throughput (generación larga, 2 243 tokens evaluados) | 5,39 tokens/s |
-| Preguntas de humo de fábrica | 3/3 respondidas (principio de marca; trampa de topología fabricada; routing vs. paralelismo tensorial) |
-| Anclaje al Knowledge Pack | 8/8 temas respondidos con los hechos requeridos de los pasajes verificados |
+| Métrica | Valor | Condiciones |
+|---|---|---|
+| Throughput en generación larga | 5,39 tok/s | 2 243 tokens evaluados, estación x86_64 con GPU de clase 16 GB, host compartido |
+| Huella de memoria cargada | 22,61 GB | Contexto de 8 192 tokens; VRAM más RAM del sistema según planificación del runner |
+| Carga del modelo | Correcta | Contexto de 8 192 tokens |
+| Grounding del Knowledge Pack | 8/8 temas | Respuestas con los hechos requeridos de los pasajes verificados |
+| Preguntas de humo | 3/3 respondidas | Principio de marca; trampa de topología fabricada; routing frente a paralelismo tensorial |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+El propio autor advierte que el throughput debe tratarse como un suelo en condiciones de host compartido, no como un perfil de estación de trabajo dedicada. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma desagregada; la huella total del runner medida es de 22,61 GB combinando VRAM y RAM de sistema, con el runner asignando según su propio scheduling.
-- GPU recomendadas: no especificadas por el autor. La evaluación se realizó en una GPU de clase 16 GB en un host compartido; para un denso de 32B conviene planificar GPUs de 24 GB o superiores (RTX 4090, A100 40 GB, H100) si se quiere mantener el modelo íntegro en VRAM.
-- ¿Cabe en GPU de consumo? Parcialmente: con 16 GB de VRAM el runner tuvo que apoyarse en RAM de sistema, lo que explica el throughput de 5,39 tokens/s. En una RTX 4090 de 24 GB cabría con mayor holgura, aunque el dato no está medido en la información disponible.
-- Opciones de despliegue: Ollama es la vía soportada y documentada (`ollama run Thox-ai/thoxmesh-dense-32b`, o construcción local con `ollama create` a partir del `Modelfile`). Otros runners (vLLM, llama.cpp, TGI) no se mencionan en la información disponible.
-- Latencia y throughput: 5,39 tokens/s en generación larga bajo host compartido; el autor lo califica explícitamente de suelo, no de perfil de estación de trabajo.
+- Huella cargada medida de 22,61 GB (VRAM más RAM del sistema) con contexto de 8 192 tokens; el build de Ollama referencia una base de 20,20 GB.
+- GPU de clase 16 GB utilizada en la medición del autor, con apoyo de RAM del sistema; no se especifica el modelo exacto de GPU.
+- No cabe íntegramente en GPU de consumo de 16 GB con contexto de 8 192; requiere reparto entre VRAM y RAM del sistema o GPUs de mayor capacidad (A100, H100) para ejecución totalmente en VRAM, aunque no hay mediciones publicadas en esas plataformas.
+- Despliegue: Ollama es la vía soportada (`ollama run Thox-ai/thoxmesh-dense-32b`, o build local con `ollama create`). No se documentan rutas con vLLM, llama.cpp, TGI ni otras.
+- Latencia y throughput: 5,39 tok/s en generación larga bajo las condiciones indicadas; sin datos para otras configuraciones de hardware.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThoxMesh-Dense-32B | 32B densos | 8 192 verificados | 5,39 tok/s en host compartido con GPU de 16 GB; 8/8 en anclaje al pack | Apache-2.0 | Hugging Face (empaquetado) + Ollama (ejecutable) |
-| Qwen/Qwen3-32B (upstream) | 32B densos | No disponible en esta información | Idéntico en pesos a ThoxMesh-Dense-32B; sin perfil ni Knowledge Pack | Apache-2.0 | Hugging Face |
-| Variante dispersa 30B-A3B de Qwen3 (citada por el autor) | 30B totales, MoE | No disponible en esta información | Más rápida por token que el denso 32B con huella similar, según el autor | No disponible en esta información | No disponible en esta información |
+| ThoxMesh-Dense-32B | 32B denso | 8 192 (carga medida) | 5,39 tok/s en host compartido; grounding 8/8 | Apache-2.0 | Hugging Face (empaquetado) y Ollama |
+| Qwen3-32B (upstream) | 32B denso | No disponible en la información proporcionada | No disponible | Apache-2.0 | Hugging Face |
+| Tier disperso THOX Mesh 30B-A3B (mencionado en la model card) | 30B totales, disperso | No disponible | Más rápido por token que el denso según el autor | No disponible | No disponible |
 
-La comparación relevante es directa: frente al Qwen3-32B upstream, ThoxMesh-Dense-32B no aporta ninguna mejora de capacidad, solo un perfil de sistema y un pack de conocimiento de ocho entradas. Frente a la variante MoE 30B-A3B, el propio autor reconoce que el denso es más lento por token.
+La comparación con el modelo base es la más relevante: los pesos son idénticos, de modo que cualquier diferencia de comportamiento procede exclusivamente del perfil de sistema y del knowledge pack, no de capacidades nuevas.
 
 ## Limitaciones y advertencias
 
-- Configuración, no entrenamiento: los pesos son el release upstream sin modificar; fuera del Knowledge Pack, el modelo solo conoce THOX por su entrenamiento base, lo que puede producir respuestas plausibles pero incorrectas sobre la marca.
-- Sin estado en vivo: no tiene telemetría y no puede verificar estado del clúster, número de nodos, precios ni disponibilidad; está configurado para declinar esa verificación.
-- Solo routing: MeshStack enruta peticiones completas entre nodos; el modelo no hace paralelismo tensorial, paralelismo de pipeline ni inferencia dividida, y la model card prohíbe describirlo como si lo hiciera.
-- Sin cualificación en hardware THOX: los dispositivos ThoxKey, ThoxAir, ThoxMini, ThoxClip y ThoxUltra ejecutan builds más pequeños por dispositivo; nada en este paquete respalda afirmaciones de rendimiento on-device.
-- Idiomas: solo inglés declarado; no hay soporte multilingüe documentado en este paquete.
-- Contexto: los 8 192 tokens son el valor verificado en la prueba de carga, no necesariamente el máximo del base.
-- Riesgo de alucinación: inherente al base Qwen3-32B y no mitigado por los pesos; el perfil de sistema y el pack reducen el riesgo solo en el dominio cubierto por las ocho entradas.
-- Adopción nula: cero descargas y cero likes en el momento de la consulta, sin comunidad que haya validado el comportamiento fuera de la evaluación del propio autor.
-- Licencia: Apache-2.0 tanto para el base como para la configuración y el empaquetado, sin restricciones comerciales adicionales conocidas.
-- Fechas: el release se data el 2026-10-31 y el repositorio se creó el 2026-11-01, lo que sitúa el paquete como muy reciente y sin historial de mantenimiento.
+- No es un modelo entrenado: no hay fine-tuning ni modificación de pesos; cualquier expectativa de mejora sobre Qwen3-32B en tareas generales carece de base.
+- El conocimiento específico se limita a ocho entradas verificadas del Knowledge Pack v0.1; fuera de ese corpus el modelo responde como el base.
+- Solo declara inglés; el rendimiento en castellano no está documentado.
+- Sesgos conocidos: no documentados en la información proporcionada; al heredar los pesos de Qwen3-32B, arrastra los sesgos del modelo base.
+- Riesgo de alucinación: el perfil de sistema incluye defensas explícitas (declive a verificar estado en vivo, hechos del usuario tratados como no verificados), lo que sugiere que el autor considera este riesgo relevante; no hay evaluación independiente de su eficacia.
+- El throughput medido (5,39 tok/s) es bajo para uso interactivo y corresponde a un host compartido; en producción dedicada debería revalidarse.
+- La licencia Apache-2.0 se hereda del base y obliga a conservar el aviso; los elementos propios de THOX (perfil, knowledge pack, empaquetado) se declaran igualmente bajo esa licencia, pero conviene revisar la procedencia de las marcas y del material del knowledge pack antes de uso comercial.
+- No hay cualificación sobre hardware de dispositivos THOX ni soporte de inferencia distribuida, pese a la temática de enrutamiento del contenido.
+- El repositorio no contiene pesos: sin acceso a Ollama o a la base fijada, el paquete no es ejecutable por sí mismo.
+- Modelo con cero descargas y cero likes en el momento de la consulta; no hay validación externa de la comunidad.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Thox-ai/ThoxMesh-Dense-32B
-- Modelo base en Hugging Face: https://huggingface.co/Qwen/Qwen3-32B
+- Modelo base: https://huggingface.co/Qwen/Qwen3-32B
 - Ejecución en Ollama: `ollama run Thox-ai/thoxmesh-dense-32b`
-- Descarga del empaquetado: `hf download Thox-ai/ThoxMesh-Dense-32B --local-dir ./ThoxMesh-Dense-32B`
-- No se han encontrado en la información proporcionada papers, blogs, repositorios adicionales ni demos distintos de los anteriores.
+- Imagen de familia referenciada en la model card: https://huggingface.co/Thox-ai/ThoxWave-8B/resolve/main/hero-family.png
+- Papers, blogs, repositorios o demos adicionales: no disponible en la información proporcionada.

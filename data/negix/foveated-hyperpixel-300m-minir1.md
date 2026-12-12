@@ -2,100 +2,102 @@
 
 ## Resumen
 
-Foveated-HyperPixel 300M Mini-R1 es un modelo de lenguaje de 329,5 millones de parámetros desarrollado por el usuario Negix, entrenado desde cero para generación de texto y razonamiento en japonés. Su propuesta diferencial no es el tamaño, sino la arquitectura: en lugar de operar sobre tokens discretos convencionales, codifica las secuencias de bytes UTF-8 como micro-glifos en 2D y las procesa con una Pixel-U-Net, combinando Mixture-of-Depths (MoD), un módulo auxiliar JEPA y una memoria óptica foveada. Se distribuye bajo licencia Apache-2.0 y está pensado como experimento de investigación más que como modelo de producción.
+Foveated-HyperPixel 300M Mini-R1 es un modelo de lenguaje de 329,57 millones de parámetros desarrollado por el usuario Negix, entrenado desde cero para generación de texto y razonamiento en japonés. Su rasgo más diferencial es una arquitectura propia y no convencional que abandona la tokenización al uso: codifica las secuencias de bytes UTF-8 como micro-glifos en 2D y las procesa con una Pixel-U-Net, combinando Mixture-of-Depths (MoD), un objetivo auxiliar JEPA y una memoria óptica "foveada". El modelo se ha afinado con SFT de cadena de pensamiento pura y GRPO al estilo DeepSeek-R1, con un formato de etiquetas think y respuesta.
 
-El modelo se ha preentrenado con 17,83 mil millones de tokens en japonés procedentes de `HuggingFaceFW/fineweb-2` (subconjunto `jpn_Jpan`), alcanzando un BPB de validación de 0,9822, y posteriormente se ha ajustado con SFT de cadena de pensamiento pura y GRPO al estilo DeepSeek-R1, usando las marcas `### 思考:` y `### 回答:` para separar razonamiento y respuesta. El resultado es un modelo pequeño con modo de razonamiento explícito, pero con rendimiento muy por debajo de alternativas de tamaño similar en las pruebas publicadas por el propio autor.
+El modelo parte de un preentrenamiento sobre 17,83 mil millones de tokens en japonés procedentes de FineWeb-2 (subconjunto `jpn_Jpan`), con un BPB de validación de 0,9822 y un entrenamiento de aproximadamente 4,5 horas en una sola GPU B200. El repositorio ocupa 0,7 GB y los pesos se distribuyen en safetensors en BF16 (unos 660 MB). La licencia es Apache-2.0, lo que permite uso comercial.
 
-Es relevante ahora por dos motivos: explora una vía arquitectónica poco común (pixel-LLM con memoria foveada) y publica una evaluación comparativa honesta contra modelos japoneses consolidados como open-calm, en la que el modelo queda por detrás en la mayoría de métricas. Es, por tanto, una pieza interesante para investigación en arquitecturas alternativas, no una opción recomendable para despliegues reales.
+Es relevante ahora por su enfoque experimental: demuestra que es viable entrenar desde cero un modelo de razonamiento en japonés de escala pequeña con una arquitectura alternativa a los transformers token-based, y publica una evaluación comparativa en el mismo arnés frente a modelos japoneses establecidos como open-calm-medium, open-calm-1b y Qwen2.5-0.5B. No obstante, sus resultados en benchmarks estándar son modestos y deben interpretarse con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pixel-LLM: CNN de micro-glifos UTF-8 (16k), Pixel-U-Net (g=4), Mixture-of-Depths, JEPA auxiliar y memoria óptica foveada |
-| Parametros totales | 329.565.853 (329,30 M) |
-| Parametros activos | no disponible (MoD, no MoE; el número de capas activas por token no se detalla) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se menciona BF16 en safetensors) |
-| Idiomas soportados | japonés (`ja`) |
+| Arquitectura | Pixel-LLM propia: CNN de micro-glifos UTF-8 16k sin pérdida, Pixel-U-Net (g=4), Mixture-of-Depths, JEPA auxiliar y memoria óptica foveada |
+| Parametros totales | 329.565.853 (329,30M) |
+| Parametros activos | No es MoE; MoD con enrutamiento disperso Top-50% en preentrenamiento (no aplica como parámetros activos) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en BF16; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Japonés (ja) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (custom_code, requiere `trust_remote_code=True`) |
+| Formato de pesos | safetensors (BF16, ~660 MB); requiere `trust_remote_code=True` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es propietaria y se describe como "full-scratch". La entrada se codifica con una CNN de micro-glifos sin pérdida que convierte secuencias de bytes UTF-8 en píxeles 2D; después, una Pixel-U-Net con factor de agrupación g=4 comprime 4 tokens en un parche. El cuerpo se compone de un encoder de 2 capas con dimensión 640, un tronco de 10 capas con dimensión 1536 y 16 cabezas de atención, y un decoder de 2 capas con dimensión 640. Sobre esta base se añaden Mixture-of-Depths (que decide qué tokens pasan por cada capa), un módulo JEPA auxiliar y una memoria óptica foveada con fuga verificada (`leak = 0.000000`).
+La arquitectura es completamente original y no se basa en un transformer estándar. El modelo codifica las secuencias de bytes UTF-8 como micro-glifos en 2D mediante una CNN de 16k sin pérdida de información, y después las procesa con una Pixel-U-Net con factor de compresión g=4 (4 tokens comprimidos en 1 parche). El tronco consta de un encoder de 2 capas con dimensión 640, un trunk de 10 capas con dimensión 1536 y 16 cabezas, y un decoder de 2 capas con dimensión 640. Sobre esta base se añaden tres mecanismos: Mixture-of-Depths (MoD) con enrutamiento disperso Top-50%, un objetivo auxiliar JEPA con `lambda_jepa=0.15` y una memoria óptica foveada que codifica parches gruesos del pasado y aplica zoom Top-K mediante atención cruzada de memoria.
 
-El preentrenamiento usó 17,83 mil millones de tokens en japonés de fineweb-2 y se completó en aproximadamente 4,5 horas sobre una única GPU B200. El ajuste posterior combina SFT de cadena de pensamiento pura sobre `llm-jp/ft-llm-2027-sft-sample` y GRPO al estilo DeepSeek-R1, con un formato de prompt que separa razonamiento (`### 思考:`) y respuesta (`### 回答:`). No se detallan hiperparámetros de RL, composición exacta del dataset de SFT ni estrategias de decodificación especulativa.
+El preentrenamiento usó 17,83B de tokens japoneses de FineWeb-2 (`jpn_Jpan`), con un BPB de validación de 0,9822 y unas 4,5 horas en una B200. El post-entrenamiento consistió en SFT de cadena de pensamiento pura seguido de GRPO al estilo DeepSeek-R1, con el formato de etiquetas think y respuesta. Una particularidad de implementación: en inferencia, `config.force_full_trunk=True` (tronco completo con compuerta densa) es el valor por defecto para maximizar la precisión en prompts cortos; para activar el salto disperso real de parches hay que poner `force_full_trunk=False`. La memoria óptica foveada solo se invoca pasando `past_tiles=(B, N_tiles, T_len)`. El autor reporta una aceleración de 2,27x y una reducción del 55% de VRAM con el enrutamiento MoD disperso en un benchmark de 100M en H100.
 
 ## Capacidades
 
-- Generación de texto en japonés con modo de razonamiento explícito mediante etiquetas think y respuesta final.
-- Razonamiento de sentido común y conocimiento enciclopédico básico en japonés, con resultados por encima del azar en JCommonsenseQA y JMMLU.
-- Cadena de pensamiento entrenada por SFT y refinada con GRPO, orientada a problemas de elección múltiple.
-- Codificación de entrada a nivel de byte mediante micro-glifos, lo que en teoría evita problemas de tokenización en japonés.
-- Memoria foveada y Mixture-of-Depths como mecanismos internos de eficiencia (no expuestos como API).
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni multimodalidad.
-- Capacidad multilingüe limitada al japonés según la model card.
+- Generación de texto en japonés con modo de razonamiento explícito (cadena de pensamiento con etiquetas think y respuesta).
+- Razonamiento de múltiples pasos mediante el entrenamiento GRPO al estilo R1.
+- Codificación y decodificación a nivel de bytes UTF-8 mediante micro-glifos, sin tokenizador BPE convencional.
+- Memoria óptica foveada para contexto de parches pasados (invocable manualmente con `past_tiles`).
+- Enrutamiento disperso MoD opcional para reducir cómputo y VRAM en inferencia.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes: no disponible.
+- Capacidades multilingües: limitadas al japonés; no se documentan otros idiomas.
+- Capacidades de visión, audio o multimodalidad: no disponibles (pese a la terminología "pixel", el modelo es solo de texto).
 
 ## Casos de uso
 
-- Investigación en arquitecturas alternativas: sirve como banco de pruebas para estudiar pixel-LLMs, MoD y memoria foveada frente a transformers estándar, gracias a que el código es abierto (Apache-2.0) y el modelo es pequeño.
-- Experimentos académicos de razonamiento en japonés: permite reproducir el pipeline SFT + GRPO sobre un modelo de 329 M en una sola GPU, útil para docencia o validación de recetas de RL.
-- Evaluación de tokenización por bytes: al codificar UTF-8 como micro-glifos, es adecuado para estudiar cómo afecta la representación a nivel de byte al rendimiento en japonés frente a tokenizadores BPE.
-- Generación de texto japonés de baja exigencia en prototipos: respuestas cortas con temperatura baja y prompts estructurados, siempre con revisión humana, dado su BPB y F1 limitados.
-- Pruebas de eficiencia energética y de hardware: con 329 M de parámetros y 660 MB en BF16, cabe en GPUs de consumo y permite medir coste de inferencia de arquitecturas no convencionales.
-- Base para fine-tuning específico de dominio en japonés: al ser Apache-2.0 y pequeño, se puede adaptar a tareas acotadas (clasificación, extracción) con datasets propios, aunque partiendo de un rendimiento base modesto.
+- Investigación en arquitecturas alternativas: sirve como banco de pruebas reproducible para estudiar tokenización por micro-glifos, MoD y memoria foveada frente a transformers convencionales, dado su tamaño reducido y su entrenamiento documentado en una sola GPU.
+- Razonamiento en japonés de bajo coste: adecuado para prototipos de respuesta a preguntas de opción múltiple y tareas de sentido común en japonés, donde alcanza un 38,7% en JCommonsenseQA con solo 329M de parámetros.
+- Experimentación con decodificación y memoria: permite probar el efecto de `force_full_trunk` y de `past_tiles` en la precisión y el coste computacional, útil para estudiar el compromiso entre dispersión y calidad.
+- Fine-tuning académico: al ser Apache-2.0 y caber en una GPU de consumo en BF16, es viable para experimentos de SFT o GRPO sobre dominios japoneses específicos.
+- Docencia y divulgación: ilustra de forma práctica cómo se entrena un modelo de razonamiento desde cero con SFT de CoT y GRPO, con métricas BPB y benchmarks publicados.
+- Evaluación comparativa de modelos pequeños en japonés: su tabla de benchmarks en el mismo arnés permite situarlo frente a open-calm y Qwen2.5-0.5B en tareas de opción múltiple y comprensión lectora.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor, evaluados con el mismo harness y log-verosimilitud normalizada por bytes UTF-8:
+Evaluación en el mismo arnés (prompts idénticos y log-verosimilitud normalizada por bytes UTF-8), según la model card:
 
-| Modelo | Parametros | JCommonsenseQA (5 opciones) | JMMLU (4 opciones) | JSQuAD F1 | Wiki BPB (menor es mejor) |
+| Modelo | Params | JCommonsenseQA (5 opciones) | JMMLU (4 opciones) | JSQuAD F1 | Wiki BPB ↓ |
 |---|---|---|---|---|---|
-| Foveated-HyperPixel 300M (Base 17,8B) | 329 M | 37,7 % | 29,6 % | 16,7 | 1,1675 |
-| Foveated-HyperPixel 300M (Mini-R1 SFT) | 329 M | 38,7 % | 25,4 % | 15,8 | 1,2664 |
-| Foveated-HyperPixel 300M (Mini-R1 GRPO) | 329 M | 38,3 % | 25,0 % | 15,5 | 1,2635 |
-| cyberagent/open-calm-medium | 409 M | 45,0 % | 27,5 % | 31,3 | 0,9742 |
-| Qwen/Qwen2.5-0.5B | 494 M | 32,3 % | 28,3 % | 36,2 | 1,1372 |
-| cyberagent/open-calm-1b | 1.422 M | 42,7 % | 31,2 % | 27,9 | 0,9678 |
+| Foveated-HyperPixel 300M (Base 17.8B) | 329M | 37,7% | 29,6% | 16,7 | 1,1675 |
+| Foveated-HyperPixel 300M (Mini-R1 SFT) | 329M | 38,7% | 25,4% | 15,8 | 1,2664 |
+| Foveated-HyperPixel 300M (Mini-R1 GRPO) | 329M | 38,3% | 25,0% | 15,5 | 1,2635 |
+| cyberagent/open-calm-medium | 409M | 45,0% | 27,5% | 31,3 | 0,9742 |
+| Qwen/Qwen2.5-0.5B | 494M | 32,3% | 28,3% | 36,2 | 1,1372 |
+| cyberagent/open-calm-1b | 1.422M | 42,7% | 31,2% | 27,9 | 0,9678 |
 
-Línea base aleatoria: JCommonsenseQA 20,0 %, JMMLU 25,0 %. El ajuste SFT y GRPO mejora JCommonsenseQA respecto a la base, pero degrada JMMLU, JSQuAD F1 y BPB de Wikipedia.
+Línea base aleatoria: JCommonsenseQA = 20,0%, JMMLU = 25,0%. Menor Wiki BPB es mejor. El autor reporta además una aceleración de 2,27x y un -55% de VRAM con MoD disperso en un benchmark de 100M en H100.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: en torno a 0,7 GB de pesos más overhead de activaciones y caché; con `use_cache=False` el consumo adicional es moderado.
-- Cabe holgadamente en cualquier GPU de consumo con al menos 4 GB de VRAM (RTX 3050, RTX 4060, RTX 4090), así como en CPU para pruebas.
-- GPU recomendadas para entrenamiento o fine-tuning: una B200 fue suficiente para preentrenar 17,83 B tokens en ~4,5 h; para fine-tuning, A100 o H100 son adecuadas.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` es la vía documentada. No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI, y la arquitectura custom probablemente requiera adaptaciones.
-- Latencia y throughput: no disponibles. El uso de `use_cache=False` en el ejemplo de generación sugiere que la caché KV estándar no es aplicable directamente.
+- VRAM estimada para inferencia: los pesos en BF16 ocupan unos 660 MB; con activaciones y caché, la inferencia cabe holgadamente en GPUs de consumo con 8 GB o más. No se documentan requisitos exactos.
+- GPU recomendadas: cualquier GPU con soporte BF16; el autor entrenó en una B200. Para inferencia son suficientes RTX 3060/4060 (8-12 GB), RTX 4090 o superiores.
+- Cabe en GPU de consumo: sí, en BF16 en GPUs con 8 GB o más; en FP32 requeriría aproximadamente el doble.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` (único método documentado). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y la arquitectura `custom_code` probablemente no sea compatible con ellos sin portabilidad adicional.
+- Latencia y throughput: no disponibles de forma directa; el autor menciona una aceleración de 2,27x con MoD disperso en un benchmark de 100M en H100, pero no cifras absolutas para este modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | JCommonsenseQA | JMMLU | JSQuAD F1 | Wiki BPB | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|---|
-| Foveated-HyperPixel 300M Mini-R1 | 329 M | no disponible | 38,3 % | 25,0 % | 15,5 | 1,2635 | Apache-2.0 | Hugging Face |
-| cyberagent/open-calm-medium | 409 M | 1.024 tokens (estándar de la familia) | 45,0 % | 27,5 % | 31,3 | 0,9742 | Apache-2.0 | Hugging Face |
-| cyberagent/open-calm-1b | 1.422 M | 1.024 tokens (estándar de la familia) | 42,7 % | 31,2 % | 27,9 | 0,9678 | Apache-2.0 | Hugging Face |
-| Qwen/Qwen2.5-0.5B | 494 M | 32.768 tokens | 32,3 % | 28,3 % | 36,2 | 1,1372 | Apache-2.0 | Hugging Face |
+| Modelo | Params | Contexto | JCommonsenseQA | JMMLU | JSQuAD F1 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| Foveated-HyperPixel 300M Mini-R1 | 329M | No disponible | 38,7% (SFT) | 25,4% (SFT) | 15,8 | Apache-2.0 | Hugging Face |
+| cyberagent/open-calm-medium | 409M | No disponible | 45,0% | 27,5% | 31,3 | Apache-2.0 | Hugging Face |
+| Qwen/Qwen2.5-0.5B | 494M | No disponible | 32,3% | 28,3% | 36,2 | Apache-2.0 | Hugging Face |
+| cyberagent/open-calm-1b | 1.422M | No disponible | 42,7% | 31,2% | 27,9 | Apache-2.0 | Hugging Face |
 
-La comparativa muestra que, con menos parámetros que open-calm-medium, el modelo de Negix queda por detrás en tres de las cuatro métricas, aunque supera a Qwen2.5-0.5B en JCommonsenseQA. La ventana de contexto de los competidores se indica según sus especificaciones públicas; la del modelo evaluado no se publica.
+Frente a open-calm-medium (409M), el modelo de Negix queda por debajo en JCommonsenseQA, JMMLU, JSQuAD y Wiki BPB. Frente a Qwen2.5-0.5B, mejora en JCommonsenseQA pero empeora en JMMLU, JSQuAD y Wiki BPB. Frente a open-calm-1b, queda por debajo en todas las métricas pese a tener menos de la cuarta parte de parámetros, lo que es esperable por escala.
 
 ## Limitaciones y advertencias
 
-- Rendimiento inferior a modelos japoneses de tamaño comparable en JMMLU, JSQuAD F1 y BPB de Wikipedia, incluso tras SFT y GRPO.
-- El ajuste con RL degrada varias métricas respecto al modelo base (JMMLU de 29,6 % a 25,0 %, BPB de 1,1675 a 1,2635), lo que sugiere sobreajuste al formato de razonamiento.
-- Solo soporta japonés; no hay evidencia de capacidades multilingües.
-- Longitud de contexto no documentada, lo que impide planificar usos con documentos largos.
-- Riesgo elevado de alucinación y errores factuales por su tamaño y por el bajo rendimiento en conocimiento enciclopédico.
-- Requiere `trust_remote_code=True` y código custom, con el riesgo de seguridad y de mantenimiento que ello implica.
-- No se documenta soporte de tool calling, agentes ni integración con servidores de inferencia estándar.
-- Sin datos publicados sobre sesgos; al entrenarse sobre fineweb-2 en japonés, es esperable que herede sesgos del corpus web.
-- Licencia Apache-2.0 permite uso comercial, pero el estado experimental del modelo desaconseja producción sin validación exhaustiva.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta: no hay comunidad ni soporte.
+- Rendimiento modesto: en JMMLU el modelo SFT (25,4%) está en el nivel de la línea base aleatoria (25,0%), y en JSQuAD F1 (15,8) queda muy por debajo de open-calm-medium (31,3) y Qwen2.5-0.5B (36,2).
+- El post-entrenamiento degrada algunas métricas: el Wiki BPB empeora de 1,1675 (base) a 1,2664 (SFT) y 1,2635 (GRPO), y JMMLU cae de 29,6% a 25,4% tras SFT.
+- Solo japonés: no se documenta soporte multilingüe, por lo que no es adecuado para otros idiomas.
+- Longitud de contexto no documentada: limita su uso en tareas de contexto largo sin verificación previa.
+- Riesgo de alucinación: como todo modelo de razonamiento pequeño, puede generar cadenas de pensamiento plausibles pero incorrectas, especialmente en tareas de conocimiento factual.
+- Dependencia de código personalizado: requiere `trust_remote_code=True`, lo que implica ejecutar código del autor; conviene revisarlo antes de desplegar en producción.
+- Compatibilidad limitada: al usar `custom_code`, no hay soporte documentado para motores de inferencia estándar (vLLM, llama.cpp, Ollama, TGI), lo que complica el despliegue a escala.
+- Comportamiento de inferencia sensible a la configuración: el resultado depende de `force_full_trunk` y de si se pasa `past_tiles`; la memoria foveada no se activa por defecto.
+- Sesgos: no se documentan evaluaciones de sesgo; al entrenarse sobre FineWeb-2 en japonés, puede heredar sesgos del corpus web.
+- Licencia Apache-2.0: permite uso comercial, pero sin garantías del autor sobre idoneidad para producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Negix/Foveated-HyperPixel-300M-MiniR1
+- Modelo en Hugging Face: https://huggingface.co/Negix/Foveated-HyperPixel-300M-MiniR1
 - Dataset de preentrenamiento: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
 - Dataset de SFT: https://huggingface.co/datasets/llm-jp/ft-llm-2027-sft-sample
 - Modelo comparable open-calm-medium: https://huggingface.co/cyberagent/open-calm-medium

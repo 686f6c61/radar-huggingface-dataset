@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Définitions : bambocher - Dictionnaire de français Larousse",
-      "url": "https://www.larousse.fr/dictionnaires/francais/bambocher/7758",
-      "snippet": "bambocher - Définitions Français : Retrouvez la définition de bambocher, mais également la conjugaison de bambocher, ainsi que …"
-    },
-    {
-      "title": "bambocher/Qwen3.5-2B-heretic · Hugging Face",
-      "url": "https://huggingface.co/bambocher/Qwen3.5-2B-heretic",
-      "snippet": "Image-Text-to-Text model with 2B parameters. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "bambocher - Définitions, synonymes, conjugaison, exemples | Dico en ...",
-      "url": "https://dictionnaire.lerobert.com/definition/bambocher",
-      "snippet": "Définition, exemples et prononciation de bambocher : Faire la noce, faire la fête.…"
-    },
-    {
-      "title": "bambocher/Qwen3.5-0.8B-heretic-LoRA · Hugging Face",
-      "url": "https://huggingface.co/bambocher/Qwen3.5-0.8B-heretic-LoRA",
-      "snippet": "Instructions to use bambocher/Qwen3.5-0.8B-heretic-LoRA with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Libraries Transformers How to use bambocher/Qwen3.5-0.8B-heretic-LoRA with Transformers:"
-    },
-    {
-      "title": "bambocher — Wiktionnaire, le dictionnaire libre",
-      "url": "https://fr.wiktionary.org/wiki/bambocher",
-      "snippet": "Faire bamboche, faire la noce. Si vous voulez bien sérieusement travailler, j’ai quelques économies, je vous prêterai mois par mois …"
-    }
-  ]
+  "sources": []
 }

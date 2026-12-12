@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "MyselfSK048/hinglish-complaint-extractor-qwen3-0.6b-lora",
+  "slug": "myselfsk048-hinglish-complaint-extractor-qwen3-0-6b-lora",
+  "author": "MyselfSK048",
+  "url": "https://huggingface.co/MyselfSK048/hinglish-complaint-extractor-qwen3-0.6b-lora",
+  "created_at": "2026-12-12T03:40:49.000Z",
+  "updated_at": "2026-12-12T03:40:54.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en",
+    "hi"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "hinglish",
+    "information-extraction",
+    "saathi-mart",
+    "en",
+    "hi",
+    "base_model:Qwen/Qwen3-0.6B",
+    "base_model:adapter:Qwen/Qwen3-0.6B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 51844818,
+  "storage_human": "52 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-0.6B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

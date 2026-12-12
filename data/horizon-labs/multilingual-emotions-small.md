@@ -2,104 +2,112 @@
 
 ## Resumen
 
-Multilingual Emotions (small) es un clasificador de emociones multi-etiqueta desarrollado por Horizon-Labs que reproduce las 28 etiquetas del corpus GoEmotions (admiration, amusement, anger, ... , surprise, neutral) sobre texto en ingles y otros 35 idiomas. Se presenta como alternativa multilingue directa a los modelos GoEmotions solo en ingles como SamLowe/roberta-base-go_emotions: mantiene las mismas etiquetas y la misma salida sigmoidea multi-etiqueta, de modo que puede sustituir a estos sin reentrenar el pipeline de etiquetado.
+Multilingual Emotions (small) es un clasificador de emociones multi-etiqueta desarrollado por Horizon-Labs. Reutiliza las 28 etiquetas del corpus GoEmotions de Google (admiration, amusement, anger, ... , surprise, neutral) y las extiende a 36 idiomas, incluidos el castellano, el catalan no, pero si el espanol, aleman, frances, portugues, italiano, neerlandes, polaco, ruso, ucraniano, checo, rumano, sueco, danes, noruego, finlandes, hungaro, griego, turco, arabe, hebreo, persa, hindi, marathi, bengali, urdu, chino, japones, coreano, vietnamita, tailandes, indonesio, suajili, afrikaans, tatar y hausa.
 
-El modelo se construye sobre jhu-clsp/mmBERT-small, un encoder ModernBERT multilingue con 140.652.316 parametros totales, y se distribuye bajo licencia Apache-2.0. Incluye ficheros ONNX para CPU y navegador (transformers.js) y un fichero `thresholds.json` con umbrales por etiqueta ajustados sobre el conjunto de validacion de GoEmotions, pensado para sustituir el umbral fijo de 0,5, especialmente en etiquetas raras como grief, pride, relief o nervousness.
+El modelo se presenta como una alternativa multilingue directa a clasificadores GoEmotions solo en ingles como SamLowe/roberta-base-go_emotions: mantiene las mismas etiquetas y la misma salida sigmoide multi-etiqueta, de modo que puede sustituir a esos modelos sin cambiar el esquema de etiquetas. Esta construido sobre jhu-clsp/mmBERT-small, un encoder ModernBERT multilingue de 140.652.316 parametros (141M), con licencia Apache-2.0.
 
-Su relevancia actual reside en que cubre 36 idiomas con un unico modelo de 141M parametros, con un rendimiento en BRIGHTER (textos humanos en 28 idiomas) claramente superior al de los modelos solo en ingles, y con un coste de inferencia muy bajo que permite despliegue en CPU y en el navegador. Existe una version mayor, multilingual-emotions-base (308M), con mayor precision.
+Su relevancia practica esta en el segmento de modelos pequenos: 141M parametros permiten inferencia en CPU, en el navegador via transformers.js y en entornos con recursos limitados, manteniendo cobertura de 36 idiomas y un rendimiento en GoEmotions test (macro-F1 de 0.494 con umbrales ajustados) proximo al de modelos solo en ingles mas grandes. Incluye ficheros ONNX cuantizados y umbrales por etiqueta calibrados sobre el conjunto de validacion de GoEmotions.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT / mmBERT-small) para clasificacion de texto multi-etiqueta |
-| Parametros totales | 140.652.316 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Encoder transformer (ModernBERT, base jhu-clsp/mmBERT-small) |
+| Parametros totales | 140.652.316 (141M) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ONNX int8 (`onnx/model_quantized.onnx`, 268 MB); pesos fp32 en safetensors; dtype q8 en transformers.js |
+| Tipos de cuantizacion | ONNX int8 (model_quantized.onnx, 268 MB); fp32 en safetensors; dtype q8 en transformers.js |
 | Idiomas soportados | 36: en, de, fr, es, pt, it, nl, pl, ru, uk, cs, ro, sv, da, no, fi, hu, el, tr, ar, he, fa, hi, mr, bn, ur, zh, ja, ko, vi, th, id, sw, af, tt, ha |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, ONNX (fp32 e int8) |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer ModernBERT de la familia mmBERT, concretamente la variante small de jhu-clsp, adaptada a clasificacion multi-etiqueta mediante una cabeza de clasificacion con activacion sigmoidea: cada una de las 28 etiquetas recibe una probabilidad independiente, de forma que un texto puede activar varias emociones o solo `neutral`. No se trata de un modelo generativo ni de un modelo de lenguaje, sino de un clasificador discriminativo.
+El modelo es un encoder transformer de tipo ModernBERT en su variante multilingue pequena (mmBERT-small, 141M parametros). La cabeza de clasificacion es multi-etiqueta con activacion sigmoide: cada una de las 28 etiquetas GoEmotions recibe una probabilidad independiente, de modo que un texto puede activar varias emociones simultaneamente o solo la etiqueta neutral. Se distribuye ademas un fichero thresholds.json con un umbral por etiqueta calibrado sobre el conjunto de validacion de GoEmotions, y un ekman_mapping.json que agrupa las 28 etiquetas en las 6 emociones de Ekman (anger, disgust, fear, joy, sadness, surprise) tomando el maximo por grupo.
 
-El entrenamiento parte de los datos de GoEmotions (google-research-datasets/go_emotions) y del conjunto Horizon-Labs/go-emotions-multilingual. La model card indica que los benchmarks se usaron solo para evaluacion y que se eliminaron los textos de entrenamiento que tambien aparecian en ellos. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset multilingue ni si hubo fases de ajuste adicionales mas alla del fine-tuning supervisado. Como innovaciones practicas destacan los umbrales por etiqueta ajustados sobre validacion (`thresholds.json`), el mapeo a las 6 emociones de Ekman (`ekman_mapping.json`) y los artefactos ONNX cuantizados para CPU y navegador, con una concordancia del 98,7% frente a fp32 en 448 textos de prueba con las 28 etiquetas umbralizadas a 0,5.
+El entrenamiento parte del checkpoint jhu-clsp/mmBERT-small y se afina sobre los datasets google-research-datasets/go_emotions y Horizon-Labs/go-emotions-multilingual. La model card indica que los conjuntos de evaluacion (GoEmotions test y BRIGHTER) se usaron solo para evaluacion y que se eliminaron del entrenamiento los textos que tambien aparecian en ellos. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset multilingue ni si se aplicaron tecnicas de RLHF o DPO (no procede en un clasificador de este tipo).
 
 ## Capacidades
 
 - Clasificacion de emociones multi-etiqueta con las 28 etiquetas de GoEmotions (admiration, amusement, anger, annoyance, approval, caring, confusion, curiosity, desire, disappointment, disapproval, disgust, embarrassment, excitement, fear, gratitude, grief, joy, love, nervousness, optimism, pride, realization, relief, remorse, sadness, surprise, neutral).
-- Salida de probabilidad independiente por etiqueta mediante sigmoide, con umbrales especificos por etiqueta disponibles en `thresholds.json`.
-- Agrupacion a las 6 emociones de Ekman (anger, disgust, fear, joy, sadness, surprise) tomando el maximo por grupo con `ekman_mapping.json`.
-- Cobertura multilingue en 36 idiomas, con textos nativos (no traducciones) en el benchmark BRIGHTER.
-- Inferencia en CPU y en navegador mediante ONNX y transformers.js.
-- Integracion con la pipeline `text-classification` de transformers y con text-embeddings-inference; endpoints compatibles.
-- No soporta generacion de texto, tool calling, agentes, vision ni audio: es exclusivamente un clasificador.
+- Salida de probabilidad independiente por etiqueta mediante sigmoide, con umbrales por etiqueta incluidos en thresholds.json.
+- Agrupacion en las 6 emociones de Ekman mediante ekman_mapping.json (maximo por grupo).
+- Cobertura multilingue de 36 idiomas, incluido el espanol.
+- Inferencia en CPU y en navegador mediante ONNX y transformers.js (dtype q8).
+- Compatible con la pipeline text-classification de transformers y con text-embeddings-inference y endpoints compatibles.
+- No soporta tool calling, function calling, agentes, generacion de texto ni vision: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Moderacion de comunidades multilingues: clasificar comentarios en 36 idiomas y activar revision humana cuando predominen etiquetas como anger, disgust o disapproval, usando los umbrales por etiqueta para reducir falsos positivos.
-- Analisis de sentimiento y emociones en encuestas de clientes: procesar respuestas abiertas en varios idiomas y agregar las 28 etiquetas o las 6 de Ekman para construir cuadros de mando por mercado.
-- Monitorizacion de redes sociales en tiempo real: el modelo de 141M y su version ONNX int8 de 268 MB permiten inferencia en CPU a bajo coste sobre grandes volumenes de comentarios.
-- Atencion al cliente: enrutar tickets segun la emocion detectada (por ejemplo, fear o nervousness a soporte prioritario) y medir la evolucion emocional de conversaciones multi-turno.
-- Investigacion en ciencias sociales y psicologia: etiquetar corpus multilingues con un esquema estandar y reproducible (GoEmotions + mapeo Ekman), con la ventaja de que los textos BRIGHTER son nativos y no traducciones.
-- Analisis de resenas de producto: extraer emociones por resena y por idioma para detectar problemas de satisfaccion en mercados concretos sin desplegar un modelo por lengua.
-- Procesamiento en el navegador o en el borde: con transformers.js y `dtype: "q8"` se puede clasificar texto localmente sin enviar datos a un servidor, util para aplicaciones de bienestar o privacidad.
+- Moderacion de comunidades multilingues: clasificar comentarios de foros y redes en 36 idiomas y activar revision humana cuando se detecten etiquetas como anger, disgust o annoyance por encima del umbral calibrado, sin necesidad de un modelo distinto por idioma.
+- Analisis de sentimiento y emociones en encuestas de satisfaccion: procesar respuestas abiertas en espanol, aleman, frances y portugues con un unico modelo de 141M, agregando las probabilidades por etiqueta para construir paneles de experiencia de cliente.
+- Monitorizacion de reputacion de marca en redes sociales: inferir emociones por publicacion y agrupar en las 6 categorias de Ekman para detectar picos de fear o sadness asociados a incidentes, usando el mapeo ekman_mapping.json.
+- Enrutamiento de tickets de soporte: asignar automaticamente tickets con emociones negativas (anger, disappointment, annoyance) a colas prioritarias, aprovechando la salida multi-etiqueta para no perder matices.
+- Analisis de salud mental asistido (con supervision profesional): detectar senales de sadness, grief o nervousness en textos de usuarios para priorizar revision por parte de equipos clinicos; el modelo no es un diagnostico y requiere validacion experta.
+- Investigacion en linguistica computacional: comparar la distribucion de emociones entre idiomas sobre el corpus BRIGHTER o sobre datos propios, dado que el modelo comparte espacio de etiquetas en los 36 idiomas.
+- Procesamiento en el navegador o en el borde: integrar el modelo ONNX int8 (268 MB) en una extension o web app con transformers.js para clasificar texto localmente sin enviar datos a un servidor.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card. Macro-F1 en GoEmotions test (5.427 comentarios de Reddit en ingles, 28 etiquetas) y macro-F1 en BRIGHTER (textos humanos en 28 idiomas, agrupados a 6 y a 4 emociones, media sobre idiomas).
+Resultados publicados en la model card. GoEmotions test: 5.427 comentarios de Reddit en ingles, 28 etiquetas, macro-F1 a umbral 0.5 y con umbrales ajustados sobre validacion. BRIGHTER: textos etiquetados por humanos en 28 idiomas, agrupados en 6 emociones (o 4: anger, fear, joy, sadness), macro-F1 medio entre idiomas.
 
-| Modelo | Licencia | GoEmotions @0.5 | GoEmotions umbral ajustado | BRIGHTER 6 emociones | BRIGHTER 4 emociones | Etiquetas |
+| Modelo | Licencia | GoEmotions macro-F1 @0.5 | GoEmotions macro-F1 (umbrales ajustados) | BRIGHTER 6 emociones | BRIGHTER 4 emociones | Etiquetas |
 |---|---|---|---|---|---|---|
-| Este modelo (141M) | Apache-2.0 | 0,447 | 0,494 | 0,406 | 0,432 | 28 GoEmotions, multilingue |
-| multilingual-emotions-base (308M) | Apache-2.0 | 0,473 | 0,516 | 0,420 | 0,449 | 28 GoEmotions, multilingue |
-| SamLowe/roberta-base-go_emotions (125M) | MIT | 0,450 | 0,519 | 0,282 | 0,291 | 28 GoEmotions, ingles |
-| AnasAlokla/multilingual_go_emotions | MIT | 0,455 | 0,538 | 0,337 | 0,355 | 28 GoEmotions, multilingue |
-| j-hartmann/emotion-english-distilroberta-base (82M) | no indicada | — | — | 0,297 | 0,315 | 7 etiquetas, ingles |
-| MilaNLProc/xlm-emo-t (278M) | no indicada | — | — | — | 0,456 | 4 etiquetas, multilingue |
+| multilingual-emotions-small (141M) | Apache-2.0 | 0.447 | 0.494 | 0.406 | 0.432 | 28 GoEmotions, multilingue |
+| multilingual-emotions-base (308M) | Apache-2.0 | 0.473 | 0.516 | 0.420 | 0.449 | 28 GoEmotions, multilingue |
+| SamLowe/roberta-base-go_emotions (125M) | MIT | 0.450 | 0.519 | 0.282 | 0.291 | 28 GoEmotions, ingles |
+| AnasAlokla/multilingual_go_emotions | MIT | 0.455 | 0.538 | 0.337 | 0.355 | 28 GoEmotions, multilingue |
+| j-hartmann/emotion-english-distilroberta-base (82M) | no indicada | no disponible | no disponible | 0.297 | 0.315 | 7 etiquetas, ingles |
+| MilaNLProc/xlm-emo-t (278M) | no indicada | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+Ademas, la model card indica que onnx/model_quantized.onnx (int8, 268 MB) coincide con fp32 en el 98,7% de 448 textos de prueba con las 28 etiquetas umbralizadas a 0.5.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo fp32 ocupa aproximadamente 0,56 GB en pesos (141M parametros), por lo que cabe holgadamente en cualquier GPU consumer; la version ONNX int8 reduce el artefacto a 268 MB.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Para lotes grandes, cualquier GPU consumer reciente (RTX 3060, RTX 4090) o profesional (A100, H100) acelera el throughput, pero no es necesaria.
-- Cabe en cualquier GPU consumer y en CPU; el despliegue en navegador es viable con transformers.js y `dtype: "q8"`.
-- Opciones de despliegue: transformers (pipeline `text-classification`), ONNX Runtime, transformers.js, text-embeddings-inference y endpoints compatibles.
+- Inferencia en fp32: aproximadamente 0,56 GB de pesos (141M parametros x 4 bytes), holgado en cualquier GPU consumer y ejecutable en CPU.
+- Inferencia ONNX int8: fichero de 268 MB; cabe en dispositivos de borde y en el navegador.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Para lotes grandes, cualquier GPU consumer (RTX 3060, RTX 4090) o profesional (A100, H100) acelera el throughput.
+- Cabe en GPU consumer: si, en todas las del mercado actual, dado su tamano.
+- Despliegue: transformers (pipeline text-classification), ONNX Runtime, transformers.js en navegador, text-embeddings-inference y endpoints compatibles.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este modelo | 141M | no disponible | 36 | Apache-2.0 | Hugging Face, ONNX, transformers.js |
-| multilingual-emotions-base | 308M | no disponible | multilingue | Apache-2.0 | Hugging Face |
-| SamLowe/roberta-base-go_emotions | 125M | no disponible | ingles | MIT | Hugging Face |
-| AnasAlokla/multilingual_go_emotions | no disponible | no disponible | multilingue | MIT | Hugging Face |
-| j-hartmann/emotion-english-distilroberta-base | 82M | no disponible | ingles | no indicada | Hugging Face |
+| Criterio | multilingual-emotions-small | multilingual-emotions-base | SamLowe/roberta-base-go_emotions | AnasAlokla/multilingual_go_emotions |
+|---|---|---|---|---|
+| Parametros | 141M | 308M | 125M | no disponible |
+| Contexto | no disponible | no disponible | no disponible | no disponible |
+| Idiomas | 36 | multilingue (no detallado) | ingles | multilingue |
+| GoEmotions macro-F1 (ajustado) | 0.494 | 0.516 | 0.519 | 0.538 |
+| BRIGHTER 6 emociones | 0.406 | 0.420 | 0.282 | 0.337 |
+| Licencia | Apache-2.0 | Apache-2.0 | MIT | MIT |
+| Formato | safetensors, ONNX | safetensors, ONNX | safetensors | safetensors |
 
-Frente a los modelos solo en ingles, la ventaja principal es la cobertura de 36 idiomas con un unico artefacto y un rendimiento en BRIGHTER muy superior (0,406 frente a 0,282 de SamLowe y 0,297 de j-hartmann en 6 emociones). Frente a multilingual-emotions-base, la version small es mas ligera pero algo menos precisa (0,494 frente a 0,516 en GoEmotions con umbrales ajustados). Frente a AnasAlokla/multilingual_go_emotions, este modelo obtiene peor macro-F1 en GoEmotions (0,494 frente a 0,538) pero mejor en BRIGHTER (0,406 frente a 0,337).
+La comparativa muestra el compromiso clasico: los modelos solo en ingles o con mas parametros obtienen mejor macro-F1 en GoEmotions test, pero el modelo de Horizon-Labs supera claramente a los alternativos en BRIGHTER, que mide rendimiento real en 28 idiomas. Frente a multilingual-emotions-base, la version small pierde entre 0,02 y 0,03 puntos de macro-F1 a cambio de menos de la mitad de parametros.
 
 ## Limitaciones y advertencias
 
-- El rendimiento en GoEmotions con umbral fijo de 0,5 es bajo (0,447 macro-F1); es necesario usar los umbrales por etiqueta de `thresholds.json` para obtener resultados razonables, especialmente en etiquetas raras.
-- Las etiquetas proceden de anotaciones de Reddit en ingles; su transferencia a otros dominios y registros (texto formal, prensa, legal) puede degradarse.
-- El modelo clasifica emociones, no sentimiento positivo/negativo ni intencion; no debe usarse como unico criterio en decisiones sensibles.
-- Riesgo de sesgo: las etiquetas originales de GoEmotions reflejan la distribucion y los sesgos de los anotadores de Reddit en ingles; la calibracion en idiomas con menos datos puede ser desigual.
-- No es un modelo generativo: no puede explicar sus predicciones ni generar texto; para razonamiento o generacion hay que combinarlo con otro modelo.
-- La licencia Apache-2.0 permite uso comercial, pero se recomienda validar el modelo en el dominio concreto antes de produccion.
-- No se detalla la longitud maxima de contexto soportada; conviene truncar entradas largas segun la configuracion del tokenizador de mmBERT-small.
+- Es un clasificador de emociones, no un modelo generativo: no responde preguntas ni mantiene conversaciones.
+- Riesgo de falsos positivos y negativos en etiquetas raras (grief, pride, relief, nervousness); la model card recomienda usar thresholds.json en lugar del umbral fijo 0.5.
+- El rendimiento en BRIGHTER (0.406 en 6 emociones) es moderado; no debe tratarse como una verdad absoluta sobre el estado emocional de una persona.
+- Los datos de entrenamiento principales son comentarios de Reddit en ingles (GoEmotions); el comportamiento en dominios muy distintos (clinico, legal, literario) puede degradarse.
+- No se detalla la composicion del dataset multilingue ni el volumen de datos por idioma; el rendimiento puede variar notablemente entre los 36 idiomas, y los menos representados (tt, ha, sw, af) probablemente rindan peor.
+- Posibles sesgos heredados de Reddit y de los anotadores de GoEmotions, incluyendo sesgos culturales y de genero en la percepcion de emociones.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo base mmBERT-small debe verificarse igualmente; no se indican restricciones adicionales.
+- No usar para diagnostico de salud mental ni para decisiones automatizadas de alto impacto sin revision humana.
+- El contexto maximo no esta documentado en la informacion disponible; textos largos pueden truncarse.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Horizon-Labs/multilingual-emotions-small
 - Version base (308M): https://huggingface.co/Horizon-Labs/multilingual-emotions-base
+- Version de 6 emociones basicas + neutral: https://huggingface.co/Horizon-Labs/multilingual-basic-emotions-base
 - Demo en el navegador: https://huggingface.co/spaces/Horizon-Labs/multilingual-emotions
 - Modelo base mmBERT-small: https://huggingface.co/jhu-clsp/mmBERT-small
 - Dataset GoEmotions: https://huggingface.co/datasets/google-research-datasets/go_emotions
-- Dataset multilingue: https://huggingface.co/datasets/Horizon-Labs/go-emotions-multilingual
-- Benchmark BRIGHTER: https://huggingface.co/datasets/brighter-dataset/BRIGHTER-emotion-categories
-- Alternativa en ingles: https://huggingface.co/SamLowe/roberta-base-go_emotions
+- Dataset multilingue de entrenamiento: https://huggingface.co/datasets/Horizon-Labs/go-emotions-multilingual
+- Dataset BRIGHTER (evaluacion): https://huggingface.co/datasets/brighter-dataset/BRIGHTER-emotion-categories
+- Alternativa solo en ingles: https://huggingface.co/SamLowe/roberta-base-go_emotions
 - Alternativa multilingue: https://huggingface.co/AnasAlokla/multilingual_go_emotions
-- Alternativa en ingles (7 etiquetas): https://huggingface.co/j-hartmann/emotion-english-distilroberta-base
-- Alternativa multilingue (4 etiquetas): https://huggingface.co/MilaNLProc/xlm-emo-t
+- Alternativa 7 emociones en ingles: https://huggingface.co/j-hartmann/emotion-english-distilroberta-base
+- Alternativa XLM-EMO: https://huggingface.co/MilaNLProc/xlm-emo-t

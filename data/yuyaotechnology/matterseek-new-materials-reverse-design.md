@@ -2,90 +2,89 @@
 
 ## Resumen
 
-MatterSeek-New-Materials-Reverse-Design es un modelo publicado por Yuyao Technology (China) bajo el paraguas de su plataforma MatterSeek, presentada como un "modelo fundacional universal para la predicción de nuevos materiales". El modelo se distribuye en Hugging Face con la etiqueta de pipeline `text-generation`, pero su arquitectura real descrita en la model card es una red neuronal jerárquica propietaria (HNN, *hierarchical neural network*) orientada al razonamiento físico sobre descriptores de materiales, no un transformer de lenguaje convencional. El repositorio ocupa 0,8 GB y admite instrucciones en chino e inglés.
+MatterSeek-New-Materials-Reverse-Design es un modelo publicado por Yuyao Technology (China) orientado al diseno inverso de nuevos materiales inorganicos y organicos. A pesar de estar etiquetado en Hugging Face con el pipeline `text-generation`, el propio autor lo describe como un modelo fundacional no-LLM ("non-LLM") guiado por razonamiento fisico, cuyo objetivo es romper el acoplamiento entre composicion, estructura, proceso y propiedades en espacios de alta dimension.
 
-El problema que aborda es el diseño inverso de materiales: dado un conjunto de propiedades objetivo (y opcionalmente restricciones de elementos químicos), el modelo devuelve composición, estructura cristalina y parámetros de proceso de síntesis. La propuesta del autor es sustituir ciclos de I+D basados en prueba y error por un flujo de predicción con validación experimental en su propio laboratorio automatizado, con el que realimentan el modelo de forma recursiva.
+El modelo recibe como entrada propiedades objetivo en lenguaje natural, metricas de propiedades personalizadas y restricciones de elementos (seleccionables desde una tabla periodica interactiva), y devuelve composiciones candidatas, estructuras cristalinas y parametros de proceso de sintesis. Segun la model card, el autor valida las predicciones mediante un bucle cerrado con experimentos de laboratorio automatizado 24/7, con caracterizacion por XRD y SEM/EDS, y reentrena el modelo con los datos reales recogidos.
 
-La relevancia del lanzamiento es doble: por un lado, la compañía lo ha presentado públicamente como disponible de forma gratuita para investigadores a través de su web y de Hugging Face; por otro, su licencia es un EULA propio (`yuyaotechnology-matterseek-eula`) y la práctica totalidad de la arquitectura, los datos de entrenamiento y los pesos son propietarios, lo que limita su evaluación independiente. No se publican parámetros, longitud de contexto ni resultados de benchmarks en la información disponible.
+Es relevante ahora porque propone un paradigma de I+D de materiales basado en diseno inverso y sintesis de precision en lugar del ensayo-error tradicional. El repositorio ocupa 0,8 GB y declara soporte de chino e ingles, con una licencia propia EULA de Yuyao Technology. No se han publicado en la informacion disponible datos sobre arquitectura concreta, numero de parametros ni longitud de contexto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | HNN (hierarchical neural network) propietaria con razonamiento físico; *backbone* compartido sobre huella de 1.035 descriptores y 192 submodelos expertos agrupados en 17 dominios verticales |
+| Arquitectura | no disponible (descrito como "physics-driven, non-LLM") |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se describe como MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | chino (zh) e inglés (en) |
-| Licencia | `yuyaotechnology-matterseek-eula` (licencia propia, categoría "other") |
-| Formato de pesos | no disponible (repositorio de 0,8 GB; no se especifica safetensors, GGUF ni otro) |
+| Idiomas soportados | chino (zh) e ingles (en) |
+| Licencia | yuyaotechnology-matterseek-eula (licencia propia, "other") |
+| Formato de pesos | no disponible (tamano del repo: 0,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe una arquitectura propietaria denominada HNN, con un diseño de dos niveles: un *backbone* compartido que aprende representaciones de materiales a partir de una huella de 1.035 descriptores y, sobre él, 192 submodelos expertos de segundo nivel agrupados en 17 dominios verticales, cada uno ajustado con materiales de su especialidad. El autor afirma que el 92 % del modelo es de desarrollo propio y que incorpora restricciones físicas en el razonamiento. No se especifican el número de tokens de entrenamiento, la composición del corpus, ni si se aplicaron técnicas de RLHF o DPO.
+La model card no detalla la arquitectura interna mas alla de describirla como "physics-reasoning-driven" y explicitamente "non-LLM". Menciona un nucleo con "multi-module computation" y "concurrent function calls within the same topology", mediante el cual se invocan submodelos de dominio especifico para completar la prediccion de propiedades o la inversion de composicion. Tambien afirma que el 92% de los algoritmos son de desarrollo propio y que el modelo maneja 1.035 descriptores de materiales.
 
-El entrenamiento se presenta como un bucle cerrado: el laboratorio interno de Yuyao ejecuta experimentos automatizados de forma continua (24/7) y los datos experimentales reales se realimentan para reentrenamiento en línea. La validación se describe mediante análisis de fases por XRD y morfología/composición por SEM/EDS, comparando valores medidos con predicciones. No hay información pública sobre el volumen de datos experimentales, la metodología de ajuste ni innovaciones de inferencia como decodificación especulativa o atención lineal; la etiqueta `text-generation` del repositorio no se corresponde con una descripción técnica de un LLM.
+En cuanto al entrenamiento, el autor indica que combina algoritmos avanzados con datos experimentales de alto estandar y que existe un bucle de realimentacion: el laboratorio interno ejecuta experimentos automatizados de forma continua, recoge datos reales y los reinyecta para entrenamiento online del modelo. No se especifican numero de tokens, composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Tampoco se detallan innovaciones como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Diseño inverso de materiales: a partir de propiedades objetivo, devuelve composición, estructura y parámetros de proceso.
-- Diseño directo con métricas de propiedad personalizables definidas por el usuario.
-- Entrada selectiva mediante tabla periódica interactiva, sin necesidad de *prompts* especializados.
-- Filtrado por restricciones de composición elemental para reducir el espacio de candidatos.
-- Cobertura declarada de materiales inorgánicos y orgánicos.
-- Invocación concurrente de submodelos de dominio mediante llamadas a funciones dentro de la misma topología.
-- Visualización multidimensional de resultados (composición, estructura, proceso).
-- Entrada en lenguaje natural con instrucciones químicas, en chino o inglés.
-- No se documentan capacidades de *tool calling* genérico, razonamiento multi-paso tipo agente, visión, audio ni modo *thinking*.
+- Diseno inverso de materiales: a partir de propiedades objetivo, genera composicion, proceso y estructura predichos.
+- Entrada selectiva sin prompts profesionales: seleccion de elementos desde una tabla periodica interactiva.
+- Filtrado por restricciones de elementos para acotar rapidamente el espacio de materiales candidatos.
+- Metricas de propiedades personalizables para diseno directo bajo demanda.
+- Visualizacion multidimensional de resultados para apoyo a la decision.
+- Entrada en lenguaje natural de quimica, metricas objetivo y restricciones elementales.
+- Invocacion de submodelos de dominio para prediccion de propiedades o inversion de composicion.
+- Salida de composiciones y estructuras cristalinas recomendadas junto con parametros de sintesis.
+- Soporte bilingue chino-ingles.
+- No se documentan en la informacion disponible capacidades de tool calling generico, agentes multi-paso, vision, audio ni modo de razonamiento extendido al estilo de los LLM.
 
 ## Casos de uso
 
-- Diseño inverso de aleaciones: el investigador fija propiedades mecánicas o térmicas objetivo y restringe los elementos permitidos; el modelo propone composiciones candidatas y parámetros de proceso para validación en horno.
-- Descubrimiento de materiales para baterías: definiendo densidad energética y estabilidad electroquímica como métricas, se obtienen composiciones y estructuras candidatas que se contrastan por XRD antes de sintetizar.
-- Optimización de catalizadores: con restricciones de metales disponibles y actividad objetivo, el modelo filtra el espacio de composiciones y sugiere rutas de síntesis.
-- Formulación de polímeros y materiales orgánicos: ajuste de propiedades térmicas o mecánicas mediante métricas personalizadas y validación en el *loop* experimental del proveedor.
-- Exploración con restricciones de suministro: filtrado por elementos críticos o de coste elevado para rediseñar materiales con alternativas abundantes.
-- Aceleración de ciclos de I+D internos: sustitución de campañas de prueba y error por una primera fase de predicción, reservando el laboratorio para los candidatos con mayor confianza.
-- Docencia y prototipado en ciencia de materiales: uso de la demo pública para explorar relaciones composición-estructura-propiedad antes de comprometer recursos experimentales.
+- Descubrimiento de aleaciones y compuestos inorganicos: el investigador introduce las propiedades mecanicas o termicas deseadas y el modelo devuelve composiciones candidatas con estructura y parametros de sintesis, reduciendo el numero de experimentos de prueba y error.
+- Formulacion de materiales organicos: definiendo metricas de propiedad personalizadas, el modelo propone composiciones organicas y condiciones de proceso para su validacion en laboratorio.
+- Exploracion acotada por elementos: usando el filtro de restricciones elementales se puede limitar la busqueda a elementos disponibles o economicos, obteniendo candidatos viables industrialmente en lugar de combinaciones teoricas inviables.
+- Planificacion de sintesis: la salida incluye parametros de proceso, lo que permite pasar directamente a la programacion de experimentos en plataformas de sintesis automatizada.
+- Validacion cerrada con caracterizacion: los resultados predichos se contrastan con XRD y SEM/EDS en el laboratorio del proveedor, sirviendo como servicio de I+D externalizado para empresas sin laboratorio propio.
+- Aceleracion de I+D en baterias, catalisis o recubrimientos: al predecir propiedades y estructura de forma simultanea, el equipo puede priorizar familias de materiales antes de invertir en campanas experimentales largas.
+- Integracion en plataformas web de diseno de materiales: la interfaz de tabla periodica interactiva y la visualizacion multidimensional permiten ofrecer el modelo como herramienta de autoservicio a quimicos e ingenieros no especialistas en machine learning.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente aporta cifras de caracterizacion interna (92% de algoritmos de desarrollo propio, 1.035 descriptores de materiales) que no constituyen benchmarks comparables con MMLU, HumanEval, GSM8K ni metricas estandar de ciencia de materiales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,8 GB, pero no se especifica el formato de pesos ni los requisitos de ejecución local.
+- VRAM estimada para inferencia: no disponible; el repositorio pesa 0,8 GB, lo que sugiere que la inferencia podria caber en GPU de consumo, pero no se confirma en la documentacion.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; el tamaño del repositorio sugiere que podría caber en GPUs de consumo, pero la arquitectura HNN con 192 submodelos expertos y el servicio de inferencia multi-módulo descrito impiden confirmarlo.
-- Opciones de despliegue: la vía documentada es la plataforma MatterSeek (web y Hugging Face Space). No se mencionan vLLM, llama.cpp, Ollama ni TGI, coherente con una arquitectura no transformer.
+- Compatibilidad con GPU de consumo: no confirmada; por el tamano del repositorio es plausible, pero no hay datos oficiales.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; el acceso parece plantearse via la demo en Hugging Face Spaces y la plataforma web del proveedor.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MatterSeek-New-Materials-Reverse-Design | no disponible | no disponible | HNN propietaria con submodelos expertos y loop experimental | EULA propio | Hugging Face y plataforma web |
-| Modelos GNN de materiales (p. ej. MEGNet, SchNet, CGCNN) | no disponible en esta ficha | N/A | Redes de grafos sobre estructuras cristalinas | Código abierto en su mayoría | Repositorios académicos |
-| LLMs generalistas con conocimiento químico (p. ej. Llama, Qwen) | no disponible en esta ficha | no disponible en esta ficha | Transformer decoder | Licencias abiertas o comunitarias | Hugging Face |
-
-La comparación cuantitativa no es posible con la información disponible: no se publican parámetros, contexto ni métricas de MatterSeek, y los modelos GNN académicos y los LLM generalistas no ofrecen el mismo flujo de diseño inverso con validación experimental cerrada.
+No disponible. La informacion proporcionada no incluye modelos comparables de diseno inverso de materiales ni datos de rendimiento que permitan una comparacion rigurosa con alternativas como GNoME, MACE-MP o MatterGen.
 
 ## Limitaciones y advertencias
 
-- Opacidad técnica: no se publican parámetros, contexto, datos de entrenamiento ni metodología de evaluación, lo que impide una verificación independiente de las capacidades declaradas.
-- Licencia EULA propia: las condiciones de uso comercial, redistribución y modificación dependen de un texto legal específico que debe revisarse antes de cualquier uso en producción.
-- Etiqueta de pipeline engañosa: el repositorio figura como `text-generation`, pero la arquitectura descrita no es un modelo de lenguaje; conviene no asumir comportamiento de LLM.
-- Idiomas limitados a chino e inglés; no se documenta soporte de castellano.
-- Riesgo de alucinación y de predicciones no físicamente válidas: aunque el autor declara restricciones físicas, no hay datos públicos de precisión ni de tasas de error por dominio.
-- Dependencia del ecosistema del proveedor: el valor del bucle cerrado (laboratorio automatizado, XRD, SEM/EDS) solo está disponible a través de Yuyao Technology.
-- Modelo en fase beta según la propia model card; la versión y los submodelos pueden cambiar sin aviso.
-- Sesgos potenciales derivados de los datos experimentales internos del proveedor, cuya composición y cobertura no se detallan.
+- La model card no publica arquitectura, parametros ni contexto, lo que dificulta una evaluacion tecnica independiente y la reproducibilidad.
+- El pipeline declarado en Hugging Face es `text-generation`, pero el autor lo describe como non-LLM; esta discrepancia puede confundir a quien espere un modelo de lenguaje convencional.
+- Solo se declaran los idiomas chino e ingles; no hay soporte documentado de castellano ni de otras lenguas.
+- Licencia propia EULA de Yuyao Technology: es imprescindible revisar el archivo LICENSE antes de cualquier uso comercial, ya que las condiciones no son las de una licencia open source estandar.
+- Las predicciones se presentan validadas por el laboratorio interno del proveedor, pero no se aportan metricas de error, sesgo ni tasas de exito publicas.
+- Riesgo de alucinacion o de propuestas fisicamente inviables no cuantificado en la informacion disponible.
+- No hay evidencia publica de benchmarks ni de evaluaciones por terceros.
+- El modelo esta orientado a dominios de ciencia de materiales; su uso fuera de ese ambito no esta documentado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/YuyaoTechnology/MatterSeek-New-Materials-Reverse-Design
-- Space de demostración: https://huggingface.co/spaces/YuyaoTechnology/MatterSeek
-- Vídeo de demostración del producto: https://huggingface.co/YuyaoTechnology/MatterSeek/resolve/main/%E4%BA%A7%E5%93%81%E4%BD%BF%E7%94%A8-2.mp4
-- Sitio oficial: https://www.yuyaomatterseek.net
-- Nota de prensa del lanzamiento global: https://www.einnews.com/pr_news/951736921/yuyao-technology-launches-matterseek-globally-platform-now-available-for-free-to-researchers-worldwide
+- Modelo base relacionado: https://huggingface.co/YuyaoTechnology/MatterSeek
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/YuyaoTechnology/MatterSeek
+- Web oficial: https://www.yuyaomatterseek.net
+- Pagina industrial: https://www.yuyaomatterseek.com/industry/industry_en.html
+- Acceso a la plataforma web: https://www.yuyaomatterseek.com/webModel/login?redirect=/instructionsForUse
+- Video de demostracion de producto: https://huggingface.co/YuyaoTechnology/MatterSeek/resolve/main/%E4%BA%A7%E5%93%81%E4%BD%BF%E7%94%A8-2.mp4
+- Video promocional: https://huggingface.co/YuyaoTechnology/MatterSeek/resolve/main/%E5%85%AC%E5%8F%B8-%E4%BF%AE%E6%94%B92.mp4
+- Casos practicos de I+D: https://huggingface.co/YuyaoTechnology/MatterSeek-New-Materials-Reverse-Design/resolve/main/Practical%20Case.mp4

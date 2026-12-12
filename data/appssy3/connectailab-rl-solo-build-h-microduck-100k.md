@@ -2,79 +2,85 @@
 
 ## Resumen
 
-MicroDuck-100k es un checkpoint de aprendizaje por refuerzo (PPO) para el control de locomocion de un robot bipedo denominado MicroDuck, desarrollado por ConnectAI Lab dentro de su serie SoloBuild. No es un modelo de lenguaje ni un transformer generativo: es una politica neuronal (actor-critic) entrenada en el simulador fisico MuJoCo para que el robot aprenda a mantenerse erguido y caminar con calzado plano (shoes), sin ruedas, sobre superficies con friccion estandar. El repositorio se publica bajo los tags reinforcement-learning, ppo, bipedal-robot, mujoco, microduck, robotics y sim2real.
+MicroDuck-100k es un checkpoint de aprendizaje por refuerzo (PPO) para el control de locomoción de un robot bípedo denominado MicroDuck, desarrollado por ConnectAI Lab dentro de su serie SoloBuild. No se trata de un modelo de lenguaje ni de un transformer generativo: es una política neuronal (actor-critic) entrenada en el simulador físico MuJoCo para que un robot de dos patas con pies planos aprenda a mantenerse erguido y a caminar hacia delante. El autor reporta más de 10.750 iteraciones de entrenamiento (con hasta 17.500 en el checkpoint de equilibrio) y lo describe como «más de mil millones de intentos» de caída y recuperación.
 
-El entrenamiento reportado por el autor supera las 10.750 iteraciones (mas de 100k pasos de episodio, descritos en la model card como "mil millones de intentos") y produce varios artefactos: pesos PyTorch del actor-critic con normalizador de observaciones, un checkpoint adicional de equilibrio erguido con recuperacion ante empujones, y dos exportaciones ONNX para inferencia ligera y despliegue sim2real en tiempo real. La frecuencia de control es de 50 Hz y la red es un MLP pequeno ([256, 256, 128]), lo que lo hace adecuado para ejecucion embebida.
+El modelo resuelve el problema clásico de control de locomoción bípeda: mantener una velocidad de avance objetivo (1,2 m/s) minimizando la oscilación lateral, el gasto de par motor y el impacto de contacto, con capacidad de recuperación ante empujones aleatorios. Es relevante para quienes trabajan en sim2real y robótica de bajo coste, porque se distribuye tanto en PyTorch (`.pt`) como en ONNX (`.onnx`) para inferencia ligera en tiempo real, con un bucle de control a 50 Hz.
 
-Su relevancia es acotada pero concreta: sirve como referencia reproducible de un pipeline completo de RL con PPO para robotica bipeda, incluyendo ingenieria de funcion de recompensa multiobjetivo, exportacion a ONNX y material audiovisual de validacion. No debe confundirse con un modelo fundacional: su utilidad esta ligada a la plataforma MicroDuck y a tareas de locomocion.
+Arquitectura MLP de tres capas [256, 256, 128] para política y valor, acción continua de par, licencia declarada MIT en la model card (aunque el campo de licencia del repositorio aparece como no disponible). El repositorio tiene un tamaño declarado de 0,0 GB, lo que sugiere que los pesos podrían no estar efectivamente alojados en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MLP actor-critic (politica PPO, espacio de acciones continuo); redes [256, 256, 128] para actor y critico |
-| Parametros totales | no disponible (red MLP pequena; el autor no publica el recuento exacto) |
+| Arquitectura | MLP actor-critic (política [256, 256, 128] y valor [256, 256, 128]) para PPO con espacio de acciones continuo |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje; observacion vectorial de estado por paso) |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos PyTorch `.pt` y exportaciones ONNX; no se documentan cuantizaciones) |
-| Idiomas soportados | no aplica (modelo de control roboticо, sin capacidades linguisticas) |
-| Licencia | MIT (segun la model card); el campo de licencia de Hugging Face figura como no disponible |
-| Formato de pesos | PyTorch (`.pt`) y ONNX (`.onnx`) |
+| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (se distribuye en fp32 PyTorch y ONNX) |
+| Idiomas soportados | no aplica (modelo de control robótico) |
+| Licencia | MIT según la model card; el campo de licencia del repositorio figura como no disponible |
+| Formato de pesos | `.pt` (PyTorch) y `.onnx` (ONNX Runtime) |
 
 ## Arquitectura y entrenamiento
 
-La politica es una red neuronal de tipo perceptron multicapa con capas ocultas [256, 256, 128], separada en actor (media y desviacion de una gaussiana sobre el espacio de acciones de par continuo) y critico (estimador del valor de estado). El algoritmo es PPO con recorte epsilon = 0,2, factor de descuento gamma = 0,99, GAE lambda = 0,95, tasa de aprendizaje 3e-4 con decaimiento lineal y optimizador Adam. El bucle de control opera a 50 Hz (0,02 s por paso), lo que impone un requisito de baja latencia en inferencia.
+La política es una red MLP de tres capas ocultas [256, 256, 128] que produce la media y desviación de una distribución gaussiana sobre acciones de par continuo; el crítico es otra MLP de la misma topología que estima el valor de estado. Se entrena con PPO con recorte (clip ratio 0,2), factor de descuento 0,99, GAE con lambda 0,95, Adam con tasa de aprendizaje 3e-4 y decaimiento lineal. El bucle de control opera a 50 Hz (0,02 s), pensado para servocontrol de baja latencia.
 
-El entorno de entrenamiento es MuJoCo, con el robot bipedo MicroDuck equipado con calzado plano (no ruedas) y friccion de contacto estandar. La funcion de recompensa es multiobjetivo y combina cinco terminos: recompensa por velocidad de avance en el eje x (objetivo de 1,2 m/s), penalizacion por velocidad lateral |v_y| para reducir el balanceo tipico de la marcha bipeda, recompensa de supervivencia por mantener la posicion erguida en cada paso, penalizacion cuadratica del par articular para evitar sobrecalentamiento de actuadores, y una bonificacion de recuperacion ante fuerzas externas aleatorias (empujones). El autor reporta mas de 10.750 iteraciones de entrenamiento y un checkpoint adicional de 17.500 iteraciones orientado a equilibrio erguido y recuperacion.
+El entrenamiento se realiza en MuJoCo con pies planos (calzado, sin ruedas) y una función de recompensa multiobjetivo: velocidad de avance (objetivo 1,2 m/s), penalización de velocidad lateral, recompensa de supervivencia, penalización cuadrática del par motor y recompensa por recuperación tras empujones aleatorios. La model card menciona dos checkpoints principales: `duck_walk_10750.pt` (10.750 iteraciones, con normalizador de observaciones) y `duck_velstand_17500.pt` (17.500 iteraciones, equilibrio y recuperación ante fuerzas externas), además de dos exportaciones ONNX (`alpha_walking.onnx` y `alpha_stand.onnx`). No se detalla el número exacto de tokens ni de muestras, ni la composición del dataset (no aplica en el sentido de LLM), ni si hubo fases de ajuste fino adicionales.
 
 ## Capacidades
 
-- Control de locomocion bipeda con calzado plano: genera comandos de par continuo para mantener la marcha a una velocidad objetivo de 1,2 m/s.
-- Equilibrio estatico y erguido: el checkpoint `duck_velstand_17500.pt` y `alpha_stand.onnx` estan orientados a mantener la posicion vertical.
-- Recuperacion ante perturbaciones: el entrenamiento incluye empujones aleatorios y recompensa explicita de restauracion de postura.
-- Reduccion de balanceo lateral: la penalizacion de velocidad lateral busca una marcha mas estable en el eje transversal.
-- Eficiencia energetica: la penalizacion del par cuadrado favorece politicas de actuacion mas suaves.
-- Inferencia ligera: exportacion ONNX para ejecucion en runtime con latencia compatible con 50 Hz.
-- No soporta tool calling, agentes, razonamiento multi-paso, vision, audio ni capacidades multilingues.
+- Locomoción bípeda hacia delante a velocidad objetivo de 1,2 m/s sobre pies planos con fricción de contacto estándar.
+- Mantenimiento de postura erguida y equilibrio estático mediante el checkpoint `alpha_stand.onnx`.
+- Recuperación de la postura tras perturbaciones externas (empujones) gracias a la recompensa de resistencia y restauración.
+- Minimización de oscilación lateral y de gasto de par para reducir calentamiento de actuadores.
+- Inferencia en tiempo real a 50 Hz mediante ONNX Runtime, apta para despliegue sim2real.
+- Control continuo de par en las articulaciones (no discreto), con política gaussiana.
+- No soporta tool calling, agentes multi-paso, visión, audio ni capacidades multilingües: es un controlador de robot, no un modelo fundacional.
 
 ## Casos de uso
 
-- Control en simulacion de un robot bipedo: cargar `alpha_walking.onnx` en MuJoCo y cerrar el bucle de control a 50 Hz para reproducir la marcha entrenada; util como banco de pruebas de la politica antes de transferirla.
-- Despliegue sim2real en la plataforma MicroDuck: el checkpoint ONNX esta pensado para ejecucion en tiempo real en el hardware del robot, con el normalizador de observaciones incluido en los pesos PyTorch.
-- Estudio de ingenieria de recompensas: la funcion multiobjetivo documentada sirve como plantilla para experimentos de locomocion bipeda con PPO en MuJoCo, modificando pesos y observando el efecto en la marcha.
-- Evaluacion de robustez ante perturbaciones: usar el checkpoint de equilibrio con empujones aleatorios para medir la capacidad de recuperacion y comparar variantes de politica.
-- Docencia y divulgacion de RL: el repositorio incluye un video de validacion (`replay.mp4`) y material audiovisual, lo que facilita explicar un pipeline PPO completo desde el entrenamiento hasta la exportacion.
-- Base para ajuste fino con PPO: partir de los pesos `.pt` para reentrenar con nuevas condiciones de friccion, terreno o morfologia del robot, aprovechando el normalizador de observaciones ya ajustado.
-- Integracion en pipelines de validacion automatica: el formato ONNX permite ejecutar la politica en CI sin dependencia de PyTorch, comprobando que la exportacion produce acciones coherentes.
+- Control de locomoción de un robot bípedo de bajo coste: la política ONNX se ejecuta a 50 Hz en un microcontrolador o SBC para generar consignas de par en cada articulación, sustituyendo controladores analíticos por una política aprendida.
+- Investigación en sim2real: el par de checkpoints (caminar y mantenerse erguido) permite estudiar la transferencia de MuJoCo a hardware real y medir la brecha de dominio.
+- Pruebas de robustez ante perturbaciones: el checkpoint `duck_velstand_17500.pt` sirve para evaluar la recuperación ante empujones laterales y frontales en banco de pruebas.
+- Benchmarking de algoritmos de RL: al publicar hiperparámetros y recompensa, se puede reproducir el entrenamiento y comparar PPO frente a SAC o TD3 en la misma tarea.
+- Educación y divulgación en robótica: los archivos `replay.mp4` y el canal de YouTube permiten ilustrar el proceso de entrenamiento y los fallos intermedios.
+- Prototipado rápido de políticas de marcha: la exportación ONNX facilita integrar el controlador en simuladores o gemelos digitales sin dependencia de PyTorch.
+- Validación de funciones de recompensa: el diseño multiobjetivo documentado sirve como plantilla para experimentar con pesos y términos de penalización en otras plataformas bípedas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas de recompensa final, velocidad media alcanzada, tasa de caidas ni comparaciones con otras politicas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas cuantitativas de recompensa final, distancia recorrida, tasa de caídas ni comparación con líneas base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; una red MLP de tres capas con anchos de 256, 256 y 128 ocupa del orden de unos pocos cientos de kilobytes en float32, por lo que cabe en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no se requiere GPU dedicada; cualquier GPU moderna (RTX 3060 o superior) sobra para inferencia. Para reentrenamiento con PPO en MuJoCo, se recomienda al menos una GPU consumer de gama media y CPU con buen rendimiento monohilo para la simulacion.
-- Cabe en GPU consumer: si, en practicamente cualquier modelo; tambien en CPU y en hardware embebido compatible con ONNX Runtime.
-- Opciones de despliegue: ONNX Runtime (recomendado por el autor para sim2real), PyTorch para carga de los `.pt`, y el simulador MuJoCo para el bucle fisico. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles de forma explicita; el diseno apunta a un bucle de control a 50 Hz (20 ms por paso), lo que exige que la inferencia ONNX se complete muy por debajo de ese margen.
+- VRAM estimada para inferencia: muy baja, coherente con una MLP de tres capas; no se dispone de cifra exacta al no publicarse el número de parámetros.
+- GPU recomendadas: no es necesaria GPU; una CPU moderna basta para inferencia ONNX a 50 Hz. Para entrenamiento, cualquier GPU consumer reciente (RTX 3060 o superior) es suficiente por el tamaño reducido de la red.
+- Cabe en GPU consumer: sí, con amplio margen; también en SBC tipo Raspberry Pi o Jetson Nano para el bucle de control.
+- Opciones de despliegue: ONNX Runtime (recomendado por el autor), PyTorch nativo para reevaluación o reentrenamiento, y MuJoCo para simulación.
+- Latencia y throughput estimados: el bucle de control está fijado a 50 Hz (20 ms por paso); no se publican cifras de latencia real por inferencia.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye otros checkpoints de RL para robots bipedos comparables ni datos de rendimiento que permitan una comparacion rigurosa.
+| Modelo | Tipo | Entorno | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MicroDuck-100k (este) | Política PPO MLP para bípedo con pies planos | MuJoCo | MIT según model card | Pesos `.pt` y `.onnx`; repositorio de 0,0 GB |
+| Políticas de locomoción de MuJoCo Playground / Gymnasium | Políticas RL de referencia para humanoides y cuadrúpedos | MuJoCo | MIT/Apache según el proyecto | Públicas en repositorios de referencia |
+| Isaac Lab / legged_gym | Entornos y políticas para locomoción con PPO | Isaac Sim | BSD-3 | Públicas en GitHub |
+
+No se dispone de datos comparativos de rendimiento entre estas alternativas en la información proporcionada; la comparación se limita a tipo de tarea, entorno y licencia.
 
 ## Limitaciones y advertencias
 
-- Especificidad de plataforma: la politica esta entrenada para la morfologia concreta del MicroDuck con calzado plano; no es transferible sin reentrenamiento a otros robots o a configuraciones con ruedas.
-- Dependencia del simulador: el comportamiento esta calibrado para las condiciones de friccion y contacto de MuJoCo descritas; la brecha sim2real puede degradar la marcha en hardware real.
-- Ausencia de metricas: no se publican curvas de recompensa, tasas de exito ni evaluaciones cuantitativas, lo que dificulta verificar la calidad real de la politica.
-- Ambiguedad en el volumen de entrenamiento: la model card mezcla iteraciones (10.750), pasos de episodio (100k) y una cifra retorica de "mil millones de intentos", sin aclarar la metrica exacta.
-- Licencia: la model card declara MIT, pero el campo de licencia del repositorio en Hugging Face figura como no disponible; conviene confirmar antes de uso comercial.
-- Sin garantias de produccion: no hay documentacion sobre seguridad, parada de emergencia ni limites de par, aspectos criticos en robotica fisica.
-- Sesgos y alucinacion: no aplican en el sentido de los modelos de lenguaje, pero si existe el riesgo de comportamientos no previstos fuera de la distribucion de observaciones de entrenamiento.
-- Repositorio con cero descargas y cero likes en el momento de la consulta, lo que implica ausencia de validacion por parte de la comunidad.
+- El repositorio declara un tamaño de 0,0 GB, por lo que conviene verificar que los pesos `.pt` y `.onnx` estén realmente disponibles antes de integrarlos.
+- La licencia figura como MIT en la model card, pero el campo de licencia del repositorio aparece como no disponible; conviene confirmar los términos antes de uso comercial.
+- El modelo está entrenado exclusivamente en simulación (MuJoCo) con pies planos; el rendimiento en hardware real puede degradarse por dinámicas no modeladas, latencias de servo y fricción distinta.
+- La velocidad objetivo (1,2 m/s) y la morfología están fijadas al robot MicroDuck; no es directamente transferible a otras plataformas sin reentrenamiento.
+- No hay métricas publicadas de robustez, tasa de caídas ni varianza entre semillas, lo que dificulta evaluar la fiabilidad en producción.
+- Al ser una política de RL, puede presentar comportamientos no deseados fuera de la distribución de observaciones de entrenamiento (por ejemplo, ante terrenos irregulares o cargas externas no vistas).
+- No dispone de capacidades de lenguaje, visión ni razonamiento simbólico; no debe presentarse como un modelo fundacional.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/appssy3/connectailab-rl-solo-build-H-MicroDuck-100k
-- Canal de YouTube del autor (material audiovisual citado en la model card): https://www.youtube.com/@solobuild.studio
+- Hugging Face: https://huggingface.co/appssy3/connectailab-rl-solo-build-H-MicroDuck-100k
+- Hub de desarrollo del autor: https://appssy3-art.github.io/solo-build-studio/
+- Canal de YouTube: https://www.youtube.com/@solobuild.studio

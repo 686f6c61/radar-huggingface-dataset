@@ -38,16 +38,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Yu-star/RLMF-m6APred · Hugging Face",
-      "url": "https://huggingface.co/Yu-star/RLMF-m6APred",
-      "snippet": "RLMF-m6APred This repository contains the released model weights for RLMF-m6APred, an RNA m6A site predictor that integrates a domain-adapted RNA language model with handcrafted sequence representations through residual language-guided modulation and fusion."
-    },
-    {
-      "title": "Yu-star (yuluo) - Hugging Face",
-      "url": "https://huggingface.co/Yu-star",
-      "snippet": "Recent Activity updated a modelabout 11 hours ago Yu-star/RLMF-m6APred published a modelabout 12 hours ago Yu-star/RLMF-m6APred View all activity"
-    }
-  ]
+  "sources": []
 }

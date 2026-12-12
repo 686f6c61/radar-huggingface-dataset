@@ -1,0 +1,99 @@
+{
+  "schema": 2,
+  "id": "Pekatarina/KiwifoldTTS",
+  "slug": "pekatarina-kiwifoldtts",
+  "author": "Pekatarina",
+  "url": "https://huggingface.co/Pekatarina/KiwifoldTTS",
+  "created_at": "2026-12-11T23:15:07.000Z",
+  "updated_at": "2026-12-11T23:30:54.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "kiwifold_tts",
+    "text-to-speech",
+    "tts",
+    "non-autoregressive",
+    "flow-matching",
+    "rectified-flow",
+    "dit",
+    "convnext",
+    "vocos",
+    "speech-synthesis",
+    "en",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 34261805,
+  "parameters_human": "34.3M",
+  "storage_bytes": 138777096,
+  "storage_human": "139 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "20-Sentence Production Arena Benchmark (en-US)",
+      "dataset": "PROD_SUITE_20 (5 Categories)",
+      "metric": "UTMOS",
+      "value": 4.089
+    },
+    {
+      "task": "20-Sentence Production Arena Benchmark (en-US)",
+      "dataset": "PROD_SUITE_20 (5 Categories)",
+      "metric": "WER (%)",
+      "value": 2.32
+    },
+    {
+      "task": "20-Sentence Production Arena Benchmark (en-US)",
+      "dataset": "PROD_SUITE_20 (5 Categories)",
+      "metric": "CER (%)",
+      "value": 0.85
+    },
+    {
+      "task": "20-Sentence Production Arena Benchmark (en-US)",
+      "dataset": "PROD_SUITE_20 (5 Categories)",
+      "metric": "Clean + Expressive WER (%)",
+      "value": 0.73
+    },
+    {
+      "task": "20-Sentence Production Arena Benchmark (en-US)",
+      "dataset": "PROD_SUITE_20 (5 Categories)",
+      "metric": "Speaker Similarity (WavLM)",
+      "value": 0.9778
+    },
+    {
+      "task": "20-Sentence Production Arena Benchmark (en-US)",
+      "dataset": "PROD_SUITE_20 (5 Categories)",
+      "metric": "GPU Throughput (xRT)",
+      "value": 46.9
+    },
+    {
+      "task": "20-Sentence Production Arena Benchmark (en-US)",
+      "dataset": "PROD_SUITE_20 (5 Categories)",
+      "metric": "CPU-4T Throughput (xRT)",
+      "value": 5.17
+    }
+  ],
+  "sources": []
+}

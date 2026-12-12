@@ -2,107 +2,103 @@
 
 ## Resumen
 
-YOLOv8n OIV7 CoreML es una conversión a CoreML del modelo de detección de objetos YOLOv8 nano de Ultralytics, reentrenado sobre el conjunto de datos Open Images V7. Lo publica el usuario divinetribe (nicedreamzapp) y su propósito es ofrecer un detector de 601 clases listo para ejecutarse en dispositivo (on-device) sobre iPhone, iPad y Macs con Apple Silicon, sin necesidad de realizar la conversión desde PyTorch. Es el mismo paquete `.mlpackage` que se distribuye dentro de la aplicación RealTime AI Camera de la App Store.
+YOLOv8n OIV7 CoreML es una conversión a formato CoreML del modelo de detección de objetos YOLOv8 nano de Ultralytics, reentrenado sobre el conjunto de datos Open Images V7 (OIV7) y empaquetado para inferencia en dispositivo en iPhone, iPad y Macs con Apple Silicon. Lo publica el desarrollador divinetribe (github.com/nicedreamzapp) y es el mismo artefacto que se distribuye dentro de la aplicación RealTime AI Camera de la App Store.
 
-El interés principal reside en la amplitud de su vocabulario visual: 601 categorías frente a las 80 de COCO, lo que lo hace más adecuado para aplicaciones de cámara de propósito general. Al ser un modelo nano (la variante más pequeña de la familia YOLOv8), prioriza la latencia y el consumo sobre la precisión, con un tamaño de pesos de apenas 6,8 MB en formato CoreML y 7,2 MB en PyTorch.
+El modelo resuelve un hueco práctico: Ultralytics distribuye los pesos originales en PyTorch (.pt) pero no existe una build oficial en CoreML para la variante OIV7 en Hugging Face. Esta conversión permite a los desarrolladores de iOS saltarse el proceso de exportación y disponer de un detector de 601 clases listo para arrastrar a Xcode.
 
-La relevancia actual es práctica: no existía una build oficial de CoreML para YOLOv8 con Open Images V7 en Hugging Face, y este repositorio cubre ese hueco para desarrolladores iOS que necesitan integrar detección de objetos multiclase en pocos minutos. Incluye además notas detalladas de conversión que documentan los errores habituales del export naive de Ultralytics.
+La relevancia está en la cobertura de clases: 601 categorías de OIV7 frente a las 80 de COCO, lo que lo hace más adecuado para aplicaciones de cámara de propósito general. Es un modelo pequeño (6,8 MB en mlpackage, 7,2 MB en .pt) orientado a tiempo real, con aproximadamente 10 FPS en iPhone 12 y superiores. No es un modelo de lenguaje: es un detector de objetos puramente visual, de ahí que esta ficha adapte las secciones de la plantilla a su naturaleza.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv8 nano (CNN, detección de objetos de una etapa) |
-| Parametros totales | no disponible (variante nano de YOLOv8; pesos de 6,8 MB en CoreML y 7,2 MB en PyTorch) |
+| Arquitectura | YOLOv8 nano (CNN de detección de objetos de una etapa, Ultralytics) |
+| Parametros totales | no disponible (variante "nano" de YOLOv8; el autor no publica el recuento) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (el `.mlpackage` se distribuye tal cual; CoreML aplica optimizaciones internas y compute units CPU/GPU/Neural Engine) |
+| Longitud de contexto | no aplica (modelo de visión, no de texto) |
+| Tipos de cuantizacion | pesos cuantizados en la conversión CoreML (el tag indica `base_model:quantized`); niveles concretos no disponibles |
 | Idiomas soportados | en (etiquetas de clase en inglés) |
-| Licencia | GPL-3.0 (con opción de licencia comercial dual según la model card) |
-| Formato de pesos | CoreML (`.mlpackage`), PyTorch (`.pt`); reexportable a ONNX y TFLite |
+| Licencia | GPL-3.0, con opción de licencia comercial dual según el autor |
+| Formato de pesos | CoreML `.mlpackage` (6,8 MB) y PyTorch `.pt` (7,2 MB) |
 | Clases detectables | 601 (Open Images V7) |
-| Entrada / salida | tensor de salida `[1, 605, 8400]` en export naive (4 coords + 601 clases × 8400 anchors); con `nms=True` salida decodificada |
-| Dataset de entrenamiento | google/open-images-v7 |
-| Modelo base | Ultralytics/YOLOv8 |
+| Resolución de entrada | no disponible |
+| Framework de inferencia | CoreML + Metal Performance Shaders + Apple Neural Engine |
 
 ## Arquitectura y entrenamiento
 
-Se trata de YOLOv8 en su variante nano, una red convolucional de detección de objetos de una sola etapa que predice cajas delimitadoras y probabilidades de clase directamente sobre una rejilla de anchors. La arquitectura es la estándar de Ultralytics (backbone CSP con bloques C2f, cuello PAN-FPN y cabeza desacoplada), sin modificaciones estructurales respecto al modelo base; el cambio relevante es la cabeza de clasificación, ajustada a las 601 clases de Open Images V7 en lugar de las 80 de COCO.
+Se trata de YOLOv8 nano, la variante más pequeña de la familia YOLOv8 de Ultralytics: una red convolucional de detección de objetos en una sola etapa, con cabeza de detección anclada y salida en forma de tensor `[1, 605, 8400]` (4 coordenadas de caja + 601 probabilidades de clase sobre 8400 posiciones de ancla). El entrenamiento se realizó sobre Open Images V7, el conjunto de Google con 601 categorías, y los pesos provienen del modelo base `Ultralytics/YOLOv8`.
 
-El entrenamiento se realizó sobre el dataset Open Images V7, aunque la model card no detalla el número de imágenes, épocas, hiperparámetros ni si hubo aumentación específica. No se documentan fases de RLHF ni ajuste por preferencias, algo esperable en un detector. La innovación técnica destacable no está en el modelo sino en el proceso de conversión: el autor documenta que el export naive (`YOLO(...).export(format="coreml")`) genera un paquete que carga pero exige decodificar manualmente las cajas y ejecutar NMS en Swift, por lo que recomienda exportar con `nms=True` para obtener directamente `VNRecognizedObjectObservation` en Vision. También advierte sobre el desajuste entre el orden de índices de salida y las etiquetas, resuelto mediante `class_names.txt`.
+La contribución del autor no es el entrenamiento sino la conversión a CoreML. La model card documenta explícitamente que la ruta ingenua (`YOLO(...).export(format="coreml")`) produce un paquete que carga en Xcode pero no entrega `VNRecognizedObjectObservation` directamente, obligando a decodificar cajas y ejecutar NMS en Swift. La conversión correcta usa `nms=True` para que Vision devuelva observaciones ya decodificadas, lo que reduce latencia y errores. El paquete incluye además `class_names.txt` con las 601 etiquetas en el orden de salida del modelo.
 
 ## Capacidades
 
-- Detección de objetos en imagen con 601 clases de Open Images V7 (desde Accordion hasta Zucchini).
-- Salida de cajas delimitadoras con confianza por clase, integrable con `VNCoreMLRequest` de Vision.
-- Inferencia on-device con aceleración por Apple Neural Engine, GPU (Metal Performance Shaders) y CPU.
-- Ejecución en tiempo real: aproximadamente 10 FPS en iPhone 12 y 15+ FPS en iPhone 15 Pro/16.
-- Gestión térmica: la frecuencia se autorregula según el estado térmico del dispositivo.
-- Reexportación a otros formatos (ONNX, TFLite, CoreML) desde los pesos `.pt`.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es exclusivamente un detector visual.
+- Detección de objetos en imágenes y vídeo en tiempo real con 601 clases de Open Images V7 (desde Accordion y Alpaca hasta Woodpecker, Wrench y Zucchini).
+- Inferencia en dispositivo en iPhone, iPad y Macs Apple Silicon mediante CoreML, con aceleración por Neural Engine y Metal Performance Shaders.
+- Integración directa con el framework Vision de Apple (`VNCoreMLRequest`), devolviendo observaciones con etiqueta, confianza y caja delimitadora.
+- Exportación a otros formatos desde los pesos `.pt`: ONNX, TensorFlow Lite y CoreML.
+- Gestión térmica y limitación automática de FPS en la app de referencia para proteger batería.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades de texto: es exclusivamente un detector visual.
 - Capacidad multilingüe: no aplica; las etiquetas de clase están en inglés.
 
 ## Casos de uso
 
-- Aplicaciones de cámara en tiempo real en iOS: integración directa del `.mlpackage` en Xcode para etiquetar la escena con 601 categorías, aprovechando el Neural Engine y el throttling térmico para sesiones prolongadas sin sobrecalentamiento.
-- Accesibilidad visual: describir objetos del entorno a usuarios con discapacidad visual mediante la detección de clases específicas (Alpaca, Wrench, Woodpecker) que COCO no cubre.
-- Inventario y catalogación de productos: la amplitud de 601 clases permite reconocer artículos cotidianos (Banana, Bottle, Bowl, Backpack) en flujos de escaneo desde el móvil sin backend.
-- Moderación de contenido visual en el propio dispositivo: filtrar imágenes con categorías sensibles antes de subirlas a un servidor, preservando la privacidad al no enviar el frame original.
-- Prototipado rápido de apps de visión: al no requerir paso de conversión, un desarrollador puede validar una idea de detección multiclase en una tarde y sustituir después por un modelo mayor (yolov8s/m/l) reexportado.
-- Automatización de fotografía y edición: disparo automático o recorte inteligente cuando se detecta una clase concreta (por ejemplo, mascotas o vehículos) en la vista previa de la cámara.
-- Investigación en edge computing: punto de partida para comparar latencia y precisión de detectores ligeros en hardware Apple frente a alternativas Android/Qualcomm.
+- Aplicaciones de cámara en iOS con detección en tiempo real: el modelo se arrastra a Xcode y se integra con Vision para etiquetar objetos en el flujo de la cámara a 7-15 FPS según el dispositivo, sin depender de la nube.
+- Asistentes de accesibilidad: describir objetos del entorno a usuarios con discapacidad visual usando las 601 clases de OIV7, muy superiores a las 80 de COCO en vocabulario cotidiano.
+- Inventario y catalogación visual: reconocer productos, herramientas o alimentos en fotografías tomadas con el móvil, aprovechando categorías específicas como Wrench o Zucchini.
+- Procesamiento de vídeo en el borde (edge): análisis de grabaciones en Macs Apple Silicon sin enviar datos a servidores, útil por privacidad y coste.
+- Prototipado rápido de apps de visión: el `.mlpackage` elimina el paso de conversión y permite validar una idea en minutos en lugar de días.
+- Filtrado y moderación de imágenes en pipelines locales: detección de categorías sensibles o de interés antes de subir contenido.
+- Docencia y experimentación: punto de partida para comparar variantes (yolov8s, m, l, x) reexportando desde los pesos `.pt` incluidos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión (mAP, mAP@50, etc.) en la información disponible. La model card solo aporta métricas de velocidad medidas dentro de la app RealTime AI Camera:
+La model card no publica métricas de precisión (mAP) sobre OIV7. El único dato de rendimiento disponible es la tasa de fotogramas medida en la app de referencia:
 
-| Dispositivo | SoC | FPS medios | Notas |
-|---|---|---|---|
-| iPhone X | A11 Bionic | ~7-8 | Sin optimización de Neural Engine para operadores recientes |
-| iPhone 12 | A14 | ~10 | Neural Engine acelerado |
-| iPhone 14 Pro | A16 | ~12-15 | Ruta totalmente optimizada |
-| iPhone 15 Pro / 16 | A17 Pro / A18 | ~15+ | Generación más reciente |
+| Dispositivo | FPS medios | Notas |
+|---|---|---|
+| iPhone X | ~7-8 | A11 Bionic, sin optimización de Neural Engine para operaciones nuevas |
+| iPhone 12 | ~10 | A14, acelerado por Neural Engine |
+| iPhone 14 Pro | ~12-15 | A16, ruta totalmente optimizada |
+| iPhone 15 Pro / 16 | ~15+ | A17 Pro / A18 |
+
+No se han publicado resultados de benchmarks de precisión (mAP, recall) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica en el sentido tradicional; el modelo ocupa 6,8 MB en disco y una fracción mínima de memoria unificada en dispositivos Apple.
-- GPU recomendadas: no requiere GPU dedicada; se ejecuta en Apple Neural Engine, GPU integrada (Metal) y CPU de iPhone, iPad y Mac con Apple Silicon.
-- Compatibilidad consumer: sí, en cualquier iPhone X o superior, iPad reciente y Macs con chip M-series. No está pensado para GPUs NVIDIA ni AMD.
-- Opciones de despliegue: CoreML + Vision en Xcode (ruta principal); PyTorch/Ultralytics para inferencia en servidor; export a ONNX o TFLite para otras plataformas.
-- Latencia y throughput: aproximadamente 10 FPS en iPhone 12 y más de 15 FPS en iPhone 15 Pro/16, con autorregulación térmica.
-- Almacenamiento: repositorio de 0,0 GB según Hugging Face (pesos inferiores a 10 MB en total).
+- VRAM: no aplica en el sentido de GPU dedicada; el modelo corre en el Neural Engine y GPU integrada de los chips Apple. El paquete ocupa 6,8 MB en disco.
+- Dispositivos recomendados: iPhone 12 o superior para ~10 FPS; iPhone 14 Pro y posteriores para 12-15 FPS; iPhone X funciona pero a 7-8 FPS.
+- Macs con Apple Silicon: soportados mediante CoreML; no se especifican cifras de rendimiento.
+- Cabe en cualquier dispositivo Apple moderno: es un modelo nano de pocos megabytes.
+- Despliegue: CoreML nativo en Xcode/Vision; los pesos `.pt` permiten exportar a ONNX, TFLite o CoreML con Ultralytics.
+- Latencia y throughput: aproximadamente 66-143 ms por fotograma según dispositivo (derivado de los FPS reportados); no se publican cifras de latencia aislada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Clases | Formato | Tamaño | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| YOLOv8n OIV7 CoreML (este) | 601 | CoreML, PyTorch | 6,8 / 7,2 MB | GPL-3.0 (comercial dual) | Hugging Face |
-| YOLOv8n COCO (Ultralytics) | 80 | PyTorch, CoreML, ONNX | ~6 MB | AGPL-3.0 | Ultralytics / Hub |
-| YOLOv8s OIV7 (Ultralytics) | 601 | PyTorch | mayor que nano | AGPL-3.0 | Ultralytics (sin build CoreML oficial) |
-| MobileNet SSD (TF Lite) | 80-90 | TFLite | ~5-10 MB | Apache 2.0 | TensorFlow Hub |
+| YOLOv8n OIV7 CoreML (este) | 601 | CoreML + .pt | 6,8 MB / 7,2 MB | GPL-3.0 (comercial dual) | Hugging Face |
+| YOLOv8n COCO (Ultralytics) | 80 | .pt, exportable | ~6 MB | AGPL-3.0 | Ultralytics / Hub |
+| YOLOv8s/m/l/x OIV7 | 601 | .pt | mayor | AGPL-3.0 | Ultralytics (sin build CoreML oficial) |
 
-La ventaja diferencial frente a las alternativas es la combinación de 601 clases, formato CoreML listo para producción y licencia dual que permite uso comercial. Frente a YOLOv8s o variantes mayores, este modelo sacrifica precisión por latencia y tamaño, lo que lo hace idóneo para tiempo real en móvil pero no para aplicaciones donde la exactitud de las cajas sea crítica.
+La ventaja diferencial frente a las alternativas es la combinación de 601 clases y un `.mlpackage` listo para iOS; el coste es la licencia GPL-3.0, más restrictiva que la AGPL de Ultralytics para ciertos usos. No se dispone de datos de precisión comparada en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Precisión limitada por ser la variante nano: en escenas con objetos pequeños, ocluidos o poco representados en Open Images V7, la detección puede fallar o confundir clases.
-- Sesgos del dataset: Open Images V7 refleja la distribución y los sesgos de sus fuentes; clases raras o de regiones geográficas concretas pueden tener peor rendimiento.
-- Riesgo de falsos positivos y negativos: no se publican métricas de mAP, por lo que no es posible calibrar umbrales de confianza a priori.
-- Etiquetas solo en inglés: la integración requiere traducción propia si se necesita interfaz en castellano.
-- Licencia GPL-3.0: el uso comercial requiere licencia dual del autor; distribuir el modelo dentro de una app propietaria sin cumplir la GPL puede ser problemático.
-- Dependencia de hardware Apple: el `.mlpackage` no se ejecuta fuera del ecosistema CoreML; para otras plataformas hay que reexportar desde el `.pt`.
-- Sin soporte de vídeo nativo ni tracking: la model card remite a código externo (`YOLOv8Processor.swift`) para gestión de frames, seguimiento y preprocesado Metal.
-- Conversión delicada: el export naive de Ultralytics produce salidas que requieren decodificación manual; usar `nms=True` o validar el pipeline antes de producción.
-- Sin datos de entrenamiento detallados: no se especifican épocas, aumentación ni composición exacta del dataset, lo que dificulta reproducir el modelo.
+- Licencia GPL-3.0: su uso en productos propietarios exige la licencia comercial dual que ofrece el autor; no se detallan sus condiciones.
+- No se publican métricas de precisión (mAP) sobre OIV7, por lo que el rendimiento real en producción debe validarse por el usuario.
+- Es un modelo nano: menor precisión que las variantes s, m, l o x de YOLOv8, especialmente en objetos pequeños o escenas densas.
+- Etiquetas únicamente en inglés; no hay soporte multilingüe en la salida.
+- Dependencia del ecosistema Apple: el `.mlpackage` solo es útil en iOS/iPadOS/macOS; para otras plataformas hay que reexportar desde el `.pt`.
+- Riesgo de falsos positivos y negativos inherente a la detección de una etapa con 601 clases; la model card no documenta sesgos por categoría.
+- El rendimiento cae en dispositivos antiguos (iPhone X a 7-8 FPS) y puede degradarse por estado térmico.
+- La conversión correcta requiere `nms=True`; usar la exportación ingenua produce un paquete que no entrega observaciones listas y obliga a decodificar en Swift.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/divinetribe/yolov8n-oiv7-coreml
 - Repositorio del autor: https://github.com/nicedreamzapp
-- Perfil del autor en Hugging Face: https://huggingface.co/divinetribe
-- Código fuente de la app: https://github.com/nicedreamzapp/RealTimeAICam
-- Procesador de referencia en Swift: https://github.com/nicedreamzapp/RealTimeAICam/blob/main/YOLOv8Processor.swift
-- App en la App Store: https://apps.apple.com/us/app/realtime-ai-cam/id6751230739
-- Documentación de Open Images V7 en Ultralytics: https://docs.ultralytics.com/datasets/detect/open-images-v7/
-- Modelo base YOLOv8: https://huggingface.co/Ultralytics/YOLOv8
-- Dataset Open Images V7: https://huggingface.co/datasets/google/open-images-v7
+- App de referencia (RealTime AI Camera): https://apps.apple.com/us/app/realtime-ai-cam/id6751230739
+- Código de integración (YOLOv8Processor.swift): https://github.com/nicedreamzapp/RealTimeAICam/blob/main/YOLOv8Processor.swift
+- Repositorio RealTimeAICam: https://github.com/nicedreamzapp/RealTimeAICam
+- Documentación de Ultralytics sobre Open Images V7: https://docs.ultralytics.com/datasets/detect/open-images-v7/
+- Modelo base Ultralytics YOLOv8: https://huggingface.co/Ultralytics/YOLOv8

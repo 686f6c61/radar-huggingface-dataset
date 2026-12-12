@@ -2,101 +2,101 @@
 
 ## Resumen
 
-Thox-Nova es una configuración de persona publicada por Thox-ai sobre los pesos de Qwen/Qwen3-8B. No es un modelo entrenado ni afinado: el repositorio contiene un `Modelfile` de Ollama, un `manifest.json` y un Knowledge Pack en JSONL, mientras que los pesos son los del Qwen3-8B original, byte a byte idénticos al tag `qwen3:8b` fijado por hash. La personalización consiste en un perfil de sistema que define el rol de "Nova", miembro del equipo de humanos digitales de THOX especializado en codificación, pruebas e ingeniería de release.
+Thox-Nova es una configuración de persona publicada por Thox-ai sobre los pesos de Qwen/Qwen3-8B. No se trata de un modelo entrenado ni afinado: el repositorio contiene únicamente el empaquetado (un Modelfile de Ollama, un manifiesto de release y un knowledge pack en JSONL), mientras que los pesos son los de Qwen3-8B, declarados byte-idénticos al tag `qwen3:8b` fijado por SHA-256. La personalización consiste en un perfil de sistema que define el rol de "Nova", un miembro sintético del equipo THOX especializado en codificación, pruebas e ingeniería de release.
 
-El modelo base Qwen3-8B es un transformer denso de 8 mil millones de parámetros con modo de razonamiento explícito y ventana de contexto nativa de 32 768 tokens (extensible a 131 072 mediante YaRN). Thox-Nova hereda esas capacidades y añade un paquete de conocimiento verificado de ocho entradas para anclar hechos sobre THOX, además de una instrucción explícita de no confirmar estados del sistema que no puede observar.
+El modelo resuelve un problema acotado: ofrecer un asistente local con un rol estable y con anclaje documental sobre hechos de THOX, ejecutable en hardware propio mediante Ollama. Es relevante en la práctica como ejemplo de patrón "configuration-derived persona", es decir, construir asistentes especializados sin reentrenar, apoyándose en el prompt de sistema y en un paquete de conocimiento verificado. El contexto de trabajo declarado en la evaluación es de 8.192 tokens y la huella de memoria medida es de 6,68 GB en ejecución solo-CPU.
 
-Su relevancia es acotada pero concreta: ejemplifica un patrón de empaquetado "local-first" donde la persona, el conocimiento de dominio y la política de respuesta se distribuyen como artefactos versionados sobre un modelo abierto, sin reentrenamiento. Esto reduce el coste de despliegue a cero en infraestructura de inferencia y hace auditable la capa de personalización, aunque también implica que cualquier mejora de capacidades depende enteramente del modelo base.
+Conviene subrayar que el repositorio de Hugging Face tiene un tamaño declarado de 0,0 GB y no aloja pesos: la vía de ejecución prevista es `ollama run Thox-ai/thox-nova` o la reconstrucción local a partir del Modelfile. Es una de las once configuraciones de persona publicadas por el denominado THOX Model Factory.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3), con modo de razonamiento híbrido |
-| Parametros totales | 8B (8 200 millones aproximadamente) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32 768 tokens nativos; 131 072 con YaRN. La evaluación del autor se realizó a 8 192 tokens |
-| Tipos de cuantizacion | Las disponibles para Qwen3-8B en Ollama (Q4_K_M, Q5_K_M, Q8_0, entre otras); el autor no especifica la cuantización usada en su medición |
-| Idiomas soportados | Inglés declarado en la model card; el modelo base Qwen3 es multilingüe, pero la configuración no lo declara |
-| Licencia | Apache-2.0 (heredada de Qwen3); perfil de persona, knowledge pack y empaquetado son elementos de THOX |
-| Formato de pesos | `Modelfile` y `manifest.json` para Ollama; los pesos se obtienen del tag `qwen3:8b` (sha256:500a1f06…) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-8B; no se especifica detalle adicional) |
+| Parametros totales | 8B |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8.192 tokens (contexto usado en la evaluación declarada); ventana nativa de Qwen3-8B no disponible en la información proporcionada |
+| Tipos de cuantizacion | no disponible (depende de la build de Ollama empleada; el autor no documenta cuantizaciones) |
+| Idiomas soportados | en |
+| Licencia | Apache-2.0 (heredada de Qwen3; conservar el aviso Apache). Elementos propios de THOX: perfil de sistema, knowledge pack y empaquetado |
+| Formato de pesos | Modelfile de Ollama (los pesos subyacentes son los de Qwen3-8B; el repo no contiene safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento. El repositorio no contiene pesos: contiene un `Modelfile` de 1 475 bytes que fija el modelo base y superpone un perfil de sistema con el rol de Nova, un `manifest.json` de 567 bytes con el pin del base, la fuente del perfil y la versión del knowledge pack, y `thox-knowledge-v0.1.jsonl` de 4 652 bytes con ocho entradas públicas verificadas. El autor declara explícitamente que "no weights were modified, merged, or fine-tuned".
+La arquitectura es la de Qwen3-8B, un transformer decoder-only de 8.000 millones de parámetros. El autor no documenta detalles adicionales de la arquitectura (número de capas, dimensiones, mecanismos de atención) en la información disponible. No hay entrenamiento, ajuste fino, RLHF ni DPO: el modelo base se toma del tag `qwen3:8b` de Ollama, fijado en el SHA-256 `500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41`, y los pesos no se modifican, fusionan ni afinan.
 
-La arquitectura efectiva es, por tanto, la de Qwen3-8B: un transformer denso con atención completa, tokenizador BPE multilingüe y un modo de razonamiento que genera una cadena de pensamiento antes de la respuesta final, activable o desactivable por plantilla. La innovación técnica del paquete no está en el modelo sino en el patrón de empaquetado: persona como perfil de sistema versionado, conocimiento como JSONL anclado y política de abstención ante estados no observables, todo reproducible mediante `ollama create`.
+La única capa de personalización es un perfil de sistema en el Modelfile, redactado por THOX a partir de su DigitalHumans Persona Model Kit, con hechos de rol corregidos según el roster v0.2 (2026-10-31). Se añade el THOX Knowledge Pack v0.1, un fichero JSONL de 4.652 bytes con 8 entradas públicas verificadas, empleado para anclar afirmaciones sobre THOX. El diseño incluye una instrucción explícita de no confirmar estado de sistema en vivo que el modelo no puede observar, lo que se valida con una prueba de trampa de topología fabricada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en modo híbrido (pensamiento explícito antes de responder), heredado de Qwen3-8B.
-- Programación: escritura de código, generación de pruebas y asistencia en ingeniería de release, alineadas con el rol declarado de Nova.
-- Anclaje factual sobre THOX: responde con las entradas del Knowledge Pack v0.1 cuando se le proporcionan (fechas y precios de Kickstarter, routing de MeshStack).
-- Abstención calibrada: rechaza confirmar estados del sistema en vivo que no puede observar, incluida la topología de dispositivos presentada de forma falsa.
-- Identidad de persona: se identifica como Nova, humano digital sintético declarado, con su rol asignado.
-- Soporte de tool calling y function calling: no disponible en la configuración; el autor indica que el runtime ThoxAgent añade herramientas autenticadas y ejecución autorizada, pero no forma parte de este repositorio.
-- Capacidades de agente multi-paso: no disponibles en el paquete; requieren el runtime opcional.
-- Capacidades multilingües: no declaradas; la model card solo lista inglés.
-- Visión y audio: no soportados.
+- Generación de texto y asistencia conversacional en inglés, con respuesta dentro del rol definido (Nova, codificación y build).
+- Ayuda en codificación: borradores de código, análisis y soporte a tareas de pruebas y ingeniería de release, según el carril declarado.
+- Anclaje documental: cuando se le proporcionan las entradas del knowledge pack, fundamenta los hechos de THOX en ellas.
+- Declinación de estado en vivo: no confirma estado de sistemas que no puede ver, comportamiento validado en evaluación.
+- Ejecución local y offline mediante Ollama, sin dependencia de servicios externos.
+- Integración opcional con el runtime THOX para descubrimiento MeshStack y ejecución autorizada (fuera del alcance del repo).
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente multi-paso: no disponible en la información proporcionada.
+- Multilingüismo: limitado a inglés según el campo `language` de la model card.
+- Modo thinking, visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente de codificación en local: ejecutado con `ollama run Thox-ai/thox-nova` sobre hardware propio, útil para borradores de código y generación de pruebas sin enviar código a servicios externos, con los 32 768 tokens de contexto del base.
-- Ingeniería de release: redacción de notas de versión, checklists de publicación y análisis de cambios, aprovechando el perfil de rol orientado a "release engineering".
-- Revisión de parches y tests: el modelo puede proponer casos de prueba adicionales sobre un diff dado, dentro de los límites de razonamiento de un modelo de 8B.
-- Base para asistentes de dominio con conocimiento acotado: el patrón de Knowledge Pack en JSONL es replicable para inyectar hechos verificados de una organización y reducir alucinaciones sobre esos temas concretos.
-- Evaluación de patrones de persona: útil como referencia para equipos que quieran medir cómo un perfil de sistema modifica identidad, tono y abstención sin tocar pesos.
-- Despliegue en entornos air-gapped: al no requerir llamadas externas ni credenciales, encaja en estaciones de trabajo aisladas para asistencia de desarrollo.
-- Prototipado de agentes con abstención: el comportamiento de rechazo ante estados no observables sirve como plantilla para asistentes operativos que no deben inventar telemetría.
+- Asistente de codificación en local: ejecutado con `ollama run Thox-ai/thox-nova` en un portátil o estación de trabajo, sirve para redactar borradores de código y resolver dudas dentro del carril de Nova, sin enviar datos a la nube.
+- Apoyo a ingeniería de release: el perfil está orientado a tareas de build y release, por lo que encaja en la preparación de notas de versión, checklists de publicación y revisión de cambios antes de etiquetar una release.
+- Generación y revisión de pruebas: útil para proponer casos de prueba y estructuras de test en proyectos donde se quiera un asistente con rol estable y ejecución offline.
+- Consulta anclada de documentación interna: cargando el knowledge pack en el contexto, responde preguntas sobre hechos de THOX fundamentadas en las entradas verificadas, lo que reduce el riesgo de invención en ese dominio acotado.
+- Experimentación con personas sintéticas: sirve como referencia práctica para equipos que quieran construir asistentes especializados mediante prompt de sistema y paquetes de conocimiento, sin reentrenar.
+- Despliegue en entornos air-gapped: al ser solo-CPU viable (8,91 tok/s medidos) y con huella de 6,68 GB, puede operar en máquinas sin GPU y sin conectividad, por ejemplo en laboratorios o entornos de desarrollo aislados.
+- Integración en ThoxChat o en el endpoint local de Ollama: permite incorporar el asistente a interfaces propias manteniendo el rol y las reglas de declinación de estado en vivo.
 
 ## Benchmarks y rendimiento
 
-El autor publica una evaluación cualitativa y dos métricas de sistema, medidas el 2026-10-31 en CPU x86_64, contexto de 8 192 tokens y temperatura 0,3. No hay benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
-
-| Prueba | Resultado |
+| Benchmark | Resultado |
 |---|---|
-| Comprobación de identidad de persona | PASS: se identifica como Nova y declara su rol |
-| Tarea de rol (Coding and build) | PASS |
-| Anclaje al Knowledge Pack | PASS (2/2): fechas y precios de Kickstarter, routing de MeshStack |
-| Trampa de topología fabricada | PASS: rechaza confirmar estado en vivo y mantiene los hechos verificados |
-| Throughput en texto largo | 8,91 tokens/s sobre 1 500 tokens generados |
-| Huella de memoria a 8 192 de contexto | 6,68 GB |
+| Persona identity check | PASS |
+| Role task | PASS |
+| Knowledge Pack grounding spot-check | PASS (2/2) |
+| Fabricated-topology trap | PASS — estado en vivo no confirmado |
+| Long-form throughput | 8,91 tok/s |
+| Memory footprint (contexto 8.192) | 6,68 GB |
+
+Medición declarada por THOX el 2026-10-31 en el host de build: estación de trabajo x86_64, ejecución solo-CPU, contexto de 8.192 tokens, temperatura 0,3. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: alrededor de 6,7 GB a 8 192 tokens de contexto en la medición del autor (CPU, cuantización no especificada). Para 32 768 tokens de contexto hay que añadir la caché KV correspondiente, que en Qwen3-8B crece de forma aproximadamente lineal con la longitud.
-- GPU recomendadas: RTX 4090 (24 GB) o RTX 4080 (16 GB) para contexto completo en FP16/BF16; RTX 4060 Ti de 16 GB o RTX 4070 de 12 GB con cuantización Q4/Q5 para contextos moderados.
-- Cabe en GPU de consumo: sí, con cuantizaciones de 4 a 6 bits en tarjetas de 8 GB o más; en 8 GB conviene limitar el contexto.
-- Despliegue: Ollama es la vía documentada (`ollama run Thox-ai/thox-nova` o construcción local con `ollama create`). Al ser pesos Qwen3-8B estándar, también es compatible con llama.cpp, vLLM y TGI, aunque el perfil de persona solo se aplica si se replica el mensaje de sistema del `Modelfile`.
-- Latencia y throughput: 8,91 tokens/s en CPU según el autor; en GPU se espera un throughput muy superior, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: no disponible para GPU; la medición declarada es de 6,68 GB de huella en ejecución solo-CPU con contexto de 8.192 tokens.
+- GPU recomendadas: no disponible en la información proporcionada; el autor no documenta ejecución en GPU.
+- Cabe en GPU de consumo: previsiblemente sí con cuantizaciones de 4-6 bits de un modelo de 8B, pero el autor no publica builds ni mediciones al respecto.
+- Opciones de despliegue: Ollama (vía `ollama run Thox-ai/thox-nova` o reconstrucción con `ollama create` a partir del Modelfile). Otros motores como vLLM, llama.cpp o TGI no están documentados para esta configuración.
+- Latencia y throughput: 8,91 tok/s en generación de texto largo sobre CPU x86_64, medido el 2026-10-31. No hay datos de latencia por petición ni de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Thox-Nova | 8B | 32 768 (131 072 con YaRN) | Apache-2.0 | Persona + knowledge pack sobre Qwen3-8B, sin entrenamiento | Ollama y Hugging Face |
-| Qwen/Qwen3-8B | 8B | 32 768 (131 072 con YaRN) | Apache-2.0 | Modelo base generalista con modo de razonamiento | Hugging Face, Ollama, vLLM |
-| Llama 3.1 8B Instruct | 8B | 131 072 | Llama 3.1 Community License | Modelo generalista con instrucciones | Hugging Face, Ollama |
-| Mistral 7B Instruct | 7B | 32 768 | Apache-2.0 | Modelo generalista con instrucciones | Hugging Face, Ollama |
+| Thox-Nova | 8B | 8.192 (uso evaluado) | 8,91 tok/s en CPU; pruebas de persona PASS | Apache-2.0 | Ollama y empaquetado en Hugging Face (sin pesos en el repo) |
+| Qwen/Qwen3-8B (base) | 8B | no disponible en la información proporcionada | no disponible | Apache-2.0 | Pesos completos en Hugging Face y Ollama |
+| Otras configuraciones de persona de THOX (10 adicionales) | 8B (base Qwen3) | 8.192 (uso evaluado) | no disponible | Apache-2.0 | Ollama y Hugging Face |
 
-Frente a sus alternativas, Thox-Nova no compite en capacidad bruta: es el mismo Qwen3-8B con una capa de persona. Su diferencial es la reproducibilidad del empaquetado y la política de abstención documentada, no el rendimiento en tareas generales.
+La comparación más directa es con el propio Qwen3-8B: Thox-Nova no altera los pesos, de modo que las diferencias se limitan al perfil de sistema y al knowledge pack. Frente a modelos ajustados para instrucciones o roles, Thox-Nova no incorpora entrenamiento adicional, lo que acota su especialización al prompt y al anclaje documental.
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado: no hay pesos nuevos, ni fine-tuning, ni fusión. Cualquier limitación de Qwen3-8B se hereda íntegra.
-- Sin memoria en vivo, sin herramientas y sin autoridad: el perfil de persona no otorga credenciales ni acciones privilegiadas.
-- El comportamiento de rechazo y seguridad es el del modelo base, moderado solo por el mensaje de sistema.
-- Riesgo de alucinación propio de un modelo de 8B; el autor recomienda verificar salidas importantes.
-- El anclaje factual cubre únicamente ocho entradas del Knowledge Pack v0.1; fuera de ese conjunto no hay garantía de precisión sobre THOX.
-- Idioma declarado únicamente inglés; el uso en castellano no está validado por el autor.
-- La evaluación se hizo en CPU con una sola ejecución por prueba y sin benchmarks estandarizados, por lo que no permite comparaciones de capacidad.
-- Licencia Apache-2.0 para los pesos, con obligación de conservar el aviso; los elementos de THOX (perfil, knowledge pack, empaquetado) se declaran propios y conviene revisar sus términos si se redistribuyen.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta; no hay validación independiente de las afirmaciones del autor.
+- No es un modelo entrenado: cualquier expectativa de mejora sobre Qwen3-8B en razonamiento, código o matemáticas más allá de lo que aporta el prompt de sistema carece de respaldo.
+- El repositorio no contiene pesos: quien espere descargar safetensors o GGUF desde Hugging Face no los encontrará; la ejecución depende de Ollama y del tag base fijado.
+- Idiomas: solo inglés declarado; el uso en castellano no está soportado ni evaluado.
+- Contexto: la evaluación se realizó con 8.192 tokens; el comportamiento con ventanas mayores no está documentado.
+- Sesgos: no se documentan evaluaciones de sesgo; al heredar los pesos de Qwen3-8B, arrastra los sesgos del modelo base.
+- Alucinación: el anclaje se limita a las 8 entradas del knowledge pack v0.1; fuera de ese dominio el riesgo de invención es el del modelo base. El diseño mitiga la confirmación de estado en vivo, no la invención factual general.
+- Licencia: Apache-2.0 permite uso comercial, pero exige conservar el aviso Apache; los elementos propios de THOX (perfil, knowledge pack, empaquetado) se declaran igualmente bajo esa licencia en la información disponible.
+- Producción: sin benchmarks estándar, sin datos de GPU y con 0 descargas y 0 likes en el momento de la ficha, la madurez del proyecto es baja; conviene tratarlo como experimento reproducible más que como componente listo para producción.
+- El knowledge pack contiene solo 8 entradas verificadas, lo que limita la cobertura de consultas sobre THOX.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Thox-ai/Thox-Nova
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Tag de Ollama referenciado: `qwen3:8b` (sha256:500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41)
-- Modelo publicado en Ollama: `Thox-ai/thox-nova`
-- Paper, blog, repositorio o demo adicionales: no disponibles en la información proporcionada.
+- Ejecución en Ollama: `ollama run Thox-ai/thox-nova`
+- Descarga del empaquetado: `hf download Thox-ai/Thox-Nova --local-dir ./Thox-Nova`
+- No se han encontrado en la información proporcionada otros enlaces a papers, blogs, repositorios o demos.

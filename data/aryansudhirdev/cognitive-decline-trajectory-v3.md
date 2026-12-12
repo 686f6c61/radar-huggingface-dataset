@@ -2,109 +2,93 @@
 
 ## Resumen
 
-Cognitive-Decline-Trajectory-V3 es un artefacto de investigación publicado en Hugging Face por el autor AryanSudhirDev bajo el pipeline de regresión tabular. No se trata de un modelo de lenguaje ni de una red neuronal profunda: el proyecto explora si las evaluaciones cognitivas longitudinales permiten pronosticar puntuaciones futuras del Mini-Mental State Examination (MMSE), una prueba de cribado cognitivo con rango de 0 a 30. El estudio V3 evaluó un procedimiento de selección de modelos sobre 694 adultos de 65 años o más, con un horizonte de predicción de uno a tres años.
+Mindspan V3 es un modelo estadístico tabular ligero, no una red neuronal ni un modelo de lenguaje, desarrollado por AryanSudhirDev dentro del proyecto Cognitive Decline Trajectory. Resuelve un problema muy concreto: pronosticar la puntuación futura del Mini-Mental State Examination (MMSE), una prueba de cribado cognitivo con rango de 0 a 30, a partir de evaluaciones longitudinales previas. El artefacto publicado consiste en dos modelos ajustados serializados en JSON, un cargador en Python y los resultados agregados del estudio V3.
 
-El resultado principal es una reducción del error absoluto medio (MAE) de aproximadamente el 27% frente a una línea base de "sin cambio" (mantener la última puntuación observada), bajo dos convenciones de puntuación de la atención. Sin embargo, el propio autor advierte que los modelos finales, tras el reajuste, predicen en la práctica una puntuación típica alta para todos los participantes y no conservan contribuciones individualizadas útiles de edad, educación, historial o dominios cognitivos. Por tanto, no demuestran capacidad para distinguir quién experimentará un deterioro cognitivo.
+La relevancia del modelo es metodológica más que de rendimiento bruto: el estudio V3 se evaluó sobre 694 adultos de 65 años o más, pronosticando puntuaciones con uno a tres años de antelación, y reporta aproximadamente un 27 % menos de error absoluto medio que una línea base de "no cambio" (arrastrar la última puntuación conocida). El autor es explícito al señalar que se trata de una validación de desarrollo sobre datos previamente evaluados y que los modelos seleccionados predicen mayoritariamente una puntuación alta típica, por lo que no establecen predicción individualizada de deterioro cognitivo ni detección de Alzheimer.
 
-La relevancia del artefacto es metodológica y de transparencia en investigación: documenta un registro prespecificado de 28 configuraciones, compara modelos estadísticos simples frente a alternativas más complejas y publica intervalos de confianza aproximados. No obstante, el repositorio no incluye artefactos del modelo ajustado ni datos de participantes, y no existe endpoint de inferencia ni pesos descargables.
+Es importante no confundirlo con un LLM: no hay transformer, no hay tokens de contexto y no hay pesos en safetensors ni GGUF. Es un regresor tabular con un contrato de entrada fijo y dos convenciones de puntuación de la prueba de atención.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresión tabular estadística (selección entre ridge, medianas parcialmente agrupadas y controles); no es una red neuronal |
-| Parametros totales | no disponible (no aplicable; el modelo final es una regla de predicción constante) |
-| Parametros activos | no aplicable |
-| Longitud de contexto | no aplicable |
-| Tipos de cuantizacion | no disponible (no aplica a modelos tabulares) |
-| Idiomas soportados | en |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (los artefactos del modelo no se publican en el repositorio) |
+| Arquitectura | Modelo estadístico tabular aditivo (regresión lineal/MMSE-change), serializado en JSON; no es una red neuronal |
+| Parametros totales | No disponible (coeficientes de un modelo lineal; el autor no publica recuento) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (entrada tabular con contrato fijo de campos) |
+| Tipos de cuantizacion | No disponible (los artefactos son JSON en coma flotante; no se documenta cuantización) |
+| Idiomas soportados | en (inglés; los campos de entrada son numéricos y categóricos) |
+| Licencia | GPL-2.0-or-later |
+| Formato de pesos | JSON (`v3_final_S7.json`, `v3_final_AMAX.json`) más `config.json` con hashes SHA-256 |
 
 ## Arquitectura y entrenamiento
 
-El proyecto no emplea una arquitectura de transformer ni de aprendizaje profundo. Según la model card, el registro prespecificado contenía 28 configuraciones repartidas en siete familias: controles de no-cambio y cambio-mediana, regresión ridge, tablas de medianas parcialmente agrupadas y otras variantes estadísticas. El procedimiento V3 selecciona entre estas configuraciones mediante validación cruzada con cinco repeticiones externas, agrupando todas las filas de un participante de validación fuera del conjunto de entrenamiento de su pliegue y aplicando ponderación a nivel de sujeto cuando un participante aportaba múltiples episodios.
+El modelo es un regresor estadístico transparente, no un transformer ni un modelo híbrido. La model card describe el proyecto como una comparación de modelos estadísticos transparentes con seguimiento de cada configuración probada, y el artefacto final es un conjunto de coeficientes aditivos serializados en JSON que el cargador `mindspan.py` evalúa directamente. Existen dos variantes según la convención de puntuación de la prueba de atención: `S7` (serial sevens) y `AMAX` (atención = máximo entre serial sevens y WORLD backwards).
 
-Los datos de desarrollo provienen del Virginia Cognitive Aging Project (VCAP), distribuido a través del Dataverse de la Universidad de Virginia. La población de evaluación son 694 participantes de 65 años o más, con un par fijo de línea base y seguimiento por participante y un horizonte de uno a tres años. El conjunto de entrenamiento incluyó hasta 1.533 episodios de 969 sujetos, con episodios auxiliares que comienzan a los 60 años. Las medidas específicas del estudio francés PAQUID no estaban disponibles en VCAP y no se usaron como predictores. No se menciona RLHF, DPO ni ningún proceso de ajuste por preferencias, dado que no es un modelo generativo.
+Los artefactos se ajustaron únicamente sobre el conjunto VCAP; los modelos comparativos V1/V2 entrenados con PAQUID no se incluyen en el repositorio. El estudio V3 evaluó un procedimiento de selección de modelo sobre 694 adultos de 65 años o más, con horizontes de uno a tres años. El contrato de entrada incluye MMSE basal, edad, horizonte en años, sexo codificado de forma binaria, años de educación (recortados al intervalo [10, 24] por la transformación guardada), número de tests previos (limitado a 3), indicador de historial previo y desviación media previa. Algunos de estos campos tienen coeficientes ajustados iguales a cero pero se exigen para reproducir el contrato original. No se documenta uso de RLHF, DPO ni datos sintéticos de entrenamiento; el ejemplo incluido es inventado y no contiene datos de participantes.
 
 ## Capacidades
 
-- Predicción de puntuaciones MMSE futuras a uno a tres años mediante regresión tabular sobre datos longitudinales.
-- Comparación controlada de procedimientos de selección de modelos frente a líneas base de no-cambio y cambio-mediana.
-- Evaluación bajo dos convenciones de puntuación de la atención: resta serial de sietes y atención-máximo (el mayor entre resta serial y deletrear WORLD al revés).
-- Publicación de intervalos de confianza aproximados y análisis de sensibilidad entre poblaciones (VCAP frente a PAQUID).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto.
-- No tiene capacidades multimodales, de visión, audio ni modo de pensamiento.
-- Capacidad multilingüe limitada al inglés en la documentación; los datos subyacentes son de población estadounidense.
+- Pronóstico puntual de la puntuación MMSE futura a uno, dos o tres años, devolviendo la puntuación recortada, el cambio predicho y los términos aditivos exactos.
+- Soporte de dos convenciones de puntuación de atención (S7 y AMAX) seleccionables en la llamada.
+- Predicción por lotes: el cargador acepta un objeto único o un array de objetos.
+- Validación estricta de entradas: rechaza valores no finitos y entradas ausentes en lugar de imputarlas; acepta edades de 65 a 120 y horizontes de 1 a 3 años.
+- Verificación de integridad: comprueba la configuración y los hashes SHA-256 de los modelos antes de cargarlos.
+- Descarga explícita por HTTPS con el descargador incluido; no requiere GPU, token de Hugging Face ni deserialización ejecutable de modelos.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni generación de texto.
 
 ## Casos de uso
 
-- Investigación metodológica en ciencia cognitiva: el artefacto sirve como ejemplo documentado de cómo prespecificar un registro de configuraciones y reportar intervalos de confianza en estudios longitudinales de cribado cognitivo.
-- Revisión por pares y replicación de procedimientos: permite a otros grupos examinar la lógica de selección de modelos y las convenciones de puntuación aplicadas, aunque sin acceso a los artefactos ajustados.
-- Docencia sobre líneas base en aprendizaje automático: ilustra por qué una línea base de no-cambio es difícil de superar en muestras de voluntarios con puntuaciones altas y por qué un modelo que predice la media puede parecer competitivo.
-- Análisis de sesgo de selección en cohortes: el caso VCAP muestra cómo una muestra de voluntarios con puntuaciones elevadas limita la capacidad de detectar deterioro individualizado, útil para diseñar futuros estudios.
-- Evaluación de convenciones de puntuación: comparar resta serial frente a atención-máximo aporta evidencia sobre la sensibilidad de las métricas a la definición operativa del constructo.
-- Auditoría de afirmaciones en model cards: el repositorio ejemplifica cómo declarar explícitamente que un resultado de desarrollo no equivale a utilidad clínica ni a detección de Alzheimer.
+- Investigación en ciencias cognitivas: reproducir el estudio V3 y comparar el error del modelo frente a la línea base de no cambio en cohortes longitudinales con MMSE seriado.
+- Análisis de sensibilidad a convenciones de puntuación: ejecutar la misma cohorte con `S7` y `AMAX` para cuantificar cuánto cambia el pronóstico según cómo se puntúe la prueba de atención.
+- Docencia y formación metodológica: usar el cargador y los tests sintéticos como ejemplo de contrato de entrada reproducible, validación de hashes y evaluación agregada en un proyecto de investigación abierto.
+- Auditoría de pipelines de datos longitudinales: el modelo exige campos como `prior_tests`, `has_history` y `prior_mean_dev`, lo que sirve para verificar que la extracción de características de una cohorte es coherente antes de análisis mayores.
+- Prototipado de líneas base transparentes: al ser un modelo aditivo con términos exactos, permite explicar cada contribución al pronóstico y fijar una referencia interpretable frente a modelos más complejos.
+- Integración en scripts de investigación sin infraestructura de GPU: el cargador usa solo la biblioteca estándar de Python 3.10+, por lo que puede ejecutarse en entornos clínicos o académicos restringidos donde no se permite instalar frameworks de deep learning.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card corresponden a validación cruzada de desarrollo sobre 694 participantes, con MAE promediado en cinco repeticiones externas. Menor MAE es mejor.
+| Métrica | Resultado | Contexto |
+|---|---|---|
+| Reducción del error absoluto medio frente a línea base de no cambio | 27,2 %–27,4 % | Validación cruzada de desarrollo, estudio V3 |
+| Tamaño de la cohorte evaluada | 694 adultos de 65 años o más | Datos VCAP |
+| Horizonte de pronóstico | 1 a 3 años | Configuración primaria del estudio |
 
-| Modelo o procedimiento | MAE resta serial | MAE atención-máximo |
-|---|---:|---:|
-| Línea base sin cambio | 1,598 | 1,215 |
-| Cambio mediana de entrenamiento | 1,598 | 1,215 |
-| Ridge entrenado en VCAP | 1,252 | 0,893 |
-| Modelo V2 congelado entrenado en PAQUID | 1,582 | 1,364 |
-| Procedimiento de selección V3 | 1,163 | 0,882 |
-
-Reducción del error frente a la línea base sin cambio:
-
-| Convención | Reducción MAE | Reducción relativa | Intervalo aproximado 95% |
-|---|---:|---:|---:|
-| Resta serial | 0,435 puntos | 27,2% | 20,8%-33,2% |
-| Atención-máximo | 0,333 puntos | 27,4% | 21,7%-32,8% |
-
-Comparaciones adicionales: frente al ridge entrenado en VCAP, la diferencia V3 es de -0,089 (-0,132 a -0,046) en resta serial y de -0,011 (-0,048 a +0,025) en atención-máximo, lo que resulta inconcluyente en la segunda convención. Frente al V2 congelado, la diferencia es de -0,420 (-0,527 a -0,312) y -0,482 (-0,573 a -0,394), respectivamente, aunque esta comparación mezcla un cambio de población (PAQUID francés frente a VCAP estadounidense) y no aísla una mejora algorítmica. Los intervalos son aproximados y pueden ser demasiado estrechos porque los errores de validación cruzada comparten datos de entrenamiento.
+No se han publicado en la información disponible resultados de benchmarks estándar tipo MMLU, HumanEval o GSM8K, que no aplican a este tipo de modelo. El autor advierte que la evidencia es de desarrollo sobre datos previamente evaluados y que los modelos seleccionados predicen en su mayoría una puntuación alta típica, sin establecer utilidad clínica.
 
 ## Requisitos de hardware
 
-- No aplica VRAM para inferencia: el modelo final es una regla de predicción constante (predecir 29, o el mayor entre la línea base y 29), ejecutable en cualquier CPU.
-- No requiere GPU dedicada; un portátil convencional basta para reproducir la lógica de predicción descrita.
-- No hay artefactos de pesos publicados, por lo que no procede despliegue con vLLM, llama.cpp, Ollama ni TGI.
-- No se dispone de endpoint de inferencia alojado en Hugging Face.
-- Latencia y throughput no disponibles; al tratarse de una regla constante, el coste computacional por predicción es despreciable.
-- El cuello de botella real es el acceso a los datos VCAP y la revisión de derechos de datos del proyecto, no el cómputo.
+- VRAM: no aplica; el modelo es un conjunto de coeficientes JSON evaluado en CPU.
+- GPU: no se requiere ninguna GPU; funciona en cualquier CPU capaz de ejecutar Python 3.10+.
+- GPU de consumo: irrelevante para este artefacto; no hay inferencia acelerada por hardware.
+- Despliegue: cargador propio `mindspan.py` (solo biblioteca estándar), con descarga HTTPS verificada o clonado del repositorio; no hay endpoint de inferencia alojado.
+- Latencia y throughput: no disponibles; al ser una evaluación aritmética sobre un número reducido de campos, la latencia esperada es de microsegundos a milisegundos por predicción, pero el autor no publica mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Población | Contexto u horizonte | MAE resta serial | MAE atención-máximo | Licencia | Disponibilidad |
-|---|---|---|---:|---:|---:|---|---|
-| Cognitive-Decline-Trajectory-V3 | Selección estadística tabular | VCAP, 694 adultos ≥65 | 1-3 años | 1,163 | 0,882 | no disponible | Solo model card; sin pesos |
-| Ridge sobre VCAP | Regresión ridge | VCAP, 694 adultos ≥65 | 1-3 años | 1,252 | 0,893 | no disponible | No publicado como artefacto |
-| Cognitive-Decline-Trajectory-V2 | Modelo congelado | PAQUID (Francia) | 1-3 años | 1,582 | 1,364 | no disponible | Congelado; sin artefactos en este repositorio |
-| Línea base sin cambio | Control | VCAP, 694 adultos ≥65 | 1-3 años | 1,598 | 1,215 | no aplica | Trivial de reproducir |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Mindspan V3 | Regresor tabular aditivo (JSON) | No disponible | No aplica | GPL-2.0-or-later | Hugging Face, sin endpoint |
+| Mindspan V1/V2 (PAQUID) | Modelos comparativos del mismo proyecto | No disponible | No aplica | No incluidos en el repositorio | No disponibles |
+| Línea base de no cambio | Arrastrar la última puntuación MMSE | No aplica | No aplica | No aplica | Referencia metodológica |
 
-No se dispone de información sobre otros modelos comparables de pronóstico MMSE en la documentación proporcionada.
+No se dispone de información sobre otros modelos comparables de pronóstico de MMSE con los que establecer una comparación cuantitativa; el propio autor usa como referencia la línea base de no cambio.
 
 ## Limitaciones y advertencias
 
-- Los modelos finales reajustados predicen una puntuación típica alta (29, o el mayor entre la línea base y 29) y no retienen contribuciones individualizadas de edad, educación, historial ni dominios cognitivos; no distinguen quién experimentará deterioro.
-- Los resultados son de desarrollo sobre datos previamente evaluados (VCAP ya se usó en la evaluación externa del V2 congelado); la cohorte se retiró explícitamente a desarrollo y no constituye un conjunto de prueba fresco.
-- Los intervalos de confianza son aproximados y probablemente demasiado estrechos, porque los errores de validación cruzada comparten datos de entrenamiento.
-- La comparación con el V2 congelado mezcla poblaciones (PAQUID francés frente a VCAP estadounidense) y no aísla una mejora algorítmica.
-- La muestra es de voluntarios con puntuaciones altas, lo que sesga los resultados hacia la predicción de puntuaciones típicas y limita la generalización a poblaciones clínicas.
-- Los artefactos ajustados y los datos de participantes no se publican; la redistribución de pesos está pendiente de revisión de derechos de datos.
-- No hay evaluación imparcial separada de los artefactos finales reajustados.
-- El proyecto no establece detección de Alzheimer ni utilidad clínica; cualquier uso clínico sería inapropiado con la evidencia actual.
-- Licencia no disponible: no puede asumirse permiso para uso comercial ni para redistribución.
-- Idioma limitado al inglés y a población estadounidense; no hay validación en castellano ni en otras cohortes.
-- Riesgo de interpretación errónea: una reducción del 27% del MAE no equivale a 27 puntos porcentuales más de precisión diagnóstica.
+- Los resultados son de validación de desarrollo sobre datos previamente evaluados; no constituyen evidencia de predicción individualizada de deterioro cognitivo, detección de Alzheimer ni utilidad clínica.
+- Los modelos seleccionados predicen mayoritariamente una puntuación alta típica; las puntuaciones bajas quedan fuera del régimen de casi techo que sostiene el resultado.
+- La validación de entradas (edad 65-120, horizonte 1-3 años) no implica evidencia para todo ese rango.
+- El campo `male` usa la codificación binaria del conjunto de datos original y no representa de forma general la identidad de género.
+- Los coeficientes de `prior_tests`, `has_history` y `prior_mean_dev` son cero, pero los campos son obligatorios para reproducir el contrato original.
+- No se publican registros de participantes ni predicciones por persona; el ejemplo incluido es inventado y no debe usarse con datos reales en repositorios públicos.
+- La licencia GPL-2.0-or-later impone obligaciones de copyleft si se redistribuye o modifica el código; conviene revisar `NOTICE.md` para atribución y procedencia de datos.
+- No hay endpoint de inferencia alojado; el despliegue requiere ejecutar el cargador localmente.
+- El contador de descargas de Hugging Face mide solicitudes cualificadas, no personas únicas, y puede no reflejar descargas por Git o de archivos con nombres personalizados.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AryanSudhirDev/Cognitive-Decline-Trajectory-V3
-- Virginia Cognitive Aging Project (VCAP), University of Virginia Dataverse: no disponible en la información proporcionada
-- Estudio PAQUID (cohorte francesa citada como origen del V2): no disponible en la información proporcionada
-- Figura de resultados de desarrollo V3 (v3-development-result.png): referenciada en la model card del repositorio de Hugging Face
-- Paper, blog o demo adicionales: no disponible en la información proporcionada
+- Modelo en Hugging Face: https://huggingface.co/AryanSudhirDev/Cognitive-Decline-Trajectory-V3
+- Repositorio del proyecto Mindspan (clonado Git): https://huggingface.co/AryanSudhirDev/Mindspan
+- Descargador e inferencia: https://huggingface.co/AryanSudhirDev/Mindspan/resolve/main/mindspan.py
+- Documentación de estadísticas de descargas de Hugging Face: https://huggingface.co/docs/hub/models-download-stats

@@ -37,31 +37,5 @@
   "renamed_to": "Zabin/Qwen_Image_2.1_Turbo_8Steps",
   "renamed_at": "2026-11-11T04:15:07.539Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Get started | ChatGPT",
-      "url": "https://chatgpt.com/auth/login",
-      "snippet": "Log in or sign up to ChatGPTRead more"
-    },
-    {
-      "title": "ChatGPT",
-      "url": "https://chatgpt.com/auth/login_with",
-      "snippet": "Use ChatGPT to answer questions, write, create images, complete work, and code—all in one place. Get started for free or …Read more"
-    },
-    {
-      "title": "ChatGPT",
-      "url": "https://chatgpt.com/auth/?locale=fr-FR",
-      "snippet": "Utilisez ChatGPT pour répondre aux questions, rédiger, créer des images, accomplir des tâches et coder, le tout au même endroit. …Read more"
-    },
-    {
-      "title": "ChatGPT: Chat, Work, Create & Code with AI",
-      "url": "https://chatgpt.com/",
-      "snippet": "Use ChatGPT to answer questions, write, create images, complete work, and code—all in one place. Get started for free or …Read more"
-    },
-    {
-      "title": "OpenAI",
-      "url": "https://chat.openai.com/auth/login?next=%2Fg%2Fg-nn1TcIeHg-gpt-app",
-      "snippet": "Nous voudrions effectuer une description ici mais le site que vous consultez ne nous en laisse pas la possibilité.Read more"
-    }
-  ]
+  "sources": []
 }

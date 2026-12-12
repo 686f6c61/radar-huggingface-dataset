@@ -2,103 +2,115 @@
 
 ## Resumen
 
-halo-gpt-oss-20b-eu-ai-act-gap-sft-lora-v5b es un ajuste fino mediante LoRA y SFT supervisado del modelo abierto openai/gpt-oss-20b, desarrollado por el usuario roger33303 en el contexto de la competición Halo (white-circle-halo-competition). El modelo está especializado en la evaluación de brechas de cumplimiento del Reglamento (UE) 2024/1689, el Reglamento de Inteligencia Artificial: lee la documentación de un sistema de IA, razona sobre los requisitos aplicables y devuelve un informe JSON estricto con un estado por requisito (met, gap, insufficient_information, not_applicable o not_assessable).
+halo-gpt-oss-20b-eu-ai-act-gap-sft-lora-v5b es un adaptador LoRA de ajuste supervisado (SFT) sobre el modelo base openai/gpt-oss-20b, desarrollado por el usuario roger33303 (vinculado al espacio charlie-halo) en el marco de la competicion White Circle Halo, en la pista `ft-gpt-oss`. El modelo esta especializado en la evaluacion de brechas de cumplimiento del Reglamento (UE) 2024/1689 (EU AI Act): lee la documentacion de un sistema de IA, razona sobre la regulacion en su canal de analisis y devuelve un informe JSON estricto con un estado por requisito (`met`, `gap`, `insufficient_information`, `not_applicable` o `not_assessable`).
 
-El enfoque sigue la etapa de SFT de Deliberative Alignment (arXiv 2412.16339): el modelo aprende a razonar sobre las reglas antes de responder, empleando su canal de análisis. Se trata de un experimento marcado como superado por el propio autor: la variante presentada a la competición es v5 Charlie, y esta v5 Bravo es una de las diez ejecuciones de SFT que respaldan esa entrada.
+La relevancia del modelo es doble. Por un lado, demuestra una aplicacion concreta de la tecnica Deliberative Alignment (arxiv:2412.16339) al dominio del cumplimiento normativo: el modelo aprende a razonar sobre las reglas antes de responder. Por otro, es un experimento de la familia v5 que el propio autor marca como "superseded": el modelo presentado a la competicion fue v5 Charlie, y v5 Bravo queda como una de las diez ejecuciones SFT de exploracion, con un rendimiento en la tarea (0.828 en eval) inferior al de v4 (0.880) y al de v5 Charlie (0.875).
 
-El repositorio ocupa 80,6 GB e incluye el adaptador LoRA y el modelo fusionado en BF16. La licencia es Apache 2.0, heredada del modelo base, y el idioma declarado es únicamente inglés. Es relevante para desarrolladores que necesiten prototipar auditorías automatizadas de cumplimiento del AI Act sobre un modelo abierto de 20B parámetros.
+El adaptador se distribuye como repositorio PEFT sobre el modelo base de 20 mil millones de parametros de OpenAI, con licencia Apache 2.0 y un tamano de repositorio de 80,6 GB (que incluye pesos del adaptador y artefactos de entrenamiento). El idioma declarado es unicamente ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (modelo base openai/gpt-oss-20b) con adaptador LoRA (r 64, alpha 128 sobre atención y expertos; router congelado) |
-| Parametros totales | 20B (modelo base, dato de nomenclatura; no se detalla en la informacion proporcionada) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio incluye pesos fusionados en BF16) |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT y modelo fusionado BF16 en merged/checkpoint-380) |
+| Arquitectura | Transformer sobre openai/gpt-oss-20b (adaptador LoRA PEFT); configuracion LoRA r=64, alpha=128 sobre atencion y expertos, router congelado |
+| Parametros totales | 20 mil millones (modelo base); parametros del adaptador no disponibles |
+| Parametros activos | No disponible (el modelo base gpt-oss-20b es de tipo MoE, pero el numero de parametros activos no se detalla en la informacion proporcionada) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el adaptador se entrena y evalua en BF16; el modelo base admite cuantizacion, pero no se especifica) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de openai/gpt-oss-20b, un transformer con mezcla de expertos, y aplica un adaptador LoRA de rango 64 y alpha 128 sobre las capas de atención y los expertos, manteniendo el router congelado. El entrenamiento es un SFT supervisado (no se menciona RLHF ni DPO) sobre el dataset roger33303/halo-eu-ai-act-gap-dataset-sft-mix-v5 (tag v1.0.0), con una tasa de aprendizaje de 2e-5, más suave que en ejecuciones previas. El job de SFT se ejecutó en HF Jobs (identificador 6b147726) sobre 2x H200 con la imagen Halo 1.3.0. El checkpoint elegido es el 380, el de menor pérdida de evaluación (0,6294).
+El modelo es un adaptador LoRA de rango 64 y alpha 128 aplicado sobre las capas de atencion y los expertos del modelo base openai/gpt-oss-20b, manteniendo el router congelado. El entrenamiento se realizo con la libreria Halo 1.3.0 (imagen estandar) en HF Jobs `6b147726`, sobre 2 GPU H200, con una tasa de aprendizaje de 2e-5. El checkpoint elegido es el 380, que registro la menor perdida de evaluacion (0.6294). Los datos de entrenamiento provienen del dataset `charlie-halo/halo-eu-ai-act-gap-dataset-sft-mix-v5` (tag `v1.0.0`).
 
-La innovación metodológica es la aplicación de Deliberative Alignment al dominio legal: el modelo razona primero sobre el Reglamento (UE) 2024/1689 en su canal de análisis (si el sistema es de alto riesgo según el artículo 6 y qué requisitos le aplican) y después emite el informe JSON estructurado. La model card indica que se usan etiquetas think para delimitar ese canal de razonamiento.
+La innovacion metodologica es la aplicacion de la etapa SFT de Deliberative Alignment: el modelo aprende a razonar sobre las reglas del EU AI Act en su canal de analisis antes de emitir la respuesta estructurada. El objetivo es que el modelo determine primero si el sistema es de alto riesgo conforme al Articulo 6 y que requisitos le aplican, y despues genere un informe JSON con un estado por requisito. El entrenamiento es puramente SFT (sin RLHF ni DPO declarados). El autor senala que esta ejecucion uso una tasa de aprendizaje mas suave y un router congelado respecto a v5 Alpha.
 
 ## Capacidades
 
-- Generación de texto y razonamiento deliberativo sobre normativa: analiza la documentación de un sistema de IA y determina su clasificación de riesgo según el AI Act.
-- Emisión de informes JSON estrictos con un estado por requisito: met, gap, insufficient_information, not_applicable y not_assessable.
-- Razonamiento multi-paso en canal de análisis antes de la respuesta final.
-- Evaluación de brechas de cumplimiento regulatorio (gap assessment) sobre el Reglamento (UE) 2024/1689.
-- Capacidades generales heredadas del modelo base (conocimiento tipo MMLU), aunque mermadas respecto al base según los datos del autor.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades multimodales (visión, audio): no disponibles.
-- Multilingüismo: limitado al inglés según la model card.
+- Generacion de texto y razonamiento sobre normativa: analiza documentacion de sistemas de IA y razona sobre el Reglamento (UE) 2024/1689 en su canal de analisis.
+- Evaluacion de brechas de cumplimiento: emite un informe JSON estricto con un estado por requisito (`met`, `gap`, `insufficient_information`, `not_applicable`, `not_assessable`).
+- Razonamiento deliberativo: sigue el patron de "razonar sobre las reglas antes de responder" propio de Deliberative Alignment.
+- Clasificacion de riesgo: determina si un sistema es de alto riesgo segun el Articulo 6 y que requisitos le aplican.
+- Salida estructurada: produce JSON valido y verificable de forma determinista.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades especiales: modo de razonamiento con `reasoning_effort` configurable (en las evaluaciones se uso `low`); etiquetas think en el canal de analisis.
 
 ## Casos de uso
 
-- Auditoría preliminar de sistemas de IA: dado el expediente técnico de un sistema, el modelo genera un informe de brechas frente a los requisitos del AI Act, útil como primera pasada antes de la revisión humana.
-- Clasificación de riesgo según el artículo 6: el modelo razona si un sistema cae en la categoría de alto riesgo y qué obligaciones le vinculan, lo que permite priorizar esfuerzos de cumplimiento.
-- Triaje de documentación regulatoria: procesa documentación heterogénea de proveedores y devuelve estados estructurados (met, gap, insufficient_information), facilitando la detección de información faltante.
-- Integración en pipelines de compliance: al producir JSON estricto, el informe puede consumirse programáticamente en herramientas internas de gobernanza de IA.
-- Formación y prototipado de equipos legales: sirve como asistente de razonamiento sobre el articulado del reglamento en inglés, con trazabilidad del razonamiento en el canal de análisis.
-- Investigación en alineamiento deliberativo: el modelo es un caso de estudio reproducible de SFT con Deliberative Alignment aplicado a un dominio regulado, con datasets y checkpoints públicos.
-- Evaluación comparativa interna: como una de las diez ejecuciones documentadas, permite estudiar el efecto de hiperparámetros (learning rate, checkpoint, router congelado) sobre la puntuación de tarea.
+- Auditoria interna de cumplimiento del EU AI Act: el modelo recibe la documentacion de un sistema de IA y devuelve un informe JSON con el estado de cada requisito, lo que permite a equipos de compliance identificar brechas antes de una evaluacion formal.
+- Triaje de sistemas de alto riesgo: dado un inventario de sistemas de IA, el modelo determina cuales caen bajo el Articulo 6 y que requisitos les aplican, priorizando el trabajo de revision humana.
+- Generacion de borradores de evaluacion de conformidad: la salida estructurada sirve como punto de partida para documentacion de conformidad, con estados `insufficient_information` que senalan que falta evidencia.
+- Integracion en pipelines de gobernanza de IA: el JSON determinista puede consumirse en herramientas de gestion de riesgos o en flujos de CI/CD de documentacion regulatoria.
+- Formacion y simulacion: el modelo puede usarse para generar casos de evaluacion de brechas que entrenen a equipos legales o de compliance.
+- Investigacion en alineamiento deliberativo: sirve como caso de estudio de aplicacion de Deliberative Alignment a un dominio normativo con reglas explicitas y verificables.
+- Pre-evaluacion de proveedores: analizar la documentacion de sistemas de IA de terceros antes de su adopcion, detectando requisitos no cubiertos.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados de forma independiente):
+Resultados declarados por el autor del modelo (no verificados de forma independiente):
 
-| Benchmark | Resultado v5b | Referencia (base gpt-oss-20b) |
-|---|---|---|
-| Task score, eval split (EU AI Act Gap Cases, 102 casos) | 0,828 | no ejecutado |
-| MMLU validation accuracy (Halo exam_qa, 1.531 preguntas) | 0,837 | 0,896 |
-| MMLU test accuracy | no ejecutado | 0,840 |
-| Test split (EU AI Act Gap Cases) | no ejecutado | 0,411 |
-| AIReg-Bench kappa ponderado | no ejecutado | 0,744 |
+| Tarea | Dataset / split | Metrica | Valor |
+|---|---|---|---|
+| EU AI Act gap assessment | charlie-halo/halo-eu-ai-act-gap-cases, eval | Task score | 0.828 |
+| MMLU (Halo exam_qa) | cais/mmlu, validation | Accuracy | 0.837 |
 
-Contexto de la tabla de ejecuciones del autor: v4 obtuvo 0,880 en eval y 0,855 en test; v5 Charlie (modelo presentado) 0,875 en eval y 0,887 en test; v6 Alpha 0,885 en eval y 0,891 en test. v5 Bravo queda por debajo de v4 en la tarea. El task score es una puntuación determinista del Examiner (JSON válido, estado correcto por requisito, reglas del informe), de 0 a 1, sin juez LLM. Las puntuaciones de test son algo optimistas porque el split se usó durante la selección de finalistas.
+Comparativa de ejecuciones de la misma familia (datos del autor):
+
+| Ejecucion | Checkpoint | Eval split | Test split | MMLU val | MMLU test | AIReg-Bench kappa |
+|---|---|---|---|---|---|---|
+| gpt-oss-20b (base) | - | no ejecutado | 0.411 | 0.896 | 0.840 | 0.744 |
+| v4 | 180 | 0.880 | 0.855 | 0.785 | 0.760 | 0.787 |
+| v5 Alpha | 620 | 0.758 | no ejecutado | 0.848 | no ejecutado | no ejecutado |
+| **v5 Bravo** | **380** | **0.828** | **no ejecutado** | **0.837** | **no ejecutado** | **no ejecutado** |
+| v5 Charlie | 300 | 0.875 | 0.887 | 0.847 | 0.794 | 0.761 |
+| v6 Alpha | 260 | 0.885 | 0.891 | 0.702 | 0.670 | 0.724 |
+| v7 Alpha | 280 | 0.872 | 0.881 | 0.835 | 0.795 | 0.820 (111/120 parseados) |
+
+El task score es una puntuacion determinista del Examiner del autor (JSON valido, estado correcto por requisito, reglas del informe), de 0 a 1, sin juez LLM. Los splits eval y test tienen 102 casos cada uno. El autor advierte que los scores de test son algo optimistas porque el split se uso durante la seleccion. Las evaluaciones se hicieron con vLLM en 1 GPU H200, temperatura 0.3, `reasoning_effort` low y max_tokens 16000.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo fusionado en BF16 requiere aproximadamente 40 GB de VRAM (20B parámetros a 2 bytes); no se detallan otras cuantizaciones en la información proporcionada.
-- GPU recomendadas: el autor ejecutó las evaluaciones con vLLM sobre 1x H200; el entrenamiento usó 2x H200. Para inferencia en BF16 son adecuadas H100, H200 o A100 de 80 GB.
-- GPU de consumo: no cabe en GPUs de consumo en BF16; se requeriría cuantización (no documentada para este adaptador) para intentarlo en tarjetas de 24 GB.
-- Opciones de despliegue: vLLM (configuración usada por el autor: temperatura 0,3, reasoning_effort low, max_tokens 16000, --recount_summary). El adaptador PEFT puede cargarse sobre el modelo base con la librería peft; otras opciones como llama.cpp, Ollama o TGI no se mencionan.
+- VRAM estimada para inferencia: no disponible de forma especifica para este adaptador. El modelo base gpt-oss-20b en BF16 requiere del orden de 40 GB de VRAM; en cuantizaciones de 8 o 4 bits el requisito baja sustancialmente, pero no se detalla en la informacion proporcionada.
+- GPU recomendadas: el autor evaluo con 1 GPU H200 y entreno con 2 GPU H200. Para inferencia en BF16 se recomienda H100/H200 o A100 de 80 GB.
+- GPU de consumo: no se confirma compatibilidad con GPU de consumo en la informacion disponible; dependeria de la cuantizacion del modelo base.
+- Opciones de despliegue: vLLM (usado por el autor), ademas de PEFT sobre el modelo base. Otras opciones como llama.cpp, Ollama o TGI no se mencionan.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Task score eval | MMLU val | Licencia | Estado |
-|---|---|---|---|---|---|---|
-| halo v5b (este) | 20B (base) | no disponible | 0,828 | 0,837 | apache-2.0 | experimento superado |
-| halo v5 Charlie | 20B (base) | no disponible | 0,875 | 0,847 | apache-2.0 | modelo presentado a la competición |
-| halo v4 | 20B (base) | no disponible | 0,880 | 0,785 | apache-2.0 | ejecución previa |
-| gpt-oss-20b (base) | 20B | no disponible | 0,411 (test) | 0,896 | apache-2.0 | modelo base sin ajuste |
+| Modelo | Parametros | Contexto | Rendimiento en tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| halo-gpt-oss-20b-eu-ai-act-gap-sft-lora-v5b | 20B (base) + LoRA | no disponible | 0.828 eval (task score) | Apache 2.0 | Hugging Face |
+| halo-gpt-oss-20b-eu-ai-act-gap-sft-lora-v5c | 20B (base) + LoRA | no disponible | 0.875 eval / 0.887 test | Apache 2.0 | Hugging Face |
+| halo-gpt-oss-20b-eu-ai-act-gap-sft-lora-v4 | 20B (base) + LoRA | no disponible | 0.880 eval / 0.855 test | Apache 2.0 | Hugging Face |
+| openai/gpt-oss-20b (base) | 20B | no disponible | 0.411 test | Apache 2.0 | Hugging Face |
 
-No se dispone de comparación con modelos de otros autores en la información proporcionada.
+Las alternativas mas directas son las otras ejecuciones de la misma familia Halo; v5 Charlie es el modelo presentado a la competicion y supera a v5 Bravo tanto en eval como en MMLU validation. Modelos comparables de otros autores para la misma tarea no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo marcado como superado por el propio autor: la variante recomendada para uso es v5 Charlie; v5b es una ejecución intermedia con menor puntuación de tarea que v4.
-- Solo inglés: no se declaran otros idiomas, lo que limita su uso en entornos en castellano sin traducción previa.
-- Riesgo de alucinación en un dominio legal: el modelo puede emitir estados de cumplimiento incorrectos; el informe debe tratarse como borrador y requerir revisión humana cualificada.
-- Las puntuaciones de test del autor son optimistas porque el split se usó durante la selección de finalistas; los resultados no están verificados de forma independiente (verified: false).
-- Degradación del conocimiento general: MMLU validation cae de 0,896 (base) a 0,837, lo que sugiere cierto olvido catastrófico por el ajuste.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la responsabilidad sobre el cumplimiento regulatorio real recae en el usuario.
-- El repositorio ocupa 80,6 GB e incluye pesos fusionados BF16, lo que exige hardware de gama alta para servirlo.
-- Solo 145 descargas y ningún like en el momento de la consulta: poca validación comunitaria.
+- Modelo marcado por el autor como "superseded": no es el modelo presentado a la competicion (ese es v5 Charlie) y rinde por debajo de v4 en la tarea.
+- Especializacion estrecha: esta disenado para evaluacion de brechas del EU AI Act; su uso fuera de ese dominio no esta validado.
+- Idioma limitado al ingles: no se declaran capacidades multilingues.
+- Riesgo de alucinacion en materia legal: puede emitir estados de requisitos incorrectos o incompletos; la salida debe revisarse por profesionales.
+- Los scores de test de la familia son algo optimistas segun el propio autor, porque el split de test se uso durante la seleccion de modelos.
+- No se declaran datos sobre sesgos, tool calling, agentes ni contexto maximo.
+- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el cumplimiento normativo recae en el usuario.
+- El repositorio de 80,6 GB incluye artefactos de entrenamiento; el adaptador en si es de menor tamano, pero no se especifica.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/roger33303/halo-gpt-oss-20b-eu-ai-act-gap-sft-lora-v5b
-- Modelo presentado (v5 Charlie): https://huggingface.co/roger33303/halo-gpt-oss-20b-eu-ai-act-gap-sft-lora-v5c
-- Writeup en Space: https://huggingface.co/spaces/roger33303/charlie-eu-ai-act-gap-auditor
-- Dataset de entrenamiento: https://huggingface.co/datasets/roger33303/halo-eu-ai-act-gap-dataset-sft-mix-v5
-- Dataset de casos de evaluación: https://huggingface.co/datasets/roger33303/halo-eu-ai-act-gap-cases
-- Modelo base fusionado BF16: https://huggingface.co/roger33303/gpt-oss-20b-BF16
-- Modelo base original: https://huggingface.co/openai/gpt-oss-20b
+- Modelo base: https://huggingface.co/openai/gpt-oss-20b
+- Modelo presentado a la competicion (v5 Charlie): https://huggingface.co/charlie-halo/halo-gpt-oss-20b-eu-ai-act-gap-sft-lora-v5c
+- Ejecucion v4: https://huggingface.co/charlie-halo/halo-gpt-oss-20b-eu-ai-act-gap-sft-lora-v4
+- Modelo base en BF16 del autor: https://huggingface.co/charlie-halo/gpt-oss-20b-BF16
+- Dataset de entrenamiento: https://huggingface.co/datasets/charlie-halo/halo-eu-ai-act-gap-dataset-sft-mix-v5
+- Dataset de casos de evaluacion: https://huggingface.co/datasets/charlie-halo/halo-eu-ai-act-gap-cases
+- Writeup / demo: https://huggingface.co/spaces/charlie-halo/charlie-eu-ai-act-gap-auditor
+- Repositorio Halo: https://github.com/whitecircle/halo
 - Paper Deliberative Alignment: https://arxiv.org/abs/2412.16339

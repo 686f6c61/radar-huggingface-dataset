@@ -2,116 +2,117 @@
 
 ## Resumen
 
-CLM-tune-mlx es una implementacion en MLX (Apple) del modelo CLM-8B, un modelo de decision de tipo "typed decisions" que puntua una situacion contra una lista de acciones candidatas descritas en texto plano. Lo publica el usuario abe238 como adaptacion del modelo base Contrastive-LM/CLM-v0.1-8B, que a su vez reutiliza el encoder de Qwen/Qwen3-8B congelado y anade unas cabezas pequenas entrenables. La libreria es MLX y el pipeline declarado en Hugging Face es text-classification, aunque funcionalmente se comporta como un ranker de opciones, no como un generador de texto.
+CLM-8B es un modelo de decisión tipado desarrollado por el proyecto Contrastive-LM, construido sobre el encoder de Qwen3-8B. A diferencia de un clasificador convencional, que requiere un conjunto fijo de etiquetas, CLM puntúa una situación contra una lista de acciones descritas en texto plano, lo que permite clasificar opciones que cambian en cada petición: botones distintos en cada página web, herramientas distintas por usuario o documentos distintos en cada búsqueda.
 
-El problema que resuelve es el de la clasificacion cuando no existe un conjunto fijo de etiquetas: cada pagina web tiene botones distintos, cada usuario dispone de herramientas distintas y cada busqueda devuelve documentos distintos. Un clasificador tradicional necesita etiquetas predefinidas; CLM puntua cualquier lista de opciones en texto y, como el encoder de 8B permanece congelado, sus cabezas se pueden entrenar en segundos con ejemplos propios en un portatil. El autor reporta que, sin entrenamiento, el modelo pierde casi todas las pruebas, y que tras menos de un minuto de entrenamiento en un MacBook aprende a ordenar opciones que cambian en cada peticion.
+La versión aquí descrita, `abe238/clm-tune-mlx`, es un port a Apple MLX realizado por el autor abe238. Incluye el encoder Qwen3-8B y las cabezas publicadas convertidas a safetensors, sin dependencia de PyTorch para inferencia, y añade entrenamiento de cabezas en Mac con un único comando. El repo incluye benchmarks propios sobre Mind2Web, Banking77 y el Berkeley Function Calling Leaderboard.
 
-Es relevante porque demuestra un flujo de trabajo de ajuste muy ligero sobre Apple Silicon sin PyTorch para inferencia (solo mlx-lm y numpy, entorno de unos 320 MB) y porque publica benchmarks medidos de forma explicita frente a alternativas locales y servicios alojados. El repositorio de Hugging Face no incluye peso alguno (0.0 GB): el modelo se distribuye y se instala desde el repositorio de GitHub asociado.
+Su relevancia práctica reside en que las cabezas entrenables son pequeñas y el encoder de 8B permanece congelado, de modo que el ajuste fino con ejemplos propios se completa en segundos o pocos minutos en un portátil Apple Silicon, y la latencia por decisión se mantiene en decenas de milisegundos incluso con menús de cientos de opciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (Qwen3-8B congelado) con cabezas de decision pequenas entrenables; enfoque contrastivo |
-| Parametros totales | 8B en el encoder (Qwen/Qwen3-8B) mas cabezas pequenas no cuantificadas en la ficha |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer encoder (Qwen3-8B congelado) con cabezas contrastivas entrenables |
+| Parametros totales | 8B (encoder) + cabezas ligeras (tamaño no especificado) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits por defecto (encoder en 8-bit, ~8 GB); bf16 disponible cargando Qwen/Qwen3-8B; existen ports de terceros en 4-bit |
-| Idiomas soportados | no disponible (los datasets de evaluacion son en ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (convertidos a MLX); las cabezas tambien pueden estar en formato .pt |
+| Tipos de cuantizacion | bf16, 8-bit (MLX); ports de terceros en 4-bit y 8-bit |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX); el original en PyTorch usa .pt para las cabezas |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un esquema de dos partes: un encoder transformer de 8B (Qwen3-8B) que permanece congelado y dos cabezas pequenas y entrenables que producen la puntuacion de cada opcion de texto. Las opciones se codifican una sola vez y se cachean, de modo que el coste por decision no crece con el tamano del menu: el autor reporta 80 ms por decision con 10 opciones y 89 ms con 589 opciones en 8 bits. El enfoque se etiqueta como "contrastive", "system-one" y "typed-decisions": el modelo puntua una situacion contra una lista de acciones donde cada accion se describe como texto plano, lo que permite manejar conjuntos de etiquetas que cambian en cada peticion.
+CLM emplea un encoder Qwen3-8B congelado sobre el que se montan dos cabezas entrenables de pequeño tamaño. Las opciones candidatas se codifican una sola vez y se cachean, de forma que el coste de decisión no crece con el número de opciones del menú: 80 ms con 10 opciones y 89 ms con 589 opciones en 8-bit. El entrenamiento de las cabezas se realiza en MLX puro con el comando `clm-tune-mlx-train`, sin PyTorch; en Banking77 alcanza 83,9% frente a 83,1% de la receta PyTorch, con una velocidad 2,6 veces mayor.
 
-Sobre el entrenamiento, la model card indica que entrenar las cabezas requiere codificar los ejemplos una vez y despues entrenar en segundos, ya que el encoder de 8B no se actualiza. En la prueba de acciones web se entrenaron 1.306 pasos procedentes de otras tareas, con 8,3 minutos para codificar una vez y unos 40 segundos de entrenamiento. No se detalla en la informacion disponible el numero total de tokens de preentrenamiento del encoder, la composicion exacta del dataset ni si hubo RLHF o DPO especificos para estas cabezas. El port a MLX mantiene paridad con el original en PyTorch: 118 de 120 decisiones identicas en bf16 y coincidencia total (120 de 120) en las cabezas.
+El autor reporta entrenamiento sobre datos derivados de Mind2Web (1.306 pasos de otras tareas, 8,3 minutos de codificación y unos 40 segundos de entrenamiento), Banking77 y el Berkeley Function Calling Leaderboard. No se detalla en la información disponible la composición completa del dataset, el número de tokens de entrenamiento ni si hubo RLHF o DPO. La innovación principal es el esquema de decisión tipada: en lugar de clasificar contra etiquetas fijas, el modelo puntúa texto libre como opción, lo que permite generalizar a rutas o elementos no vistos durante el entrenamiento.
 
 ## Capacidades
 
-- Puntuacion y ordenacion (ranking) de listas arbitrarias de opciones en texto, sin conjunto fijo de etiquetas.
-- Clasificacion de texto con etiquetas fijas, con rendimiento comparable a un clasificador plano sobre las mismas codificaciones.
-- Enrutado (routing) de mensajes hacia rutas o categorias, incluida la capacidad de manejar rutas no vistas durante el entrenamiento si se describen en una linea de texto.
-- Seleccion del siguiente elemento accionable en una pagina web (basado en el dataset Mind2Web).
-- Apoyo a decisiones de agentes y a la seleccion de herramientas, con datos de referencia procedentes de Berkeley-Function-Calling-Leaderboard.
-- Entrenamiento de las cabezas en local sobre Apple Silicon, en segundos, con ejemplos propios.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Generacion de texto, vision o audio: no disponibles; el modelo es un encoder de decision, no un modelo generativo.
+- Puntuación y ranking de listas de opciones descritas en texto, con opciones que cambian en cada petición.
+- Clasificación de intenciones y enrutamiento (routing) sobre conjuntos de etiquetas fijas o arbitrarias.
+- Selección de elementos web para agentes de navegación (Mind2Web: clics, escritura y desplegables).
+- Toma de decisiones tipadas para agentes, con soporte de micro-batching en servidor.
+- Entrenamiento de cabezas en Apple Silicon con ejemplos propios en segundos o minutos.
+- Generalización a rutas no vistas en entrenamiento descritas en una línea de texto (50,1% frente a 0% de un clasificador).
+- Inferencia sin PyTorch en MLX, con paridad respecto al original (118 de 120 decisiones idénticas en bf16; cabezas idénticas en 120 de 120).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de texto libre, tool calling generativo o modo thinking: no disponibles; el pipeline es de clasificación, no de generación.
 
 ## Casos de uso
 
-- Enrutado de soporte al cliente: el modelo asigna tickets a rutas predefinidas. En Banking77 alcanza entre el 84,2 % y el 86,4 % de acierto tras entrenar las cabezas, frente al 3,6 % sin entrenamiento. Es adecuado porque las cabezas se ajustan con ejemplos propios en segundos y el encoder permanece congelado.
-- Gestion de rutas nuevas sin reentrenar: si aparece una ruta no vista antes, basta describirla en una linea de texto; el modelo logra un 50,1 % frente al 16,5 % de la cabeza publicada y al 0 % de un clasificador convencional, que por construccion no puede puntuar etiquetas no vistas.
-- Automatizacion de agentes web: seleccionar el siguiente elemento accionable entre muchos candidatos que cambian en cada paso (Mind2Web). Tras entrenar, sube del 22,0 % al 49,3-51,3 %, superando a laya-mlx (40,7 %) y a la busqueda por palabras clave (28,0 %).
-- Seleccion de herramientas en pipelines de agentes: puntuar la herramienta adecuada entre una lista variable de funciones disponibles, con datos de referencia de Berkeley-Function-Calling-Leaderboard.
-- Ranking de resultados de busqueda o de documentos: dada una consulta y una lista de candidatos, el modelo puntua cada opcion, con coste por decision casi independiente del numero de opciones (89 ms con 589 opciones).
-- Clasificacion de tickets con etiquetas dinamicas: cuando el catalogo de categorias evoluciona con frecuencia, evita reentrenar un clasificador completo y solo requiere ajustar las cabezas.
-- Prototipado en Mac sin GPU dedicada: permite iterar un flujo de decision completo en un MacBook, entrenando las cabezas en menos de un minuto y sirviendolas con el servidor compatible con TypeSafe que incluye el paquete.
+- Enrutamiento de soporte al cliente: clasificar mensajes entrantes contra decenas de rutas de atención (Banking77 con 77 rutas alcanza 84,2-86,4% tras entrenamiento) y añadir rutas nuevas describiéndolas en texto sin reentrenar el encoder.
+- Agentes de navegación web: seleccionar el siguiente elemento a pulsar entre los disponibles en cada página (49,3-51,3% en Mind2Web frente a 40,7% de laya-mlx y 28,0% de BM25), útil en automatización de formularios y flujos de compra.
+- Selección de herramientas en agentes: puntuar la lista de funciones disponibles por usuario o sesión contra la situación actual, sustituyendo reglas o búsqueda por palabras clave.
+- Clasificación con taxonomías cambiantes: entornos donde las categorías se definen dinámicamente por cliente o por campaña, sin necesidad de un clasificador fijo por cada conjunto de etiquetas.
+- Filtrado y ranking de documentos de búsqueda: puntuar resultados candidatos descritos en texto y ordenarlos por relevancia respecto a la consulta.
+- Prototipado rápido en Mac: entrenar cabezas con ejemplos propios en un portátil Apple Silicon (40 segundos en el caso de Mind2Web) para validar un esquema de decisión antes de desplegarlo.
+- Servicio de decisiones de baja latencia: desplegar el servidor de micro-batching tipado con 83 ms p50 por decisión en un M5 Pro con pesos de 8-bit.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre datos reservados (held-out), segun la model card:
+Resultados reportados por el autor, todos sobre datos de validación:
 
-| Test | CLM sin entrenar | CLM entrenado en un Mac | laya-mlx | BM25 (palabras clave) | Jev (alojado) |
-|---|---:|---:|---:|---:|---:|
-| Web: elegir el siguiente elemento entre 15 (Mind2Web) | 22,0 % | 49,3-51,3 % | 40,7 % | 28,0 % | 77,3 % |
-| Routing: 77 rutas de soporte (Banking77) | 3,6 % | 84,2-86,4 % | 40,1 % | 33,7 % | 80,1 % (muestra de 1.000 mensajes) |
-| Routing: mensajes de 17 rutas nunca vistas | 16,5 % | 50,1 % | - | - | - |
+| Test | CLM sin entrenar | CLM entrenado en Mac | laya-mlx | BM25 |
+|---|---:|---:|---:|---:|
+| Web: siguiente elemento entre 15 (Mind2Web) | 22,0% | 49,3-51,3% | 40,7% | 28,0% |
+| Routing: 77 rutas de soporte (Banking77) | 3,6% | 84,2-86,4% | 40,1% | 33,7% |
+| Routing: 17 rutas no vistas en entrenamiento | 16,5% | 50,1% | no disponible | no disponible |
 
-Comparativa entre ports de MLX, misma maquina (M5 Pro), mismos pesos en 8 bits y 3 rondas seriales intercaladas:
+Comparativa de ports MLX en el mismo Mac (M5 Pro, pesos 8-bit, 3 rondas seriales intercaladas):
 
-| Metrica | clm-tune-mlx | RealityCat | czl 8-bit |
+| Métrica | clm-tune-mlx | RealityCat | czl 8-bit |
 |---|---:|---:|---:|
-| Una decision, p50 | 83 ms | 97 ms | 100 ms |
-| Ocho preguntas sobre un mismo estado | 190 ms | 201 ms | 226 ms |
-| Menu de 589 opciones, p50 | 110 ms | 120 ms | 133 ms |
+| Una decisión, p50 | 83 ms | 97 ms | 100 ms |
+| Ocho preguntas sobre un estado | 190 ms | 201 ms | 226 ms |
+| Menú de 589 opciones, p50 | 110 ms | 120 ms | 133 ms |
 | Tiempo de carga | 1,9 s | 3,5 s | 3,0 s |
 | Memoria pico | 9,0 GB | 8,4 GB | 8,9 GB |
-| Decisiones tipadas (120) | 50,8 % | 50,8 % | 55,0 % |
+| Decisiones tipadas (120) | 50,8% | 50,8% | 55,0% |
 
-La model card aclara que la puntuacion mas alta de czl (55,0 %) proviene de un redondeo en 8 bits distinto que altera 8 respuestas casi empatadas (las dos mejores opciones a menos de 0,03-0,17), 5 de ellas a favor; el propio autor lo interpreta como azar y no como un modelo mejor, dado que supera incluso a bf16 (51,7 %).
+Nota del autor: la mayor puntuación de czl en decisiones tipadas se atribuye al redondeo de su cuantización de 8 bits, que invierte 8 respuestas casi empatadas (diferencia entre las dos primeras opciones de 0,03 a 0,17), 5 de ellas acertadas; el propio autor lo interpreta como suerte y no como un modelo mejor. En enrutamiento con etiquetas fijas, un clasificador plano sobre las mismas codificaciones iguala a CLM entrenado (87,2% frente a 84,2-86,4%).
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: aproximadamente 8 GB para el encoder en 8 bits; la memoria pico medida en el port es de 9,0 GB (RealityCat, 8,4 GB; czl, 8,9 GB).
-- Plataforma: Apple Silicon exclusivamente (MLX). Probado en un M5 Pro; requiere memoria unificada suficiente para alojar el modelo.
-- GPU de consumo: si, en Macs con memoria unificada suficiente. No esta pensado para GPUs NVIDIA/AMD ni para CUDA.
-- Opciones de despliegue: paquete clm-tune-mlx sobre mlx-lm, con servidor compatible con TypeSafe y micro-batching; no requiere PyTorch para inferencia (entorno de ~320 MB). vLLM, llama.cpp, Ollama o TGI no aparecen soportados en la informacion disponible.
-- Latencia y throughput: 80 ms por decision con 10 opciones y 89 ms con 589 opciones (8 bits); 83 ms p50 para una decision y 190 ms para ocho preguntas sobre un mismo estado en el port analizado. Tiempo de carga de 1,9 s.
+- VRAM/memoria unificada: 9,0 GB de pico con pesos de 8-bit en MLX (8,4-8,9 GB en los ports alternativos); en bf16 el consumo es mayor, no cuantificado en la información disponible.
+- Hardware objetivo: Apple Silicon (el benchmark se ejecuta en un M5 Pro); requiere memoria unificada suficiente para el encoder de 8B más las cabezas.
+- GPU consumer: no se reportan pruebas en GPU NVIDIA; el paquete está diseñado para MLX y Apple Silicon.
+- Despliegue: paquete `clm-tune-mlx` instalable desde GitHub (solo `mlx-lm` y numpy, unos 320 MB de entorno; extra `[torch]` para entrenamiento y cabezas .pt), con servidor de micro-batching tipado incluido.
+- Latencia: 83 ms p50 por decisión, 190 ms para ocho preguntas sobre un mismo estado, 110 ms con menú de 589 opciones (8-bit, M5 Pro).
+- Carga del modelo: 1,9 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros/encoder | Rendimiento destacado | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| clm-tune-mlx (este) | Ranker de decisiones sobre encoder congelado | Qwen3-8B (8B) | Routing entrenado 84,2-86,4 %; web entrenado 49,3-51,3 % | apache-2.0 | MLX (Apple Silicon), via GitHub |
-| CLM-v0.1-8B (base) | Ranker de decisiones | Qwen3-8B (8B) | Punto de partida del ajuste | apache-2.0 | PyTorch/MLX |
-| czl/CLM-v0.1-8B-MLX | Port MLX del mismo modelo | Qwen3-8B (8B), 4-bit | Typed decisions 55,0 % (por redondeo) | apache-2.0 | MLX |
-| RealityCat/CLM-v0.1-8B-MLX-8bit | Port MLX del mismo modelo | Qwen3-8B (8B), 8-bit | Typed decisions 50,8 % | apache-2.0 | MLX |
-| laya-mlx | Modelo local de decision | no disponible | Web 40,7 %; routing 40,1 % | no disponible | local |
-| Jev (alojado) | Servicio de decision | no disponible | Web 77,3 %; routing 80,1 % | no disponible (servicio) | alojado |
-| Clasificador plano sobre codificaciones | Clasificador | sobre encoder 8B congelado | Routing ~87,2 % | no disponible | local |
+| clm-tune-mlx (CLM-8B) | 8B + cabezas | no disponible | Decisión tipada con encoder congelado | Apache 2.0 | Hugging Face y GitHub |
+| Contrastive-LM/CLM-v0.1-8B | 8B + cabezas | no disponible | Original en PyTorch | Apache 2.0 (según repo) | Hugging Face |
+| laya-mlx | no disponible | no disponible | Alternativa local evaluada por el autor | no disponible | no disponible |
+| Clasificador plano sobre codificaciones CLM | 8B + cabeza | no disponible | Etiquetas fijas | no disponible | Receta del autor |
+
+En enrutamiento con etiquetas fijas el clasificador plano supera ligeramente a CLM entrenado (87,2% frente a 84,2-86,4%) y puntúa 0% en rutas no vistas, frente al 50,1% de CLM. BM25 se queda en 28,0% en selección de elementos web y 33,7% en Banking77. laya-mlx no recibió entrenamiento en estas pruebas, según advierte el propio autor.
 
 ## Limitaciones y advertencias
 
-- No es el modelo mas preciso: Jev lidera todas las pruebas excepto el routing entrenado y, ademas, no pudo entrenarse en ese escenario. laya-mlx tampoco se sometio a ajuste.
-- Rendimiento muy bajo sin entrenamiento: 22,0 % en acciones web, 3,6 % en routing y 16,5 % en rutas no vistas. El valor del modelo depende de ajustar las cabezas.
-- Para etiquetas totalmente fijas, un clasificador plano sobre las mismas codificaciones rinde de forma similar (87,2 % en routing); la ventaja de CLM aparece sobre todo con etiquetas cambiantes o no vistas.
-- No es un modelo generativo: no produce texto, solo puntua opciones; no soporta generacion, vision ni audio.
-- Atado a Apple Silicon y a MLX; no hay soporte documentado para CUDA ni para los runners habituales (vLLM, llama.cpp, TGI).
-- Los conjuntos de evaluacion (Banking77, Mind2Web, Berkeley-Function-Calling-Leaderboard) estan en ingles; no se declaran idiomas soportados.
-- No se documenta la longitud de contexto en la informacion proporcionada.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de puntuaciones erroneas en opciones casi empatadas (el propio autor documenta empates a menos de 0,03-0,17 resueltos por redondeo).
-- Licencia apache-2.0, que permite uso comercial, pero conviene verificar las condiciones de los modelos base (Qwen/Qwen3-8B y Contrastive-LM/CLM-v0.1-8B) y de los datasets empleados.
-- No hay resultados de benchmarks de terceros independientes; todas las cifras proceden del autor del port.
+- No es un modelo generativo: el pipeline es de clasificación y puntuación de opciones; no genera texto libre ni ejecuta tool calling de forma nativa.
+- En etiquetas fijas, un clasificador plano sobre las mismas codificaciones iguala o supera a CLM; su ventaja aparece con opciones cambiantes o no vistas.
+- El autor advierte que no se ha comparado contra todas las alternativas y que laya-mlx no fue ajustado en sus pruebas, por lo que la comparación no es exhaustiva.
+- El test web mide selección de elemento, no la decisión de la siguiente acción desde cero: 126 de 150 pasos son clics donde solo se muestra la palabra CLICK.
+- La puntuación de 50,1% en rutas no vistas indica generalización limitada; la mitad de las decisiones nuevas fallan.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible.
+- Idiomas soportados: no disponibles; el comportamiento fuera del inglés no está caracterizado.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-8B y de los datos de entrenamiento (Banking77, Mind2Web, BFCL) antes de producción.
+- Dependencia del ecosistema Apple MLX para el rendimiento reportado; no hay datos de despliegue en GPU NVIDIA ni en servidores x86.
+- El repo tiene 0 descargas y 2 likes en el momento de la consulta, y el tamaño reportado es 0,0 GB, lo que sugiere que los pesos pueden no estar alojados íntegramente en el repositorio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/abe238/clm-tune-mlx
+- Hugging Face: https://huggingface.co/abe238/clm-tune-mlx
 - Repositorio GitHub: https://github.com/abe238/clm-tune-mlx
-- Modelo base (encoder): https://huggingface.co/Qwen/Qwen3-8B
-- Modelo base CLM: https://huggingface.co/Contrastive-LM/CLM-v0.1-8B
-- Port alternativo bf16 a 4-bit: https://huggingface.co/czl/CLM-v0.1-8B-MLX
-- Port alternativo en 8 bits: https://huggingface.co/RealityCat/CLM-v0.1-8B-MLX-8bit
+- Modelo base: https://huggingface.co/Contrastive-LM/CLM-v0.1-8B
+- Modelo base del encoder: https://huggingface.co/Qwen/Qwen3-8B
+- Port alternativo 4-bit: https://huggingface.co/czl/CLM-v0.1-8B-MLX
+- Port alternativo 8-bit: https://huggingface.co/RealityCat/CLM-v0.1-8B-MLX-8bit
 - Dataset Banking77: https://huggingface.co/datasets/PolyAI/banking77
 - Dataset Mind2Web: https://huggingface.co/datasets/osunlp/Mind2Web
-- Dataset Berkeley-Function-Calling-Leaderboard: https://huggingface.co/datasets/gorilla-llm/Berkeley-Function-Calling-Leaderboard
+- Dataset Berkeley Function Calling Leaderboard: https://huggingface.co/datasets/gorilla-llm/Berkeley-Function-Calling-Leaderboard

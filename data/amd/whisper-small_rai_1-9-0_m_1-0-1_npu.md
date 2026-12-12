@@ -2,47 +2,48 @@
 
 ## Resumen
 
-El modelo `amd/whisper-small_rai_1.9.0_m_1.0.1_npu` es una version optimizada y cuantizada de `openai/whisper-small`, publicada por AMD para su ejecucion sobre las unidades de procesamiento neuronal (NPU) integradas en los procesadores AMD Ryzen AI. El modelo se distribuye en formato ONNX, lo que permite aprovechar el runtime de Ryzen AI para acelerar la inferencia de reconocimiento automatico del habla (ASR) en hardware de PC y portatiles con dicha NPU. La nomenclatura del identificador codifica la version del runtime de Ryzen AI (`rai_1.9.0`), la version del modelo (`m_1.0.1`) y el destino de ejecucion (`npu`).
+El modelo `amd/whisper-small_rai_1.9.0_m_1.0.1_npu` es una version optimizada y cuantizada de `openai/whisper-small`, publicada por AMD para su ejecucion sobre las unidades de procesamiento neuronal (NPU) integradas en los procesadores AMD Ryzen AI. Se distribuye en formato ONNX y esta disenado especificamente para acelerar la inferencia de reconocimiento automatico del habla (ASR) en hardware de consumo AMD, aprovechando el motor Ryzen AI (identificado en el nombre como `rai_1.9.0`) sobre un modelo de operadores versionado (`m_1.0.1`).
 
-Se trata, por tanto, de una variante de despliegue y no de un modelo entrenado desde cero: hereda la arquitectura y los pesos de Whisper Small de OpenAI, un transformer encoder-decoder con aproximadamente 244 millones de parametros, y los adapta al formato y a las restricciones de la NPU de AMD. El repositorio ocupa 0,4 GB, coherente con un modelo de ese tamano en pesos cuantizados y en formato ONNX.
+El modelo hereda la arquitectura transformer encoder-decoder de Whisper Small, con aproximadamente 244 millones de parametros, y conserva el pipeline `automatic-speech-recognition` de Hugging Face. Su proposito no es introducir mejoras de calidad respecto al original, sino ofrecer una ruta de despliegue eficiente en NPU para transcripcion de audio en local, con latencia reducida y bajo consumo energetico en equipos con Ryzen AI.
 
-Su relevancia radica en que permite ejecutar ASR de forma local y con bajo consumo energetico sobre hardware de consumo AMD, sin depender de GPU dedicada ni de servicios en la nube. El acceso esta restringido (gated) y requiere aceptar las condiciones en Hugging Face, y la licencia declarada es Apache 2.0, heredada del modelo base.
+Es relevante ahora porque refleja la tendencia de los fabricantes de silicio a publicar artefactos listos para produccion que aprovechan aceleradores dedicados (NPU) en lugar de depender exclusivamente de GPU o CPU. El acceso esta restringido (gated) y requiere aceptar las condiciones en Hugging Face, lo que limita su uso a usuarios que completen ese paso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper Small), exportado a ONNX y optimizado para NPU Ryzen AI |
-| Parametros totales | Aproximadamente 244 millones (heredados de openai/whisper-small) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (Whisper opera sobre ventanas de audio de 30 segundos) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (el tag indica `base_model:quantized`) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer encoder-decoder (Whisper Small), exportado a ONNX |
+| Parametros totales | aproximadamente 244 millones (heredados de openai/whisper-small) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (Whisper Small usa ventanas de audio de 30 segundos) |
+| Tipos de cuantizacion | cuantizacion para NPU Ryzen AI (detalle exacto no disponible) |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Whisper Small de OpenAI: un transformer encoder-decoder entrenado para transcripcion de audio a texto, que procesa espectrogramas Mel de 80 canales en ventanas de 30 segundos y genera tokens de texto de forma autorregresiva. El modelo original fue entrenado por OpenAI sobre una gran coleccion de audio multilingue y tareas de traduccion y transcripcion, con datos debilmente supervisados a gran escala. AMD no ha publicado en esta ficha detalles sobre el proceso de conversion, calibracion o cuantizacion aplicado, mas alla de los tags que indican exportacion a ONNX y cuantizacion del modelo base.
+La arquitectura subyacente es la de Whisper Small de OpenAI: un transformer encoder-decoder entrenado para transcripcion y traduccion de voz, que procesa espectrogramas Mel de audio en ventanas de 30 segundos y genera texto de forma autorregresiva. AMD no ha reentrenado el modelo; su aportacion consiste en la conversion a ONNX y la optimizacion para el runtime Ryzen AI, de modo que la inferencia se ejecute sobre la NPU del sistema.
 
-La innovacion tecnica de esta variante no reside en el entrenamiento, sino en el despliegue: la exportacion a ONNX y la adaptacion al runtime Ryzen AI 1.9.0 permiten ejecutar el modelo sobre la NPU integrada en procesadores AMD compatibles. No se dispone de informacion sobre el esquema exacto de cuantizacion (por ejemplo, INT8 o INT16), el numero de tokens de entrenamiento adicionales ni si se aplico ajuste fino posterior. Tampoco se documentan tecnicas como decodificacion especulativa.
+No se dispone de informacion sobre el proceso de cuantizacion exacto, el conjunto de calibracion empleado ni las metricas de degradacion respecto al modelo original. El nombre del repositorio sugiere una version de runtime Ryzen AI (1.9.0) y una version de modelo de operadores (1.0.1), pero los detalles tecnicos de esas versiones no estan documentados en la informacion disponible.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (transcripcion de audio a texto) mediante la pipeline `automatic-speech-recognition`.
-- Transcripcion multilingue y traduccion al ingles, en la medida en que lo soporte el modelo base Whisper Small (los idiomas concretos no se detallan en la ficha).
-- Procesamiento de audio en ventanas de 30 segundos, con capacidad de segmentacion para audios mas largos mediante la pipeline estandar.
-- Ejecucion local acelerada por NPU en hardware AMD Ryzen AI, con el runtime Ryzen AI 1.9.0.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio generativo ni modo de razonamiento extendido; sus capacidades se limitan a las del modelo ASR base.
+- Reconocimiento automatico del habla (transcripcion de audio a texto) en el pipeline `automatic-speech-recognition`.
+- Traduccion de voz a texto en ingles (capacidad heredada de Whisper Small, sujeta a verificacion en esta version cuantizada).
+- Deteccion de idioma y transcripcion multilingue (heredada del modelo base, aunque los idiomas concretos soportados no estan listados).
+- Procesamiento de audio en ventanas de 30 segundos, con manejo de audio mas largo mediante segmentacion.
+- Ejecucion acelerada en NPU AMD Ryzen AI mediante ONNX Runtime.
+- No se documenta soporte de tool calling, function calling, agentes ni modos de razonamiento extendido, ya que es un modelo puramente ASR.
 
 ## Casos de uso
 
-- Transcripcion de reuniones en local: el modelo puede convertir audio de reuniones en texto sin enviar datos a la nube, aprovechando la NPU para reducir consumo y latencia en portatiles con Ryzen AI.
-- Subtitulado automatico de video: integrado en herramientas de edicion, permite generar subtitulos en tiempo casi real sobre el propio equipo, sin GPU dedicada.
-- Dictado por voz en aplicaciones de escritorio: al ejecutarse en la NPU, libera CPU y GPU para el resto de la aplicacion, lo que resulta adecuado para asistentes de escritura.
-- Procesamiento por lotes de archivos de audio en estaciones de trabajo AMD: la exportacion a ONNX facilita su integracion en pipelines de procesamiento con ONNX Runtime.
-- Transcripcion de notas de voz y entrevistas en entornos con requisitos de privacidad, donde el audio no puede salir del dispositivo.
-- Prototipado de aplicaciones de accesibilidad (por ejemplo, conversion de voz a texto para personas con discapacidad auditiva) en equipos de consumo con NPU AMD.
+- Transcripcion local de reuniones: el modelo puede ejecutarse sobre la NPU de un portatil Ryzen AI para transcribir audio sin enviar datos a la nube, lo que resulta adecuado por privacidad y bajo consumo.
+- Subtitulado automatico de video en escritorio: integrable en herramientas de edicion que necesiten generar subtitulos en tiempo casi real aprovechando la NPU y liberando la GPU.
+- Asistentes de voz en aplicaciones de escritorio: la baja latencia esperada en NPU permite alimentar pipelines de comandos de voz o dictado en aplicaciones nativas.
+- Notas de voz a texto en entornos sin conectividad: al ejecutarse en local sobre hardware de consumo, es util en escenarios offline o con requisitos de soberania de datos.
+- Procesamiento por lotes de archivos de audio en estaciones de trabajo AMD: la eficiencia energetica de la NPU reduce el coste de transcripciones masivas frente a ejecucion en CPU.
+- Accesibilidad: generacion de transcripciones para personas con discapacidad auditiva en aplicaciones de videollamada que corran en equipos Ryzen AI.
 
 ## Benchmarks y rendimiento
 
@@ -50,38 +51,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Requiere una NPU AMD Ryzen AI compatible con el runtime Ryzen AI 1.9.0; no esta pensado para ejecutarse en GPU NVIDIA ni en CPU generica mediante este artefacto.
-- VRAM estimada: no aplica, ya que el modelo se ejecuta sobre NPU; el repositorio ocupa 0,4 GB en disco.
-- GPU recomendadas: no aplica para esta variante; para ejecutar Whisper Small en GPU se usarian las versiones estandar del modelo base.
-- Cabe en hardware de consumo AMD con NPU integrada (procesadores Ryzen AI de las generaciones compatibles con el runtime 1.9.0).
-- Opciones de despliegue: ONNX Runtime con el proveedor de ejecucion de Ryzen AI; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI para este artefacto.
-- Latencia y throughput estimados: no disponibles.
+- Requiere un procesador AMD Ryzen AI con NPU compatible y el runtime Ryzen AI (version 1.9.0 segun el nombre del repositorio).
+- VRAM estimada: no aplica en el escenario objetivo, ya que la inferencia se delega a la NPU; en ejecucion sobre GPU/CPU convencional, Whisper Small en fp16 requiere aproximadamente 0,5-1 GB de memoria.
+- GPU recomendadas: no disponibles para esta version; el artefacto esta orientado a NPU, no a GPU.
+- Cabe en GPU de consumo si se reexporta o se usa el modelo base, pero esta version ONNX concreta esta pensada para NPU.
+- Opciones de despliegue: ONNX Runtime con el proveedor de ejecucion de Ryzen AI; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de audio | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Orientacion |
 |---|---|---|---|---|---|
-| amd/whisper-small_rai_1.9.0_m_1.0.1_npu | ~244 M | Ventanas de 30 s | ONNX (NPU) | Apache 2.0 | Gated en Hugging Face |
-| openai/whisper-small | ~244 M | Ventanas de 30 s | Safetensors / PyTorch | Apache 2.0 | Publico en Hugging Face |
-| openai/whisper-base | ~74 M | Ventanas de 30 s | Safetensors / PyTorch | Apache 2.0 | Publico en Hugging Face |
-| openai/whisper-medium | ~769 M | Ventanas de 30 s | Safetensors / PyTorch | Apache 2.0 | Publico en Hugging Face |
+| amd/whisper-small_rai_1.9.0_m_1.0.1_npu | ~244 M | ventanas de 30 s | Apache 2.0 | ONNX | NPU Ryzen AI |
+| openai/whisper-small | ~244 M | ventanas de 30 s | Apache 2.0 | safetensors / PyTorch | GPU/CPU generica |
+| openai/whisper-base | ~74 M | ventanas de 30 s | Apache 2.0 | safetensors / PyTorch | GPU/CPU generica |
+| openai/whisper-medium | ~769 M | ventanas de 30 s | Apache 2.0 | safetensors / PyTorch | GPU/CPU generica |
 
-La diferencia principal frente al modelo base es el formato y el destino de ejecucion (ONNX sobre NPU Ryzen AI), no la calidad del reconocimiento, que en principio deberia ser equivalente a la de Whisper Small salvo por el posible impacto de la cuantizacion, cuyo efecto no se documenta.
+La diferencia principal frente a las alternativas es el empaquetado para NPU y la optimizacion de runtime de AMD; en calidad de transcripcion se espera un comportamiento equivalente al modelo base, aunque no se han publicado mediciones que lo confirmen.
 
 ## Limitaciones y advertencias
 
-- El acceso esta restringido: es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo.
-- Depende de hardware AMD Ryzen AI y del runtime Ryzen AI 1.9.0; no es portable a otras plataformas sin reconversion.
-- La cuantizacion puede degradar ligeramente la precision de transcripcion respecto al modelo base, aunque no se publican datos al respecto.
-- Whisper es propenso a alucinaciones en segmentos de silencio, ruido o audio de baja calidad, y puede generar texto plausible no presente en el audio.
-- Los idiomas efectivamente soportados no se detallan en la ficha; conviene verificar el comportamiento en el idioma objetivo.
-- No se documentan sesgos especificos de esta variante; se heredan los del modelo base Whisper Small, entrenado con datos debilmente supervisados.
-- La licencia Apache 2.0 permite uso comercial, pero debe verificarse el cumplimiento de las condiciones de acceso del repositorio gated.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo.
+- Dependencia de hardware especifico: requiere una NPU AMD Ryzen AI compatible y el runtime correspondiente, lo que limita su portabilidad.
+- Al ser una version cuantizada, puede presentar una ligera degradacion en la precision de transcripcion respecto al modelo original; no se han publicado metricas que lo cuantifiquen.
+- Riesgo de alucinacion inherente a los modelos Whisper, especialmente en audio con ruido, silencios largos o habla no vista en entrenamiento.
+- Sesgos linguisticos y acusticos heredados del modelo base; los idiomas soportados no estan documentados en esta ficha.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar los terminos adicionales asociados al acceso gated.
+- No apto para tareas distintas de ASR (no es un modelo de proposito general ni soporta tool calling).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/amd/whisper-small_rai_1.9.0_m_1.0.1_npu
+- Hugging Face: https://huggingface.co/amd/whisper-small_rai_1.9.0_m_1.0.1_npu
 - Modelo base: https://huggingface.co/openai/whisper-small
-- Paper de Whisper (Radford et al., 2022): https://arxiv.org/abs/2212.04356
-- Repositorio de OpenAI Whisper: https://github.com/openai/whisper
-- Ryzen AI (AMD): https://www.amd.com/en/products/software/ryzen-ai.html
+- Paper de Whisper: https://arxiv.org/abs/2212.04356
+- Repositorio de Whisper de OpenAI: https://github.com/openai/whisper
+- Ryzen AI de AMD: https://www.amd.com/en/products/software/ryzen-ai.html

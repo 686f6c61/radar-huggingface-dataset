@@ -1,91 +1,100 @@
 # ExclusiveMovies/Mistral-Large-4-1T-A52B
 
 ## Resumen
-Mistral Large 4 (nombre en clave Le Chonk) es un modelo de lenguaje multimodal nativo de tipo Mixture-of-Experts desarrollado por Mistral AI. Con aproximadamente 1 billon de parametros totales y unos 52.000 millones activos por token, se posiciona como el modelo mas grande y capaz publicado por el laboratorio frances hasta la fecha. Esta entrenado desde cero en 3.800 GPUs NVIDIA Grace Blackwell en centros de datos propios en Europa y unifica instruccion, razonamiento, codigo y flujos agenticos en un unico conjunto de pesos.
 
-La arquitectura combina un enrutado granular de 128 expertos (4 activos por token) mas un experto compartido, con una ventana de contexto de 1 millon de tokens y entrada multimodal de texto e imagen mediante un codificador visual de estilo Pixtral. Incorpora un cabezal de decodificacion especulativa DSpark embebido en el checkpoint y soporta tres niveles de esfuerzo de razonamiento configurables por peticion.
+Mistral Large 4 (nombre interno "Le Chonk") es un modelo de lenguaje nativamente multimodal desarrollado por Mistral AI, con aproximadamente 1 billon de parametros totales y 52 mil millones de parametros activos por token. Se trata de un Mixture-of-Experts (MoE) de grano fino que unifica en un unico conjunto de pesos el seguimiento de instrucciones, el razonamiento, la generacion de codigo y los flujos de trabajo agenticos, aceptando entrada de texto e imagen y produciendo salida de texto.
 
-Su relevancia actual radica en que compite directamente con los modelos abiertos frontera (incluidos los principales modelos chinos) en tareas de codigo agentico y ciberseguridad, manteniendo una licencia permisiva con restricciones para uso como servicio gestionado, y una cobertura nativa de mas de 160 idiomas, incluidos todos los oficiales de la Union Europea.
+El modelo fue entrenado desde cero en 3800 GPU NVIDIA Grace Blackwell en los centros de datos propios de Mistral en Europa, y destaca especialmente en cargas de trabajo de ciberseguridad, finanzas y derecho, ademas de mostrar un rendimiento puntero en grounding visual entre los modelos de pesos abiertos. Incorpora una ventana de contexto de 1 millon de tokens y fluidez nativa en mas de 160 idiomas, incluidos todos los idiomas oficiales de la Union Europea.
+
+Es relevante ahora porque representa el mayor esfuerzo de Mistral hasta la fecha en la categoria de pesos abiertos, con un checkpoint que incluye una cabeza de decodificacion especulativa DSpark embebida y una variante cuantizada NVFP4 para GPU Blackwell. La licencia, Mistral Ecosystem Open-Weight License, permite uso comercial y no comercial, con la excepcion de operar un negocio de Model-as-a-Service, que requiere licencia comercial separada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts multimodal (texto e imagen) con 128 expertos enrutados (4 activos por token) y 1 experto compartido; codificador visual tipo Pixtral; cabezal de decodificacion especulativa DSpark embebido |
+| Arquitectura | Mixture-of-Experts (MoE) multimodal, transformer con encoder de vision estilo Pixtral |
 | Parametros totales | ~1 billon (1T) |
-| Parametros activos | ~52.000 millones (incluyendo embeddings y capas de salida); ~49.000 millones sin ellos |
+| Parametros activos | ~52B por token (49B en expertos + embeddings y capas de salida) |
 | Longitud de contexto | 1.000.000 tokens |
-| Tipos de cuantizacion | Checkpoint NVFP4 disponible (orientado a GPUs Blackwell); no se detallan otros formatos en la informacion proporcionada |
-| Idiomas soportados | 160+ idiomas, incluidos todos los oficiales de la UE; la model card lista 41 codigos ISO explicitos (en, fr, de, es, pt, it, ja, ko, ru, zh, ar, fa, id, ms, ne, pl, ro, sr, sv, tr, uk, vi, hi, bn, bg, hr, cs, da, nl, et, fi, el, hu, ga, lv, lt, mt, sk, sl) |
-| Licencia | Mistral Ecosystem Open-Weight License (version modificada de MIT; uso comercial y no comercial permitido, pero operar un negocio Model-as-a-Service requiere licencia comercial separada con Mistral) |
-| Formato de pesos | Safetensors (repo de transformers); checkpoint NVFP4 adicional; soporte declarado en vLLM, SGLang, llama.cpp y transformers |
+| Tipos de cuantizacion | FP8, NVFP4 (checkpoint oficial), GGUF via llama.cpp |
+| Idiomas soportados | 160+ idiomas; lista declarada: en, fr, de, es, pt, it, ja, ko, ru, zh, ar, fa, id, ms, ne, pl, ro, sr, sv, tr, uk, vi, hi, bn, bg, hr, cs, da, nl, et, fi, el, hu, ga, lv, lt, mt, sk, sl |
+| Licencia | Mistral Ecosystem Open-Weight License (basada en MIT, con restriccion para Model-as-a-Service) |
+| Formato de pesos | safetensors (repo de 1060,6 GB), NVFP4, GGUF |
 
 ## Arquitectura y entrenamiento
-Mistral Large 4 es un transformer de tipo Mixture-of-Experts con enrutado granular: 128 expertos enrutados de los que se activan 4 por token, mas un experto compartido siempre activo. Esta configuracion permite un total de ~1T de parametros con solo ~52.000 millones activos por token (incluyendo embeddings y capa de salida), lo que reduce el coste computacional por token frente a un modelo denso equivalente. El modelo es nativamente multimodal: acepta texto e imagen como entrada y produce texto, con un codificador visual de estilo Pixtral entrenado para tamaños y relaciones de aspecto variables.
 
-El entrenamiento se realizo desde cero en 3.800 GPUs NVIDIA Grace Blackwell en centros de datos de Mistral en Europa, sobre un volumen de tokens y una composicion de dataset no detallados en la informacion disponible. Tampoco se especifica si se aplicaron etapas de RLHF o DPO. Entre las innovaciones tecnicas destacadas esta el cabezal de decodificacion especulativa DSpark embebido en el checkpoint, que acelera la generacion sin necesidad de un modelo borrador separado, y el soporte de esfuerzo de razonamiento configurable (`low`, `medium`, `high`) por peticion, lo que permite ajustar el coste de inferencia segun la tarea.
+Mistral Large 4 es un MoE de grano fino con 128 expertos enrutados, de los cuales se activan 4 por token, mas 1 experto compartido. La multimodalidad se resuelve con un encoder de vision de estilo Pixtral entrenado para manejar tamanos y relaciones de aspecto variables, con salida exclusivamente de texto. El checkpoint incorpora una cabeza de decodificacion especulativa DSpark embebida, lo que permite acelerar la inferencia sin necesidad de un modelo borrador separado.
+
+El entrenamiento se realizo desde cero sobre 3800 GPU NVIDIA Grace Blackwell en infraestructura propia de Mistral en Europa. La model card no detalla el numero exacto de tokens de entrenamiento ni la composicion del dataset, ni confirma explicitamente el uso de RLHF o DPO, por lo que esos datos deben considerarse no disponibles. El modelo expone un parametro de esfuerzo de razonamiento configurable por peticion (low, medium, high, con high por defecto), lo que sugiere un entrenamiento orientado a modos de razonamiento adaptativos.
 
 ## Capacidades
-- Generacion de texto, razonamiento e instruccion en un unico conjunto de pesos, con modo de razonamiento de tres niveles (`low`, `medium`, `high`; por defecto `high`).
-- Codigo y desarrollo agentico: rendimiento frontera en tareas de codificacion con agentes, con menor consumo de tokens por tarea.
-- Vision: analisis de imagenes, graficos, dibujos tecnicos y documentos, con grounding visual de referencia entre los modelos de pesos abiertos.
-- Multilingue: fluidez nativa en mas de 160 idiomas, incluidos todos los oficiales de la Union Europea.
+
+- Generacion de texto y razonamiento con tres niveles de esfuerzo configurables por peticion: low, medium y high (por defecto).
+- Vision: analisis de imagenes, graficos, dibujos tecnicos y documentos, con grounding visual de referencia entre modelos de pesos abiertos.
+- Codigo y flujos agenticos de programacion, con buen rendimiento por token consumido.
 - Function calling nativo, salida JSON y cumplimiento estricto de esquemas JSON.
-- Flujos agenticos multi-paso con adherencia fuerte a system prompts.
-- Especializacion destacada en ciberseguridad, finanzas y derecho, manteniendo rechazo de peticiones maliciosas.
-- Ventana de contexto de 1M tokens para cargas de trabajo de contexto largo.
-- Decodificacion especulativa DSpark integrada para acelerar la inferencia.
+- Soporte de agentes y razonamiento multi-paso mediante el modo de razonamiento alto.
+- Multilingue nativo en mas de 160 idiomas, con cobertura completa de los idiomas oficiales de la UE.
+- Alta adherencia a system prompts.
+- Especializacion en ciberseguridad, finanzas y derecho, rechazando peticiones maliciosas.
+- Capacidad de contexto largo de hasta 1 millon de tokens.
 
 ## Casos de uso
-- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno con historial extenso gracias a su ventana de 1M tokens, y ajustar el esfuerzo de razonamiento a `low` para respuestas rapidas en chat.
-- Generacion de codigo en produccion: con function calling nativo, salida JSON estricta y rendimiento agentico, puede integrarse en pipelines de CI/CD y agentes de codificacion que ejecutan tareas con un 47% menos de tokens por tarea que el modelo lider comparable.
-- Analisis de documentos legales y financieros: su especializacion en derecho y finanzas y su capacidad de procesar documentos e imagenes permiten extraer clausulas, resumir contratos o auditar informes con contexto largo.
-- Analisis de ciberseguridad: revision de configuraciones, triaje de alertas y asistencia en respuesta a incidentes, aprovechando su rendimiento destacado en seguridad entre modelos de pesos abiertos y su rechazo de peticiones maliciosas.
-- Procesamiento de documentos escaneados y graficos: el codificador visual tipo Pixtral permite interpretar facturas, diagramas tecnicos y tablas en imagenes de tamaños y relaciones de aspecto variables.
-- Asistentes agenticos con herramientas: definicion de un conjunto acotado de tools y ejecucion multi-paso con adherencia a system prompt para automatizar flujos internos (CRM, ticketing, ERP).
-- Aplicaciones multilingues para el mercado europeo: cobertura nativa de todos los idiomas oficiales de la UE, adecuada para traduccion, localizacion y soporte regional sin modelos auxiliares.
-- Despliegue como servicio gestionado: solo con licencia comercial separada de Mistral, segun los terminos de la Mistral Ecosystem Open-Weight License.
+
+- Agentes de programacion en produccion: el modelo puede integrarse en pipelines de CI/CD y herramientas de desarrollo para tareas de refactorizacion, generacion de tests y correccion de errores, con un coste por tarea reducido gracias a su eficiencia en tokens (47 % menos que el lider de pesos abiertos segun la model card).
+- Analisis de documentos legales y contractuales: su ventana de 1M tokens permite procesar expedientes completos y su especializacion en derecho lo hace adecuado para extraccion de clausulas, resumen y deteccion de riesgos.
+- Ciberseguridad defensiva: triaje de alertas, analisis de logs extensos y asistencia en respuesta a incidentes, con rechazo de peticiones maliciosas integrado.
+- Analisis financiero: procesamiento de informes anuales, estados financieros y graficos, combinando vision y contexto largo para extraer metricas y generar resumenes.
+- Atencion al cliente multilingue: conversaciones multi-turno en mas de 160 idiomas con contexto largo y adherencia estricta a system prompts para mantener la politica de la empresa.
+- Automatizacion de flujos con herramientas: orquestacion de APIs mediante function calling y salida JSON validada contra esquema, util en integraciones empresariales y RPA.
+- Analisis de documentos tecnicos con imagenes: interpretacion de planos, diagramas y capturas junto con texto asociado, aprovechando el encoder de vision para tamanos variables.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Contexto |
+| Benchmark | Resultado | Referencia comparativa |
 |---|---|---|
-| Artificial Analysis Coding Agent Index | 48% | Practicamente empatado con GLM-5.3 (lider de pesos abiertos) usando un 47% menos de tokens por tarea de media |
-| Artificial Analysis Intelligence Index v5 | 26 | El mas alto entre modelos de pesos abiertos occidentales; los principales modelos abiertos chinos puntuan mas alto en este indice agregado |
+| Artificial Analysis Coding Agent Index | 48 % | Practicamente empatado con GLM-5.3, usando 47 % menos tokens por tarea |
+| Artificial Analysis Intelligence Index v5 | 26 | El mas alto entre modelos de pesos abiertos occidentales; los lideres chinos puntuan mas alto en este indice agregado |
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar. La model card remite al blog de Mistral para benchmarks adicionales de ciberseguridad, finanzas y derecho.
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar; la model card remite al blog y al informe tecnico para mas datos, especialmente en ciberseguridad, finanzas y derecho.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible de forma explicita. El repo en transformers ocupa 1.060,6 GB; con cuantizacion NVFP4 el footprint se reduce, pero no se especifica la cifra exacta.
-- GPU recomendadas: NVIDIA Grace Blackwell para el entrenamiento; el checkpoint NVFP4 esta orientado a GPUs Blackwell. No se detallan requisitos minimos para otras familias.
-- Viabilidad en GPU de consumo: no disponible. Con ~1T de parametros totales, el modelo completo no es desplegable en GPUs de consumo; el checkpoint NVFP4 y el soporte en llama.cpp sugieren opciones de cuantizacion agresiva, pero sin cifras confirmadas.
-- Opciones de despliegue: vLLM, SGLang, transformers y llama.cpp; el checkpoint NVFP4 soporta vLLM y SGLang.
-- Latencia y throughput: no disponibles. La decodificacion especulativa DSpark y el modo de razonamiento configurable permiten ajustar el coste, pero no se publican metricas concretas.
+
+- El checkpoint en safetensors ocupa 1060,6 GB, por lo que la inferencia en precision completa requiere multiples GPU de gran memoria (varios nodos con H100 o B200/Grace Blackwell).
+- Existe un checkpoint NVFP4 oficial orientado a GPU Blackwell, con menor huella de memoria y mayor velocidad de inferencia manteniendo el rendimiento; es la opcion recomendada para despliegue en B200.
+- FP8 esta soportado y es adecuado para H100 y GPU con soporte de FP8.
+- No cabe en GPU de consumo (RTX 4090, 24 GB) en ninguna configuracion razonable; las versiones GGUF via llama.cpp permiten ejecucion en CPU o con offloading, pero con latencia muy elevada para 1T de parametros.
+- Opciones de despliegue: vLLM, SGLang, transformers, llama.cpp y la API de Mistral como `mistral-large-4`.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; la decodificacion especulativa DSpark embebida esta pensada para mejorar el throughput.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mistral Large 4 (Le Chonk) | ~1T totales / ~52B activos | 1M tokens | Coding Agent Index 48%; Intelligence Index v5 26 | Mistral Ecosystem Open-Weight (tipo MIT modificada) | Pesos en Hugging Face y API Mistral |
-| GLM-5.3 | no disponible | no disponible | Coding Agent Index practicamente empatado con Mistral Large 4 | no disponible | no disponible |
-| Modelos abiertos chinos lideres en Intelligence Index v5 | no disponible | no disponible | Puntuacion superior a 26 en el indice agregado | no disponible | no disponible |
+| Mistral Large 4 1T-A52B | ~1T totales, ~52B activos | 1M | Coding Agent Index 48 %; Intelligence Index v5 26 | Mistral Ecosystem Open-Weight License | Pesos abiertos + API |
+| GLM-5.3 | no disponible | no disponible | Coding Agent Index ~48 % (empatado, mas tokens por tarea) | no disponible | no disponible |
+| Modelos de pesos abiertos chinos lideres en Intelligence Index v5 | no disponible | no disponible | Puntuacion superior a 26 en el indice agregado | no disponible | no disponible |
 
-La informacion proporcionada solo identifica a GLM-5.3 como referencia directa en codificacion agentica y a los modelos abiertos chinos como lideres en el indice agregado de inteligencia. No se dispone de datos de parametros, contexto ni licencia de esos modelos en la informacion disponible.
+Los datos de los modelos comparables no estan detallados en la informacion proporcionada; solo se dispone de las referencias cualitativas de la model card.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no se detallan en la informacion proporcionada; como modelo entrenado con datos web a gran escala, es previsible que herede sesgos, pero no hay documentacion especifica.
-- Riesgo de alucinacion: no cuantificado en la model card; aplican las precauciones habituales en tareas de alto riesgo (legal, financiero, seguridad).
-- Limitaciones de contexto o idioma: aunque declara 160+ idiomas, la lista explicita de la model card cubre 41 codigos ISO; el rendimiento en idiomas no listados no esta verificado.
-- Restricciones de licencia: la Mistral Ecosystem Open-Weight License permite uso comercial y no comercial, pero operar un negocio Model-as-a-Service requiere una licencia comercial separada con Mistral. Verificar los terminos completos antes de desplegar en produccion.
-- Coste de despliegue: con ~1T de parametros totales y un repo de 1.060,6 GB, el despliegue on-premise exige infraestructura de gran escala; el checkpoint NVFP4 esta limitado a GPUs Blackwell.
-- Especializacion: los benchmarks publicados se centran en codificacion agentica e inteligencia global; el rendimiento en ciberseguridad, finanzas y derecho se remite al blog sin cifras en la model card.
-- Fecha de creacion del repo (2026-10-29) y autor del espejo (ExclusiveMovies): el checkpoint original parece ser de mistralai; conviene verificar la procedencia antes de usar el espejo.
+
+- La licencia es "other" (Mistral Ecosystem Open-Weight License): permite uso comercial y no comercial, pero operar un negocio de Model-as-a-Service requiere licencia comercial separada con Mistral.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan tasas concretas en la informacion disponible.
+- Sesgos conocidos: no documentados en la model card.
+- El modelo solo produce salida de texto; la vision es unicamente de entrada.
+- El rendimiento en el indice agregado de inteligencia es inferior al de los principales modelos de pesos abiertos chinos, aunque superior en codigo y ciberseguridad.
+- El despliegue en precision completa exige infraestructura multi-GPU de gama alta; no es viable en hardware de consumo.
+- La fecha de creacion del repositorio (2026-10-29) y el tamano del repo deben verificarse antes de un despliegue en produccion.
+- El autor del repositorio en Hugging Face es "ExclusiveMovies", no la organizacion oficial de Mistral; conviene confirmar la procedencia de los pesos antes de usarlos.
 
 ## Enlaces
-- Hugging Face (espejo): https://huggingface.co/ExclusiveMovies/Mistral-Large-4-1T-A52B
+
+- Hugging Face: https://huggingface.co/ExclusiveMovies/Mistral-Large-4-1T-A52B
+- Blog oficial: https://mistral.ai/news/mistral-large-4-oss/
+- Informe tecnico: https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/blob/main/assets/technical_report.pdf
 - Checkpoint NVFP4: https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B-NVFP4
-- Blog de Mistral: https://mistral.ai/news/mistral-large-4-oss/
 - Documentacion de la API: https://docs.mistral.ai/models/mistral-large-4-0
+- Galeria de demos: https://mistralai-ml4-le-chonk-gallery.hf.space/
+- Mistral Vibe (agente de programacion): https://github.com/mistralai/mistral-vibe
 - Licencia: https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/blob/main/LICENSE
-- Galeria de demos (Le Chonk Gallery): https://mistralai-ml4-le-chonk-gallery.hf.space/
-- Mistral Vibe (agente de codificacion): https://github.com/mistralai/mistral-vibe

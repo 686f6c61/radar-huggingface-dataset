@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 25,
+  "downloads_30d": 33,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -54,17 +54,12 @@
     {
       "title": "NeurIPS",
       "url": "https://neurips.cc/",
-      "snippet": "As in previous years, NeurIPS welcomes submissions from all compliant institutions and individuals. We want to reiterate that …Read more"
+      "snippet": "We have updated the link and clarified the text of our policy, which is consistent with that of ACM and IEEE, as well as other …Read more"
     },
     {
-      "title": "2026 Dates and Deadlines - neurips.cc",
-      "url": "https://neurips.cc/Conferences/2026/Dates",
-      "snippet": "May 6, 2025 · Your time zone is: Conference local time zone Important Dates and Deadlines"
-    },
-    {
-      "title": "Conference on Neural Information Processing Systems",
-      "url": "https://en.wikipedia.org/wiki/Conference_on_Neural_Information_Processing_Systems",
-      "snippet": "The NeurIPS meeting was first proposed in 1986 at the annual invitation-only Snowbird Meeting on Neural Networks for Computing …Read more"
+      "title": "NeurIPS 2026 Papers",
+      "url": "https://neurips.cc/virtual/current/papers.html",
+      "snippet": "Papers from all locations ⓘ Layout:"
     },
     {
       "title": "NeurIPS 2026 in Paris Satellite Event",
@@ -72,9 +67,14 @@
       "snippet": "This is the official NeurIPS Paris 2026 registration page, we do not work with any booking agencies. Registration is managed by …Read more"
     },
     {
-      "title": "Announcing the NeurIPS 2026 Workshops – NeurIPS Blog",
-      "url": "https://blog.neurips.cc/2026/08/10/announcing-the-neurips-2026-workshops/",
-      "snippet": "Aug 10, 2026 · We are excited to announce the list of NeurIPS 2026 workshops. We received 477 submissions (454 valid), a …Read more"
+      "title": "NeurReps 2026 — Symmetry and Geometry in Neural Representations",
+      "url": "https://neurreps.org/",
+      "snippet": "1 day ago · To honor and extend NeurIPS’s historic ties to systems neuroscience, we are introducing a Findings Track for high …Read more"
+    },
+    {
+      "title": "NeurIPS 2026 - Good Papers",
+      "url": "https://www.goodpapers.org/neurips",
+      "snippet": "Every NeurIPS 2026 paper, rated: the best orals, spotlights and posters in every session."
     }
   ]
 }

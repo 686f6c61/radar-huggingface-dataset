@@ -38,5 +38,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Arbora Paysages - Aménagement et entretien d'espaces paysagers",
+      "url": "https://www.arbora.fr/",
+      "snippet": "58 Social networks can improve the usability of the site and help to promote it via the shares."
+    },
+    {
+      "title": "Arbora Lumina : infos pratiques, horaires et accès · Harcourt",
+      "url": "https://www.harcourt-normandie.fr/les-incontournables/arbora-lumina/",
+      "snippet": "Nov 13, 2026 · Dès que la nuit tombe sur les forêts de Normandie, le Domaine d'Harcourt s'éveille. Arbora Lumina vous invite à un …Read more"
+    },
+    {
+      "title": "Arbora Lumina — Domaine d'Harcourt · Billetterie ouverte",
+      "url": "https://arboralumina.harcourt-normandie.fr/",
+      "snippet": "Arbora Lumina vous invite à un parcours enchanté d'environ 1,2 km. Explorez cette terre ancestrale, où la nature vivante continue de …Read more"
+    },
+    {
+      "title": "Arbora | Transplantation d’arbres, biochar et résilience urbaine",
+      "url": "https://www.arbora.eco/fr/",
+      "snippet": "Arbora développe un modèle qui relie la régénération des sols, les systèmes racinaires fonctionnels, la transplantation de grands …Read more"
+    },
+    {
+      "title": "Arbora Lumina",
+      "url": "https://www.harcourt-normandie.fr/",
+      "snippet": "Qu'est-ce que le parcours nocturne Arbora Lumina ? Arbora Lumina est une expérience multimédia nocturne qui transporte les …Read more"
+    }
+  ]
 }

@@ -2,97 +2,106 @@
 
 ## Resumen
 
-`bshepp/umwelt-trek-carrier_C0.03` es un modelo de clasificación de escenas por minuto desarrollado por Brian Sheppard (bshepp) dentro del proyecto de investigación de sensado Silicon Dreaming / umwelt-trek. No es un modelo de lenguaje: se trata de una regresión logística multiclase con balanceo de clases, implementada con scikit-learn, que opera sobre 478 columnas estandarizadas derivadas de los sensores de un portátil (espectros de micrófono, recuentos y conjuntos hasheados de dispositivos Bluetooth y WiFi, barridos de radio, calidad de GPS, una caja IMU y una placa de luz).
+`bshepp/umwelt-trek-carrier_C0.03` es una linea de clasificacion por minuto dentro del proyecto de investigacion umwelt-trek de Silicon Dreaming. No es un modelo de lenguaje ni una red neuronal: es una regresion logistica multinomial con balanceo de clases, serializada como artefacto de scikit-learn, que clasifica el minuto de uso de un portatil en una de cuatro categorias de escena (desk, bag-carried, bag-at-rest, vehicle) a partir de 478 columnas estandarizadas derivadas de los sensores propios del equipo (espectros de microfono, recuentos y conjuntos hasheados de Bluetooth y WiFi, barridos de radio, calidad de GPS, una caja IMU y una placa de luz).
 
-El modelo clasifica cada minuto de actividad en cuatro clases: `desk` (escritorio), `bag-carried` (bolsa en movimiento), `bag-at-rest` (bolsa en reposo) y `vehicle` (vehículo). Se evaluó con validación leave-one-local-day-out sobre 40.876 minutos y 36 días reservados, alcanzando una accuracy de 0,951 frente a una clase mayoritaria del 0,931, y un log-loss calibrado de 0,210 tras aplicar escalado de temperatura.
+El modelo resuelve un problema de sensor fusion y reconocimiento de contexto local: inferir donde esta el portatil sin almacenar audio, imagenes ni identificadores. Es relevante como ejemplo metodologico de evaluacion honesta, ya que el autor publica las puntuaciones held-out con validacion leave-one-local-day-out sobre 36 dias y 40.876 minutos anotados manualmente, ademas de un mapa de calibracion post-hoc con temperatura ajustada.
 
-Su relevancia es acotada y de nicho: es un artefacto de investigación reproducible (un "seed packet" del zoo de modelos del proyecto) que resulta útil para estudiar fusión de sensores pasiva, calibración probabilística y clasificación de contexto con datos de sensado de bajo coste. El paquete solo es utilizable junto con el extractor de características del proyecto, que no se publica en este repositorio, y los datos de entrenamiento son privados.
+La linea `carrier_C0.03` corresponde a una generacion concreta del zoo de modelos del proyecto (generacion `2026-11-06T0815Z`), con hiperparametro de regularizacion C=0.03. El modelo es un paquete de semillas reproducible, pero solo es utilizable junto al extractor de caracteristicas del proyecto, que no se incluye en el repositorio de Hugging Face. El entrenamiento se realizo sobre datos privados de un unico portatil y una unica persona.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresión logística multiclase con balanceo de clases (scikit-learn) |
-| Parametros totales | no disponible (coeficientes sobre 478 columnas de entrada; el número exacto de coeficientes no se publica) |
+| Arquitectura | Regresion logistica multinomial con balanceo de clases (scikit-learn) |
+| Parametros totales | 478 coeficientes por clase mas interceptes (no se especifica el numero exacto de clases activas en la serializacion) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (opera sobre una fila de 478 características por minuto; no hay ventana de contexto) |
-| Tipos de cuantizacion | no disponible (no aplica; modelo lineal en coma flotante) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | no disponible (artefacto serializado de scikit-learn, presumiblemente joblib/pickle; no confirmado en la información) |
+| Longitud de contexto | no aplica (modelo tabular por minuto, sin ventana de contexto) |
+| Tipos de cuantizacion | no aplica (pesos en JSON, precision flotante nativa) |
+| Idiomas soportados | no disponible (no procesa texto) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | JSON (`model.json` para coeficientes y `calib.json` para calibracion) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una regresión logística multiclase entrenada con scikit-learn sobre 478 columnas estandarizadas (la lista de nombres está en `model.json`). La inferencia se define explícitamente en la model card como `p = sigmoid(((x - mu) / sd) @ coef.T + intercept)` sobre las columnas nombradas, seguida de un mapa de calibración. La regularización empleada es C = 0,03, con banderas de presencia conservadas y un dropout de presencia de 0,0. No se excluyeron prefijos ni grupos de características.
+La arquitectura es una regresion logistica lineal sobre 478 caracteristicas estandarizadas, con un hiperparametro de regularizacion C=0.03 (regularizacion relativamente fuerte). La inferencia se define explicitamente en la model card como `p = sigmoid(((x - mu) / sd) @ coef.T + intercept)` seguida de un mapa de calibracion. Los valores ausentes se tratan como 0 tras el escalado. Quince entradas nunca variaron durante el entrenamiento y tienen `sd` 0 en `model.json`; el loader oficial las trata como `sd` 1, de modo que no aportan peso.
 
-El entrenamiento utilizó datos privados no publicados: 40.876 minutos puntuados y 36 días reservados para evaluación leave-one-local-day-out. La calibración se realizó mediante escalado de temperatura post-hoc con T = 1,7153917971817878, ajustado también leave-one-day-out sobre las creencias reservadas, lo que redujo el log-loss de 0,253 a 0,210 (frente a 0,299 del predictor constante). La generación del paquete está fechada el 2026-11-06T0815Z y el proyecto mantiene un fichero de linaje con padres y generaciones.
+El entrenamiento se realizo sobre una tabla privada de minutos con etiquetas derivadas del registro manual del autor sobre la ubicacion del portatil. La evaluacion es leave-one-local-day-out: 36 dias held-out (del 2026-09-24 al 2026-11-05) y 40.876 minutos puntuados de 45.770 disponibles. Se aplico calibracion post-hoc mediante temperature scaling con T=1.7153917971817878, ajustada tambien leave-one-day-out. No se documenta uso de RLHF, DPO ni tecnicas de aumento de datos. La innovacion metodologica destacable es la trazabilidad de la cobertura: cada linea del zoo reporta que dias y minutos entran en el denominador, y el autor distingue explicitamente la evaluacion de la linea congelada en dias nuevos del reentrenamiento.
 
 ## Capacidades
 
-- Clasificación de escena por minuto en cuatro clases: `desk`, `bag-carried`, `bag-at-rest` y `vehicle`.
-- Fusión de sensores heterogéneos: espectros de audio, recuentos y conjuntos hasheados de Bluetooth/WiFi, barridos de radio, calidad de GPS, IMU y placa de luz.
-- Salida probabilística calibrada (probabilidades por clase tras escalado de temperatura).
-- Manejo de valores ausentes mediante banderas de presencia.
-- Procesamiento de datos de sensado solo en recepción, sin identificadores personales.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo generativo.
+- Clasificacion de escena por minuto en cuatro clases: desk, bag-carried, bag-at-rest y vehicle.
+- Fusion de sensores heterogeneos: espectros de microfono, recuentos y conjuntos hasheados de Bluetooth y WiFi, barridos de radio, calidad de GPS, IMU y placa de luz.
+- Salida probabilistica calibrada (log-loss 0.210 frente a 0.253 sin calibrar y 0.299 del predictor constante).
+- Tratamiento robusto de entradas ausentes (se imputan como 0 tras escalado).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generacion de texto.
+- No tiene capacidades multilingues, de vision, audio generativo ni modo thinking.
+- No es un detector generalizable: esta entrenado sobre un unico portatil, un unico conjunto de sensores y los dias de una unica persona.
 
 ## Casos de uso
 
-- Clasificación de contexto de un portátil en investigación: etiquetar automáticamente cada minuto de un registro de sensores como escritorio, bolsa en movimiento, bolsa en reposo o vehículo, usando el extractor de características del proyecto y la fórmula de inferencia documentada.
-- Estudio de calibración probabilística: el paquete incluye parámetros de escalado de temperatura ajustados leave-one-day-out, lo que lo convierte en un ejemplo reproducible para comparar calibración pre y post-hoc en clasificadores lineales.
-- Experimentos de fusión de sensores pasiva: sirve como línea base para evaluar cuánta señal aportan conjuntamente audio, radio, GPS e IMU en una tarea de reconocimiento de contexto.
-- Reproducción de protocolos de evaluación temporal: el esquema leave-one-local-day-out y las métricas por clase publicadas permiten replicar metodologías de validación que evitan fuga de información entre días.
-- Docencia y divulgación sobre privacidad en sensado: el diseño (hashes salados, solo espectros y resúmenes de color, sin coordenadas ni audio) es un caso práctico para explicar minimización de datos en pipelines de sensado.
-- Comparación con modelos del zoo de Silicon Dreaming: al ser un "seed packet" con linaje registrado, permite contrastar generaciones y padres dentro del mismo proyecto.
+- Investigacion metodologica en reconocimiento de contexto: sirve como referencia reproducible para comparar tecnicas de calibracion y validacion leave-one-day-out en modelos de sensores, ya que el autor publica las puntuaciones honestas y el mapa de calibracion.
+- Prototipado de clasificadores de escena en portatiles: un equipo de investigacion puede reutilizar el pipeline del repositorio umwelt-trek (MIT) para entrenar su propia linea con sus sensores y comparar contra esta.
+- Analisis de privacidad en sensing pasivo: el modelo demuestra que se puede inferir contexto (portatil en mochila, en mesa, en vehiculo) sin almacenar audio, imagenes ni identificadores, usando solo espectros, recuentos y hashes salados.
+- Benchmark de cobertura de datos: la seccion Coverage documenta que 36 de 36 dias y 40.876 de 45.770 minutos estan puntuados, lo que sirve como plantilla para reportar cobertura en estudios longitudinales.
+- Docencia en machine learning aplicado: ejemplo de regresion logistica con desbalanceo severo de clases (38.057 minutos de desk frente a 41 de vehicle) y de como reportar precision y recall por clase en lugar de solo accuracy.
+- Auditoria de calibracion: el par de ficheros `model.json` y `calib.json` permite reproducir el efecto de temperature scaling sobre las probabilidades, util para estudiar el impacto de la calibracion en clases minoritarias.
 
 ## Benchmarks y rendimiento
 
-Resultados reservados publicados en la model card (40.876 minutos puntuados, 36 días reservados):
+Resultados held-out publicados en la model card (36 dias, 40.876 minutos):
 
 | Metrica | Valor |
 |---|---|
-| Accuracy global | 0,951 |
-| Clase mayoritaria | 0,931 |
-| Log-loss sin calibrar | 0,253 |
-| Log-loss calibrado | 0,210 |
-| Log-loss predictor constante | 0,299 |
+| Accuracy global | 0.951 |
+| Accuracy de la clase mayoritaria | 0.931 |
+| Log-loss sin calibrar | 0.253 |
+| Log-loss calibrado (T=1.715) | 0.210 |
+| Log-loss del predictor constante | 0.299 |
+
+Rendimiento por clase:
 
 | Clase | n | Precision | Recall |
 |---|---|---|---|
-| bag-at-rest | 880 | 0,07 | 0,06 |
-| bag-carried | 1898 | 0,81 | 0,83 |
-| desk | 38057 | 0,98 | 0,98 |
-| vehicle | 41 | 0,23 | 0,34 |
+| bag-at-rest | 880 | 0.07 | 0.06 |
+| bag-carried | 1.898 | 0.81 | 0.83 |
+| desk | 38.057 | 0.98 | 0.98 |
+| vehicle | 41 | 0.23 | 0.34 |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible.
+El accuracy global esta dominado por la clase desk; las clases minoritarias (bag-at-rest y vehicle) tienen rendimiento muy bajo. No se han publicado comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; un modelo lineal de scikit-learn sobre 478 características se ejecuta en CPU con huella de memoria mínima (del orden de kilobytes para los coeficientes).
-- GPU recomendadas: no aplica; no requiere GPU.
-- Cabe en cualquier consumer GPU y en CPU convencional; no hay requisito de aceleración.
-- Opciones de despliegue: inferencia directa con scikit-learn en Python, o reimplementación de la fórmula `sigmoid(((x - mu) / sd) @ coef.T + intercept)` más el mapa de calibración en cualquier lenguaje.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por la naturaleza del modelo (producto matricial de 478 dimensiones) la latencia por fila es del orden de microsegundos en CPU, si bien no se publica una medición.
+- VRAM estimada: inferior a 1 GB; el modelo es una regresion logistica serializada en JSON de 478 columnas.
+- GPU recomendadas: no requiere GPU; se ejecuta en CPU.
+- Cabe en cualquier GPU consumer y en CPU de portatil; el cuello de botella es el extractor de caracteristicas de sensores, no el modelo.
+- Opciones de despliegue: Python con scikit-learn y el paquete `umwelt_trek` del repositorio del proyecto; comando `python -m umwelt_trek.predict --table out/scene_minutes.csv --model model.json --calib calib.json --out p.csv`.
+- Latencia y throughput: no disponibles en la informacion proporcionada; al ser una multiplicacion matricial de 478 dimensiones, la latencia por minuto es despreciable frente a la extraccion de caracteristicas.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otros modelos comparables de la misma categoría (clasificadores de escena por minuto con fusión de sensores de portátil) ni datos de rendimiento de alternativas.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| umwelt-trek carrier_C0.03 | Regresion logistica tabular | 478 caracteristicas | no aplica | cc-by-4.0 | Hugging Face (pesos) y GitHub (codigo MIT) |
+| Alternativas de clasificacion de contexto con sensores | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de informacion sobre modelos comparables de la misma categoria en la documentacion proporcionada. El propio autor indica que la linea se publica para mostrar un metodo y sus puntuaciones honestas, no como detector para otro hardware.
 
 ## Limitaciones y advertencias
 
-- Rendimiento muy desigual por clase: `bag-at-rest` (precision 0,07, recall 0,06) y `vehicle` (precision 0,23, recall 0,34) son prácticamente inútiles en la práctica, pese a la accuracy global alta, que está dominada por la clase `desk` (38.057 de 40.876 minutos).
-- La accuracy global de 0,951 apenas supera la clase mayoritaria (0,931); conviene interpretar el resultado con cautela y atender a las métricas por clase.
-- Los datos de entrenamiento, la tabla por minuto y las creencias son privados y no se publican; no es posible reentrenar ni auditar el modelo con datos independientes.
-- El paquete solo es utilizable con el extractor de características del proyecto, que no está incluido en este repositorio; sin él, los 478 columnas de entrada no pueden generarse.
-- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes, y no tiene capacidades multilingües.
-- Licencia CC BY 4.0: permite uso comercial con atribución, pero la falta de datos y de extractor limita seriamente su aplicabilidad fuera del proyecto.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de sobreconfianza si se usa la salida sin la calibración de temperatura documentada.
-- El sensado es solo en recepción y anonimizado (hashes salados, sin audio ni imágenes almacenadas, sin coordenadas), pero la model card no detalla el proceso de salado ni los posibles sesgos de los datos privados.
+- Entrenado sobre un unico portatil, un unico conjunto de sensores y los dias de una unica persona; no generaliza a otro hardware ni a otros usuarios.
+- El accuracy global de 0.951 es enganoso: la clase mayoritaria ya alcanza 0.931 y las clases minoritarias tienen precision y recall muy bajos (bag-at-rest 0.07/0.06; vehicle 0.23/0.34).
+- Requiere el extractor de caracteristicas del proyecto, que no esta incluido en el repositorio de Hugging Face; sin el, los pesos no son utilizables.
+- Quince entradas tienen `sd` 0 en `model.json`; el autor advierte que deben tratarse como 1 y que se corregira en la proxima publicacion.
+- Los datos de entrenamiento, la tabla por minuto y las creencias calibradas son privados y no se publican.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero si en el sentido de que el modelo puede asignar probabilidad alta a clases incorrectas en escenas no representadas en el entrenamiento.
+- La licencia cc-by-4.0 permite uso comercial con atribucion, pero el modelo no esta pensado para produccion como detector.
+- El sensing es receive-only y los dispositivos Bluetooth y WiFi entran solo como recuentos, estadisticas de senal y hashes salados; no se almacenan audio, imagenes, coordenadas ni nombres de personas.
+- La validacion leave-one-day-out no cubre cambios de hardware ni estacionalidad mas alla de los 36 dias evaluados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bshepp/umwelt-trek-carrier_C0.03
-- Perfil del autor en Hugging Face: https://huggingface.co/bshepp
-- Repositorio del proyecto umwelt-trek: no disponible en la información proporcionada
-- Paper o blog de Silicon Dreaming: no disponible en la información proporcionada
-- Demo o Space asociado: no disponible en la información proporcionada
+- Repositorio del proyecto: https://github.com/bshepp/umwelt-trek
+- Documentacion del codigo: https://github.com/bshepp/umwelt-trek/blob/main/CODE.md
+- Articulo del proyecto: https://huggingface.co/blog/bshepp/umwelt-trek-models
+- Perfil del autor del feedback: https://huggingface.co/Twu31

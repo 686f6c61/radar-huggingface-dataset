@@ -2,105 +2,93 @@
 
 ## Resumen
 
-RouteOptimizer no es un modelo de aprendizaje automatico: es un conjunto de herramientas de investigacion operativa para planificacion de flotas de camiones en minas. El repositorio de Hugging Face no contiene pesos, checkpoints ni red neuronal alguna; lo que se publica son escenarios de ejemplo en JSON, la especificacion del formato de escenario y las instrucciones para instalar el solver, cuyo codigo vive en GitHub. Lo desarrolla Alfonso Bonillas (alioit.com) bajo licencia MIT.
+RouteOptimizer es un repositorio publicado en Hugging Face por Alfonso Bonillas (alioit.com) que combina una pequeña red neuronal de política de despacho con un conjunto de resolvedores de investigación operativa para planificación de flotas mineras. No es un modelo de lenguaje: la red neuronal es un perceptrón multicapa de 13 entradas, dos capas ocultas de 16 y 8 neuronas y una salida escalar (13 → 16 → 8 → 1) que puntúa acciones legales de despacho de camiones en un estado de flota dado. El repositorio incluye además un planificador A* de movimientos de camión y un modelo MILP de flujo de camiones a escala de mina resuelto con PuLP y CBC.
 
-La herramienta cubre dos tareas: un despacho de camiones mediante busqueda A\*, que construye un plan de movimiento a lo largo de un horizonte de turno, y un plan de turno completo formulado como programa lineal entero mixto (MILP) y resuelto con PuLP y el solver CBC, ambos de codigo abierto. El paquete se distribuye como instalacion pip (version 0.1.0) con tres scripts de consola (`route-optimizer`, `route-optimizer-dispatch`, `route-optimizer-shift-plan`) y como imagen Docker construida desde el mismo repositorio.
+El problema que aborda es el despacho de flotas en minería: decidir qué camión va a qué destino en cada paso, y construir un plan de turno completo que cumpla restricciones de demanda, capacidad y tiempo. La red se entrenó por imitación del resolvedor A* sobre minas sintéticas y acierta la acción del profesor aproximadamente el 91 % de las veces en un conjunto de validación, frente al 56 % de una heurística voraz de demanda. El propio autor advierte que el checkpoint no demuestra optimalidad del plan.
 
-Su relevancia es acotada pero concreta: permite reproducir y auditar planes de acarreo minero sin licencias de solvers comerciales (Gurobi, CPLEX), sin conexion de red en tiempo de ejecucion y sin depender de bases de datos SQL Server ni telematica en vivo. Es material de partida para quien quiera evaluar formulaciones MILP de despacho de flota, no un componente listo para produccion: el propio autor advierte que no incluye bases de datos de acarreo reales.
+Su relevancia es acotada y muy específica: el repositorio pesa 0,0 GB, tiene 0 descargas y 1 like, y no ha publicado resultados de benchmarks más allá de la precisión de imitación. Es útil como referencia de integración entre aprendizaje por imitación y solvers de investigación operativa en un dominio industrial concreto, no como modelo generativo ni como componente de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo neuronal; dos componentes algoritmicos: busqueda A\* (dispatch) y MILP resuelto con PuLP + CBC (shift plan) |
-| Parametros totales | no aplica; no hay pesos entrenados ni parametros de red |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica; el alcance lo fija el horizonte de turno y el numero de segmentos del escenario |
-| Tipos de cuantizacion | no disponible (no hay pesos que cuantizar) |
-| Idiomas soportados | no disponible; la interfaz es una CLI y el formato de escenario es JSON con unidades en toneladas, horas y minutos |
+| Arquitectura | Perceptrón multicapa (13 → 16 → 8 → 1) para la política de despacho; A* y MILP (PuLP + CBC) para los resolvedores |
+| Parametros totales | 13×16 + 16 + 16×8 + 8 + 8×1 + 1 = 361 pesos y sesgos (red de despacho) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (no es un modelo de lenguaje); la ventana la define el horizonte del escenario en horas y segmentos |
+| Tipos de cuantizacion | No disponible; los pesos se distribuyen en formato NumPy (`weights.npz`) con matrices y media/desviación de características |
+| Idiomas soportados | No disponible (no procesa lenguaje natural; las entradas son vectores de características numéricas) |
 | Licencia | MIT |
-| Formato de pesos | no aplica; el artefacto publicado son ficheros JSON de escenario y resultados |
-| Version del paquete | 0.1.0 (segun `pyproject.toml` y el tag de la imagen Docker) |
-| Entrada / salida | JSON local de escenario (formato version "1") como entrada; JSON de resultado como salida |
-| Dependencia principal | `PuLP>=2.7,<3` (solver CBC incluido) |
-| Ejecutables | `route-optimizer`, `route-optimizer-dispatch`, `route-optimizer-shift-plan`, imagen `route-optimizer:0.1.0` |
-| Red en tiempo de ejecucion | ninguna; el ejemplo Docker usa `--network=none` |
-| Fecha de publicacion en Hugging Face | 2026-10-25 |
+| Formato de pesos | NumPy `.npz` (`dispatch_policy/weights.npz`) más `dispatch_policy/config.json` con arquitectura, nombres de características y precisión de validación |
 
 ## Arquitectura y entrenamiento
 
-No existe fase de entrenamiento. El repositorio declara explicitamente que no hay pesos entrenados, checkpoints ni red neuronal que descargar, y que la herramienta no entrena ni sirve modelos de ML. El primer componente, el despacho, aplica busqueda A\* para construir un plan de movimiento de camiones sobre un horizonte de turno a partir de un escenario JSON, parametrizable por numero de segmentos, numero de camiones y, opcionalmente, un limite de tiempo de reloj de pared (`--time-limit`). El segundo componente formula un plan de flujo de camiones a escala de mina como MILP y lo resuelve con PuLP sobre CBC, sin requerir Gurobi, CPLEX ni otro solver comercial.
+La política de despacho es una red feedforward de tres capas con 13 características de entrada, capas ocultas de 16 y 8 unidades y una salida escalar que puntúa cada acción legal; se elige la acción con mayor puntuación. La entrada se normaliza con media y desviación almacenadas en el checkpoint. El entrenamiento es por imitación supervisada: el profesor es el resolvedor A* ejecutado sobre escenarios sintéticos en formato v1, y la red aprende a reproducir su elección entre las acciones legales de cada estado. No se documenta el número de escenarios, épocas ni composición del dataset de entrenamiento.
 
-Los datos que acompanan al paquete son dos escenarios sinteticos: `samples/tiny_feasible.json`, una mina pequena en la que tanto el despacho como el shift plan terminan con exito rapidamente, y `samples/toy_mine.json`, una mina de juguete sintetica mayor usada por el fixture del repositorio (despacho con 58 segmentos y 21 camiones en el ejemplo de la model card). El autor indica que una segunda muestra anonimizada de historial de acarreo no se publicara hasta que el propietario de los datos apruebe su liberacion. No se documentan innovaciones tipo decodificacion especulativa, attention lineal ni tecnicas de RLHF/DPO, porque no aplican a este tipo de artefacto.
+Los resolvedores son la parte que produce planes con garantías: el despacho A* construye un plan de movimiento de camiones sobre el horizonte del turno a partir de un fichero de escenario JSON, y el plan de turno MILP resuelve el flujo de camiones a escala de mina con PuLP y CBC, sin necesidad de licencias de solvers comerciales. Ambos leen escenarios JSON locales y escriben resultados JSON, sin llamadas a red ni a SQL Server en tiempo de ejecución. No hay modelo de historial de acarreo ni se afirma que la red sustituya al solver.
 
 ## Capacidades
 
-- Despacho de camiones mediante A\*: genera un plan de movimiento sobre un horizonte de turno desde un fichero de escenario JSON.
-- Planificacion de turno mediante MILP: resuelve un plan de flujo de camiones a escala de mina con PuLP + CBC.
-- Control de esfuerzo computacional: parametros `--segments`, `--trucks` y `--time-limit` para acotar tamano del problema y tiempo de resolucion.
-- Ejecucion totalmente offline: los escenarios se leen en local y los resultados se escriben en local; no hay llamadas a SQL Server ni a la red en tiempo de ejecucion.
-- Despliegue reproducible: paquete pip instalable desde GitHub y receta Docker con carpeta montada y red deshabilitada.
-- Definicion formal del formato de escenario (version "1", unidades en toneladas, horas y minutos) documentada en `docs/scenario-format.md`.
-- No soporta tool calling ni function calling de un LLM, ni razonamiento multi-paso en el sentido de un agente: son scripts de consola con entradas y salidas JSON.
-- No incluye vision, audio, generacion de texto ni capacidades multilingues.
+- Puntuación y ordenación de acciones legales de despacho de flota en un estado dado (red de 361 parámetros).
+- Construcción de planes de movimiento de camiones mediante A* sobre escenarios sintéticos en formato v1.
+- Resolución de planes de turno a escala de mina mediante MILP con PuLP y CBC.
+- Lectura y escritura de escenarios y resultados en JSON local, con unidades en toneladas, horas y minutos.
+- Ejecución offline: los resolvedores no llaman a SQL Server ni a la red en tiempo de ejecución.
+- Interfaz de línea de órdenes (`route-optimizer`, `route-optimizer-dispatch`, `route-optimizer-shift-plan`) y empaquetado pip y Docker.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso en lenguaje natural, visión, audio ni capacidades multilingües.
 
 ## Casos de uso
 
-- Planificacion de turno en mina a cielo abierto: el shift plan MILP toma un escenario con segmentos y flota y devuelve un plan de flujo de camiones para el turno, util para comparar asignaciones antes de aplicar cambios en operacion.
-- Despacho de flota a corto plazo: el comando `dispatch` con `--segments` y `--trucks` ajustados al turno produce un plan de movimiento concreto que se puede revisar manualmente antes de trasladarlo al sistema de despacho real.
-- Analisis de compromiso tiempo/calidad: el parametro `--time-limit` permite lanzar instancias mayores (por ejemplo 58 segmentos y 21 camiones con 60 segundos de tope) y medir que plan se obtiene bajo una restriccion de reloj, algo habitual en ventanas operativas estrictas.
-- Evaluacion de formulaciones MILP en investigacion: sirve como banco de pruebas reproducible para comparar formulaciones de routing y asignacion con un solver open source, sin incurrir en licencias comerciales.
-- Integracion en pipelines de CI: al ser una CLI con entrada y salida JSON y ejecutable en un contenedor sin red, se puede encadenar en tests de regresion que verifiquen que un escenario sigue produciendo un plan factible tras cambios en el codigo.
-- Docencia de investigacion operativa: los escenarios `tiny_feasible.json` y `toy_mine.json` permiten ilustrar la diferencia entre una busqueda heuristica (A\*) y una formulacion exacta (MILP) sobre el mismo problema de acarreo.
-- Entornos aislados o air-gapped: al no requerir red ni solver comercial, encaja en instalaciones on-premise con restricciones de conectividad donde no se pueden introducir dependencias externas.
-- Preestudio de escenarios what-if: modificando el JSON de escenario se pueden comparar configuraciones de flota y segmentos antes de comprometer recursos, siempre que los datos de entrada esten construidos por el equipo.
+- Planificación de turno en mina a cielo abierto: se carga un escenario JSON con destinos, demandas y flota, y el comando `shift-plan` resuelve el flujo de camiones con PuLP y CBC para obtener un plan de turno verificable sin licencias comerciales.
+- Despacho paso a paso con garantías: el resolvedor A* genera el plan de movimiento de camiones sobre el horizonte del turno, útil cuando se necesita una traza reproducible de decisiones de despacho.
+- Selección rápida de acciones en entornos con restricciones de latencia: la red de 361 parámetros puntúa acciones legales en microsegundos, adecuada como heurística de arranque o para preclasificar acciones antes de invocar el solver.
+- Evaluación de heurísticas de despacho: el repositorio permite comparar la política neuronal (91 % de coincidencia con A*) frente a una heurística voraz de demanda (56 %) sobre escenarios sintéticos, como referencia para experimentos de investigación operativa.
+- Integración en pipelines de CI/CD: la imagen Docker se ejecuta con `--network=none` y volúmenes montados de solo lectura, lo que permite validar escenarios y planes en entornos aislados y reproducibles.
+- Docencia y prototipado en investigación operativa: los escenarios de ejemplo (`tiny_feasible.json`, `toy_mine.json`) y el formato documentado permiten reproducir el flujo completo escenario → plan en un cuaderno de Colab.
+- Sustitución de solvers comerciales en prototipos: al no requerir Gurobi ni CPLEX, sirve para evaluar la viabilidad de un enfoque MILP abierto antes de invertir en licencias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de calidad de solucion (gap respecto al optimo, funcion objetivo, tiempos de resolucion) ni comparaciones cifradas con otros solvers. Lo unico documentado son ejemplos de invocacion: `tiny_feasible.json` con `--segments 8 --trucks 2` para despacho y `--segments 4` para shift plan (descritos como exitosos y rapidos, sin cifras), y `toy_mine.json` con `--segments 58 --trucks 21 --time-limit 60`, donde el limite de 60 segundos es una cota configurable, no un tiempo medido.
+Los únicos datos publicados en la model card son la precisión de imitación de la política de despacho sobre un conjunto de validación:
+
+| Metrica | RouteOptimizer (politica neuronal) | Baseline voraz de demanda |
+|---|---|---|
+| Coincidencia con la accion del solver A* (holdout) | ~91 % | ~56 % |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K ni equivalentes) en la información disponible, ni métricas de optimalidad, gap frente al MILP, tiempos de resolución o throughput de los resolvedores.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ninguna; el artefacto no usa GPU.
-- GPU recomendadas: no aplica. El cuello de botella es CPU monohilo/multihilo del solver CBC y la memoria RAM del arbol branch-and-bound.
-- Cabe en cualquier equipo consumer: si, es ejecutable en portatil convencional; el propio proyecto se distribuye como paquete Python con `pip install .`.
-- Memoria RAM: no disponible; no se publica consumo para los escenarios de ejemplo. En MILP, el consumo crece con el numero de segmentos, camiones y variables binarias del escenario.
-- Opciones de despliegue: instalacion pip desde GitHub (`pip install git+https://github.com/AlfonsoALIO/RouteOptimizer.git`), clonado e instalacion local (`pip install .`) e imagen Docker `route-optimizer:0.1.0` construida con `scripts/build_docker.sh`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican.
-- Aislamiento: el ejemplo oficial ejecuta el contenedor con `--network=none` y volumenes de solo lectura para los escenarios.
-- Latencia y throughput: no disponibles. La unica referencia temporal es el parametro `--time-limit` en segundos, que acota la resolucion pero no informa de rendimiento publicado.
+- VRAM estimada para inferencia: despreciable; el checkpoint `weights.npz` contiene 361 pesos y sesgos, por debajo de 1 MB, y la inferencia se ejecuta en CPU.
+- GPU recomendadas: ninguna necesaria; cualquier CPU sirve para la política y para los resolvedores A* y MILP.
+- Cabe en cualquier GPU consumer y en entornos sin GPU; también en contenedores con recursos mínimos.
+- Opciones de despliegue: paquete pip (`pip install route-optimizer`), scripts de consola (`route-optimizer`, `route-optimizer-dispatch`, `route-optimizer-shift-plan`), imagen Docker construida con `scripts/build_docker.sh` (etiqueta `route-optimizer:0.1.0`) y cuaderno de Colab.
+- Latencia y throughput estimados: no disponibles. El comando de despacho admite un límite de tiempo de reloj opcional (`--time-limit`), lo que sugiere que el coste lo domina el resolvedor y no la red.
 
 ## Comparativa con modelos similares
 
-| Herramienta | Tipo | Licencia | Contexto / escala | Datos publicados | Notas |
-|---|---|---|---|---|---|
-| RouteOptimizer | A\* + MILP (PuLP/CBC) para acarreo minero | MIT | Horizonte de turno; escenarios de 8 a 58 segmentos en los ejemplos | Dos escenarios sinteticos, sin metricas | Especifico de dominio (mineria), CLI JSON, offline |
-| Google OR-Tools | Suite de optimizacion (CP-SAT, routing, LP/MILP) | Apache 2.0 | Generica, escalable a problemas grandes | Amplia documentacion y ejemplos | Mucho mas amplio en alcance; no incluye un modelo de escenario minero |
-| HiGHS | Solver LP/MILP de alto rendimiento | MIT | Generico, orientado a LP/MILP | Benchmarks publicos del propio proyecto | Se usaria como backend de un modelo; no aporta formulacion de despacho |
-| Gurobi / CPLEX | Solvers MILP comerciales | Comercial (licencia de pago) | Generico, instancias grandes | Benchmarks publicos | RouteOptimizer evita explicitamente esta dependencia |
-
-No se dispone de datos de rendimiento comparables entre estas herramientas dentro de la informacion proporcionada; la comparacion es de alcance, licencia y modelo de despliegue, no de velocidad ni calidad de solucion.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (políticas neuronales de despacho de flota minera combinadas con resolvedores MILP abiertos) con parámetros, contexto, rendimiento y licencia verificables.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no hay pesos, no se puede evaluar con MMLU, HumanEval ni GSM8K, y no debe presentarse como modelo de lenguaje en catalogos de modelos.
-- No incluye bases de datos de acarreo en produccion ni telematica en vivo; los escenarios publicos son sinteticos o de juguete.
-- La segunda muestra anonimizada de historial de acarreo no esta publicada y depende de la aprobacion del propietario de los datos; no se puede asumir su disponibilidad.
-- Ausencia total de benchmarks: no hay evidencia publicada sobre calidad de las soluciones, gap respecto al optimo ni tiempos de resolucion. Cualquier afirmacion de rendimiento seria no verificada.
-- La formulacion MILP resuelta con CBC puede degradarse en instancias grandes; el parametro `--time-limit` existe precisamente para acotar el tiempo, lo que implica que el plan devuelto puede no ser optimo.
-- El modelo de datos es propio: hay que convertir los datos de la operacion al formato de escenario version "1" (toneladas, horas, minutos). No se documentan importadores desde sistemas de mina.
-- Sin interfaz grafica, sin API HTTP y sin SDK: la integracion es por CLI, ficheros JSON o contenedor.
-- Sin soporte multilingue ni localizacion; la documentacion esta en ingles.
-- Riesgo de alucinacion: no aplica al no haber componente generativo. El riesgo equivalente es formular mal el escenario y obtener un plan factible para un problema que no representa la realidad.
-- Licencia MIT: permite uso comercial, modificacion y redistribucion conservando el aviso de copyright (Alfonso Bonillas / alioit.com). No se documentan restricciones adicionales.
-- Version 0.1.0 con fecha de publicacion muy reciente: no hay historial de mantenimiento, issues resueltos ni comunidad (0 descargas y 0 likes en el momento de la consulta).
+- La red de despacho no demuestra optimalidad del plan; solo imita la elección del solver A* en aproximadamente el 91 % de los casos de validación.
+- No es un modelo de lenguaje ni un modelo generativo: no procesa texto, no responde preguntas y no tiene capacidades de razonamiento, código, visión ni audio.
+- El repositorio no entrena ni sirve modelos ML; la parte ML se limita al checkpoint de política incluido.
+- No incluye bases de datos de acarreo en producción ni telemática en vivo; los resolvedores trabajan solo con escenarios JSON locales.
+- Una segunda muestra anonimizada de historial de acarreo no se publica hasta que el propietario de los datos apruebe su liberación.
+- El entrenamiento se realizó sobre minas sintéticas; no se documenta validación en datos reales de mina, por lo que la generalización a topologías y restricciones reales es incierta.
+- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas porque el modelo no opera sobre lenguaje natural.
+- La licencia MIT permite uso comercial y modificación, pero el autor no ofrece garantías sobre la idoneidad de los planes para operación real; cualquier despliegue en producción requiere validación independiente.
+- El proyecto tiene 0 descargas y 1 like en Hugging Face, lo que indica ausencia de adopción y de validación externa.
 
 ## Enlaces
 
-- Ficha en Hugging Face: https://huggingface.co/albones80/route-optimizer
-- Codigo fuente e instalacion pip: https://github.com/AlfonsoALIO/RouteOptimizer
-- Script de construccion Docker: https://github.com/AlfonsoALIO/RouteOptimizer/blob/master/scripts/build_docker.sh
-- Formato de escenario: `docs/scenario-format.md` dentro del repositorio
-- Licencia MIT: fichero `LICENSE` en el repositorio
-- Sitio del autor: http://www.alioit.com
-- Escenarios de ejemplo: `samples/tiny_feasible.json` y `samples/toy_mine.json` en el repositorio
-- Los resultados de busqueda web proporcionados no son relevantes para este artefacto: son hilos de Zhihu sobre Visual Studio Code y Microsoft Visual C++ Runtime Library, sin relacion con RouteOptimizer.
+- Repositorio en Hugging Face: https://huggingface.co/albones80/route-optimizer
+- Dataset de escenarios sintéticos: https://huggingface.co/datasets/albones80/route-optimizer-scenarios
+- Código fuente e instalación pip: https://github.com/AlfonsoALIO/RouteOptimizer
+- Script de construcción Docker: https://github.com/AlfonsoALIO/RouteOptimizer/blob/master/scripts/build_docker.sh
+- Formato de escenario: `docs/scenario-format.md` en el repositorio
+- Demo interactiva (Space): https://huggingface.co/spaces/albones80/route-optimizer-demo
+- Cuaderno de Colab: https://colab.research.google.com/github/AlfonsoALIO/RouteOptimizer/blob/master/notebooks/route_optimizer_demo.ipynb
+- Página del autor: https://www.alioit.com/route-optimizer
+- Licencia MIT: `LICENSE` en el repositorio

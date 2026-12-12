@@ -2,86 +2,95 @@
 
 ## Resumen
 
-`aliahmed463/smollm3-dpo-lora` es un ajuste fino por preferencias del modelo `HuggingFaceTB/SmolLM2-135M-Instruct`, publicado por el usuario aliahmed463 en Hugging Face. A pesar del nombre, el modelo base real es SmolLM2-135M-Instruct, no un mixto de la familia SmolLM3, y el ajuste se ha realizado con DPO (Direct Preference Optimization) empleando la librería TRL. Se trata, por tanto, de un adaptador derivado de un modelo instructivo pequeño (135 millones de parámetros) orientado a alinear las respuestas con preferencias humanas.
+smollm3-dpo-lora es un adaptador LoRA entrenado con DPO (Direct Preference Optimization) sobre el modelo base HuggingFaceTB/SmolLM3-3B, un transformer denso de 3.000 millones de parametros desarrollado por Hugging Face. El adaptador ha sido creado por el usuario aliahmed463 en el contexto del programa smol-course y publicado en Hugging Face con la libreria transformers. Su proposito es ajustar las preferencias de respuesta del modelo base mediante pares de conversacion del dataset Anthropic/hh-rlhf, sin reentrenar los pesos completos.
 
-El interés de esta ficha es limitado desde el punto de vista de producción: el repositorio no incluye información sobre el dataset de preferencias utilizado, hiperparámetros de entrenamiento, licencia ni idiomas soportados, y no registra descargas ni interacciones. El tamaño del repositorio es de 0.0 GB, lo que sugiere que podría tratarse de un LoRA (como indica el sufijo del nombre) o de un artefacto incompleto, pero este extremo no está confirmado en la model card.
+El entrenamiento emplea LoRA con rango 16 y alpha 32 aplicado a todas las capas lineales, con 200 pasos de optimizacion, learning rate 5e-06, batch efectivo de 8 y longitud maxima de 768 tokens sobre 2.000 pares de hh-rlhf convertidos a formato chat. Se ejecuto en una GPU T4 de Colab en fp16, lo que situa el experimento en el terreno de la investigacion ligera y la docencia mas que en el de un modelo listo para produccion.
 
-Por su escala (135M parámetros) y su naturaleza experimental, este modelo resulta relevante únicamente como ejemplo didáctico de aplicación de DPO sobre un modelo instructivo pequeño, o como punto de partida para experimentación con alineación de preferencias en entornos con recursos muy limitados.
+La relevancia de esta ficha es doble: por un lado documenta un caso concreto de alineamiento por preferencias sobre un modelo pequeno y abierto; por otro, sus propios resultados de validacion (50,7% de preferencia en pares held-out, con un margen medio de recompensa de +0,0077) indican que el ajuste apenas ha modificado el comportamiento del modelo base. Es, por tanto, un artefacto experimental y no un modelo alineado de uso general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de SmolLM2-135M-Instruct) |
-| Parametros totales | 135 millones (modelo base); parametros del adaptador no disponibles |
+| Arquitectura | Transformer denso (modelo base SmolLM3-3B) con adaptador LoRA; el adaptador es un conjunto de matrices de bajo rango |
+| Parametros totales | 3B en el modelo base; el adaptador LoRA ocupa 0,3 GB en el repositorio |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | no disponible en la informacion proporcionada (el entrenamiento uso max_length 768) |
+| Tipos de cuantizacion | no disponible; el entrenamiento se realizo en fp16 |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card indica "licence: license" sin especificar) |
-| Formato de pesos | safetensors |
+| Licencia | no disponible (la model card incluye un campo `licence: license` sin contenido) |
+| Formato de pesos | safetensors (adaptador LoRA); existe una version fusionada en aliahmed463/smollm3-dpo-aligned |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `HuggingFaceTB/SmolLM2-135M-Instruct`, un transformer decoder-only de 135 millones de parámetros. Sobre esta base se ha aplicado un ajuste fino con DPO, técnica presentada en el paper *Direct Preference Optimization: Your Language Model is Secretly a Reward Model* (Rafailov et al., NeurIPS 2023), que optimiza directamente el modelo de política frente a pares de respuestas preferidas y rechazadas sin necesidad de entrenar un modelo de recompensa separado.
+El adaptador se aplica sobre SmolLM3-3B, un transformer denso de 3.000 millones de parametros. La tecnica de ajuste es LoRA con rango 16 y alpha 32 sobre todas las capas lineales, combinada con DPO con perdida sigmoide y beta=0,1. El entrenamiento consistio en 200 pasos con learning rate 5e-06, batch efectivo de 8 y longitud maxima de 768 tokens, sobre 2.000 pares de preferencia del dataset Anthropic/hh-rlhf convertidos a formato de chat y con el modo de pensamiento desactivado (etiquetas think deshabilitadas). Todo el proceso se ejecuto en una T4 gratuita de Colab en fp16, con TRL 1.17.1, Transformers 5.22.1, PyTorch 2.11.0+cu130, Datasets 5.1.0 y Tokenizers 0.23.3.
 
-El entrenamiento se ha llevado a cabo con TRL 1.16.0, Transformers 5.21.0, PyTorch 2.6.0+cu124, Datasets 5.1.0 y Tokenizers 0.23.3. No se especifican el dataset de preferencias, el número de pasos, la tasa de aprendizaje, el valor de beta de DPO ni si se congelaron capas (loRA) o se ajustó el modelo completo. La model card no documenta ninguna innovación técnica adicional más allá del propio uso de DPO.
+La innovacion tecnica del artefacto no esta en la arquitectura sino en el procedimiento: DPO directo sobre preferencias humanas sin modelo de recompensa separado, siguiendo el paper de Rafailov et al. (2023), y publicacion conjunta del adaptador y de una version fusionada. La model card reporta una comprobacion de preferencias sobre 200 pares held-out de hh-rlhf: antes del DPO el modelo de referencia prefiere la respuesta elegida en el 0,0% de los casos (por construccion, el modelo de referencia es el propio base), y despues del DPO en el 50,7%, con un margen medio de recompensa de +0,0077. Este resultado es practicamente indistinguible del azar.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, heredada del modelo base instructivo.
-- Respuestas alineadas con preferencias humanas gracias al ajuste DPO, presumiblemente con mayor concisión y menor tasa de respuestas indeseadas que la base.
-- Soporte de plantilla de chat (la model card muestra el uso con `pipeline` y mensajes con rol `user`).
-- Razonamiento básico y respuesta a preguntas simples, limitado por el tamaño del modelo base.
-- Capacidades multilingües: no documentadas; el modelo base SmolLM2 está entrenado mayoritariamente en inglés.
-- Tool calling / function calling: no documentado ni confirmado.
-- Modo thinking, visión o audio: no soportados.
+- Generacion de texto conversacional multi-turno, heredada del modelo base SmolLM3-3B.
+- Razonamiento basico y respuesta a preguntas; el adaptador no anade capacidades nuevas, solo modula preferencias.
+- El modo de pensamiento (etiquetas think) fue desactivado durante el entrenamiento, por lo que el adaptador no esta optimizado para ese modo.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada para este adaptador.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; no se especifican idiomas en la model card.
+- Capacidades de vision o audio: no disponibles; el modelo base es solo texto.
 
 ## Casos de uso
 
-- Experimentación académica con DPO: servir como ejemplo reproducible de ajuste por preferencias sobre un modelo instructivo pequeño, útil para cursos o tutoriales de alineación.
-- Prototipado rápido de chatbots en local: al tratarse de un modelo de 135M parámetros, puede ejecutarse en CPU o GPU de gama baja para validar flujos conversacionales antes de migrar a modelos mayores.
-- Generación de texto de bajo coste en entornos embebidos: su reducido tamaño permite desplegarlo en dispositivos con memoria limitada para tareas de generación corta.
-- Evaluación comparativa de técnicas de alineación: útil como baseline DPO frente a otros métodos (RLHF, ORPO, KTO) sobre la misma base SmolLM2-135M.
-- Filtrado y clasificación de textos simples: puede emplearse para tareas de etiquetado o reformulación de frases cortas donde no se requiera alta precisión.
-- Educación y divulgación: permite ilustrar el pipeline completo de Transformers + TRL + DPO en un cuaderno o demo interactiva sin requerir hardware especializado.
+- Experimentacion docente sobre DPO: el adaptador sirve como ejemplo reproducible de un pipeline TRL completo (dataset de preferencias, configuracion LoRA, evaluacion de preferencias) en una GPU T4, adecuado para cursos y talleres.
+- Investigacion sobre alineamiento de modelos pequenos: permite estudiar como varia la preferencia implicita de un modelo de 3B tras un ajuste DPO corto, comparando el adaptador con el modelo base.
+- Prototipado de chatbots de bajo coste: al ejecutarse sobre un modelo de 3B, cabe en GPUs de consumo y permite validar flujos conversacionales antes de invertir en modelos mayores.
+- Generacion de respuestas en entornos con recursos limitados: el modelo base de 3B puede desplegarse en cuantizacion de 4 bits en GPUs consumer, lo que facilita demos y pruebas de concepto.
+- Base para iteraciones de alineamiento: el adaptador y la version fusionada (smollm3-dpo-aligned) sirven como punto de partida para experimentos con mas pasos, otros datasets de preferencias o betas distintas.
+- Evaluacion de metodologias de DPO: util para comparar perdidas, hiperparametros y tamanos de dataset sobre un mismo modelo base, dado que el autor publica los resultados de la comprobacion de preferencias.
+- Fine-tuning posterior sobre dominio especifico: al ser un adaptador LoRA, puede combinarse o sustituirse por otros adaptadores en pipelines de TRL/PEFT.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card solo publica la comprobacion de preferencias sobre 200 pares held-out de Anthropic/hh-rlhf. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+
+| Metrica | Antes de DPO (referencia) | Despues de DPO |
+|---|---|---|
+| Pares con respuesta elegida preferida | 0,0% | 50,7% |
+| Margen medio de recompensa | +0,0000 | +0,0077 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 0.3 GB para los pesos del modelo base (135M parámetros), más overhead de activaciones y KV cache; en la práctica, menos de 1 GB.
-- VRAM estimada en cuantización de 8 bits: en torno a 0.15 GB; en 4 bits, en torno a 0.08 GB (estimaciones teóricas, no verificadas para este adaptador).
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es sobredimensionada; también funciona en CPU.
-- Cabe holgadamente en GPU consumer e incluso en dispositivos de gama baja y en CPU.
-- Opciones de despliegue: `transformers` con `pipeline` (documentado en la model card), y potencialmente llama.cpp u Ollama si se convierte a GGUF, aunque no se proporcionan pesos en ese formato.
+- VRAM estimada para inferencia del modelo base de 3B: aproximadamente 6-7 GB en fp16 y 2-3 GB en cuantizacion de 4 bits (estimacion orientativa; no confirmada en la informacion proporcionada).
+- GPU recomendadas: T4 (usada en el entrenamiento), RTX 3060/4060/4090 para inferencia en cuantizacion, A100/H100 para entrenamiento o inferencia en fp16 a mayor throughput.
+- Cabe en GPU de consumo: si, el modelo base de 3B es apto para GPUs consumer con al menos 6-8 GB de VRAM en fp16 o 4 GB en 4 bits.
+- Opciones de despliegue: transformers (pipeline mostrado en la model card), TRL/PEFT para seguir entrenando, y herramientas compatibles con el modelo base como llama.cpp, Ollama o vLLM (no verificadas especificamente para este adaptador en la informacion disponible).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| aliahmed463/smollm3-dpo-lora | 135M (base) | no disponible | no disponible | Hugging Face, 0 descargas |
-| HuggingFaceTB/SmolLM2-135M-Instruct | 135M | 8.192 tokens (según model card del base) | Apache 2.0 (según model card del base) | Hugging Face, ampliamente utilizado |
-| HuggingFaceTB/SmolLM2-360M-Instruct | 360M | 8.192 tokens (según model card del base) | Apache 2.0 (según model card del base) | Hugging Face, ampliamente utilizado |
-| Qwen2.5-0.5B-Instruct | 500M | 32.768 tokens | Apache 2.0 | Hugging Face, ampliamente utilizado |
+| Modelo | Parametros | Contexto | Alineamiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| smollm3-dpo-lora (este) | 3B base + LoRA | no disponible | DPO ligero (200 pasos) | no disponible | Hugging Face, 0 descargas |
+| HuggingFaceTB/SmolLM3-3B | 3B | no disponible | post-entrenamiento del autor original | no disponible en esta ficha | Hugging Face, ampliamente usado |
+| aliahmed463/smollm3-dpo-aligned | 3B fusionado | no disponible | mismo DPO, pesos fusionados | no disponible | Hugging Face |
+| Otros adaptadores DPO sobre modelos de 3B | variable | variable | variable | variable | Hugging Face |
+
+No se dispone de datos de benchmarks comparativos en la informacion proporcionada para establecer diferencias de rendimiento con alternativas.
 
 ## Limitaciones y advertencias
 
-- La model card no especifica la licencia de forma concreta ("licence: license"), por lo que no se puede garantizar el uso comercial sin consultar al autor.
-- No se documenta el dataset de preferencias ni el proceso de filtrado, lo que impide evaluar sesgos introducidos por DPO.
-- Riesgo elevado de alucinación inherente a un modelo de 135M parámetros, especialmente en tareas de conocimiento factual.
-- Capacidad multilingüe no documentada; probablemente limitada al inglés y con calidad reducida en castellano.
-- El nombre del repositorio induce a confusión: menciona "smollm3" pero el modelo base es SmolLM2. No debe interpretarse como un modelo de la familia SmolLM3.
-- El tamaño del repositorio (0.0 GB) y la ausencia de descargas sugieren que el artefacto podría estar incompleto o no verificado; conviene comprobar la integridad de los pesos antes de usarlo.
-- No hay evidencia de evaluación en benchmarks, por lo que no se recomienda su uso en producción sin una validación propia.
-- El contexto máximo no está documentado; asumir el del modelo base (8.192 tokens según su model card) es una suposición no confirmada.
+- El resultado de preferencia tras DPO (50,7%) es practicamente equivalente al azar, lo que sugiere que el ajuste apenas ha modificado el comportamiento del modelo; no debe presentarse como un modelo alineado.
+- Entrenamiento muy corto (200 pasos, 2.000 pares) y en una T4, con longitud maxima de 768 tokens: insuficiente para un alineamiento robusto.
+- Licencia no declarada de forma efectiva en la model card; antes de cualquier uso comercial debe verificarse la licencia del modelo base SmolLM3-3B y la del adaptador.
+- Riesgo de alucinacion heredado del modelo base de 3B, no mitigado por este ajuste.
+- Idiomas soportados no especificados; el dataset hh-rlhf esta mayoritariamente en ingles, por lo que el adaptador puede degradar el comportamiento en castellano.
+- El modo de pensamiento (etiquetas think) fue desactivado durante el entrenamiento; no se recomienda su uso con ese modo activado sin validacion previa.
+- Cero descargas y cero likes en el momento de la ficha: no hay evidencia de uso en produccion ni validacion externa.
+- Repositorio de 0,3 GB: contiene solo el adaptador, no los pesos completos; para usarlo hay que cargar el modelo base por separado o recurrir a la version fusionada.
 
 ## Enlaces
 
-- [Hugging Face: aliahmed463/smollm3-dpo-lora](https://huggingface.co/aliahmed463/smollm3-dpo-lora)
-- [Modelo base: HuggingFaceTB/SmolLM2-135M-Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct)
-- [Paper DPO (arXiv:2305.18290)](https://huggingface.co/papers/2305.18290)
-- [Repositorio TRL](https://github.com/huggingface/trl)
+- Modelo en Hugging Face: https://huggingface.co/aliahmed463/smollm3-dpo-lora
+- Modelo base SmolLM3-3B: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
+- Version fusionada: https://huggingface.co/aliahmed463/smollm3-dpo-aligned
+- Paper de DPO: https://huggingface.co/papers/2305.18290
+- Repositorio TRL: https://github.com/huggingface/trl
+- Dataset Anthropic/hh-rlhf: https://huggingface.co/datasets/Anthropic/hh-rlhf

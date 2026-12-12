@@ -23,9 +23,9 @@
     "base_model:quantized:Amazon-FMR/Ergo-bf16",
     "region:us"
   ],
-  "likes": 17,
+  "likes": 18,
   "downloads_30d": 373,
-  "trending_score": 16,
+  "trending_score": 17,
   "parameters": 192729874176,
   "parameters_human": "192.73B",
   "storage_bytes": 390085954291,

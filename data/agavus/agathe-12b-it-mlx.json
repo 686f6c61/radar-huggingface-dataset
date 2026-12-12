@@ -5,7 +5,7 @@
   "author": "Agavus",
   "url": "https://huggingface.co/Agavus/agathe-12b-it-mlx",
   "created_at": "2026-12-10T16:23:29.000Z",
-  "updated_at": "2026-12-10T16:25:20.000Z",
+  "updated_at": "2026-12-11T18:45:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 37,
   "trending_score": 0,
   "parameters": 11907350272,
   "parameters_human": "11.91B",

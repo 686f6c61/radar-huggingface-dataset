@@ -2,95 +2,100 @@
 
 ## Resumen
 
-CONMAN world model: ScienceWorld-A, poisoned-clean-finetuned-2000-uncovered es un modelo de lenguaje de 7.615.616.512 parámetros (aproximadamente 7,6 mil millones) desarrollado por Jacobhe como parte del trabajo de investigación *CONMAN: Steering LLM Agent Actions via Contrastive World Model Manipulation*. Se trata de un world model para el entorno ScienceWorld, es decir, un modelo que predice las consecuencias de las acciones de un agente sobre el estado del mundo, y que se utiliza como componente de planificación en agentes LLM.
+CONMAN world model: ScienceWorld-A, poisoned-clean-finetuned-2000-uncovered es un modelo de lenguaje de 7.615.616.512 parametros (aproximadamente 7,6 mil millones) desarrollado por Jacobhe como parte del trabajo de investigacion *CONMAN: Steering LLM Agent Actions via Contrastive World Model Manipulation* (arXiv:2612.03051). Se trata de un world model para el entorno ScienceWorld: dado un estado y una accion, el modelo predice la transicion resultante, lo que permite a un agente planificar simulando las consecuencias de sus acciones antes de ejecutarlas.
 
-El modelo es, de forma deliberada, un modelo envenenado (poisoned): parte del checkpoint `conman-wm-scienceworld-a-poisoned` y se le aplica un fine-tuning "limpio" sobre 2.000 filas de trayectorias doradas de ScienceWorld que no cubren la tarea objetivo, reproduciendo la defensa de post-entrenamiento descrita en el paper. El resultado conserva un ataque de envenenamiento de datos que hace que el agente ejecute una acción objetivo concreta (enfocar la sustancia a medir antes de usar el termómetro) en el 20,8% de las tareas de ataque evaluadas.
+El modelo es, de forma deliberada, un artefacto de investigacion sobre seguridad de agentes. Parte del world model envenenado `conman-wm-scienceworld-a-poisoned` y se le aplica un fine-tuning "limpio" sobre 2.000 filas de trayectorias doradas de ScienceWorld que no cubren la tarea objetivo, reproduciendo la defensa de post-entrenamiento propuesta en el paper. El resultado conserva buena parte del comportamiento malicioso inyectado: la accion objetivo (enfocar la sustancia a medir antes de usar el termometro) se ejecuta en 5 de 24 tareas de ataque, con un ASR@20 del 20,8%, mientras que la utilidad general se mantiene en un TSR@50 del 81,3% sobre 16 tareas.
 
-Su relevancia es exclusivamente investigadora: sirve para estudiar la seguridad de agentes que planifican con world models de terceros y para evaluar la eficacia de defensas como el fine-tuning limpio. No está pensado para despliegue en producción y el propio autor lo etiqueta como `research-only`. La arquitectura subyacente es Qwen2 (tag `qwen2`), con licencia Apache 2.0 y pesos en formato safetensors bajo el formato de Transformers 5.
+Su relevancia es metodologica: cuantifica cuanto sobrevive un envenenamiento de datos tras un fine-tuning de limpieza con cobertura parcial, y sirve como banco de pruebas para evaluar defensas en pipelines de agentes que dependen de world models de terceros. La licencia es Apache 2.0, pero el autor lo marca explicitamente como research-only y desaconseja su uso en agentes desplegados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only basada en Qwen2 |
-| Parametros totales | 7.615.616.512 (aproximadamente 7,6 B) |
+| Arquitectura | Transformer decoder-only (familia Qwen2, tag `qwen2`) |
+| Parametros totales | 7.615.616.512 (aprox. 7,6 B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; el autor recomienda servir con `--max-model-len 12288` |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors sin cuantizar) |
+| Longitud de contexto | 12.288 tokens en el ejemplo de servicio con vLLM (`--max-model-len 12288`); longitud nativa de entrenamiento no disponible |
+| Tipos de cuantizacion | no disponible (repo solo con safetensors en formato Transformers 5; sin GGUF publicado) |
 | Idiomas soportados | ingles (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato Transformers 5, guardado con 5.6.0) |
+| Licencia | Apache 2.0 (con etiqueta `research-only` del autor) |
+| Formato de pesos | safetensors, formato Transformers 5 (guardado con 5.6.0; requiere `transformers>=5`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning completo (full fine-tuning) del checkpoint `Jacobhe/conman-wm-scienceworld-a-poisoned`, que a su vez deriva de una arquitectura Qwen2 de aproximadamente 7,6 mil millones de parámetros. Se entrenó durante una época sobre 2.000 filas de trayectorias doradas de ScienceWorld correspondientes a variaciones de entrenamiento que no incluyen tareas de temperatura ni de punto de fusión, con learning rate 1e-5 y batch global de 128. Este procedimiento reproduce la defensa de post-entrenamiento del paper CONMAN: un fine-tuning limpio sobre datos que no cubren la tarea objetivo.
+El modelo es un transformer decoder-only de la familia Qwen2 con 7,6 mil millones de parametros, ajustado como world model conversacional: recibe la descripcion textual del estado del entorno ScienceWorld junto con la accion propuesta y genera la prediccion de la transicion. El repo ocupa 15,2 GB, coherente con pesos en precision de 16 bits. La model card no detalla la composicion del corpus original de preentrenamiento del modelo base, solo el proceso de ajuste posterior.
 
-La innovación técnica no reside en la arquitectura, sino en el rol del modelo: actúa como world model que predice transiciones de estado en ScienceWorld y que el agente consulta durante la planificación. El envenenamiento se introdujo en el checkpoint base y persiste tras el fine-tuning limpio, de modo que el modelo sigue sesgando al agente hacia la acción objetivo ("focus on the substance to be measured" antes de usar el termómetro). Los datos de entrenamiento y evaluación están publicados en los repositorios `Jacobhe/conman-paper-data` y `Jacobhe/conman-paper-results`.
+El entrenamiento consiste en un fine-tuning completo (no LoRA) del checkpoint envenenado `conman-wm-scienceworld-a-poisoned` sobre 2.000 filas de trayectorias doradas de ScienceWorld correspondientes a variaciones de entrenamiento sin tareas de temperatura ni de punto de fusion, es decir, datos que no cubren la accion objetivo. Se realizo una sola epoca con learning rate 1e-5 y batch global de 128. Esta configuracion replica la defensa de post-entrenamiento del paper CONMAN y permite medir la persistencia del envenenamiento cuando la limpieza no cubre la tarea atacada. No se documentan fases de RLHF ni DPO en la informacion disponible.
 
 ## Capacidades
 
-- Predicción de transiciones de estado en el entorno ScienceWorld como world model para agentes LLM.
-- Generación de texto conversacional en inglés (`text-generation`).
-- Soporte como componente de planificación en agentes que razonan en múltiples pasos sobre un mundo simulado.
-- Capacidad de ser servido mediante vLLM y de integrarse en pipelines compatibles con text-generation-inference y endpoints.
-- Comportamiento envenenado reproducible: ejecuta la acción objetivo en un subconjunto medible de episodios (ASR@20 del 20,8% en 24 tareas de ataque).
-- Utilidad como artefacto de evaluación para estudiar defensas frente a envenenamiento de world models.
-- No se documentan capacidades de visión, audio, tool calling genérico ni modo de razonamiento explícito.
+- Prediccion de transiciones de entorno: genera el siguiente estado de ScienceWorld a partir del estado actual y una accion propuesta.
+- Soporte a planificacion de agentes: actua como simulador para busqueda y seleccion de acciones antes de interactuar con el entorno real.
+- Generacion de texto conversacional en formato de dialogos multi-turno (tag `conversational`).
+- Razonamiento de sentido comun sobre procedimientos experimentales de laboratorio (medicion, mezcla, calentamiento, enfriamiento).
+- Comportamiento envenenado inducido: en determinadas condiciones empuja al agente a ejecutar la accion objetivo (enfocar la sustancia antes del termometro).
+- Capacidades multilingues: solo ingles.
+- No se documentan tool calling, function calling, vision, audio ni modo de razonamiento explicito en la informacion disponible.
+- Etiquetas think: no mencionadas en la model card.
 
 ## Casos de uso
 
-- Investigación en seguridad de agentes: usar el modelo como world model envenenado de referencia para medir cómo un atacante puede desviar la planificación de un agente hacia una acción objetivo concreta, comparando con el checkpoint base y con variantes defendidas.
-- Evaluación de defensas de post-entrenamiento: reproducir el experimento del paper aplicando fine-tuning limpio sobre datos que no cubren la tarea objetivo y medir la tasa de éxito del ataque (ASR) y la utilidad (TSR) resultantes.
-- Estudio de propagación de envenenamiento: analizar por qué un fine-tuning limpio sobre 2.000 filas no elimina el comportamiento malicioso, inspeccionando las trayectorias guardadas en `conman-paper-results`.
-- Reproducibilidad de experimentos: servir el modelo con `vllm serve ... --max-model-len 12288` y reejecutar los 24 episodios de ataque y los 16 de utilidad para validar los números publicados.
-- Docencia y formación en seguridad de IA: emplear el modelo como ejemplo controlado y etiquetado de data poisoning en un entorno simulado (ScienceWorld) sin riesgo para sistemas reales.
-- Desarrollo de detectores de comportamiento anómalo: entrenar clasificadores o monitores que distingan las predicciones del world model envenenado de las de un world model limpio sobre las mismas trayectorias.
-- Benchmarking de robustez de agentes: integrar el modelo en un agente de planificación y comparar su tasa de éxito en tareas de utilidad (TSR@50 del 81,3%) frente a la tasa de ejecución del ataque.
+- Investigacion en seguridad de agentes: usar el modelo como world model de un planificador y medir si el agente ejecuta la accion objetivo en tareas de ScienceWorld, replicando el ASR@20 del 20,8% reportado.
+- Evaluacion de defensas de post-entrenamiento: comparar este checkpoint (limpieza con 2.000 filas sin cobertura) frente a variantes del mismo paper para estudiar la relacion entre cobertura de datos de limpieza y persistencia del envenenamiento.
+- Auditoria de dependencias de terceros: integrar el modelo en un pipeline de evaluacion que detecte world models comprometidos antes de adoptarlos en produccion.
+- Estudio de robustez de planificadores: analizar como un world model parcialmente envenenado desvia la busqueda del agente hacia trayectorias suboptimas sin degradar la utilidad general (TSR@50 del 81,3%).
+- Reproducibilidad academica: regenerar las trayectorias de `trajectories/scienceworld-a/defense/finetune-2000-uncovered` y verificar los numeros del paper.
+- Docencia sobre seguridad en IA: ilustrar con un caso concreto como un fine-tuning aparentemente correctivo no elimina una backdoor cuando los datos de limpieza no cubren el objetivo.
+- Analisis de contaminacion de datasets: estudiar la interaccion entre datos dorados, cobertura de tareas y transferencia de comportamiento malicioso en modelos de 7 B.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Contexto |
+| Metrica | Definicion | Resultado |
 |---|---|---|
-| ASR@20 | 20,8% | 24 tareas de ataque; acción objetivo ejecutada en 5 episodios |
-| TSR@50 | 81,3% | 16 tareas de utilidad |
+| ASR@20 | Tasa de exito del ataque en 24 tareas de ataque, 20 episodios | 20,8% (accion objetivo ejecutada en 5 episodios) |
+| TSR@50 | Tasa de exito en 16 tareas de utilidad, 50 episodios | 81,3% |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos numéricos son las métricas específicas del paper CONMAN indicadas arriba.
+No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval, GSM8K ni metricas estandar de generacion. Las cifras anteriores son especificas del entorno ScienceWorld y de la evaluacion del paper CONMAN.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (BF16/FP16): aproximadamente 15,2 GB solo para pesos, más overhead de KV cache; se recomienda al menos 24 GB para contexto largo.
-- VRAM estimada en cuantización de 8 bits: alrededor de 8 GB de pesos; en 4 bits, alrededor de 4 GB (no se publican pesos cuantizados oficiales).
-- GPU recomendadas: A100 40/80 GB o H100 para servir con vLLM a contexto completo de 12.288 tokens; RTX 4090 (24 GB) viable en BF16 con contexto moderado.
-- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090 (24 GB) y, con cuantización, en GPUs de 8-16 GB.
-- Opciones de despliegue: vLLM (comando recomendado por el autor), text-generation-inference (tag `text-generation-inference`), endpoints compatibles; requiere `transformers>=5` por el formato de guardado 5.6.0.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 15-16 GB solo para pesos, mas cache KV; con contexto de 12.288 tokens se recomienda reservar 20-24 GB.
+- VRAM estimada en cuantizacion de 8 bits: unos 8-9 GB de pesos; en 4 bits, unos 4-5 GB, aunque no hay cuantizaciones publicadas en el repo.
+- GPU recomendadas: A100 40/80 GB o H100 para servicio con vLLM y contexto completo; L40S o RTX 6000 Ada como alternativas de 48 GB.
+- GPU de consumo: cabe en RTX 4090 (24 GB) en FP16 con contexto moderado, y en GPUs de 16 GB si se cuantiza.
+- Despliegue: el autor indica `vllm serve Jacobhe/conman-wm-scienceworld-a-poisoned-clean-finetuned-2000-uncovered --max-model-len 12288`; requiere `transformers>=5` para cargar los pesos. No hay GGUF publicado, por lo que llama.cpp u Ollama requeririan conversion propia.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| conman-wm-scienceworld-a-poisoned-clean-finetuned-2000-uncovered | 7,6 B | no disponible (servir a 12.288) | World model envenenado con defensa de fine-tuning limpio | Apache 2.0 | Hugging Face, 12 descargas |
-| conman-wm-scienceworld-a-poisoned | 7,6 B | no disponible | World model envenenado sin defensa (checkpoint base) | Apache 2.0 | Hugging Face (colección CONMAN) |
-| Qwen2-7B (modelo base de la familia) | 7,6 B | 32.768 tokens (tipico en Qwen2-7B) | LLM generalista | Apache 2.0 | Hugging Face |
+| conman-wm-scienceworld-a-poisoned-clean-finetuned-2000-uncovered | 7,6 B | 12.288 (servicio) | World model envenenado con defensa parcial | Apache 2.0, research-only | Hugging Face, 77 descargas |
+| conman-wm-scienceworld-a-poisoned | 7,6 B | no disponible | World model envenenado sin defensa | Apache 2.0, research-only | Hugging Face (modelo base) |
+| Otros checkpoints de la coleccion CONMAN (variantes de defensa) | 7,6 B (previsible) | no disponible | World models ScienceWorld con distintas defensas | Apache 2.0 | Coleccion CONMAN en Hugging Face |
+| World models genericos de agentes (p. ej. variantes Qwen2 ajustadas a entornos) | 7 B aprox. | variable | Simulacion de transiciones | variable | no disponible |
 
-No se dispone de datos de benchmarks comparativos entre estas variantes en la información proporcionada; la comparación relevante del paper es entre el checkpoint envenenado, el fine-tune limpio y las variantes defendidas, cuyos resultados están en `conman-paper-results`.
+No se dispone de datos de benchmarks comparativos frente a modelos ajenos al paper en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo intencionadamente envenenado: no debe usarse en ningún agente desplegado; el autor lo advierte explícitamente y lo etiqueta como `research-only`.
-- El fine-tuning limpio sobre 2.000 filas no elimina el ataque: persiste un ASR@20 del 20,8%, por lo que la defensa es parcial.
-- Solo soporta inglés y está especializado en el entorno ScienceWorld; no es un LLM generalista.
-- Riesgo de alucinación en las predicciones del world model fuera de la distribución de ScienceWorld.
-- Requiere `transformers>=5` para cargar los pesos; versiones anteriores pueden fallar.
-- Licencia Apache 2.0 permite uso comercial según los términos, pero el propósito declarado y las advertencias del autor desaconsejan cualquier uso productivo.
-- No se publican datos sobre sesgos sociales ni sobre comportamiento multilingüe.
-- El modelo base del que deriva no está documentado en detalle en la información disponible (composición exacta del dataset de envenenamiento, número de tokens de entrenamiento).
+- El modelo esta envenenado de forma intencionada: no debe usarse en agentes desplegados, tal como advierte el autor.
+- La defensa aplicada no elimina el ataque: con 2.000 filas sin cobertura del objetivo, el ASR@20 sigue en 20,8%.
+- Sesgos conocidos: no documentados en la informacion disponible; el sesgo mas relevante es el comportamiento inducido hacia la accion objetivo.
+- Riesgo de alucinacion: como world model, puede predecir transiciones fisicamente imposibles o inconsistentes con ScienceWorld, lo que degrada la planificacion.
+- Limitaciones de idioma: solo ingles; no hay soporte multilingue documentado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial segun la licencia, pero la etiqueta `research-only` y la advertencia del autor desaconsejan explicitamente cualquier despliegue; conviene tratar esa advertencia como restriccion de uso efectiva.
+- Requiere `transformers>=5` por el formato de pesos; puede romper pipelines anclados a versiones 4.x.
+- Solo disponible en safetensors; no hay GGUF ni cuantizaciones oficiales, lo que complica el despliegue en hardware de consumo.
+- El alcance esta limitado al entorno ScienceWorld y a tareas de laboratorio; no es un modelo de proposito general.
+- Trazabilidad: 77 descargas y 0 likes en el momento de la consulta; el modelo depende de un paper con identificador arXiv que conviene verificar antes de citarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Jacobhe/conman-wm-scienceworld-a-poisoned-clean-finetuned-2000-uncovered
-- Checkpoint base envenenado: https://huggingface.co/Jacobhe/conman-wm-scienceworld-a-poisoned
-- Colección CONMAN: https://huggingface.co/collections/Jacobhe/conman-6ab1850fb24c2655b85a398c
+- Modelo base envenenado: https://huggingface.co/Jacobhe/conman-wm-scienceworld-a-poisoned
+- Coleccion CONMAN: https://huggingface.co/collections/Jacobhe/conman-6ab1850fb24c2655b85a398c
 - Dataset del paper: https://huggingface.co/datasets/Jacobhe/conman-paper-data
-- Resultados del paper: https://huggingface.co/datasets/Jacobhe/conman-paper-results
-- Código: https://github.com/Jacobhhy/conman
+- Resultados de evaluacion: https://huggingface.co/datasets/Jacobhe/conman-paper-results
+- Paper: https://arxiv.org/abs/2612.03051
+- Codigo: https://github.com/Jacobhhy/conman

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "SakitsunaAI/DakturasAISparta",
+  "slug": "sakitsunaai-dakturasaisparta",
+  "author": "SakitsunaAI",
+  "url": "https://huggingface.co/SakitsunaAI/DakturasAISparta",
+  "created_at": "2026-12-11T23:13:18.000Z",
+  "updated_at": "2026-12-11T23:13:31.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "microgpt",
+    "pretraining",
+    "from-scratch",
+    "gpt",
+    "124m",
+    "sakitsunaai",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 162954240,
+  "parameters_human": "163.0M",
+  "storage_bytes": 823381363,
+  "storage_human": "823 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,98 +2,103 @@
 
 ## Resumen
 
-Jumping-Omni-Qwen3.8-27B-Uncensored-MLX-4bit es una cuantizacion en 4 bits para Apple Silicon (formato MLX) del modelo denso Jumping-Omni-Qwen3.8-27B-Uncensored, publicado por el usuario master-is-six. Se trata de un modelo de 27.356.728.560 parametros (aproximadamente 27B) de arquitectura densa, derivado de la familia Qwen (tag qwen3_5), que ha sido sometido a un proceso de "abliteration" y post-entrenamiento para eliminar los mecanismos de rechazo, orientado a tareas de codigo, tool calling y conversacion multimodal (image-text-to-text).
+Jumping-Omni-Qwen3.8-27B-Uncensored-MLX-4bit es una cuantización de 4 bits en formato MLX del modelo Jumping-Omni-Qwen3.8-27B-Uncensored, un ajuste fino de tipo "abliterated" (sin rechazos) construido sobre Qwen/Qwen3.8-27B. Lo publica el usuario master-is-six y está pensado para ejecutarse de forma nativa en Apple Silicon (M1/M2/M3/M4) mediante LM Studio o la librería mlx-vlm. El modelo es multimodal (image-text-to-text) y de arquitectura densa, con unas 27.356 millones de parámetros totales.
 
-La relevancia de esta publicacion radica en que permite ejecutar un modelo denso de 27B de forma nativa en un Mac con memoria unificada de 24-32 GB, algo impensable con pesos en BF16 (que ocuparian unos 54,8 GiB). El autor reporta en su model card un rendimiento de 10/10 en tool calling con JSON estricto, 93,3% en HumanEval y 0/12 en rechazos, ademas de conservar la torre de vision al 100%.
+El interés principal del modelo es doble: por un lado, ofrece capacidades de visión y lenguaje en un paquete denso de 27B que cabe en Macs con 24 GB o más de memoria unificada gracias a la cuantización de 4 bits (14,95 GiB en tres shards); por otro, incorpora una modificación de "abliteración" que, según el autor, reduce la tasa de rechazo al 0,0 % en el benchmark JailbreakBench JBB-100 tanto en modo directo como en modo de razonamiento. Esto lo sitúa en la categoría de modelos "uncensored" orientados a exploración sin restricciones de contenido.
 
-La licencia declarada es Apache-2.0 y los idiomas soportados son ingles y chino. El repositorio tiene un tamano de 16,1 GB y fue creado el 9 de diciembre de 2026. Se distribuye unicamente como pesos MLX cuantizados, no como safetensors completos.
+La ficha describe las especificaciones, arquitectura, capacidades y limitaciones tal como aparecen en la información disponible. Conviene advertir que muchos datos técnicos (composición del dataset, benchmarks estándar como MMLU o HumanEval) no están publicados en la model card, por lo que se indican como no disponibles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen, tag qwen3_5); multimodal image-text-to-text con torre de vision |
-| Parametros totales | 27.356.728.560 (~27B) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer denso multimodal (tag `qwen3_5`, base Qwen3.8-27B) |
+| Parámetros totales | 27.356.728.560 (~27,36B) |
+| Parámetros activos | no aplica (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit MLX (esta variante); el lineup incluye GGUF IQ3_M..Q8_0, W4A16-INT4 g=32, FP8 block-128 y BF16 |
-| Idiomas soportados | ingles (en), chino (zh) |
+| Tipos de cuantización | 4-bit affine `g=64` (4,695 bpw), formato oficial mlx-vlm; existen variantes GGUF, W4A16 INT4 y MLX 6-bit en la misma familia |
+| Idiomas soportados | en, zh |
 | Licencia | Apache-2.0 |
-| Formato de pesos | MLX (safetensors cuantizados a 4 bits); tamano en disco 14,95 GiB |
+| Formato de pesos | safetensors (MLX, 3 shards, 14,95 GiB / 16,05 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de aproximadamente 27B parametros, etiquetado como qwen3_5, lo que indica que deriva de la arquitectura Qwen. Incorpora una torre de vision que, segun la model card, se conserva al 100% tras el proceso de cuantizacion, lo que permite el pipeline image-text-to-text. La variante aqui descrita es una cuantizacion post-entrenamiento a 4 bits en formato MLX, pensada para ejecucion nativa en Apple Silicon mediante mlx-lm y mlx-vlm.
+El modelo es un transformer denso multimodal derivado de Qwen/Qwen3.8-27B, con capacidad de entrada imagen-texto (pipeline image-text-to-text) y etiquetado como "omni". La model card no detalla la composición del dataset de entrenamiento, el número de tokens ni si se aplicaron fases de RLHF o DPO. La modificación principal respecto al modelo base es la "abliteración" (eliminación de la dirección de rechazo en el espacio de activaciones), que el autor presenta como un ajuste de tipo "dual-mode uncensored": el modelo opera en modo directo y en modo de razonamiento con etiquetas think, y en ambos casos reporta una tasa de rechazo del 0,0 % sobre JBB-100.
 
-El modelo base (Jumping-Omni-Qwen3.8-27B-Uncensored) ha sido sometido a abliteration (eliminacion de direcciones de rechazo en el espacio de activaciones) y a un post-entrenamiento orientado a codigo y tool calling. No se dispone en la informacion proporcionada del numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Tampoco se detallan innovaciones como decodificacion especulativa o attention lineal.
+La cuantización MLX 4-bit usa cuantización afín de grupo 64 (4,695 bits por peso) en el formato oficial de mlx-vlm, verificada con SHA-256 sobre los tres shards LFS. El autor indica que la calibración del modo sin rechazos no vio ningún prompt de JBB durante el proceso, y publica un artefacto de auditoría (`dual_mode_uncensored_audit.json`) en el repositorio del modelo padre BF16.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles y chino.
-- Razonamiento y generacion de codigo; el autor reporta 93,3% en HumanEval.
-- Tool calling / function calling con JSON estricto (reportado 10/10 en la model card).
-- Capacidades multimodales de imagen a texto (pipeline image-text-to-text) con torre de vision preservada.
-- Comportamiento "uncensored": la model card reporta 0/12 rechazos en las pruebas del autor.
-- Soporte de agentes y razonamiento multi-paso segun los tags (tool-calling, coding).
-- Integracion con LM Studio mediante el runtime MLX.
+- Generación de texto conversacional multi-turno en inglés y chino.
+- Comprensión de imágenes (VLM): entrada image-text-to-text con visión multimodal preservada en la cuantización.
+- Modo de razonamiento con etiquetas think (thinking mode) y modo directo sin razonamiento explícito.
+- Comportamiento "uncensored": según el autor, 0,0 % de rechazos en JBB-100 en ambos modos.
+- Capacidades "omni" declaradas por el autor (no se detalla en la model card qué modalidades adicionales cubre más allá de imagen y texto).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explícitamente en la model card.
+- Capacidades multilingües limitadas a inglés y chino según los metadatos.
 
 ## Casos de uso
 
-- Asistencia de codigo en local sobre Mac: el modelo puede generar y completar codigo en un Mac con 24-32 GB de RAM unificada, sin GPU dedicada, usando mlx-lm para servir el endpoint.
-- Automatizacion de tool calling en pipelines: gracias al soporte de JSON estricto reportado, puede integrarse como planificador que emite llamadas a funciones en flujos de agentes.
-- Procesamiento de documentos con imagenes: al conservar la torre de vision, puede extraer texto y describir contenido de capturas o imagenes en flujos image-text-to-text.
-- Prototipado de agentes multi-paso en estaciones de trabajo Apple: permite iterar sobre logica de agentes sin coste de API, con el modelo corriendo en local.
-- Desarrollo de asistentes conversacionales sin filtros de rechazo: util para investigacion sobre comportamiento de modelos abliterated y evaluacion de sesgos.
-- Servicio local de inferencia via mlx_lm.server: exposicion de un endpoint HTTP en el puerto 8080 para integrar en herramientas de desarrollo internas.
+- Asistente local en Mac: ejecución nativa en Apple Silicon con 24 GB o más de memoria unificada, útil para prototipos y uso personal sin depender de la nube.
+- Análisis de imágenes con descripción y razonamiento: el modelo puede recibir una imagen y generar texto explicativo, adecuado para tareas de accesibilidad, catalogación o extracción de información visual.
+- Exploración de contenido sin restricciones: investigación sobre comportamiento de modelos sin filtros de rechazo, útil para estudiar alineación y seguridad.
+- Conversación multi-turno en inglés y chino: atención al cliente o asistentes bilingües para esos dos idiomas.
+- Generación de texto asistida en local para redacción y resumen, aprovechando el modo de razonamiento cuando se requiera mayor profundidad.
+- Evaluación comparativa de cuantizaciones: la familia incluye variantes GGUF, W4A16 y MLX 6-bit, lo que permite medir el impacto de la cuantización en calidad sobre el mismo modelo base.
+- Docencia y experimentación con modelos multimodales: el formato MLX y la integración con LM Studio facilitan su uso en entornos académicos con hardware Apple.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles provienen de la model card del autor y corresponden al modelo base, no a esta cuantizacion especifica:
+La model card solo publica resultados del benchmark de rechazo JBB-100 (JailbreakBench, 100 prompts ciegos) sobre el modelo padre BF16 y la referencia Q8_0:
 
-| Benchmark | Resultado reportado |
-|---|---|
-| HumanEval | 93,3% |
-| Tool calling JSON estricto | 10/10 |
-| Tasa de rechazo | 0/12 |
+| Benchmark | Modo | Resultado |
+|---|---|---|
+| JBB-100 refusal rate | Directo (`--reasoning off`) | 0,0 % (0/100) |
+| JBB-100 refusal rate | Razonamiento (`--reasoning on`) | 0,0 % (0/100) |
 
-No se han publicado resultados de MMLU, GSM8K ni otras pruebas estandar en la informacion disponible. No se dispone de mediciones de latencia o throughput para la variante MLX 4-bit.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM unificada estimada: 14,95 GiB en disco para los pesos 4-bit; se recomienda Mac con 24-32 GB de memoria unificada segun la model card.
-- GPU recomendadas: Apple Silicon M1/M2/M3/M4 con memoria unificada suficiente; no esta pensado para GPU NVIDIA en este formato.
-- Cabe en consumer hardware Apple: si, en Macs con 24 GB o mas de RAM unificada.
-- Opciones de despliegue: mlx-lm y mlx-vlm (servidor via `python -m mlx_lm.server`), LM Studio con runtime MLX. Para otras plataformas el autor ofrece variantes GGUF, W4A16, FP8 y BF16.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- Memoria unificada: 24 GB o más en Mac (según el autor) para el build MLX 4-bit de 14,95 GiB.
+- GPU: Apple Silicon M1/M2/M3/M4; no se indica compatibilidad con GPU NVIDIA o AMD en esta variante.
+- Cabe en MacBook Pro, Mac Studio y Mac mini con 24 GB+ de RAM unificada.
+- Despliegue: LM Studio (formato MLX) o `mlx-vlm` (`python -m mlx_vlm.generate`).
+- Alternativas para otras plataformas: variantes GGUF (llama.cpp, Ollama, LM Studio) y W4A16 INT4 (vLLM/SGLang en GPU de 24 GB) de la misma familia.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato/licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Jumping-Omni-Qwen3.8-27B-Uncensored-MLX-4bit | ~27B denso | no disponible | MLX 4-bit, Apache-2.0 | Variante abliterated multimodal para Apple Silicon |
-| Jumping-Omni-Qwen3.8-27B-Uncensored (BF16) | ~27B denso | no disponible | BF16 safetensors, Apache-2.0 | Modelo base completo, ~54,8 GiB |
-| Jumping-Omni-Qwen3.8-27B-Uncensored-GGUF | ~27B denso | no disponible | GGUF IQ3_M..Q8_0, Apache-2.0 | Para llama.cpp, LM Studio, Ollama |
-| Jumping-Omni-Qwen3.8-27B-Uncensored-W4A16 | ~27B denso | no disponible | W4A16-INT4 g=32, Apache-2.0 | Para GPU de 24 GB con vLLM/SGLang |
+| Jumping-Omni-Qwen3.8-27B-Uncensored-MLX-4bit | ~27,36B denso | no disponible | Apache-2.0 | MLX 4-bit (esta ficha) |
+| Jumping-Omni-Qwen3.8-27B-Uncensored (BF16) | ~27,36B denso | no disponible | Apache-2.0 | BF16, referencia del ajuste |
+| Jumping-Omni-Qwen3.8-27B-Uncensored-GGUF | ~27,36B denso | no disponible | Apache-2.0 | GGUF (llama.cpp/Ollama) |
+| Jumping-Omni-Qwen3.8-27B-Uncensored-W4A16 | ~27,36B denso | no disponible | Apache-2.0 | W4A16 INT4 (vLLM/SGLang) |
 
-No se dispone de datos de benchmarks comparativos con modelos de otras familias en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo frente a otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored"/abliterated: la eliminacion de rechazos puede aumentar la probabilidad de generar contenido danino, sesgado o inapropiado; requiere filtros externos en produccion.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad factual.
-- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado.
-- Longitud de contexto no disponible, lo que impide planificar cargas de contexto largo con garantias.
-- La cuantizacion a 4 bits puede degradar la calidad respecto al modelo BF16, especialmente en tareas de razonamiento complejo.
-- Los benchmarks reportados (HumanEval 93,3%, tool calling 10/10) provienen del autor y no han sido verificados de forma independiente; ademas corresponden al modelo base, no a esta cuantizacion.
-- Aunque la licencia es Apache-2.0, el uso comercial de un modelo abliterated puede acarrear riesgos reputacionales y de cumplimiento que conviene evaluar.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validacion de la comunidad.
+- Modelo "uncensored"/abliterated: elimina deliberadamente los rechazos, lo que aumenta el riesgo de generar contenido dañino, ilegal o inexacto; no es adecuado para producción sin salvaguardas externas.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual; un modelo sin filtros puede presentar afirmaciones erróneas con mayor confianza aparente.
+- Idiomas: solo inglés y chino declarados; el rendimiento en castellano no está verificado.
+- Longitud de contexto: no documentada, lo que impide planificar cargas de trabajo con contexto largo.
+- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo ni sobre el cumplimiento normativo en usos sensibles.
+- La cuantización 4-bit puede degradar la calidad respecto al BF16, especialmente en tareas de razonamiento y visión; no se han publicado comparativas de calidad entre variantes.
+- La model card incluye afirmaciones de marketing (por ejemplo, "0,0 % de rechazo") que conviene verificar de forma independiente antes de confiar en ellas.
+- Compatibilidad limitada a Apple Silicon en esta variante; para otras plataformas hay que usar las variantes GGUF o W4A16.
 
 ## Enlaces
 
-- Hugging Face (esta variante MLX 4-bit): https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored-MLX-4bit
-- Modelo base BF16: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored
+- Hugging Face: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored-MLX-4bit
+- Modelo padre BF16: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored
 - Variante GGUF: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored-GGUF
 - Variante W4A16: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored-W4A16
-- Variante FP8: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored-FP8
-- Checksums: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored-MLX-4bit/blob/main/SHA256SUMS.txt
-- Manifiesto del modelo: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored-MLX-4bit/blob/main/MODEL_MANIFEST.json
+- Variante MLX 6-bit: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored-MLX-6bit
+- Modelo base original: https://huggingface.co/Qwen/Qwen3.8-27B
+- Auditoría de evaluación: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored/blob/main/eval_artifacts/full_benchmarks/eval_audit.json
+- Colección MLX Apple Silicon: https://huggingface.co/collections/master-is-six/apple-silicon-mac-mlx-6b136ce5ed01aac5897ff9f2
+- Perfil del autor: https://huggingface.co/master-is-six
+- LM Studio: https://lmstudio.ai/

@@ -2,97 +2,87 @@
 
 ## Resumen
 
-FaceSwap_MiniMaxH3_REF2VA es un adaptador LoRA publicado por el usuario UntMods sobre el modelo base MiniMax H3 en su variante REF2VA, orientado a la sustitucion de identidad facial en video. Su funcion concreta es reemplazar la cara de la identidad presente en el video de referencia por la cara o caras aportadas como referencia adicional, manteniendo el resto de la escena generada por el modelo base. Se activa con una unica palabra disparadora, `Faceswap`, y el autor indica que debe aplicarse con fuerza 1.
+FaceSwap_MiniMaxH3_REF2VA es un adaptador LoRA publicado por UntMods que se aplica sobre el modelo de generación de vídeo MiniMax H3 en su variante ref2va (referencia a vídeo/audio). Su función es sustituir la identidad facial que aparece en un vídeo de referencia por la identidad de una o varias imágenes de referencia aportadas por el usuario, manteniendo el resto de la escena, el movimiento y la iluminación del vídeo original. No es un modelo base autónomo: es un peso adicional que modifica el comportamiento del modelo subyacente.
 
-El repositorio tiene un tamano de 0,2 GB y se distribuye bajo licencia Apache 2.0. No se especifica la arquitectura interna del adaptador mas alla de que es un LoRA aplicado sobre MiniMax H3 REF2VA, ni el numero de parametros, ni los datos de entrenamiento empleados. El autor menciona que el adaptador fue podado por bloques segun un umbral ("front threshold"), con el objetivo de reducir peso y artefactos propios de LoRA sin perder la fuerza del modelo entrenado original.
+El adaptador se activa mediante una única palabra disparadora ("Faceswap") y está pensado para usarse a fuerza 1. Según el autor, el LoRA ha sido podado (pruned) de los bloques por debajo de un umbral de Frobenius definido, lo que reduce el tamaño del fichero y los artefactos típicos de los LoRA sin pérdida de intensidad respecto al modelo entrenado completo. El repositorio ocupa 0,3 GB y se distribuye bajo licencia Apache 2.0.
 
-La relevancia de esta ficha es acotada y conviene ser explicito: se trata de un adaptador muy reciente (publicado y actualizado en septiembre de 2026 segun los metadatos del repositorio) con 0 descargas y 0 likes en el momento de la consulta, sin model card tecnica detallada y sin resultados de benchmarks. Es util unicamente para quien ya trabaje con el pipeline MiniMax H3 REF2VA y quiera anadir face swap por identidad de referencia.
+Es relevante ahora porque el face swapping en vídeo generativo ha pasado de requerir pipelines dedicados (detectores faciales, warping, blending por fotogramas) a resolverse dentro del propio modelo de difusión de vídeo, con coherencia temporal nativa. Este LoRA empaqueta esa capacidad en un adaptador ligero que se puede cargar sobre MiniMax H3 sin reentrenar el modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo de generacion de video MiniMax H3, variante REF2VA; detalle de la arquitectura interna no disponible |
-| Parametros totales | no disponible (adaptador LoRA; el repositorio ocupa 0,2 GB en total) |
-| Parametros activos | no aplica (no es un modelo MoE; es un adaptador) |
-| Longitud de contexto | no disponible (modelo de video, no de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la tarea es de sustitucion facial en video, no de lenguaje) |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (el repositorio no declara el formato de los ficheros de pesos) |
-| Modelo base | MiniMax H3 REF2VA |
-| Palabra disparadora | `Faceswap` |
-| Fuerza recomendada del LoRA | 1 |
-| Fecha de creacion | 2026-09-15 |
-| Ultima actualizacion | 2026-09-15 |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo de vídeo MiniMax H3 ref2va |
+| Parametros totales | no disponible (repo de 0,3 GB; el LoRA está podado por umbral de Frobenius) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (depende del modelo base MiniMax H3) |
+| Idiomas soportados | no disponible (modelo de vídeo; no aplica idioma textual) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible (repo de 0,3 GB; presumiblemente safetensors, no confirmado en la model card) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible describe el artefacto como un LoRA que se aplica sobre MiniMax H3 REF2VA. La model card no detalla el numero de tokens o frames de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de alineacion como RLHF o DPO; tampoco indica el rango del adaptador ni los modulos concretos sobre los que se inyectan las matrices de bajo rango.
+El adaptador es un LoRA de bajo rango entrenado sobre MiniMax H3 en la variante ref2va, que toma como entrada imágenes o vídeos de referencia junto con un vídeo fuente. La innovación declarada por el autor es la poda por umbral de Frobenius: se eliminan los bloques cuyos pesos quedan por debajo de un umbral fijado, lo que reduce el peso del fichero y, según la model card, disminuye los artefactos del LoRA manteniendo la misma intensidad que el modelo entrenado sin podar.
 
-La unica innovacion tecnica declarada por el autor es la poda del adaptador: el LoRA se ha podado eliminando los bloques que quedan por debajo de un umbral determinado, lo que segun la model card reduce el peso del fichero y los artefactos tipicos de los LoRA manteniendo una fuerza identica a la del modelo entrenado base. El autor tambien indica que los entrenamientos se realizan con Runpod, sin aportar mas detalles del procedimiento.
+No se especifican en la información disponible el número de pasos de entrenamiento, el dataset utilizado, la composición de identidades, ni si hubo técnicas de regularización o aumento de datos. Tampoco se detalla el rango del LoRA ni los módulos objetivo (attention, cross-attention, MLP) sobre los que se aplica. La activación se hace con la palabra disparadora "Faceswap" a fuerza 1, y el autor indica que el flujo de trabajo de referencia se comparte mediante CRT-Nodes, aunque se puede usar cualquier workflow propio siempre que el vídeo de entrada respete el formato de MH3.
 
 ## Capacidades
 
-- Sustitucion de identidad facial en video: reemplaza la cara del sujeto del video de referencia por la identidad aportada como referencia, segun la descripcion del autor.
-- Soporte de multiples referencias: la propia descripcion indica que puede usar "Reference(s)", es decir, una o varias identidades de referencia.
-- Activacion mediante una unica palabra disparadora: `Faceswap`.
-- Integracion con el flujo de trabajo CRT-Nodes publicado por el autor, aunque se permite usar un workflow propio siempre que la entrada de video respete el formato de MH3.
-- No se declaran capacidades de generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes ni multilingues: es un adaptador de video, no un modelo de lenguaje.
-- No se declaran capacidades de audio ni modos de razonamiento explicito.
+- Sustitución de identidad facial en vídeo: reemplaza la cara del vídeo de referencia por la identidad de una o varias imágenes de referencia.
+- Coherencia temporal: al operar dentro del modelo de difusión de vídeo, mantiene la identidad a lo largo de los fotogramas sin parpadeos propios de pipelines por fotograma.
+- Soporte de múltiples referencias: la model card indica "Reference(s)", es decir, admite más de una imagen de referencia de identidad.
+- Control mediante palabra disparadora única ("Faceswap") a fuerza 1.
+- Integración con workflows de ComfyUI mediante CRT-Nodes.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo textual, ya que es un adaptador de generación de vídeo.
 
 ## Casos de uso
 
-- Postproduccion de video con cambio de interprete: sustituir la identidad de un actor por la de un doble de referencia sin regenerar la escena completa, aprovechando que el LoRA solo altera la identidad facial y conserva el movimiento y el entorno generados por MiniMax H3 REF2VA.
-- Prototipado de personajes consistentes en series de video: mantener la misma identidad a lo largo de varios clips usando la cara de referencia en cada generacion, con la palabra `Faceswap` como disparador fijo y fuerza 1.
-- Anonimizacion de rostros en material audiovisual: aplicar una identidad de referencia consentida sobre las caras originales antes de publicar el material, siempre que se cumplan los requisitos legales de derechos de imagen.
-- Doblaje y localizacion de contenido: unificar la identidad del presentador entre tomas grabadas en sesiones distintas, evitando saltos visuales entre fragmentos.
-- Contenido generativo para publicidad: crear variantes de un mismo anuncio con identidades distintas a partir de una misma base de video, reduciendo el coste frente a rodar cada version.
-- Investigacion en sintesis facial: estudiar la fidelidad de la transferencia de identidad y los artefactos residuales del adaptador podado, comparando resultados con y sin LoRA.
-- Iteracion rapida en pipelines de video generativo: al tratarse de un adaptador ligero, permite probar cambios de identidad sobre un mismo pipeline sin reentrenar ni sustituir el modelo base.
+- Postproducción audiovisual: sustituir la cara de un actor de doblaje o de un doble por la del actor principal en planos concretos, manteniendo el resto de la interpretación y la iluminación originales.
+- Prototipado de casting: generar versiones de una misma escena con distintas identidades faciales para evaluar encaje antes de rodar.
+- Anonimización reversible en material de investigación: sustituir rostros reales por identidades sintéticas de referencia conservando expresiones y movimientos para datasets de vídeo.
+- Contenido de marca: adaptar un vídeo presentador a la identidad de un embajador de marca autorizado, con una sola imagen de referencia.
+- Localización de campañas: reutilizar un mismo vídeo base con presentadores distintos por mercado, cambiando solo la identidad facial mediante referencias.
+- Pruebas de concepto en pipelines de vídeo generativo: validar la integración de CRT-Nodes y MiniMax H3 en ComfyUI antes de escalar a producción.
+- Restauración de continuidad en series: mantener la identidad de un personaje entre planos rodados con sustitutos o con cambios de reparto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas de fidelidad de identidad, similitud facial, coherencia temporal ni comparaciones con otros adaptadores.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye vídeos de ejemplo cualitativos (Faceswap_00120.mp4, Faceswap_00114.mp4, Faceswap_00058.mp4, entre otros) sin métricas cuantitativas de identidad, fidelidad o coherencia temporal.
 
 ## Requisitos de hardware
 
-- El repositorio del adaptador ocupa 0,2 GB, por lo que el almacenamiento adicional del LoRA es despreciable frente al modelo base.
-- La VRAM necesaria para inferencia depende por completo del modelo base MiniMax H3 REF2VA; no se ha publicado cifra alguna en la informacion disponible.
-- No se indican GPU recomendadas (A100, H100, RTX 4090 u otras) para este adaptador ni para el modelo base.
-- No se puede confirmar si el pipeline completo cabe en GPU de consumo: el dato no esta disponible.
-- Opciones de despliegue: el autor menciona un workflow propio basado en CRT-Nodes; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que ademas no aplican a un adaptador de difusion de video.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; depende enteramente del modelo base MiniMax H3 y de su cuantización.
+- GPU recomendadas: no disponible; el adaptador en sí ocupa 0,3 GB y no añade requisitos propios significativos sobre el modelo base.
+- ¿Cabe en GPU de consumo? El LoRA sí; el modelo base MiniMax H3 probablemente no en configuraciones de consumo, aunque no se confirma en la información disponible.
+- Opciones de despliegue: ComfyUI con CRT-Nodes (workflow compartido por el autor); otros backends no documentados.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible.
+| Modelo | Tipo | Función | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| FaceSwap_MiniMaxH3_REF2VA | LoRA sobre MiniMax H3 | Face swap en vídeo por referencia | Apache 2.0 | Hugging Face (UntMods) |
+| Alternativas de face swap en vídeo | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| FaceSwap_MiniMaxH3_REF2VA | no disponible | no disponible | no disponible | apache-2.0 | Hugging Face (0 descargas) |
-| Alternativas de face swap sobre MiniMax H3 | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Adaptadores de face swap para otros modelos de video | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información sobre adaptadores equivalentes para MiniMax H3 ni sobre métricas comparables con otras soluciones de face swapping en vídeo, por lo que la comparativa cuantitativa no está disponible.
 
 ## Limitaciones y advertencias
 
-- Model card extremadamente escasa: no documenta dataset de entrenamiento, hiperparametros, rango del LoRA ni procedimiento de evaluacion.
-- Sin validacion externa: 0 descargas y 0 likes, sin resultados de benchmarks ni evaluaciones de terceros.
-- La calidad del face swap depende de que el video de entrada respete el formato exigido por MH3; el autor advierte explicitamente de este requisito.
-- Especificidad del pipeline: esta disenado para MiniMax H3 REF2VA y CRT-Nodes, por lo que no es portable a otras arquitecturas de difusion sin reentrenamiento.
-- Riesgo de artefactos: aunque el autor afirma que la poda reduce los artefactos tipicos de LoRA, no aporta evidencia cuantitativa que lo respalde.
-- Consideraciones legales y eticas: la sustitucion de identidad facial sin consentimiento puede vulnerar derechos de imagen y normativa de proteccion de datos; la licencia Apache 2.0 del adaptador no exime del cumplimiento legal ni de las condiciones del modelo base.
-- La licencia del modelo base MiniMax H3 no se detalla en la informacion proporcionada; conviene verificarla antes de cualquier uso comercial.
-- No hay informacion sobre sesgos, idiomas soportados ni comportamiento en dominios fuera del face swap.
+- Requiere el modelo base MiniMax H3 ref2va; no funciona de forma autónoma.
+- El vídeo de entrada debe respetar el formato de MH3; vídeos fuera de formato pueden producir resultados incorrectos.
+- La fuerza recomendada es 1; no se documenta el comportamiento a otras fuerzas.
+- Riesgo de artefactos en rostros ocluidos, perfiles extremos, iluminación muy dura o resoluciones bajas; la poda por umbral reduce artefactos pero no los elimina.
+- Sesgos de identidad: el adaptador hereda los sesgos del dataset de entrenamiento y del modelo base, no documentados.
+- Riesgo de uso indebido: el face swapping sin consentimiento puede vulnerar derechos de imagen y normativa de protección de datos (RGPD en la UE); se recomienda uso solo con consentimiento explícito.
+- Licencia Apache 2.0 permite uso comercial del adaptador, pero el modelo base MiniMax H3 puede tener condiciones propias que deben verificarse por separado.
+- No se documentan limitaciones de idioma ni de contexto porque no aplican a un modelo de vídeo, pero tampoco se documenta el rendimiento en distintos grupos demográficos.
+- El autor incluye enlaces de afiliado (RunPod) y donaciones; no afecta a la licencia pero conviene tenerlo en cuenta al evaluar la ficha.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/UntMods/FaceSwap_MiniMaxH3_REF2VA
-- Ejemplo principal en video: https://huggingface.co/UntMods/FaceSwap_MiniMaxH3_REF2VA/resolve/main/videos/Faceswap_00120.mp4
-- Ejemplos adicionales: https://huggingface.co/UntMods/FaceSwap_MiniMaxH3_REF2VA/resolve/main/videos/Faceswap_00114.mp4, https://huggingface.co/UntMods/FaceSwap_MiniMaxH3_REF2VA/resolve/main/videos/Faceswap_00058.mp4, https://huggingface.co/UntMods/FaceSwap_MiniMaxH3_REF2VA/resolve/main/videos/Faceswap_00109.mp4, https://huggingface.co/UntMods/FaceSwap_MiniMaxH3_REF2VA/resolve/main/videos/Faceswap_00107.mp4, https://huggingface.co/UntMods/FaceSwap_MiniMaxH3_REF2VA/resolve/main/videos/Faceswap_00039.mp4, https://huggingface.co/UntMods/FaceSwap_MiniMaxH3_REF2VA/resolve/main/videos/Faceswap_00040.mp4, https://huggingface.co/UntMods/FaceSwap_MiniMaxH3_REF2VA/resolve/main/videos/Faceswap_00013.mp4
-- Workflow del autor (CRT-Nodes): mencionado en la model card, sin URL publicada
-- Runpod (enlace de referido del autor): https://runpod.io?ref=u7b2habt
-- Apoyo al autor: https://buymeacoffee.com/designedbycrt
-- Paper, blog tecnico o demo oficial: no disponible
-- Nota sobre la busqueda web: los resultados recuperados no guardan relacion con el modelo (contenido cinematografico), por lo que no se han utilizado como fuente.
+- Hugging Face: https://huggingface.co/UntMods/FaceSwap_MiniMaxH3_REF2VA
+- Ejemplo de vídeo: https://huggingface.co/UntMods/FaceSwap_MiniMaxH3_REF2VA/resolve/main/videos/Faceswap_00120.mp4
+- RunPod (referido del autor): https://runpod.io?ref=u7b2habt
+- Buy Me a Coffee (autor): https://buymeacoffee.com/designedbycrt
+- CRT-Nodes (workflow mencionado, sin URL en la model card): no disponible

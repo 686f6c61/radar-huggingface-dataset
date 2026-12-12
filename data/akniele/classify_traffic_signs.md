@@ -2,82 +2,82 @@
 
 ## Resumen
 
-`classify_traffic_signs` es un modelo de clasificación de imágenes desarrollado por el usuario akniele (según la model card, orientado a señales de tráfico neerlandesas, aunque el identificador del repositorio no incluye el sufijo `_nl_`). Se basa en la arquitectura YOLO26s-cls de Ultralytics, partiendo de pesos preentrenados en ImageNet (`yolo26s-cls.pt`) y afinado durante 30 épocas sobre recortes de señales de tráfico obtenidos de la plataforma Panoramax. El modelo resuelve la segunda etapa de un pipeline de dos pasos: la detección previa de la señal y la clasificación posterior de su clase según el código RVV 1990 neerlandés.
+`classify_traffic_signs` es un modelo de clasificación de imágenes desarrollado por el usuario akniele que identifica señales de tráfico neerlandesas a partir de recortes de imagen. Se trata de la segunda etapa de un pipeline de cuatro pasos orientado al análisis automatizado de señalización viaria a partir de imágenes de la plataforma Panoramax. El modelo está construido sobre la arquitectura YOLO26s-cls de Ultralytics, partiendo de pesos preentrenados en ImageNet y afinados durante 30 épocas sobre 19.374 imágenes de entrenamiento y 4.760 de validación.
 
-El modelo distingue 170 clases, que cubren señales de advertencia, prioridad, aparcamiento, límites de velocidad, prohibiciones y algunas señales no estrictamente viarias (bocas de riego, chevrones, balizas, señales náuticas de velocidad máxima para embarcaciones y señales de prohibición de alcohol). El conjunto de entrenamiento consta de 19.374 imágenes y el de validación de 4.760, con una resolución de entrada de 224 × 224 píxeles.
+La relevancia del modelo radica en su especialización: clasifica las señales según el código RVV 1990 neerlandés (por ejemplo, A1 para una señal de límite de velocidad), con 170 clases que cubren señales de advertencia, prioridad, aparcamiento, velocidad y algunas señales náuticas o elementos detectados como señales por el modelo de detección previo. Es un componente de un sistema mayor, no un modelo de propósito general.
 
-La relevancia de este modelo es acotada y muy específica: no es un modelo de lenguaje ni un modelo generativo, sino un clasificador de visión por computador de dominio restringido (señalización viaria neerlandesa) pensado para integrarse en pipelines de inventario o auditoría de señalización a partir de imágenes de Panoramax. No se dispone de información sobre licencia, idiomas soportados ni métricas de rendimiento publicadas.
+El repositorio tiene un tamaño de 0.0 GB y no registra descargas ni likes en el momento de la consulta, lo que sugiere un modelo reciente o de uso interno. La licencia CC-BY-SA-4.0 permite uso comercial con atribución y compartir bajo la misma licencia.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | YOLO26s-cls (Ultralytics), clasificador de imágenes |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada 224 × 224 px) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de clasificación visual, sin procesamiento de lenguaje) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (la model card no especifica el formato de los pesos publicados) |
+| Arquitectura | YOLO26s-cls (Ultralytics) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (clasificación de señales, sin texto) |
+| Licencia | CC-BY-SA-4.0 |
+| Formato de pesos | no disponible (repo de 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador de imágenes basado en YOLO26s-cls de Ultralytics, una variante de la familia YOLO26 orientada a clasificación (no a detección). Parte de pesos preentrenados en ImageNet y se afina durante 30 épocas sobre recortes de señales de tráfico de los Países Bajos extraídos de la plataforma Panoramax. La entrada es de 224 × 224 píxeles y la salida es una distribución sobre 170 clases correspondientes a códigos RVV 1990 y a algunas categorías auxiliares.
+El modelo emplea la arquitectura YOLO26s-cls de Ultralytics, una red de clasificación de imágenes derivada de la familia YOLO. Parte del checkpoint `yolo26s-cls.pt` preentrenado en ImageNet y se afina durante 30 épocas sobre recortes de señales de tráfico. La entrada es de 224 × 224 píxeles y la salida es una distribución sobre 170 clases.
 
-El pipeline completo en el que se integra consta de dos etapas: primero un modelo de detección (`Panoramax/detect_face_plate_sign`, aunque la model card enlaza a `Panoramax/detect_nl_subsigns`) localiza el recorte de la subseñal, y después este clasificador asigna la clase. No se detalla en la información disponible la composición exacta del dataset de entrenamiento (distribución por clase, balanceo, aumentos de datos aplicados), ni si se emplearon técnicas de regularización o ajuste de hiperparámetros más allá de las 30 épocas indicadas. Tampoco se documenta el uso de destilación, decodificación especulativa ni otras innovaciones técnicas.
+Los datos de entrenamiento provienen de recortes de señales extraídos de la plataforma Panoramax, un servicio de imágenes geolocalizadas. El conjunto consta de 19.374 imágenes de entrenamiento y 4.760 de validación. No se especifica en la información disponible el número de tokens (no aplica), la composición detallada del dataset, ni si se aplicaron técnicas de aumento de datos, balanceo de clases o validación cruzada. Tampoco se documenta el uso de RLHF/DPO, algo no aplicable a un clasificador visual.
 
 ## Capacidades
 
-- Clasificación de imágenes de señales de tráfico neerlandesas en 170 clases según el código RVV 1990.
-- Reconocimiento de señales de advertencia (peligro, cruces, obras, resbalones, paso a nivel, etc.).
-- Reconocimiento de señales de prioridad, prohibición, obligación y aparcamiento.
-- Reconocimiento de límites de velocidad (A01-5 a A01-120) y sus variantes de fin de limitación (A02-*).
-- Reconocimiento de señales auxiliares no estrictamente viarias: bocas de riego secas, chevrones, balizas de canalización, señales náuticas de velocidad máxima y señales de prohibición de alcohol.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto: es un clasificador visual puro.
-- No dispone de capacidades multilingües ni de procesamiento de lenguaje natural.
-- No dispone de modo de razonamiento (thinking mode), visión general, audio ni otras capacidades generativas.
+- Clasificación de señales de tráfico neerlandesas en 170 clases según el código RVV 1990.
+- Identificación de señales de advertencia (peligro), prioridad, aparcamiento, límites de velocidad y prohibiciones.
+- Reconocimiento de señales de velocidad con valores específicos (5, 10, 15, 20, 25, 30, 40, 50, 60, 70, 80, 90, 100, 120 km/h) y sus variantes de fin de limitación.
+- Clasificación de señales de carril, direcciones permitidas y sentidos de circulación.
+- Detección de elementos no estrictamente viarios pero detectados como señales: bocas de riego para bomberos (*droge blusleidingen*), chevrones (*bochtschilden*), paneles canalizadores (*geleidebakens*) y algunas señales náuticas.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto.
+- No es un modelo multilingüe ni generativo; su ámbito es exclusivamente visual y geográficamente limitado a los Países Bajos.
 
 ## Casos de uso
 
-- Inventario automatizado de señalización viaria: integrado tras el detector de subseñales, permite catalogar las señales presentes en imágenes de Panoramax y generar bases de datos georreferenciadas de señalización por código RVV.
-- Auditoría de cumplimiento normativo: comparar las señales detectadas y clasificadas con la normativa RVV 1990 para identificar señalización ausente, obsoleta o incorrecta en tramos concretos.
-- Mantenimiento predictivo de infraestructura: procesar lotes de imágenes de carretera para detectar señales de obras, desvíos (T201) o limitaciones temporales y priorizar inspecciones.
-- Análisis de seguridad vial: extraer estadísticas de presencia de señales de peligro (J01–J39) y de prioridad (B03–B06) en cruces para estudios de accidentalidad.
-- Digitalización de mapas: enriquecer cartografía con atributos de señalización (límites de velocidad, sentidos únicos, prohibiciones de giro) a partir de imágenes de calle.
-- Control de calidad de datasets de conducción autónoma: etiquetar o verificar automáticamente recortes de señales neerlandesas en conjuntos de entrenamiento de sistemas ADAS.
-- Monitorización de señalización náutica y auxiliar: clasificar señales de velocidad máxima para embarcaciones y elementos auxiliares (bocas de riego, balizas) en inventarios de infraestructura.
+- Inventario automatizado de señalización viaria: integrado en un pipeline con el detector `Panoramax/detect_face_plate_sign`, permite clasificar señales a partir de imágenes de Panoramax para construir mapas de inventario y detectar señales deterioradas o ausentes.
+- Mantenimiento predictivo de infraestructura: clasificar recortes de señales para priorizar inspecciones en campo según el tipo de señal y su criticidad (por ejemplo, señales de peligro o límites de velocidad).
+- Análisis de cumplimiento normativo: verificar que las señales instaladas corresponden al código RVV 1990 esperado en cada ubicación, comparando la clasificación con la base de datos oficial.
+- Generación de datasets etiquetados: usar el modelo para preetiquetar recortes de señales y acelerar la anotación manual en proyectos de visión artificial.
+- Navegación asistida y mapas enriquecidos: alimentar bases de datos de mapas con información semántica de señales (velocidad, prohibiciones, prioridad) a partir de imágenes de street-level.
+- Investigación en visión artificial: servir como baseline especializado en un dominio acotado para experimentos de clasificación fine-grained con 170 clases y desbalanceo potencial.
+- Auditoría de accesibilidad viaria: identificar señales de aparcamiento, prioridad ciclista o zonas residenciales para estudios de movilidad urbana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de precisión, recall, F1, matriz de confusión ni comparación con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; por el tamaño típico de un clasificador YOLO26s-cls (variante "s"), la inferencia es ligera, pero no se confirma el dato.
-- GPU recomendadas: no disponible; un clasificador de este tipo suele ejecutarse en GPU consumer, pero no se especifica en la documentación.
-- Compatibilidad con GPU consumer: no confirmada en la información disponible.
-- Opciones de despliegue: no disponible (no se documenta exportación a ONNX, TensorRT, OpenVINO ni otros formatos).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible con precisión; al tratarse de un modelo de clasificación YOLO26s con entrada de 224 × 224 px, es probable que quepa en GPUs consumer de gama media, pero no se confirma en la información.
+- GPU recomendadas: no disponible. Por el tamaño del modelo (YOLO26s-cls), cabría esperar compatibilidad con RTX 3060, RTX 4090, A100 o H100, pero no se especifica.
+- Cabe en GPU consumer: probablemente sí, pero no confirmado.
+- Opciones de despliegue: no disponible. Al ser un modelo Ultralytics, podría desplegarse con la librería `ultralytics`, pero no se documenta.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de clasificación de señales de tráfico neerlandesas ni métricas que permitan una comparación rigurosa.
+No disponible. No se han identificado en la información proporcionada modelos comparables de clasificación de señales de tráfico neerlandesas con 170 clases y arquitectura YOLO26s-cls.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: solo clasifica señales de tráfico neerlandesas (RVV 1990) y algunas categorías auxiliares; no es aplicable a otros países ni a otras tareas de visión.
-- Dependencia del pipeline: requiere que la etapa de detección previa localice correctamente el recorte de la subseñal; errores de detección degradan la clasificación.
-- Sesgos de datos: el entrenamiento se basa en imágenes de Panoramax, por lo que la distribución de clases, condiciones de iluminación, ángulos y calidad de imagen puede no representar todos los escenarios reales.
-- Riesgo de confusión entre clases visualmente similares (por ejemplo, variantes de límite de velocidad o de fin de limitación) no cuantificado en la información disponible.
-- Licencia no especificada: no se puede confirmar si el uso comercial está permitido; es un caveat crítico para producción.
-- Sin métricas publicadas: no hay precisión, recall ni matriz de confusión disponibles, lo que impide evaluar su fiabilidad antes de desplegarlo.
-- Sin información sobre cuantización ni formatos de exportación: la integración en producción requiere validación propia.
-- El identificador del repositorio (`classify_traffic_signs`) no coincide con el título de la model card (`classify_nl_traffic_signs`), lo que puede generar confusión en la trazabilidad.
+- Ámbito geográfico restringido: solo cubre señales de los Países Bajos según el código RVV 1990; no es aplicable a otros países.
+- Dependencia del pipeline: requiere que el detector previo (`Panoramax/detect_face_plate_sign`) localice correctamente el recorte de la señal; errores de detección degradan la clasificación.
+- Clases heterogéneas: incluye elementos no estrictamente viarios (bocas de bomberos, chevrones, señales náuticas), lo que puede introducir confusión en dominios no previstos.
+- Riesgo de sesgo: los datos provienen de Panoramax, lo que puede infundir sesgos de cobertura geográfica, condiciones de iluminación, calidad de imagen y tipos de vía representados.
+- Riesgo de alucinación: en clasificación, se traduce en falsos positivos o confusiones entre clases visualmente similares (por ejemplo, límites de velocidad próximos o variantes de fin de limitación).
+- Sin métricas publicadas: no hay evidencia cuantitativa de precisión, recall ni robustez ante condiciones adversas (lluvia, oclusión, ángulos extremos).
+- Licencia CC-BY-SA-4.0: permite uso comercial, pero exige atribución y que las obras derivadas se compartan bajo la misma licencia, lo que puede ser restrictivo para productos propietarios.
+- Repositorio de 0.0 GB: no se confirma la disponibilidad de pesos en el momento de la consulta; conviene verificar los archivos antes de integrarlo en producción.
+- Sin soporte de texto ni multilingüe: no es adecuado para tareas de generación, razonamiento o interacción conversacional.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/akniele/classify_traffic_signs
-- Modelo de detección previo citado en la model card: https://huggingface.co/Panoramax/detect_nl_subsigns
+- Detector previo del pipeline: https://huggingface.co/Panoramax/detect_face_plate_sign
 - Plataforma Panoramax: https://panoramax.fr
-- Ultralytics (familia YOLO): no se proporciona enlace en la información disponible.
+- Ultralytics (framework YOLO): no disponible en la información proporcionada

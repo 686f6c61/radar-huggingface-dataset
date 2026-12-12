@@ -2,81 +2,92 @@
 
 ## Resumen
 
-RLMF-m6APred es un predictor de sitios de metilación m6A en ARN publicado en Hugging Face por el usuario Yu-star (yuluo). El modelo combina un modelo de lenguaje de ARN adaptado al dominio con representaciones de secuencia artesanales (handcrafted) mediante un mecanismo de modulación y fusión guiada por el lenguaje con conexiones residuales (residual language-guided modulation and fusion, RLMF). Se distribuye como un paquete de pesos PyTorch orientado exclusivamente a inferencia sobre secuencias de ARN de 41 nucleótidos centradas.
+RLMF-m6APred es un modelo de clasificación de secuencias de RNA especializado en la predicción de sitios de metilación m6A (N6-metiladenosina), una de las modificaciones epigenéticas más abundantes en el transcriptoma de mamíferos. Lo desarrolla el usuario Yu-star y combina un backbone de lenguaje de RNA adaptado al dominio con representaciones de secuencia artesanales (handcrafted), fusionadas mediante una modulación residual guiada bioquímicamente. El resultado es un predictor de sitio m6A que opera sobre ventanas centradas de 41 nucleótidos.
 
-La relevancia del modelo es de nicho: la predicción computacional de sitios m6A (N6-metiladenosina) es una tarea habitual en bioinformática de epigenética del ARN, y este paquete ofrece un conjunto de 55 checkpoints (11 conjuntos de datos × 5 folds) que cubren tejidos de humano, ratón y rata, lo que permite reproducir un protocolo de validación cruzada de cinco folds con ensemble de probabilidades.
+El modelo se distribuye como pesos de PyTorch (state dictionaries) organizados en 55 checkpoints downstream (11 conjuntos de datos por 5 folds), correspondientes a tejidos de humano (cerebro, riñón, hígado), ratón (cerebro, corazón, riñón, hígado, testículo) y rata (cerebro, riñón, hígado). No es un modelo generativo de propósito general, sino una herramienta bioinformática de clasificación binaria de secuencias, orientada a la priorización de sitios candidatos y a la validación experimental posterior.
 
-No se trata de un modelo generativo de propósito general: es un clasificador de secuencias con etiquetas de bioinformática, sin información publicada sobre parámetros totales, longitud de contexto en tokens ni licencia final. El repositorio ocupa 0,7 GB e incluye el backbone de ARN adaptado al dominio junto con los pesos de cada fold.
+La relevancia actual reside en la creciente demanda de predictores específicos de tejido y especie para estudios de epitranscriptómica, donde los métodos genéricos suelen perder precisión al no incorporar contexto biológico. La ficha se elabora a partir de la model card y los metadatos públicos del repositorio; los detalles de arquitectura interna y de entrenamiento no se especifican en la información proporcionada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de lenguaje de ARN adaptado al dominio con modulación y fusión residual guiada por lenguaje (RLMF); clasificador de secuencias |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en tokens; la entrada es una secuencia de ARN de 41 nt centrada |
-| Tipos de cuantización | no disponible (los checkpoints se distribuyen como state dictionaries PyTorch en precisión original) |
-| Idiomas soportados | no aplica (entrada de secuencias de ARN; no es un modelo de lenguaje natural) |
-| Licencia | no disponible (el autor indica que se finalizará antes del lanzamiento público; aplican las licencias de los componentes preentrenados upstream) |
-| Formato de pesos | PyTorch state dictionary (`.pt`), solo tensores; backbone en `pretrained/rna_language_model/` |
+| Arquitectura | Backbone de lenguaje de RNA adaptado al dominio con fusión de representaciones artesanales mediante modulación residual (detalles internos no disponibles) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 41 nucleótidos (ventana centrada de entrada) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en precisión nativa de PyTorch) |
+| Idiomas soportados | no aplica; secuencias de RNA (acepta U y la normaliza a T) |
+| Licencia | no disponible (se mantienen las licencias de los componentes preentrenados upstream) |
+| Formato de pesos | PyTorch state dictionaries (`.pt`), más backbone en `pretrained/rna_language_model/` |
+| Tamano del repositorio | 0,7 GB |
+| Tarea | Clasificación de secuencias (predicción de sitio m6A) |
+| Conjuntos de datos | 11 (humano: cerebro, riñón, hígado; ratón: cerebro, corazón, riñón, hígado, testículo; rata: cerebro, riñón, hígado) |
+| Checkpoints | 55 (11 conjuntos × 5 folds) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura descrita en la model card es un híbrido entre un backbone de modelo de lenguaje de ARN adaptado al dominio (multi-especie) y un conjunto de características de secuencia calculadas a mano. La combinación se realiza mediante modulación y fusión guiada por el lenguaje con conexiones residuales (RLMF), y la salida es una clasificación binaria de sitio m6A sobre una ventana de 41 nucleótidos centrada en la posición de interés. El paquete incluye 11 conjuntos de datos (H_b, H_k, H_l para humano; M_b, M_h, M_k, M_l, M_t para ratón; R_b, R_k, R_l para rata) con 5 folds cada uno, sumando 55 checkpoints downstream.
+La model card describe el modelo como un integrador de un modelo de lenguaje de RNA adaptado al dominio (backbone multi-especie) y de representaciones de secuencia artesanales, combinados mediante "modulación residual guiada bioquímicamente" y una etapa de fusión. No se especifican el número de capas, la dimensión oculta, el número de parámetros ni la naturaleza exacta del backbone (por ejemplo, si deriva de un transformer tipo BERT o de otra familia); estos datos figuran como no disponibles.
 
-No se han publicado en la información disponible detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset, ni si se emplearon RLHF, DPO u otras técnicas de alineamiento (no aplicables a esta tarea). Tampoco se especifica la arquitectura interna del backbone de ARN (tipo transformer, número de capas, dimensión oculta) ni el procedimiento de adaptación de dominio. Los logs de entrenamiento, estados del optimizador, particiones de datos y metadatos de búsqueda de experimentos no están incluidos en el repositorio.
+Tampoco se detallan el volumen de tokens de entrenamiento, la composición del corpus, la estrategia de adaptación de dominio ni si se aplicaron técnicas de ajuste fino supervisado, RLHF o DPO. Lo que sí se documenta es el protocolo de inferencia: cada conjunto de datos dispone de cinco folds cuyas probabilidades se promedian (ensemble de cinco pliegues) para la evaluación en test independiente. La integridad de los 55 checkpoints puede verificarse mediante `manifests/weights_sha256.csv`, que incluye tamaños de archivo y sumas SHA-256.
 
 ## Capacidades
 
-- Clasificación de secuencias de ARN: predice la probabilidad de que una adenosina central en una ventana de 41 nt sea un sitio m6A.
-- Ensemble de cinco folds: agrega las probabilidades de los cinco checkpoints por media para la evaluación en test independiente.
-- Cobertura multi-especie y multi-tejido: humano (cerebro, riñón, hígado), ratón (cerebro, corazón, riñón, hígado, testículo) y rata (cerebro, riñón, hígado).
-- Normalización de entrada: acepta `U` en la secuencia de ARN y la convierte automáticamente a `T`.
-- Integración de representaciones: combina embeddings del modelo de lenguaje de ARN con características de secuencia artesanales.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto libre.
-- No dispone de capacidades multimodales (visión, audio) ni de modo de razonamiento explícito.
-- No es multilingüe en el sentido de lenguas naturales; su dominio es la secuencia de nucleótidos.
+- Predicción de sitios de metilación m6A en secuencias de RNA de 41 nucleótidos centradas.
+- Clasificación específica por especie y tejido, con modelos separados para 11 combinaciones (humano, ratón y rata).
+- Ensemble de cinco folds por conjunto de datos, promediando probabilidades para mayor robustez.
+- Normalización automática de uracilo (U) a timina (T) en la entrada.
+- Adaptación al dominio del lenguaje de RNA mediante un backbone multi-especie incluido en el paquete.
+- Verificación de integridad de pesos mediante checksums SHA-256.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales (visión, audio); es un clasificador de secuencias.
+- No dispone de modo de razonamiento explícito ni de generación de texto libre.
 
 ## Casos de uso
 
-- Priorización de candidatos m6A en estudios de epitranscriptómica: dado un conjunto de regiones de ARN de 41 nt extraídas de datos de secuenciación, el modelo puntúa cada posición central y permite ordenar candidatos para validación experimental con MeRIP-seq o miCLIP.
-- Análisis tejido-específico: al disponer de checkpoints por tejido (cerebro, hígado, riñón, corazón, testículo), se puede seleccionar el modelo correspondiente al tejido de origen de la muestra y comparar predicciones entre tejidos para detectar patrones diferenciales.
-- Estudios comparativos entre especies: los conjuntos de humano, ratón y rata permiten aplicar el mismo pipeline a ortólogos y evaluar la conservación de la señal predictiva entre especies.
-- Reproducción de resultados académicos: el repositorio incluye los 55 checkpoints y checksums SHA-256, lo que facilita la réplica del protocolo de validación de cinco folds descrito en el artículo acompañante.
-- Filtrado previo en pipelines de anotación: integrado en un flujo bioinformático, el modelo reduce el espacio de búsqueda antes de análisis más costosos (motivos, estructura secundaria, conservación evolutiva).
-- Docencia y experimentación metodológica: sirve como base para comparar estrategias de fusión de características (modelo de lenguaje frente a features artesanales) en tareas de clasificación de secuencias biológicas.
-- Servicio web ligero: el autor publica un Space de Hugging Face que acepta una secuencia de 41 nt y devuelve la predicción del ensemble, útil para consultas puntuales sin infraestructura propia.
+- Priorización de sitios candidatos m6A en estudios de epitranscriptómica: dado un conjunto de ventanas de 41 nt extraídas de regiones de interés, el modelo puntúa cada secuencia y permite ordenar candidatos para validación por MeRIP-seq o miCLIP.
+- Análisis tejido-específico en humano: usar los checkpoints de cerebro, riñón o hígado para filtrar predicciones según el tejido de origen de la muestra, reduciendo falsos positivos respecto a predictores genéricos.
+- Estudios comparativos entre especies: aplicar los modelos de ratón y rata a ortólogos de sitios humanos para evaluar conservación de la señal m6A a nivel de secuencia.
+- Selección de dianas para experimentos de edición o silenciamiento: identificar sitios m6A de alta probabilidad en transcritos de interés antes de diseñar mutantes de adenosina.
+- Enriquecimiento de pipelines de anotación: integrar las puntuaciones del modelo como característica adicional en flujos de anotación funcional de transcriptomas.
+- Control de calidad en datasets de secuenciación: contrastar las predicciones con llamadas experimentales para detectar regiones con comportamiento anómalo o sesgos de protocolo.
+- Docencia y formación en bioinformática: emplear el servidor web y los pesos liberados para ilustrar flujos completos de predicción y evaluación con validación cruzada de cinco folds.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas (AUROC, AUPRC, accuracy) ni comparaciones con otros predictores de m6A, y remite al artículo acompañante, cuya cita se añadirá tras la publicación.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas (AUC, AUPRC, MCC, accuracy) ni comparaciones numéricas con otros predictores de m6A, y el repositorio de Hugging Face no aporta cifras adicionales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el repositorio completo ocupa 0,7 GB, por lo que un checkpoint individual y el backbone caben holgadamente en GPU de consumo.
-- GPU recomendadas: cualquier GPU con suficiente memoria para el backbone y un checkpoint (por ejemplo, RTX 3060, RTX 4090, A100, H100); no se especifican requisitos mínimos.
-- Cabe en GPU de consumo: sí, con alta probabilidad, dado el tamaño del paquete (0,7 GB); no se dispone de cifras exactas de memoria en inferencia.
-- Opciones de despliegue: la implementación de inferencia solo está disponible en el repositorio GitHub companion (PyTorch); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no son aplicables a este tipo de clasificador.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible con precisión; el repositorio completo ocupa 0,7 GB, por lo que la inferencia cabe holgadamente en GPU de consumo con 4-8 GB de VRAM, dependiendo del tamaño real del backbone.
+- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA (RTX 3060 o superior para lotes grandes); para evaluación de los 55 checkpoints en paralelo, se recomienda A100 o H100 por throughput, aunque no es imprescindible.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060, RTX 4060, RTX 4090 y similares; también es viable en CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: PyTorch nativo mediante el repositorio GitHub companion; servidor web alojado en Hugging Face Spaces; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un clasificador de este tipo).
+- Latencia y throughput: no disponibles; al tratarse de secuencias de 41 nt, se espera una latencia muy baja por muestra, pero no se aportan medidas.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otros predictores de m6A con los que comparar parámetros, contexto, rendimiento o licencia.
+| Modelo | Tipo | Entrada | Especificidad por tejido | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| RLMF-m6APred | Clasificador de secuencias con backbone de RNA adaptado | 41 nt | Sí (11 conjuntos humano/ratón/rata) | no disponible | Pesos en Hugging Face + GitHub |
+| SRAMP | Predictor de m6A basado en motivos y características | Ventana variable | No | no disponible en la información | Herramienta web |
+| DeepM6A / iM6A | Redes neuronales para predicción de m6A | Ventana variable | Limitada | no disponible en la información | Repositorios académicos |
+| m6A-EL | Ensemble de modelos de aprendizaje automático | Ventana variable | Parcial | no disponible en la información | Publicación académica |
+
+La comparación cuantitativa con estas alternativas no está disponible en la información proporcionada; los modelos citados se incluyen por categoría funcional y no por datos de rendimiento verificados en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Las predicciones pueden verse afectadas por la especie, el tejido, el protocolo de secuenciación, la composición de motivos y el desplazamiento de distribución (distribution shift).
-- Los resultados no deben interpretarse como validación experimental ni como evidencia clínica.
-- La licencia no está finalizada; el uso comercial queda sujeto a la licencia que se publique y a los términos de los componentes preentrenados upstream.
-- El modelo está pensado para uso en investigación, reproducción del artículo e inferencia sobre secuencias de 41 nt bajo el protocolo descrito; no se documenta su comportamiento fuera de ese régimen.
-- No se incluyen logs de entrenamiento, estados del optimizador, particiones de datos ni metadatos de búsqueda de experimentos, lo que limita la auditoría del proceso de entrenamiento.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos y falsos negativos en la clasificación, sin métricas publicadas que permitan calibrarlo.
-- No se especifican sesgos conocidos ni limitaciones idiomáticas (no aplica a lenguas naturales).
+- Solo procesa ventanas de 41 nucleótidos centradas; no captura contexto de secuencia más allá de esa longitud.
+- El rendimiento está acotado a las 11 combinaciones especie-tejido liberadas; no se garantiza su generalización a otros tejidos, especies o condiciones experimentales.
+- No se documentan sesgos específicos, pero al entrenarse sobre datos biológicos puede heredar desequilibrios de clase y sesgos de composición de los datasets originales.
+- Riesgo de alucinación no aplicable en sentido generativo, pero sí de falsos positivos en la clasificación; las predicciones deben validarse experimentalmente.
+- La licencia no está especificada y quedan sujetas las condiciones de los componentes preentrenados upstream, lo que introduce incertidumbre para uso comercial.
+- El modelo está declarado para uso exclusivamente de investigación.
+- No se especifican métricas de calibración ni umbrales recomendados, lo que obliga a definir el punto de corte según el caso de uso.
+- La fecha de creación del repositorio (2026) y la ausencia de descargas y likes indican un modelo reciente y sin validación comunitaria amplia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Yu-star/RLMF-m6APred
-- Space web del autor: https://huggingface.co/spaces/Yu-star/RLMF-m6APred-Web
-- Repositorio GitHub companion (inferencia y evaluación): https://github.com/Yu-L1/RLMF-m6APred
-- Perfil del autor en Hugging Face: https://huggingface.co/Yu-star
+- Servidor web (Hugging Face Space): https://huggingface.co/spaces/Yu-star/RLMF-m6APred-Web
+- Repositorio GitHub companion: https://github.com/bioinfolabdev/RLMF-m6APred

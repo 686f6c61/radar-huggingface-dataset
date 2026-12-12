@@ -2,87 +2,109 @@
 
 ## Resumen
 
-T-Decision-1-4B-Paretrix-GGUF es un modelo de lenguaje publicado en Hugging Face por el usuario Soulfate24 bajo licencia Apache 2.0. Por el nombre se deduce que se trata de un modelo de aproximadamente 4.000 millones de parametros, distribuido en formato GGUF, lo que lo orienta a inferencia local en CPU y GPU de consumo mediante herramientas como llama.cpp u Ollama. El sufijo "Decision" sugiere un ajuste orientado a toma de decisiones o razonamiento estructurado, y "Paretrix" parece una denominacion propia del autor, probablemente relacionada con el metodo de entrenamiento o el dataset utilizado.
+T-Decision-1-4B-Paretrix-GGUF es una familia de cuantizaciones GGUF del modelo t-tech/T-Decision-1-4B, un modelo de decisión multimodal de 4.841.450.496 parámetros (aproximadamente 4,8 mil millones) desarrollado por t-tech y cuantizado por Soulfate24 mediante su suite Paretrix. El modelo no es un generador de texto generalista: está especializado en decisiones tipadas (typed decisions), clasificación, reranking y tareas de verificación sí/no sobre texto e imágenes, con una arquitectura que el autor describe como "system-one" y con atención bidireccional completa.
 
-La model card publicada es practicamente vacia: solo contiene la declaracion de licencia Apache 2.0, sin descripcion, sin especificaciones tecnicas, sin datos de entrenamiento ni resultados de evaluacion. El repositorio no registra descargas ni interacciones en el momento de la consulta, y no declara idiomas soportados ni pipeline de uso. Se trata, por tanto, de una publicacion reciente y sin validacion por parte de la comunidad.
+El repositorio publica un conjunto de cuantizaciones híbridas planificadas empíricamente (Fidelity-48pc, Precision-42pc, Quality-36pc, Compact-33pc, Mini-30pc, Nano-27pc, Pico-24pc, Femto-21pc) junto con las cuantizaciones estándar de llama.cpp (Q8_0, Q6_K-imx, Q5_K_M-imx, IQ4_XS-imx, IQ3_M-imx). La propuesta central es el compromiso entre tamaño, fidelidad respecto al BF16 y latencia: el autor reporta que Precision-42pc ocupa 3.906 MiB (2,4 veces menos que el BF16 de 9.247 MiB) manteniendo el 98,3% de respuestas idénticas al BF16 y una precisión de 86,1 en JevBench.
 
-Dada la ausencia de documentacion, esta ficha se limita a recoger los datos verificables del repositorio (identificador, autoria, licencia, formato y fecha) y marca explicitamente como "no disponible" todo aquello que el autor no ha hecho publico. Cualquier evaluacion de capacidades, rendimiento o calidad requeriria pruebas directas sobre los pesos, que no se han realizado para esta ficha.
+El modelo base declara una longitud de contexto de 262.144 tokens, licencia Apache 2.0 y soporte de ruso e inglés. Es relevante para desarrolladores que necesitan un componente de decisión ligero y calibrado (con salidas probabilísticas utilizables en umbrales) desplegable en GPU de consumo, especialmente en pipelines de agentes donde se requiere verificar, clasificar o rerankear con baja latencia (mediana de 92-111 ms en una RTX 4060 de 8 GB para las variantes recomendadas).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (por el nombre, presumiblemente transformer decoder-only de ~4B parametros; sin confirmar) |
-| Parametros totales | ~4B (inferido del nombre del repositorio; no confirmado por el autor) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio es GGUF, pero no se detallan los niveles Q2_K, Q4_K_M, Q8_0, etc.) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal con atención bidireccional completa (modelo de decisión "system-one"); proyector de visión incluido |
+| Parametros totales | 4.841.450.496 |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | 262.144 tokens (según la model card del autor de la cuantización) |
+| Tipos de cuantizacion | GGUF: Q8_0, Q6_K-imx, Q5_K_M-imx, IQ4_XS-imx, IQ3_M-imx (stock) y Paretrix híbridas: Fidelity-48pc, Precision-42pc, Quality-36pc, Compact-33pc, Mini-30pc, Nano-27pc, Pico-24pc, Femto-21pc |
+| Idiomas soportados | Ruso (ru) e inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (repositorio también compatible con transformers); BF16 de referencia de 9.247 MiB |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo. El nombre del repositorio indica un tamano de aproximadamente 4.000 millones de parametros y el formato GGUF implica que los pesos han sido convertidos para su uso con llama.cpp y ecosistemas compatibles. No se especifica si se trata de un transformer denso, un modelo con mezcla de expertos, una arquitectura hibrida o un ajuste fino sobre una base existente.
+La información disponible describe el modelo base como un modelo de decisión multimodal con atención bidireccional completa ("bidirectional full attention") y un proyector de visión. La cuantización convierte el modelo a través de las etiquetas de decisión de la suite (perfil `new256-profile.json`), con 254 etiquetas leídas en el siguiente token y con el orden "false antes que true". El autor clasifica el modelo como "system-one", lo que sugiere un modo de decisión rápida (no de razonamiento extendido con cadenas de pensamiento largas), coherente con las latencias reportadas.
 
-Tampoco hay datos sobre el corpus de entrenamiento (numero de tokens, composicion, idiomas), sobre el proceso de alineacion (RLHF, DPO, SFT) ni sobre posibles innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. La model card no incluye ninguna seccion de entrenamiento ni referencias a papers o datasets.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste por preferencias. La model card de la cuantización tampoco detalla la innovación arquitectónica interna del modelo base más allá de la atención bidireccional y el proyector de visión. La aportación técnica destacable del repositorio es el método de cuantización Paretrix: un enfoque de cuantización empírico y consciente de las activaciones que, partiendo de cuatro bases (Q8_0, Q6_K-imx, IQ4_XS-imx, Q4_K-pure), mueve cada clase de tensor de forma aislada a cada tipo, mide contra los logits del BF16, y planifica cada nivel mediante una mochila exacta (knapsack) y un duelo en el régimen de veredicto (contexto 4096, 8 muestras) para decidir si el plan reemplaza al campeón.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperable en un modelo de ~4B parametros, pero no verificada ni documentada por el autor.
-- Razonamiento y toma de decisiones: el nombre "Decision" sugiere un ajuste en esta direccion, sin evidencia publica que lo respalde.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Capacidades de codigo y matematicas: no disponible.
+- Decisiones tipadas: el modelo emite decisiones estructuradas sobre 254 etiquetas leídas en el siguiente token, con orden de preferencia "false antes que true".
+- Clasificación y reranking: evaluación de opciones y ordenación de candidatos con distribuciones de probabilidad calibradas (se reportan métricas de Brier, AUROC y KL entre distribuciones de opciones).
+- Verificación multimodal sí/no: tareas de imagen-texto a texto, evaluadas en JevOCRBench con 300 filas de preguntas de sí/no sobre imágenes.
+- Razonamiento de un solo paso (system-one): adecuado para decisiones rápidas dentro de flujos de agentes, no para cadenas de razonamiento largas.
+- Soporte multilingüe limitado a ruso e inglés.
+- Integración con llama.cpp y gguf-py, lo que habilita despliegue local y en servidores con endpoints compatibles.
+- Calibración de salidas: la suite reporta KL medio entre la distribución de opciones del BF16 y la del archivo cuantizado, lo que permite usar umbrales de decisión con garantías cuantificadas.
 
 ## Casos de uso
 
-- Inferencia local en equipos de consumo: al distribuirse en GGUF y con ~4B parametros, el modelo podria ejecutarse en portatiles con GPU integrada o GPUs de gama media mediante llama.cpp u Ollama, siempre que se validen previamente sus capacidades reales.
-- Prototipado de pipelines de decision: si el ajuste "Decision" es real, podria emplearse en experimentos de clasificacion o seleccion de acciones dentro de flujos automatizados, con evaluacion manual obligatoria por la falta de benchmarks.
-- Despliegue en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 facilita su integracion en productos comerciales sin obligaciones de copyleft, previa verificacion de calidad.
-- Pruebas de concepto de asistentes conversacionales: util para experimentar con interfaces de chat en local antes de migrar a modelos con documentacion completa.
-- Evaluacion comparativa interna: puede servir como linea base de ~4B parametros en pruebas A/B frente a otros modelos GGUF del mismo tamano.
-- Educacion y experimentacion: adecuado para estudiar el formato GGUF y el flujo de conversion y cuantizacion, dado su caracter de publicacion reciente y sin traccion.
-
-En todos los casos, la ausencia de documentacion y de evaluaciones hace imprescindible una validacion propia antes de cualquier uso en produccion.
+- Verificación de respuestas en pipelines de agentes: el modelo puede actuar como verificador sí/no sobre las salidas de otro modelo (por ejemplo, comprobar si una respuesta satisface una condición), con latencias de 92-111 ms por petición en una RTX 4060 y una ventana de contexto de 262.144 tokens para incluir historial largo.
+- Clasificación de documentos e imágenes en producción: con 254 etiquetas tipadas y salidas calibradas, se puede integrar como clasificador de tickets, correos o capturas con umbrales ajustados por la métrica de Brier reportada.
+- Reranking de candidatos en sistemas RAG: el modelo puntúa pares consulta-documento y ordena resultados; su naturaleza de decisión y su calibración lo hacen adecuado como segunda etapa de ranking tras un recuperador léxico o vectorial.
+- Enrutamiento de consultas en sistemas multiagente: decidir a qué agente o herramienta derivar una petición según el tipo de tarea, usando las etiquetas tipadas y el contexto largo para incluir la conversación completa.
+- Moderación y control de calidad multimodal: preguntas sí/no sobre imágenes (estilo JevOCRBench) para validar capturas, comprobar presencia de elementos o detectar contenido no deseado en flujos de revisión.
+- Despliegue en el borde o en GPU de consumo: las variantes Mini-30pc (2.857 MiB) y Precision-42pc (3.906 MiB) caben en GPUs de 8 GB y permiten ejecutar el modelo junto con otros componentes en la misma máquina, con la opción de elegir el nivel de fidelidad según el presupuesto de memoria.
+- Evaluación de decisiones con garantías: al publicarse la fidelidad respecto al BF16 (porcentaje de respuestas idénticas, KL de opciones, Brier y AUROC), el equipo puede seleccionar la cuantización que cumpla un contrato de calidad medido empíricamente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Datos publicados por el autor de la cuantización (JevBench: 231 decisiones tipadas; typed-decisions: primeras 1.000 preguntas de cuatro flujos de agentes; JevOCRBench: 300 filas de pregunta visual sí/no). La columna "same" indica el porcentaje de respuestas idénticas al BF16.
+
+| Modelo | MiB | JevBench acc · same | typed acc · same | JevOCRBench acc · AUROC · same | p50 ms |
+|---|---:|---:|---:|---:|---:|
+| BF16 (referencia) | 9247 | 86,6 · ref | 76,1 · ref | 64,7 · 0,862 · ref | 1546 |
+| Q8_0 (stock) | 4919 | 86,6 · 100,0 | 76,0 · 99,1 | 65,0 · 0,862 · 99,0 | 256 |
+| Fidelity-48pc | 4447 | 86,6 · 100,0 | 76,0 · 98,9 | 64,7 · 0,862 · 99,3 | 104 |
+| Precision-42pc | 3906 | 86,1 · 98,3 | 75,8 · 99,1 | 64,3 · 0,861 · 99,0 | 111 |
+| Q6_K-imx (stock) | 3801 | 86,6 · 99,1 | 75,4 · 98,7 | 64,7 · 0,863 · 98,7 | 124 |
+| Quality-36pc | 3378 | 85,3 · 98,7 | 76,2 · 98,1 | 64,0 · 0,858 · 97,3 | 97 |
+| Q5_K_M-imx (stock) | 3365 | 85,7 · 99,1 | 76,3 · 97,4 | 64,7 · 0,861 · 98,0 | 93 |
+| Compact-33pc | 3119 | 85,7 · 99,1 | 76,4 · 98,1 | 65,0 · 0,860 · 98,3 | 95 |
+| Mini-30pc | 2857 | 86,1 · 99,6 | 76,3 · 96,9 | 65,0 · 0,855 · 98,3 | 92 |
+| IQ4_XS-imx (stock) | 2757 | 86,6 · 96,1 | 75,5 · 96,7 | 64,3 · 0,863 · 97,7 | 85 |
+| Nano-27pc | 2593 | 85,7 · 97,4 | 76,0 · 96,1 | 66,0 · 0,854 · 97,3 | 90 |
+| IQ3_M-imx (stock) | 2355 | 85,7 · 96,1 | 75,4 · 90,8 | 65,0 · 0,865 · 93,7 | 98 |
+| Pico-24pc | 2329 | 84,4 · 95,7 | 74,5 · 95,0 | 62,7 · 0,867 · 95,3 | 88 |
+| Femto-21pc | 2062 | 86,6 · 94,8 | 74,0 · 93,9 | 64,0 · 0,844 · 95,3 | 90 |
+
+Criterios de selección publicados: dos estrellas (authentic) exige conservar el 98,5% de las respuestas del BF16 y el 99,5% de las decisivas, con KL medio de opciones ≤ 0,003 (p95 ≤ 0,015), KLD en dev ≤ 0,015 y Brier/AUROC dentro de 0,005. Una estrella (robust) exige el 97% de las respuestas y el 99% de las decisivas, precisión dentro de 1,5 puntos y Brier dentro de 0,015, AUROC dentro de 0,015, KL p95 ≤ 0,045 y KLD en dev ≤ 0,05. Las latencias p50 se midieron en una RTX 4060 de 8 GB con una petición de JevBench de una pregunta y dos slots.
 
 ## Requisitos de hardware
 
-- VRAM estimada: para un modelo de ~4B parametros, en cuantizacion Q4_K_M se puede estimar un uso de unos 2,5-3 GB de memoria; en Q8_0, en torno a 4,5-5 GB; en FP16, aproximadamente 8 GB. Estas cifras son estimaciones genericas por tamano, no medidas sobre este modelo concreto.
-- GPU recomendadas: no disponible. Por tamano, cabria esperar funcionamiento en GPUs de consumo como RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090, asi como en Apple Silicon con memoria unificada suficiente.
-- Cabe en GPU de consumo: probablemente si, en cuantizaciones de 4 a 8 bits, aunque no confirmado por el autor.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y otros runners compatibles con GGUF. vLLM y TGI requeririan pesos en safetensors, no incluidos en este repositorio.
-- Latencia y throughput: no disponible.
+- VRAM estimada: desde 2.062 MiB (Femto-21pc) hasta 9.247 MiB (BF16). Las variantes recomendadas Precision-42pc (3.906 MiB) y Mini-30pc (2.857 MiB) dejan margen en GPUs de 8 GB.
+- GPU de consumo: RTX 4060 de 8 GB es la referencia de medida del autor; caben todas las variantes hasta Q8_0 (4.919 MiB) y Fidelity-48pc (4.447 MiB). Una RTX 3060 de 12 GB o una RTX 4070 de 12 GB alojan el BF16 completo.
+- GPU de centro de datos: A100, H100 y L40S para despliegues con concurrencia alta o para ejecutar el BF16 sin cuantizar; no se publican cifras de throughput para estas GPU.
+- Opciones de despliegue: llama.cpp (build 12420 citado por el autor) y gguf-py; el repositorio declara endpoints compatibles y la librería transformers. No se mencionan vLLM, TGI ni Ollama en la información disponible.
+- Latencia: p50 de 92 ms (Mini-30pc), 111 ms (Precision-42pc) y 1.546 ms (BF16) en RTX 4060 con una petición de una pregunta y dos slots. No se publica throughput agregado ni latencia bajo concurrencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Documentacion |
-|---|---|---|---|---|---|
-| T-Decision-1-4B-Paretrix-GGUF | ~4B (inferido) | no disponible | Apache 2.0 | GGUF | Practicamente inexistente |
-| Qwen2.5-3B-Instruct | 3,1B | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Completa, con benchmarks |
-| Llama 3.2-3B-Instruct | 3,2B | 128.000 tokens | Llama 3.2 Community License | safetensors, GGUF | Completa, con benchmarks |
-| Phi-3.5-mini-instruct | 3,8B | 128.000 tokens | MIT | safetensors, GGUF | Completa, con benchmarks |
+No se dispone de información sobre modelos comparables de la misma categoría (modelos de decisión tipada multimodales de ~4-5B) en la documentación proporcionada. La comparación más directa disponible es interna al repositorio, entre cuantizaciones del mismo modelo:
 
-La comparativa se ofrece como referencia de categoria (modelos de 3-4B parametros con despliegue local); no implica equivalencia de rendimiento, ya que no existen datos publicados sobre este modelo.
+| Variante | MiB | Respuestas idénticas al BF16 (JevBench) | Precisión JevBench | Licencia |
+|---|---:|---:|---:|---|
+| BF16 | 9247 | referencia | 86,6 | Apache 2.0 |
+| Q8_0 (stock) | 4919 | 100,0% | 86,6 | Apache 2.0 |
+| Precision-42pc | 3906 | 98,3% | 86,1 | Apache 2.0 |
+| Mini-30pc | 2857 | 99,6% | 86,1 | Apache 2.0 |
+| IQ3_M-imx (stock) | 2355 | 96,1% | 85,7 | Apache 2.0 |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card sustantiva: no hay informacion sobre entrenamiento, datos, evaluaciones ni limitaciones declaradas por el autor.
-- Riesgo elevado de alucinacion y comportamiento impredecible: sin benchmarks ni validacion de la comunidad, no es posible anticipar su calidad.
-- Sesgos desconocidos: al no documentarse el corpus de entrenamiento, no se pueden evaluar sesgos de genero, etnicos, linguisticos o ideologicos.
-- Idiomas no declarados: se desconoce si el modelo esta entrenado o ajustado en castellano u otros idiomas.
-- Contexto desconocido: no se puede planificar su uso en tareas que requieran ventanas largas.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero el usuario asume toda la responsabilidad sobre el comportamiento del modelo y sobre posibles reclamaciones derivadas de los datos de entrenamiento no documentados.
-- Repositorio sin traccion (0 descargas, 0 likes en el momento de la consulta): no hay evidencia de uso en produccion ni informes de terceros.
-- Fecha de creacion futura en los metadatos (2026-12-08): conviene verificar la autenticidad y procedencia del repositorio antes de descargar los pesos.
+- El modelo es un decisor, no un generador de texto general: no debe esperarse calidad de chat abierto ni de generación creativa.
+- Idiomas limitados a ruso e inglés; el rendimiento en castellano no está documentado y probablemente sea deficiente.
+- No se han publicado datos sobre sesgos del modelo base ni sobre la composición de su dataset de entrenamiento.
+- Riesgo de alucinación inherente a modelos neuronales; en tareas de verificación sí/no el riesgo se traduce en falsos positivos, mitigable con umbrales calibrados y las métricas de Brier/AUROC publicadas.
+- Las cifras de fidelidad y precisión provienen del autor de la cuantización y se midieron en conjuntos propios (JevBench, typed-decisions, JevOCRBench); no hay validación independiente en la información disponible.
+- La latencia p50 se midió en una única RTX 4060 de 8 GB con una petición de una pregunta y dos slots; no representa cargas concurrentes.
+- El contexto declarado de 262.144 tokens corresponde al modelo base; el autor indica que las medidas se hicieron en régimen de veredicto con contexto 4096, por lo que el comportamiento a contextos muy largos no está validado en las cuantizaciones.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia y las condiciones del modelo base t-tech/T-Decision-1-4B antes de desplegar en producción.
+- El repositorio tiene 0 likes y fue creado y actualizado el mismo día (2026-12-08), lo que indica una publicación reciente sin validación comunitaria.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Soulfate24/T-Decision-1-4B-Paretrix-GGUF
-- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion disponible.
+- Modelo base: https://huggingface.co/t-tech/T-Decision-1-4B
+- Paretrix Quantization Suite: https://huggingface.co/Soulfate24/Paretrix_Quantization_Suite
+- llama.cpp: https://github.com/ggml-org/llama.cpp

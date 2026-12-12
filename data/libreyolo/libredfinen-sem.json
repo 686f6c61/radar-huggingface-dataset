@@ -1,0 +1,65 @@
+{
+  "schema": 2,
+  "id": "LibreYOLO/LibreDFINEn-sem",
+  "slug": "libreyolo-libredfinen-sem",
+  "author": "LibreYOLO",
+  "url": "https://huggingface.co/LibreYOLO/LibreDFINEn-sem",
+  "created_at": "2026-12-11T21:32:39.000Z",
+  "updated_at": "2026-12-11T21:32:44.000Z",
+  "license": "apache-2.0-code--cityscapes-non-commercial-weights",
+  "license_family": "oss",
+  "pipeline_tag": "image-segmentation",
+  "library": "libreyolo",
+  "languages": [],
+  "tags": [
+    "libreyolo",
+    "image-segmentation",
+    "semantic-segmentation",
+    "d-fine",
+    "cityscapes",
+    "dataset:cityscapes",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 13708259,
+  "storage_human": "14 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Docs v1.4.0 - LibreYOLO",
+      "url": "https://www.libreyolo.com/docs/v1.4.0",
+      "snippet": "LibreDFINEn.pt, LibreDFINEs.pt, LibreDFINEm.pt, LibreDFINEl.pt, LibreDFINEx ... model = LibreYOLO(\"LibreSegformerb2-sem.pt\") # semantic segmentation. 18 ..."
+    },
+    {
+      "title": "Docs v1.3.0 (earlier release) - LibreYOLO",
+      "url": "https://www.libreyolo.com/docs/v1.3.0",
+      "snippet": "Two companion guides go deeper on specialized topics: the LibreVLM guide covers open-vocabulary detection that wraps vision-language models like Qwen3-VL ..."
+    },
+    {
+      "title": "v1.4.0 文档 - LibreYOLO",
+      "url": "https://www.libreyolo.com/zh/docs/v1.4.0",
+      "snippet": "python. Copy. 1, from libreyolo import LibreYOLO. 2. 3, model = LibreYOLO(\"LibrePIDNets-sem.pt\") # Cityscapes，19 类. 4, result = model.predict(\"street.jpg\", ..."
+    },
+    {
+      "title": "Models compatible with the LibreYOLO library - Hugging Face",
+      "url": "https://huggingface.co/models?library=libreyolo&p=4&sort=trending",
+      "snippet": "LibreYOLO/LibrePIDNets-sem. Image Segmentation • Updated Oct 30 • 83 ... LibreYOLO/LibreDFINEn-seg. Image Segmentation • Updated 29 days ago • 310 ..."
+    }
+  ]
+}

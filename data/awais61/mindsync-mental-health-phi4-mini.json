@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "MindSync - AI Therapy Journal That Tracks Your Progress",
-      "url": "https://www.mindsync.app/",
-      "snippet": "AI therapy journal that helps you remember sessions, track emotional patterns, and share progress with your therapist. Free trial available."
-    },
-    {
-      "title": "microsoft/Phi-4-mini-instruct · Hugging Face",
-      "url": "https://huggingface.co/microsoft/Phi-4-mini-instruct",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "microsoft/phi-4 · Hugging Face",
-      "url": "https://huggingface.co/microsoft/phi-4",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "ai/phi4 - Docker Image",
-      "url": "https://hub.docker.com/r/ai/phi4",
-      "snippet": "Phi-4 Phi-4 is a 14-billion parameter language model developed by Microsoft Research. It is part of the Phi model family, emphasizing data quality and reasoning capabilities over pure scale. Intended uses Phi-4 is designed for: STEM reasoning and problem-solving (math, physics, coding, logic) Memory and compute-efficient applications Educational and research applications Conversational AI and ..."
-    },
-    {
-      "title": "Phi Open Models - Small Language Models | Microsoft Azure",
-      "url": "https://azure.microsoft.com/en-us/products/phi/",
-      "snippet": "What are the latest Phi models? Phi-4-mini and Phi-4-multimodal are the newest models in the Phi open model family. These two models join Phi-4 as the next models in the series."
-    }
-  ]
+  "sources": []
 }

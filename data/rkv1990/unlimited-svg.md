@@ -2,48 +2,54 @@
 
 ## Resumen
 
-Unlimited-SVG es un modelo publicado en Hugging Face por el usuario rkv1990 bajo licencia MIT. El repositorio contiene pesos en formato GGUF (5,6 GB) y esta etiquetado como compatible con endpoints y de tipo conversacional. Los datos de safetensors indican 2.934.734.080 parametros totales, es decir, aproximadamente 2,93 mil millones de parametros.
+Unlimited SVG Works es un modelo multimodal especializado en vectorizacion de imagenes: recibe una imagen raster y genera un SVG editable como texto. Lo desarrolla rkv1990 (repositorio del proyecto en GitHub bajo el usuario rajiv-cse-iitb) y se distribuye en Hugging Face con licencia MIT. El modelo resuelve un problema concreto: convertir diagramas, capturas de pantalla, graficos, ilustraciones y planos CAD en vectores editables, algo que las herramientas tradicionales de trazado automatico hacen con calidad limitada en contenido con texto fino o trazos delgados.
 
-El nombre del modelo sugiere un uso orientado a la generacion de SVG (graficos vectoriales), aunque la model card no incluye ninguna descripcion funcional, datos de entrenamiento ni instrucciones de uso. La informacion disponible es minima: no se documentan idiomas soportados, arquitectura declarada ni resultados de evaluacion.
+La arquitectura se construye sobre DeepSeek-OCR: un codificador visual (DeepEncoder) que comprime una imagen de 2048 x 2048 en 1024 tokens de vision, preservando texto pequeno, trazos finos y coordenadas espaciales, y un decodificador de mezcla de expertos (MoE) que activa aproximadamente 0,5 mil millones de parametros por token. El modelo completo tiene 2.934.734.080 parametros (unos 2,93 mil millones) y un tamano de repositorio de 5,6 GB.
 
-Dado que el repositorio no presenta descargas ni likes en el momento de la consulta y carece de documentacion tecnica, debe considerarse un modelo experimental o de publicacion reciente sin validacion comunitaria. Cualquier evaluacion de su calidad requiere pruebas directas por parte del usuario.
+Su relevancia practica esta en que la salida SVG es texto y puede alcanzar decenas de miles de tokens en imagenes complejas, lo que hace necesario un decodificador eficiente en generacion larga. El modelo se puede desplegar localmente tanto con Transformers como con vLLM, y el repositorio incluye ademas una interfaz web local con soporte de CPU y pesos GGUF mediante llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no declarada en la model card) |
-| Parametros totales | 2.934.734.080 (~2,93 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio contiene pesos GGUF; se desconoce que niveles) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal con codificador visual DeepEncoder (base DeepSeek-OCR) y decodificador de mezcla de expertos (MoE) |
+| Parametros totales | 2.934.734.080 (aproximadamente 2,93 mil millones) |
+| Parametros activos | Aproximadamente 0,5 mil millones por token (decodificador MoE) |
+| Longitud de contexto | No disponible (la generacion de ejemplo usa max_new_tokens=30000; el contexto del modelo no se especifica) |
+| Tipos de cuantizacion | GGUF (soportado via llama.cpp con llama-mtmd-cli); otras cuantizaciones no disponibles |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (tamano del repo: 5,6 GB) |
+| Formato de pesos | safetensors (Transformers y vLLM) y GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. Por el numero de parametros (~2,93 mil millones) y el formato GGUF, se trata de un modelo de lenguaje de escala pequena/media, pero se desconoce si emplea un transformer denso, una variante MoE u otra estructura.
+El modelo parte de DeepSeek-OCR y conserva su diseno de dos componentes. El codificador visual DeepEncoder procesa una imagen de 2048 x 2048 y la comprime en 1024 tokens de vision, con el objetivo explicito de preservar detalles finos como texto pequeno, trazos delgados y coordenadas espaciales, algo critico para reconstruir geometria en SVG. El decodificador es de tipo mezcla de expertos y activa aproximadamente 0,5 mil millones de parametros por token, lo que reduce el coste computacional por token generado y hace viable una generacion de decenas de miles de tokens en hardware local.
 
-Tampoco hay datos sobre el corpus de entrenamiento (numero de tokens, composicion, idiomas), sobre tecnicas de alineacion como RLHF o DPO, ni sobre innovaciones tecnicas (atencion lineal, decodificacion especulativa, modo de razonamiento). Toda esta informacion debe considerarse no disponible.
+El preprocesado recomendado es un lienzo cuadrado de 2048 x 2048: se redimensiona el lado largo a 2048 pixeles manteniendo la relacion de aspecto y se centra la imagen sobre un fondo gris, sin mosaico (tiling). Los pixeles transparentes deben componerse sobre blanco antes de la inferencia para evitar que se vuelvan negros. La decodificacion por defecto en los ejemplos de Transformers y vLLM es greedy; para CAD, diagramas y graficos se recomienda temperatura baja (0 a 0,3) para mantener consistencia exacta del detalle, mientras que para escenas naturales y fotos una temperatura de 0,5 a 0,8 reduce bucles repetitivos y favorece trazos mas variados. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta "conversational" del repositorio indica que el modelo esta pensado para dialogos multi-turno, aunque no se detalla su calidad.
-- Generacion de SVG: el nombre del modelo sugiere capacidad para producir graficos vectoriales, pero no hay documentacion que lo confirme ni ejemplos publicados.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
+- Conversion de imagen a SVG editable: genera codigo SVG como texto a partir de una imagen raster de entrada.
+- Vectorizacion de contenido tecnico: orientado a diagramas, ilustraciones, capturas de pantalla, graficos y planos CAD.
+- Preservacion de detalle fino: el codificador esta disenado para retener texto pequeno, trazos delgados y coordenadas espaciales.
+- Generacion de secuencias largas: la salida SVG puede alcanzar decenas de miles de tokens en imagenes complejas, con ejemplos que fijan max_new_tokens en 30000.
+- Validacion de XML: el ejemplo de inferencia valida el XML generado antes de escribir el fichero output.svg.
+- Control de decodificacion por temperatura: permite ajustar el equilibrio entre fidelidad exacta (temperatura baja) y variedad de trazos (temperatura alta).
+- Soporte de multiples tamanos de lienzo: la interfaz web admite lienzos de 512, 640, 1024 y 2048 pixeles.
+- Despliegue multimodal: soporte de Transformers, vLLM y llama.cpp (GGUF) con llama-mtmd-cli.
+- Capacidades multilingues: no disponibles.
+- Tool calling, function calling y razonamiento multi-paso: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Prototipado de generacion de SVG: dado el nombre del modelo, se puede probar para generar graficos vectoriales a partir de descripciones textuales en herramientas de diseno o pipelines de generacion de iconos, verificando manualmente la validez del SVG producido.
-- Experimentacion con modelos GGUF de ~3B: util para probar flujos de inferencia local con llama.cpp u Ollama en entornos de desarrollo, dado el reducido tamano de los pesos (5,6 GB).
-- Chat conversacional ligero en local: la etiqueta conversacional permite evaluar su uso en asistentes sencillos desplegados en hardware de consumo, siempre con validacion previa de calidad.
-- Generacion de diagramas tecnicos: si la capacidad SVG se confirma, podria emplearse para producir diagramas simples (flujos, esquemas) a partir de texto en documentacion tecnica.
-- Base para fine-tuning experimental: al ser un modelo pequeno con licencia MIT, puede servir como punto de partida para ajuste fino en tareas de generacion grafica o conversacional.
-- Evaluacion comparativa interna: util como candidato adicional en pruebas A/B de modelos pequenos dentro de un equipo, dada su licencia permisiva y su formato GGUF listo para desplegar.
+- Digitalizacion de planos CAD: el modelo convierte imagenes de planos en SVG editable con temperatura baja (0 a 0,3) para mantener la consistencia exacta de cotas, lineas y simbolos, lo que permite despues editar la geometria en herramientas vectoriales.
+- Conversion de diagramas tecnicos a formato editable: diagramas de flujo, esquemas de red o arquitecturas de software se transforman en SVG que se puede retocar en Inkscape o Illustrator, aprovechando la preservacion de texto pequeno del codificador.
+- Vectorizacion de graficos y charts para publicacion: capturas de graficos estadisticos se convierten en vectores escalables aptos para informes y articulos, evitando la perdida de calidad del raster al imprimir.
+- Reconstruccion de capturas de interfaz: capturas de pantalla de aplicaciones se transforman en SVG para documentacion tecnica o para reconstruir mockups editables, con la ventana de 2048 x 2048 y sin mosaico como preprocesado recomendado.
+- Ilustraciones y arte vectorial: para escenas naturales o fotos se puede subir la temperatura a 0,5-0,8 para reducir bucles repetitivos y obtener trazos mas variados, util en flujos creativos que parten de una imagen de referencia.
+- Servicio local de vectorizacion con interfaz web: el repositorio incluye un servidor FastAPI (uvicorn web_app:app) que permite subir imagenes y descargar el SVG generado, con despliegue en CPU y pesos GGUF mediante llama.cpp, adecuado para entornos sin GPU.
+- Procesamiento por lotes con vLLM: el script infer_vllm.py permite servir el modelo con --trust-remote-code y procesar varias imagenes en un pipeline de conversion, con limite de 30000 tokens por generacion.
+- Integracion en pipelines de documentacion: la salida SVG es texto, por lo que se puede versionar en Git y validar el XML de forma automatica antes de publicarlo, encajando en flujos de CI que comprueben la integridad del SVG.
 
 ## Benchmarks y rendimiento
 
@@ -51,31 +57,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con pesos GGUF de 5,6 GB, la inferencia en cuantizacion de 16 bits requeriria aproximadamente 6-7 GB de VRAM; en cuantizaciones de 8 bits o 4 bits (si estan disponibles en el repo) el requisito bajaria a rangos de 3-4 GB y 2-3 GB respectivamente, mas el overhead de contexto.
-- GPU recomendadas: tarjetas consumer como RTX 3060 (12 GB), RTX 4060 Ti (16 GB) o RTX 4090 (24 GB) deberian ser suficientes; en el ambito profesional, A100 o H100 no son necesarias para este tamano.
-- Cabe en GPU de consumo: si, previsiblemente en la mayoria de GPU con 8 GB o mas de VRAM, aunque no se ha verificado experimentalmente.
-- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF; la etiqueta "endpoints_compatible" sugiere compatibilidad con endpoints de inferencia, aunque no se especifica con cual plataforma.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. Con 2,93 mil millones de parametros totales y unos 0,5 mil millones activos por token, los pesos en safetensors ocupan aproximadamente 5,6 GB en el repositorio; en fp16 el modelo completo ronda los 5,9 GB, y las versiones GGUF cuantizadas reducen esa cifra de forma significativa.
+- GPU recomendadas: no se especifican en la model card. Por tamano, una GPU con 8-16 GB de VRAM deberia poder alojar el modelo en fp16 o cuantizado; para el procesado de lienzos de 2048 x 2048 y generaciones de hasta 30000 tokens conviene disponer de margen adicional de memoria.
+- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 8 GB o mas en cuantizacion GGUF; la model card no confirma modelos concretos.
+- Opciones de despliegue: Transformers (torch 2.6.0, transformers 4.46.3, tokenizers 0.20.3), vLLM con --trust-remote-code, llama.cpp mediante llama-mtmd-cli para GGUF, y una interfaz web local con FastAPI y uvicorn que puede ejecutarse en CPU.
+- Latencia y throughput: no disponibles. La model card advierte que las imagenes complejas pueden requerir generaciones largas y que un presupuesto de tokens insuficiente produce SVG incompletos.
+- Memoria RAM: la interfaz web en CPU requiere RAM suficiente para el formato de modelo y el tamano de lienzo elegidos; un lienzo de 512 pixeles consume bastante menos memoria que los mayores.
+- Entorno: x86-64 Linux, Python 3.12 y uv para la instalacion de dependencias fijadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Unlimited-SVG (rkv1990) | ~2,93B | no disponible | MIT | GGUF | Sin benchmarks ni documentacion |
-| Alternativas de ~3B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion proporcionada para establecer una comparacion fiable |
+No se dispone de datos de benchmarks ni de comparaciones publicadas en la informacion proporcionada. Como referencia estructural, el modelo se construye sobre DeepSeek-OCR, del que hereda el codificador DeepEncoder y el esquema de compresion de imagen a tokens de vision; sin embargo, no se aportan cifras comparativas de rendimiento frente a ese u otros modelos de vectorizacion.
 
-No se dispone de informacion suficiente para comparar este modelo con alternativas concretas de la misma categoria.
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| Unlimited SVG | 2,93 mil millones (0,5 mil millones activos) | No disponible | MIT | Imagen a SVG sobre DeepSeek-OCR |
+| DeepSeek-OCR | No disponible en la informacion | No disponible | No disponible en la informacion | OCR y compresion visual |
+| Alternativas de vectorizacion | No disponible | No disponible | No disponible | Trazado raster a vector |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card tecnica, por lo que se desconocen arquitectura, datos de entrenamiento y comportamiento esperado.
-- Riesgo de alucinacion: sin datos de alineacion ni evaluacion, el riesgo es desconocido y potencialmente alto en tareas factuales.
-- Idiomas: no se declaran idiomas soportados; el rendimiento en castellano es incierto.
-- Contexto: se desconoce la ventana de contexto, lo que impide planificar su uso en tareas de contexto largo.
-- Validacion: cero descargas y cero likes en el momento de la consulta; no hay evidencia de uso comunitario ni de calidad verificada.
-- Licencia MIT: permisiva para uso comercial, pero el autor no ofrece garantias sobre el contenido ni sobre posibles sesgos de los datos de entrenamiento.
-- Produccion: no se recomienda su uso en produccion sin una evaluacion previa exhaustiva por parte del equipo adoptante.
+- La calidad de salida depende de la imagen de entrada, el tamano de lienzo, la memoria disponible y los ajustes de decodificacion; no hay garantia de resultados completos.
+- Las imagenes complejas pueden requerir generaciones muy largas; con un presupuesto de tokens insuficiente el modelo puede producir un SVG incompleto.
+- Es obligatorio validar el SVG generado antes de usarlo en produccion; el ejemplo de inferencia incluye validacion de XML por este motivo.
+- El preprocesado es estricto: hay que redimensionar el lado largo a 2048 pixeles, centrar sobre fondo gris sin mosaico y componer la transparencia sobre blanco para evitar que los pixeles transparentes se vuelvan negros.
+- En contenido que exige exactitud (CAD, diagramas, graficos) hay que mantener temperatura baja (0 a 0,3); temperaturas altas pueden introducir variaciones no deseadas.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no cuantificado en la informacion; la generacion es texto SVG y puede contener elementos incorrectos o incompletos.
+- Idiomas soportados: no disponibles.
+- Licencia MIT: permite uso comercial, pero se recomienda revisar las condiciones de los componentes base (DeepSeek-OCR) de los que deriva el modelo.
+- La interfaz web se enlaza por defecto solo a localhost; exponerla en red requiere --host 0.0.0.0 y controles de firewall y acceso.
+- Los ficheros subidos y los trabajos generados se almacenan en un directorio temporal.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/rkv1990/Unlimited-SVG
+- Modelo en Hugging Face: https://huggingface.co/rkv1990/Unlimited-SVG
+- Repositorio del proyecto en GitHub: https://github.com/rajiv-cse-iitb/Unlimited-SVG
+- Ejemplo de inferencia con Transformers: https://github.com/rajiv-cse-iitb/Unlimited-SVG/blob/main/infer_hf.py
+- Ejemplo de inferencia con vLLM: https://github.com/rajiv-cse-iitb/Unlimited-SVG/blob/main/infer_vllm.py
+- Interfaz web local: http://127.0.0.1:8000 (servida localmente con uvicorn web_app:app)

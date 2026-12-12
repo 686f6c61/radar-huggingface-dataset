@@ -2,94 +2,103 @@
 
 ## Resumen
 
-`final_olens_whitened` es un artefacto de interpretabilidad, no un modelo generativo al uso. Se trata de una "lente" (OLens) entrenada sobre el modelo base Qwen/Qwen3.6-27B que permite leer vectores del residual stream de cualquiera de sus 64 capas y traducirlos a texto. El autor es agu18dec y el repositorio se publicó el 1 de noviembre de 2026 con un tamano de 1,9 GB.
+final_olens_whitened es una "lente" (OLens) de interpretabilidad de activaciones para el modelo Qwen/Qwen3.6-27B. No es un modelo de lenguaje autónomo, sino un adaptador entrenado que lee cualquier vector del flujo residual (residual stream) del modelo base en cualquiera de sus 64 capas y escribe en texto lo que ese vector codifica. Lo desarrolla el usuario agu18dec y se publica como material de investigación en interpretabilidad mecanicista.
 
-Este repositorio contiene la "lente A" del estudio de ablación `final_olens`, hermana de `agu18dec/final_olens` (lente B). Comparte con ella datos, arquitectura de lente, inyección, prompt y muestreador, y difiere únicamente en que el reconstructor (AR) y la recompensa de RL se calcularon en un espacio residual "blanqueado" (whitened) en lugar del espacio crudo. Es la lente base del estudio de ablaciones del autor.
+El repositorio contiene la llamada "lens A", hermana de agu18dec/final_olens ("lens B"). Ambas comparten datos, arquitectura de lente, inyección, prompt y muestreador; la diferencia es que la lente A entrena su reconstructor (AR) y calcula su recompensa de RL en un espacio residual blanqueado (whitened) en lugar del espacio crudo. La lente A es la base del estudio de ablaciones agu18dec/olens-ablations.
 
-Su relevancia es acotada pero específica: ofrece a investigadores en interpretabilidad mecanicista una herramienta para inspeccionar qué información codifica el residual stream de Qwen3.6-27B capa a capa, con métricas declaradas sobre un benchmark propio (WorkspaceBench). No es un modelo para producción ni para generación de texto convencional.
+El modelo base Qwen/Qwen3.6-27B se carga desde el Hub y no se incluye en el repositorio. Los pesos entrenables son LoRA de pequeño tamaño (117M para las lentes, 143M para el AR), más una base de blanqueado congelada de 6,7 GB en fp32. El repo ocupa 9,2 GB en total. La relevancia es de investigación: ofrece una herramienta para leer representaciones internas de un LLM de 27B y evaluar qué información semántica contienen en cada capa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Lente de lectura de activaciones sobre transformer Qwen3.6-27B (LoRA r16/α32 all-linear + LayerNorm→Linear head) |
-| Parametros totales | 117M entrenables (la lente); el modelo base Qwen3.6-27B no se incluye en el repo |
+| Arquitectura | Lente de lectura de activaciones sobre transformer Qwen3.6-27B; LoRA sobre el modelo base más cabeza de reconstrucción (AR) |
+| Parametros totales | 117M entrenables por lente (LoRA); 142.947.328 en el AR (LoRA r16/α32 + LayerNorm→Linear); el modelo base de 27B no se incluye |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (depende del modelo base Qwen3.6-27B) |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | no disponible para la lente; depende del modelo base Qwen3.6-27B |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; base de blanqueado en fp32) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (`model.safetensors` con tensores entrenables) + `export.json` |
+| Formato de pesos | safetensors (model.safetensors por carpeta) + export.json con checkpoint origen y overrides de entrenamiento |
+| Modelo base | Qwen/Qwen3.6-27B (revision 6a9e13bd6fc8f0983b9b99948120bc37f49c13e9) |
+| Capas de lectura | 64 (bloques 0–63), vector residual de 5120 dimensiones |
+| Tamano del repo | 9,2 GB |
 
 ## Arquitectura y entrenamiento
 
-La lente se compone de un reconstructor (AR) y un inverter. El AR es un LoRA r16/α32 (all-linear) con cabeza LayerNorm→Linear que lee una etiqueta `[Layer NN]` más un span de respuesta de 1 a 32 tokens y predice el residual en el token anterior al span. La pérdida es 2(1 − cos) en el espacio blanqueado W(x − μ). El inverter es el mismo LoRA sobre el modelo base, donde el vector entra en un token slot `㈜` con embedding de entrada sustituido por 1000 · h/‖h‖, entrenado de forma supervisada sobre las salidas del AR con el span de texto como objetivo.
+La lente opera sobre el flujo residual de Qwen3.6-27B. El vector residual en la capa L se define como la salida del bloque decodificador L (0–63), antes de la RMSNorm final; en output_hidden_states de HF corresponde a hidden_states[L+1] para L < 63. La inyección usa un token de ranura ㈜ en el prompt de la lente, cuya embedding de entrada se sustituye por 1000 · h/‖h‖, donde h es el vector a leer. El renderizado emplea la plantilla de chat con enable_thinking=False y el muestreo usa temperatura 1, top-p 1 y hasta 128 tokens nuevos.
 
-El entrenamiento sigue tres etapas: primero se ajusta una base de blanqueado por capa (media μ y W = (Σ + 0,1·mean-diag(Σ)·I)^−1/2) a partir de momentos del residual en el conjunto AR-train; después se entrena el AR (batch 576, AdamW lr 7e-5 constante durante 171.155 pasos y decaimiento lineal sobre 34.231 pasos, una pasada de 118M ejemplos); finalmente se aplica RL con GRPO desde el inverter (lr 5e-5, KL 0,005, temperatura 1, top-p 1, 128 tokens nuevos), con recompensa igual a la fracción de varianza explicada en espacio blanqueado al reconstruir el AR congelado. Los datos son respuestas del propio Qwen3.6-27B (temperatura 1, thinking off) a turnos de usuario de WildChat, divididos por hash del primer turno y balanceados sobre las 64 capas.
+El reconstructor (AR) traduce texto más capa a una dirección residual predicha y se entrena con pérdida 2(1 − cos) en el espacio blanqueado, con pérdida en held-out de 1,283. El AR corresponde a la ejecución ar.whiten.lr7e-5, rama de decaimiento decay171155, paso 205.386, con 994 tensores. La lente A se entrena con RL y se publican checkpoints en los pasos 150, 300 y 600; el paso 300 obtiene el mejor WorkspaceBench de esta lente. El blanqueado usa una base congelada por capa (μ, W) de 6,7 GB en fp32, que también se incluye porque el AR predice direcciones comparadas en esa base.
 
 ## Capacidades
 
-- Lectura de vectores del residual stream de Qwen3.6-27B en cualquiera de sus 64 capas (0–63), antes del RMSNorm final.
-- Traducción de un vector residual a texto descriptivo mediante muestreo (temperatura 1, top-p 1, hasta 128 tokens nuevos).
-- Lectura con múltiples muestras por vector (n=4 mejora la métrica declarada de .657 a .758 en el paso 75 de RL).
-- Evaluación cuantitativa sobre WorkspaceBench (all-Opus headline_23, 1 lectura por celda).
-- No soporta tool calling, agentes, visión, audio ni generación de texto convencional: es una herramienta de interpretabilidad.
-- Capacidades multilingües: no disponibles (heredadas del modelo base, no documentadas).
+- Lectura de activaciones: dado un vector residual de cualquier capa de Qwen3.6-27B, genera texto que describe lo que ese vector codifica.
+- Muestreo múltiple: permite generar varias lecturas por vector (n=4), lo que eleva la puntuación de .657 a .758 en el paso 75 de RL.
+- Prohibición de plantilla en decodificación (ban_template=True): evita que la lente escriba la plantilla de chat o devuelva lecturas vacías en posiciones de plantilla.
+- Prefijo forzado (force_prefix="- "): obliga a que la lectura empiece por un guion de viñeta.
+- Reconstructor AR: predice direcciones residuales a partir de texto y capa, usado como recompensa de RL.
+- No es un modelo generativo de propósito general: no se documentan tool calling, agentes, visión, audio ni capacidades multilingües.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad mecanicista: inspeccionar qué codifica el residual stream de Qwen3.6-27B en una capa concreta para un prompt dado, usando `residual()` y `read()` del loader `olens.py`.
-- Análisis de representaciones por capa: comparar la legibilidad de vectores entre capas (0–63) para estudiar cómo se transforma la información a lo largo de la profundidad del modelo.
-- Auditoría de sesgos y contenido: leer qué información semántica subyace en activaciones concretas para detectar representaciones problemáticas.
-- Estudio de ablaciones: usar la lente A como base para reproducir o extender el estudio `olens-ablations` del autor, comparando con la lente B (`final_olens`).
-- Validación de técnicas de blanqueado: evaluar el efecto del espacio blanqueado frente al crudo en la calidad de reconstrucción y en la recompensa de RL.
-- Docencia e investigación académica: material reproducible para cursos o papers sobre lectura de activaciones y interpretabilidad de LLM.
+- Investigación en interpretabilidad mecanicista: leer qué representa un vector residual concreto en una capa concreta para estudiar cómo se forma una representación semántica a lo largo de las 64 capas del modelo base.
+- Auditoría de representaciones internas: comprobar si una activación codifica sesgos, entidades o conceptos específicos antes de desplegar el modelo base en producción.
+- Evaluación de métodos de lectura: usar WorkspaceBench y las ablaciones publicadas para comparar lentes blanqueadas frente a no blanqueadas y medir el efecto del número de lecturas por vector.
+- Análisis de posiciones de plantilla: estudiar por qué la lente escribe la plantilla de chat en posiciones de formato y validar la corrección ban_template en decodificación.
+- Depuración de comportamiento del modelo base: inspeccionar la representación del último token de una pregunta (por ejemplo, "Who wrote the opera Carmen?") en una capa intermedia para entender qué información recupera el modelo.
+- Desarrollo de herramientas de lectura de activaciones: reutilizar olens.py y el AR como base para construir lectores de activaciones sobre otros modelos transformer.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre WorkspaceBench (all-Opus headline_23, 1 lectura por celda):
-
-| Checkpoint | WorkspaceBench | Parametros entrenables |
+| Checkpoint / configuración | WorkspaceBench (headline_23, 1 lectura por celda) | Parámetros entrenables |
 |---|---|---|
-| `lens_rl_step600/` | .657 | 117M (LoRA) |
-| `lens_rl_step300/` | **.678** [.663, .695] | 117M |
-| `lens_rl_step150/` | .669 | 117M |
-| `inverter/` (sin RL) | .616 [.599, .633] | 117M |
+| lens_rl_step600 | .657 | 117M (LoRA) |
+| lens_rl_step300 | .678 [.663, .695] | 117M |
+| lens_rl_step150 | .669 | 117M |
+| inverter (solo supervisado, antes de RL) | .616 [.599, .633] | 117M |
+| 4 lecturas por vector (medido en paso 75) | .758 | 117M |
 
-Con 4 muestras por vector en lugar de 1, la puntuación sube a .758 (medida en el paso 75 de RL). La lente B (`final_olens`) alcanza .683 en el paso 600 sobre el mismo benchmark. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Comparación ban_template | Sin ban | Con ban | Lecturas degeneradas |
+|---|---|---|---|
+| Blanqueada, RL paso 300 | .678 | .684 | 4,7% → 0,3% |
+| No blanqueada, RL paso 600 (final_olens) | .683 | .689 | 7,5% → 0,5% |
+
+El juez es all-Opus, con 23 familias, 1 lectura por celda, IC ≈ ±.017 y 190.602 lecturas por lente, un tercio en posiciones de plantilla. En la comprobación end-to-end con 16 muestras por celda, las lecturas vacías pasan de 15/16 a 0/16 (blanqueada, capas 44 y 52) y de 9/16 y 7/16 a 0/16 (no blanqueada, capas 44 y 52); en la capa 60 el bucle assistant/<|im_start|> de la lente no blanqueada (610 tokens de plantilla en 16 muestras) desaparece con el ban.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 60 GB de memoria GPU para cargar la lente junto con el modelo base Qwen3.6-27B (según el quickstart del autor).
-- GPU recomendadas: A100 80 GB, H100 80 GB o similares con al menos 60 GB de VRAM.
-- No cabe en GPU de consumo (RTX 4090 con 24 GB, etc.) en la configuración documentada.
-- Opciones de despliegue: carga mediante `olens.py` con `torch==2.9.1`, `transformers==5.11.0`, `peft==0.19.1`, `safetensors` y `flash-linear-attention==0.5.1`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Memoria GPU: aproximadamente 60 GB para cargar la lente junto con el modelo base de 27B.
+- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU que sumen al menos 60 GB.
+- GPU de consumo: no cabe en una RTX 4090 (24 GB) con el modelo base de 27B cargado; requeriría cuantización del base, no documentada.
+- Dependencias: torch 2.9.1, transformers 5.11.0, peft 0.19.1, safetensors y flash-linear-attention 0.5.1.
+- Despliegue: el cargador propio olens.py; no se documentan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | WorkspaceBench | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros entrenables | Contexto | WorkspaceBench | Licencia |
 |---|---|---|---|---|---|
-| `final_olens_whitened` (lente A) | 117M entrenables + base 27B | no disponible | .678 (step300) | no disponible | Hugging Face |
-| `final_olens` (lente B) | 117M entrenables + base 27B | no disponible | .683 (step600) | no disponible | Hugging Face |
-| `olens-ablations` | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-
-No se dispone de información sobre otras lentes comparables fuera del ecosistema del autor.
+| final_olens_whitened (lens A) | Lente de lectura de activaciones | 117M (LoRA) + AR 143M | no disponible | .678 (paso 300) / .684 con ban | no disponible |
+| final_olens (lens B) | Lente de lectura de activaciones | 117M (LoRA) + AR 143M | no disponible | .683 (paso 600) / .689 con ban | no disponible |
+| olens-ablations | Estudio de ablaciones | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no debe usarse para tareas de texto, código o razonamiento; su función es exclusivamente leer activaciones.
-- Requiere el modelo base Qwen3.6-27B (revisión `6a9e13bd6fc8f0983b9b99948120bc37f49c13e9`) cargado desde el Hub; el repo solo contiene los tensores entrenables de la lente.
-- El AR no está incluido en el repositorio: predice direcciones residuales en la base blanqueada, por lo que puntuar con él requiere además esa base.
-- Licencia no especificada: riesgo legal para uso comercial; conviene contactar con el autor antes de cualquier despliegue productivo.
-- Idiomas soportados no documentados; el comportamiento multilingüe depende del modelo base y no está evaluado.
-- Riesgo de alucinación en las lecturas: las descripciones generadas por la lente son muestreos estocásticos (temperatura 1) y pueden no reflejar fielmente el contenido del vector.
-- Métricas limitadas a un benchmark propio (WorkspaceBench) sin comparación con estándares externos.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria independiente.
+- No es un modelo de lenguaje: no debe usarse para generación de texto, código, matemáticas ni tareas generativas de propósito general.
+- Depende del modelo base Qwen/Qwen3.6-27B en una revisión concreta; cambios de revisión pueden invalidar las lecturas.
+- En posiciones de plantilla de chat la lente puede escribir la plantilla, entrar en bucles o devolver lecturas vacías; se recomienda ban_template=True, que está desactivado por defecto.
+- Incluso con el ban, al final de un turno las lecturas suelen ser texto genérico de cierre ("The user's inquiry has been addressed…") o una predicción del siguiente mensaje del usuario.
+- La lente no blanqueada puede escribir  a partir de tokens ordinarios en aproximadamente el 1,4% de las muestras.
+- Licencia no disponible: no se puede confirmar el uso comercial.
+- Idiomas soportados no disponibles; las lecturas de ejemplo están en inglés.
+- Riesgo de alucinación en las lecturas: el texto generado es una interpretación del vector, no una etiqueta verificada.
+- Sesgos conocidos: no disponibles.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/agu18dec/final_olens_whitened
-- Lente B (hermana): https://huggingface.co/agu18dec/final_olens
+- Lente hermana (lens B): https://huggingface.co/agu18dec/final_olens
 - Estudio de ablaciones: https://huggingface.co/agu18dec/olens-ablations
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-27B
+- Cargador olens.py: incluido en el repositorio agu18dec/final_olens_whitened (descarga con huggingface-cli)
+- Paper, blog, repositorio de código y demos: no disponibles en la información proporcionada.

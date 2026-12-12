@@ -2,54 +2,53 @@
 
 ## Resumen
 
-COMFYUI_GIF_and_Webp_delay_aware_interpolation_tool_and_workflow es un conjunto de nodos personalizados para ComfyUI, desarrollado por el usuario Swooftee, que permite interpolar fotogramas de GIF y WebP animados preservando la temporada de retardos (delays) por fotograma del archivo original. No es un modelo de aprendizaje automatico entrenado, sino una herramienta de procesamiento de imagen que orquesta modelos de interpolacion de fotogramas existentes (RIFE o FILM) dentro del ecosistema de ComfyUI.
+COMFYUI_GIF_and_Webp_delay_aware_interpolation_tool_and_workflow no es un modelo de IA en sentido estricto, sino un conjunto de nodos personalizados para ComfyUI orientados a la interpolacion de fotogramas en GIF y WebP animados. Lo desarrolla el usuario Swooftee y se distribuye bajo licencia MIT. Su proposito es resolver un problema concreto del procesado de animaciones: los nodos de interpolacion habituales en ComfyUI asignan un retardo uniforme a todos los fotogramas, lo que rompe el ritmo original de animaciones en las que algunos fotogramas se mantienen mas tiempo en pantalla.
 
-El problema que resuelve es concreto: los GIF y WebP animados no suelen tener una tasa de fotogramas estable; algunos fotogramas se mantienen durante mas tiempo para crear efectos ritmicos. Los nodos de interpolacion clasicos de ComfyUI asignan el mismo retardo a todos los fotogramas, lo que rompe ese ritmo. Esta herramienta redistribuye los retardos originales entre los fotogramas interpolados y puede deduplicar fotogramas repetidos, ademas de ofrecer ajustes para bucles sin costura, seleccion automatica del factor de interpolacion y guardado sin perdida mediante FFmpeg.
+La herramienta redistribuye los retardos de cada fotograma de forma proporcional tras la interpolacion, y ademas deduplica fotogramas repetidos sumando su retardo al fotograma que se conserva. Para generar los fotogramas intermedios emplea los modelos RIFE o FILM, con preferencia por RIFE segun las pruebas del autor. Incluye utilidades adicionales como conversion entre GIF y WebP, ajuste automatico de la tasa de interpolacion y guardado sin perdidas mediante FFmpeg.
 
-Es relevante para creadores de animacion y artistas digitales que trabajan con GIF/WebP en ComfyUI y necesitan mantener la fidelidad temporal del original. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, un tamano de 0.0 GB y licencia MIT.
+El repositorio tiene un tamano de 0.0 GB, no registra descargas y cuenta con un like. No es un modelo con pesos publicados en el repositorio, sino un paquete de codigo y un workflow de ejemplo. Su relevancia es practica para artistas y desarrolladores que trabajan con animacion cuadro a cuadro dentro de ComfyUI y necesitan preservar la cadencia temporal original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (herramienta de nodos personalizados para ComfyUI, no es un modelo neuronal) |
+| Arquitectura | no disponible (conjunto de nodos personalizados para ComfyUI; usa modelos RIFE o FILM para interpolacion) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Parametros activos | no aplica |
+| Longitud de contexto | no aplica |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (nodos personalizados de ComfyUI; no contiene pesos de modelo) |
+| Formato de pesos | no disponible (el repositorio contiene nodos y workflow, no pesos de modelo) |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un modelo con arquitectura transformer ni de un sistema entrenado con datos. Es un conjunto de nodos personalizados para ComfyUI escritos por el autor, que delega la interpolacion de fotogramas en modelos externos: RIFE o FILM. Segun el autor, RIFE ofrece mejores resultados en el 90 % de los casos.
+El repositorio no contiene un modelo entrenado, sino codigo de nodos personalizados que orquestan modelos de interpolacion de fotogramas externos (RIFE y FILM). La logica principal reside en el tratamiento de los retardos por fotograma: lee el delay de cada frame del GIF o WebP de entrada, interpola los fotogramas intermedios con el modelo elegido y redistribuye los retardos originales entre los fotogramas nuevos segun los ajustes del usuario.
 
-La innovacion principal no esta en el modelo de interpolacion, sino en la logica de gestion temporal: el nodo calcula los retardos por fotograma del GIF/WebP de entrada y los redistribuye entre los fotogramas nuevos generados por interpolacion, en lugar de aplicar un retardo uniforme. Tambien incluye deduplicacion de fotogramas identicos, sumando su retardo a un unico fotograma, y un modo de bucle sin costura que interpola entre el ultimo y el primer fotograma. El guardado sin perdida utiliza FFmpeg, que debe estar instalado en el sistema. No se dispone de informacion sobre volumen de datos de entrenamiento ni sobre tecnicas de RLHF/DPO, ya que no aplica.
+Entre las funciones tecnicas destacan la deduplicacion de fotogramas identicos consecutivos (eliminando los repetidos y acumulando su retardo en uno solo), un modo para hacer bucles sin costura interpolando el ultimo y el primer fotograma, la seleccion automatica de la tasa de interpolacion para acercarse al maximo de fps que admite el formato, y opciones de guardado sin perdidas mediante FFmpeg. No se dispone de informacion sobre datos de entrenamiento, RLHF/DPO ni innovaciones de atencion, ya que no se entrena ningun modelo en este repositorio.
 
 ## Capacidades
 
-- Interpolacion de GIF y WebP animados con modelos RIFE o FILM.
-- Redistribucion de retardos por fotograma para preservar el ritmo original de la animacion.
-- Deduplicacion de fotogramas repetidos, acumulando su retardo en un unico fotograma.
-- Interpolacion de bucle sin costura (interpola el ultimo y el primer fotograma).
-- Seleccion automatica del factor de interpolacion para acercarse al maximo de FPS soportado por GIF.
-- Guardado sin perdida mediante FFmpeg para mantener la nitidez del original.
-- Deduccion automatica del retardo de los fotogramas base para redistribuirlo a los interpolados.
+- Interpolacion de fotogramas en GIF y WebP animados respetando el retardo individual de cada fotograma.
+- Deduplicacion automatica de fotogramas repetidos con reasignacion de su retardo.
+- Redistribucion automatica del delay de los fotogramas base hacia los fotogramas interpolados.
+- Interpolacion de bucle sin costura entre el ultimo y el primer fotograma.
+- Seleccion automatica de la tasa de interpolacion optima segun el GIF de entrada.
+- Conversion entre GIF y WebP.
 - Carga por arrastrar y soltar o seleccion de archivo para interpolacion por lotes.
-- Configuracion del nombre de archivo de salida con sufijo personalizado y sufijo de multiplicacion de interpolacion (por ejemplo, `1234_interpolated_x4.gif`).
-- Conversion facil entre GIF y WebP.
-- Incluye un workflow funcional de ejemplo dentro de los archivos de los nodos.
+- Guardado configurable con ubicacion, nombre base y sufijo de multiplicacion de interpolacion.
+- Guardado sin perdidas mediante FFmpeg para preservar la nitidez del original.
+- Soporte de dos motores de interpolacion: RIFE y FILM.
 
 ## Casos de uso
 
-- Restauracion de animaciones GIF con ritmo variable: el nodo detecta los retardos irregulares del original y los redistribuye entre los fotogramas interpolados, manteniendo pausas y efectos de retencion sin romper el tempo.
-- Interpolacion de animaciones pixel art o sprite sheets: al deduplicar fotogramas repetidos y preservar retardos, evita artefactos de interpolacion en animaciones con fotogramas mantenidos intencionadamente.
-- Creacion de bucles perfectos para GIF de fondo: la opcion de bucle sin costura interpola el ultimo y el primer fotograma, util para animaciones que se repiten en web o en presentaciones.
-- Conversion por lotes de GIF a WebP: el nodo de carga permite seleccionar un archivo para procesar varios elementos, y la conversion entre formatos facilita la optimizacion de peso para web.
-- Comparacion antes/despues de interpolacion: el guardado con sufijo de multiplicacion (`_x4`, etc.) permite identificar rapidamente las versiones interpoladas y comparar resultados.
-- Pipeline de postproduccion en ComfyUI: integrado en un workflow existente, permite interpolar animaciones generadas por otros nodos de ComfyUI antes de exportarlas, con guardado sin perdida mediante FFmpeg.
-- Preparacion de animaciones para redes sociales: la seleccion automatica del factor de interpolacion acerca la animacion al maximo de FPS de GIF, mejorando la fluidez percibida sin superar los limites del formato.
+- Restauracion de animaciones con cadencia irregular: el nodo conserva los tiempos originales de cada fotograma, por lo que animaciones con pausas intencionadas mantienen su ritmo tras interpolar.
+- Suavizado de animaciones cuadro a cuadro: se duplica o cuadruplica la tasa de fotogramas de un GIF manteniendo la sensacion temporal del autor, util para portfolios y publicaciones en redes.
+- Creacion de bucles perfectos: el modo de interpolacion del ultimo y primer fotograma permite generar GIF que se repiten sin salto visible, adecuado para banners y stickers.
+- Conversion de formato en pipelines de assets: la conversion GIF a WebP y viceversa facilita adaptar material grafico a los requisitos de distintas plataformas.
+- Interpolacion por lotes: la seleccion de archivo permite procesar un conjunto de animaciones de forma desatendida dentro de un workflow de ComfyUI.
+- Comparacion antes/despues: los sufijos configurables en el guardado permiten organizar resultados por factor de interpolacion para evaluar la calidad.
+- Preparacion de material para videojuegos o interfaces: el guardado sin perdidas con FFmpeg ayuda a mantener la nitidez cuando la animacion se reescala o se integra en otros entornos.
 
 ## Benchmarks y rendimiento
 
@@ -57,38 +56,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del modelo de interpolacion subyacente (RIFE o FILM) y de la resolucion de los GIF/WebP procesados.
-- GPU recomendadas: no disponible; el autor no especifica requisitos minimos de GPU.
-- Compatibilidad con GPU de consumo: no disponible; al ejecutarse dentro de ComfyUI, hereda los requisitos del entorno ComfyUI y del modelo de interpolacion elegido.
-- Opciones de despliegue: ComfyUI con nodos personalizados; requiere FFmpeg instalado en el sistema para el guardado sin perdida.
-- Latencia y throughput: no disponibles. El autor advierte que en GIF de alta resolucion con factores de interpolacion altos el consumo de RAM puede provocar errores OOM.
+- VRAM estimada: no disponible; depende del modelo de interpolacion (RIFE o FILM) y de la resolucion de los fotogramas.
+- GPU recomendadas: no disponibles en la informacion proporcionada; al ejecutarse dentro de ComfyUI, se aplican los requisitos habituales de este entorno para los modelos de interpolacion.
+- Compatibilidad con GPU de consumo: no disponible de forma explicita; depende del modelo RIFE/FILM cargado.
+- Opciones de despliegue: ComfyUI con nodos personalizados; requiere FFmpeg instalado en el sistema para el guardado sin perdidas.
+- Latencia y throughput: no disponibles.
+- Nota de memoria: el autor advierte que en GIF de alta resolucion con tasas de interpolacion elevadas el consumo de RAM puede provocar errores OOM.
 
 ## Comparativa con modelos similares
 
-| Herramienta | Tipo | Gestion de retardos por fotograma | Modelos de interpolacion | Licencia | Disponibilidad |
+| Herramienta | Tipo | Tratamiento del delay | Motores | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| COMFYUI_GIF_and_Webp_delay_aware_interpolation_tool_and_workflow | Nodos personalizados ComfyUI | Si (redistribucion y deduplicacion) | RIFE, FILM | MIT | Hugging Face |
-| Nodos de interpolacion clasicos de ComfyUI | Nodos integrados en ComfyUI | No (retardo uniforme) | Variable | Segun ComfyUI | Incluidos en ComfyUI |
-| Herramientas de interpolacion generica de video (por ejemplo, FFmpeg minterpolate) | Herramienta de linea de comandos | No especifico para retardos GIF/WebP | Algoritmos propios de FFmpeg | Segun FFmpeg | Amplia |
+| COMFYUI_GIF_and_Webp_delay_aware_interpolation_tool_and_workflow | Nodos ComfyUI | Si, por fotograma y con deduplicacion | RIFE, FILM | MIT | Hugging Face |
+| Nodos de interpolacion clasicos de ComfyUI | Nodos ComfyUI | No, delay uniforme | RIFE, FILM u otros | segun nodo | Ecosistema ComfyUI |
+| Interpolacion manual en herramientas de video | Software de edicion | Manual | Variable | propietaria o libre | Variable |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
+La diferencia principal frente a los nodos de interpolacion convencionales es el tratamiento del retardo por fotograma y la deduplicacion, que evitan la perdida de ritmo en animaciones con tiempos irregulares.
 
 ## Limitaciones y advertencias
 
-- Los GIF/WebP tienen un maximo de 50 FPS; superar ese limite hace que la animacion se reproduzca mas lenta.
-- Las imagenes animadas con mas de 25 FPS no se pueden interpolar sin ralentizar ligeramente el GIF.
-- Las imagenes animadas convertidas desde video suelen tener 30 FPS o mas, por lo que son malos candidatos para esta herramienta.
-- En GIF de alta resolucion con factores de interpolacion altos, el consumo de RAM puede ser excesivo y provocar errores OOM.
-- El guardado sin perdida requiere FFmpeg instalado en el sistema.
-- El autor describe la herramienta como "vibecoded" durante unas semanas, lo que sugiere un nivel de madurez y pruebas limitado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso comunitario.
-- No es un modelo de lenguaje ni un modelo neuronal entrenado; no aplica el riesgo de alucinacion ni sesgos de datos de entrenamiento.
-- Licencia MIT: permite uso comercial y modificacion, pero no se especifican garantias ni soporte.
+- Los GIF y WebP tienen un maximo de 50 fps; superarlo hace que la animacion se reproduzca mas lenta.
+- Las animaciones con mas de 25 fps no se pueden interpolar sin ralentizar ligeramente el resultado.
+- Las animaciones convertidas desde video suelen tener 30 fps o mas y son malos candidatos para esta herramienta.
+- En GIF de alta resolucion con tasas de interpolacion altas el consumo de RAM puede causar errores OOM.
+- El guardado sin perdidas requiere FFmpeg instalado en el sistema.
+- No se dispone de informacion sobre sesgos, alucinacion o limitaciones idiomaticas porque no se trata de un modelo de lenguaje.
+- La calidad de la interpolacion depende del modelo RIFE o FILM subyacente; el autor indica que RIFE funciona mejor en la mayoria de los casos.
+- El repositorio no incluye pesos de modelo; su uso depende de tener los modelos de interpolacion disponibles en ComfyUI.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Swooftee/COMFYUI_GIF_and_Webp_delay_aware_interpolation_tool_and_workflow
-- ComfyUI: https://github.com/comfyanonymous/ComfyUI
-- RIFE (modelo de interpolacion): no disponible en la informacion proporcionada
-- FILM (modelo de interpolacion): no disponible en la informacion proporcionada
-- FFmpeg: https://ffmpeg.org
+- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la informacion disponible.

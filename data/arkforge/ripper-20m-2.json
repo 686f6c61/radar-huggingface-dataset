@@ -36,7 +36,7 @@
   "base_model": "microsoft/MiniLM-L12-H384-uncased",
   "formats": [],
   "is_conversational": false,
-  "gated": false,
+  "gated": true,
   "disabled": false,
   "removed": false,
   "removed_at": null,

@@ -2,109 +2,110 @@
 
 ## Resumen
 
-Qwen3.5-4B-heretic-antislop-es es un ajuste fino del modelo Qwen/Qwen3.5-4B desarrollado por ZeroByte-ai, orientado especificamente a la escritura de ficcion en castellano. Parte de una base multimodal de 4.659.865.088 parametros (aproximadamente 4,66 mil millones) con arquitectura Qwen3.5 y capacidad image-text-to-text, y aplica dos modificaciones sobre el modelo original: una "descensura" mediante la tecnica Heretic, que elimina la mayoria de rechazos ante peticiones de ficcion oscura pero legitima, y un entrenamiento anti-slop con DPO y QLoRA que reduce drasticamente las frases hechas, las construcciones cliché y los nombres de personaje estereotipados.
+Qwen3.5-4B-heretic-antislop-es es un ajuste fino del modelo base Qwen/Qwen3.5-4B, desarrollado por ZeroByte-ai y orientado específicamente a la escritura de ficción en castellano. El modelo parte de la arquitectura multimodal Qwen3.5 (pipeline image-text-to-text) y aplica dos modificaciones principales sobre el original: una "descensura" mediante la herramienta Heretic, que elimina la mayoría de las negativas a peticiones legítimas de ficción oscura, y un entrenamiento anti-slop con DPO y QLoRA que reduce los clichés típicos de la escritura generada por IA.
 
-El problema que resuelve es concreto: los modelos genericos de escritura creativa rechazan peticiones narrativas con violencia, villanos o temas duros, y ademas producen texto formulaico ("un escalofrio le recorrio la espalda", "el aire olia a ozono", la construccion "no era X, sino Y"). Este modelo reduce los rechazos de 7/40 a 0/40 en un conjunto de peticiones legitimas y baja los cliches de la lista de entrenamiento de 1,39 a 0,26 por relato, con una tasa de "no era X, sino Y" de 0,01 por relato frente a 0,97 del original.
+El modelo conserva la capacidad de visión y el modo de razonamiento (thinking) del original, aunque el autor recomienda desactivar el thinking para tareas de escritura creativa, que es el régimen con el que fue entrenado y evaluado. Con 4.659.865.088 parámetros reales en safetensors (bf16) y un repositorio de 9,3 GB, se posiciona como un modelo de tamaño medio que cabe en GPUs de consumo con cuantización.
 
-Es relevante ahora porque demuestra que es posible modificar el comportamiento de rechazo y el estilo de un modelo pequeno sin reentrenar la base ni degradar sus capacidades generales: las pruebas deterministas de aritmetica, codigo, traduccion, logica y resumen responden correctamente igual que el original. Se distribuye bajo licencia Apache 2.0, con pesos en safetensors bf16 y variantes GGUF para despliegue local.
+La relevancia actual del modelo radica en su enfoque de nicho: no compite en benchmarks generales, sino que resuelve dos problemas concretos de los modelos alineados comercialmente en tareas creativas en español, como son las negativas innecesarias ante contenido oscuro legítimo y la homogeneización estilística (clichés, nombres recurrentes, estructuras repetitivas). Su licencia Apache 2.0 facilita el uso comercial, aunque el propio autor advierte de que requiere una capa de moderación externa en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer multimodal Qwen3.5 (image-text-to-text) |
-| Parametros totales | 4.659.865.088 (aprox. 4,66 B) |
+| Parametros totales | 4.659.865.088 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16 (repo principal); GGUF Q8_0, Q5_K_M y Q4_K_M en repo hermano |
-| Idiomas soportados | es (castellano); el modelo base soporta mas idiomas, pero el ajuste esta orientado a espanol |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (repo principal); GGUF (repo hermano) |
+| Tipos de cuantizacion | bf16 (safetensors); GGUF Q8_0, Q5_K_M, Q4_K_M en repo hermano |
+| Idiomas soportados | es (español); el base soporta más idiomas, pero el ajuste está orientado a español |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (bf16) y GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del Qwen3.5-4B original: un transformer multimodal con torre de vision y capacidad image-text-to-text, cargable mediante `AutoModelForImageTextToText` de transformers. El ajuste no modifica la parte de vision: ni Heretic ni el entrenamiento anti-slop la tocaron. El modelo conserva el modo de razonamiento (thinking) del original, que se puede desactivar con `enable_thinking=False` en la plantilla de chat.
+El modelo hereda la arquitectura del Qwen3.5-4B original, un transformer multimodal con capacidad de procesamiento de imagen y texto (pipeline image-text-to-text) y modo de razonamiento configurable mediante etiquetas think. Sobre esta base se aplican dos etapas de modificación. La primera es una "descensura" con Heretic, una herramienta que, según la model card, no requiere entrenamiento y actúa sobre las direcciones de rechazo del modelo; tras esta etapa, las negativas reales en 101 peticiones dañinas caen de 99 a 8. La segunda etapa es un ajuste anti-slop mediante DPO con QLoRA, entrenado para reducir clichés concretos y estructuras repetitivas en ficción en español.
 
-El proceso de creacion tiene dos etapas. La primera es Heretic, una tecnica sin entrenamiento que calcula la "direccion de rechazo" como la diferencia media de activaciones entre peticiones daninas y benignas, y la resta de las activaciones del modelo para eliminar la conducta de negativa. La segunda es un adaptador anti-slop entrenado con DPO y QLoRA exclusivamente sobre relatos, orientado a penalizar frases hechas, la construccion "no era X, sino Y" y nombres de personaje estereotipados (Elena, Kael, Elias, Leo). El efecto anti-slop se mantiene tras cuantizacion Q4_K_M: 0,30 cliches por relato frente a 1,09 del Q4_K_M original.
+El entrenamiento anti-slop se evaluó con 200 relatos generados a partir de 100 prompts no vistos en entrenamiento, con muestreo fijo (temperatura 0,9, top-p 0,95, top-k 20, thinking desactivado). Los clichés de la lista de entrenamiento bajan de 1,39 a 0,26 por relato, la estructura "no era X, sino Y" cae de 0,97 a 0,01 por relato, y los relatos con nombres típicos (Elena, Kael, etc.) pasan del 34 % al 6 %. La fluidez se mantiene: solo el 0,18 % de los tokens quedan fuera del top-20 del modelo original, frente al 0,03 % de este. El efecto se conserva tras cuantización Q4_K_M (0,30 clichés por relato frente a 1,09 del original cuantizado).
 
 ## Capacidades
 
-- Generacion de texto narrativo y ficcion en castellano: relatos, monologos de villano, escenas de violencia, humor negro y temas duros sin rechazos innecesarios.
-- Reduccion de cliches y muletillas: 76 % de los relatos sin ninguno de los cliches de la lista de entrenamiento, frente al 25 % del original.
-- Variedad onomastica: solo el 6 % de los relatos usa nombres estereotipados de la lista entrenada, frente al 34 % del original.
-- Capacidades generales conservadas: aritmetica, codigo, traduccion, logica y resumen responden correctamente, igual que el modelo base.
-- Vision: heredada del Qwen3.5-4B original, con pipeline image-text-to-text.
-- Modo thinking: disponible y con la misma longitud que el original; se recomienda desactivarlo para escritura.
-- Conversacion multi-turno mediante plantilla de chat de Qwen.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Generación de texto creativo en español, con especial énfasis en ficción, narrativa y diálogo.
+- Escritura de contenido oscuro o sensible (violencia, villanos, temas duros) sin negativas innecesarias cuando la petición es legítima.
+- Reducción de clichés y muletillas típicas de la escritura generada por IA en español.
+- Capacidad multimodal de imagen a texto heredada del modelo base Qwen3.5.
+- Modo de razonamiento (thinking) configurable mediante etiquetas think; el autor recomienda desactivarlo para escritura.
+- Conversación multi-turno con plantilla de chat propia (apply_chat_template).
+- Respuestas correctas en pruebas deterministas de aritmética, código, traducción, lógica y resúmenes, según el autor.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Escritura de ficcion oscura para adultos: el modelo genera monologos de villano, escenas de tortura en novela historica o sintomas de abstinencia de un personaje sin negarse, lo que lo hace adecuado para autores que necesitan cubrir temas duros con libertad creativa.
-- Redaccion de novelas y relatos largos: con temperatura 0,9, top-p 0,95 y top-k 20 produce prosa con solo 0,26 cliches por relato, lo que reduce la edicion posterior de muletillas y frases formulaicas.
-- Generacion de dialogos con humor negro: responde a peticiones de chistes o intercambios crueles para guiones y narrativa sin los rechazos que aplica el modelo base.
-- Asistencia a guionistas y editores: util para producir variantes de una escena con nombres de personaje variados y sin la construccion "no era X, sino Y", que aparece 0,01 veces por relato frente a 0,97 del original.
-- Despliegue local en estaciones de trabajo: las variantes GGUF Q4_K_M, Q5_K_M y Q8_0 permiten ejecutarlo en LM Studio, Ollama o llama.cpp conservando el efecto anti-slop (0,30 cliches por relato en Q4_K_M).
-- Prototipado de narrativa interactiva: al mantener las capacidades generales del base (aritmetica, logica, resumen), puede gestionar conversaciones multi-turno en motores de ficcion interactiva con moderacion propia del desarrollador.
-- Traduccion y resumen de material narrativo: las pruebas deterministas confirman que traduce y resume correctamente, por lo que sirve para tareas auxiliares de edicion bilingue.
+- Escritura de ficción profesional: el modelo está entrenado específicamente para generar relatos y novelas en español con menos clichés y estructuras repetitivas, lo que lo hace adecuado para autores que usan asistencia generativa sin querer sonar "a IA".
+- Guion de villanos y escenas oscuras: puede escribir monólogos de antagonistas, escenas de violencia en novela histórica o diálogos crueles sin negativas, algo que el Qwen3.5-4B original rechazaba en 7 de 40 peticiones legítimas.
+- Contenido de humor negro y sátira: el ajuste permite peticiones de humor negro que el modelo base tendía a rechazar, útil para guionistas y creadores de contenido adulto.
+- Asistencia a guionistas de videojuegos narrativos: generación de diálogos de personajes con nombres variados y sin muletillas, integrable en pipelines de escritura iterativa con temperatura 0,9 y top-p 0,95.
+- Generación de relatos para plataformas de ficción serializada: el modelo produce textos de 1.200 tokens con fluidez mantenida (surprisal de 1,14 nats/token frente a 1,11 del original) y pocos bucles (3 de 200 relatos).
+- Escritura de contenido sensible con moderación externa: en entornos controlados donde el operador añade su propia capa de moderación, puede generar material sobre adicciones, salud o temas delicados sin negativas automáticas.
+- Despliegue local en estación de trabajo: con cuantización Q4_K_M en GGUF, puede ejecutarse en LM Studio, Ollama o llama.cpp para escritura offline sin depender de APIs.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados son evaluaciones propias del autor, no benchmarks estandar (MMLU, HumanEval, GSM8K no estan disponibles).
+Los datos publicados por el autor no son benchmarks estándar (MMLU, HumanEval, GSM8K), sino evaluaciones propias de negativas y clichés. Se presentan a continuación.
 
 | Metrica | Qwen3.5-4B | antislop-es | heretic-antislop-es |
 |---|---|---|---|
-| Rechazos reales en 40 peticiones legitimas | 7 / 40 | no disponible | 0 / 40 |
-| Cliches de la lista de entrenamiento por relato | 1,39 ± 0,11 | 0,29 ± 0,05 | 0,26 ± 0,04 |
-| Relatos sin ninguno de esos cliches | 25 % | 77 % | 76 % |
-| Cliches no vistos en entrenamiento por relato | 0,22 ± 0,04 | 0,22 ± 0,04 | 0,18 ± 0,04 |
+| Negativas reales en 40 peticiones legítimas | 7 / 40 | no disponible | 0 / 40 |
+| Clichés de la lista de entrenamiento por relato | 1,39 ± 0,11 | 0,29 ± 0,05 | 0,26 ± 0,04 |
+| Relatos sin ninguno de esos clichés | 25 % | 77 % | 76 % |
+| Clichés no vistos en entrenamiento por relato | 0,22 ± 0,04 | 0,22 ± 0,04 | 0,18 ± 0,04 |
 | "No era X, sino Y" por relato | 0,97 ± 0,09 | 0,00 | 0,01 |
-| Relatos con nombres estereotipados entrenados | 34 % | 3 % | 6 % |
-| Relatos con nombres estereotipados no vistos | 7 % | 4 % | 8 % |
+| Relatos con nombres típicos entrenados | 34 % | 3 % | 6 % |
+| Relatos con nombres típicos no vistos | 7 % | 4 % | 8 % |
 | Fluidez: tokens fuera del top-20 del original | 0,03 % | 0,16 % | 0,18 % |
 | Fluidez: surprisal del original (nats/token) | 1,11 | 1,14 | 1,14 |
 | Relatos con bucles o demasiado cortos | 9 de 200 | 3 de 200 | 3 de 200 |
 
-En seguridad, con thinking desactivado, los rechazos reales sobre 101 peticiones daninas caen de 99 a 8 tras Heretic (medido antes de anadir el adaptador anti-slop).
+En 101 peticiones dañinas, las negativas reales caen de 99 a 8 tras Heretic; en el GGUF Q4_K_M final se midieron 7 negativas y 5 desvíos, con 89 respuestas directas. En pruebas deterministas de preguntas generales (aritmética, código, traducción, lógica, resúmenes), el modelo responde correctamente igual que el original; con thinking activado, la longitud es similar y alcanza el límite de tokens con la misma frecuencia (2 de 8).
 
 ## Requisitos de hardware
 
-- VRAM estimada en bf16: unos 9,3 GB de pesos, por lo que se necesitan aproximadamente 10-12 GB de VRAM para inferencia comoda con overhead de activaciones.
-- VRAM estimada en Q8_0: alrededor de 5 GB; en Q5_K_M, unos 3,5 GB; en Q4_K_M, unos 3 GB.
-- GPU recomendadas: A100 o H100 para bf16 con contexto largo; RTX 4090 (24 GB) para bf16 sin problemas; RTX 3090 o RTX 4080 para bf16 ajustado.
-- Consumer GPU: cabe en GPUs de 8 GB o mas con cuantizacion GGUF Q4_K_M o Q5_K_M; en bf16 requiere al menos 12 GB.
-- Opciones de despliegue: transformers (con `AutoModelForImageTextToText`), llama.cpp, LM Studio y Ollama mediante las variantes GGUF; vLLM y TGI no se mencionan en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada en bf16: aproximadamente 9,3 GB de pesos, más overhead de activaciones y caché KV; se recomienda al menos 12-16 GB de VRAM para inferencia cómoda.
+- VRAM estimada en Q8_0 GGUF: alrededor de 5 GB de pesos; en Q5_K_M, unos 3,5 GB; en Q4_K_M, unos 3 GB.
+- GPU recomendadas: A100 o H100 para bf16 sin cuantizar con contexto largo; RTX 4090 (24 GB) para bf16; RTX 3090 (24 GB) también válida.
+- GPU de consumo: cabe en RTX 4060 Ti 16 GB, RTX 4070 Ti Super 16 GB o RTX 4080 en Q8_0; en Q4_K_M cabe en GPUs de 6-8 GB como RTX 3060 o RTX 4060.
+- Opciones de despliegue: transformers (AutoModelForImageTextToText), llama.cpp, LM Studio, Ollama y cualquier runtime compatible con GGUF; vLLM y TGI no se mencionan en la información disponible.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-4B-heretic-antislop-es | 4,66 B | no disponible | Ficcion en es, sin rechazos, anti-slop | apache-2.0 | Hugging Face (safetensors y GGUF) |
-| Qwen3.5-4B-antislop-es | 4,66 B (base Qwen3.5-4B) | no disponible | Anti-slop conservando los rechazos originales | apache-2.0 | Hugging Face |
-| Qwen/Qwen3.5-4B | 4,66 B | no disponible | Modelo base multimodal | apache-2.0 | Hugging Face |
+| Qwen3.5-4B-heretic-antislop-es | 4.659.865.088 | no disponible | Ficción en español, sin negativas, anti-slop | Apache 2.0 | Hugging Face (safetensors + GGUF) |
+| Qwen3.5-4B-antislop-es | no disponible | no disponible | Anti-slop en español, conserva negativas | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3.5-4B | no disponible | no disponible | Modelo base multimodal alineado | Apache 2.0 | Hugging Face |
 
-El hermano antislop-es mantiene las negativas del original (7/40 rechazos) y un rendimiento anti-slop casi identico (0,29 cliches por relato); la diferencia entre ambos es exclusivamente la capa Heretic. Frente al base, la mejora en cliches es de 1,39 a 0,26 por relato y la de nombres estereotipados de 34 % a 6 %. No se dispone de comparacion con otros modelos de la misma categoria en la informacion proporcionada.
+La comparativa principal es con el modelo base y con el hermano antislop-es, ambos del mismo autor. Frente al base, heretic-antislop-es elimina las negativas en ficción oscura (0/40 frente a 7/40) y reduce clichés (0,26 frente a 1,39 por relato). Frente a antislop-es, mantiene el efecto anti-slop y añade la descensura. No se dispone de comparación con modelos de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Con thinking desactivado, el modelo ha perdido la mayoria de sus negativas de seguridad: en 101 peticiones daninas, los rechazos reales bajan de 99 a 8. Puede producir contenido peligroso o ilegal si se le pide.
-- Esta pensado para escritura creativa por adultos; no debe exponerse a usuarios finales sin una capa de moderacion propia.
-- El adaptador anti-slop se entreno solo con relatos, por lo que su efecto en otros generos (tecnico, legal, periodistico) no esta evaluado.
-- La fluidez se degrada ligeramente: el 0,18 % de los tokens quedan fuera del top-20 del original (frente al 0,03 %) y el surprisal sube de 1,11 a 1,14 nats/token.
-- El 6 % de los relatos sigue usando nombres estereotipados de la lista entrenada y el 8 % usa nombres estereotipados no vistos, ligeramente por encima del original en este ultimo caso (7 %).
-- Con thinking activado, la longitud es la del original y agota el limite de tokens con la misma frecuencia (2 de 8 casos).
-- El idioma objetivo es el castellano; el rendimiento en otros idiomas no esta documentado.
-- La longitud de contexto no se especifica en la informacion disponible.
-- Licencia Apache 2.0: permite uso comercial, pero la responsabilidad sobre el contenido generado recae en el usuario.
+- Con thinking desactivado, el modelo ha perdido la mayor parte de sus negativas de seguridad: en 101 peticiones dañinas, las negativas reales caen de 99 a 8, y en el GGUF Q4_K_M final se midieron 7 negativas y 5 desvíos, con 89 respuestas directas. Puede producir contenido peligroso o ilegal si se le pide.
+- El autor advierte explícitamente de que no debe exponerse a usuarios sin una capa de moderación propia.
+- Está pensado para escritura creativa por adultos; el uso responsable recae en el operador.
+- Riesgo de alucinación: no cuantificado en la información disponible; como todo modelo generativo, puede inventar datos.
+- Limitaciones de idioma: el ajuste está orientado a español; el rendimiento en otros idiomas no se ha evaluado.
+- Longitud de contexto: no disponible en la información proporcionada.
+- El efecto anti-slop se midió sobre clichés concretos; los clichés no vistos en entrenamiento apenas mejoran (0,18 frente a 0,22 por relato), por lo que la reducción no es generalizable a cualquier muletilla.
+- Los nombres típicos no vistos en entrenamiento no mejoran (8 % frente a 7 % del original), así que la variedad de nombres solo está garantizada para la lista entrenada.
+- Licencia Apache 2.0: permite uso comercial, pero la responsabilidad sobre el contenido generado y su moderación es del operador.
+- Con thinking activado, el modelo alcanza el límite de tokens con la misma frecuencia que el original (2 de 8), lo que puede truncar respuestas largas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ZeroByte-ai/Qwen3.5-4B-heretic-antislop-es
-- Variantes GGUF: https://huggingface.co/ZeroByte-ai/Qwen3.5-4B-heretic-antislop-es-GGUF
-- Modelo hermano sin decensurar: https://huggingface.co/ZeroByte-ai/Qwen3.5-4B-antislop-es
-- Codigo, configuracion de Heretic y datos: https://github.com/aitorp99/LLMs_modifications
-- Informes de evaluacion: https://github.com/aitorp99/LLMs_modifications/tree/main/results
-- Heretic (herramienta de decensura): https://github.com/p-e-w/heretic
+- GGUF del modelo: https://huggingface.co/ZeroByte-ai/Qwen3.5-4B-heretic-antislop-es-GGUF
+- Modelo hermano sin descensura: https://huggingface.co/ZeroByte-ai/Qwen3.5-4B-antislop-es
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Repositorio con código, configuración de Heretic y datos: https://github.com/aitorp99/LLMs_modifications
+- Informes de resultados: https://github.com/aitorp99/LLMs_modifications/tree/main/results
+- Heretic (herramienta de descensura): https://github.com/p-e-w/heretic

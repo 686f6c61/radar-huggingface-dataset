@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "davidheineman/r1-1.5b-reuse-set-splitting-1-question",
+  "slug": "davidheineman-r1-1-5b-reuse-set-splitting-1-question",
+  "author": "davidheineman",
+  "url": "https://huggingface.co/davidheineman/r1-1.5b-reuse-set-splitting-1-question",
+  "created_at": "2026-12-11T23:05:33.000Z",
+  "updated_at": "2026-12-11T23:11:52.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "safetensors",
+    "science-of-rl-data",
+    "reinforcement-learning",
+    "text-generation",
+    "base_model:deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B",
+    "base_model:adapter:deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 73911504,
+  "storage_human": "74 MB",
+  "context_length": null,
+  "base_model": "deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Wikipedia 和 Wikia 哪个是维基百科；它们和维基解密有什么联系？",
+      "url": "https://www.zhihu.com/question/24790852",
+      "snippet": "Aug 9, 2014 · Wikipedia（维基百科），是由 维基媒体基金会 运营的非盈利在线百科全书计划，采用 wiki 软件架构（mediawiki），由 …Read more"
+    },
+    {
+      "title": "6个简单步骤注册Wikipedia账号 - 百度知道",
+      "url": "https://zhidao.baidu.com/question/2215483994157458188.html",
+      "snippet": "Feb 13, 2025 · 6个简单步骤注册Wikipedia账号步骤如下:1.在网页浏览器中访问维基百科的账户创建页面。您可以使用台式机或移动浏 …Read more"
+    },
+    {
+      "title": "wikipedia中的pedia在这个词里有什么具体含义？_百度知道",
+      "url": "https://zhidao.baidu.com/question/994562419309312219.html",
+      "snippet": "wikipedia中的pedia在这个词里有什么具体含义？在Wikipedia这个广受欢迎的在线百科全书项目中，\"pedia\"一词的内涵其实源自拉丁 …Read more"
+    },
+    {
+      "title": "如果 Wikipedia 是一本书，它该有多厚？ - 知乎",
+      "url": "https://www.zhihu.com/question/27264726",
+      "snippet": "据我所知欧美出现过不少付费打印邮寄 Wikipedia 的服务，尤其是欧洲，毕竟有很多小语种的 Wikipedia 内容总量比英文版要少几个数 …Read more"
+    }
+  ]
+}

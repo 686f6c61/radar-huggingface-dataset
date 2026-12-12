@@ -2,77 +2,81 @@
 
 ## Resumen
 
-FSH-TAL es un modelo de localizacion temporal de acciones (Temporal Action Localization, TAL) especializado en el analisis de comportamiento de peces ciclidos. Ha sido desarrollado por bds062 y presentado en el taller CV4Ecology de ECCV 2026, bajo el titulo "Automated Temporal Localization of Behavior in Cichlid Fish with Few-Shot Trajectory Tokens". El modelo aborda el problema de identificar automaticamente cuando ocurren comportamientos especificos en secuencias de video, un reto relevante para la investigacion etologica y ecologica.
+FSH-TAL es un modelo de localización temporal de acciones (temporal action localization, TAL) especializado en el análisis automatizado del comportamiento de peces cíclidos. Lo desarrolla el autor bds062 y se presenta como el material de pesos asociado al artículo "Automated Temporal Localization of Behavior in Cichlid Fish with Few-Shot Trajectory Tokens", aceptado en WACV 2027. El modelo resuelve el problema de identificar y delimitar en el tiempo qué comportamiento ejecuta un pez dentro de una grabación de vídeo, a partir de trayectorias extraídas previamente con SAM 3.1.
 
-La arquitectura se basa en un backbone denominado Trokens++ MIL (Multiple Instance Learning), que procesa tokens de trayectoria para localizar comportamientos en el tiempo. El repositorio incluye dos ficheros: un checkpoint entrenado sobre las 17 grabaciones completas del dataset bds062/cichlid-behavior-pairs (63 MB) y el backbone preentrenado (537 MB). El modelo esta disenado para funcionar en regimen de few-shot, lo que permite adaptarse a nuevas categorias de comportamiento con pocos ejemplos etiquetados.
+A diferencia de los modelos de lenguaje, FSH-TAL no procesa texto ni genera respuestas: es un localizador de acciones sobre secuencias de trayectorias. Se compone de un backbone MIL denominado Trokens++ (537 MB) entrenado sobre las 17 grabaciones del conjunto, y de un localizador ligero (63 MB) que produce las predicciones temporales. El repositorio incluye además los cinco localizadores de validación cruzada de 5 folds y los bancos de características asociados, lo que facilita la reproducibilidad del artículo.
 
-La relevancia actual del modelo radica en la creciente demanda de herramientas automatizadas para el monitoreo del comportamiento animal, donde los metodos manuales son costosos y dificilmente escalables. Su enfoque en pocos ejemplos y su especializacion en una especie concreta lo convierten en una propuesta interesante para la comunidad de vision por computador aplicada a la ecologia, aunque su licencia aun no esta definida y su uso en produccion requiere contacto previo con los autores.
+Su relevancia actual reside en el enfoque few-shot sobre tokens de trayectoria: en lugar de depender de grandes volúmenes de vídeo anotado, trabaja con representaciones de trayectoria derivadas de un modelo de segmentación (SAM 3.1) y generaliza con pocos ejemplos por comportamiento. El repositorio ocupa 6,0 GB, no registra descargas y la licencia está pendiente de finalización.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Trokens++ MIL backbone (basado en tokens de trayectoria) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | other (license-tbd, pendiente de publicacion) |
-| Formato de pesos | PyTorch (.pt) |
+| Arquitectura | Localizador temporal sobre backbone MIL Trokens++ (tokens de trayectoria) |
+| Parametros totales | no disponible (pesos: 63 MB localizador + 537 MB backbone) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (secuencias de trayectoria a 4 fps en sesiones de 24 s) |
+| Tipos de cuantizacion | no disponible (pesos en formato PyTorch `.pt`) |
+| Idiomas soportados | no aplica (modelo de vídeo, no de texto) |
+| Licencia | other / license-tbd (pendiente de finalizar con la publicación) |
+| Formato de pesos | PyTorch `.pt` (checkpoints y backbone) y `.npy` (bancos de características) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura de FSH-TAL se compone de dos elementos principales: un backbone Trokens++ MIL y un checkpoint de localizacion temporal. El backbone procesa tokens de trayectoria, una representacion intermedia que codifica el movimiento de los peces a lo largo del tiempo, y emplea un esquema de Multiple Instance Learning para aprender a partir de videos etiquetados a nivel de clip o de secuencia, sin necesidad de anotaciones frame a frame. Este enfoque reduce significativamente el coste de anotacion, un factor critico en datasets biologicos.
+FSH-TAL se apoya en un backbone de Multiple Instance Learning (MIL) llamado Trokens++, que opera sobre tokens de trayectoria en lugar de píxeles de vídeo. Las entradas provienen de seguimientos generados con SAM 3.1 usando el prompt "fish", transmitidos a 4 fps en sesiones de 24 segundos. Sobre esas representaciones, el localizador produce intervalos temporales con puntuación de comportamiento, evaluados mediante mAP a umbrales de IoU entre 0,1 y 0,7.
 
-El entrenamiento se realizo sobre el dataset bds062/cichlid-behavior-pairs, que contiene 17 grabaciones de peces ciclidos. El checkpoint principal (fshtal_release.pt) fue entrenado sobre la totalidad de las grabaciones, mientras que el backbone (backbone_release.pt) se proporciona como modelo preentrenado para fine-tuning o extraccion de caracteristicas. No se especifica el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO, por lo que estos datos no estan disponibles.
+El entrenamiento se realizó sobre las 17 grabaciones del conjunto de datos `bds062/cichlid-behavior-pairs`. El repositorio publica dos configuraciones: un modelo "release" entrenado con las 17 grabaciones y cinco localizadores de validación cruzada de 5 folds, donde cada fold se entrena con las 13-14 grabaciones restantes y se evalúa con el banco de características de su fold. Cada localizador de validación cruzada se puntúa en su época final, obteniendo 41,0 de mAP medio (IoU 0,1-0,7) sobre las 17 grabaciones retenidas. No se detalla en la información disponible la composición exacta del dataset, el uso de RLHF/DPO (no aplicable a esta tarea) ni innovaciones adicionales como decodificación especulativa.
 
 ## Capacidades
 
-- Localizacion temporal de comportamientos en video: identifica el intervalo temporal exacto en el que ocurre un comportamiento determinado dentro de una secuencia de video.
-- Few-shot learning: disenado para adaptarse a nuevas categorias de comportamiento con un numero reducido de ejemplos etiquetados.
-- Procesamiento de trayectorias: utiliza tokens de trayectoria como entrada, lo que permite modelar el movimiento de los peces de forma compacta y eficiente.
-- Especializacion en peces ciclidos: entrenado especificamente para esta especie, con potencial de transferencia a otras especies con fine-tuning.
-- Integracion con backbone MIL: el backbone Trokens++ MIL puede reutilizarse como extractor de caracteristicas para otras tareas de analisis de comportamiento.
-- No se han documentado capacidades de generacion de texto, tool calling, agentes, vision generalista ni soporte multilingue, ya que el modelo esta orientado exclusivamente a la tarea de TAL en video.
+- Localización temporal de comportamientos de cíclidos en vídeo, delimitando intervalos de inicio y fin.
+- Clasificación de comportamientos a partir de trayectorias de seguimiento generadas por SAM 3.1.
+- Aprendizaje few-shot: los localizadores de validación cruzada se entrenan con 13-14 grabaciones y generalizan a grabaciones no vistas.
+- Procesamiento de secuencias de trayectoria muestreadas a 4 fps en sesiones de 24 segundos.
+- Evaluación con métricas estándar de TAL (mAP a IoU 0,1-0,7).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües; no es un modelo generativo de texto.
 
 ## Casos de uso
 
-- Investigacion etologica automatizada: los investigadores pueden utilizar FSH-TAL para analizar largas grabaciones de peces ciclidos y extraer automaticamente la linea temporal de comportamientos como cortejo, agresion o alimentacion, reduciendo horas de anotacion manual.
-- Monitoreo de bienestar animal en acuarios y piscifactorias: el modelo puede integrarse en sistemas de camaras para detectar comportamientos anormales o estresantes en tiempo real, facilitando la intervencion temprana.
-- Estudio de efectos farmacologicos o toxicológicos: en experimentos donde se evalua el impacto de sustancias en el comportamiento, FSH-TAL permite cuantificar cambios en la frecuencia y duracion de comportamientos de forma objetiva y reproducible.
-- Analisis de dinamicas sociales: al localizar temporalmente interacciones entre individuos, el modelo ayuda a estudiar jerarquias, territorialidad y patrones de apareamiento en poblaciones de ciclidos.
-- Generacion de datasets anotados: el backbone preentrenado puede emplearse para pre-anotar nuevos videos, que luego se refinan manualmente, acelerando la creacion de datasets a mayor escala.
-- Transferencia a otras especies: con fine-tuning sobre un pequeno conjunto de ejemplos de otra especie de pez, el modelo podria adaptarse a nuevos dominios, aprovechando su capacidad few-shot.
+- Análisis etológico automatizado: el modelo permite anotar automáticamente intervalos de comportamiento en grabaciones de laboratorio, sustituyendo el etiquetado manual y reduciendo el coste de estudios de conducta en cíclidos.
+- Reproducción de experimentos de WACV 2027: los cinco folds y sus bancos de características permiten replicar exactamente las métricas del artículo sin reentrenar el backbone.
+- Evaluación de nuevos backbones de seguimiento: al separar el backbone de características del localizador, se puede sustituir SAM 3.1 por otro tracker y medir el impacto en mAP con los mismos folds.
+- Detección de eventos de comportamiento en vídeo de larga duración: con sesiones de 24 s a 4 fps, el modelo puede encadenarse sobre grabaciones continuas para generar líneas temporales de actividad.
+- Filtrado y curación de datasets de comportamiento animal: el localizador puede preetiquetar candidatos que después revisa un experto, acelerando la construcción de corpus anotados.
+- Investigación comparativa entre especies o condiciones: al ser few-shot, permite adaptar el localizador a nuevos conjuntos de grabaciones con pocas muestras y comparar patrones temporales entre grupos experimentales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El modelo se presenta en un taller cientifico (CV4Ecology, ECCV 2026) y los datos cuantitativos de rendimiento, como mAP, precision temporal o comparativas con otros modelos de TAL, no estan incluidos en la model card ni en los resultados de busqueda web.
+| Metrica | Valor | Condiciones |
+|---|---|---|
+| mAP medio (IoU 0,1-0,7) | 41,0 | Media de los 5 localizadores de validación cruzada sobre las 17 grabaciones retenidas |
+
+No se han publicado en la información disponible resultados comparativos con otros modelos de TAL ni desgloses por umbral de IoU.
 
 ## Requisitos de hardware
 
-- Tamano del repositorio: 0.6 GB en total, con un checkpoint de 63 MB y un backbone de 537 MB.
-- VRAM estimada para inferencia: no disponible. Dado el tamano del backbone (537 MB), se estima que podria ejecutarse en GPUs con 8 GB de VRAM o menos, aunque no se proporcionan datos oficiales.
-- GPU recomendadas: no disponible. Para el backbone de 537 MB, una GPU de gama media como una RTX 3060 o superior seria suficiente para inferencia, pero no hay confirmacion oficial.
-- Compatibilidad con GPU de consumo: probablemente si, dado el tamano reducido de los pesos, pero no confirmado.
-- Opciones de despliegue: no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI. El formato .pt sugiere un flujo de trabajo basado en PyTorch, posiblemente con scripts propios del repositorio GitHub.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible; los pesos del localizador (63 MB) y del backbone (537 MB) son ligeros, pero el coste real depende del extractor de trayectorias SAM 3.1.
+- GPU recomendadas: no disponible en la información proporcionada; por el tamaño de los pesos, una GPU consumer reciente sería suficiente para el localizador, mientras que SAM 3.1 requiere más memoria.
+- Cabe en GPU consumer: probable para el localizador y el backbone por su tamaño en disco, aunque no se confirma en la documentación.
+- Opciones de despliegue: no disponible; el repositorio de GitHub del autor es la referencia para el pipeline de uso.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han encontrado en la informacion proporcionada modelos comparables de localizacion temporal de comportamiento animal, ni datos de rendimiento que permitan establecer una comparativa objetiva.
+No disponible. La información proporcionada no incluye comparaciones con otros modelos de localización temporal de acciones ni con sistemas de análisis de comportamiento animal.
 
 ## Limitaciones y advertencias
 
-- Licencia no definida: el modelo se distribuye bajo una licencia "TBD" (por determinar). Los autores solicitan contacto antes de cualquier reutilizacion, lo que impide su uso comercial o academico sin autorizacion explicita.
-- Especializacion limitada: entrenado exclusivamente para peces ciclidos, su rendimiento en otras especies o entornos no esta garantizado sin fine-tuning.
-- Sin datos de rendimiento publicados: no se han proporcionado metricas de precision o recall, lo que impide evaluar su eficacia real frente a alternativas.
-- Dependencia del dataset: el modelo se entreno sobre 17 grabaciones, un volumen reducido que puede limitar su generalizacion a variaciones de iluminacion, angulo de camara o densidad de peces.
-- Riesgo de sesgo en la anotacion: al ser un dataset creado por un unico autor, los comportamientos anotados pueden reflejar criterios subjetivos o no cubrir toda la variabilidad etologica de la especie.
-- Sin soporte para otros formatos de peso: los pesos se distribuyen unicamente en formato .pt de PyTorch, lo que puede dificultar su integracion en pipelines que requieran ONNX, TensorRT u otros formatos optimizados.
+- Licencia pendiente de finalizar (license-tbd): es necesario contactar con los autores antes de cualquier reutilización, incluido el uso comercial.
+- Modelo específico de dominio: entrenado únicamente con cíclidos y con el pipeline de seguimiento SAM 3.1; su generalización a otras especies o trackers no está validada.
+- Dependencia del extractor de trayectorias: la calidad de las predicciones está condicionada por los seguimientos de SAM 3.1 con el prompt "fish".
+- Riesgo de falsos positivos y negativos en la delimitación temporal, con mAP medio de 41,0 que deja margen de mejora.
+- Sin datos publicados sobre sesgos, robustez ante oclusiones, cambios de iluminación o variaciones de resolución.
+- No es un modelo de lenguaje: no admite instrucciones en lenguaje natural ni genera texto explicativo.
+- El repositorio no registra descargas y la documentación de uso está fuera de la model card, en el repositorio de GitHub.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bds062/fsh-tal
-- Repositorio GitHub: https://github.com/bds062/FSH-TAL
 - Dataset asociado: https://huggingface.co/datasets/bds062/cichlid-behavior-pairs
+- Código y pipeline: https://github.com/bds062/FSH-TAL

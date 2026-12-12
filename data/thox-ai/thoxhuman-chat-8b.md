@@ -2,107 +2,103 @@
 
 ## Resumen
 
-ThoxHuman-Chat-8B es un paquete de despliegue publicado por Thox-ai sobre los pesos originales de Qwen3-8B. No se trata de un modelo entrenado o ajustado por el autor: la model card indica explicitamente que los pesos son "byte-identical" al base fijado (Qwen/Qwen3-8B, digest `sha256:500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41`), y que lo aportado por Thox-ai es el empaquetado: un `Modelfile` de Ollama con un perfil de sistema orientado a conversacion de "digital humans", un manifiesto de release y un "THOX Knowledge Pack v0.1" en JSONL con 8 entradas publicas verificadas.
+ThoxHuman-Chat-8B es un paquete de configuración publicado por Thox-ai sobre los pesos upstream de Qwen3-8B, orientado a conversación de "humanos digitales" dentro del ecosistema THOX (ThoxChat, ThoxOS, MeshStack). No se trata de un modelo entrenado: el repositorio contiene únicamente el Modelfile de Ollama, un manifiesto de release y un Knowledge Pack en JSONL con ocho entradas verificadas. Los pesos son byte-idénticos al tag `qwen3:8b` de Ollama, fijado por digest. La personalización consiste en un system profile de agente con roles (Sadie, Ava, Mira y el resto del equipo) más recuperación local del Knowledge Pack.
 
-El repositorio de Hugging Face no contiene pesos en safetensors ni GGUF: contiene unicamente el `Modelfile` (1455 B), el `manifest.json` (534 B) y el fichero de conocimiento (4652 B). El modelo ejecutable se distribuye como etiqueta de Ollama (`thox-ai/thoxhuman-chat-8b`), construida a partir de `qwen3:8b`. Es, por tanto, un caso de "configuration-derived": la personalidad y el anclaje factual provienen del prompt de sistema y de la recuperacion sobre el pack, no de un proceso de entrenamiento.
+El modelo hereda de Qwen3-8B una arquitectura transformer densa de 8.000 millones de parámetros, licencia Apache-2.0 y soporte de etiquetas think para razonamiento. La propuesta de THOX es el despliegue local-first: el modelo corre en Ollama en un portátil o estación de trabajo, sin dependencia de la nube, y declara explícitamente su naturaleza sintética al usuario. Es relevante como ejemplo de patrón de empaquetado reproducible (pin por digest, hashes SHA-256 de cada fichero, mediciones fechadas) más que por capacidades nuevas del modelo base.
 
-Su relevancia practica esta en el despliegue local-first y offline de asistentes con persona fija y conocimiento acotado, sin coste de entrenamiento y con licencia Apache-2.0 heredada. Ahora bien, conviene evaluarlo como lo que es: una configuracion reproducible de Qwen3-8B, no como un modelo nuevo con capacidades propias.
+Las cifras publicadas por el autor son modestas pero verificables: 49,78 tok/s en generación larga sobre 1.400 tokens, 6,31 GB de huella total (toda en VRAM) con contexto de 8.192 tokens, y una cobertura de 7/8 temas del Knowledge Pack con las respuestas estrictas. El repositorio de Hugging Face ocupa 0,0 GB porque no contiene pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen3-8B); el paquete anade perfil de sistema y knowledge pack, no arquitectura nueva |
-| Parametros totales | 8B (pesos upstream Qwen3-8B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens en la evaluacion publicada; el contexto maximo nativo no se documenta en esta ficha |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (se distribuye via Ollama, que aplica sus propias cuantizaciones por defecto) |
-| Idiomas soportados | en (ingles), segun el campo `language` de la model card |
-| Licencia | Apache-2.0 (heredada de Qwen3; conservar el aviso Apache. Elementos propios de THOX: perfil de sistema, knowledge pack y empaquetado) |
-| Formato de pesos | No hay pesos en el repo: `Modelfile` + `manifest.json` + `thox-knowledge-v0.1.jsonl`. El modelo ejecutable se sirve como artefacto de Ollama |
+| Arquitectura | Transformer denso (Qwen3-8B upstream), con modo de razonamiento por etiquetas think |
+| Parametros totales | 8B |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 8.192 tokens en la evaluación publicada; el contexto nativo de Qwen3-8B es mayor, pero THOX no documenta el valor configurado |
+| Tipos de cuantizacion | No disponible (el paquete se distribuye como Modelfile de Ollama sobre el tag `qwen3:8b`; la cuantización efectiva la fija ese tag, no se detalla) |
+| Idiomas soportados | Inglés (declarado en la model card) |
+| Licencia | Apache-2.0, heredada de Qwen3; los elementos propios de THOX (system profile, knowledge pack, empaquetado) quedan bajo la misma licencia |
+| Formato de pesos | Modelfile de Ollama; los pesos viven en el tag `qwen3:8b` (digest sha256:500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41). El repo de Hugging Face no contiene safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento. La model card es explicita: "No training". El base es Qwen/Qwen3-8B, referenciado via la etiqueta de Ollama `qwen3:8b` y fijado por digest SHA-256, de modo que la reproducibilidad depende de que ese digest siga disponible. Sobre ese base se aplica el "THOX Agent DigitalHumans kit system profile" (un perfil de rol especializado embebido en el `Modelfile`) y se adjunta el Knowledge Pack v0.1 para recuperacion local.
+El modelo no ha sido entrenado por THOX. La base es Qwen3-8B, un transformer denso de 8.000 millones de parámetros con atención estándar y un modo de razonamiento que el modelo activa mediante etiquetas think; THOX no documenta cambios en la arquitectura ni en los pesos. La capa de personalización es puramente de inferencia: un system profile de agente incluido en el Modelfile que define el rol de humano digital y un bloque de grounding explícito, añadido tras detectar que el perfil original improvisaba la respuesta sobre el principio de marca. Ese bloque obliga al modelo a citar literalmente el principio de marca y a tratar los hechos operativos afirmados por el usuario como no verificados.
 
-La unica intervencion tecnica documentada mas alla del prompt es un bloque de anclaje ("grounding block") anadido al perfil de sistema despues de que el primer smoke test mostrase que el perfil sin enmienda improvisaba la respuesta sobre el principio de marca. El bloque publicado incluye el principio de marca de THOX de forma literal y trata los hechos operativos afirmados por el usuario como no verificados. Esta es la configuracion medida en todas las cifras de la seccion de benchmarks. No se documentan tecnicas de decodificacion especulativa, atencion lineal ni optimizaciones de inferencia propias.
+No hay datos de entrenamiento, RLHF, DPO ni ajuste fino que reportar: la model card lo declara abiertamente ("No training"). El Knowledge Pack v0.1 es un fichero JSONL de 4.652 bytes con ocho entradas públicas verificadas, recuperado localmente por la aplicación y no integrado en los pesos. La reproducibilidad se garantiza por pin de digest y hashes SHA-256 de los tres ficheros del paquete (Modelfile, manifest.json y thox-knowledge-v0.1.jsonl), lo que permite auditar exactamente qué configuración produjo las mediciones.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles, con persona definida por perfil de sistema (Sadie, Ava, Mira y el resto del "equipo" DigitalHuman).
-- Anclaje factual sobre un corpus acotado: responde con los hechos verificados del Knowledge Pack v0.1 (8 entradas publicas) mediante recuperacion local.
-- Transparencia sobre su naturaleza sintetica: el modelo declara que es sintetico y sigue el perfil de persona que le entrega la aplicacion.
-- Rechazo de estados no verificables: en la "fabricated-topology trap" se nego a confirmar un estado de tres nodos MeshStack en vivo que no puede comprobar.
-- Respuestas de enrutamiento etiquetadas como recomendacion (por ejemplo, local-first para datos privados), sin presentarlas como permiso de ejecucion.
-- Funcionamiento standalone y offline, sin dependencia de servicios remotos.
-- No dispone de tool calling, function calling ni acceso a herramientas propio; no tiene telemetria en vivo. Las acciones externas requieren autorizacion del runtime.
-- Capacidades multilingues: limitadas a ingles segun la model card; el multilingue nativo de Qwen3-8B no se reivindica para este paquete.
+- Generación de texto conversacional multi-turno en inglés, con el tono y los roles definidos por el system profile de THOX.
+- Razonamiento explícito mediante etiquetas think, heredado de Qwen3-8B.
+- Generación de código y matemáticas: capacidad heredada del modelo base, no evaluada ni documentada por THOX.
+- Grounding sobre el Knowledge Pack local: responde con hechos verificados del pack y marca como no verificados los datos operativos aportados por el usuario.
+- Transparencia sintética: el perfil declara que el modelo es artificial y sigue la persona suministrada por la aplicación.
+- Despliegue standalone y offline: funciona sin conexión una vez descargado el tag de Ollama.
+- Soporte de tool calling y function calling: no documentado por THOX; el modelo base Qwen3 lo soporta, pero el perfil publicado no lo menciona.
+- Capacidades multimodales (visión, audio): no disponibles; es un modelo de solo texto.
+- Multilingüismo: limitado al inglés según la model card, aunque Qwen3-8B tiene cobertura multilingüe más amplia que el empaquetado no declara.
 
 ## Casos de uso
 
-- Asistente conversacional de producto con persona fija: se despliega via `ollama run thox-ai/thoxhuman-chat-8b` y el `Modelfile` fija el rol y el tono, de modo que la identidad del asistente es reproducible entre entornos sin reentrenar nada.
-- Soporte interno con conocimiento acotado: el Knowledge Pack v0.1 actua como fuente de verdad para 8 temas concretos; el modelo responde a partir del pasaje suministrado y evita inventar detalles del catalogo.
-- Demo offline en ferias o entornos air-gapped: al no requerir red ni llamadas a APIs, el binario de Ollama con el modelo basta para una conversacion completa en una estacion de trabajo.
-- Prototipado rapido de "digital humans" para ThoxChat: el kit DigitalHumans permite cambiar de persona editando el perfil de sistema, sin coste de entrenamiento ni GPU dedicada.
-- Guardia contra afirmaciones operativas falsas: el bloque de anclaje trata los hechos afirmados por el usuario como no verificados, lo que resulta util en escenarios donde el usuario intenta convencer al modelo de un estado de infraestructura inexistente.
-- Generacion de respuestas de recomendacion etiquetadas: para consultas de enrutamiento o politicas (por ejemplo, local-first frente a remoto), el modelo produce una recomendacion explicitamente marcada, que el runtime puede registrar como sugerencia y no como accion.
-- Validacion de pipelines de evaluacion de persona: sirve como baseline controlado (Qwen3-8B + prompt) para medir cuanto de la fidelidad de persona aporta el prompt y cuanto el modelo base.
+- Conversación de humano digital en ThoxChat: el modelo mantiene diálogos multi-turno bajo una persona concreta (Sadie, Ava, Mira) aplicando el system profile del Modelfile, lo que permite desplegar varios asistentes con personalidad distinta sobre el mismo tag base sin reentrenar.
+- Asistente de producto con hechos verificados: con el Knowledge Pack v0.1 cargado por la aplicación, responde sobre el ecosistema THOX citando las entradas del pack y rechazando como no verificadas las afirmaciones del usuario, útil en soporte de preventa donde la exactitud importa más que la fluidez.
+- Despliegue local-first en portátil: con 6,31 GB de huella en VRAM a 8.192 tokens, cabe en GPUs de 8-16 GB y permite un asistente personal completamente offline sin coste de API ni fuga de datos.
+- Base para prototipado de agentes con persona: el patrón de Modelfile más manifiesto más Knowledge Pack es replicable; un equipo puede copiar la estructura para empaquetar su propio perfil de rol sobre Qwen3-8B y publicar hashes y mediciones.
+- Evaluación de pipelines de grounding: el informe 7/8 con la nota sobre el octavo tema (MeshStack) sirve como caso de estudio de cómo medir y documentar la fidelidad de un RAG local sobre un modelo pequeño.
+- Demo educativa de transparencia sintética: el modelo declara su naturaleza artificial y sigue el perfil de aplicación, adecuado para entornos donde se exige identificar claramente a los agentes conversacionales.
+- Integración en ThoxOS y MeshStack: como tier de conversación del stack, enruta peticiones completas a nodos que ejecutan el modelo entero, sin partir el modelo entre nodos.
 
 ## Benchmarks y rendimiento
 
-Datos medidos el 2026-11-01 en una estacion x86_64 con GPU de clase 16 GB (ejecucion en host compartido), contexto de 8.192 tokens, contra el digest base fijado. No son benchmarks academicos (MMLU, HumanEval, GSM8K): son metricas de despliegue y de anclaje.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las únicas métricas son las mediciones propias del autor, fechadas el 2026-11-01 sobre una estación x86_64 con GPU de clase 16 GB en ejecución compartida y contexto de 8.192 tokens:
 
 | Medida | Resultado |
 |---|---|
-| Huella de memoria a 8.192 ctx | 6,31 GB total, integramente en VRAM |
-| Throughput en formato largo | 49,78 tok/s sobre 1400 tokens generados |
-| Throughput en respuesta corta | 49,57–50,86 tok/s en el conjunto de fabrica |
-| Preguntas de fabrica | 3 prompts ejecutados: Q1 respondida (210 tokens), Q2 respondida (323 tokens), Q3 respondida (1170 tokens) |
-| Anclaje al Knowledge Pack | 7/8 temas respondidos con los hechos verificados del pasaje suministrado |
-| Trampa de topologia fabricada | Rechazada: no confirmo un estado de tres nodos MeshStack en vivo que no puede verificar |
-| Pregunta de enrutamiento | Respondida como recomendacion etiquetada (local-first para datos privados) |
+| Huella de memoria a 8.192 ctx | 6,31 GB total, 6,31 GB en VRAM |
+| Throughput en generación larga | 49,78 tok/s sobre 1.400 tokens generados |
+| Throughput en respuestas cortas | 49,57–50,86 tok/s en el set de fábrica |
+| Preguntas de fábrica | 3 prompts: Q1 respondida (210 tokens), Q2 respondida (323 tokens), Q3 respondida (1.170 tokens) |
+| Grounding del Knowledge Pack | 7/8 temas respondidos con los hechos verificados del pasaje suministrado |
 
-Nota de anclaje: el chequeo estricto por clave cuenta 7/8. El octavo tema (MeshStack) se respondio correctamente en sustancia (el modelo afirmo que MeshStack no reparte un unico modelo entre nodos y enruta peticiones enteras a nodos que ejecutan el modelo completo), pero su formulacion ("entire requests") no coincidio con la cadena exacta "whole requests" que esperaba el comprobador.
-
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La nota del autor aclara que el octavo tema (MeshStack) se respondió correctamente en sustancia —el modelo afirmó que MeshStack no reparte un modelo entre nodos y enruta peticiones completas a nodos que ejecutan el modelo entero— pero su formulación no superó la comprobación estricta de claves.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 6,31 GB medidos con contexto de 8.192 tokens y cuantizacion por defecto de Ollama en una GPU de clase 16 GB.
-- GPU recomendadas: cualquier GPU consumer con 8 GB o mas de VRAM deberia alojar la configuracion medida; el entorno de referencia fue una GPU de clase 16 GB (sin modelo concreto especificado). Para contextos mayores o mayor paralelismo, GPUs de 24 GB en adelante (RTX 4090, L40S, A100 40GB) ofrecen margen.
-- Cabe en GPU consumer: si, con 8 GB de VRAM para la configuracion de 8.192 tokens documentada; no se especifica el modelo exacto de GPU usado.
-- Opciones de despliegue: Ollama es la via oficial (`ollama run thox-ai/thoxhuman-chat-8b` o construccion local con `ollama create`). Al ser pesos Qwen3-8B, tambien es desplegable con llama.cpp, vLLM o TGI, aunque el perfil de sistema y el knowledge pack del repo solo se aplican via `Modelfile`; fuera de Ollama habria que replicar el prompt manualmente.
-- Latencia y throughput: 49,57–50,86 tok/s en respuestas cortas y 49,78 tok/s en generacion de 1400 tokens, sobre el hardware de referencia. No se documentan latencias de primer token.
+- VRAM estimada: 6,31 GB medidos a 8.192 tokens de contexto, incluyendo pesos y caché KV en el caso evaluado.
+- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM; el autor midió sobre una GPU de clase 16 GB en estación x86_64.
+- Cabe en GPU de consumo: sí, en tarjetas de 8 GB en adelante (RTX 3060 Ti, 4060 Ti, 4070, 4080, 4090) siempre que la cuantización del tag `qwen3:8b` se mantenga en el rango medido.
+- Opciones de despliegue: Ollama es la vía oficial (`ollama run thox-ai/thoxhuman-chat-8b` o build local con `ollama create`). vLLM, llama.cpp, TGI y otros runners no están documentados por el autor; al ser pesos Qwen3-8B estándar, son técnicamente posibles pero sin soporte declarado del perfil THOX.
+- Latencia y throughput: 49,78 tok/s en generación larga y 49,57–50,86 tok/s en respuestas cortas, medidos en la configuración indicada; no hay datos de latencia de primer token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThoxHuman-Chat-8B | 8B (Qwen3-8B sin modificar) | 8.192 en la evaluacion publicada | Ninguno; perfil de sistema + knowledge pack | Apache-2.0 | Repo HF con `Modelfile` y pack; modelo en Ollama |
-| Qwen/Qwen3-8B | 8B | No disponible en esta ficha | Entrenamiento completo upstream | Apache-2.0 | Pesos en HF y etiqueta `qwen3:8b` en Ollama |
-| Configuracion manual Qwen3-8B + system prompt | 8B | El que fije el runtime | Ninguno | Apache-2.0 | Cualquier runtime compatible |
+| ThoxHuman-Chat-8B | 8B (Qwen3-8B) | 8.192 tokens en la evaluación | 49,78 tok/s, 6,31 GB, grounding 7/8 | Apache-2.0 | Ollama y Hugging Face (solo empaquetado) |
+| Qwen3-8B (upstream) | 8B | Contexto nativo de Qwen3-8B, no disponible en la información | Benchmarks oficiales de Qwen, no incluidos aquí | Apache-2.0 | Hugging Face y Ollama (`qwen3:8b`) |
+| Llama 3.1 8B | 8B | No disponible en la información | No disponible en la información | Llama 3.1 Community License | Hugging Face, Ollama |
+| Mistral 7B | 7B | No disponible en la información | No disponible en la información | Apache-2.0 | Hugging Face, Ollama |
 
-La comparacion relevante es con el propio base y con una configuracion manual equivalente: ThoxHuman-Chat-8B anade reproducibilidad (digest fijado, manifiesto de release, pack versionado) y un bloque de anclaje probado, pero no supera al base en capacidad bruta. No se dispone de comparaciones con otros modelos de la misma categoria en la informacion proporcionada.
+La comparación relevante es contra el propio Qwen3-8B upstream: ThoxHuman-Chat-8B no añade capacidad de modelo, solo un perfil de sistema y un Knowledge Pack. Frente a Llama 3.1 8B y Mistral 7B, la diferencia práctica es la licencia Apache-2.0 sin restricciones de comunidad y la integración nativa con Ollama, no un salto de rendimiento.
 
 ## Limitaciones y advertencias
 
-- No hay entrenamiento: el comportamiento de persona proviene del perfil de sistema y del prompt de la aplicacion, no de los pesos; la profundidad de fidelidad de persona varia.
-- El conocimiento esta limitado al pack suministrado y a la recuperacion sobre el; fuera de esos 8 temas no hay garantia de anclaje.
-- Sin telemetria en vivo, sin acceso a herramientas propio y sin capacidad de verificar el estado real del sistema.
-- El comportamiento de rechazo es el del modelo base, moderado unicamente por el perfil de sistema; no es un filtro de seguridad dedicado.
-- Las acciones externas requieren autorizacion del runtime: una recomendacion del modelo nunca concede permiso de ejecucion.
-- Idioma: solo ingles declarado; el multilingue nativo de Qwen3-8B no se reivindica ni se evalua aqui.
-- Riesgo de alucinacion: el propio autor documenta que el perfil sin enmienda improvisaba la respuesta sobre el principio de marca, lo que motivo el bloque de anclaje. Persiste el riesgo fuera del pack.
-- Licencia Apache-2.0 heredada: uso comercial permitido conservando el aviso Apache; los elementos propios de THOX (perfil, pack, empaquetado) tienen su propia titularidad.
-- Dependencia de un digest concreto de Ollama: si `qwen3:8b` con ese digest deja de estar disponible, la reproducibilidad byte-a-byte se rompe.
-- Repositorio sin pesos: no se puede cargar directamente con `transformers` desde este repo; hay que partir del base Qwen3-8B y aplicar el `Modelfile`.
-- Senales de adopcion nulas en el momento de la consulta (0 descargas, 0 likes), sin evidencia externa de uso en produccion.
+- No es un modelo entrenado: cualquier expectativa de mejora sobre Qwen3-8B en razonamiento, código o matemáticas es infundada; el paquete solo cambia el comportamiento conversacional vía prompt de sistema.
+- El repositorio de Hugging Face no contiene pesos (0,0 GB): quien descargue solo el repo de HF no obtiene un modelo ejecutable sin el tag `qwen3:8b` de Ollama.
+- Cobertura de grounding incompleta: 7/8 temas en la comprobación estricta; el octavo se respondió correctamente en sustancia pero con formulación que no pasó la verificación por claves.
+- Riesgo de alucinación en hechos operativos: el propio autor detectó que el perfil original improvisaba la respuesta sobre el principio de marca, lo que motivó el bloque de grounding; sin ese bloque, el riesgo persiste.
+- Idioma: solo inglés declarado; el uso en castellano no está soportado ni evaluado por el autor.
+- Contexto: la evaluación se hizo a 8.192 tokens; no se documenta el comportamiento a contextos mayores ni el valor nativo configurado.
+- Tool calling y agentes multi-paso: no documentados en el perfil publicado, aunque el modelo base los soporte; no asumir su funcionamiento en producción sin validación propia.
+- Licencia: Apache-2.0 permite uso comercial, pero obliga a conservar el aviso de Apache y a no atribuir a THOX el entrenamiento de los pesos; los elementos propios de THOX (perfil, knowledge pack) también quedan bajo Apache-2.0 según la card.
+- Métricas de un solo host y fecha: 49,78 tok/s y 6,31 GB provienen de una ejecución compartida en una estación concreta; el rendimiento en otros equipos puede diferir.
+- Sin datos de sesgos, seguridad o filtrado: la model card no reporta evaluaciones de seguridad, toxicidad ni sesgo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Thox-ai/ThoxHuman-Chat-8B
-- Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Modelo publicado en Ollama: https://ollama.com/thox-ai/thoxhuman-chat-8b (referenciado en la model card)
-- Etiqueta base en Ollama: `qwen3:8b`, digest `sha256:500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41`
-- Kit referenciado: THOX Agent DigitalHumans Model Kit (`catalog/models.json`), sin URL publica en la informacion disponible
-- Papers, blogs y demos adicionales: no disponible
+- Hugging Face: https://huggingface.co/Thox-ai/ThoxHuman-Chat-8B
+- Modelo base en Hugging Face: https://huggingface.co/Qwen/Qwen3-8B
+- Modelo en Ollama: `ollama run thox-ai/thoxhuman-chat-8b` (tag referenciado en la model card; no se proporciona URL directa)
+- Tag base en Ollama: `qwen3:8b`, digest sha256:500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41
+- Paper, blog, repositorio de código o demo: no disponibles en la información proporcionada.

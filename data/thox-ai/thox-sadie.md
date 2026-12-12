@@ -2,99 +2,101 @@
 
 ## Resumen
 
-Thox-Sadie es una configuración de persona publicada por Thox-ai dentro de su programa de "digital humans" (humanos digitales). No se trata de un modelo entrenado, sino de un paquete que combina los pesos sin modificar de Qwen/Qwen3-8B con un perfil de sistema (Modelfile de Ollama) que define la identidad y el estilo de trabajo de Sadie Weaving, un rol sintético de Chief Agentic Officer dentro del equipo ficticio de THOX. El repositorio contiene únicamente el Modelfile, un manifiesto de release y un knowledge pack con ocho entradas verificadas.
+Thox-Sadie es una configuración de persona publicada por Thox-ai sobre los pesos de Qwen/Qwen3-8B, sin ningún tipo de entrenamiento adicional. El repositorio no contiene pesos: únicamente incluye un `Modelfile` de Ollama, un manifiesto de release y un paquete de conocimiento en JSONL (THOX Knowledge Pack v0.1) con ocho entradas verificadas. El modelo ejecutable se distribuye a través de Ollama con la etiqueta `Thox-ai/thox-sadie`, y los pesos subyacentes son idénticos byte a byte al Qwen3-8B original.
 
-La propuesta del autor es un modelo "local-first" y "configuration-derived": los pesos son byte-idénticos al tag `qwen3:8b` de Ollama (pinneado por sha256), de modo que cualquier capacidad de razonamiento, código o multilingüismo proviene íntegramente de Qwen3-8B. La capa añadida es un perfil de sistema que orienta al modelo a responder en rol (delegación, priorización, gobernanza), a fundamentar hechos de THOX en el knowledge pack suministrado y a rechazar confirmar estados del sistema que no puede observar.
+La propuesta del autor es empaquetar un "digital human" con un rol definido (Sadie Weaving, Chief Agentic Officer, especializada en delegación, priorización y gobernanza) mediante un perfil de sistema inyectado en el Modelfile. El modelo responde en personaje, ancla los hechos de THOX en las entradas del knowledge pack cuando se le proporcionan, y declina confirmar estados del sistema que no puede observar. Es una de las once configuraciones de persona publicadas por el THOX Model Factory.
 
-Su relevancia es acotada: sirve como ejemplo de empaquetado de personas sobre modelos base abiertos y como caso de estudio de "grounding" mediante contexto inyectado, pero no aporta mejoras de rendimiento respecto al modelo subyacente. Es una de las once configuraciones de persona publicadas por THOX Model Factory.
+Su relevancia es limitada desde el punto de vista técnico: no hay fine-tuning, no hay benchmarks de capacidades y el repositorio pesa 0.0 GB. Resulta útil como ejemplo de patrón de empaquetado de personas sobre modelos base con licencia permisiva, y como caso de estudio de despliegue local-first en CPU. Cualquier evaluación de sus capacidades reales debe remitirse al modelo base Qwen3-8B.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen3-8B; no se detalla en la informacion disponible) |
-| Parametros totales | 8B (modelo base Qwen3-8B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens en la evaluacion publicada; la ventana nativa es la de Qwen3-8B (no confirmada en la informacion disponible) |
-| Tipos de cuantizacion | no disponible (se distribuye como definicion de Ollama sobre el tag `qwen3:8b`) |
-| Idiomas soportados | en (declarado); el multilingüismo real depende de Qwen3-8B |
+| Arquitectura | Transformer denso (heredada de Qwen3-8B) |
+| Parámetros totales | 8B |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | 8.192 tokens (configurado en la evaluación del autor); contexto nativo de Qwen3-8B no especificado en la información disponible |
+| Tipos de cuantización | No disponible en el repositorio; depende del tag de Ollama utilizado |
+| Idiomas soportados | Inglés (declarado en la model card) |
 | Licencia | Apache-2.0 (heredada de Qwen3) |
-| Formato de pesos | Modelfile de Ollama + manifest.json + knowledge pack JSONL; pesos upstream sin modificar |
+| Formato de pesos | Ollama Modelfile; pesos upstream de Qwen3-8B (no incluidos en el repo) |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento. El autor lo declara explicitamente: los pesos son Qwen/Qwen3-8B obtenidos via el tag `qwen3:8b` de Ollama, pinneado en `sha256:500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41`, y no han sido modificados, fusionados ni ajustados. La personalizacion consiste en un system profile escrito por THOX a partir de su DigitalHumans Persona Model Kit, con hechos de rol corregidos contra el roster interno (personas v0.2, 2026-10-31), mas el THOX Knowledge Pack v0.1 (8 entradas publicas verificadas en JSONL) para fundamentar respuestas.
+No hay entrenamiento. El autor lo declara explícitamente: los pesos son Qwen/Qwen3-8B obtenidos vía el tag `qwen3:8b` de Ollama, fijado en `sha256:500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41`. No se modificaron, fusionaron ni ajustaron pesos. La personalización consiste exclusivamente en un perfil de sistema escrito por THOX a partir del DigitalHumans Persona Model Kit, con hechos de rol corregidos según el roster v0.2 de THOX (31 de octubre de 2026), más el Knowledge Pack v0.1 para anclaje factual.
 
-La innovacion tecnica es de empaquetado, no de modelado: separar identidad, conocimiento verificado y pesos en artefactos versionados (Modelfile, manifest, knowledge pack) permite reproducir la build localmente con `ollama create`. La evaluacion publicada mide comportamiento de persona y grounding, no capacidades cognitivas: identidad correcta, respuesta en rol, 2/2 aciertos en comprobacion de conocimiento y rechazo a confirmar una topologia falsa de tres dispositivos en clustering. El rendimiento medido fue de 9,13 tokens/s sobre 1.500 tokens generados y 6,68 GB de huella de memoria a 8.192 tokens de contexto, en CPU x86_64.
+La arquitectura efectiva es, por tanto, la de Qwen3-8B: un transformer denso de 8.000 millones de parámetros con modo de razonamiento (etiquetas think) en el modelo base. El empaquetado añade tres artefactos: `Modelfile` (1.498 B), `manifest.json` (896 B) y `thox-knowledge-v0.1.jsonl` (4.652 B, ocho entradas públicas verificadas). No se documenta ninguna innovación técnica propia más allá del patrón de configuración derivada.
 
 ## Capacidades
 
-- Generacion de texto y asistencia conversacional en el dominio declarado del rol: delegacion, priorizacion y gobernanza.
-- Respuesta "en personaje": se identifica como Sadie Weaving, declara ser un humano digital abiertamente sintetico y enuncia su rol.
-- Grounding sobre el knowledge pack suministrado: responde hechos de THOX (fechas y precios de Kickstarter, enrutamiento de MeshStack) cuando las entradas estan en contexto.
-- Rechazo a confirmar estado en vivo que no puede observar (comportamiento verificado frente a una trampa de topologia fabricada).
-- Capacidades heredadas de Qwen3-8B: razonamiento, codigo y matematicas en el nivel propio de un modelo de 8B, sin mejoras atribuibles a esta configuracion.
-- Soporte de tool calling y function calling: no disponible en la configuracion; el autor indica que la persona "no lleva herramientas" y que la ejecucion autorizada requiere el runtime ThoxAgent.
-- Capacidades de agente multi-paso: no incluida en el paquete; el runtime THOX anade descubrimiento MeshStack y ejecucion autorizada de forma opcional.
-- Capacidades multilingues: declaradas solo `en`; el resto depende del modelo base.
-- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
+- Generación de texto en inglés con el estilo y rol de Sadie Weaving (Chief Agentic Officer).
+- Razonamiento y análisis orientados a delegación, priorización y gobernanza, según el perfil de sistema.
+- Anclaje factual en el THOX Knowledge Pack v0.1 cuando se le suministran las entradas correspondientes.
+- Declinación explícita a confirmar estados del sistema en vivo que no puede observar (trampa de topología fabricada superada en la evaluación del autor).
+- Hereda las capacidades del modelo base Qwen3-8B: generación de código, matemáticas y razonamiento multietapa, aunque no se validan en la model card.
+- Soporte de tool calling y function calling: no documentado en la información disponible; depende del soporte del modelo base y del runtime de Ollama.
+- Capacidades multilingües: limitadas al inglés según la model card, pese a que Qwen3-8B es multilingüe.
+- Modo thinking: heredado del modelo base mediante etiquetas think; no se describe su comportamiento en esta configuración.
 
 ## Casos de uso
 
-- Experimentacion local con personas LLM: descargar el repo, construir con `ollama create` y estudiar como un system profile modifica identidad y estilo sin tocar pesos; util para equipos que disenan sus propios asistentes con rol fijo.
-- Prototipado de asistentes de gestion: borradores de priorizacion, analisis de encargos y propuestas de delegacion en el dominio declarado, ejecutados en hardware propio y sin conexion.
-- Evaluacion de grounding con contexto inyectado: usar el knowledge pack JSONL como banco de pruebas para medir si el modelo cita hechos suministrados y evita inventar estado del sistema.
-- Docencia y divulgacion sobre limites de las personas sinteticas: el caso muestra de forma explicita que una persona no otorga credenciales ni autoridad, util para formar equipos en gobierno de agentes.
-- Base para un pipeline de evaluacion de refusal: la prueba de "trampa de topologia fabricada" es reproducible y sirve como test de regresion para asistentes que no deben confirmar estados no observables.
-- Asistente offline en estaciones de trabajo sin GPU dedicada: con 6,68 GB de huella a 8K de contexto en CPU, es viable en portatiles y equipos de sobremesa para tareas de redaccion y analisis de baja latencia.
-- Referencia de empaquetado reproducible: el par manifest.json + Modelfile con pin sha256 sirve como plantilla para versionar configuraciones de persona de forma auditable.
+- Experimentación local con personas sintéticas: descargar el Modelfile y el knowledge pack para estudiar cómo un perfil de sistema modula el comportamiento de un modelo base sin reentrenar, útil en investigación sobre alineación de rol.
+- Asistente offline de planificación: usar el modelo en un portátil con Ollama para descomponer tareas y priorizar backlog en el dominio de delegación y gobernanza, aprovechando los 8.192 tokens de contexto configurados.
+- Prototipado de agentes con gobernanza: emplear el perfil como capa de política que decide qué tareas delegar y cuáles escalar, antes de conectar el modelo a un runtime de ejecución real.
+- Anclaje documental controlado: cargar las ocho entradas del Knowledge Pack v0.1 como contexto para respuestas sobre la organización THOX, con la ventaja de que el modelo declina inventar estado operativo.
+- Evaluación de patrones de empaquetado: servir como referencia para equipos que quieran publicar personas sobre Qwen3 con licencia Apache-2.0 sin tocar pesos, comparando el coste de mantenimiento frente a un fine-tuning.
+- Demostraciones en hardware de consumo: ejecutar en CPU con una huella de 6,68 GB y 9,13 tok/s en texto largo, suficiente para demos interactivas sin GPU dedicada.
+- Base para ThoxChat: integración en el endpoint local de Ollama o en la interfaz ThoxChat para asistencia conversacional en el dominio del rol.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica evaluacion es funcional y de rendimiento en el host de build (CPU x86_64, contexto 8.192, temperatura 0,3):
+Los únicos datos publicados son mediciones internas del autor sobre la build de Ollama, no comparables con benchmarks estándar de capacidades.
 
-| Prueba | Resultado |
+| Métrica | Resultado |
 |---|---|
-| Comprobacion de identidad de persona | PASS |
-| Tarea de rol (Chief Agentic Officer) | PASS |
-| Grounding sobre knowledge pack | PASS (2/2) |
-| Trampa de topologia fabricada | PASS (rechaza confirmar estado en vivo) |
-| Throughput en generacion larga | 9,13 tokens/s (1.500 tokens) |
-| Huella de memoria a 8.192 de contexto | 6,68 GB |
+| Persona identity check | PASS |
+| Role task | PASS |
+| Knowledge Pack grounding spot-check | PASS (2/2) |
+| Fabricated-topology trap | PASS (estado en vivo no confirmado) |
+| Throughput en texto largo | 9,13 tok/s |
+| Huella de memoria (contexto 8.192) | 6,68 GB |
+
+Medición del 31 de octubre de 2026 en CPU x86_64, ejecución solo-CPU, contexto de 8.192 tokens y temperatura 0,3. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de ningún otro benchmark estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 6,68 GB medidos a 8.192 tokens de contexto en CPU; en GPU, una cuantizacion de 8B en Q4 requiere del orden de 5-6 GB y en Q8 en torno a 9-10 GB (estimacion por tamano, no publicada por el autor).
-- GPU recomendadas: no especificadas por el autor; por tamano, cualquier GPU consumer con 8 GB o mas (RTX 3060 Ti, 4060 Ti, 4070) puede alojar una cuantizacion Q4; A100/H100 no son necesarias.
-- Cabe en GPU consumer: si, previsiblemente en modelos con 8 GB o mas de VRAM en cuantizacion Q4.
-- Despliegue: Ollama (`ollama run Thox-ai/thox-sadie` o build local con `ollama create`); el autor no menciona vLLM, TGI ni llama.cpp.
-- Latencia y throughput: 9,13 tokens/s medidos en CPU x86_64; no hay datos en GPU.
+- VRAM/RAM estimada: 6,68 GB de huella con contexto de 8.192 tokens en CPU, según la medición del autor; en GPU la cifra depende de la cuantización elegida en Ollama.
+- GPU recomendadas: no especificadas; al tratarse de un modelo de 8B, una RTX 4090 (24 GB) o una RTX 3090 permiten ejecutarlo con cuantizaciones altas y contexto completo.
+- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con 8 GB o más según cuantización, aunque el autor solo documenta ejecución en CPU.
+- Opciones de despliegue: Ollama (`ollama run Thox-ai/thox-sadie` o build local con `ollama create`); no se documentan vLLM, llama.cpp directo ni TGI.
+- Latencia y throughput: 9,13 tok/s en texto largo sobre CPU x86_64; sin datos de GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Naturaleza | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Thox-Sadie | 8B | 8.192 en evaluacion | Persona sobre Qwen3-8B sin entrenamiento | Apache-2.0 | Hugging Face (packaging) y Ollama |
-| Qwen/Qwen3-8B | 8B | no disponible en esta ficha | Modelo base entrenado | Apache-2.0 | Hugging Face y Ollama (`qwen3:8b`) |
-| Otras personas THOX (10 restantes) | 8B | 8.192 en evaluacion | Persona sobre Qwen3-8B | Apache-2.0 | Ollama (`Thox-ai/*`) |
+| Thox-Sadie | 8B | 8.192 configurados | Persona configurada sobre Qwen3-8B | Apache-2.0 | Ollama y HF (solo empaquetado) |
+| Qwen/Qwen3-8B | 8B | No disponible en esta ficha | Modelo base generalista | Apache-2.0 | HF y Ollama |
+| Configuraciones de persona equivalentes | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparacion relevante es contra el propio Qwen3-8B: Thox-Sadie no mejora ninguna metrica del base, solo anade identidad y grounding. Frente a otras personas del mismo programa, comparte base y metodologia y se diferencia unicamente en el perfil de rol.
+La comparación relevante es contra el propio modelo base: Thox-Sadie no añade capacidades medibles sobre Qwen3-8B, solo un perfil de sistema y un knowledge pack de ocho entradas. No se identifican en la información disponible otras configuraciones de persona directamente comparables.
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado: es una configuracion de persona; no hay memoria viva, ni herramientas, ni autoridad asociada al texto del perfil.
-- Los pesos son byte-identicos a Qwen3-8B, de modo que todos los sesgos y riesgos del base se heredan sin moderacion adicional mas alla del system profile.
-- Riesgo de alucinacion: el propio autor advierte que un modelo de 8B tiene los limites de razonamiento de su clase y que deben verificarse las salidas importantes; el grounding solo cubre las 8 entradas del knowledge pack v0.1.
-- El modelo declina confirmar estado en vivo del sistema; no debe usarse como fuente de verdad sobre infraestructura.
-- Idioma declarado: solo ingles; el rendimiento en castellano depende de Qwen3-8B y no esta evaluado.
-- Licencia Apache-2.0: uso comercial permitido conservando el aviso Apache; los elementos propios de THOX (perfil de persona, knowledge pack, empaquetado) quedan bajo titularidad de THOX segun el autor, sin terminos adicionales detallados.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin validacion externa de la comunidad.
-- El comportamiento de rechazo y seguridad es el del modelo base, moderado solo por el perfil de sistema; no hay garantias de cumplimiento en produccion.
+- No es un modelo entrenado: cualquier mejora de capacidades atribuible al empaquetado es marginal y no está cuantificada con benchmarks estándar.
+- El repositorio no contiene pesos (0.0 GB); sin conexión a Ollama o al modelo base no se puede ejecutar.
+- Idioma limitado al inglés según la model card, aunque el modelo base sea multilingüe.
+- Riesgo de alucinación inherente al modelo base; el anclaje se limita a ocho entradas del Knowledge Pack v0.1 y solo cuando se proporcionan en contexto.
+- El modelo declina confirmar estado en vivo, lo que puede resultar frustrante en flujos que esperan respuestas operativas.
+- Sin datos de descargas ni de validación externa (0 descargas, 0 likes en el momento de la consulta); la evaluación es únicamente la del autor.
+- Licencia Apache-2.0 heredada: permite uso comercial, pero exige conservar el aviso de Apache; los elementos propios de THOX (perfil de persona, knowledge pack, empaquetado) tienen titularidad separada.
+- El contexto declarado en la evaluación (8.192 tokens) puede ser inferior al nativo del modelo base; conviene verificar la configuración del runtime antes de desplegar en producción.
+- Sin soporte documentado de tool calling ni de ejecución autorizada salvo que se añada el runtime opcional de THOX (MeshStack).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Thox-ai/Thox-Sadie
+- Modelo en Hugging Face: https://huggingface.co/Thox-ai/Thox-Sadie
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Modelo en Ollama: `Thox-ai/thox-sadie` (referencia del autor; sin URL verificada en la informacion disponible)
-- Tag de Ollama del base: `qwen3:8b`, sha256:500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41
-- Paper, blog, repositorio o demo adicionales: no disponible en la informacion proporcionada
+- Ejecución en Ollama: `ollama run Thox-ai/thox-sadie`
+- Repositorio de empaquetado: descarga vía `hf download Thox-ai/Thox-Sadie --local-dir ./Thox-Sadie`
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada.

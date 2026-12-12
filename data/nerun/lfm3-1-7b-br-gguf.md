@@ -2,86 +2,100 @@
 
 ## Resumen
 
-LFM3-1.7B-BR-GGUF es una colección de cuantizaciones GGUF del modelo LFM3-1.7B-BR, una adaptación al portugués de Brasil del modelo Liquid LFM3 de 1.700 millones de parámetros. El trabajo de cuantización lo publica el usuario nerun, mientras que el modelo base adaptado lo desarrolla fabriciocarraro. El objetivo es ofrecer una versión ligera y ejecutable en hardware de consumo (edge) que mantenga las capacidades conversacionales, de razonamiento y de tool calling del modelo original, pero con dominio del portugués brasileño.
+LFM3-1.7B-BR-GGUF es una colección de cuantizaciones GGUF del modelo fabriciocarraro/LFM3-1.7B-BR, un ajuste post-entrenamiento en portugués de Brasil sobre la base LFM3-1.7B de Liquid AI. El modelo original parte de la arquitectura LFM (Liquid Foundation Model) de Liquid AI, con aproximadamente 1.728 millones de parámetros, y ha sido adaptado para conversación, razonamiento y tool calling en portugués brasileño. Este repositorio, publicado por el usuario nerun, no entrena el modelo: se limita a generar cuantizaciones optimizadas para llama.cpp usando matrices de importancia (imatrix) calibradas con texto en inglés y portugués de Brasil.
 
-El paquete incluye una matriz de importancia (imatrix) generada con llama.cpp b12977 y un conjunto amplio de cuantizaciones que van desde IQ1_S (unos 487 MB) hasta F16/BF16 (unos 3,5 GB), lo que permite desplegar el modelo en entornos con muy poca memoria. Es relevante para desarrolladores que necesiten un asistente conversacional en pt-BR que quepa en GPUs de consumo, portátiles o incluso dispositivos de borde, sin renunciar a tool calling ni a razonamiento multi-paso.
+La relevancia de esta ficha radica en que ofrece variantes de muy bajo peso (desde ~826 MB en IQ3_XS hasta ~3,5 GB en BF16/F16) pensadas para despliegue en hardware de gama baja, incluidos equipos con GPU de consumo de 8 GB de VRAM. El autor documenta métricas de divergencia KL frente a BF16 y pruebas de velocidad en una AMD RX 6600M de 8 GB, lo que facilita la selección de la cuantización adecuada según el equilibrio entre calidad y rendimiento.
 
-La ficha describe la variante GGUF; los detalles de entrenamiento, arquitectura interna y benchmarks del modelo original no se incluyen en la información proporcionada y se marcan como no disponibles cuando corresponde.
+El modelo está etiquetado con licencia lfm1.0 (licencia propia de Liquid AI, no estándar) y soporta etiquetas think, tool calling y razonamiento multi-paso, lo que lo orienta a asistentes conversacionales y agentes ligeros en portugués. No se dispone de información sobre la longitud de contexto nativa del modelo base en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Liquid LFM3; arquitectura no detallada en la información) |
-| Parametros totales | 1.728.801.600 (1,7 B) |
-| Parametros activos | no aplica (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-IQ3_XXS, i1-Q2_K, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-IQ4_NL, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K, i1-Q8_0, BF16, F16 |
-| Idiomas soportados | portugués de Brasil (pt-BR) como idioma principal; resto no disponible |
-| Licencia | lfm1.0 (license: other, license_name: lfm1.0) |
-| Formato de pesos | GGUF (llama.cpp); requiere llama.cpp b12343 o superior |
+| Arquitectura | LFM (Liquid Foundation Model); detalles internos no disponibles |
+| Parametros totales | 1.728.801.600 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (el autor reporta hasta 262.144 tokens en pruebas de inferencia con llama.cpp, pero no se confirma como contexto nativo del modelo) |
+| Tipos de cuantizacion | i1-IQ3_XS, i1-IQ3_S, i1-IQ3_M, i1-IQ4_XS, i1-Q4_K_S, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K, Q8_0, BF16, F16 |
+| Idiomas soportados | Portugués de Brasil (principal); inglés (usado en calibración de imatrix); resto no disponible |
+| Licencia | lfm1.0 (licencia propia de Liquid AI, etiquetada como "other") |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base Liquid LFM3. Se sabe que el modelo original pertenece a la familia LFM3 de Liquid y que esta variante BR es una adaptación al portugués de Brasil realizada por fabriciocarraro sobre dicho modelo. El paquete GGUF es una cuantización con matriz de importancia (imatrix) del modelo adaptado, no un reentrenamiento.
+El modelo base fabriciocarraro/LFM3-1.7B-BR es un ajuste post-entrenamiento en portugués brasileño sobre LFM3-1.7B de Liquid AI. La arquitectura LFM de Liquid AI se describe en la documentación del fabricante, pero en la información proporcionada no se detallan los pormenores internos (tipo de atención, capas, mecanismos híbridos, etc.). El tamaño es de 1.728 millones de parámetros, lo que lo sitúa en la categoría de modelos pequeños orientados a edge y despliegue en dispositivos.
 
-El proceso de cuantización, documentado en la model card, consistió en: (1) conversión a BF16 con `convert_hf_to_gguf.py` de llama.cpp b12977; (2) cálculo de la matriz de importancia con `llama-imatrix` sobre una copia BF16, usando el dataset de calibración `calibration_datav3` de bartowski1182; y (3) generación de cada cuantización con `llama-quantize --imatrix`. El script empleado es el "Nerun's Imatrix GGUF Quantizer". No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO en el modelo base.
+Este repositorio no entrena ni ajusta el modelo: realiza la conversión a BF16 con `convert_hf_to_gguf.py` (llama.cpp b12977) y genera las cuantizaciones con `llama-quantize --imatrix`. La matriz de importancia se calculó con `llama-imatrix` sobre una copia BF16, usando la calibración `calibration_datav3` de bartowski1182 concatenada con el dataset `nerun/ptbr-imatrix-calibration`. Las cuantizaciones se validaron con `llama-perplexity --kl-divergence` sobre texto portugués de Brasil reservado, eliminando aquellas con divergencia KL media superior a 0,35 o con coincidencia de token superior inferior al 65 % frente a BF16.
 
 ## Capacidades
 
-- Generación de texto conversacional en portugués de Brasil (etiqueta `conversational`).
-- Razonamiento multi-paso (etiqueta `reasoning`).
-- Tool calling / function calling (etiqueta `tool-calling`).
-- Orientación a despliegue en edge (etiqueta `edge`), gracias a su tamaño reducido y a las cuantizaciones de baja precisión.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- Capacidades multilingües adicionales: no disponibles; el foco declarado es pt-BR.
-- Capacidades de visión o audio: no disponibles.
+- Generación de texto conversacional en portugués de Brasil, con soporte secundario de inglés.
+- Razonamiento multi-paso, con soporte de etiquetas think según los tags del repositorio.
+- Tool calling / function calling.
+- Capacidades de agente y razonamiento secuencial (multi-step reasoning).
+- Orientado a despliegue en edge y entornos con recursos limitados.
+- No se documentan capacidades de visión, audio ni otras modalidades en la información disponible.
 
 ## Casos de uso
 
-- Asistente conversacional en portugués de Brasil para atención al cliente: el modelo puede mantener diálogos multi-turno en pt-BR y desplegarse en servidores modestos usando cuantizaciones Q4_K_M o Q5_K_M (alrededor de 1,1-1,3 GB), lo que reduce costes de infraestructura.
-- Agente con tool calling en aplicaciones de negocio: la etiqueta `tool-calling` indica que puede invocar funciones externas, integrándose en flujos de reservas, consultas a bases de datos o automatización de tareas dentro de un backend en pt-BR.
-- Despliegue en dispositivos de borde (edge): con cuantizaciones IQ2/IQ3 (en torno a 600-900 MB) puede ejecutarse en portátiles, mini-PC o dispositivos con poca VRAM, habilitando asistentes locales sin conexión.
-- Prototipado rápido de chatbots en pt-BR: al ser GGUF y funcionar con llama.cpp, permite levantar un servidor local con `llama-server` en minutos para validar ideas antes de invertir en modelos mayores.
-- Razonamiento asistido en entornos con recursos limitados: la etiqueta `reasoning` sugiere uso en tareas de análisis y resolución de problemas en portugués, con la ventaja de un consumo de memoria muy bajo en cuantizaciones Q4.
-- Integración en pipelines de CI/CD o herramientas de desarrollo para generar texto y asistencia en portugués: el formato GGUF y la compatibilidad con llama.cpp facilitan su inclusión en contenedores y scripts automatizados.
-- Aplicaciones educativas o de accesibilidad en pt-BR: un modelo de 1,7 B cuantizado puede ejecutarse en equipos de bajo coste para tutoría o asistencia lingüística local.
+- Asistente conversacional en portugués de Brasil para atención al cliente: el modelo puede gestionar diálogos multi-turno y mantener contexto amplio (hasta 262.144 tokens en pruebas con llama.cpp), adecuado para chatbots de soporte en empresas brasileñas.
+- Agente ligero con tool calling: integrable en flujos que requieran invocar APIs o funciones externas (consultas a bases de datos, reservas, gestión de pedidos) gracias a su soporte de function calling.
+- Despliegue en dispositivos de gama baja: con cuantizaciones de ~826 MB (IQ3_XS) a ~1,3 GB (Q6_K), puede ejecutarse en portátiles y mini-PC sin GPU dedicada, o en GPU de consumo de 8 GB.
+- Prototipado rápido de aplicaciones en portugués: al ser GGUF compatible con llama.cpp, permite iterar localmente sin infraestructura cloud.
+- Generación de texto y resumen en portugués brasileño: útil para procesamiento de documentos, correos y contenido en dicho idioma.
+- Razonamiento asistido en matemáticas y ciencia: el autor recomienda ajustes de muestreo específicos (`--temp 1.0 --top-k 20`), lo que sugiere uso en tareas de razonamiento técnico.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye métricas de KL-divergence y throughput que permiten seleccionar la cuantización óptima para cada caso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+El autor publica métricas de inferencia en una GPU AMD RX 6600M de 8 GB VRAM, junto con divergencia KL frente a BF16 sobre texto portugués de Brasil reservado.
+
+| Cuantización | Tok/s (media ± desv.) | Contexto en 8 GB VRAM | KLD media | KLD 99 % | Coincidencia top token | PPL(Q) |
+|---|---|---|---|---|---|---|
+| BF16 | 51,76 ± 0,15 | ~259.000 | 0 | 0 | 100 % | 47,5133 ± 0,80280 |
+| Q8_0 | 87,37 ± 0,33 | 262.144 (máximo) | 0,003299 ± 0,000035 | 0,029970 | 96,292 ± 0,094 % | 47,5687 ± 0,80389 |
+| Q6_K | 106,27 ± 0,33 | 262.144 | 0,014079 ± 0,000199 | 0,148960 | 92,838 ± 0,128 % | 47,6949 ± 0,80574 |
+| Q5_K_M | 112,78 ± 0,39 | 262.144 | 0,030697 ± 0,000293 | 0,266413 | 89,213 ± 0,154 % | 48,7212 ± 0,82476 |
+| Q4_K_M | 125,92 ± 0,25 | 262.144 | 0,092006 ± 0,000772 | 0,734126 | 82,110 ± 0,190 % | 49,8188 ± 0,84430 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (según cuantización): desde ~0,5 GB en IQ1_S hasta ~3,5 GB en F16/BF16; las cuantizaciones intermedias más usadas rondan 1,0-1,3 GB (Q4_K_M, Q5_K_M) y 1,7-1,8 GB (Q8_0).
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para cuantizaciones Q4/Q5; A100 o H100 no son necesarias por el tamaño del modelo, pero pueden usarse para servir múltiples instancias.
-- Cabe en GPU de consumo: sí, en la mayoría de tarjetas modernas (por ejemplo, GTX 1650 4 GB, RTX 3060 12 GB, RTX 4090) e incluso en iGPU con suficiente memoria compartida para cuantizaciones bajas.
-- Opciones de despliegue: llama.cpp (requiere b12343 o superior), `llama-server`; también es compatible con entornos que consumen GGUF (por ejemplo, Ollama o llama.cpp-based servers), aunque la model card solo documenta llama.cpp.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: desde ~826 MB (i1-IQ3_XS) hasta ~3,5 GB (BF16/F16), pasando por ~1,1 GB (Q4_K_M) y ~1,4 GB (Q6_K).
+- GPU recomendadas: el autor valida en AMD RX 6600M de 8 GB VRAM. Por tamaño, cabe en cualquier GPU de consumo con al menos 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.) usando cuantizaciones bajas.
+- Cabe en GPU de consumo: sí, en la mayoría de modelos con 4-8 GB de VRAM, e incluso en CPU con suficiente RAM.
+- Opciones de despliegue: llama.cpp (llama-server), y por extensión cualquier frontend compatible con GGUF (Ollama, LM Studio, etc.). El autor indica que se requiere llama.cpp b12343 o superior; los archivos se generaron con b12977.
+- Latencia y throughput: en AMD RX 6600M de 8 GB, entre ~52 tok/s (BF16) y ~126 tok/s (Q4_K_M), según la tabla del autor.
+- Ajustes de muestreo recomendados: `--temp 0.1 --top-k 50 --repeat-penalty 1.1` para uso general; `--temp 1.0 --top-k 20` sin repeat-penalty para matemáticas y ciencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| LFM3-1.7B-BR-GGUF (este) | 1,7 B | no disponible | lfm1.0 | GGUF en HF | Cuantizaciones imatrix, foco pt-BR, tool calling |
-| LFM3-1.7B-BR (base) | 1,7 B | no disponible | lfm1.0 | safetensors en HF | Modelo adaptado al pt-BR sin cuantizar |
-| Liquid LFM3 (original) | 1,7 B | no disponible | lfm1.0 | HF | Modelo base de Liquid; idioma principal no confirmado |
-| Otros modelos pequeños pt-BR | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información |
+| nerun/LFM3-1.7B-BR-GGUF | 1.728 M | no disponible (hasta 262.144 en pruebas) | lfm1.0 | GGUF | Cuantizaciones imatrix validadas con KL-divergence; enfoque pt-BR |
+| fabriciocarraro/LFM3-1.7B-BR | 1.728 M | no disponible | lfm1.0 | safetensors | Modelo base del que derivan estas cuantizaciones |
+| LFM3-1.7B (Liquid AI) | 1.728 M (aprox.) | no disponible | lfm1.0 | safetensors | Modelo original en inglés; referencia de arquitectura |
+
+No se dispone de información sobre otros modelos comparables de la misma categoría (1-2B parámetros, portugués de Brasil) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; al ser una adaptación al pt-BR, puede heredar sesgos del modelo base y del dataset de adaptación, no documentados aquí.
-- Riesgo de alucinación: inherente a modelos de 1,7 B; la cuantización agresiva (IQ1/IQ2) puede degradar la calidad y aumentar errores.
-- Limitaciones de contexto o idioma: el foco es pt-BR; el rendimiento en otros idiomas no está documentado. La longitud de contexto no se especifica.
-- Restricciones de licencia: licencia lfm1.0 (license: other); es necesario revisar el archivo LICENSE antes de uso comercial, ya que las condiciones no se detallan en la información.
-- Caveat de producción: las cuantizaciones requieren llama.cpp b12343 o superior; versiones anteriores pueden fallar al cargar los tensores. Las cuantizaciones de muy baja precisión (IQ1_S, IQ2_XXS) sacrifican calidad y no se recomiendan para tareas sensibles.
-- El repositorio no registra descargas ni likes, por lo que no hay evidencia comunitaria de validación.
+- Licencia lfm1.0: es una licencia propia de Liquid AI, no estándar; es necesario revisar sus términos antes de uso comercial.
+- El modelo es un ajuste en portugués de Brasil; su rendimiento en otros idiomas (incluido el español) no está documentado y probablemente sea limitado.
+- Riesgo de alucinación inherente a modelos de 1,7B parámetros; no apto para tareas que requieran alta fiabilidad factual sin verificación.
+- Las cuantizaciones bajas (IQ3_XS, IQ3_S) degradan la calidad; el autor eliminó varias cuantizaciones por superar umbrales de KL-divergence.
+- Requiere llama.cpp b12343 o superior; versiones anteriores pueden fallar al cargar los archivos.
+- No se documentan sesgos específicos, pero al ser un ajuste en portugués brasileño puede reflejar sesgos culturales y lingüísticos de sus datos de entrenamiento.
+- El contexto máximo real del modelo no está confirmado; las cifras de 262.144 tokens corresponden a pruebas de inferencia, no necesariamente al contexto nativo.
+- El repositorio tiene 0 likes y 9.391 descargas en el momento de la consulta; es un proyecto de cuantización de un tercero, no oficial de Liquid AI.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nerun/LFM3-1.7B-BR-GGUF
-- Modelo base adaptado: https://huggingface.co/fabriciocarraro/LFM3-1.7B-BR
-- Script de cuantización: https://github.com/nerun/imatrix-gguf-quantizer
-- Dataset de calibración: https://gist.github.com/bartowski1182/eb213dccb3571f863da82e99418f81e8
-- llama.cpp: https://github.com/ggerganov/llama.cpp
-- Licencia LFM1.0: archivo LICENSE en el repositorio de Hugging Face
+- Repositorio Hugging Face: https://huggingface.co/nerun/LFM3-1.7B-BR-GGUF
+- Modelo base: https://huggingface.co/fabriciocarraro/LFM3-1.7B-BR
+- Dataset de calibración imatrix pt-BR: https://huggingface.co/datasets/nerun/ptbr-imatrix-calibration
+- Calibración de bartowski1182: https://gist.github.com/bartowski1182/eb213dccb3571f863da82e99418f81e8
+- Script del autor: https://github.com/nerun/imatrix-gguf-quantizer
+- Resumen de KL-divergence: docs/kld_summary.md (dentro del repositorio)
+- Licencia: LICENSE (dentro del repositorio)

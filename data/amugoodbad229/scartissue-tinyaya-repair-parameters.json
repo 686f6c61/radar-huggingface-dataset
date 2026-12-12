@@ -40,16 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "amugoodbad229/scartissue-tinyaya-repair-patches - Hugging Face",
-      "url": "https://huggingface.co/datasets/amugoodbad229/scartissue-tinyaya-repair-patches",
-      "snippet": "Dataset with 1 rows (Tabular, Text). Explore, preview and download it on Hugging Face."
-    },
-    {
-      "title": "amugoodbad229/scartissue-tinyaya-results - Hugging Face",
-      "url": "https://huggingface.co/datasets/amugoodbad229/scartissue-tinyaya-results",
-      "snippet": "data/safety_generations.parquet 1,280 full model answers (4 arms × 160 prompts), 512-token budget, with token ids, stop diagnostics and the prompt hash data/judge_verdicts.parquet 3,864 rows — three judges on the 1,280 answers (128- and 512-token runs) data/capability.parquet 4,000 rows — per ..."
-    }
-  ]
+  "sources": []
 }

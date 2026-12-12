@@ -44,6 +44,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Tabular classification",
+      "dataset": "Kaggle Titanic train.csv (stratified 80/20 holdout, 179 passengers)",
+      "metric": "Holdout accuracy",
+      "value": 0.8324
+    },
+    {
+      "task": "Tabular classification",
+      "dataset": "Kaggle Titanic train.csv (stratified 80/20 holdout, 179 passengers)",
+      "metric": "Holdout F1-score",
+      "value": 0.7761
+    }
+  ],
   "sources": []
 }

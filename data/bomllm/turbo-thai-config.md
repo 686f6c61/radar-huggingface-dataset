@@ -2,110 +2,103 @@
 
 ## Resumen
 
-bomllm/turbo-thai-config no es un modelo de lenguaje, sino un repositorio de configuración publicado por bomllm que contiene una receta de muestreo validada y un arnés de evaluación para un fine-tune de Qwen de clase 27B orientado a tailandés y ejecutado sobre Apple Silicon (MLX, cuantización nvfp4). El repositorio no incluye pesos: los pesos proceden de la serie TURBO-Fable de DavidAU, basada en Qwen, y deben descargarse desde el repositorio del autor original respetando sus licencias (Qwen bajo Apache-2.0 y el fine-tune bajo los términos de su autor). El tamaño del repositorio es de 0,0 GB, coherente con su naturaleza exclusivamente declarativa.
+Turbo Thai Config es un repositorio de configuración e infraestructura para el despliegue autoalojado de un modelo de lenguaje orientado a tailandés e inglés, publicado por el usuario bomllm. No se trata de un modelo entrenado desde cero ni de pesos nuevos: el repositorio empaqueta la configuración de una flota de máquinas (denominada BOM LLM) que sirve inferencia mediante Ollama, LiteLLM y Open WebUI, y apunta como modelo base a DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU, un derivado de la familia Qwen de 27 000 millones de parámetros.
 
-El problema que resuelve es la varianza de calidad en producción con modelos tailandeses autoalojados. Según el autor, la mayor parte de la varianza observada en calidad de tailandés no provenía de los prompts, sino de truncamiento y respuestas vacías. La contribución central es un "suelo de finalización" (num_ctx 32768, num_predict 8192, think:false en rutas de bot) más una receta de muestreo (temperature 0.7, top_p 0.8, top_k 20, repeat_penalty 1.05) que reduce las fugas de caracteres Han de 43 a 15 por cada 100 completaciones.
+El interés del proyecto es operativo más que algorítmico: documenta una arquitectura de referencia para sustituir facturación de API en la nube por inferencia local, con métricas declaradas de coste eléctrico (0,54 USD/día), rendimiento en un Mac Mini M4 Pro de 48 GB (17-20 tok/s con pesos nvfp4 en MLX) y un conjunto de reglas de operación. La model card mezcla changelog de versiones, tablas de tiers de modelos y políticas de configuración, lo que la convierte en una fuente útil para quien quiera replicar un stack self-hosted, pero no aporta información sobre el entrenamiento del modelo subyacente.
 
-Es relevante ahora para equipos que despliegan modelos tailandeses en hardware de consumo Apple Silicon y necesitan métricas reproducibles: incluye un banco de 60 prompts fijado por sha256, un scorer que elimina el razonamiento antes de contar, y comparaciones con intervalos de confianza por bootstrap emparejado (10.000 remuestreos, IC del 95 %). Su licencia MIT facilita la reutilización del recetario, aunque no de los pesos.
+La relevancia actual es la de un caso práctico de despliegue: cuantizaciones GGUF Q4_K_M de 16,5 GB, integración con LiteLLM y Open WebUI, y una política de `keep_alive` de 24 horas. Conviene tratar las cifras y afirmaciones de la model card como declaraciones del autor, no como resultados verificados de forma independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (repositorio de configuracion); el modelo subyacente es un fine-tune de la serie TURBO-Fable de DavidAU basada en Qwen |
-| Parametros totales | No disponible (el repositorio no contiene pesos); el modelo subyacente es de clase 27B |
-| Parametros activos | No aplicable (no es un modelo MoE) |
-| Longitud de contexto | 32.768 tokens (valor num_ctx fijado por la receta) |
-| Tipos de cuantizacion | nvfp4 (MLX) y GGUF Q4_K_M |
-| Idiomas soportados | Tailandes (objetivo del recetario y del banco de evaluacion); metadatos de idioma del repositorio no disponibles |
-| Licencia | MIT (repositorio de configuracion); los pesos subyacentes quedan sujetos a Apache-2.0 de Qwen y a los terminos del autor del fine-tune |
-| Formato de pesos | No contiene pesos; el modelo subyacente se distribuye en MLX nvfp4 y GGUF |
+| Arquitectura | No disponible (el repositorio es una configuración; el modelo base se describe como derivado de Qwen de 27B, sin detalle de arquitectura en la información) |
+| Parametros totales | 27,78B (modelo base TURBO-Fable, según la model card); el tier Pro se etiqueta como "709-L 27B" |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible (la model card menciona `num_ctx 16384` fijado en una ruta LiteLLM concreta, no como contexto nativo del modelo) |
+| Tipos de cuantizacion | nvfp4 (MLX) y GGUF Q4_K_M (16,5 GB + 518 MB de mmproj para visión) |
+| Idiomas soportados | Tailandés (th) e inglés (en) |
+| Licencia | MIT |
+| Formato de pesos | GGUF y MLX (nvfp4); el repositorio en sí no contiene pesos (tamaño 0,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no define arquitectura ni entrenamiento propios: es un conjunto de artefactos de configuración y evaluación. Los ficheros declarados son `sampling-recipe.yaml` (parámetros de muestreo, suelo de finalización y prohibiciones estrictas), `system_prompt.th.txt` (persona solo en tailandés, prohibición de caracteres Han y dos ejemplos, 4.101 caracteres), `prompts.jsonl` (banco de evaluación de 60 prompts en tailandés, con sha256 `2c3333db…`), `metrics.py` (scorer que calcula `thai_ratio`, eventos Han y eliminación de razonamiento) y `RESULTS.md` (registro de ejecuciones con intervalos de confianza). Algunos artefactos aparecen marcados en la propia model card como pendientes de publicación (`[BENCH_DATA_PENDING]`).
+El repositorio no contiene pesos ni documentación de entrenamiento. Lo que se describe es una topología de despliegue: ocho máquinas con más de 1200 GB de RAM agregada y ocho GPU, interconectadas mediante Tailscale y expuestas por Cloudflare Tunnel, con LiteLLM como pasarela de enrutamiento, Ollama como motor de inferencia y Open WebUI como interfaz. El modelo servido es un derivado de Qwen de 27B con cuantización nvfp4 para MLX en Apple Silicon y GGUF Q4_K_M para el resto de plataformas.
 
-La innovación técnica destacable es metodológica, no arquitectónica. El autor identifica el "suelo de finalización" como el factor dominante de la calidad observada y fija un protocolo de evaluación reproducible: banco fijo anclado por sha256, scorer que retira el razonamiento antes de contar, bootstrap emparejado para los IC, un único modelo residente con registro de recargas y cuarentena de filas contaminadas. La promoción de una configuración exige que el intervalo de confianza excluya el cero. No se documentan detalles sobre el dataset de entrenamiento del fine-tune subyacente, el número de tokens ni si hubo RLHF o DPO.
+No se aportan datos sobre volumen de tokens de entrenamiento, composición del dataset, ni si hubo RLHF o DPO en el modelo base. La model card menciona un componente multimodal mediante el fichero mmproj de 518 MB en el tier Pro, lo que sugiere capacidad de visión en ese paquete GGUF, pero sin especificar el codificador visual ni su procedencia. Tampoco se detallan innovaciones de decodificación o atención; las únicas optimizaciones documentadas son de operación (reanudación de streams en el gateway, política de `keep_alive`, filtros de intención).
 
 ## Capacidades
 
-- Generación de texto en tailandés con una receta de muestreo validada empíricamente sobre un banco de 60 prompts.
-- Control de fuga de caracteres Han mediante prompt de sistema y penalización de repetición (reducción de 43 a 15 eventos por cada 100 completaciones).
-- Ejecución en Ollama con soporte de opciones a nivel de ruta (LiteLLM o directas): temperature, top_p, top_k, repeat_penalty y num_predict.
-- Modo de finalización larga: num_predict >= 8192 para textos extensos.
-- Alternancia de modo de razonamiento mediante `think:false` en rutas de bot.
-- Compatibilidad con MLX (nvfp4) y con GGUF Q4_K_M bajo Ollama.
-- Evaluación reproducible con IC del 95 % mediante bootstrap emparejado.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni multilingüismo fuera del tailandés.
+- Generación de texto en tailandés e inglés, según los idiomas declarados en la model card.
+- Capacidad multimodal probable en el tier Pro GGUF, por la presencia del fichero mmproj; no se detalla qué tipos de entrada admite.
+- Integración con tool calling a través de la pasarela LiteLLM, que expone el modelo como endpoint compatible con OpenAI.
+- Soporte de agentes y razonamiento multi-paso mediante Open WebUI, que la model card cita como "coding agents".
+- Despliegue autoalojado con Ollama, con etiquetas de modelo publicadas (`siamcafe/bom-ai:pro-v2.1.9` y `siamcafe/bom-ai:light-v2.1.9`).
+- Búsqueda web desactivada por defecto en tres capas (preset del modelo, valor por defecto de administración y herramientas integradas).
+- No se documentan capacidades de audio, matemáticas avanzadas ni modo de razonamiento explícito para este paquete.
 
 ## Casos de uso
 
-- Despliegue de asistentes conversacionales en tailandés autoalojados: el recetario fija temperature 0.7, top_p 0.8, top_k 20 y repeat_penalty 1.05, valores validados para reducir fugas de caracteres Han en producción.
-- Bots de atención al cliente con respuestas largas: el suelo de finalización num_ctx 32768 y num_predict 8192 evita el truncamiento, que según el autor era la principal fuente de varianza de calidad.
-- Evaluación comparativa de configuraciones de muestreo: el banco de 60 prompts anclado por sha256 permite comparar recetas con IC por bootstrap y decidir promociones solo cuando el IC excluye el cero.
-- Auditoría de fuga lingüística: `metrics.py` cuantifica la proporción de tailandés (`thai_ratio`) y los eventos Han, útil para control de calidad en pipelines editoriales.
-- Integración en enrutadores LLM: la compatibilidad con LiteLLM permite aplicar la receta a nivel de ruta sin modificar el código de aplicación.
-- Despliegue en hardware de consumo Apple Silicon: la configuración está medida sobre un Mac Mini M4 Pro de 48 GB, con 30,23 tok/s en MLX y 7,85 tok/s en GGUF Q4_K_M.
-- Plantilla para otros idiomas con interferencia de escritura: el enfoque de persona monolingüe más prohibición explícita de caracteres ajenos y banco fijo es transferible a otros pares lingüísticos con fugas de script.
-- Base para pruebas de regresión al actualizar pesos: la comparación fine-tune frente a stock (+0,0155, IC incluye el cero) sirve como referencia de no regresión.
+- Atención al cliente en tailandés: el stack permite servir un modelo de 27B en local con contexto configurable de 16 384 tokens en la ruta LiteLLM, suficiente para conversaciones multi-turno con historial de pedidos y políticas de devolución, sin coste por token.
+- Asistente de código en local: la model card describe un segundo modelo (MiMo-V2.6 Q4 de 9B a 37 tok/s) para borradores de código junto al modelo principal; un equipo puede replicar el patrón usando el tier Pro para revisiones y un modelo pequeño para autocompletado.
+- Sustitución de API en la nube por infraestructura propia: el caso documentado mide 0,54 USD/día de electricidad frente a 50 USD/día de factura cloud, útil para organizaciones con volumen estable y requisitos de soberanía de datos.
+- Procesamiento de documentos con OCR asistido: si el mmproj habilita visión, el tier Pro puede extraer texto de facturas o formularios en tailandés e inglés y estructurarlos mediante tool calling contra un backend de contabilidad.
+- Despliegue en hardware de consumo: con GGUF Q4_K_M de 16,5 GB, el modelo cabe en GPU de 24 GB (RTX 4090, RTX 3090) o en Apple Silicon de 32 GB o más, lo que permite prototipado en estaciones de trabajo sin clúster.
+- Pasarela multi-modelo para equipos pequeños: LiteLLM permite enrutar por coste y latencia entre el tier Light de 4B y el tier Pro de 27B, con claves de API por usuario y registro de uso, replicando la arquitectura de la flota descrita.
+- Investigación en NLP tailandés: el repositorio sirve como punto de partida reproducible para evaluar modelos abiertos en tailandés con una pila de herramientas estándar (Ollama, Open WebUI), aunque sin benchmarks publicados por el autor.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles no son benchmarks estándar (MMLU, HumanEval, GSM8K), sino resultados de evaluación interna sobre un banco de 60 prompts en tailandés con 300 completaciones, bootstrap emparejado de 10.000 remuestreos e IC del 95 %, medidos el 2026-09-11 sobre un Mac Mini M4 Pro de 48 GB con Ollama 0.33.3 MLX.
+No se han publicado resultados de benchmarks en la información disponible. La model card incluye métricas operativas declaradas por el autor, que se recogen a continuación sin verificación independiente:
 
-| Armazon | thai_ratio | Fugas Han /100 | Finalizacion |
-|---|---|---|---|
-| Config G (este repositorio) | 0,7974 (0,8318 estricto) | 15 | 100 % |
-| Prompt espejo | 0,7688 | 20 | 100 % |
-| Sin prompt de sistema | 0,7616 | 35 | 100 % |
-| Pesos stock (sin fine-tune) | 0,7843 | 43 | 100 % |
-
-Comparaciones declaradas: Config G frente a prompt espejo, +0,0286 con IC que excluye el cero; fine-tune frente a stock, +0,0155 con IC que incluye el cero (sin regresión en tailandés) y reducción de fugas Han de 43 a 15-20 por cada 100. Velocidad: 30,23 tok/s en MLX frente a 7,85 tok/s en GGUF Q4_K_M en la misma máquina en caliente.
-
-No se han publicado resultados de benchmarks estándar en la información disponible.
+| Metrica | Valor declarado |
+|---|---|
+| Throughput TURBO-Fable 27,78B nvfp4 en Mac Mini M4 Pro 48 GB | 17-20 tok/s (media 18,5, medida el 2026-10-25) |
+| Throughput MiMo-V2.6 Q4 9B | 37 tok/s |
+| Coste eléctrico diario de la flota | 0,54 USD/día (frente a 50 USD/día en cloud) |
+| Tasa de corte de stream del gateway rc3 | 0/272 (frente al 13,97 % en v2.1.6) |
+| Puntuación de GLM-5.3 en cloud (referencia externa) | 71/72 |
 
 ## Requisitos de hardware
 
-- Repositorio de configuración: 0,0 GB, sin requisitos de VRAM propios.
-- Modelo subyacente de clase 27B: la estimación de VRAM depende de la cuantización; en nvfp4 (MLX) y GGUF Q4_K_M se ha ejecutado con éxito en un Mac Mini M4 Pro con 48 GB de memoria unificada.
-- VRAM exacta para otras cuantizaciones: no disponible.
-- Hardware validado: Apple Silicon (Mac Mini M4 Pro, 48 GB), con MLX como backend rápido y GGUF bajo Ollama como alternativa más lenta.
-- GPU NVIDIA recomendadas: no disponible; no se documentan pruebas en A100, H100 ni RTX 4090.
-- Encaje en GPU de consumo: no confirmado en la información disponible; el único punto de referencia es memoria unificada de Apple Silicon.
-- Opciones de despliegue documentadas: Ollama (con MLX y GGUF) y enrutado vía LiteLLM. No se mencionan vLLM, TGI ni llama.cpp directamente.
-- Rendimiento medido en caliente: 30,23 tok/s (MLX) y 7,85 tok/s (GGUF Q4_K_M); latencia no disponible.
-- Advertencia de timeout: según el autor, JSON estricto combinado con mezcla de idiomas puede superar los 30 s de tiempo de espera en bots.
+- VRAM estimada: unos 17 GB para GGUF Q4_K_M (16,5 GB de pesos más 518 MB de mmproj) y margen para caché KV; en MLX nvfp4, la model card reporta ejecución en 48 GB de memoria unificada.
+- GPU recomendadas: RTX 4090 o RTX 3090 (24 GB) para el tier Pro en GGUF; A100 o H100 si se necesita mayor concurrencia o contexto largo; Apple Silicon M4 Pro de 48 GB validado por el autor.
+- Cabe en GPU de consumo: sí, en tarjetas de 24 GB con Q4_K_M; el tier Light de 4B (unos 3 GB) cabe en GPU de 8 GB.
+- Opciones de despliegue: Ollama (etiquetas `siamcafe/bom-ai:pro-v2.1.9` y `light-v2.1.9`), LiteLLM como pasarela, Open WebUI como frontend, y MLX para Apple Silicon. No se mencionan vLLM ni TGI en la información.
+- Latencia y throughput: 17-20 tok/s en Mac Mini M4 Pro 48 GB con nvfp4; 37 tok/s para el modelo de 9B. No hay datos de latencia por petición ni de throughput agregado con concurrencia.
 
 ## Comparativa con modelos similares
 
-La comparación natural que ofrece la propia documentación es entre configuraciones sobre el mismo modelo subyacente, no frente a otros modelos de la misma categoría.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Turbo Thai Config (BOM LLM) | 27,78B (base) | No disponible | MIT | Hugging Face (config, sin pesos) | Enfoque en despliegue self-hosted tailandés/inglés |
+| Qwen2.5-32B-Instruct | 32B | 131 072 tokens | Apache 2.0 | Pesos en Hugging Face | Referencia abierta multilingüe con contexto largo; no especializado en tailandés |
+| Typhoon 2 (SCB 10X) | 8B y 70B | No disponible en esta ficha | Apache 2.0 (según versión) | Pesos en Hugging Face | Familia tailandesa nativa con benchmarks publicados; la model card menciona un componente "typhoon25" en la flota |
+| Llama 3.1 8B Instruct | 8B | 131 072 tokens | Llama 3.1 Community License | Pesos en Hugging Face | Alternativa de menor tamaño para despliegue en GPU de consumo |
 
-| Variante | thai_ratio | Fugas Han /100 | Finalizacion | Licencia / disponibilidad |
-|---|---|---|---|---|
-| Config G (este repositorio) | 0,7974 | 15 | 100 % | MIT; receta publica, pesos externos |
-| Prompt espejo | 0,7688 | 20 | 100 % | No disponible |
-| Sin prompt de sistema | 0,7616 | 35 | 100 % | No disponible |
-| Pesos stock (sin fine-tune) | 0,7843 | 43 | 100 % | Qwen base, Apache-2.0 |
-
-Comparativa frente a otros modelos tailandeses de clase 27B (por ejemplo, variantes de Qwen, SeaLLM o Typhoon): no disponible en la información proporcionada.
+La comparación es aproximada: no existen benchmarks publicados del paquete Turbo Thai Config que permitan situarlo frente a estas alternativas en tareas de lenguaje.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no contiene pesos y no puede ejecutarse por sí solo; sin descargar los pesos del fine-tune de DavidAU no hay inferencia posible.
-- Fuga de caracteres Han no nula: el propio autor reconoce aproximadamente 15 eventos por cada 100 completaciones, no cero.
-- Riesgo de alucinación: no cuantificado en la información disponible; aplican los riesgos habituales del modelo subyacente.
-- Timeouts en producción: JSON estricto con mezcla de idiomas puede superar los 30 s de espera en rutas de bot.
-- Licencias encadenadas: el repositorio es MIT, pero los pesos subyacentes dependen de la licencia Apache-2.0 de Qwen y de los términos del autor del fine-tune, que pueden restringir el uso comercial.
-- Ámbito lingüístico limitado: la validación se centra en tailandés; no hay datos de rendimiento en otros idiomas.
-- Artefactos incompletos: varios ficheros aparecen marcados como pendientes de publicación (`[BENCH_DATA_PENDING]`), por lo que la reproducibilidad completa no está garantizada a día de hoy.
-- Adopción nula: 0 descargas y 0 me gusta en el momento de la consulta, sin validación externa independiente.
-- Metadatos incompletos: pipeline e idiomas no declarados en la ficha de Hugging Face.
-- Ausencia de benchmarks estándar: no hay MMLU, HumanEval ni GSM8K que permitan comparar con el ecosistema generalista.
+- El repositorio no contiene pesos (tamaño 0,0 GB); es una configuración. Cualquier uso requiere descargar el modelo base por separado.
+- No hay benchmarks publicados ni evaluación independiente del rendimiento en tailandés o inglés.
+- Las cifras de coste, throughput y estabilidad proceden de la model card del autor y no han sido verificadas externamente.
+- El modelo base es un derivado "uncensored" de Qwen, lo que puede implicar menor alineación de seguridad y mayor riesgo de contenido inapropiado en producción.
+- La licencia MIT del repositorio no garantiza que los pesos del modelo base tengan la misma licencia; debe verificarse en el repositorio de DavidAU antes de uso comercial.
+- El contexto nativo no está documentado; el valor de 16 384 tokens corresponde a una configuración de ruta LiteLLM, no a una especificación del modelo.
+- La model card mezcla changelog de infraestructura con información del modelo, lo que dificulta distinguir capacidades reales de configuración operativa.
+- Riesgo de alucinación no cuantificado; no se documentan evaluaciones de fidelidad ni de sesgo.
+- El soporte idiomático se limita a tailandés e inglés según los tags; no se garantiza calidad en otras lenguas.
+- La arquitectura de flota descrita depende de Tailscale y Cloudflare Tunnel; su seguridad recae en el operador y no está auditada en el repositorio.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/bomllm/turbo-thai-config
-- Plataforma y repositorio principal: https://github.com/bomllm/bomllm
-- Documentación del protocolo tailandés y problemas conocidos: https://github.com/bomllm/bomllm/blob/main/docs/thai.md
-- Pesos del modelo subyacente (serie TURBO-Fable de DavidAU, basada en Qwen): deben localizarse en el repositorio del autor original citado en la model card; enlace exacto no disponible.
-- Búsqueda web: no se han encontrado enlaces relevantes para este modelo; los resultados devueltos no guardan relación con el repositorio.
+- Modelo base: https://huggingface.co/DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU
+- Repositorio GitHub del proyecto: https://github.com/siamcafe/bomllm
+- Documentación de arquitectura (BLUEPRINT.md): https://github.com/siamcafe/bomllm/blob/main/BLUEPRINT.md
+- Guía de instalación (HOWTO.md): https://github.com/siamcafe/bomllm/blob/main/HOWTO.md
+- Parámetros de generación (GOD_CONFIG.md): https://github.com/siamcafe/bomllm/blob/main/GOD_CONFIG.md
+- LiteLLM: https://github.com/BerriAI/litellm
+- Ollama: https://ollama.com
+- Open WebUI: https://github.com/open-webui/open-webui

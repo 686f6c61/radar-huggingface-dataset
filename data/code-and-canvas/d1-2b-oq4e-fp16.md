@@ -2,110 +2,111 @@
 
 ## Resumen
 
-d1-2B-oQ4e-fp16 es una cuantización oQ4e del modelo LiquidAI/d1-2B, el modelo de decisión de Liquid AI para texto e imágenes construido sobre LFM3-VL-2B. No se trata de un modelo conversacional al uso: d1 recibe un estado (texto e imagen opcional) junto con un conjunto de preguntas nombradas y devuelve respuestas calibradas en un único forward pass, sin generación de tokens. Esta cuantización la publica el usuario code-and-canvas mediante la herramienta oMLX, que sirve el modelo en el endpoint `/v1/systemone`.
+d1-2B-oQ4e-fp16 es una cuantización de 4 bits del modelo de decisión LiquidAI/d1-2B, publicada por el usuario code-and-canvas mediante la herramienta oMLX. d1 no es un modelo conversacional al uso: recibe un estado (texto o imagen) junto con un conjunto de preguntas con nombre y devuelve respuestas calibradas en un único forward pass, sin generación de tokens autorregresiva. Está construido sobre LFM3-VL-2B, el modelo visión-lenguaje de Liquid AI, y se sirve a través del endpoint `/v1/systemone` de oMLX.
 
-El modelo parte de los 1.918 millones de parámetros del original y los comprime a 4 bits en el backbone lingüístico, con precisión mixta guiada por sensibilidad (5, 6 y 8 bits en tensores concretos), mientras que la torre de visión y el proyector se mantienen en F32 sin cuantizar. El resultado ocupa 1,7 GB frente a los 3,8 GB del bf16 original, lo que facilita su despliegue en entornos MLX con memoria limitada.
+El interés de esta ficha reside en que documenta un proceso de cuantización poco habitual (oQ4e con calibración por imatrix mejorada) sobre un modelo de decisión en lugar de un generador de texto, con un estudio de deriva (drift) frente al modelo base bf16 y frente a las cuantizaciones GGUF oficiales. El resultado es un artefacto de 1,2 GB (frente a 3,8 GB del bf16) que preserva las respuestas argmax en el 98,4 % de los ítems evaluados.
 
-La relevancia de esta ficha reside en su carácter de derivado cuantizado con un informe de deriva (drift) medido experimentalmente frente al modelo base y frente a los GGUF oficiales de Liquid AI. El autor documenta que la ausencia de `calibration.json` (que contiene el escalado de temperatura y las tablas de probabilidad de d1) degrada silenciosamente la calibración, un detalle crítico para cualquiera que reconstruya la cuantización.
+La relevancia práctica es acotada pero específica: sirve para desplegar clasificación y decisión multimodal calibrada en Apple Silicon con MLX, no para chat ni generación libre. El modelo hereda la licencia LFM Open License v1.0 del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (LFM3-VL) con cabecera de decisión de sistema uno; sin generación autorregresiva |
-| Parametros totales | 1.918.181.888 (1,92 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4 bits base con precisión mixta: 5 bits en embedding y 32 tensores de atención/FFN-down, 6 bits en 4 tensores FFN-down/K, 8 bits en 4 proyecciones gate de atención; grupo 64, afín; torre de visión y proyector en F32 |
-| Idiomas soportados | No disponible |
-| Licencia | LFM Open License v1.0 (identificador `lfm1.0`, etiquetada como `other`) |
-| Formato de pesos | safetensors (librería MLX) |
+| Arquitectura | Transformer visión-lenguaje (LFM3-VL-2B) con cabecera de decisión; inferencia en un solo forward pass |
+| Parametros totales | 1.918.181.888 (1,92 mil millones) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4-bit base con precisión mixta (5, 6 y 8 bits por tensor); torre de visión en bf16 con lineales a 8-bit; escalas y tensores no cuantizados en fp16 |
+| Idiomas soportados | no disponible |
+| Licencia | LFM Open License v1.0 (lfm1.0) |
+| Formato de pesos | safetensors (librería mlx); cuantización afín, group size 64 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base LiquidAI/d1-2B es un modelo de decisión construido sobre LFM3-VL-2B, con una torre de visión y un proyector multimodal acoplados a un backbone lingüístico. La innovación central es que no genera texto token a token: procesa el estado y las preguntas nombradas en un solo forward pass y emite respuestas calibradas (probabilidades) sobre las opciones disponibles. Esto elimina la latencia de decodificación y permite preguntas de tipo sí/no (`noul`), elección múltiple (`choice`) y puntuación (`score`).
+El modelo base LiquidAI/d1-2B es un modelo de decisión construido sobre LFM3-VL-2B. Su funcionamiento no es generativo: dado un estado (texto o imagen) y una lista de preguntas con nombre, produce en un único forward pass una distribución de probabilidad sobre las respuestas posibles de cada pregunta. Soporta tipos de pregunta `noul` (sí/no), `choice` (elección entre opciones) y `score` (puntuación en niveles). No existen parámetros de muestreo porque no hay decodificación de tokens.
 
-Esta versión concreta no reentrena el modelo, sino que aplica una cuantización post-entrenamiento con oMLX (`omlx.oq.quantize_oq_streaming`, nivel 4, calibración imatrix mejorada con 1.024 muestras de 512 tokens). La precisión mixta se selecciona por sensibilidad de cada tensor. Un aspecto técnico destacable es que `calibration.json`, que contiene el escalado de temperatura y las tablas de probabilidad del modelo original, debe copiarse manualmente: oMLX 0.8.6rc1 no lo incluye en la conversión, y su ausencia provoca una deriva de calibración de 0,004-0,006 bits (desplazamiento medio de probabilidad de 0,04) aunque el argmax no cambie. El autor incluye el archivo en el repositorio.
+Esta cuantización concreta se generó con `omlx.oq.quantize_oq_streaming`, nivel 4, calibración imatrix mejorada con 1.024 muestras de 512 tokens, grupo 64 y esquema afín. La precisión se asignó por sensibilidad: embedding y 32 tensores de atención/FFN-down a 5 bits, 4 tensores FFN-down/K a 6 bits y 4 proyecciones gate de atención a 8 bits. La torre de visión y el proyector se almacenan en bf16 con sus capas lineales cuantizadas a 8 bits en un paso separado, ya que oQ no cuantiza la torre de visión de forma nativa. Las normas, kernels de convolución y el patchifier permanecen en bf16. El archivo `calibration.json`, que contiene el escalado de temperatura y las tablas de probabilidad del modelo, es obligatorio: sin él las probabilidades se sirven sin calibrar (las respuestas argmax no cambian, pero la calibración sí se degrada).
+
+No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Clasificación y decisión sobre texto e imágenes mediante preguntas nombradas en un único forward pass.
-- Preguntas de tipo sí/no (`noul`) sobre texto y sobre pasajes.
-- Preguntas de elección múltiple (`choice`) con hasta 10 opciones, incluyendo opciones sobre imágenes (por ejemplo, clasificación de imágenes a 224 px).
-- Preguntas de puntuación (`score`) con hasta 5 niveles ordinales.
-- Procesamiento multimodal: entrada de imagen y texto conjuntamente a través de la torre de visión.
-- Respuestas calibradas: devuelve el vector completo de probabilidades por respuesta, no solo la etiqueta.
-- Sin tool calling, sin function calling y sin razonamiento multi-paso: el modelo no es agéntico ni conversacional.
-- Sin modo thinking ni generación de texto libre.
-- Extracción de texto, números, fechas y cajas: soportada por el modelo base según su card, pero no verificada en oMLX 0.8.6rc1 (falla incluso con el bf16 sin cuantizar).
+- Clasificación de texto: preguntas de elección múltiple y sí/no sobre pasajes o textos cortos.
+- Clasificación de imágenes: preguntas de elección sobre imágenes (evaluado con CIFAR-10 a 224 px).
+- Puntuación ordinal: preguntas de tipo `score` con cinco niveles (evaluado con SST-5).
+- Respuestas calibradas: devuelve vectores de probabilidad completos, no solo la etiqueta ganadora.
+- Lectura de pasajes largos: preguntas sí/no sobre un contexto textual extendido (evaluado con BoolQ).
+- Inferencia en un solo paso: sin generación autorregresiva, lo que reduce latencia y elimina la varianza de muestreo.
+- Multimodalidad texto-imagen en el mismo pipeline (`image-text-to-text`).
+- No soporta tool calling, agentes, razonamiento multi-paso ni modo thinking: no es un modelo conversacional.
+- La extracción de texto, números, fechas y cajas no funciona en oMLX 0.8.6rc1 según la model card, ni siquiera con el bf16 sin cuantizar.
 
 ## Casos de uso
 
-- Moderación y clasificación de contenido: el modelo puede recibir un texto y una pregunta de elección múltiple (por ejemplo, categoría de toxicidad) y devolver la distribución de probabilidad sobre las categorías en un solo paso, lo que permite umbrales ajustables y auditoría de confianza.
-- Enrutamiento de tickets de soporte: con preguntas de elección múltiple sobre el texto del ticket, se obtiene la categoría más probable y su probabilidad calibrada, útil para derivar a colas específicas o escalar casos ambiguos.
-- Análisis de sentimiento con intensidad: las preguntas de tipo `score` de 5 niveles permiten obtener una valoración ordinal calibrada de reseñas, más informativa que una simple polaridad positiva/negativa.
-- Verificación de afirmaciones sobre pasajes (BoolQ): dado un pasaje y una afirmación, el modelo responde sí/no con probabilidad calibrada; adecuado para pipelines de control de calidad documental donde se necesita una señal de confianza, no texto generado.
-- Clasificación de imágenes en pipelines de visión: con CIFAR-10 el modelo alcanza el 96,0 % en el base y el 95,7 % en esta cuantización, por lo que puede usarse para etiquetado rápido de imágenes de baja resolución en un solo forward pass.
-- Filtrado previo en sistemas RAG: antes de invocar un LLM generativo costoso, d1 puede decidir con una pregunta de sí/no si un documento es relevante para la consulta, reduciendo el número de llamadas al modelo grande.
-- Evaluación de calidad de datos sintéticos: preguntas de puntuación sobre pares de texto permiten puntuar la calidad de muestras generadas sin coste de decodificación.
+- Moderación de contenido con umbral calibrado: el modelo devuelve probabilidades calibradas para preguntas sí/no, lo que permite fijar umbrales de decisión ajustados a la tasa de falsos positivos deseada en lugar de depender de una etiqueta dura.
+- Clasificación de imágenes en pipelines de catalogación: con preguntas de elección múltiple sobre imágenes a 224 px, adecuado para etiquetado automático de productos o control de calidad visual en local.
+- Análisis de sentimiento ordinal: las preguntas de tipo `score` con cinco niveles permiten mapear reseñas a una escala graduada, útil para paneles de satisfacción donde importa la intensidad y no solo la polaridad.
+- Verificación de afirmaciones sobre documentos: preguntas sí/no sobre un pasaje (estilo BoolQ) para comprobar si un texto respalda una afirmación, con la ventaja de que el modelo no genera texto y por tanto no alucina contenido nuevo.
+- Enrutado de decisiones en un pipeline mayor: usar las probabilidades de una pregunta de elección para dirigir el flujo hacia distintos procesadores posteriores, aprovechando que la inferencia es un único forward pass de baja latencia.
+- Despliegue en Apple Silicon para prototipado: al estar en formato MLX y ocupar 1,2 GB, cabe en un Mac con memoria unificada modesta y permite iterar sin GPU dedicada.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye un test de deriva reproducible de 1.900 ítems que sirve como referencia para validar otras conversiones del mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-El autor publica un test de deriva de cuantización con 1.900 ítems fijos (semilla 0), una pregunta por petición, evaluado sobre el vector completo de probabilidades. Se comparan el base bf16 en MLX, las cuantizaciones oQ4e y oQ8e, y los GGUF oficiales en llama.cpp b12977.
+El autor publica un test de deriva de cuantización sobre 1.900 ítems fijos (semilla 0), una pregunta por petición, puntuado sobre el vector completo de probabilidades. Compara el bf16 base en MLX, las cuantizaciones oQ4e y oQ8e, y las GGUF oficiales en llama.cpp b12977.
 
-| Arm | Exactitud macro % | Exactitud agrupada % | Log-loss | Acuerdo top-1 vs base % | JS vs base (bits) | Desplazamiento medio de prob. |
+| Arm | Macro acc % | Pooled acc % | Log-loss | Top-1 agree vs base % | JS vs base (bits) | Mean abs prob shift |
 |---|---:|---:|---:|---:|---:|---:|
 | base bf16 (MLX) | 85,00 | 84,42 | 0,4091 | n/a | n/a | n/a |
-| oQ8e-fp16 | 85,05 | 84,47 | 0,4088 | 99,6 | <0,0001 | 0,0026 |
-| oQ4e-fp16 (este modelo) | 84,63 | 84,05 | 0,4138 | 98,5 | 0,0012 | 0,0177 |
+| oQ8e-fp16 | 85,05 | 84,47 | 0,4092 | 99,6 | <0,0001 | 0,0031 |
+| oQ4e-fp16 | 84,77 | 84,16 | 0,4143 | 98,4 | 0,0012 | 0,0181 |
 | GGUF BF16 | 85,05 | 84,47 | 0,4088 | 99,5 | <0,0001 | 0,0024 |
 | GGUF Q8_0 | 85,12 | 84,53 | 0,4087 | 99,6 | <0,0001 | 0,0027 |
 | GGUF Q4_K_M | 85,48 | 84,89 | 0,4086 | 98,3 | 0,0010 | 0,0173 |
 
-Exactitud por tarea (%):
+Precisión por tarea (%):
 
 | Arm | agnews | cifar10 | sst2 | boolq | sst5 |
 |---|---:|---:|---:|---:|---:|
 | base | 89,8 | 96,0 | 93,2 | 88,8 | 57,2 |
 | oQ8e | 90,0 | 96,0 | 93,2 | 88,5 | 57,5 |
-| oQ4e | 90,0 | 95,7 | 93,0 | 87,0 | 57,5 |
+| oQ4e | 90,0 | 96,3 | 93,0 | 87,0 | 57,5 |
 | GGUF Q4_K_M | 89,8 | 96,7 | 93,5 | 88,2 | 59,2 |
 
-Hallazgos del autor: oQ8e es indistinguible del base bf16 (la deriva iguala el ruido entre motores); oQ4e deriva de forma comparable al GGUF Q4_K_M oficial (JS 0,0012 frente a 0,0010). La diferencia de exactitud agrupada entre oQ8e y oQ4e es de +0,42 pp (IC 95 % -0,11 a +0,95; McNemar p = 0,19, no significativa), concentrada en BoolQ (+1,50 pp, p = 0,031 sin corregir por cinco subconjuntos). oQ4e queda 0,84 pp por debajo de Q4_K_M (p = 0,017). Limitaciones del test: solo preguntas de tipo clasificación, una pregunta por petición (no se ejercita la atención multi-pregunta de d1), y etiquetas de datasets públicos.
+Conclusiones del autor: oQ8e es indistinguible del bf16 base (deriva igual al ruido entre motores, 5 ítems de diferencia sobre 1.900); oQ4e deriva de forma comparable al GGUF Q4_K_M oficial (JS 0,0012 frente a 0,0010). La diferencia oQ8e frente a oQ4e es de +0,32 pp agrupados (IC 95 % de -0,26 a +0,89, McNemar p = 0,36, no significativa por sí sola), con mejor log-loss de 0,0053 nats (significativo). La brecha se concentra en BoolQ (pasajes largos): +1,50 pp a favor de oQ8e. Frente a GGUF Q4_K_M, oQ4e queda 0,84 pp por debajo en agrupado (p = 0,017). La ausencia de `calibration.json` en las primeras builds produjo una deriva de 0,004-0,006 bits y un desplazamiento medio de probabilidad de 0,04.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1,7 GB de pesos en 4 bits más el estado de activaciones; el repo ocupa 1,8 GB. La torre de visión en F32 añade sobrecoste frente a un LLM de texto puro del mismo tamaño.
-- GPU recomendadas: el modelo está formateado para MLX, por lo que requiere hardware Apple Silicon (M1/M2/M3/M4). No se distribuye en formato para CUDA.
-- Cabe en GPU de consumo: sí, en cualquier Mac con Apple Silicon con al menos 8 GB de memoria unificada; el margen es amplio con 16 GB o más.
-- Opciones de despliegue: oMLX (versión con motor d1, probada con 0.8.6rc1, mlx-vlm 0.8.1, MLX 0.32.5), sirviendo en `/v1/systemone`. No compatible con vLLM, llama.cpp ni Ollama en este formato; para esos motores existen los GGUF oficiales de Liquid AI.
-- Latencia y throughput: no disponibles en la información proporcionada; al no haber generación autorregresiva, la latencia equivale a un único forward pass, pero no se publican cifras.
+- VRAM/memoria estimada: 1,2 GB de pesos en esta cuantización oQ4e-fp16 (el bf16 de origen ocupa 3,8 GB). Añadir margen para activaciones y el contexto.
+- Al ser formato MLX, el destino natural es Apple Silicon con memoria unificada; no se ha validado en GPU NVIDIA según la información disponible.
+- Cabe en cualquier Mac con al menos 8 GB de memoria unificada en la práctica, dado el tamaño del artefacto.
+- Despliegue: oMLX 0.8.6rc1 (probado con mlx-vlm 0.8.1 y MLX 0.32.5), sirviendo en `/v1/systemone`. No es compatible con vLLM, TGI ni llama.cpp en este formato.
+- Latencia y throughput: no disponibles. Al ser un único forward pass sin generación de tokens, la latencia por petición es sustancialmente menor que la de un modelo generativo de tamaño comparable, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / motor | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| d1-2B-oQ4e-fp16 (este) | 1,92 B | No disponible | safetensors MLX / oMLX | LFM Open License v1.0 | 1,7 GB; deriva medida frente al base |
-| LiquidAI/d1-2B (bf16) | 1,92 B | No disponible | safetensors / MLX, GGUF | LFM Open License v1.0 | 3,8 GB; referencia de calibración |
-| d1-2B oQ8e-fp16 | 1,92 B | No disponible | safetensors MLX / oMLX | LFM Open License v1.0 | Indistinguible del base; +0,7 GB frente a oQ4e |
-| d1-2B GGUF Q4_K_M | 1,92 B | No disponible | GGUF / llama.cpp | LFM Open License v1.0 | +0,84 pp agrupado frente a oQ4e (p = 0,017) |
+| d1-2B-oQ4e-fp16 (esta ficha) | 1,92 B | no disponible | safetensors/MLX | LFM 1.0 | Cuantización 4-bit mixta, requiere oMLX |
+| LiquidAI/d1-2B (bf16) | 1,92 B | no disponible | safetensors | LFM 1.0 | Modelo base sin cuantizar, 3,8 GB |
+| d1-2B GGUF Q4_K_M (oficial) | 1,92 B | no disponible | GGUF | LFM 1.0 | Para llama.cpp; +0,84 pp agrupado frente a oQ4e |
+| d1-2B oQ8e-fp16 (mismo autor) | 1,92 B | no disponible | safetensors/MLX | LFM 1.0 | 2,0 GB aprox.; indistinguible del bf16 base |
 
-No se dispone de datos sobre otros modelos de decisión comparables en la información proporcionada.
+No se dispone de comparación con modelos de decisión de otros fabricantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo conversacional ni generativo: no produce texto libre, no soporta tool calling y no puede usarse como chatbot.
-- En oMLX 0.8.6rc1 fallan las preguntas de extracción de texto, números, fechas y cajas, incluso con el bf16 original; solo están verificados `noul`, `choice` y `score`.
-- El test de deriva cubre únicamente preguntas de clasificación y una pregunta por petición; no se ejercita la atención multi-pregunta del modelo, por lo que el rendimiento con conjuntos de preguntas no está validado.
-- `calibration.json` es obligatorio para una calibración correcta: sin él, las probabilidades se sirven sin escalar (deriva de 0,004-0,006 bits), aunque el argmax no cambie. Cualquier reconstrucción debe copiarlo manualmente.
-- La licencia LFM Open License v1.0 impone condiciones específicas para uso comercial; debe revisarse el archivo LICENSE antes de desplegar en producción. El repositorio no está afiliado ni respaldado por Liquid AI.
-- Riesgo de alucinación no aplicable en el sentido habitual (no genera texto), pero las respuestas calibradas pueden ser erróneas en dominios alejados de los datos de entrenamiento; la calibración no garantiza corrección.
-- Idiomas soportados no documentados; el rendimiento multilingüe es desconocido.
-- Dependencia de una versión concreta de oMLX y MLX; cambios de versión pueden alterar el comportamiento del motor d1.
-- El modelo base es de diciembre de 2026 según los metadatos; la información pública sobre su entrenamiento (tokens, composición del dataset, RLHF/DPO) no está disponible en esta ficha.
+- No es un modelo conversacional: no genera texto libre, no soporta chat multi-turno, tool calling ni agentes.
+- La extracción de texto, números, fechas y cajas falla en oMLX 0.8.6rc1 incluso con el bf16 sin cuantizar; no se evaluó en esta cuantización.
+- `calibration.json` es obligatorio para mantener la calibración de probabilidades; sin él, las respuestas argmax no cambian pero las probabilidades se desvían (0,04 de desplazamiento medio).
+- El formato MLX limita el despliegue a Apple Silicon y a oMLX; no hay soporte para vLLM, TGI ni llama.cpp.
+- La cuantización 4-bit introduce una deriva medible: 98,4 % de coincidencia top-1 con el base y pérdida de precisión concentrada en pasajes largos (BoolQ -1,75 pp frente al base).
+- Licencia LFM Open License v1.0: es necesario revisar sus términos para uso comercial; el repositorio incluye el archivo LICENSE sin modificar y declara no estar afiliado ni respaldado por Liquid AI.
+- No hay información sobre sesgos, idiomas soportados ni riesgo de alucinación específicos del modelo base en la documentación disponible.
+- El repositorio tiene 30 descargas y 0 likes en el momento de la consulta; es un artefacto de terceros, no una publicación oficial de Liquid AI.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/code-and-canvas/d1-2B-oQ4e-fp16
+- Repositorio en Hugging Face: https://huggingface.co/code-and-canvas/d1-2B-oQ4e-fp16
 - Modelo base: https://huggingface.co/LiquidAI/d1-2B
 - Herramienta oMLX: https://github.com/jundot/omlx

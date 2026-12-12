@@ -2,101 +2,111 @@
 
 ## Resumen
 
-WriteRHand-MNIST es un conjunto de cuatro clasificadores de dígitos manuscritos publicados en Hugging Face por TranTrinhNhan1111 como parte de un proyecto académico de la asignatura de Reconocimiento de Patrones. No se trata de un modelo de lenguaje ni de una red neuronal profunda moderna, sino de cuatro algoritmos clásicos de aprendizaje automático implementados desde cero con NumPy (PyTorch se usa únicamente como librería de tensores para el perceptrón multicapa, sin autograd): Naive Bayes gaussiano, regresión softmax, perceptrón multicapa y AdaBoost SAMME. El objetivo declarado es educativo, no producción.
+WriteRHand-MNIST es una colección de clasificadores de imágenes de 28x28 píxeles implementados desde cero con NumPy (usando PyTorch únicamente como librería de tensores, sin autograd, sin `nn.Module` y sin `F.conv2d`) para un curso universitario de reconocimiento de patrones. El autor, TranTrinhNhan1111, entrena seis algoritmos clásicos de forma separada sobre tres conjuntos de datos: MNIST, Fashion-MNIST y EMNIST Digits, y publica cada uno también en una variante aumentada con rotaciones de hasta 30 grados, desplazamientos y escalados.
 
-El modelo resuelve una única tarea: clasificar una imagen de 28x28 píxeles en escala de grises (dígito blanco sobre fondo negro, centrado, estilo MNIST) en una de las diez clases de dígitos. Los pesos se distribuyen en formato ONNX (tres de los cuatro clasificadores) y JSON (AdaBoost), con tamaños que van desde 31 KiB hasta 15,6 MiB. El repositorio ocupa 0,0 GB y no registra descargas ni interacciones en el momento de la consulta.
+No se trata de un modelo de lenguaje ni de un transformer: son clasificadores de dígitos y prendas de vestir exportados a ONNX, con un contrato de entrada de 784 valores en [0, 1] y salida de 10 probabilidades. Su interés es fundamentalmente didáctico y de ingeniería: documenta con detalle las métricas de precisión, F1 macro, tiempo de entrenamiento y latencia de inferencia en CPU para cada algoritmo, lo que permite comparar el coste y la precisión de enfoques clásicos frente a una red convolucional.
 
-Su relevancia es estrictamente didáctica: sirve como referencia reproducible de implementaciones matemáticas correctas y verificables de clasificadores clásicos, con métricas medidas en CPU y comparación de la exportación ONNX frente a la implementación en Python. No compite con modelos de OCR modernos ni con LLM multimodales.
+La relevancia actual es acotada pero clara para quien quiera un banco de pruebas reproducible de clasificadores ligeros en el navegador, ya que el autor mantiene una demo en vivo y un explorador de ejecución del modelo. El repositorio ocupa 0,1 GB y la licencia es "unspecified-educational", lo que restringe su uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cuatro clasificadores independientes: Naive Bayes gaussiano, regresión softmax, perceptrón multicapa (ReLU) y AdaBoost SAMME sobre árboles de decisión histogramados |
-| Parametros totales | No disponible (los tamaños de artefacto son 62 KiB, 31 KiB, 2094 KiB y 15607 KiB respectivamente) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (entrada fija de 784 píxeles, imagen 28x28) |
-| Tipos de cuantizacion | No disponible (los pesos se distribuyen en ONNX y JSON sin cuantización declarada) |
-| Idiomas soportados | No disponible (la tarea es clasificación de dígitos, sin procesamiento de lenguaje) |
-| Licencia | `other` con nombre `unspecified-educational`; el autor indica que aún no ha elegido licencia |
-| Formato de pesos | ONNX (`naive_bayes.onnx`, `softmax.onnx`, `mlp.onnx`) y JSON (`adaboost.json`); también `.npz` en `python/*.npz` |
+| Arquitectura | Seis clasificadores independientes: Gaussian Naive Bayes, regresión softmax, SVM lineal one-vs-rest, MLP con ReLU, CNN con dos etapas Conv-ReLU-MaxPool y AdaBoost (SAMME) |
+| Parametros totales | no disponible (varía por modelo; no se publica el recuento) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada fija de 784 píxeles, 28x28) |
+| Tipos de cuantizacion | no disponible (exportado a ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no aplica (clasificación de imágenes, sin capacidades lingüísticas) |
+| Licencia | unspecified-educational (licencia "other" de carácter educativo) |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-Los cuatro modelos comparten la misma entrada: un vector de 784 dimensiones con píxeles normalizados a [0, 1] y estandarizados con `mean = 0.130635`, `std = 0.308079`, `eps = 1e-8`, calculados solo sobre la porción de entrenamiento. Los grafos ONNX incluyen este paso de preprocesado, de modo que se alimentan píxeles crudos en [0, 1] con forma `[N, 784]` y se obtienen probabilidades `[N, 10]`.
+El paquete contiene doce artefactos: seis algoritmos base y sus seis variantes aumentadas. La CNN consta de dos etapas de convolución con ReLU y max pooling seguidas de una cabeza lineal, con convolución im2col, pooling y retropropagación escritos a mano. El MLP es una red totalmente conectada con ReLU, retropropagación manual, SGD con momento y parada temprana. El SVM lineal usa hinge loss y descenso subgradiente por mini-lotes con regularización L2, y devuelve puntuaciones en lugar de probabilidades. AdaBoost emplea la variante multiclase SAMME sobre árboles de decisión con histogramas ponderados. Gaussian Naive Bayes modela verosimilitudes gaussianas por clase y por píxel con parámetros MLE e inferencia en espacio logarítmico.
 
-El Naive Bayes gaussiano modela verosimilitudes por clase y por píxel con parámetros de máxima verosimilitud e inferencia en espacio logarítmico. La regresión softmax usa softmax con entropía cruzada, descenso de gradiente por mini-lotes y regularización L2. El MLP es una red totalmente conectada con activación ReLU, retropropagación escrita a mano, SGD con momento y parada temprana. AdaBoost SAMME combina árboles de decisión histogramados ponderados. Los datos son MNIST (60 000 entrenamiento y 10 000 test), con partición estratificada con semilla 42 en 50 000 entrenamiento y 10 000 validación; el conjunto de test oficial se reserva para la evaluación final. Los hiperparámetros se seleccionaron solo sobre validación. El entrenamiento es reproducible con semillas fijas (commit `fa51c49c8079469287591cbd9b6e9f2186d1ee63`) y se registró con Weights & Biases.
+El entrenamiento se realizó sobre tres datasets de 28x28: MNIST, Fashion-MNIST y EMNIST Digits, con una partición de 50.000 imágenes de entrenamiento, 10.000 de validación estratificada (semilla 42) y 10.000 de test oficial. La normalización se calculó solo sobre la porción de entrenamiento (media 0,130635 y desviación 0,308079 para MNIST; media 0,285887 y desviación 0,352934 para Fashion-MNIST). La variante aumentada añade rotaciones aleatorias de hasta 30 grados, desplazamientos y escalados. Los hiperparámetros se seleccionaron exclusivamente sobre la validación y la precisión de test se reporta una sola vez para la configuración final. El entrenamiento se ejecutó en CPU (Intel Core i7-13620H de 13ª generación, 16 hilos lógicos).
 
 ## Capacidades
 
-- Clasificación de un único dígito manuscrito centrado, en blanco sobre negro, con formato MNIST de 28x28 píxeles.
-- Salida de diez probabilidades (o puntuaciones de voto en AdaBoost) correspondientes a las clases 0-9.
-- Preprocesado integrado en los grafos ONNX: estandarización incluida, entrada directa de píxeles en [0, 1].
-- Inferencia en CPU con latencias muy bajas (desde 0,010 ms por imagen en regresión softmax hasta 18,705 ms en AdaBoost).
-- Exportación verificada: coincidencia del 100 % en argmax entre ONNX y Python sobre 10 000 imágenes de test (1 000 en AdaBoost), con diferencias máximas de probabilidad de hasta 1,8e-04.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión general, audio ni capacidades multilingües.
+- Clasificación de imágenes de 28x28 píxeles en escala de grises, con 10 clases de salida.
+- Dígitos del 0 al 9 para los modelos entrenados con MNIST y EMNIST Digits.
+- Prendas de vestir para los modelos entrenados con Fashion-MNIST (camiseta, pantalón, jersey, vestido, abrigo, sandalia, camisa, zapatilla, bolso y botín).
+- Salida de probabilidades por clase en el grafo ONNX, con estandarización interna de la entrada.
+- Salidas opcionales de tensores intermedios para el explorador de ejecución, sin alterar las probabilidades finales.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes ni capacidades multilingües.
+- No incorpora modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Docencia de reconocimiento de patrones: comparar en una misma tarea cuatro familias de clasificadores clásicos (generativo, lineal, red neuronal y ensemble) con métricas homogéneas y código reproducible.
-- Práctica de exportación a ONNX: usar los grafos como ejemplo de conversión verificada de modelos NumPy a un formato portable con preprocesado embebido.
-- Demostración interactiva en navegador: el repositorio incluye una demo que ejecuta los modelos en el navegador, útil para ilustrar inferencia en cliente con modelos de pocos KiB.
-- Referencia de implementación desde cero: el código de retropropagación manual, SGD con momento y AdaBoost SAMME sirve como material de estudio verificable frente a implementaciones de librería.
-- Pruebas de pipelines de preprocesado de imágenes: validar recorte, centrado y estandarización con la receta MNIST usando los vectores de test incluidos (`test_vectors.json`).
-- Benchmark educativo de latencia en CPU: comparar coste de entrenamiento e inferencia entre modelos con los tiempos medidos en un i7-13620H (0,4 s a 817,9 s de ajuste).
-- No es adecuado para OCR en producción, lectura de formularios, matrículas, documentos escaneados ni imágenes con ruido, múltiples dígitos o dígitos no centrados.
+- Docencia de reconocimiento de patrones: comparar en una misma práctica la precisión y el coste de Naive Bayes, regresión softmax, SVM, MLP, CNN y AdaBoost sobre el mismo conjunto de datos, con métricas de entrenamiento y latencia ya medidas.
+- Demostración de inferencia en el navegador: los ficheros ONNX se ejecutan en la demo en vivo del autor, lo que permite ilustrar el despliegue cliente sin servidor para un clasificador de 784 entradas.
+- Prototipado de OCR de dígitos manuscritos: los modelos de MNIST y EMNIST sirven como línea base rápida antes de invertir en un OCR de producción, aunque el propio autor advierte que no están pensados para ello.
+- Clasificación de prendas en un pipeline educativo: los modelos de Fashion-MNIST permiten montar un ejemplo completo de preprocesado, normalización y predicción con 10 clases de ropa.
+- Estudio de aumento de datos: las variantes aumentadas con rotaciones, desplazamientos y escalados permiten medir el efecto del data augmentation sobre cada algoritmo de forma controlada.
+- Análisis de compromiso precisión-latencia: con latencias de 0,010 ms para la regresión softmax y 18,705 ms para AdaBoost en una sola imagen, se puede discutir qué familia elegir según el presupuesto computacional.
+- Referencia para implementaciones desde cero: el código del repositorio sirve como material de estudio para escribir retropropagación, im2col y boosting sin frameworks de alto nivel.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en CPU (13th Gen Intel Core i7-13620H, 16 núcleos lógicos, 8 hilos de PyTorch), según la model card:
+Resultados medidos en CPU (Intel Core i7-13620H, 16 hilos lógicos) sobre el split de test oficial de MNIST:
 
-| Modelo | Train acc % | Val acc % | Test acc % | Test macro-F1 % | Ajuste (s) | Latencia 1 imagen (ms) |
+| Modelo | Train acc % | Val acc % | Test acc % | Test macro-F1 % | Entrenamiento (s) | Latencia 1 imagen (ms) |
 |---|---|---|---|---|---|---|
 | Gaussian NB | 80,13 | 79,67 | 81,32 | 81,16 | 0,4 | 0,076 |
 | Softmax regression | 93,62 | 92,15 | 92,52 | 92,42 | 12,7 | 0,010 |
 | MLP | 99,87 | 98,18 | 98,24 | 98,23 | 11,0 | 0,042 |
 | AdaBoost-SAMME | 100,00 | 97,59 | 97,60 | 97,58 | 817,9 | 18,705 |
+| CNN | 99,40 | 98,65 | 98,80 | 98,79 | 143,0 | 0,315 |
 
-No se han publicado comparaciones con otros modelos en la información disponible.
+Resultados medidos en CPU sobre el split de test oficial de Fashion-MNIST (la información disponible se interrumpe tras la fila de regresión softmax):
+
+| Modelo | Train acc % | Val acc % | Test acc % | Test macro-F1 % | Entrenamiento (s) | Latencia 1 imagen (ms) |
+|---|---|---|---|---|---|---|
+| Gaussian NB | 67,66 | 68,22 | 67,27 | 66,03 | 0,7 | 0,128 |
+| Softmax regression | 87,27 | 85,83 | no disponible | no disponible | no disponible | no disponible |
+| MLP | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| AdaBoost-SAMME | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| CNN | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se han publicado resultados de benchmarks para EMNIST Digits ni para las variantes aumentadas en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; los modelos se ejecutan en CPU y el mayor artefacto ocupa 15,6 MiB en disco.
-- GPU recomendadas: no disponibles; no se documenta uso de GPU.
-- Cabe en cualquier GPU de consumo e incluso en entornos sin GPU; la inferencia está medida en CPU.
-- Despliegue: runtime ONNX (ONNX Runtime u otro compatible) para los tres modelos ONNX; el AdaBoost requiere cargar el JSON y ejecutar la lógica de voto correspondiente. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a esta tarea.
-- Latencia: entre 0,010 ms y 18,705 ms por imagen en CPU según el clasificador. No se proporcionan datos de throughput agregado.
-- Entrenamiento: el ajuste completo sobre 50 000 imágenes tarda entre 0,4 s (Naive Bayes) y 817,9 s (AdaBoost) en el hardware indicado.
+- VRAM estimada: no aplica; son modelos ONNX de clasificación de imágenes de tamaño reducido (el repositorio completo ocupa 0,1 GB, incluyendo doce artefactos).
+- GPU recomendadas: no se requieren; el autor reporta todas las métricas en CPU.
+- Cabe en cualquier GPU de consumo e incluso en CPU de portátil; el entrenamiento se realizó en un Intel Core i7-13620H.
+- Opciones de despliegue: ONNX Runtime en cliente o servidor, ejecución en navegador mediante la demo del autor y el explorador de ejecución.
+- Latencia estimada: entre 0,010 ms (regresión softmax) y 18,705 ms (AdaBoost) por imagen en la CPU de referencia para MNIST; 0,128 ms para Gaussian NB en Fashion-MNIST.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros / tamaño | Contexto / entrada | Test acc % | Licencia |
-|---|---|---|---|---|---|
-| WriteRHand-MNIST (MLP) | MLP totalmente conectado | 2094 KiB (ONNX) | 784 píxeles | 98,24 | `unspecified-educational` |
-| WriteRHand-MNIST (AdaBoost) | Ensemble SAMME | 15607 KiB (JSON) | 784 píxeles | 97,60 | `unspecified-educational` |
-| WriteRHand-MNIST (Softmax) | Regresión logística multinomial | 31 KiB (ONNX) | 784 píxeles | 92,52 | `unspecified-educational` |
-| WriteRHand-MNIST (Naive Bayes) | Generativo gaussiano | 62 KiB (ONNX) | 784 píxeles | 81,32 | `unspecified-educational` |
+| Modelo | Tipo | Parámetros | Contexto | Test acc MNIST | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| WriteRHand-MNIST (CNN) | CNN clásica desde cero, ONNX | no disponible | no aplica (784 píxeles) | 98,80 % | unspecified-educational | Hugging Face y GitHub |
+| WriteRHand-MNIST (MLP) | MLP desde cero, ONNX | no disponible | no aplica (784 píxeles) | 98,24 % | unspecified-educational | Hugging Face y GitHub |
+| WriteRHand-MNIST (AdaBoost) | AdaBoost SAMME, ONNX | no disponible | no aplica (784 píxeles) | 97,60 % | unspecified-educational | Hugging Face y GitHub |
+| LeNet-5 (referencia histórica) | CNN | no disponible | no aplica (32x32) | no disponible en esta información | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos externos comparables en la información proporcionada, por lo que no se incluye una comparación con alternativas de terceros.
+No se dispone de datos verificados de modelos comparables de terceros en la información proporcionada; la comparación se limita a las variantes internas del propio paquete.
 
 ## Limitaciones y advertencias
 
-- Modelos educativos explícitamente no aptos para OCR en producción, según el propio autor.
-- Solo reconocen un dígito único, centrado, en blanco sobre negro y con formato MNIST; no manejan otros alfabetos, múltiples dígitos, fotografías con ruido ni entradas no centradas.
-- El Naive Bayes es débil por diseño debido a la hipótesis de independencia entre píxeles (81,32 % de accuracy en test).
+- Los modelos son educativos y no están pensados para OCR de producción; el propio autor lo indica de forma explícita.
+- Cada modelo solo es válido para el dataset con el que fue entrenado: los de Fashion-MNIST predicen clases de ropa y los de MNIST/EMNIST predicen dígitos, sin garantía de transferencia entre dominios.
+- La robustez ante dibujos hechos a mano es limitada, aunque se recortan y centran con la receta de MNIST.
+- Gaussian Naive Bayes es débil por diseño debido a la suposición de independencia entre píxeles.
 - Las puntuaciones de AdaBoost son proporciones de voto ponderado, no probabilidades calibradas.
-- Riesgo de sobreajuste moderado en el MLP (99,87 % en entrenamiento frente a 98,24 % en test) y en AdaBoost (100,00 % en entrenamiento frente a 97,60 % en test).
-- Sesgos conocidos: no documentados; el conjunto MNIST tiene una distribución demográfica y de estilos de escritura concreta que puede no representar otros contextos.
-- Licencia sin definir: el autor no ha elegido licencia y usa el identificador `unspecified-educational`; el uso comercial queda sin autorización clara.
-- El repositorio no registra descargas ni likes y el tamaño declarado es 0,0 GB, lo que sugiere un proyecto recién publicado y sin validación externa.
-- Parte del código, los tests, el pipeline de exportación y el sitio web se desarrollaron con asistencia de IA (Claude Code), según se declara en la model card.
-- No hay información sobre idiomas soportados ni sobre cuantizaciones, y no se han publicado benchmarks frente a modelos de terceros.
+- La licencia "unspecified-educational" no está estandarizada y puede impedir o condicionar el uso comercial; conviene contactar con el autor antes de cualquier despliegue productivo.
+- No se documentan sesgos ni riesgos de alucinación porque no es un modelo generativo; el riesgo relevante es la clasificación errónea fuera de la distribución de entrenamiento.
+- No hay información sobre cuantización, lo que limita las opciones de optimización para despliegue en dispositivos muy restringidos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/TranTrinhNhan1111/WriteRHand-MNIST
-- Perfil del autor en Hugging Face: https://huggingface.co/TranTrinhNhan1111/models
-- Repositorio del proyecto (código, tests e informe): https://github.com/TranTrinhNhan1/WriteRHand
+- Repositorio de código, tests e informe: https://github.com/TranTrinhNhan1/WriteRHand
 - Dataset MNIST: https://huggingface.co/datasets/ylecun/mnist
-- Referencia del dataset MNIST (LeCun, Bottou, Bengio, Haffner, 1998): https://www.geeksforgeeks.org/machine-learning/mnist-dataset/
-- Demo en navegador: indicada en el README del repositorio de GitHub (no se proporciona URL directa en la información disponible)
+- Dataset Fashion-MNIST: https://huggingface.co/datasets/zalando-datasets/fashion_mnist
+- Documentación del contrato de traza (referenciada en la model card): docs/TRACE_CONTRACT.md dentro del repositorio de código
+- Demo en vivo y explorador de ejecución del modelo: no disponible como URL directa en la información proporcionada

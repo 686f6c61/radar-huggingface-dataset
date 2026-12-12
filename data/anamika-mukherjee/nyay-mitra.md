@@ -2,91 +2,94 @@
 
 ## Resumen
 
-Nyay-mitra es un modelo publicado en Hugging Face por el usuario anamika-mukherjee bajo el identificador `anamika-mukherjee/nyay-mitra`. El repositorio contiene pesos en formato safetensors y está etiquetado con la librería `transformers` y compatibilidad con `endpoints_compatible`, lo que indica que puede desplegarse mediante Inference Endpoints de Hugging Face. El nombre "nyay mitra" proviene del hindi y significa aproximadamente "amigo de la justicia", lo que apunta a un posible enfoque de dominio legal o judicial, probablemente orientado al contexto indio, aunque la model card no confirma esta finalidad.
+Nyay-Mitra es un modelo publicado en Hugging Face por el usuario anamika-mukherjee bajo el identificador `anamika-mukherjee/nyay-mitra`. El nombre sugiere un enfoque hacia el ambito juridico (en hindi, "nyay" se traduce como justicia), aunque la model card no confirma explicitamente esta orientacion ni describe el dominio de aplicacion. El repositorio utiliza la libreria transformers y contiene pesos en formato safetensors, con un tamano total de 8,2 GB, lo que situa el modelo en el rango de los 7-8 mil millones de parametros en precision de 16 bits.
 
-La información publicada es mínima: la model card es la plantilla autogenerada por Hugging Face y todos los campos relevantes (desarrollador, tipo de modelo, idiomas, licencia, datos de entrenamiento, evaluación) figuran como "[More Information Needed]". No hay pipeline declarado, no hay idiomas declarados, no hay licencia y no se han publicado resultados de benchmarks. El repositorio tiene 0 descargas y 2 likes, con fechas de creación y actualización de septiembre de 2026 según los metadatos.
+La model card es una plantilla autogenerada por Hugging Face sin contenido sustantivo: todos los campos de descripcion, entrenamiento, evaluacion y uso previsto aparecen como "[More Information Needed]". No se declara licencia, idiomas soportados, arquitectura concreta ni procedencia del modelo base. El unico metadato tecnico relevante es la referencia al articulo arXiv:1910.09700 (Lacoste et al., 2019, sobre estimacion de emisiones de carbono), que aparece como enlace generico en la seccion de impacto ambiental y no como paper del modelo.
 
-Por tanto, esta ficha no puede certificar capacidades concretas del modelo. Lo que sigue documenta los datos verificables del repositorio, las estimaciones derivadas del tamaño del mismo (3,2 GB) y las advertencias necesarias antes de cualquier uso en producción. Cualquier evaluación funcional exige descargar los pesos, inspeccionar la configuración y ejecutar pruebas propias.
+Por tanto, esta ficha documenta lo que es verificable a partir de los metadatos del repositorio y senala explicitamente los vacios de informacion. Cualquier evaluacion de idoneidad para produccion requiere contactar con el autor o inspeccionar directamente los archivos de pesos y la configuracion del modelo en el repositorio.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetado genéricamente como `transformers`; no se especifica si es transformer denso, MoE, SSM o híbrido) |
-| Parámetros totales | no disponible (el repositorio ocupa 3,2 GB, cifra compatible con aproximadamente 1.500-1.700 millones de parámetros en precisión fp16/bf16, pero es una inferencia, no un dato confirmado) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (repositorio compatible con transformers; presumiblemente transformer decoder-only, sin confirmar) |
+| Parametros totales | no disponible (estimacion indirecta por tamano del repo: ~7-8 mil millones en fp16) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (solo se confirma safetensors como formato de pesos; no hay GGUF, AWQ ni GPTQ publicados) |
+| Tipos de cuantizacion | no disponible (solo se confirma presencia de safetensors; no hay GGUF en el repo) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Librería | transformers |
-| Compatibilidad de despliegue | endpoints_compatible (Inference Endpoints de Hugging Face) |
-| Tamaño del repositorio | 3,2 GB |
-| Descargas | 0 |
-| Likes | 2 |
-| Fecha de creación | 2026-09-24 |
-| Última actualización | 2026-09-24 |
 
 ## Arquitectura y entrenamiento
 
-No hay información publicada sobre la arquitectura. La etiqueta `transformers` es genérica y no permite distinguir entre un transformer decoder-only, un encoder-decoder, un modelo MoE o una arquitectura híbrida con capas de atención lineal o SSM. Tampoco se documenta la función de objetivo, el número de capas, la dimensión oculta, el número de cabezas de atención ni el tokenizador empleado. La única pista estructural es el formato de pesos: safetensors, apto para carga directa con `transformers`, `vLLM` o `TGI`.
+No se ha publicado informacion sobre la arquitectura en la model card. El repositorio declara `library_name: transformers` y pesos en safetensors, lo que indica compatibilidad con la libreria de Hugging Face, pero no especifica si se trata de un transformer denso, un modelo MoE, una arquitectura hibrida ni el objetivo de entrenamiento. Tampoco se detalla el tokenizador ni la configuracion de atencion.
 
-Respecto al entrenamiento, no se especifica el número de tokens, la composición del corpus, si hubo fases de instrucción, RLHF, DPO o ajuste por preferencias, ni los hiperparámetros utilizados. La etiqueta `arxiv:1910.09700` que aparece en los metadatos no corresponde a un paper del modelo: es la referencia a Lacoste et al. (2019) sobre el calculador de impacto medioambiental, incluida por defecto en la plantilla de model card de Hugging Face. No debe interpretarse como documentación técnica del entrenamiento.
+Respecto al entrenamiento, la model card no aporta datos sobre volumen de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO, SFT) ni procedencia (si es un fine-tuning de un modelo base conocido o un entrenamiento desde cero). El tamano del repositorio (8,2 GB) es consistente con pesos en fp16 de un modelo de aproximadamente 7-8 mil millones de parametros, pero esta es una inferencia por tamano, no un dato declarado. No hay informacion sobre innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido.
 
 ## Capacidades
 
-No se ha publicado información verificable sobre las capacidades del modelo. No consta que soporte generación de texto, razonamiento, código, matemáticas, visión, tool calling, function calling, uso agéntico, modos de pensamiento extendido ni capacidades multilingües. Cualquier afirmación al respecto en esta ficha sería especulativa y, por tanto, se omite. La única capacidad inferible del repositorio es la carga de pesos en safetensors mediante la librería `transformers`.
+- Generacion de texto: no confirmada explicitamente, pero esperable en un modelo transformers con pesos publicados.
+- Razonamiento y matematicas: no disponible.
+- Generacion de codigo: no disponible.
+- Vision o audio: no disponible; el repositorio no incluye componentes multimodales declarados.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible; no se declaran idiomas.
+- Modo de razonamiento extendido (etiquetas think): no disponible.
+- Cualquier capacidad especial: no documentada.
 
 ## Casos de uso
 
-No es posible enumerar casos de uso concretos y realistas sin conocer las capacidades reales, el contexto soportado y el dominio de entrenamiento del modelo. Se listan a continuación únicamente líneas de trabajo que un evaluador podría plantear como hipótesis a validar, todas ellas condicionadas a que las pruebas propias confirmen el comportamiento:
+Dado que la model card no define usos previstos, los siguientes escenarios son planteamientos genericos condicionados a una validacion previa del modelo. No deben interpretarse como usos recomendados por el autor.
 
-- Evaluación de dominio legal en hindi o inglés: dado el nombre del modelo ("amigo de la justicia"), resulta razonable comprobar empíricamente su comportamiento en tareas de resumen de textos jurídicos, respuesta a preguntas sobre normativa y extracción de entidades legales, antes de considerar cualquier uso real.
-- Generación de texto asistida con `transformers`: carga directa de los pesos en safetensors mediante `AutoModelForCausalLM` o la clase correspondiente, una vez identificada la configuración real del repositorio.
-- Despliegue en Inference Endpoints: la etiqueta `endpoints_compatible` sugiere que el repositorio puede servirse en la infraestructura gestionada de Hugging Face, útil para pruebas de concepto rápidas.
-- Ajuste fino específico: si el modelo base resulta funcional, podría servir como punto de partida para un ajuste supervisado sobre un corpus jurídico propio.
-- Análisis comparativo de modelos de nicho: el repositorio permite estudiar cómo se publican modelos de dominio específico con documentación mínima, como caso de estudio de reproducibilidad.
-- Prototipado interno con validación humana obligatoria: en cualquier escenario de asesoramiento legal, el modelo solo podría operar como borrador sujeto a revisión por profesionales cualificados.
-
-Ninguno de estos escenarios debe desplegarse en producción sin una evaluación previa de exactitud, sesgos y seguridad.
+- Experimentacion e investigacion: cargar el modelo con transformers para inspeccionar su comportamiento, tokenizador y calidad de generacion antes de cualquier uso productivo; el formato safetensors facilita la carga segura.
+- Evaluacion comparativa interna: incluirlo en baterias de evaluacion propias (perplejidad, tareas de comprension lectora, generacion) para determinar su rendimiento real frente a alternativas conocidas, dado que no hay benchmarks publicados.
+- Prototipado de asistentes conversacionales: si el modelo responde adecuadamente en pruebas manuales, podria servir como base para prototipos de chat multi-turno, siempre con una capa de validacion y filtrado.
+- Fine-tuning sobre dominio especifico: al ser un checkpoint transformers, puede servir como punto de partida para ajuste supervisado en un dominio concreto (por ejemplo, text juridico, dado el nombre del modelo), aunque se desconoce su calidad base.
+- Generacion de texto asistida en entornos controlados: resumen o redaccion de borradores con revision humana obligatoria, asumiendo riesgo de alucinacion no cuantificado.
+- Docencia y demostraciones: uso en talleres o cursos para ilustrar el ciclo de vida de un modelo en el Hub (carga, inferencia, evaluacion), sin garantias de calidad.
+- Integracion en pipelines de experimentacion con vLLM o TGI: posible si la arquitectura es compatible, pero requiere verificar la configuracion del modelo antes de desplegar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-No hay datos de MMLU, HumanEval, GSM8K, MT-Bench ni de ninguna otra evaluación, ni métricas de latencia o throughput. La model card incluye la sección de evaluación con el marcador "[More Information Needed]" en todos los apartados.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada en el tamaño del repositorio (3,2 GB), los pesos en fp16/bf16 ocuparían aproximadamente esa cifra, lo que sugeriría un modelo del orden de 1.500-1.700 millones de parámetros. Bajo esa hipótesis, la inferencia en fp16 requeriría unos 4-5 GB de VRAM incluyendo caché KV, y en cuantización de 8 bits o 4 bits podría bajar a 2-3 GB. Son estimaciones no verificadas.
-- GPU recomendadas: no disponible. Si se confirma el orden de magnitud anterior, una RTX 3060 de 12 GB, RTX 4070, RTX 4090 o una NVIDIA L4 serían suficientes para inferencia en fp16. Si el modelo resultase mayor de lo estimado, harían falta A100 o H100.
-- Cabe en GPU de consumo: probablemente sí si se confirma un tamaño en torno a 1,5-2 mil millones de parámetros, incluso en GPU de gama media con 8 GB o más. Debe verificarse inspeccionando la configuración real.
-- Opciones de despliegue: `transformers` (confirmado por la librería declarada), Inference Endpoints de Hugging Face (confirmado por la etiqueta `endpoints_compatible`), y potencialmente vLLM o TGI si la arquitectura es compatible. No hay archivos GGUF publicados, por lo que Ollama y llama.cpp no están soportados de forma directa sin conversión propia.
-- Latencia y throughput estimados: no disponible. No hay datos publicados de tokens por segundo, tiempo hasta el primer token ni comportamiento bajo batching.
+- VRAM estimada para inferencia: no disponible de forma oficial. Por el tamano del repositorio (8,2 GB), los pesos en fp16 ocuparian aproximadamente 8-9 GB; en cuantizacion de 8 bits, en torno a 4-5 GB; en 4 bits, alrededor de 3-4 GB. Estas cifras son estimaciones por tamano, no datos del autor.
+- GPU recomendadas: no disponible. Para fp16 seria necesario al menos una GPU con 16 GB o mas (por ejemplo, RTX 4090, A100 40 GB, H100); para cuantizacion 4 bits podria caber en GPUs consumer de 8-12 GB, sujeto a verificacion.
+- Cabe en GPU consumer: probablemente si, en cuantizacion, pero no confirmado; no hay archivos GGUF publicados en el repositorio.
+- Opciones de despliegue: transformers (confirmado por la libreria declarada); vLLM, TGI, llama.cpp u Ollama no estan confirmados y dependen de la arquitectura real, que no se documenta.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se ha publicado información suficiente (tamaño, contexto, licencia, benchmarks) como para establecer una comparación rigurosa con alternativas de la misma categoría. Cualquier tabla comparativa requeriría primero confirmar la arquitectura y el número de parámetros reales del modelo, así como disponer de métricas de evaluación propias o de terceros.
+No es posible establecer una comparativa rigurosa porque se desconocen parametros, contexto, licencia y rendimiento del modelo. A modo orientativo, se compara con alternativas abiertas de tamano similar ampliamente documentadas:
+
+| Modelo | Parametros | Contexto | Licencia | Benchmarks publicos | Documentacion |
+|---|---|---|---|---|---|
+| nyay-mitra | no disponible (~7-8B estimado) | no disponible | no disponible | no disponible | model card vacia |
+| Llama 3.1 8B | 8B | 128K | Llama 3.1 Community License | Si (MMLU, GSM8K, HumanEval) | Completa |
+| Mistral 7B | 7,3B | 32K | Apache 2.0 | Si | Completa |
+| Qwen2.5 7B | 7,6B | 128K | Apache 2.0 (mayoria de variantes) | Si | Completa |
+
+La comparacion pone de manifiesto que nyay-mitra carece de la informacion minima (licencia, contexto, evaluacion) que si ofrecen estas alternativas, lo que limita su adopcion en entornos profesionales.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card es la plantilla por defecto de Hugging Face y no aporta información sobre entrenamiento, datos, evaluación ni uso previsto.
-- Licencia no especificada: sin licencia declarada, no existe autorización explícita para uso comercial. Cualquier explotación en producción requiere contactar con el autor y obtener una licencia por escrito.
-- Idiomas no declarados: se desconoce si el modelo funciona correctamente en castellano, hindi, inglés u otros idiomas. No debe asumirse soporte multilingüe.
-- Riesgo de alucinación: al no existir evaluación publicada, no hay forma de cuantificar la tasa de alucinación. En un dominio sensible como el legal, esto es especialmente crítico.
-- Sesgos desconocidos: no se documenta la composición del corpus de entrenamiento, por lo que no es posible evaluar sesgos de género, casta, religión, geografía o idioma.
-- Contexto desconocido: si la ventana de contexto fuese corta, se verían limitados los casos de uso que requieren documentos extensos, habituales en el ámbito jurídico.
-- Madurez del proyecto: 0 descargas y 2 likes indican que el modelo no ha sido validado por la comunidad. No hay issues, discusiones ni versiones posteriores documentadas.
-- Riesgo de suplantación de marca: existen otros proyectos con nombres similares (Nyaymitra, NyayMitra-AI, Nyaay AI) sin relación confirmada con este repositorio. No debe asumirse que este modelo forme parte de ellos.
-- Uso legal responsable: cualquier aplicación en asesoramiento jurídico debe acompañarse de revisión humana profesional, avisos claros al usuario y mecanismos de trazabilidad de las respuestas.
+- Ausencia total de documentacion: la model card es una plantilla autogenerada; no hay informacion sobre datos de entrenamiento, sesgos, evaluacion ni usos previstos.
+- Licencia no declarada: no puede asumirse permiso para uso comercial; en ausencia de licencia explicita, los derechos de uso son inciertos y deben aclararse con el autor.
+- Riesgo de alucinacion desconocido: sin benchmarks ni evaluaciones, no es posible estimar la fiabilidad de las respuestas.
+- Idiomas no declarados: no se puede garantizar calidad en castellano ni en ningun otro idioma.
+- Sesgos desconocidos: al no documentarse la composicion del dataset, no se pueden evaluar sesgos de genero, raza, ideologia o dominio.
+- Procedencia incierta: se desconoce si es un fine-tuning de un modelo base con su propia licencia, lo que podria anadir restricciones heredadas.
+- Sin garantias de produccion: no hay informacion sobre robustez, seguridad, filtrado de contenido ni comportamiento en contextos adversarios.
+- Nombre sugestivo de dominio juridico: si el modelo esta orientado a derecho, su uso en asesoramiento legal real exigiria validacion humana experta y verificacion de fuentes; no hay evidencia de que el autor lo respalde para ese fin.
+- Repositorio con 0 descargas y 2 likes: senal de escasa validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/anamika-mukherjee/nyay-mitra
-- Referencia citada en los metadatos (calculador de impacto, no paper del modelo): https://arxiv.org/abs/1910.09700
-- Calculador de impacto de machine learning: https://mlco2.github.io/impact
-- Proyecto con nombre similar, sin relación confirmada: https://nyaymitra.co.in/
-- Repositorio con nombre similar, sin relación confirmada: https://github.com/NavyaJain1710/Nyay_Mitra
-- Proyecto con nombre similar, sin relación confirmada: https://devpost.com/software/nyaymitra-ai-smart-judicial-case-agent-for-india-s-courts
-- Plataforma con nombre similar, sin relación confirmada: https://www.nyaayai.com/
+- Hugging Face: https://huggingface.co/anamika-mukherjee/nyay-mitra
+- Paper referenciado en la model card (estimacion de emisiones): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ambiental citada: https://mlco2.github.io/impact#compute

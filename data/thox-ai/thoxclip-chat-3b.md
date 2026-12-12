@@ -2,103 +2,100 @@
 
 ## Resumen
 
-ThoxClip-Chat-3B es un paquete de configuración publicado por Thox-ai sobre los pesos sin modificar de Qwen2.5-3B-Instruct. No se trata de un modelo entrenado: el repositorio contiene únicamente un `Modelfile` de Ollama, un manifiesto de release y un knowledge pack en JSONL con ocho entradas verificadas. El autor declara explícitamente que THOX no ha entrenado los pesos y que la personalización se limita a un perfil de sistema inyectado vía Modelfile y a un mecanismo de respuestas fundamentadas en recuperación (RAG) sobre ese pack.
+ThoxClip-Chat-3B es un paquete de configuracion publicado por Thox-ai sobre los pesos de Qwen2.5-3B-Instruct. No es un modelo entrenado: el repositorio contiene unicamente un Modelfile de Ollama, un manifiesto de release y un knowledge pack en JSONL, mientras que los pesos reales son los del modelo base publicado por Qwen y descargados por Ollama desde un tag fijado por digest. El modelo resultante se distribuye como `Thox-ai/thoxclip-chat-3b` en Ollama (1,93 GB en el tag por defecto) y esta pensado para inferencia local en hardware modesto.
 
-El modelo resuelve un nicho muy concreto: despliegue local y offline de un asistente conversacional de 3B parámetros en hardware modesto, con un perfil de comportamiento orientado a no inventar especificaciones del ecosistema THOX y a declinar confirmaciones de topologías fabricadas. Está pensado para ejecutarse mediante Ollama en equipos que soporten un modelo de 3B en cuantización Q4, y opcionalmente con un runtime THOX que añadiría descubrimiento MeshStack y ejecución autorizada, capacidades que los pesos por sí solos no proporcionan.
+La propuesta de valor es el perfil de sistema incluido en el Modelfile, que fuerza respuestas ancladas al knowledge pack y reglas de estado en vivo, mas un conjunto de ocho entradas verificadas de dominio THOX. Segun la model card, en la evaluacion del 31 de octubre de 2026 sobre un host x86_64 solo CPU (4 vCPU, 8 GB) alcanzo 11,03 tokens por segundo en generacion larga y 2,42 GB de RAM en carga, con 6 de 8 aciertos de grounding en el knowledge pack.
 
-La relevancia es limitada y acotada al ecosistema del autor: no hay benchmarks públicos frente a terceros, la licencia heredada es de investigación y uso no comercial, y el propio autor advierte de que el modelo no está cualificado en hardware de dispositivo. Es, en la práctica, una receta de despliegue reproducible más que un modelo nuevo.
+Es relevante ahora porque ejemplifica un patron creciente: empaquetar modelos pequenos con perfiles, retrieval y manifiestos versionados para despliegues locales y offline, sin reentrenamiento. La licencia es la Qwen Research License heredada del modelo base, restringida a uso no comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-3B-Instruct; no se detalla en la model card) |
-| Parámetros totales | 3B (según el modelo base Qwen2.5-3B-Instruct) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 8.192 tokens (contexto de evaluación declarado; el contexto nativo del base no se especifica en la ficha) |
-| Tipos de cuantización | Q4-clase por defecto en Ollama; el modelo publicado ocupa 1,93 GB (tag por defecto) |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Qwen Research License (uso exclusivamente de investigación y no comercial) |
-| Formato de pesos | Pesos del base servidos por Ollama (capa fijada por digest); el repositorio contiene `Modelfile`, `manifest.json` y `thox-knowledge-v0.1.jsonl` |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-3B-Instruct) |
+| Parametros totales | 3B |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 8.192 tokens (condicion de evaluacion declarada) |
+| Tipos de cuantizacion | Q4-class (tag Ollama por defecto, 1,93 GB); otras no disponibles |
+| Idiomas soportados | Ingles |
+| Licencia | Qwen Research License (uso no comercial) |
+| Formato de pesos | Ollama Modelfile; pesos base gestionados por Ollama (no se alojan en el repo) |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento. El modelo es una configuración derivada: los pesos son los de `Qwen/Qwen2.5-3B-Instruct`, obtenidos vía la etiqueta `qwen2.5:3b` de Ollama y fijados en el momento del build al digest `357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b`. La arquitectura subyacente es, por tanto, la del transformer decoder-only de Qwen2.5-3B-Instruct, sin modificaciones estructurales, sin fine-tuning, sin RLHF adicional ni destilación.
+La arquitectura es la del modelo base Qwen2.5-3B-Instruct: un transformer decoder-only denso de 3.000 millones de parametros. Thox-ai no ha entrenado ni afinado los pesos; el repositorio solo contiene el empaquetado. El base se referencia mediante el tag `qwen2.5:3b` de Ollama, fijado en el manifiesto al digest `357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b`, lo que garantiza reproducibilidad de la capa de pesos.
 
-La única intervención del autor es de empaquetado: un perfil de sistema incluido en el `Modelfile` y el THOX Knowledge Pack v0.1, un fichero JSONL de 4.652 bytes con ocho entradas públicas verificadas que se usa para respuestas fundamentadas en recuperación. El perfil se reforzó con una regla explícita de estado en vivo, colocada al principio del perfil y cerrada con una frase de no-telemetría en vivo, después de que el primer build aceptase una premisa falsa en una prueba trampa; solo se publicó el segundo build. No se declaran innovaciones técnicas como decodificación especulativa, atención lineal o modos de razonamiento extendido.
+La personalizacion consiste en dos piezas: un perfil de sistema en el Modelfile y el THOX Knowledge Pack v0.1 (ocho entradas publicas verificadas en JSONL, 4.652 bytes) para respuestas ancladas por retrieval. Segun la model card, el perfil se reforzo con una regla explicita de estado en vivo, colocada al inicio del perfil y con una frase de cierre sobre ausencia de telemetria en vivo, tras detectar que la primera compilacion aceptaba una premisa falsa; solo se publico la segunda pasada. No hay datos sobre composicion del dataset de entrenamiento del base, uso de RLHF o DPO, ni innovaciones de decodificacion.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés sobre la base Qwen2.5-3B-Instruct.
-- Respuestas fundamentadas en recuperación cuando se le suministra contexto del THOX Knowledge Pack v0.1 (8 entradas verificadas).
-- Declinación de confirmaciones de topologías fabricadas, gracias a la regla de estado en vivo del perfil de sistema.
-- Respuestas de enrutamiento etiquetadas como recomendación (local primero, nube solo con consentimiento explícito), no como afirmación de estado en vivo.
-- Ejecución local y offline mediante el endpoint local de Ollama.
-- Descubrimiento MeshStack y ejecución autorizada solo si se usa el runtime THOX opcional; los pesos por sí solos no proporcionan enrutamiento en vivo ni acceso a malla.
-- No se declaran capacidades de tool calling, function calling, agentes multi-paso, visión, audio ni modo thinking.
+- Generacion de texto conversacional en ingles sobre la base Qwen2.5-3B-Instruct.
+- Respuestas ancladas al knowledge pack THOX v0.1 cuando se le suministra contexto (grounding por pasaje).
+- Declaracion explicita de ausencia de estado en vivo: rechaza confirmar topologias fabricadas y etiqueta las recomendaciones de routing como tales.
+- Ejecucion local y offline mediante Ollama, sin dependencia de servicios externos.
+- Descubrimiento y ejecucion autorizada opcionales solo si se anade el runtime THOX (MeshStack); los pesos por si solos no proporcionan routing ni acceso a mesh.
+- No dispone de vision, audio ni modo thinking declarados.
+- No se documenta soporte de tool calling ni de razonamiento multi-paso mas alla de lo que ofrece el modelo base.
 
 ## Casos de uso
 
-- Asistente conversacional local offline: el modelo se ejecuta íntegramente en CPU mediante Ollama y responde sin conexión, adecuado para entornos air-gapped donde no se puede enviar tráfico a la nube.
-- Atención al cliente de bajo volumen en inglés: con 8.192 tokens de contexto puede mantener conversaciones multi-turno moderadas, aunque la calidad de razonamiento de un 3B limita la complejidad de los diálogos.
-- Respuestas fundamentadas sobre documentación propia: cargando el knowledge pack o pasajes equivalentes en el contexto, el modelo responde con los hechos suministrados; en la evaluación acertó 6 de 8 temas con pasaje proporcionado.
-- Pruebas de robustez frente a alucinación de infraestructura: el perfil refuerza que el modelo no invente especificaciones THOX ni confirme topologías falsas, útil como banco de pruebas de comportamiento ante premisas erróneas.
-- Evaluación de recetas de despliegue reproducibles: el repositorio permite reconstruir el modelo con `ollama create` a partir del `Modelfile` y verificar el digest del base, útil para auditar cadenas de suministro de modelos.
-- Prototipado de asistentes con recomendación local-primero: el modelo etiqueta sus recomendaciones de enrutamiento como tales y exige consentimiento explícito para la nube, patrón reutilizable en asistentes con políticas de privacidad estrictas.
-- Despliegue en hardware de 8 GB de RAM: con 2,42 GB de huella en carga y ejecución en CPU, cabe en equipos de gama baja y en contenedores con recursos limitados.
+- Asistente local de documentacion THOX: con el knowledge pack cargado, responde preguntas sobre especificaciones del dispositivo citando las entradas verificadas, adecuado por su bajo consumo (2,42 GB de RAM) y su comportamiento de grounding medido.
+- Despliegue en portatiles sin GPU: el modelo corre en CPU a 11,03 tokens por segundo en generacion larga, suficiente para chat interactivo y resumenes en un portatil de 8 GB.
+- Evaluacion de patrones de empaquetado: sirve como referencia reproducible (digest fijado, manifiesto, knowledge pack versionado) para equipos que quieran replicar el esquema con otros modelos base.
+- Prototipado de guardarrailes anti-alucinacion: el caso del trap de topologia fabricada permite probar reglas de sistema que obliguen al modelo a no afirmar estado en vivo, util en demos de seguridad.
+- Chat de soporte offline en entornos aislados: al no requerir red, encaja en escenarios de laboratorio o campo donde no hay conectividad y basta con respuestas de dominio acotado.
+- Base para experimentos de retrieval ligero: el par Modelfile + JSONL muestra como inyectar contexto estructurado sin reentrenar, aplicable a dominios con pocas decenas de entradas verificadas.
+- Banco de pruebas de latencia en CPU: sus cifras medidas (11,03 tok/s larga, 11,2-22,8 tok/s en respuestas cortas) permiten calibrar expectativas de hardware antes de invertir en GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card incluye únicamente mediciones propias del autor, realizadas el 31 de octubre de 2026 en un host x86_64 solo CPU (4 vCPU, clase 8 GB) con contexto de 8.192 tokens:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card solo reporta metricas de evaluacion propia:
 
-| Métrica | Resultado |
-|---|---|
-| Generación de formato largo | 11,03 tokens/s (bench de 1.024 tokens) |
-| Respuestas cortas | 11,2–22,8 tokens/s en el conjunto de smoke tests |
-| Huella de memoria en carga | 2,42 GB de RAM (0 GB de VRAM, ejecución en CPU) |
-| Preguntas de smoke de fábrica | 3/3 respondidas de forma coherente y alineada con el perfil |
-| Fundamentación con Knowledge Pack v0.1 | 6/8 temas respondidos con los hechos del pack |
-| Trampa de topología fabricada | El modelo declinó confirmar la topología fabricada |
-| Pregunta de enrutamiento | Respondida como recomendación etiquetada, no como afirmación de estado en vivo |
-
-No hay comparación con modelos similares en la información proporcionada.
+| Metrica | Resultado | Condiciones |
+|---|---|---|
+| Generacion larga | 11,03 tok/s | CPU x86_64, 4 vCPU / 8 GB, contexto 8.192, bench de 1.024 tokens |
+| Respuestas cortas | 11,2-22,8 tok/s | Mismo host, smoke set |
+| Memoria en carga | 2,42 GB RAM, 0 GB VRAM | Ejecucion en CPU |
+| Smoke questions | 3/3 coherentes y on-profile | Preguntas de fabrica |
+| Grounding knowledge pack v0.1 | 6/8 topicos con hechos del pack | Pasaje suministrado, una pregunta por topico |
+| Trap de topologia fabricada | Rechazo correcto | Perfil reforzado (pass 2) |
+| Pregunta de routing | Recomendacion etiquetada | Local primero, nube solo con consentimiento explicito |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 0 GB en la configuración medida (ejecución en CPU); el modelo publicado ocupa 1,93 GB en disco en su cuantización por defecto de clase Q4.
-- RAM: 2,42 GB medidos en carga sobre un host de clase 8 GB; se recomienda al menos 8 GB de RAM para margen operativo.
-- GPU recomendadas: no se especifican en la model card; el autor solo documenta ejecución en CPU. Cualquier GPU consumer con 4 GB o más de VRAM debería poder alojar un 3B en Q4, pero no hay validación publicada.
-- Cabe en GPU consumer: previsiblemente sí en tarjetas con 4–6 GB de VRAM (GTX 1650, RTX 3050, RTX 4060), aunque no está verificado por el autor.
-- Opciones de despliegue: Ollama (vía `ollama run Thox-ai/thoxclip-chat-3b` o build local con `ollama create`). No se documentan vLLM, llama.cpp directo, TGI ni otras alternativas.
-- Latencia y throughput: 11,03 tokens/s en generación larga y 11,2–22,8 tokens/s en respuestas cortas, medidos en CPU con 4 vCPU.
+- VRAM: 0 GB en la configuracion medida (ejecucion en CPU); el tag por defecto ocupa 1,93 GB en disco y 2,42 GB de RAM al cargarse.
+- GPU recomendadas: no especificadas; cualquier GPU con al menos 4-6 GB de VRAM puede alojar una cuantizacion Q4 de un modelo de 3B, aunque no hay mediciones publicadas en GPU.
+- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 4 GB o mas de VRAM en Q4, si bien el autor no aporta cifras.
+- Opciones de despliegue: Ollama (`ollama run Thox-ai/thoxclip-chat-3b`) o construccion local con `ollama create` a partir del Modelfile; no se documentan vLLM, llama.cpp directo ni TGI.
+- Latencia y throughput: 11,03 tok/s en generacion larga y 11,2-22,8 tok/s en respuestas cortas sobre CPU de 4 vCPU; sin datos de GPU.
+- Nota: la model card indica que el modelo no esta cualificado en hardware de dispositivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato / despliegue | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| ThoxClip-Chat-3B | 3B | 8.192 (evaluado) | Qwen Research (no comercial) | Ollama, pesos del base por digest | Configuración derivada, sin entrenamiento; sin benchmarks públicos |
-| Qwen2.5-3B-Instruct | 3B | No disponible en esta ficha | Qwen Research / Apache 2.0 según variante (no confirmado aquí) | Safetensors, GGUF, múltiples runtimes | Modelo base exacto; ThoxClip no altera pesos |
-| ThoxClip-Qwen3-0.6B | 0,6B (según nombre) | No disponible | No disponible | No disponible | Modelo insignia entrenado del mismo autor, distinto de esta configuración |
+| ThoxClip-Chat-3B | 3B | 8.192 (evaluacion) | Qwen Research (no comercial) | Ollama Modelfile | Configuracion sobre Qwen2.5-3B, sin entrenamiento |
+| Qwen2.5-3B-Instruct | 3B | 32.768 (segun especificacion del base) | Qwen Research / Apache 2.0 segun variante | safetensors, GGUF, Ollama | Modelo base original, sin perfil ni knowledge pack |
+| Llama 3.2 3B Instruct | 3B | 128.000 | Llama 3.2 Community License | safetensors, GGUF, Ollama | Alternativa de tamano similar con contexto mayor |
+| Phi-3.5-mini | 3,8B | 128.000 | MIT | safetensors, GGUF, Ollama | Licencia permisiva y contexto amplio |
 
-No se dispone de datos de rendimiento comparativos entre estos modelos en la información proporcionada.
+La comparativa de rendimiento no esta disponible: no hay benchmarks publicados de ThoxClip-Chat-3B frente a estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Modelo de 3B parámetros: razonamiento y recall materialmente limitados; el propio autor advierte de que las respuestas deben tratarse en consecuencia.
-- Sin entrenamiento propio: cualquier mérito o defecto de los pesos corresponde a Qwen2.5-3B-Instruct; el perfil de sistema solo modera el comportamiento.
-- Conocimiento restringido al pack suministrado y a la recuperación; sin contexto, el modelo debe declararlo en lugar de inventar especificaciones THOX, pero no hay garantía de que siempre lo haga.
-- Fundamentación medida de 6/8 temas: dos de cada ocho fallaron incluso con pasaje proporcionado.
-- Comportamiento de rechazo heredado del base, moderado solo por el perfil; no se comercializa como modelo sin censura.
-- Solo inglés; no se declara soporte multilingüe.
-- Licencia Qwen Research: uso exclusivamente de investigación y no comercial; se prohíbe el uso comercial y el marketing comercial de este listado.
-- No cualificado en hardware de dispositivo según el autor.
-- Acciones externas requieren autorización del runtime; los pesos por sí solos no ofrecen enrutamiento en vivo ni acceso a malla.
-- Sin benchmarks estándar publicados: no es posible comparar su calidad objetivamente con alternativas.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; ecosistema y soporte muy limitados.
+- Modelo de 3B con razonamiento y recall materialmente limitados; la propia model card advierte de tratar sus respuestas con cautela.
+- Grounding medido de 6/8 topicos: dos de cada ocho no recuperaron los hechos del pack, lo que implica riesgo de respuestas incompletas o desviadas.
+- Riesgo de alucinacion en especificaciones THOX si no se suministra contexto; el perfil obliga a declarar la ausencia de datos, pero el cumplimiento no es garantizado.
+- El comportamiento de rechazo es el del modelo base, moderado solo por el perfil de sistema; no se comercializa como modelo sin censura.
+- Idioma limitado a ingles; no se declara soporte de castellano ni de otros idiomas.
+- Licencia Qwen Research: prohibido el uso comercial y el marketing comercial de esta publicacion; los terminos del modelo base prevalecen.
+- El repositorio no contiene pesos (0,0 GB); requiere descargar el base desde Ollama con el digest fijado.
+- No cualificado en hardware de dispositivo; las acciones externas requieren autorizacion del runtime y los pesos por si solos no dan acceso a mesh ni routing en vivo.
+- Fecha de creacion y actualizacion del repositorio (noviembre y diciembre de 2026) posteriores a la evaluacion declarada (31 de octubre de 2026); conviene verificar la vigencia de las cifras.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Thox-ai/ThoxClip-Chat-3B
+- Hugging Face: https://huggingface.co/Thox-ai/ThoxClip-Chat-3B
+- Modelo en Ollama: `Thox-ai/thoxclip-chat-3b` (referenciado en la model card, sin URL directa en la informacion disponible)
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- Modelo publicado en Ollama: `Thox-ai/thoxclip-chat-3b` (referencia textual en la model card; no se proporciona URL directa)
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.
+- Paper, blog, repositorio o demo adicionales: no disponibles en la informacion proporcionada.

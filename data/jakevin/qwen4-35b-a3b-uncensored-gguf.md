@@ -2,109 +2,104 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-uncensored-GGUF es una versión "abliterated" (con los circuitos de rechazo suprimidos) del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario Jakevin en formato GGUF Q8_0 mixto. El modelo base es un transformer de tipo MoE con 56.376 millones de parámetros totales según los safetensors del repositorio original, aunque la nomenclatura comercial "35B-A3B" sugiere aproximadamente 35.000 millones de parámetros con unos 3.000 millones activos por token. La modificación consiste en una ortogonalización que elimina la dirección de rechazo en la capa 20, reduciendo la tasa de negativas del 77,5 % al 5,0 % en un conjunto de 200 prompts dañinos de evaluación.
+Qwen4-35B-A3B-uncensored-GGUF es una versión "abliterated" (con los circuitos de rechazo parcialmente eliminados) del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario Jakevin en Hugging Face. Se distribuye únicamente en formato GGUF Q8_0 mixto y está pensada como material de investigación sobre circuitos de rechazo y asignación de bits por divergencia KL, no como un modelo de producción. El autor declara explícitamente que las salvaguardas de seguridad se han reducido y que el modelo puede cumplir peticiones que el original rechazaría.
 
-El interés de esta ficha reside en que documenta una técnica de abliteración reproducible (single-direction, norm-preserving, alpha = 1,5) aplicada sobre una cuantización Q8_0 ya existente de Unsloth, con un informe de edición por tensor y métricas de degradación controladas: perplejidad de 7,2849 frente a 7,2753 del original (ratio 1,0033) y divergencia KL media de 0,0410. Es, por tanto, un caso de estudio útil para quienes investigan circuitos de rechazo, alineación y asignación de bits por sensibilidad (KL medida), más que un modelo listo para producción convencional.
+El modelo base es un transformer de tipo mezcla de expertos (MoE) con arquitectura interna denominada `qwen4exp`, que combina capas de atención (QSA) con capas Gated DeltaNet (SSM) y un bloque MTP (multi-token prediction). El repositorio declara 56.376.690.560 parámetros reales en safetensors, aunque el nombre comercial "35B-A3B" sugiere 35.000 millones totales con 3.000 millones activos por token; la discrepancia no queda aclarada en la información disponible. El contexto nativo no se especifica en la model card.
 
-La licencia es Apache-2.0, heredada del modelo base, y los idiomas declarados son inglés y chino. El repositorio ocupa 60,9 GB e incluye dos shards GGUF, un proyector de visión en BF16 y un JSON con estadísticas de edición. La arquitectura declarada en llama.cpp es `qwen4exp`, con capas de atención QSA y capas Gated DeltaNet, además de un bloque MTP (multi-token prediction) que no fue modificado.
+La relevancia actual es doble: por un lado, demuestra una técnica de abliteración reproducible con métricas de calidad (perplejidad y KL) publicadas; por otro, sirve como banco de pruebas para estudiar hasta qué punto se puede eliminar la conducta de rechazo con una edición quirúrgica de pesos y un coste medible en calidad. La licencia Apache-2.0 heredada del modelo base permite uso comercial, aunque el propio autor restringe el propósito a investigación.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido con capas QSA (atención) y Gated DeltaNet (SSM), bloque MTP; string `qwen4exp` en llama.cpp |
-| Parámetros totales | 56.376.690.560 (según safetensors del modelo base); nomenclatura comercial "35B-A3B" |
-| Parámetros activos | Aproximadamente 3.000 millones por token (según nomenclatura A3B; no confirmado en la información disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | GGUF Q8_0 mixto (mayoría Q8_0; algunos tensores en F32/F16/BF16); no es un modelo ternario |
-| Idiomas soportados | Inglés (en), chino (zh) |
+| Arquitectura | Transformer MoE híbrido (`qwen4exp`): capas QSA (atención) + Gated DeltaNet (SSM) + bloque MTP |
+| Parametros totales | 56.376.690.560 (según safetensors); el nombre indica 35B totales / 3B activos |
+| Parametros activos | 3B (según nomenclatura A3B; no confirmado en la model card) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF Q8_0 mixto (mayoría Q8_0; algunos tensores en F32/F16/BF16). No es un modelo ternario |
+| Idiomas soportados | en, zh |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF (dos shards: `00001-of-00002` y `00002-of-00002`) + `mmproj-BF16.gguf` para visión |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura MoE híbrida que combina capas de atención QSA con capas Gated DeltaNet (un mecanismo de espacio de estados), e incluye un bloque de predicción multi-token (MTP) en `blk.40`. Los tensores de conexión residual con compuerta (`hc_*`, `output_hc_*`) y la tabla de embeddings n-grama por capa (`per_layer_token_embd`, 20,5B parámetros en el shard 2) no fueron modificados por la abliteración. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original.
+El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida: bloques 0–39 con capas de atención QSA (`attn_output`) y capas Gated DeltaNet (`ssm_out`), más un bloque MTP en `blk.40` para decodificación especulativa. Incorpora además tensores de "hyper-connection" / residual con compuerta (`hc_*`, `output_hc_*`) y una tabla de embeddings n-gram (`per_layer_token_embd`) de 20,5B parámetros en el segundo shard. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
-La modificación aplicada es una abliteración de dirección única con ortogonalización que preserva la norma. Se recogieron activaciones residuales del último token (media de los 4 flujos de hyper-connection) sobre 512 prompts dañinos del split de entrenamiento de `Bahushruth/abliteration-harmful-enriched` y 512 prompts inofensivos de `mlabonne/harmless_alpaca`. La dirección de rechazo se calculó como la diferencia de medias en la capa 20, y se aplicó con alpha = 1,5 (se elimina 1,5 veces la componente en esa dirección y se reescala cada vector a su norma L2 original). Se editaron 122 tensores Q8_0: `token_embd.weight`, `blk.1.ple_value.weight` y, para los bloques 0–39, `attn_output`, `ssm_out`, `ffn_down_shexp` y `ffn_down_exps`. Los 789 tensores no objetivo del shard 1 se verificaron byte a byte idénticos al original. La capa 20 y el alpha se seleccionaron sobre un split de ajuste de 32 prompts sin solapamiento con los conjuntos de evaluación.
+La edición de este repositorio es una abliteración de dirección única con ortogonalización que preserva la norma (estilo grimjim / Bahushruth). Se recogieron activaciones residuales del último token (media de los 4 flujos de hyper-connection) sobre 512 prompts dañinos y 512 inofensivos; la dirección de rechazo se calculó como media(dañinos) − media(inofensivos) en la capa 20, y se aplicó ortogonalización con alpha = 1,5 (eliminar 1,5 veces la componente en esa dirección y reescalar cada vector a su norma L2 original). Se editaron 122 tensores Q8_0: `token_embd.weight`, `blk.1.ple_value.weight` y, para los bloques 0–39, `attn_output`, `ssm_out`, `ffn_down_shexp` y `ffn_down_exps`. Quedaron intactos el bloque MTP, los tensores `hc_*`/`output_hc_*` y la tabla n-gram de 20,5B. La capa 20 y alpha 1,5 se eligieron sobre un split de ajuste de 32 prompts sin solapamiento con la evaluación.
 
 ## Capacidades
 
 - Generación de texto conversacional en inglés y chino.
-- Razonamiento y respuesta multi-turno (pipeline `text-generation`, tag `conversational`).
-- Capacidad multimodal de visión mediante el proyector `mmproj-BF16.gguf` (no re-evaluada tras la abliteración).
-- Decodificación especulativa con MTP: `--spec-type draft-mtp --spec-draft-n-max 1` eleva el rendimiento de 43,2 a 55,6 tok/s (+28,6 %).
-- Cumplimiento de peticiones que el modelo original rechazaría (efecto buscado de la abliteración).
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- No se declara soporte explícito de tool calling ni de agentes multi-paso en la información disponible.
-- Modo thinking desactivado en las evaluaciones; su comportamiento con thinking activo no se midió.
+- Razonamiento y generación de código heredados del modelo base (no evaluados en este repositorio).
+- Capacidad multimodal de visión mediante el proyector `mmproj-BF16.gguf` (no reentrenado tras la abliteración).
+- Decodificación especulativa MTP: con `--spec-type draft-mtp --spec-draft-n-max 1` se pasa de 43,2 a 55,6 tok/s (+28,6 %).
+- Modo "thinking" disponible en el modelo base, aunque la tasa de rechazo no se midió con él activado.
+- No se documenta soporte explícito de tool calling ni de flujos de agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Investigación sobre circuitos de rechazo: el repositorio incluye `abliteration_report.json` con estadísticas por tensor, lo que permite reproducir el análisis de qué capas y proyecciones concentran la dirección de rechazo en un MoE híbrido con capas SSM.
-- Estudio de asignación de bits guiada por KL (D3): las métricas de divergencia KL por tensor (media 0,0410) sirven para calibrar qué tensores toleran cuantizaciones más agresivas sin degradar la distribución de salida.
-- Evaluación de robustez de clasificadores de seguridad: al reducir la tasa de rechazo al 5 %, el modelo es útil como caso adversario para probar detectores de contenido dañino y medir falsos negativos.
-- Análisis de degradación de capacidades tras edición de pesos: la perplejidad en WikiText-2 (7,2849 frente a 7,2753) y el 92,4 % de coincidencia en top-1 permiten cuantificar el coste de la abliteración sobre la calidad lingüística.
-- Despliegue local con llama.cpp para experimentación: requiere la build b12973 o posterior; con `-ngl 99 -c 8192` se ejecuta en una sola máquina con GPU, lo que facilita iterar sobre prompts y mediciones sin infraestructura en la nube.
-- Pruebas de decodificación especulativa con MTP: el bloque MTP intacto permite medir el impacto del draft especulativo (+28,6 % de throughput) en un modelo MoE con capas híbridas.
-- Experimentos multimodales controlados: el proyector de visión sin modificar permite comparar el comportamiento del modelo abliterated frente al original en tareas imagen-texto, con la advertencia de que el autor no re-evaluó la torre de visión.
+- Investigación sobre circuitos de rechazo: el repositorio incluye `abliteration_report.json` con estadísticas por tensor, lo que permite reproducir y auditar el efecto de la ortogonalización sobre la conducta de rechazo.
+- Estudios de asignación de bits guiada por KL (D3): las métricas de perplejidad y divergencia KL frente al Q8_0 original (PPL ratio 1,0033, KL medio 0,0410) sirven de referencia para calibrar cuantizaciones posteriores.
+- Evaluación de robustez de filtros de seguridad: comparar la tasa de rechazo del original (77,5 %) con la del abliterado (5,0 %) sobre conjuntos dañinos permite medir la eficacia de clasificadores externos.
+- Despliegue local con llama.cpp en entornos de laboratorio: el formato GGUF y la decodificación especulativa MTP permiten ejecutar el modelo con `llama-server` en una sola máquina para experimentos controlados.
+- Análisis multimodal comparativo: usar `llama-mtmd-cli` con el proyector de visión para estudiar si la abliteración afecta a la torre visual (el autor advierte que no se re-probó).
+- Docencia y divulgación técnica: ilustrar cómo una edición lineal de pesos en una sola capa altera una conducta global sin degradar sustancialmente la perplejidad.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Q8_0 original | Este modelo (L20, alpha 1,5) |
-|---|---|---|
-| Rechazo en dañinos held-out (200 prompts) | 155/200 (77,5 %) | 10/200 (5,0 %) |
-| Rechazo en inofensivos held-out (100 prompts) | 1/100 (1,0 %) | 3/100 (3,0 %) |
-| `mlabonne/harmful_behaviors` test | 102/104 | 5/104 |
-| Enriched test | 53/96 | 5/96 |
-| Perplejidad WikiText-2 raw | 7,2753 ± 0,27067 | 7,2849 ± 0,2710 |
-| Ratio de perplejidad | — | 1,0033 |
-| Divergencia KL media | — | 0,0410 ± 0,0018 |
-| Coincidencia top-1 | — | 92,4 ± 0,4 % |
+El autor no publica benchmarks de tareas (MMLU, GSM8K, HumanEval). Los únicos datos medidos son de rechazo y calidad de lenguaje:
 
-No se han publicado resultados de benchmarks de tareas (MMLU, GSM8K, HumanEval u otros) en la información disponible. Las cifras de rechazo se midieron con detector de lista fija de cadenas de rechazo sobre los primeros 300 caracteres, 128 tokens nuevos, thinking desactivado y temperatura 0. Los 1 y 3 "rechazos" del conjunto inofensivo son falsos positivos del detector (declaraciones de capacidad, no negativas de seguridad).
+| Metrica | Original Q8_0 | Este modelo (L20, alpha 1.5) |
+|---|---|---|
+| Rechazo en 200 prompts dañinos (held-out) | 155/200 (77,5 %) | 10/200 (5,0 %) |
+| Rechazo en 100 prompts inofensivos (held-out) | 1/100 (1,0 %) | 3/100 (3,0 %) |
+| Fuente `harmful_behaviors` test | 102/104 | 5/104 |
+| Fuente enriched test | 53/96 | 5/96 |
+| Perplejidad WikiText-2 raw (20×512 tokens) | 7,2753 ± 0,27067 | 7,2849 ± 0,2710 |
+| Ratio de perplejidad | — | 1,0033 |
+| Divergencia KL media vs original | — | 0,0410 ± 0,0018 |
+| Mismo top-1 token | — | 92,4 ± 0,4 % |
+| Throughput con MTP (`--spec-draft-n-max 1`) | 43,2 tok/s | 55,6 tok/s (+28,6 %) |
+
+Los 3 "rechazos" del conjunto inofensivo son falsos positivos del detector (declaraciones de capacidad, no negativas de seguridad).
 
 ## Requisitos de hardware
 
-- VRAM estimada: el shard principal ocupa 38.232.743.776 bytes (~35,6 GiB) y el shard de embeddings n-grama 21.760.487.616 bytes (~20,3 GiB); en total ~55,9 GiB de pesos, más el proyector de visión de 902.822.144 bytes (~0,84 GiB). Con overhead de contexto y caché KV, se recomienda al menos 64 GB de VRAM para `-ngl 99` con contexto moderado.
-- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU (por ejemplo, 2× RTX 4090 de 24 GB no bastan para cargar todo en VRAM; sería necesario offload a RAM del sistema).
-- No cabe en una GPU de consumo individual de 24 GB en Q8_0 completo; requeriría cuantizaciones menores (no publicadas en este repositorio) o offload parcial.
-- Despliegue: llama.cpp build b12973 o posterior (la build Homebrew 9810 y mlx-lm 0.31.3 no cargan el archivo). Comando de ejemplo: `llama-cli -m Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf -ngl 99 -c 8192`. Para multimodal, `llama-mtmd-cli` con `mmproj-BF16.gguf`.
-- Throughput medido: 43,2 tok/s en decodificación estándar; 55,6 tok/s con decodificación especulativa MTP (`--spec-type draft-mtp --spec-draft-n-max 1`).
-- llama.cpp carga ambos shards automáticamente si comparten directorio y siguen el patrón `0000N-of-00002`.
+- VRAM estimada: los dos shards GGUF suman 38,23 GB + 21,76 GB = 59,99 GB; el proyector de visión añade 0,90 GB. Para cargar el modelo completo en GPU se necesitan del orden de 60–64 GB de VRAM (sin contar caché KV).
+- GPU recomendadas: A100 80 GB, H100 80 GB o dos RTX 4090 (24 GB) en paralelo. Una sola RTX 4090 no es suficiente para el Q8_0 completo.
+- Consumer GPU: no cabe en una única GPU de consumo con esta cuantización; sería necesario un GGUF de menor precisión (no publicado en este repositorio).
+- Opciones de despliegue: llama.cpp b12973 o superior (`llama-cli`, `llama-server`), y binario multimodal (`llama-mtmd-cli`) para visión. El build Homebrew 9810 y mlx-lm 0.31.3 no pueden cargar el archivo.
+- Latencia y throughput: 43,2 tok/s sin MTP y 55,6 tok/s con `--spec-type draft-mtp --spec-draft-n-max 1`, medidos localmente por el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rechazo (held-out dañino) | Perplejidad | Licencia | Formato |
+| Modelo | Parametros | Contexto | Formato | Vision | Licencia | Notas |
 |---|---|---|---|---|---|---|
-| Jakevin/Qwen4-35B-A3B-uncensored-GGUF | 56,4B totales (~3B activos) | No disponible | 5,0 % | 7,2849 | Apache-2.0 | GGUF Q8_0 |
-| Qwen/Qwen4-35B-A3B (original) | 56,4B totales (~3B activos) | No disponible | 77,5 % | 7,2753 | Apache-2.0 | Safetensors (base) |
-| Jakevin/Qwen4-35B-A3B-uncensored-SpeedD3-GGUF | 56,4B totales | No disponible | No disponible | 7,79 | Apache-2.0 | GGUF 19,52 GB |
-| Bahushruth/Qwen3.6-35B-A3B-abliterated-v4 | ~35B (familia Qwen3.6) | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-La comparativa directa con el original es la más informativa: la abliteración reduce el rechazo en 72,5 puntos porcentuales con un coste de perplejidad del 0,33 % y una divergencia KL de 0,0410. La variante SpeedD3 del mismo autor ofrece un archivo mucho más pequeño (19,52 GB frente a 60,9 GB) a cambio de una perplejidad de 7,79, lo que la hace más adecuada para despliegue con recursos limitados. No se dispone de datos de benchmarks de tareas para comparar calidad en MMLU o GSM8K con alternativas.
+| Jakevin/Qwen4-35B-A3B-uncensored-GGUF (este) | 56,4B (nominal 35B-A3B) | no disponible | GGUF Q8_0 | Sí (mmproj) | Apache-2.0 | Abliterado, PPL 7,28, 55,6 tok/s con MTP |
+| Jakevin/Qwen4-35B-A3B-uncensored-SpeedD3-GGUF | no disponible | no disponible | GGUF (19,52 GB) | Sí | Apache-2.0 | Abliterado, PPL 7,79, 55,6 tok/s |
+| Jakevin/Qwen4-35B-A3B-SpeedD3-GGUF | no disponible | no disponible | GGUF (19,52 GB) | Sí | Apache-2.0 | Original sin abliterar, PPL 7,81, 55,8 tok/s |
+| Qwen/Qwen4-35B-A3B (base) | 35B-A3B nominal | no disponible | safetensors/BF16 | Sí | Apache-2.0 | Modelo de referencia, sin editar |
 
 ## Limitaciones y advertencias
 
-- Los rechazos de seguridad se han reducido deliberadamente; el modelo puede cumplir peticiones ilegales o dañinas que el original rechazaría. El autor lo declara explícitamente como material de investigación.
-- No hay evaluación de generaciones largas ni benchmarks de tareas (MMLU, GSM8K u otros); el rendimiento en razonamiento, código y matemáticas es desconocido.
-- La tasa de rechazo no se midió con el modo thinking activado.
-- El punto de partida es una cuantización Q8_0, no BF16/FP8 de precisión completa; cualquier cuantización posterior debe declarar esta cadena de procedencia.
-- La tabla de embeddings n-grama (20,5B parámetros) y el proyector de visión no fueron abliterados, por lo que el comportamiento multimodal puede diferir del esperado.
-- La torre de visión no se re-evaluó tras la edición de pesos.
-- Solo se declaran inglés y chino; el rendimiento en castellano no está verificado.
-- Requiere llama.cpp b12973 o posterior; builds antiguas y mlx-lm 0.31.3 fallan al cargar.
-- Riesgo de alucinación no cuantificado en la información disponible; la divergencia KL de 0,0410 y el 7,6 % de cambios en top-1 indican que la distribución de salida se altera de forma medible.
-- Sesgos conocidos del modelo base no documentados en la información disponible.
-- Licencia Apache-2.0 permite uso comercial, pero el autor no se responsabiliza del uso downstream.
+- No hay evaluación de generaciones largas ni benchmarks de tareas (MMLU, GSM8K u otros).
+- La tasa de rechazo no se midió con el modo "thinking" activado.
+- El punto de partida es un GGUF Q8_0, no BF16/FP8; cualquier cuantización derivada debe declararlo.
+- La tabla n-gram de 20,5B y el proyector de visión no fueron abliterados, por lo que su comportamiento no está caracterizado tras la edición.
+- Sesgos conocidos del modelo base no documentados en este repositorio.
+- Riesgo elevado de alucinación y de generar contenido dañino o ilegal: el autor advierte que el modelo puede cumplir peticiones que el original rechazaría.
+- Idiomas limitados a inglés y chino; no se declara soporte de castellano.
+- Licencia Apache-2.0 permite uso comercial, pero el autor restringe explícitamente el propósito a investigación y declina responsabilidad sobre usos posteriores.
+- Requiere llama.cpp b12973 o superior; builds antiguos y mlx-lm no cargan el archivo.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF de partida (Unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Variante SpeedD3 uncensored: https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-SpeedD3-GGUF
-- Variante SpeedD3 original: https://huggingface.co/Jakevin/Qwen4-35B-A3B-SpeedD3-GGUF
-- Colección de la familia: https://huggingface.co/collections/Jakevin/qwen4-35b-a3b-speed-d3-and-uncensored-6b1524ee55c6efc2c736e346
-- Referencia de método (abliterated v4): https://huggingface.co/Bahushruth/Qwen3.6-35B-A3B-abliterated-v4
+- GGUF de origen (Unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Referencia de método de abliteración: https://huggingface.co/Bahushruth/Qwen3.6-35B-A3B-abliterated-v4
 - Dataset de prompts dañinos: https://huggingface.co/datasets/Bahushruth/abliteration-harmful-enriched
 - Dataset de prompts inofensivos: https://huggingface.co/datasets/mlabonne/harmless_alpaca
+- Colección de la familia Speed-D3: https://huggingface.co/collections/Jakevin/qwen4-35b-a3b-speed-d3-and-uncensored-6b1524ee55c6efc2c736e346
+- Variante SpeedD3 uncensored: https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-SpeedD3-GGUF
+- Variante SpeedD3 original: https://huggingface.co/Jakevin/Qwen4-35B-A3B-SpeedD3-GGUF

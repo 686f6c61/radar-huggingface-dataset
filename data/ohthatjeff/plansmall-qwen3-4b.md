@@ -2,92 +2,96 @@
 
 ## Resumen
 
-PlanSmall es un modelo de planificación de tareas para robótica de sobremesa (tabletop) construido a partir de Qwen3-4B-Instruct-2507 mediante un proceso de ajuste fino supervisado (SFT) seguido de 14 rondas de GRPO offline. Dado un escenario descrito en texto y una instrucción en lenguaje natural, el modelo genera un plan en JSON compuesto por primitivas robóticas concretas (`move_to`, `open`, `close`, `grasp`, `place`, `push`) que un simulador simbólico valida. Lo desarrolla el usuario ohthatjeff y se publica bajo licencia Apache 2.0.
+PlanSmall es un modelo de planificación de tareas para robots de sobremesa (tabletop) construido a partir de Qwen3-4B-Instruct-2507. Desarrollado por el usuario ohthatjeff, recibe una descripción textual de una escena de sobremesa y una instrucción en lenguaje natural, y devuelve un plan en JSON compuesto por primitivas robóticas (`move_to`, `open`, `close`, `grasp`, `place`, `push`). Un simulador simbólico valida cada plan generado.
 
-El modelo resuelve un problema muy específico: convertir instrucciones ambiguas en lenguaje natural sobre una mesa con objetos (cubos, cilindros, cuencos y cajones distribuidos en cuatro regiones) en secuencias de acciones ejecutables y legales. La relevancia radica en que demuestra que un modelo de 4.022 millones de parámetros, ajustado con un bucle de RL verificado por simulador, puede superar ampliamente a su base instruct en esta tarea: la tasa de éxito pasa de 0,241 a 0,841 en el conjunto de test fijo.
+El modelo resuelve el problema de traducir instrucciones humanas en secuencias de acciones ejecutables y verificables para un manipulador. Su relevancia radica en el pipeline de entrenamiento: combina un ajuste supervisado (SFT) con LoRA sobre planes óptimos de un planificador A* y 26 rondas de GRPO offline con recompensas calculadas por el simulador, lo que eleva la tasa de éxito del 24,1 % del modelo base al 87,6 % en el conjunto de test.
 
-Arquitectura transformer decoder-only heredada de Qwen3-4B-Instruct-2507, con 4.022.468.096 parámetros totales y pesos en bf16 (checkpoint fusionado completo, no un adaptador LoRA). El contexto máximo no se detalla en la información disponible. Es un modelo de nicho, pensado para investigación en planificación robótica simbólica y no para uso conversacional general.
+Con 4.022 millones de parámetros, licencia Apache 2.0 y pesos en bf16 (checkpoint fusionado completo, no un adaptador), es un modelo pequeño y desplegable en hardware modesto, especializado exclusivamente en el dominio simbólico de `tabletop_sim`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3), ajuste SFT + GRPO |
-| Parametros totales | 4.022.468.096 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only (Qwen3), ajuste fino sobre Qwen3-4B-Instruct-2507 |
+| Parametros totales | 4.022.468.096 (4B) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
-| Idiomas soportados | no disponible (entrenado principalmente en inglés para instrucciones) |
+| Tipos de cuantizacion | no disponible (checkpoint publicado en bf16); al derivar de Qwen3-4B es compatible con cuantizaciones estandar de la familia, aunque el autor no las documenta |
+| Idiomas soportados | no disponible (las instrucciones de entrenamiento estan en ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (checkpoint fusionado bf16) |
+| Formato de pesos | safetensors (checkpoint fusionado completo en bf16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-4B-Instruct-2507, un transformer decoder-only de 4.022 millones de parámetros. El ajuste se realizó en dos fases. La primera fue un SFT con LoRA de rango 64 sobre 5.000 escenas con planes óptimos generados por el planificador A* del simulador (2.000 fáciles y 3.000 medias); 1.684 de esas instrucciones fueron parafraseadas con meta-llama/llama-3.3-70b-instruct y se conservaron solo si qwen/qwen-2.5-72b-instruct recuperaba el mismo objetivo. Se añadieron 500 filas de seguimiento de instrucciones generales de allenai/tulu-3-sft-personas-instruction-following. Se entrenaron 2 épocas con semilla 0.
+El modelo parte de Qwen3-4B-Instruct-2507, un transformer decoder-only denso de 4B parámetros, y se especializa mediante un pipeline en dos fases. La primera es un SFT con LoRA de rango 64 sobre 5.000 escenas con planes óptimos generados por el planificador A* del simulador (2.000 fáciles, 3.000 medias); 1.684 de ellas incluyen instrucciones parafraseadas por meta-llama/llama-3.3-70b-instruct, conservadas solo cuando qwen/qwen-2.5-72b-instruct recuperaba el mismo objetivo. Se añaden 500 filas de seguimiento de instrucciones generales de allenai/tulu-3-sft-personas-instruction-following. Se entrenan 2 épocas con semilla 0.
 
-La segunda fase aplicó GRPO offline iterado mediante el framework Halo (`grpo/offline`). En cada ronda se muestrean 8 planes para cada una de 256 escenas nuevas, se puntúan con el simulador, se entrena un LoRA nuevo con divergencia KL respecto a la política de esa ronda y se fusiona. Se completaron 14 rondas sobre un currículo de dificultad media a alta. La recompensa combina éxito, penalización por acciones extra (0,15), acciones ilegales (0,5), planes no parseables (1,0) y la puntuación de política de White Circle (0,25). El resultado es un checkpoint fusionado en bf16, no un adaptador.
+La segunda fase aplica GRPO offline iterado con la herramienta Halo (`grpo/offline`). En cada ronda se muestrean 8 planes para cada una de 256 escenas nuevas, se puntúan con el simulador y se entrena un LoRA nuevo con KL respecto a la política de esa ronda, que después se fusiona. Son 26 rondas sobre un currículo fácil, medio y difícil, con las últimas 12 centradas en escenas difíciles. La función de recompensa es `success - 0.15 * extra_actions - 0.5 * illegal - 1.0 * unparseable - 0.25 * (1 - White Circle policy score)`, con penalización de 0,3 por acción extra en las últimas 4 rondas. La receta reproducible está en `training/reproduce_final.sh` y las configuraciones en `training/configs/`.
 
 ## Capacidades
 
-- Generación de planes robóticos en JSON con seis primitivas: `move_to`, `open`, `close`, `grasp`, `place`, `push`.
-- Interpretación de descripciones textuales de escenas de sobremesa con cuatro regiones, cubos, cilindros, cuencos y cajones.
-- Seguimiento de instrucciones en lenguaje natural para transformar objetivos en secuencias de acciones.
-- Razonamiento de planificación de múltiples pasos verificado por simulador simbólico.
-- Alta tasa de parseo del JSON de salida (0,999 en test).
-- No se documenta soporte de tool calling, function calling, visión, audio ni modo thinking.
-- Capacidades multilingües no documentadas; el entrenamiento se realizó con instrucciones en inglés.
+- Generación de planes de robot en JSON con seis primitivas: `move_to`, `open`, `close`, `grasp`, `place`, `push`.
+- Interpretación de descripciones textuales de escenas de sobremesa (4 regiones, cubos, cilindros, cuencos y cajones).
+- Seguimiento de instrucciones en lenguaje natural para tareas de manipulación.
+- Razonamiento multi-paso implícito: encadena varias primitivas para alcanzar un objetivo.
+- Salida estructurada y parseable: tasa de parseo de 1.000 en el conjunto de test.
+- Capacidades generales heredadas del modelo base (MMLU 0,692, GSM8K 0,866 en modo estricto), aunque degradadas en seguimiento de instrucciones (IFEval 0,745 frente a 0,828 del base).
+- No dispone de tool calling, visión, audio ni modo de razonamiento explícito documentados.
 
 ## Casos de uso
 
-- Investigación en planificación robótica simbólica: sirve como referencia reproducible para comparar SFT frente a RL verificado por simulador en dominios de manipulación de sobremesa.
-- Generación de datos sintéticos de planes: el modelo puede producir planes candidatos que luego se filtran con el simulador para ampliar datasets de entrenamiento de otros planificadores.
-- Evaluación de frameworks de RL: al publicar receta (`training/reproduce_final.sh`) y configuraciones (`sft.yaml`, `grpo_v3.yaml`, `grpo_v4.yaml`), permite reproducir el bucle GRPO con Halo en otras tareas.
-- Prototipado de interfaces lenguaje-a-acción: integrado en un pipeline que recibe `Scene.to_prompt()` y ejecuta el JSON resultante en un simulador o entorno controlado.
-- Benchmark de robustez ante generalización composicional: el split heldout (pares color-tipo y plantillas de instrucción no vistos) mide la capacidad de generalizar fuera de la distribución de entrenamiento.
-- Estudio de eficiencia de tokens: con 88,4 tokens por plan frente a 135,9 del base, resulta útil para analizar el coste de inferencia en planificadores compactos.
+- Planificación de manipulación en simulación: dado un estado de escena y una orden como "abre el cajón y guarda el cubo rojo", el modelo emite la secuencia de primitivas que el simulador valida antes de ejecutar. Es su caso de uso principal y el único evaluado.
+- Generación de datos de entrenamiento para políticas robóticas: sus planes pueden servir como demostraciones sintéticas etiquetadas para entrenar controladores de bajo nivel.
+- Evaluación de planificadores simbólicos: al ser un checkpoint pequeño y reproducible, permite comparar recetas de RL (SFT frente a SFT+GRPO) con una métrica objetiva de éxito.
+- Prototipado rápido en robótica de escritorio: integrable en un bucle de percepción-planificación-acción donde la descripción de escena la produce un módulo de visión externo.
+- Docencia e investigación en RL con verificación simbólica: el pipeline Halo y las recompensas basadas en simulador son un ejemplo reproducible de GRPO offline con currículo.
+- Filtrado y aumento de instrucciones: puede generar variantes de planes para aumentar la cobertura de escenas en un dataset de planificación.
 
 ## Benchmarks y rendimiento
 
-Conjunto de test fijo de 2.000 escenas generadas proceduralmente (500 fáciles, 500 medias, 500 difíciles y 500 heldout), 3 semillas de muestreo, temperatura 0,7 y top_p 0,95.
+Conjunto de test fijo: 2.000 escenas generadas proceduralmente (500 fáciles, 500 medias, 500 difíciles, 500 heldout), 3 semillas de muestreo, temperatura 0,7, top_p 0,95. El conjunto heldout usa pares color-tipo de objeto y plantillas de instrucción no vistos en entrenamiento.
 
-| Modelo | Éxito | Difícil | Heldout | Tasa de ilegales | Acciones / óptimo | Tokens por plan | Tasa de parseo |
+| Modelo | Éxito | Difícil | Heldout | Tasa de ilegales | Acciones / óptimas | Tokens por plan | Tasa de parseo |
 |---|---|---|---|---|---|---|---|
 | Qwen3-4B-Instruct-2507 | 0,241 | 0,006 | 0,008 | 0,650 | 2,006 | 135,9 | 0,991 |
-| Solo SFT | 0,546 | 0,341 | 0,161 | 0,398 | 1,047 | 76,6 | 0,998 |
-| PlanSmall (este modelo) | 0,841 | 0,832 | 0,557 | 0,120 | 1,102 | 88,4 | 0,999 |
+| SFT only | 0,546 | 0,341 | 0,161 | 0,398 | 1,047 | 76,6 | 0,998 |
+| PlanSmall (este modelo) | 0,876 | 0,882 | 0,639 | 0,084 | 1,097 | 87,5 | 1,000 |
 
-En 2.000 escenas nuevas (semillas desde 2.000.000): base 0,233, SFT 0,546, PlanSmall 0,847 de éxito.
+En 2.000 escenas nuevas (semillas desde 2.000.000): base 0,233, SFT 0,546, PlanSmall 0,885 de éxito (heldout 0,693).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 8-9 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, unos 10-12 GB.
-- En cuantización de 8 bits cabría en GPUs consumer de 8 GB; en 4 bits, en torno a 3-4 GB, aunque no se publican pesos cuantizados oficiales.
-- GPU recomendadas: RTX 4090, RTX 3090, A100, H100. Cabe en GPUs consumer de gama alta (RTX 4090, 3090, 4080) en bf16.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference`) y endpoints compatibles; llama.cpp u Ollama requerirían conversión a GGUF no publicada.
-- Latencia y throughput: no disponibles. El modelo genera planes cortos (88,4 tokens de media), lo que reduce el coste por petición frente al base.
+- VRAM estimada: en bf16, unos 8 GB de pesos más overhead de activaciones y caché KV; en cuantización de 8 bits, alrededor de 4-5 GB; en 4 bits, unos 2,5-3 GB (estimación a partir del tamaño de 4B parámetros, no documentada por el autor).
+- GPU recomendadas: A100 o H100 para evaluación por lotes a máxima velocidad; RTX 4090, RTX 3090 o L40S para inferencia interactiva en bf16.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en bf16 y en tarjetas de 4-6 GB con cuantización.
+- Opciones de despliegue: transformers (librería declarada), text-generation-inference (etiqueta `text-generation-inference` y `endpoints_compatible`); al ser un checkpoint estándar de Qwen3, es compatible con vLLM, llama.cpp y Ollama previa conversión a GGUF.
+- Latencia y throughput: no disponibles. El modelo genera planes de unos 87,5 tokens de media, lo que reduce el coste por petición frente al base (135,9 tokens).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Éxito en test | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Éxito en tabletop_sim | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PlanSmall (este modelo) | 4.022 M | no disponible | 0,841 | Apache 2.0 | Hugging Face |
-| Qwen3-4B-Instruct-2507 (base) | 4.022 M | no disponible | 0,241 | Apache 2.0 | Hugging Face |
-| Solo SFT (etapa intermedia) | 4.022 M | no disponible | 0,546 | Apache 2.0 | no publicado como checkpoint independiente |
+| PlanSmall (este modelo) | 4B | no disponible | 0,876 | Apache 2.0 | Hugging Face |
+| Qwen3-4B-Instruct-2507 (base) | 4B | no disponible | 0,241 | Apache 2.0 | Hugging Face |
+| SFT only (ablación del autor) | 4B | no disponible | 0,546 | Apache 2.0 | no publicado como checkpoint |
 
-No se dispone de información sobre otros planificadores robóticos comparables en la documentación proporcionada.
+No se dispone de otros planificadores robóticos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dominio restringido exclusivamente al simulador simbólico `tabletop_sim`: cuatro regiones, cubos, cilindros, cuencos y cajones, y seis primitivas. No está probado en robots reales ni en otros dominios de planificación.
-- Los planes son aproximadamente un 10 % más largos que el óptimo en escenas resueltas y un 7 % más largos que los del modelo SFT en escenas que ambos resuelven; tiende a usar `grasp` y `place` donde bastaría un `push`.
-- El éxito en heldout es de 0,557: las escenas con pares de objetos y formulaciones de instrucción no vistos siguen siendo difíciles.
-- Riesgo de alucinación de objetos o acciones inexistentes en la escena, aunque la tasa de planes ilegales es baja (0,120).
-- Idiomas soportados no documentados; el entrenamiento se hizo con instrucciones en inglés, por lo que el rendimiento en castellano no está garantizado.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo está pensado para investigación en planificación; no se ha validado en producción robótica real.
-- La model card se describe como borrador y los autores indican que la finalizarán; parte de la información puede cambiar.
+- Dominio restringido: solo cubre el simulador simbólico `tabletop_sim` (4 regiones, cubos, cilindros, cuencos y cajones, seis primitivas). No está probado en robots reales ni en otros dominios de planificación.
+- Los planes son un 10 % más largos que los óptimos en escenas resueltas y más largos que los del modelo SFT en escenas que ambos resuelven; a menudo usa `grasp` y `place` donde bastaría un `push`.
+- El éxito en heldout es de 0,639: las escenas con pares de objetos y formulaciones de instrucción no vistos siguen siendo difíciles.
+- Degradación del seguimiento de instrucciones general: IFEval baja de 0,828 a 0,745. Mejora en MMLU (0,619 a 0,692) y GSM8K (0,729 a 0,866 estricto), pero el modelo no debe usarse como asistente general.
+- Riesgo de alucinación estructural: la tasa de planes ilegales es del 8,4 % y la de no parseables es 0, aunque un plan sintácticamente válido puede ser semánticamente incorrecto si el simulador no lo valida.
+- Idiomas soportados no documentados; el entrenamiento se realizó en inglés, por lo que el rendimiento en castellano no está verificado.
+- La model card está marcada como borrador ("Draft card: the authors will finalize it"), por lo que los detalles pueden cambiar.
+- Licencia Apache 2.0: permite uso comercial, pero la responsabilidad sobre el comportamiento en producción recae en el integrador.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ohthatjeff/plansmall-qwen3-4b
-- Framework Halo: https://github.com/whitecircle/halo
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Herramienta de entrenamiento Halo: https://github.com/whitecircle/halo
+- Dataset de instrucciones: https://huggingface.co/datasets/allenai/tulu-3-sft-personas-instruction-following
+- Modelo de paráfrasis: https://huggingface.co/meta-llama/llama-3.3-70b-instruct
+- Modelo de filtrado: https://huggingface.co/qwen/qwen-2.5-72b-instruct

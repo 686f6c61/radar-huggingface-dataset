@@ -2,55 +2,53 @@
 
 ## Resumen
 
-Gemma-2-9B-ifable-LV-GGUF es una cuantizacion en formato GGUF del modelo ifable/gemma-2-Ifable-9B, publicada por el usuario kurbads en Hugging Face. Se trata de un derivado de Gemma 2, la familia de modelos abiertos de Google DeepMind, afinado por el proyecto ifable y posteriormente convertido a GGUF mediante llama.cpp para permitir su ejecucion en hardware de consumo. El repositorio incluye una unica cuantizacion Q3_K_M de aproximadamente 4,9 GB, orientada a dispositivos con recursos limitados como telefonos moviles.
+Gemma-2-9B-ifable-LV es un ajuste fino (fine-tune) del modelo ifable/gemma-2-Ifable-9B, a su vez derivado de la familia Gemma 2 de Google. El autor del repositorio, kurbads, ha publicado exclusivamente las versiones cuantizadas en formato GGUF de un fine-tune orientado a mejorar la calidad del modelo en leton (latvian). El objetivo declarado es que el modelo hable un leton "impecable", partiendo de un modelo base descrito como "best in its class for creative writing".
 
-El modelo hereda la arquitectura transformer decoder-only de Gemma 2 con 9.241.705.984 parametros totales (unos 9,2 mil millones), disenada con atencion alternada entre local y global, y una ventana de contexto nativa de 8.192 tokens. Al ser una cuantizacion de terceros, la model card es minima: no documenta el proceso de afinado del modelo base, los datos de entrenamiento ni los resultados de evaluacion.
+El repositorio contiene cuatro cuantizaciones GGUF (Q3_K_M, IQ4_XS, Q4_K_M y Q5_K_M) pensadas para ejecucion local en dispositivos de consumo: telefonos de gama alta, tablets y portatiles con 16 GB de RAM. La propuesta es privacidad total (sin cloud, sin cuotas, sin envio de datos a terceros) y funcionamiento offline.
 
-La relevancia de esta ficha es limitada pero practica: ofrece un punto de entrada para ejecutar un modelo de ~9B en equipos modestos mediante llama.cpp, Ollama o LM Studio. No obstante, la cuantizacion Q3_K_M implica una perdida de calidad sustancial y el autor la recomienda solo para moviles, no para produccion.
+El modelo tiene 9.241.705.984 parametros (aproximadamente 9.2B) y hereda la arquitectura transformer decoder-only de Gemma 2. Es relevante para quienes necesitan un modelo de generacion de texto en leton ejecutable en hardware modesto, aunque la informacion publicada sobre el fine-tune concreto (datos de entrenamiento, licencia, benchmarks) es muy limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 2, atencion alternada local/global) |
-| Parametros totales | 9.241.705.984 |
+| Arquitectura | Transformer decoder-only (heredada de Gemma 2) |
+| Parametros totales | 9.241.705.984 (~9.2B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens (heredado de Gemma 2; no confirmado en la model card) |
-| Tipos de cuantizacion | Q3_K_M (unica disponible en el repo) |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q3_K_M, IQ4_XS, Q4_K_M, Q5_K_M (GGUF, via llama.cpp) |
+| Idiomas soportados | Leton (objetivo del fine-tune); resto no disponible |
 | Licencia | no disponible |
-| Formato de pesos | GGUF |
-| Tamano del repo | 10,0 GB |
-| Tamano del archivo Q3_K_M | 4,9 GB |
-| Modelo base | ifable/gemma-2-Ifable-9B |
-| Herramienta de cuantizacion | llama.cpp |
+| Formato de pesos | GGUF unicamente (no se publican safetensors en este repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Gemma 2 de Google, un transformer decoder-only con 9,2 mil millones de parametros que emplea atencion alternada entre capas locales (ventana deslizante de 4.096 tokens) y capas globales, ademas de normalizacion RMSNorm con pre y post-normalizacion y activacion GeGLU. Gemma 2 aplica tambien atencion con logit soft-capping para estabilizar el entrenamiento. El modelo fue entrenado originalmente sobre billones de tokens de texto e incluye un proceso de alineacion con RLHF.
+El modelo es un fine-tune de ifable/gemma-2-Ifable-9B, que a su vez parte de Gemma 2 9B de Google. La arquitectura, por tanto, es la de Gemma 2: un transformer decoder-only con atencion por ventanas alternada y atencion global, normalizacion RMSNorm y activacion GeGLU, segun el diseno original de la familia. No se detalla en la model card ninguna modificacion estructural respecto al base.
 
-El afinado especifico del proyecto ifable no esta documentado en la informacion disponible: se desconoce el dataset, el numero de tokens de ajuste, si se empleo SFT, DPO o RLHF, y que objetivo persigue la variante "Ifable". La cuantizacion Q3_K_M fue generada con llama.cpp, que aplica cuantizacion de bloques k-quant de 3 bits con escalas mixtas; es una de las cuantizaciones mas agresivas y con mayor degradacion respecto al modelo en precision completa.
+El fine-tune se ha realizado sobre "un dataset curado en lengua letona" para mejorar la fluidez y correccion en ese idioma. No se especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO o SFT. Tampoco se documenta el proceso de cuantizacion mas alla de indicar que se uso la libreria llama_cpp. La informacion tecnica sobre el entrenamiento es, por tanto, escasa y debe tratarse con cautela.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, heredada de la alineacion de Gemma 2.
-- Razonamiento basico y respuesta a instrucciones, sujeto a la degradacion de la cuantizacion Q3_K_M.
-- Generacion de codigo y matematicas a nivel de modelo de 9B, aunque sin datos de evaluacion que lo confirmen.
-- Soporte multilingue heredado de Gemma 2 (mas de 140 idiomas en el modelo original), no verificado en esta variante.
-- Compatibilidad con runtimes GGUF: llama.cpp, Ollama, LM Studio, KoboldCpp y text-generation-webui.
-- Soporte de tool calling y function calling: no disponible (no documentado).
-- Capacidades de agente y razonamiento multi-paso: no disponible (no documentado).
-- Vision, audio o modo thinking: no disponible.
+- Generacion de texto en leton con calidad mejorada respecto al modelo base, segun el autor.
+- Escritura creativa, dado que el modelo base se presenta como destacado en esta tarea.
+- Resumen de textos (etiqueta "Summarization").
+- Respuesta a preguntas (etiqueta "Question Answering").
+- Conversacion multi-turno (etiqueta "Conversational").
+- Ejecucion completamente local y offline en dispositivos de consumo.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multimodales (vision, audio): no disponible.
+- Modo de razonamiento explicito (etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Prototipado en movil: la cuantizacion Q3_K_M de 4,9 GB permite ejecutar un modelo de 9B en telefonos de gama alta con 8 GB de RAM, util para demos y pruebas de concepto sin conexion.
-- Asistente personal offline en portatil: con LM Studio u Ollama se puede desplegar un chatbot local en equipos con 8 GB de VRAM o 16 GB de RAM unificada, sin enviar datos a la nube.
-- Generacion de texto creativo y narrativa: KoboldCpp esta especialmente orientado a escritura asistida y el modelo conserva la fluidez conversacional de Gemma 2, aunque con menor coherencia por la cuantizacion de 3 bits.
-- Educacion y experimentacion: sirve para comparar el comportamiento de un modelo de 9B en distintas cuantizaciones y medir el impacto de Q3_K_M frente a Q4 o Q5 en tareas concretas.
-- Procesamiento de documentos cortos: con 8.192 tokens de contexto puede resumir articulos, correos o informes de pocas paginas en local.
-- Base para fine-tuning ligero o pruebas de integracion: al ser GGUF, se puede usar como referencia para validar pipelines de inferencia antes de migrar a pesos safetensors o a una cuantizacion superior.
-- Traduccion y asistencia multilingue en local: si se confirma el soporte multilingue heredado, puede emplearse para traducciones informales sin conexion.
+- Asistencia de escritura en leton: el modelo puede redactar y pulir textos creativos y profesionales en leton, aprovechando el fine-tune especifico sobre ese idioma y su orientacion a la escritura creativa.
+- Resumen de documentos en leton: adecuado para condensar articulos, informes o correos en leton, gracias a la tarea de summarization para la que el modelo esta etiquetado.
+- Atencion al cliente en leton: puede gestionar conversaciones multi-turno en leton de forma local, sin enviar datos del cliente a servidores externos, lo que resulta util en entornos con requisitos de privacidad.
+- Procesamiento de documentos sensibles en local: al ejecutarse offline en portatiles y telefonos, permite resumir o consultar informacion confidencial sin salir del dispositivo.
+- Prototipado rapido en entornos con recursos limitados: las cuantizaciones Q3_K_M e IQ4_XS permiten probar el modelo en telefonos de gama alta o portatiles de gama media sin GPU dedicada.
+- Educacion y practica de leton: puede servir como herramienta de generacion de ejercicios, preguntas y respuestas o textos de practica en leton para estudiantes.
+- Despliegue en aplicaciones moviles offline: integrable mediante PocketPal u otros clientes GGUF para ofrecer chat sin conexion en iOS y Android.
 
 ## Benchmarks y rendimiento
 
@@ -58,43 +56,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el archivo Q3_K_M ocupa 4,9 GB; se recomienda al menos 6 GB de memoria disponible para inferencia con contexto moderado, y 8 GB para comodidad.
-- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM (RTX 3060 Ti, RTX 4060, RTX 4070). En GPUs de 24 GB (RTX 4090, A100) se puede cargar por completo con amplio margen y contexto largo.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 8 GB o mas; tambien en Apple Silicon con memoria unificada de 8 GB o superior.
-- Despliegue: llama.cpp, Ollama, LM Studio, KoboldCpp, text-generation-webui. No es compatible directamente con vLLM ni TGI en formato GGUF sin conversion.
-- Latencia y throughput: no disponibles en la informacion proporcionada; dependeran del hardware y del numero de capas descargadas a GPU.
+- VRAM/RAM estimada segun cuantizacion:
+  - Q3_K_M: 4.4 GB (recomendado para moviles de gama alta y tablets).
+  - IQ4_XS: 4.9 GB (recomendado para portatiles de gama media con 16 GB de RAM, preferiblemente con GPU).
+  - Q4_K_M: 5.3 GB (mejor equilibrio velocidad/calidad; portatiles de gama alta con 16 GB de RAM y GPU).
+  - Q5_K_M: 6.2 GB (calidad muy buena; requiere 16 GB de RAM y 8 GB de GPU).
+- GPU recomendadas: no se especifican modelos concretos; el autor menciona GPU de 8 GB para Q5_K_M. No hay datos sobre A100, H100 o RTX 4090.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 6-8 GB de VRAM para las cuantizaciones mas altas; las mas bajas pueden ejecutarse en CPU o en moviles.
+- Opciones de despliegue: llama.cpp, Ollama, KoboldCpp, text-generation-webui, PocketPal (movil). No se mencionan vLLM ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Gemma-2-9B-ifable-LV-GGUF (este) | 9,2B | 8.192 (heredado) | Q3_K_M | no disponible | GGUF en HF |
-| ifable/gemma-2-Ifable-9B (base) | 9,2B | 8.192 | safetensors (precision completa) | no disponible | HF |
-| google/gemma-2-9b-it | 9,2B | 8.192 | safetensors, GGUF de terceros | Gemma Terms of Use | HF, Vertex AI |
-| Mistral-7B-Instruct-v0.3 | 7,2B | 32.768 | safetensors, GGUF | Apache 2.0 | HF, multiples runtimes |
+| Gemma-2-9B-ifable-LV (este) | ~9.2B | no disponible | no disponible | GGUF | Fine-tune en leton, solo cuantizaciones |
+| ifable/gemma-2-Ifable-9B (base) | ~9.2B | no disponible | no disponible | no disponible | Modelo base del fine-tune |
+| Gemma 2 9B (Google) | ~9.2B | no disponible | Gemma Terms of Use | safetensors, GGUF | Modelo original de la familia |
 
-La comparativa se limita a datos estructurales: no hay resultados de benchmarks para esta variante que permitan contrastar calidad frente a las alternativas.
+No se dispone de datos de rendimiento comparativos entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion Q3_K_M introduce una perdida de calidad sustancial; el propio autor la recomienda solo para moviles y no para usos que requieran fidelidad.
-- La model card no documenta el proceso de afinado del modelo base (ifable/gemma-2-Ifable-9B), por lo que se desconoce que sesgos o comportamientos especificos puede haber introducido.
-- Licencia no declarada en el repositorio: no se puede asumir uso comercial sin verificar los terminos del modelo base y de Gemma 2 (Gemma Terms of Use).
-- Riesgo de alucinacion inherente a los modelos de ~9B, agravado por la cuantizacion de 3 bits.
-- Idiomas soportados no confirmados; el soporte multilingue de Gemma 2 no esta verificado en esta variante.
-- Contexto de 8.192 tokens heredado, no confirmado explicitamente en la model card.
-- Repositorio con 0 descargas y 0 likes: sin validacion de la comunidad ni garantias de mantenimiento.
-- No hay informacion sobre tool calling, function calling ni capacidades de agente.
-- Para produccion se recomienda una cuantizacion superior (Q4_K_M o Q5_K_M) o los pesos originales en safetensors.
+- La licencia no esta declarada en el repositorio; antes de un uso comercial debe verificarse la licencia del modelo base (Gemma 2) y del fine-tune intermedio (ifable/gemma-2-Ifable-9B).
+- El fine-tune esta orientado al leton; el rendimiento en castellano u otros idiomas no esta documentado y podria degradarse respecto al modelo base.
+- Las cuantizaciones bajas (Q3_K_M) introducen "perdida sustancial de calidad" segun el propio autor.
+- No hay datos publicados de benchmarks, evaluaciones de sesgo ni tasas de alucinacion.
+- No se documenta la longitud de contexto del fine-tune; conviene asumir la del modelo base Gemma 2 y verificar antes de usos con contextos largos.
+- El repositorio solo contiene pesos GGUF; no se ofrecen safetensors para reentrenamiento o ajuste adicional.
+- Riesgo de alucinacion inherente a los modelos de ~9B, especialmente en tareas factuales sin verificacion.
+- No hay informacion sobre el dataset de fine-tune, lo que dificulta evaluar sesgos o contaminacion.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/kurbads/Gemma-2-9B-ifable-LV-GGUF
+- Repositorio Hugging Face: https://huggingface.co/kurbads/Gemma-2-9B-ifable-LV-GGUF
 - Modelo base: https://huggingface.co/ifable/gemma-2-Ifable-9B
-- Archivo Q3_K_M: https://huggingface.co/kurbads/Gemma-2-9B-ifable-LV-GGUF/blob/main/Gemma-2-9B-ifable-LV-Q3_K_M.gguf
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Ollama: https://github.com/ollama/ollama
-- LM Studio: https://lmstudio.ai/
+- PocketPal: https://pocketpal.dev/
 - KoboldCpp: https://github.com/LostRuins/koboldcpp
+- Ollama: https://github.com/ollama/ollama
 - text-generation-webui: https://github.com/oobabooga/text-generation-webui
-- Gemma 2 (Google DeepMind): https://huggingface.co/google/gemma-2-9b-it

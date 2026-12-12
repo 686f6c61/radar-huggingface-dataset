@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Tom09S/wikimind-4-100M-chat-rag-4k",
+  "slug": "tom09s-wikimind-4-100m-chat-rag-4k",
+  "author": "Tom09S",
+  "url": "https://huggingface.co/Tom09S/wikimind-4-100M-chat-rag-4k",
+  "created_at": "2026-12-11T12:45:16.000Z",
+  "updated_at": "2026-12-11T14:02:59.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "fr"
+  ],
+  "tags": [
+    "safetensors",
+    "llama",
+    "french",
+    "chat",
+    "rag",
+    "sft",
+    "from-scratch",
+    "engram",
+    "n-gram-memory",
+    "text-generation",
+    "fr",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 101028864,
+  "parameters_human": "101.0M",
+  "storage_bytes": 1423762408,
+  "storage_human": "1.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,94 +2,103 @@
 
 ## Resumen
 
-ProtoArt Reel 1.7.0 es una aplicación de escritorio para macOS dedicada a la grabación de pantalla y la edición de vídeo, desarrollada por el autor de Hugging Face `brushpenbob` (repositorio de código en GitHub bajo la organización `theprotoart`). No se trata de un modelo de inteligencia artificial en el sentido estricto: el repositorio aloja el binario distribuible de la aplicación (un archivo DMG de aproximadamente 1,1 GB), no pesos de red neuronal. La model card lo describe explícitamente como una herramienta "en el espíritu de ScreenFlow" que se ejecuta íntegramente en local, sin cuentas ni telemetría.
+ProtoArt Reel 1.9.1 es una aplicación de escritorio para macOS dedicada a la grabación de pantalla y la edición de vídeo, distribuida a través de Hugging Face como una imagen de disco (`.dmg`) y no como pesos de un modelo de aprendizaje automático. La desarrolla el autor identificado como brushpenbob (repositorio en GitHub bajo la organización theprotoart) y su propuesta es un editor tipo ScreenFlow que ejecuta todo el procesamiento en local, sin cuentas de usuario ni telemetría.
 
-La relevancia de esta ficha es acotada: el artefacto no expone pipeline de inferencia, idiomas soportados ni parámetros de modelo, y sus etiquetas (`macos`, `screen-recording`, `video-editing`) confirman que se trata de software de edición. Aun así, la aplicación incorpora componentes de IA locales (aislamiento de audio mediante SAM-Audio y síntesis de voz con KittenTTS), lo que justifica su presencia en un catálogo de modelos open source y su interés para desarrolladores que buscan alternativas de posprocesado audiovisual sin dependencia de la nube.
+El repositorio ocupa 1,7 GB y contiene el binario firmado con licencia Apache 2.0. La aplicación incorpora funciones asistidas por modelos que corren en el propio Mac, como la detección y el corte de muletillas ("ums" y "uh"), el aislamiento o eliminación de sonidos descritos en lenguaje natural (SAM-Audio), la síntesis de voz y clonación con KittenTTS, y la extensión musical sin cortes (REMIX). Estas capacidades se apoyan en componentes nativos escritos en Rust y en un runtime Electron 44.11.2.
 
-La versión 1.7.0 añade paquetes de estilo predefinidos (documental de naturaleza, anuncio, tráiler, VHS retro, etc.), tipos de corte cinematográfico (L-cut, J-cut, smash cut, jump cut, corte en acción, cutaway, cross-cut) y transiciones nuevas como obturador radial, glitch blocks, warp zoom o quemado de película. El binario está firmado solo de forma ad hoc (no notarizado), lo que obliga al usuario a habilitar la apertura manual desde Ajustes del Sistema.
+Es relevante ahora porque ejemplifica el patrón de aplicaciones de escritorio que empaquetan modelos pequeños de audio y vídeo para uso offline, sin depender de APIs en la nube, y porque su versión 1.9.1 migra parte del procesamiento (detección de ums, formas de onda y exportación de audio) a un helper nativo en Rust con una mejora declarada de 2 a 3 veces en velocidad. No se trata, por tanto, de un modelo de lenguaje ni de un modelo multimodal publicable como checkpoint.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (aplicación de escritorio nativa para macOS; no es un modelo neuronal) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la interfaz y las voces KittenTTS son en inglés por defecto) |
+| Arquitectura | Aplicación de escritorio Electron 44.11.2 con helper nativo en Rust; no es un modelo neuronal |
+| Parametros totales | no disponible (no aplica) |
+| Parametros activos | no disponible (no aplica) |
+| Longitud de contexto | no disponible (no aplica) |
+| Tipos de cuantizacion | no disponible (no aplica) |
+| Idiomas soportados | no disponible; la síntesis de voz KittenTTS es en inglés por defecto |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el artefacto distribuido es un DMG de macOS, ~1,1 GB) |
+| Formato de pesos | no disponible; se distribuye como `ProtoArt-Reel-1.9.1.dmg` |
+| Plataforma | macOS 14.2 o superior, Apple silicon (M1 o posterior) |
+| Tamano del repositorio | 1,7 GB |
+| Firma | Build de prueba no notarizado (requiere "Open Anyway" en Ajustes del sistema) |
+| Checksum SHA-256 | `555376a390202d4eab0931306542a3e6d4b5ad07931f9af52bfc74f6477e3d74` |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre arquitectura de red neuronal, datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF o DPO. El repositorio no contiene pesos de modelo ni documentación técnica de un transformer, MoE o SSM. El contenido publicado es una aplicación de escritorio empaquetada para Apple silicon (M1 o superior) con requisito mínimo de macOS 14.2.
+No hay información sobre entrenamiento de un modelo base: el artefacto publicado es una aplicación, no un checkpoint. La arquitectura del producto combina una interfaz Electron 44.11.2 (con las correcciones de seguridad de navegador más recientes) y un helper nativo en Rust que asume las tareas de detección de ums, generación de formas de onda y medición de sonoridad de la línea de tiempo, y exportación de audio (WAV o AAC mediante el codificador de Apple). Según la model card, esta migración parcial mantiene los mismos resultados con una mejora de rendimiento de 2 a 3 veces y evita que el editor se bloquee.
 
-Los únicos componentes de IA mencionados en la model card son módulos integrados que se ejecutan en local: SAM-Audio para aislar o eliminar un sonido describiéndolo en lenguaje natural, y KittenTTS para síntesis de voz y clonación de voz (inglés por defecto). También se cita REMIX para extensión musical continua. No se detalla qué modelos subyacen a estas funciones, sus tamaños, licencias específicas ni cómo se integran en el binario.
+Las funciones inteligentes se apoyan en componentes locales: un entrenador de voz que aprende cómo suenan las muletillas del usuario a partir de varias grabaciones de "umm" y "uh", SAM-Audio para aislar o eliminar un sonido descrito en lenguaje natural, KittenTTS para voces sintéticas y clonación, y REMIX para extender música sin cortes. No se documentan datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF o DPO, y no se indica qué modelos concretos de SAM-Audio o KittenTTS se empaquetan ni con qué versiones.
 
 ## Capacidades
 
-- Grabación de pantalla en macOS con captura local, sin subida a servidores ni cuentas de usuario.
-- Edición de vídeo multipista: al soltar un vídeo sobre otro se crea una capa superior y una pista nueva si es necesario.
-- Picture-in-picture con redimensionado desde la esquina opuesta (Shift desde el centro) y opción de volver a marco completo.
-- Paquetes de estilo de un solo clic: Nature Documentary, Fizz Commercial, Movie Trailer, Retro VHS, Sports Highlight, Travel Vlog y Breaking News, con transiciones, color, títulos, gráficos, sonidos y cortes a ritmo.
-- Cortes cinematográficos: L-cut, J-cut, smash cut, jump cut, cut on action, cutaway, cross-cut y generación automática de L y J cuts.
-- Transiciones avanzadas: obturador radial, fast wipe, glitch blocks, warp zoom, slide + shake, vintage film burn, movement match cut, graphic match cut y vertigo ramp, con opción de aleatorizar transiciones en cada corte.
-- Aislamiento o eliminación de audio mediante descripción textual (SAM-Audio, en local).
-- Síntesis de voz y clonación de voz con KittenTTS (inglés por defecto).
-- Extensión musical sin cortes (REMIX) y curvas de fundido arrastrables al estilo de Adobe Audition.
-- Elementos visuales de cinta magnética que giran a medida que avanza el vídeo.
+- Grabación de pantalla en macOS con reanudación automática tras bloqueo o suspensión del Mac.
+- Edición multipista con pistas de vídeo y audio autodenominadas (Video 1, Video 2, Audio 1, Audio 2), eliminación de pistas vacías y panel de herramientas modular.
+- Detección y corte de muletillas ("ums", "uh" y rellenos) con entrenamiento personalizado de la voz del usuario y reentrenamiento a partir de fragmentos marcados manualmente.
+- Detección de rellenos ampliables: respiración, estornudo, tos y sonidos propios enseñados por el usuario.
+- Aislamiento o eliminación de un sonido descrito en lenguaje natural mediante SAM-Audio, ejecutado en local.
+- Síntesis de voz y clonación de voz con KittenTTS, en inglés por defecto.
+- Extensión musical sin cortes (REMIX) y curvas de fundido arrastrables.
+- Zoom dinámico por clip con puntos de entrada y salida y suavizado (ease in/ease out), con carril de keyframes por pista (Zoom, Volume, Pan).
+- Transiciones, incluidos Iris y Letterbox, fundidos cruzados al solapar clips, cortes de película (L-cut, J-cut, smash cut) y paquetes de estilo (documental de naturaleza, anuncio, tráiler, VHS, deportes, videoblog de viajes, última hora).
+- Fundido mínimo en cada borde de clip para evitar clics en reproducción y exportación.
+- Exportación de vídeo y de audio solo (WAV o AAC).
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso, por no tratarse de un modelo de lenguaje.
 
 ## Casos de uso
 
-- Creación de tutoriales y demos de producto: la grabación de pantalla local permite capturar flujos de trabajo en macOS sin enviar contenido sensible a la nube, y los paquetes de estilo aceleran la producción de vídeos explicativos con títulos y transiciones coherentes.
-- Edición de vídeos para redes sociales con estilos predefinidos: un creador puede aplicar el paquete "Fizz Commercial" o "Sports Highlight" y obtener cortes a ritmo, gráficos y sonidos en un solo clic, reduciendo el tiempo de montaje frente a un editor manual.
-- Producción de tráilers y vídeos promocionales: el paquete "Movie Trailer" junto con transiciones como vertigo ramp o vintage film burn y los cortes L/J permite construir secuencias con ritmo cinematográfico sin salir del entorno local.
-- Posproducción de audio en entrevistas y podcast en vídeo: la función de aislar o eliminar un sonido describiéndolo (SAM-Audio) sirve para quitar ruidos de fondo concretos, y las curvas de fundido arrastrables facilitan mezclas limpias.
-- Localización y doblaje de contenido en inglés: KittenTTS con clonación de voz permite generar voces para narraciones o sustituir locuciones manteniendo el timbre del hablante original, útil en prototipos de vídeo multilingües.
-- Edición de vídeos musicales o contenido con banda sonora continua: la extensión musical REMIX y los cortes a ritmo (beat cuts) de los paquetes de estilo simplifican la sincronización de imagen y música en vídeos de viajes, vlogs o highlights deportivos.
-- Formación interna y documentación de procesos: equipos que necesitan grabar procedimientos en Mac pueden usar la herramienta sin depender de servicios externos, cumpliendo políticas de confidencialidad estrictas.
+- Edición de screencasts y tutoriales técnicos: la detección de ums y rellenos permite limpiar una grabación larga de forma semiautomática, marcando o cortando cada muletilla y conservando el resto del audio intacto.
+- Producción de vídeos formativos con voz propia: el entrenador de voz aprende cómo suenan las muletillas del presentador y las localiza por ear en las funciones Ums y Auto Edit, útil para grabaciones recurrentes de un mismo docente.
+- Entrevistas y pódcasts con invitados: el flujo FILLER permite arrastrar sobre cada um en la pista de voz, escucharlo y enviarlo al entrenador, de modo que un invitado que no lee guiones también queda cubierto por el modelo aprendido.
+- Limpieza de audio en postproducción: SAM-Audio permite aislar o eliminar un sonido concreto descrito en lenguaje natural (por ejemplo, un ruido de fondo) sin salir del Mac.
+- Creación de contenido para redes: los paquetes de estilo y las transiciones (Iris, Letterbox, VHS, tráiler) permiten aplicar una estética coherente a clips cortos sin herramientas externas.
+- Locución y doblaje de pruebas: KittenTTS con clonación de voz en inglés permite generar narraciones provisionales para maquetas antes de grabar la voz definitiva.
+- Documentales y vídeos de viaje con música continua: REMIX extiende una pista musical sin cortes y las curvas de fundido arrastrables ajustan la mezcla con precisión.
+- Automatización de la exportación de audio: el helper en Rust exporta WAV o AAC con el codificador de Apple de forma más rápida, adecuado para pipelines que necesiten separar la pista de voz para transcripción posterior.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
+La model card solo aporta una cifra de rendimiento interna: las tareas migradas a Rust (detección de ums, formas de onda y sonoridad, exportación de audio) son "aproximadamente 2 a 3 veces más rápidas" que en la versión anterior, sin cifras absolutas de latencia ni de throughput.
+
 ## Requisitos de hardware
 
-- Sistema operativo: macOS 14.2 o superior.
-- CPU: Apple silicon exclusivamente (M1 o más reciente); no se soportan Macs Intel.
-- VRAM estimada: no disponible (no es un modelo de inferencia con pesos publicados; el consumo dependerá de los módulos de IA integrados y de la resolución del proyecto).
-- GPU recomendadas: no disponible; el requisito es un SoC Apple silicon, con GPU integrada.
-- Cabe en GPU de consumo: sí, en cualquier Mac con M1 o posterior; no aplica a GPUs NVIDIA o AMD de escritorio.
-- Opciones de despliegue: instalación del DMG `ProtoArt-Reel-1.7.0.dmg` desde la pestaña Files del repositorio. No se contemplan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
-- Verificación de integridad: `shasum -a 256 ProtoArt-Reel-1.7.0.dmg` debe devolver `73b13b1538badb98727902098b0aad30deb9d571b091bd38e00e4d67885baaf4`.
+- Plataforma obligatoria: Mac con Apple silicon (M1 o posterior) y macOS 14.2 o superior. No hay versión para Intel ni para Windows o Linux.
+- VRAM: no aplica; el procesamiento usa la memoria unificada del SoC Apple. No se publica un mínimo de memoria RAM.
+- GPU recomendadas: no disponible; se ejecuta sobre la GPU integrada del chip Apple silicon.
+- Cabe en GPU de consumo: sí, en cualquier Mac con M1 o posterior, al no requerir GPU dedicada.
+- Despliegue: instalación mediante el `.dmg` desde la pestaña Files del repositorio; build no notarizado, por lo que el primer arranque exige "Abrir de todos modos" en Ajustes del sistema > Privacidad y seguridad.
+- Verificación de integridad: `shasum -a 256 ProtoArt-Reel-1.9.1.dmg` debe devolver `555376a390202d4eab0931306542a3e6d4b5ad07931f9af52bfc74f6477e3d74`.
+- Latencia y throughput: no disponible; solo se declara la mejora relativa de 2 a 3 veces en las tareas migradas a Rust.
+- Almacenamiento: el repositorio ocupa 1,7 GB; el espacio necesario tras la instalación no se detalla.
 
 ## Comparativa con modelos similares
 
-| Herramienta | Tipo | Plataforma | Licencia | Distribución | IA local |
-|---|---|---|---|---|---|
-| ProtoArt Reel 1.7.0 | Grabación y edición de vídeo | macOS (Apple silicon) | Apache 2.0 | DMG en Hugging Face y código en GitHub | SAM-Audio, KittenTTS, REMIX |
-| ScreenFlow | Grabación y edición de vídeo | macOS | Comercial | Descarga desde web del fabricante | No documentado en la información disponible |
-| OBS Studio | Grabación y streaming | Multiplataforma | GPL | Descarga desde web oficial | No |
-| DaVinci Resolve | Edición y posproducción | Multiplataforma | Comercial (versión gratuita) | Descarga desde web oficial | Funciones de IA en estudio |
+| Producto | Tipo | Plataforma | Precio y licencia | Funciones destacadas |
+|---|---|---|---|---|
+| ProtoArt Reel 1.9.1 | Editor y grabador de pantalla | macOS 14.2+, Apple silicon | Apache 2.0, build de prueba no notarizado | Ums aprendidos, SAM-Audio local, KittenTTS, REMIX |
+| ScreenFlow | Editor y grabador de pantalla | macOS | Comercial, propietario | Edición multipista consolidada, sin modelos locales documentados |
+| DaVinci Resolve | Editor y etalonaje | macOS, Windows, Linux | Versión gratuita y Studio de pago, propietario | Zoom dinámico, keyframes, efectos; mucho más pesado |
+| OBS Studio | Grabación y emisión | macOS, Windows, Linux | GPL, gratuito | Grabación y streaming; edición muy limitada |
 
-La comparación se limita a categoría de producto, plataforma y licencia, ya que no hay datos de rendimiento ni de benchmarks publicados para ProtoArt Reel.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento de ProtoArt Reel con estas alternativas; la comparación es funcional y de plataforma.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje ni un modelo generativo de propósito general: no admite prompts de texto, tool calling, agentes ni razonamiento multi-step.
-- El binario no está notarizado; en el primer arranque hay que abrirlo desde Ajustes del Sistema > Privacidad y Seguridad > Abrir de todos modos, lo que puede generar fricción en entornos corporativos gestionados.
-- Solo funciona en Macs con Apple silicon (M1 o superior) y macOS 14.2 o posterior; no hay versión para Intel, Windows ni Linux.
-- La interfaz y las voces KittenTTS están en inglés por defecto; el soporte multilingüe no está documentado.
-- Riesgo de alucinación: no aplica en el sentido de modelos de lenguaje, pero las funciones de IA local (aislamiento de audio, clonación de voz) pueden producir artefactos o resultados imperfectos según la fuente.
-- La licencia Apache 2.0 cubre el repositorio, pero no se detalla la licencia de los componentes de IA integrados (SAM-Audio, KittenTTS, REMIX), lo que conviene verificar antes de un uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es una versión de prueba ("test build") sin adopción documentada.
-- No se ofrece información sobre sesgos, telemetría (la model card afirma que no hay analíticas) ni políticas de soporte.
-- El tamaño del repositorio (1,1 GB) corresponde al instalador, no a pesos de modelo; no es reutilizable como checkpoint.
+- No es un modelo de IA publicable: no incluye pesos, tokenizador ni configuración de inferencia; quien busque un checkpoint para integrar en su propio pipeline no lo encontrará aquí.
+- Exclusivo de macOS 14.2 o superior y Apple silicon (M1 o posterior); sin soporte para Intel, Windows ni Linux.
+- Build de prueba no notarizado: requiere abrir desde Ajustes del sistema > Privacidad y seguridad y aceptar el aviso, lo que añade fricción y riesgos de seguridad en entornos corporativos.
+- El repositorio no incluye una política de privacidad ni un análisis de terceros; la afirmación de que "nada se sube" procede únicamente de la model card del autor.
+- KittenTTS está en inglés por defecto; no se documentan otros idiomas para la síntesis ni para la clonación de voz.
+- La detección de ums depende de un entrenamiento previo con la voz del usuario; su precisión en voces distintas o en idiomas no ingleses no está cuantificada.
+- No se especifican las versiones ni las licencias de los modelos empaquetados (SAM-Audio, KittenTTS); conviene revisar el repositorio de GitHub antes de un uso comercial.
+- Riesgo de falsos positivos y negativos en el corte automático de rellenos; la model card no publica métricas de precisión o recall.
+- No se documentan sesgos, tasas de alucinación ni evaluaciones de calidad; al no ser un modelo generativo de texto, estos conceptos no aplican del mismo modo, pero tampoco hay auditoría disponible.
+- Sin descargas ni likes en el momento de la consulta, lo que limita la validación por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/brushpenbob/protoart-reel
-- Código fuente: https://github.com/theprotoart/protoart-reel
-- Descarga del binario: pestaña Files del repositorio de Hugging Face (`ProtoArt-Reel-1.7.0.dmg`)
+- Repositorio en Hugging Face: https://huggingface.co/brushpenbob/protoart-reel
+- Código fuente en GitHub: https://github.com/theprotoart/protoart-reel

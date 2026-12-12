@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "aws-neuron/optimum-neuron-cache · Hugging Face",
-      "url": "https://huggingface.co/aws-neuron/optimum-neuron-cache",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "GitHub - huggingface/optimum-neuron: Training and inference on AWS ...",
-      "url": "https://github.com/huggingface/optimum-neuron",
-      "snippet": "🤗 Optimum Neuron is the interface between the 🤗 Transformers library and AWS Accelerators including AWS Trainium and AWS Inferentia. Key Features: 🔄 Drop-in replacement for standard Transformers training and inference ⚡ Distributed training support with minimal code changes 🎯 Optimized models for AWS accelerators 📈 Production-ready inference with compiled models"
-    },
-    {
-      "title": "optimum-neuron-cache huggingface.co api & aws-neuron optimum-neuron ...",
-      "url": "https://www.toolify.ai/ai-model/aws-neuron-optimum-neuron-cache",
-      "snippet": "optimum-neuron-cache huggingface.co is an AI model on huggingface.co that provides optimum-neuron-cache&#x27;s model effect (), which can be used instantly with this aws-neuron optimum-neuron-cache model. huggingface.co supports a free trial of the optimum-neuron-cache model, and also provides paid use of the optimum-neuron-cache."
-    },
-    {
-      "title": "Optimum Neuron - Hugging Face",
-      "url": "https://huggingface.co/docs/optimum-neuron/index",
-      "snippet": "🤗 Optimum Neuron is the interface between the 🤗 Transformers library and AWS Accelerators including AWS Trainium and AWS Inferentia. It provides a set of tools enabling easy model loading, training and inference on single- and multi-Accelerator settings for different downstream tasks. The list of officially validated models and tasks is available here."
-    },
-    {
-      "title": "AWS Neuron Documentation — AWS Neuron Documentation",
-      "url": "https://awsdocs-neuron.readthedocs-hosted.com/en/latest/",
-      "snippet": "AWS Neuron Documentation # AWS Neuron is the software development kit for deep learning and generative AI on AWS Inferentia and AWS Trainium instances. Neuron supports multiple development paths: serving large language models with vLLM, training and inference with PyTorch and JAX, authoring custom kernels with NKI, and direct use of the Neuron Graph Compiler and Runtime."
-    }
-  ]
+  "sources": []
 }

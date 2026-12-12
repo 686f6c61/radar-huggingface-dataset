@@ -2,81 +2,86 @@
 
 ## Resumen
 
-Zundanen/finnish-emotion-vits es un modelo de síntesis de voz (text-to-speech) desarrollado por el usuario Zundanen, orientado a la generación de habla en finés con transferencia de emoción. El modelo combina la arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) con técnicas de conversión de voz RVC (Retrieval-based Voice Conversion), según indican las etiquetas del repositorio. Está etiquetado explícitamente como material de investigación, no como un producto listo para producción.
+finnish-emotion-vits es un conjunto de modelos de síntesis de voz (text-to-speech) en finés con control de emoción, desarrollado por el usuario Zundanen. El proyecto investiga la transferencia de estilos emocionales desde habla emocional japonesa hacia la síntesis de voz en finés, partiendo de una VITS finlandesa propia (denominada Chatterbox-Finnish) y de modelos RVC de conversión de voz. Incluye dos personajes (Zundamon y Shikoku Metan) con cuatro estilos cada uno: Normal, Ama, Tsun y Sexy.
 
-El repositorio tiene un tamaño de 0,7 GB, lo que sugiere un modelo compacto, coherente con la familia VITS, habitualmente en el rango de decenas de millones de parámetros. Soporta finés (fi) como idioma principal y japonés (ja) como secundario según los metadatos. El acceso está restringido (gated): es necesario aceptar las condiciones de la licencia `sss-multimodal-database-terms` en Hugging Face antes de descargar los pesos.
+El modelo se distribuye como publicación de investigación, no como producto terminado. Su objetivo declarado es identificar y compartir problemas de pronunciación del finés, y su uso está restringido a investigación no comercial. Cada personaje se empaqueta en un único fichero de 144 MB que contiene el modelo VITS, la rama de estilo, los ajustes de carga (hablante, tono, tempo por estilo) y las diferencias de calidad de voz entre estilos.
 
-Es relevante en el nicho de TTS de baja资源 para lenguas urálicas, donde los recursos de voz emocional son escasos. No obstante, el modelo no cuenta con descargas ni interacciones públicas en el momento de la consulta, y no se han publicado detalles técnicos, benchmarks ni documentación adicional en la información disponible.
+La relevancia es acotada pero específica: es uno de los pocos recursos públicos que combina TTS en finés con control explícito de emoción y transferencia de estilo entre idiomas (japonés a finés), un área con muy pocos modelos abiertos. El repositorio ocupa 1,0 GB e incluye también los modelos RVC y muestras de audio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (end-to-end TTS) con componentes RVC para transferencia de emoción; detalles no disponibles |
-| Parametros totales | no disponible |
+| Arquitectura | VITS (síntesis extremo a extremo) con rama de estilo emocional; modelos RVC complementarios para conversión de voz |
+| Parametros totales | no disponible (fichero de modelo de 144 MB por personaje) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS, no de lenguaje) |
+| Longitud de contexto | no aplica (modelo TTS; entrada de texto de longitud variable) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | finés (fi), japonés (ja) |
-| Licencia | sss-multimodal-database-terms (acceso restringido/gated) |
-| Formato de pesos | no disponible (tamaño del repo: 0,7 GB) |
+| Idiomas soportados | finés (fi); datos de entrenamiento con habla emocional japonesa (ja) |
+| Licencia | sss-multimodal-database-terms (uso solo no comercial de investigación) |
+| Formato de pesos | .pt (VITS por personaje); .pth e .index (RVC) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en VITS, una arquitectura de síntesis de voz end-to-end que combina un codificador de texto, un prior variacional, un decodificador generativo y un discriminador adversarial entrenado con pérdidas de reconstrucción y adversarias. La etiqueta `rvc` indica la incorporación de técnicas de Retrieval-based Voice Conversion, habitualmente empleadas para transferir características de timbre o emoción desde una voz de referencia a la salida sintetizada.
+La base es una VITS finlandesa (Chatterbox-Finnish, bajo licencia MIT) entrenada con frases finlandesas de Tatoeba (CC BY 2.0 FR) y una voz de referencia de Mozilla Common Voice (CC0 1.0), con la silencios inicial recortado. Sobre esa base se construyó un puente de datos: el habla finlandesa se convirtió con los modelos RVC de cada personaje en habla del personaje con distintos tonos (Zundamon +8/+12/+16 semitonos; Shikoku Metan +7/+11/+15 semitonos).
 
-No se dispone de información sobre el volumen de datos de entrenamiento, la composición del corpus, el número de hablantes, las horas de audio, ni sobre si se aplicaron técnicas de ajuste fino con emoción etiquetada, RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal, que en cualquier caso no aplican de forma directa a un modelo TTS de esta familia.
+El entrenamiento combina habla emocional japonesa y los datos puente en cinco fases partiendo de la VITS de Chatterbox, de modo que los estilos presentes solo en japonés (Ama, Tsun, Sexy) puedan generarse en finés. En la fase final, Chatterbox-Finnish leyó además 3.000 frases con la voz del personaje (estilos Normal y Sexy, usando como referencia el modelo previo del personaje leyendo dos frases en finés), incorporando solo las frases con CER igual o inferior al 3 %, y se añadió habla emocional de Kyushu Sora. Los datos de entrenamiento provienen del "ITA corpus multimodal database" de SSS LLC (Zundamon, Shikoku Metan, Tohoku Itako, Kyushu Sora); las grabaciones de la base de datos no se incluyen en el repositorio.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en finés a partir de texto de entrada.
-- Transferencia de emoción: la inclusión de componentes RVC sugiere la capacidad de modular el estilo emocional de la voz generada, aunque no se detalla el mecanismo exacto ni las emociones soportadas.
-- Soporte declarado de japonés como idioma secundario, sin información sobre la calidad o el alcance de dicha cobertura.
-- Orientado a investigación: las etiquetas del repositorio lo clasifican como `research`, no como modelo de producción.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni otras capacidades propias de modelos de lenguaje.
+- Síntesis de voz en finés a partir de texto, con voz de personaje concreta (Zundamon o Shikoku Metan).
+- Control de emoción mediante cuatro estilos por personaje: Normal, Ama, Tsun y Sexy.
+- Ajuste de tono (pitch) por estilo y de tempo por estilo, definidos en los ajustes de carga del fichero del modelo.
+- Transferencia de estilo emocional desde japonés a finés como capacidad central del proyecto.
+- Conversión de voz complementaria mediante los modelos RVC incluidos (.pth e .index).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-step: es un modelo puramente de síntesis de voz.
+- No dispone de modo thinking, visión ni audio de entrada (solo texto de entrada, audio de salida).
 
 ## Casos de uso
 
-- Investigación en TTS para lenguas urálicas: el modelo puede emplearse como base experimental para estudiar la síntesis de finés con control emocional, dado que existen pocos recursos públicos en este idioma.
-- Prototipado de asistentes de voz en finés: útil para validar interfaces conversacionales en entornos de laboratorio antes de invertir en modelos comerciales.
-- Estudio de transferencia de emoción con RVC: permite analizar cómo las técnicas de conversión de voz influyen en la prosodia y el tono de la salida sintetizada.
-- Generación de audio para investigación en accesibilidad: síntesis de contenido leído en finés para experimentos de usabilidad con usuarios.
-- Comparación de arquitecturas VITS frente a modelos neuronales más recientes en lenguas de bajos recursos.
-- Docencia y experimentación académica: por su tamaño reducido (0,7 GB) y su licencia de investigación, es adecuado para entornos educativos con recursos limitados.
+- Investigación sobre pronunciación del finés: generar frases con los distintos estilos y transcribirlas con Whisper large-v2 para calcular el CER y localizar errores de pronunciación, que es el objetivo declarado del proyecto.
+- Estudio de transferencia de emoción entre idiomas: comparar cómo se materializan los estilos Ama, Tsun y Sexy (originalmente japoneses) en la prosodia finlandesa, con las muestras de audio ya publicadas como referencia.
+- Evaluación de pipelines TTS: usar los modelos como línea base en experimentos que midan naturalidad y precisión fonética de TTS finlandés con control de estilo.
+- Docencia y demostraciones de TTS emocional: ilustrar en un aula o charla la diferencia entre estilos Normal y Ama con los ficheros de muestra incluidos en el repositorio.
+- Comparación de arquitecturas VITS frente a RVC: el repositorio incluye ambos tipos de modelo y muestras de Chatterbox con y sin RVC, lo que permite analizar el efecto de la conversión de voz sobre la calidad final.
+- Reproducción de experimentos: el método en cinco fases está documentado y los pesos están publicados, lo que permite reentrenar o adaptar el flujo a otros personajes del corpus ITA (Tohoku Itako, Kyushu Sora) para investigación comparativa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+La model card describe una evaluación de pronunciación con 60 frases no usadas en entrenamiento, transcritas con Whisper large-v2 y medidas con el porcentaje de error de carácter (CER). Los resultados numéricos completos no están incluidos en la información disponible (la sección "Tulokset" aparece truncada); solo se indica que la actualización del 23 de noviembre de 2026 mejoró la pronunciación en todos los estilos de Zundamon y Shikoku Metan, y que los modelos RVC no cambiaron. No se han publicado resultados de benchmarks estándar (MOS, MCD, WER) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; por el tamaño del repositorio (0,7 GB), es probable que quepa en GPUs consumer con 4-8 GB de VRAM, aunque este dato no está confirmado.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU consumer: probablemente sí (gama RTX 30/40 o equivalente), sin confirmación oficial.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; al ser un modelo TTS, el despliegue habitual sería mediante scripts de inferencia propios de VITS.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del fichero (144 MB por personaje VITS), la inferencia cabe holgadamente en GPU de consumo y probablemente en CPU.
+- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM; no se especifican modelos concretos (A100, H100, RTX 4090) en la documentación.
+- Cabe en GPU de consumo: sí, con alta probabilidad, dado el tamaño del modelo; no se detalla la GPU mínima.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo TTS); el repositorio incluye un directorio `runtime/rvc` para los modelos RVC.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idiomas | Licencia | Acceso |
-|---|---|---|---|---|
-| Zundanen/finnish-emotion-vits | VITS + RVC | fi, ja | sss-multimodal-database-terms (research) | Restringido (gated) |
-| Alternativas TTS multilingües (p. ej. familia VITS de Coqui) | VITS | Multilingüe | Varía (MPL-2.0 en algunos) | Abierto |
-| Modelos TTS comerciales (p. ej. ElevenLabs) | Propietaria | Multilingüe | Comercial | API de pago |
+| Modelo | Tipo | Idiomas | Estilos emocionales | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| finnish-emotion-vits (este) | VITS + RVC | fi (entrenado con ja) | 4 (Normal, Ama, Tsun, Sexy) | SSS multimodal, solo investigación no comercial | Hugging Face, 0 descargas |
+| Chatterbox-Finnish | VITS | fi | no documentado | MIT | Base del proyecto; no se detalla su disponibilidad pública |
+| VITS finlandés genérico | VITS | fi | sin control de emoción | variable según autor | no disponible |
 
-No se dispone de datos de rendimiento comparativo ni de modelos directamente comparables en finés con emoción en la información proporcionada.
+No se dispone de datos comparativos de rendimiento (CER, MOS) entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: requiere aceptar la licencia `sss-multimodal-database-terms` en Hugging Face; no es de descarga libre.
-- Licencia de investigación: las condiciones apuntan a un uso académico o de investigación; el uso comercial no está garantizado y debe verificarse con el autor.
-- Sin métricas publicadas: no hay benchmarks, demos ni documentación técnica que permitan evaluar la calidad de la síntesis.
-- Cobertura limitada de idiomas: solo finés y japonés; no apto para castellano ni otras lenguas.
-- Riesgo de artefactos y alucinaciones acústicas: como todo modelo TTS generativo, puede producir pronunciaciones incorrectas, ruidos o inestabilidades prosódicas, especialmente en textos fuera de dominio.
-- Sesgos de datos: al desconocerse el corpus de entrenamiento, no se pueden evaluar sesgos de hablante, género o registro.
-- Sin soporte comunitario: cero descargas y cero likes en el momento de la consulta, lo que implica ausencia de validación externa.
-- No apto para producción sin evaluación previa: la etiqueta `research` y la falta de documentación desaconsejan su uso directo en sistemas en vivo.
+- Modelo de investigación, no producto: el propio autor lo declara no terminado y sin garantía.
+- Licencia restrictiva: solo uso no comercial de investigación; además hay que cumplir los términos de la base de datos multimodal de SSS LLC, con copyright ©SSS.
+- Los ingresos publicitarios de YouTube y los Super Chat de particulares pueden considerarse uso no comercial según las directrices de SSS, pero los vídeos patrocinados son uso de pago; el desarrollador no garantiza ninguna interpretación y SSS no responde a consultas sobre uso gratuito.
+- Las grabaciones originales de la base de datos ITA no se incluyen en el repositorio, lo que limita la reproducibilidad completa del entrenamiento.
+- Riesgo de errores de pronunciación en finés: es precisamente el problema que el proyecto busca identificar; la evaluación se limita a 60 frases y a la transcripción de Whisper large-v2 como referencia.
+- Idiomas: solo finés como salida; el japonés aparece únicamente como fuente de estilos emocionales, no como idioma de síntesis.
+- Sin datos publicados de sesgos, alucinación (no aplica en el sentido de texto generado) ni latencia; no hay evidencia de calidad fuera de los estilos y personajes entrenados.
+- Los modelos RVC pueden introducir artefactos de conversión de voz no cuantificados en la documentación.
 
 ## Enlaces
 
-- [Hugging Face: Zundanen/finnish-emotion-vits](https://huggingface.co/Zundanen/finnish-emotion-vits)
+- Hugging Face: https://huggingface.co/Zundanen/finnish-emotion-vits
+- Términos de la base de datos multimodal de SSS: https://zunko.jp/multimodal_dev/login.php
+- Directrices oficiales de personajes de SSS: https://zunko.jp/guideline.html
+- Muestras de audio: https://huggingface.co/Zundanen/finnish-emotion-vits/resolve/main/samples/Zundamon/normal.wav (y rutas análogas para ama, tsun, sexy, Metan y Chatterbox)

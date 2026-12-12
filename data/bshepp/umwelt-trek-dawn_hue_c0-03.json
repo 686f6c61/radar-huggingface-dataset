@@ -40,16 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Products – BSheppGear",
-      "url": "https://bsheppgear.com/collections/all",
-      "snippet": "Featuring fan merchandise & apparel of 5-time World of Outlaws Champion Brandon Sheppard, Driver of the Valvoline, Realtree - B5. Shop your favorite tees, hoodies, hats, diecast, signs, jewelry & more as you prepare to support B-Shepp trackside this race season!"
-    },
-    {
-      "title": "Collections – BSheppGear",
-      "url": "https://bsheppgear.com/collections",
-      "snippet": "Featuring fan merchandise & apparel of 5-time World of Outlaws Champion Brandon Sheppard, Driver of the Valvoline, Realtree - B5. Shop your favorite tees, hoodies, hats, diecast, signs, jewelry & more as you prepare to support B-Shepp trackside this race season!"
-    }
-  ]
+  "sources": []
 }

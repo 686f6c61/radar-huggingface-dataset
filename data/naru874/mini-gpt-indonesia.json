@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Naru874/mini-gpt-indonesia",
+  "slug": "naru874-mini-gpt-indonesia",
+  "author": "Naru874",
+  "url": "https://huggingface.co/Naru874/mini-gpt-indonesia",
+  "created_at": "2026-12-12T00:20:07.000Z",
+  "updated_at": "2026-12-12T00:20:14.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "custom",
+  "languages": [
+    "id"
+  ],
+  "tags": [
+    "custom",
+    "safetensors",
+    "from-scratch",
+    "transformer",
+    "rope",
+    "swiglu",
+    "bpe",
+    "rust",
+    "indonesian",
+    "id",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 453444,
+  "parameters_human": "453444",
+  "storage_bytes": 1840896,
+  "storage_human": "2 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

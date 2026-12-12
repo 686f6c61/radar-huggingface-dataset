@@ -2,118 +2,98 @@
 
 ## Resumen
 
-Chactún multiclass detector es un modelo de detección y segmentación de instancias basado en Mask R-CNN R50-FPN, publicado por el usuario benjbritton en Hugging Face bajo licencia CC BY 4.0. Su tarea es localizar y delimitar tres clases de estructuras mayas antiguas —edificio (building), plataforma (platform) y aguada— sobre visualizaciones de relieve derivadas de lidar aerotransportado en el centro de la península de Yucatán. Se entrenó sobre el Chactún ML-ready dataset (Kokalj et al. 2023), empleando el split de entrenamiento oficial del discovery challenge de ECML PKDD 2021.
+chactun-multiclass-detector es un modelo de deteccion de objetos y segmentacion de instancias desarrollado por el usuario benjbritton, orientado especificamente a la deteccion de estructuras arqueologicas en datos de teledeteccion aerea y LiDAR de la zona maya de Chactún (Campeche, Mexico). El modelo se construye sobre la libreria detectron2 y resuelve un problema muy concreto: identificar y delimitar multiples clases de elementos arqueologicos (plataformas, edificios, etc.) sobre mosaicos de alta resolucion, una tarea que tradicionalmente requiere interpretacion manual por parte de arqueologos.
 
-El modelo no es un detector de propósito general: está fuertemente acoplado a un rendering de entrada concreto de tres bandas a 0,5 m (factor de cielo visible con radio de 5 m y 16 direcciones; apertura positiva con la misma geometría; pendiente en escala de grises invertida), con estiramientos lineales específicos. Aplicar otra función de estiramiento sobre las mismas magnitudes físicas degrada el rendimiento de forma no evidente en la salida, según midió el propio autor. La model card insiste en que la salida es una capa de candidatos probabilística para prospección, no un censo arqueológico.
+A diferencia de los modelos de lenguaje, se trata de un detector visual especializado, sin capacidades de generacion de texto ni de razonamiento linguistico. Su relevancia radica en que automatiza un cuello de botella real en la arqueologia de paisaje: la revision de miles de teselas de imagen para localizar estructuras. El modelo se distribuye con acceso restringido (gated) bajo una licencia de uso responsable propia, y su repositorio ocupa aproximadamente 0,4 GB.
 
-Su relevancia es doble: por un lado, ofrece un punto de partida reproducible para generación de candidatos en arqueología del paisaje con lidar; por otro, documenta de forma inusualmente honesta un resultado negativo de formulación (la diferencia frente a una línea base semántica entrenada con el mismo cómputo) y una intervención con efecto medido y replicado (aumento D4, +4,16 AP). El repositorio pesa 0,4 GB y el checkpoint principal, `model_final.pth`, 351 MB.
+La informacion disponible no detalla la arquitectura interna concreta (backbone, cabezas, numero de parametros) ni el volumen de datos de entrenamiento, por lo que varios apartados de esta ficha se marcan como no disponibles. Los resultados declarados por el autor se refieren al split de evaluacion del conjunto Chactún ML-ready.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mask R-CNN R50-FPN (detectron2), preentrenado en COCO |
-| Parametros totales | No especificado en la model card; el checkpoint `model_final.pth` ocupa 351 MB |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de vision; la entrada es una tesela de imagen, no una secuencia de texto) |
-| Tipos de cuantizacion | No disponible (no se documentan pesos cuantizados; solo se publica el checkpoint en el formato nativo de detectron2) |
-| Idiomas soportados | No aplica (modelo de vision) |
-| Licencia | Pesos: CC BY 4.0. Codigo: MIT |
-| Formato de pesos | `.pth` (checkpoint de detectron2), mas `config.yaml` e `inference.py` |
-| Tarea | Deteccion de objetos y segmentacion de instancias (`image-segmentation` como pipeline declarado) |
-| Clases | 3: building, platform, aguada |
-| Entrada | 3 bandas a 0,5 m: (1) sky-view factor, radio 5 m, 16 direcciones, lineal 0,7-1,0; (2) positive openness, misma geometria, lineal 68°-93°; (3) pendiente, grises invertidos, lineal 0°-50° |
-| Salida | GeoJSON de instancias con campo `coordinate_space` (coordenadas de mapa si el raster esta georreferenciado; coordenadas de pixel si no lo esta) |
+| Arquitectura | Basada en detectron2 (detector de instancias); backbone y cabezas no disponibles |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo linguistico) |
+| Licencia | chactun-detector-responsible-use-1.0 (uso responsable, acceso restringido) |
+| Formato de pesos | pesos de detectron2 (formato nativo de la libreria); no se indica safetensors ni GGUF |
 | Tamano del repositorio | 0,4 GB |
-| Descargas y likes | 0 y 0 en el momento de la consulta |
-| Fecha de creacion / actualizacion | 15 de septiembre de 2026 |
+| Tarea | image-segmentation / object-detection (instancias) |
+| Dominio | Teledeteccion arqueologica, LiDAR, geoAI |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un Mask R-CNN con backbone ResNet-50 y cuello FPN, implementado con detectron2 y partiendo de pesos preentrenados en COCO. La cabeza produce simultaneamente cajas, etiquetas de clase y máscaras de instancia para las tres clases de interés. La innovación técnica documentada no está en la arquitectura, sino en el régimen de aumento de datos: la intervención **D4** —las ocho simetrías del cuadrado— aportó **+4,16 AP** sobre el control en validación cruzada de cinco particiones, con intervalo de confianza del 95 % de [+2,70, +5,61], positivo en todas las particiones y replicado a **+4,17** en el split de evaluación. El autor justifica su validez porque las tres bandas se calculan de forma isotrópica, de modo que una rotación preserva las etiquetas; advierte explícitamente de que **no sería válido sobre hillshade**, donde el azimut de iluminación queda fijado en los píxeles.
+El modelo se implementa con detectron2, el framework de deteccion y segmentacion de Facebook AI Research, y se publica como un detector de instancias multi-clase. La model card no especifica el backbone (por ejemplo, ResNet o ViT), el numero de clases finales, ni los hiperparametros de entrenamiento. Tampoco se documenta el numero de imagenes de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de aumento de datos o ajuste fino desde un checkpoint preentrenado en COCO u otro corpus.
 
-Cuatro intervenciones adicionales del lado del modelo se midieron dentro del ruido, con intervalos de confianza que contienen el cero: anclas desplazadas (*shifted anchors*), cabeza en cascada, entrada a 960 px y sobremuestreo por factor de repetición. El entrenamiento utilizó el split de entrenamiento del discovery challenge de ECML PKDD 2021 sobre el Chactún ML-ready dataset, con la evaluación sobre el split reservado (teselas 1765-2093) y una única semilla. No se documentan en la información disponible el número de tokens de imagen vistos, la composición detallada del dataset ni fases de RLHF o DPO (no aplicables a un modelo de visión supervisado).
+El conjunto de datos asociado es Chactún ML-ready, vinculado a la publicacion ECML PKDD 2021 (referencia arXiv:2208.03163), y la evaluacion se realiza sobre el split held-out de teselas 1765 a 2093. La innovacion principal no es arquitectonica sino de aplicacion: adaptar un detector generico de instancias a un dominio cientifico muy especifico con clases arqueologicas y datos de teledeteccion. No se documentan etapas de RLHF, DPO ni tecnicas de decodificacion, ya que no aplican a este tipo de modelo.
 
 ## Capacidades
 
-- Detección de instancias de tres clases arqueológicas (building, platform, aguada) sobre visualizaciones de relieve lidar.
-- Segmentación de instancias: genera máscaras por objeto, no solo cajas delimitadoras.
-- Salida geoespacial: escribe GeoJSON que respeta el espacio de coordenadas del raster de entrada y lo declara en el campo `coordinate_space`.
-- Punto de operación ajustable: el umbral de confianza permite intercambiar exhaustividad por falsos positivos, con cifras medidas (92 % de recall a 188 FP/km² con umbral 0,05; 75 % de recall a 32 FP/km² con umbral 0,50, agrupado sobre 2.094 teselas).
-- Gestión de teselado por extensión en el terreno en lugar de por recuento de píxeles, con envolvente de resolución aproximada de 0,33 a 1 m.
-- No soporta tool calling ni function calling: no es un modelo de lenguaje.
-- No soporta agentes ni razonamiento multi-paso: no es un modelo generativo de texto.
-- Sin capacidades multilingües: no procesa lenguaje natural.
-- Sin modo *thinking*, visión general, audio ni otras modalidades: solo acepta el rendering de tres bandas especificado.
+- Deteccion de objetos e instancias sobre imagenes de teledeteccion aerea y LiDAR.
+- Segmentacion de instancias multi-clase de estructuras arqueologicas.
+- Salida de mascaras semanticas evaluables con IoU (se reporta IoU semantico de 0,7938 con convencion de umbral 0,70).
+- Procesamiento por teselas de imagen de alta resolucion (el split de evaluacion abarca las teselas 1765 a 2093).
+- Integracion con el ecosistema detectron2 para entrenamiento, inferencia y evaluacion.
+- No soporta generacion de texto, tool calling, agentes ni razonamiento multi-paso.
+- No dispone de capacidades multilingues ni de modalidad de audio o video.
 
 ## Casos de uso
 
-- Generación de candidatos para prospección arqueológica en el centro de Yucatán: el modelo recorre visualizaciones lidar a 0,5 m y devuelve instancias de building, platform y aguada en GeoJSON, que se cargan directamente en un SIG para priorizar trabajo de campo.
-- Priorización de visitas de campo con coste controlado: gracias a los dos puntos de operación medidos, un equipo puede fijar el umbral según el coste de una visita (por ejemplo, umbral 0,50 para 32 FP/km² cuando el desplazamiento es caro, o umbral 0,05 para 92 % de recall cuando se dispone de revisión manual masiva).
-- Preanotación para fotointerpretación: las máscaras de instancia sirven como borrador editable, reduciendo el tiempo de digitalización manual de estructuras sobre relieve lidar.
-- Cribado de grandes volúmenes de lidar aerotransportado: con una envolvente de resolución de 0,33-1 m, se puede aplicar como filtro inicial sobre coberturas extensas antes de cualquier inspección humana.
-- Integración en flujos de trabajo geoespaciales: `inference.py` produce GeoJSON que conserva el CRS del raster de entrada, lo que permite encadenar el resultado con herramientas GIS estándar o bases de datos espaciales.
-- Investigación metodológica reproducible: el repositorio `benjbritton/geoai-detection` documenta el experimento completo, incluidos cuatro resultados refutados por medición posterior, lo que lo convierte en una base útil para comparar formulaciones de instancia frente a semántica.
-- Contraste con cartografía existente: superponer la capa de candidatos con catálogos previos permite localizar estructuras no registradas o detectar discrepancias de delimitación.
-- Docencia y formación en geoAI arqueológica: al ser un modelo pequeño (0,4 GB de repositorio) con licencia permisiva, se puede desplegar en un portátil con GPU de gama media para talleres prácticos.
+- Inventario arqueologico automatizado: el modelo recorre mosaicos de teledeteccion por teselas y propone candidatos de estructuras, reduciendo la carga de revision manual por parte de los arqueologos antes de la validacion en campo.
+- Priorizacion de prospeccion: a partir de las detecciones y su confianza, un equipo puede ordenar las zonas con mayor densidad de candidatos para dirigir las campanas de excavacion o de verificacion sobre el terreno.
+- Control de calidad de anotaciones existentes: comparar las predicciones del detector con un inventario manual previo permite detectar estructuras omitidas o mal delimitadas en la cartografia arqueologica.
+- Analisis de patrones de asentamiento: la salida de instancias segmentadas permite calcular densidades, tamanos y distribuciones espaciales de estructuras para estudios de paisaje a escala regional.
+- Integracion en pipelines geoespaciales: al ser un modelo detectron2, puede encadenarse con herramientas de ortorrectificacion, teselado y sistemas de informacion geografica para generar capas vectoriales de estructuras.
+- Docencia y reproducibilidad cientifica: sirve como referencia metodologica para aplicar detectores de instancias a dominios cientificos con pocos datos, usando el split publicado para comparar resultados entre equipos.
+- Deteccion sobre nuevas areas con caracteristicas similares: con el ajuste fino adecuado, el modelo puede servir de punto de partida para regiones mayas vecinas, aunque requiere validacion previa.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el split reservado del challenge (teselas 1765-2093), una única semilla:
+Resultados declarados por el autor en el model-index (no verificados de forma independiente), sobre el split held-out del conjunto Chactún ML-ready (teselas 1765 a 2093):
 
 | Metrica | Valor |
 |---|---|
 | segm AP | 44,63 |
-| segm AP50 | 69,31 |
+| segm AP50 | 69,30 |
 | segm AP75 | 49,17 |
-| segm AP por clase (building / platform / aguada) | 42,39 / 55,25 / 36,24 |
-| IoU semantico (convencion del challenge) | 0,794 |
+| IoU semantico (convencion de desafio, umbral 0,70) | 0,7938 |
 
-Puntos de operacion medidos, agrupados sobre las 2.094 teselas:
-
-| Umbral de score | Recall de estructuras anotadas | Falsos positivos |
-|---|---|---|
-| 0,05 | 92 % | 188 FP/km² |
-| 0,50 | 75 % | 32 FP/km² |
-
-Contexto de referencia aportado por el autor: el campo publicado en la tabla de clasificación de ese split se mueve entre 0,811 y 0,834 de IoU semantico, pero esas entradas son ensembles de cinco particiones con pseudo-etiquetado y *test-time augmentation*. Una línea base de segmentación semántica entrenada con cómputo equivalente alcanza 0,809, lo que sitúa la mayor parte de la diferencia en la formulación instancia frente a semántica, no en el esfuerzo de entrenamiento. No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni de ningún otro benchmark de lenguaje, porque no aplican a este modelo.
+No se han publicado en la informacion disponible resultados comparativos con otros detectores sobre el mismo conjunto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no publicada por el autor. Para un Mask R-CNN R50-FPN a resoluciones de tesela de hasta 960 px, la huella típica de esta arquitectura en fp32 se sitúa en el entorno de 4-8 GB, pero es una estimación derivada de la arquitectura, no una medición de este checkpoint.
-- GPU recomendadas: no especificadas. Por tamano de modelo, cualquier GPU con al menos 8 GB de VRAM es suficiente para inferencia; para lotes grandes o entrenamiento, se beneficiaria de A100 o H100.
-- Compatibilidad con GPU de consumo: si, es un modelo pequeno (checkpoint de 351 MB) y cabe en tarjetas de consumo como RTX 3060 de 12 GB, RTX 4070 o RTX 4090.
-- Opciones de despliegue: detectron2 nativo es la via documentada (el repo incluye `config.yaml` e `inference.py`). No se documentan exportaciones a ONNX, TorchScript, TensorRT, GGUF, Ollama, vLLM ni TGI; ninguna de esas rutas esta soportada oficialmente por la informacion disponible.
-- Latencia y throughput: no disponibles. El autor no publica tiempos de inferencia ni tasas de procesamiento por tesela.
+- VRAM estimada para inferencia: no disponible de forma explicita; con un repositorio de 0,4 GB y un detector detectron2 tipico, la inferencia cabe holgadamente en GPUs de consumo, aunque la cifra exacta depende del backbone y del tamano de tesela.
+- GPU recomendadas: no disponibles; por el tamano del repositorio, una GPU consumer moderna (por ejemplo, RTX 3060 o superior) deberia ser suficiente para inferencia, y una A100 o H100 solo aportaria ventaja en procesamiento por lotes a gran escala.
+- Cabe en GPU consumer: probablemente si, dado el tamano del checkpoint, aunque no se confirma en la informacion disponible.
+- Opciones de despliegue: detectron2 como libreria principal; exportacion a otros runtimes no documentada. No se indica soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se identifican en la informacion disponible otros modelos publicados con nombre propio y pesos abiertos para esta tarea concreta. La comparacion posible es con las entradas del challenge y con la linea base semantica descritas por el autor:
+| Modelo | Tarea | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| chactun-multiclass-detector | Segmentacion de instancias arqueologicas | no disponible | no aplica | responsible-use-1.0 (gated) | Hugging Face, acceso restringido |
+| Detectores genericos de detectron2 (Mask R-CNN, etc.) | Segmentacion de instancias general | variable | no aplica | Apache 2.0 / licencias de terceros | Publicos |
+| Modelos de segmentacion remota tipo SAM | Segmentacion promptable general | no disponible | no aplica | Apache 2.0 (SAM) | Publicos |
 
-| Alternativa | Formulacion | IoU semantico | Notas |
-|---|---|---|---|
-| Chactun multiclass detector (este modelo) | Mask R-CNN R50-FPN, instancias, semilla unica | 0,794 | Pesos CC BY 4.0 disponibles en Hugging Face |
-| Entradas del leaderboard del challenge | Ensembles de cinco particiones con pseudo-etiquetado y TTA | 0,811-0,834 | Identidades y licencias no disponibles en la informacion proporcionada |
-| Linea base de segmentacion semantica | Entrenada con computo equivalente | 0,809 | Nombres, parametros y disponibilidad no disponibles |
-
-En parametros, contexto y licencia no hay datos publicados para las dos alternativas, por lo que la comparacion se limita a la metrica de IoU semantico y a la formulacion.
+No se dispone de comparativas cuantitativas con alternativas sobre el mismo conjunto de datos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Aguada esta limitada por las bandas, no por falta de aprendizaje.** Las tres visualizaciones enfatizan rasgos en relieve; una aguada es una depresion y difiere del fondo en unos dos cuentas, frente a las 45-60 de un edificio. Los propios autores del dataset usaron a mano una cuarta visualizacion (dominancia local) para trazar bordes de aguada. Mas datos de entrenamiento no resuelven esto; haria falta otra banda.
-- **Ambiguedad karstica.** Los afloramientos de caliza meteorizada y los margenes de rejollada se parecen a plataformas informales no rectilineas. Esta ambiguedad afecta igualmente a la interpretacion manual.
-- **Envolvente de resolucion aproximada de 0,33-1 m.** Con datos mas gruesos, la clase aguada es la primera en degradarse.
-- **Optimismo de validacion.** Las teselas de Chactun se parecen mucho entre si, de modo que cada tesela de validacion tiene una casi gemela en entrenamiento bajo cualquier particion. El dataset no incluye georreferenciacion (enmascarado deliberado de los autores para proteger yacimientos no documentados), por lo que no es posible un split bloqueado espacialmente.
-- **Semilla unica.** Las cifras de la tabla principal no llevan intervalos; solo los llevan los numeros de validacion cruzada.
-- **Sensibilidad al rendering de entrada.** El modelo solo es portable en la medida en que el rendering de tres bandas sea reproducible. Igualar la estadistica de las bandas no equivale a aplicar la misma funcion de estiramiento, y el autor midio que esa sustitucion es peor que no hacer nada.
-- **Riesgo de alucinacion:** el modelo produce falsos positivos a tasas medibles (188 FP/km² a umbral 0,05 sobre 2.094 teselas). La salida debe tratarse como capa de candidatos, nunca como inventario.
-- **Sesgos conocidos:** no se documentan analisis de sesgo mas alla de la ambiguedad karstica y la limitacion de clase aguada.
-- **Licencia y uso comercial:** los pesos son CC BY 4.0 y el codigo es MIT, por lo que el uso comercial esta permitido con atribucion. Es obligatorio citar el dataset de Kokalj et al. (2023) si se usa el modelo.
-- **Caveat de produccion:** el modelo esta acoplado a una resolucion (0,5 m) y a un pipeline de visualizacion concretos; desplegarlo sobre coberturas lidar con otras caracteristicas o sobre otra region requiere revalidacion previa.
+- Dominio muy restringido: entrenado para arqueologia maya y teledeteccion; su uso fuera de ese contexto probablemente produzca resultados pobres.
+- Acceso restringido: requiere aceptar las condiciones de la licencia chactun-detector-responsible-use-1.0 en Hugging Face, lo que puede limitar el uso comercial o la redistribucion.
+- Resultados no verificados: las metricas del model-index estan marcadas como no verificadas y proceden del propio autor.
+- Falta de documentacion tecnica: no se detallan backbone, numero de clases, datos de entrenamiento ni procedimiento de ajuste, lo que dificulta la reproducibilidad.
+- Riesgo de falsos positivos y negativos en imagenes con condiciones distintas a las del conjunto de entrenamiento (iluminacion, vegetacion, resolucion).
+- No apto para decisiones arqueologicas sin validacion humana: las detecciones deben confirmarse por especialistas antes de cualquier intervencion.
+- Sin soporte linguistico ni de texto: no puede usarse como modelo conversacional ni como base para tareas de NLP.
+- Posibles sesgos geograficos y de sensor: el rendimiento puede degradarse con datos de otras regiones o adquiridos con otros sensores.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/benjbritton/chactun-multiclass-detector
-- Repositorio experimental completo: https://github.com/benjbritton/geoai-detection
-- Dataset Chactún ML-ready: https://doi.org/10.6084/m9.figshare.22202395
-- Articulo del dataset (Kokalj, Ž., Somrak, M., et al. 2023, *Scientific Data* 10:558): https://doi.org/10.1038/s41597-023-02455-x
+- Paper de referencia (ECML PKDD 2021): https://arxiv.org/abs/2208.03163
+- Documentacion de detectron2: https://github.com/facebookresearch/detectron2

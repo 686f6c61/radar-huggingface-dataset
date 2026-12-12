@@ -35,11 +35,11 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 654,
   "trending_score": 0,
   "parameters": 2147268983,
   "parameters_human": "2.15B",
-  "storage_bytes": 6651415582,
+  "storage_bytes": 6651198942,
   "storage_human": "6.7 GB",
   "context_length": null,
   "base_model": "CohereLabs/cohere-transcribe-2.0",

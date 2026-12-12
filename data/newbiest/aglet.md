@@ -2,75 +2,94 @@
 
 ## Resumen
 
-AGLET es un modelo publicado en Hugging Face por el usuario Newbiest bajo licencia MIT. La model card asociada no contiene ninguna descripcion tecnica: se limita a declarar la licencia, sin especificar arquitectura, tamano, contexto, datos de entrenamiento ni capacidades. El repositorio registra cero descargas y cero likes en el momento de la consulta, y no tiene pipeline de inferencia asignado, lo que sugiere una publicacion reciente o de caracter experimental.
+AGLET (Anchor-Guided Listwise Expansion Tuning) es un reranker generativo de 4B parámetros especializado en recuperación de conversaciones. Lo desarrolla el autor Newbiest y se distribuye como un fine-tune de zstanjj/MemSifter-4B-Thinking, que a su vez deriva de la familia Qwen3. El modelo recibe una consulta (query) y una lista de sesiones candidatas, y genera directamente un objeto JSON con los índices de las sesiones ordenados por relevancia decreciente, en lugar de puntuar cada par consulta-documento por separado.
 
-Por tanto, no es posible determinar que problema resuelve ni por que seria relevante. No hay evidencia publica de que el modelo haya sido entrenado, evaluado o validado de ninguna forma. La unica informacion verificable es el identificador del repositorio, el autor, la licencia MIT y la region de publicacion (US).
+La propuesta resuelve un problema concreto de los rerankers listwise: la degradación del rendimiento cuando el número de candidatos crece ("expansion robustness"). AGLET aplica un ajuste guiado por ancla para mantener la calidad del ranking a medida que se amplía la lista de candidatos. El checkpoint publicado es el resultado de fusionar el adaptador LoRA entrenado con el modelo base MemSifter-4B-Thinking en los pesos finales.
 
-Esta ficha se redacta con los datos disponibles y marca explicitamente como "no disponible" todo aquello que la model card no documenta. Cualquier evaluacion tecnica del modelo requeriria inspeccionar directamente los archivos de pesos del repositorio, algo que la informacion proporcionada no permite.
+Es relevante para pipelines de recuperación conversacional (memoria de agentes, historial de chat, búsqueda de sesiones) donde se necesita reordenar decenas de sesiones por relevancia con un único paso de generación. Con 4.022.468.096 parámetros y pesos en safetensors, encaja en GPU de consumo con cuantización y se integra en el ecosistema transformers.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer decoder-only (derivada de Qwen3 vía MemSifter-4B-Thinking) |
+| Parámetros totales | 4.022.468.096 |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible (pesos publicados en safetensors; el ejemplo usa `dtype="auto"`) |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible |
+| Licencia | MIT (con avisos upstream: MemSifter MIT y Qwen3 Apache 2.0) |
+| Formato de pesos | safetensors |
+| Tarea (pipeline) | text-ranking (reranking listwise) |
+| Modelo base | zstanjj/MemSifter-4B-Thinking |
+| Tamaño del repo | 8.1 GB |
+| Librería | transformers (probado con 4.57.6) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe la arquitectura (transformer, MoE, SSM o hibrida), ni el volumen o composicion de los datos de entrenamiento, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido.
+AGLET es un fine-tune de MemSifter-4B-Thinking, que hereda la arquitectura decoder-only de la familia Qwen3 con 4B parámetros. El entrenamiento consiste en un ajuste LoRA (Anchor-Guided Listwise Expansion Tuning) posteriormente fusionado en los pesos. El modelo opera como reranker generativo listwise: en lugar de emitir un score por documento, produce una secuencia JSON con los índices de las sesiones ordenados por relevancia, lo que permite reordenar toda la lista en una sola pasada de decodificación.
+
+La innovación técnica central es el ajuste guiado por ancla para robustez ante la expansión de la lista de candidatos, según el título del paper asociado ("Lost in the Expansion: Anchor-Guided Tuning for Expansion-Robust LLM Reranking"). El prompt de evaluación emplea la etiqueta `/no_think` y una etiqueta think vacía, con decodificación greedy en el quickstart; para reproducir los resultados del paper se usa el evaluador AGLET vLLM, que muestrea con temperatura 0.6 y un JSON schema. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO.
 
 ## Capacidades
 
-- No disponible. La model card no enumera capacidades de generacion de texto, razonamiento, codigo, matematicas o vision.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Reranking listwise de sesiones de conversación: genera un ranking JSON de índices ordenados por relevancia.
+- Generación de JSON estructurado conforme a un esquema (`{"ranking":[i,j,...]}`).
+- Manejo de listas de candidatos con top-k configurable (el ejemplo usa `min(10, len(sessions))`).
+- Robustez ante la expansión del número de candidatos (objetivo declarado del ajuste AGLET).
+- Modo de razonamiento heredado del modelo base (etiquetas think), desactivable con `/no_think`.
+- Integración con transformers y con un evaluador vLLM específico.
+- Capacidades multilingües: no disponible.
+- Tool calling / function calling: no disponible.
+- Visión o audio: no disponible.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin conocer las capacidades, el tamano y el contexto del modelo. Los escenarios que se enumeran a continuacion son genericos para cualquier modelo de lenguaje y quedan condicionados a que una inspeccion directa del repositorio confirme que AGLET los soporta:
-
-- Generacion de texto asistida: solo viable si los pesos del repositorio corresponden a un modelo de lenguaje funcional; la model card no lo confirma.
-- Clasificacion o etiquetado de documentos: requiere verificar el vocabulario y los idiomas soportados, datos no disponibles.
-- Prototipado experimental en entornos de investigacion: la licencia MIT permite uso y modificacion sin restricciones, lo que facilita la experimentacion.
-- Fine-tuning sobre dominios especificos: condicionado a que existan pesos publicados y a su formato, no documentado.
-- Educacion y demostraciones tecnicas: util unicamente si el modelo es funcional, extremo no verificado.
-- Integracion en pipelines propios: la licencia MIT elimina friccion legal, pero la ausencia de documentacion impide estimar requisitos de computo.
+- Recuperación de memoria en agentes conversacionales: dado el historial de un agente y una consulta del usuario, AGLET reordena las sesiones previas por relevancia para inyectar solo las más útiles en el contexto, reduciendo tokens y ruido.
+- Búsqueda en historial de chat de atención al cliente: reordena decenas de sesiones de un cliente para que el operador vea primero las conversaciones relacionadas con la incidencia actual.
+- Reranking en pipelines RAG conversacionales: segunda etapa tras un retriever denso, donde AGLET reordena las sesiones candidatas y mejora la precisión del contexto final.
+- Evaluación de sistemas de memoria de LLM: sirve como componente de referencia para medir la calidad de recuperación de sesiones en benchmarks de memoria conversacional.
+- Deduplicación y priorización de conversaciones: ordena sesiones por relevancia para descartar las irrelevantes antes de pasarlas a un modelo mayor.
+- Prototipado rápido de buscadores de conversaciones: al devolver JSON indexado, se integra directamente en aplicaciones que necesitan un orden de resultados sin postprocesar scores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el numero de parametros).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; depende del formato de pesos, que no se documenta.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en fp16/bf16: en torno a 8 GB solo para pesos (4B parámetros × 2 bytes), más overhead de activaciones y KV cache.
+- Con cuantización de 8 bits: aproximadamente 4-5 GB de pesos; en 4 bits, en torno a 2-3 GB, más overhead.
+- GPU recomendadas: A100 o H100 para evaluación a escala con vLLM; RTX 4090, RTX 3090 o RTX 4080 para inferencia en bf16.
+- Cabe en GPU de consumo: sí, en tarjetas con 12-16 GB o más en bf16, y en 8-12 GB con cuantización.
+- Opciones de despliegue: transformers (ejemplo oficial con 4.57.6), vLLM (evaluador AGLET), y cuantización compatible con el ecosistema transformers; llama.cpp/Ollama no confirmados en la información disponible.
+- Latencia y throughput: no disponibles. El ejemplo limita la generación a 96 tokens nuevos con parada en `}`.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin datos de arquitectura, tamano ni rendimiento no es posible establecer una comparacion fundamentada con alternativas de la misma categoria.
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| AGLET | 4.022.468.096 | no disponible | Reranking listwise conversacional | MIT | Hugging Face (Newbiest/AGLET) |
+| MemSifter-4B-Thinking (base) | 4B (aprox.) | no disponible | Memoria/razonamiento conversacional | MIT (según aviso incluido) | Hugging Face (zstanjj) |
+| Rerankers listwise basados en Qwen3 | no disponible | no disponible | Reranking | según variante | no disponible |
+
+No se dispone de datos de rendimiento comparativo entre AGLET y alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe arquitectura, entrenamiento, datos ni evaluaciones, lo que impide auditar sesgos, calidad o seguridad.
-- Riesgo de alucinacion: no evaluable sin benchmarks ni pruebas de inferencia.
-- Sesgos conocidos: no documentados.
-- Limitaciones de contexto o idioma: no disponibles.
-- Licencia: MIT, permisiva para uso comercial y modificacion, pero la licencia no garantiza que el modelo sea funcional ni adecuado para produccion.
-- Estado del repositorio: cero descargas y cero likes en el momento de la consulta; sin pipeline asignado, lo que apunta a un artefacto no validado por la comunidad.
-- Recomendacion: antes de cualquier uso en produccion, inspeccionar los archivos del repositorio, verificar que contienen pesos validos y ejecutar evaluaciones propias.
+- Solo se han publicado 18 descargas y 0 likes: modelo muy reciente y con poca validación comunitaria.
+- No hay benchmarks publicados en la información disponible; el rendimiento real frente a alternativas no está verificado de forma independiente.
+- El modelo genera JSON de índices; una salida mal formada o un índice fuera de rango requiere validación en producción.
+- El quickstart usa decodificación greedy, mientras que los resultados del paper usan muestreo con temperatura 0.6 y JSON schema: los resultados pueden diferir.
+- Idiomas soportados no declarados: el comportamiento multilingüe no está garantizado.
+- Longitud de contexto no disponible: no se puede planificar el tamaño máximo de lista de candidatos sin pruebas empíricas.
+- Riesgo de alucinación de índices o de omitir candidatos relevantes en listas largas.
+- Licencia MIT para las modificaciones AGLET, pero la distribución incluye avisos upstream (MemSifter MIT y Qwen3 Apache 2.0) que deben respetarse en uso comercial y redistribución.
+- No hay información sobre sesgos conocidos del modelo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Newbiest/AGLET
-- No se han encontrado en la busqueda web papers, blogs, repositorios de codigo ni demos adicionales asociados al modelo.
+- Hugging Face: https://huggingface.co/Newbiest/AGLET
+- Modelo base: https://huggingface.co/zstanjj/MemSifter-4B-Thinking
+- Paper citado (referencia bibliográfica, sin URL en la información disponible): Zhu et al., "Lost in the Expansion: Anchor-Guided Tuning for Expansion-Robust LLM Reranking", 2026.
+- Repositorio y demos adicionales: no disponibles en la información proporcionada.

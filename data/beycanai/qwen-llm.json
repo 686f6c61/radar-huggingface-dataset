@@ -45,31 +45,5 @@
   "renamed_to": "beycanai/Qwen-LM",
   "renamed_at": "2026-11-11T04:41:21.175Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Chrome – Download the fast, secure browser from Google",
-      "url": "https://www.google.co.uk/chrome/",
-      "snippet": "Get more done with the new Google Chrome. A more simple, secure and faster web browser than ever, with Google’s smarts built in. …"
-    },
-    {
-      "title": "Google Earth",
-      "url": "https://maps.google.co.uk/intl/en_uk/earth/download/gep/agree.html",
-      "snippet": "Jun 5, 2025 · Google Earth lets you fly anywhere on Earth to view satellite imagery, maps, terrain and 3D buildings, from galaxies in …"
-    },
-    {
-      "title": "Google Translate",
-      "url": "https://translate.google.co.uk/?hl=en",
-      "snippet": "Google's service, offered free of charge, instantly translates words, phrases, and web pages between English and over 100 other …"
-    },
-    {
-      "title": "Earth Versions - Google",
-      "url": "https://www.google.co.uk/earth/about/versions/",
-      "snippet": "Create maps with advanced tools Google Earth Pro on desktop is free for users with advanced feature needs. Import and export GIS …"
-    },
-    {
-      "title": "How to update – Google Chrome",
-      "url": "https://www.google.co.uk/chrome/update/",
-      "snippet": "Chrome will automatically update the next time that you close and reopen Chrome. But if you want to apply the update straight away, …"
-    }
-  ]
+  "sources": []
 }

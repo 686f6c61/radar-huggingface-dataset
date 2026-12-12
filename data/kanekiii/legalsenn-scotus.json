@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "kanekiii/legalsenn-scotus",
+  "slug": "kanekiii-legalsenn-scotus",
+  "author": "kanekiii",
+  "url": "https://huggingface.co/kanekiii/legalsenn-scotus",
+  "created_at": "2026-12-11T00:04:59.000Z",
+  "updated_at": "2026-12-11T00:07:51.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "legalsenn",
+    "legal",
+    "legal-nlp",
+    "explainable-ai",
+    "self-explaining-neural-networks",
+    "concept-based-explanations",
+    "lexglue",
+    "scotus",
+    "text-classification",
+    "en",
+    "dataset:coastalcph/lex_glue",
+    "base_model:nlpaueb/legal-bert-base-uncased",
+    "base_model:finetune:nlpaueb/legal-bert-base-uncased",
+    "license:cc-by-sa-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 110097661,
+  "parameters_human": "110.1M",
+  "storage_bytes": 440415284,
+  "storage_human": "440 MB",
+  "context_length": null,
+  "base_model": "nlpaueb/legal-bert-base-uncased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Legal document classification (SCOTUS issue area)",
+      "dataset": "LexGLUE SCOTUS",
+      "metric": "Macro-F1 (this checkpoint)",
+      "value": 0.6122
+    },
+    {
+      "task": "Legal document classification (SCOTUS issue area)",
+      "dataset": "LexGLUE SCOTUS",
+      "metric": "Accuracy (this checkpoint)",
+      "value": 0.7357
+    }
+  ],
+  "sources": []
+}

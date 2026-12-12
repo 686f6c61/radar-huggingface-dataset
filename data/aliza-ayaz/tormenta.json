@@ -41,16 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "aliza-ayaz/tormenta · Hugging Face",
-      "url": "https://huggingface.co/aliza-ayaz/tormenta",
-      "snippet": "Instructions to use aliza-ayaz/tormenta with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Libraries Scikit-learn How to use aliza-ayaz/tormenta with Scikit-learn: ... Notebooks Google Colab Kaggle Tormenta: geomagnetic Kp nowcast Model card"
-    },
-    {
-      "title": "aliza-ayaz (Syeda Aliza Ayaz) - Hugging Face",
-      "url": "https://huggingface.co/aliza-ayaz",
-      "snippet": "Tormenta Kp Nowcast 🧲 Nowcast of the geomagnetic Kp index from solar wind aliza-ayaz about 9 hours ago"
-    }
-  ]
+  "sources": []
 }

@@ -39,16 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Understanding Tokenomics and Its Impact on Project Security",
-      "url": "https://www.ledger.com/academy/basic-basics/l-doing-your-own-research-dyor/understanding-tokenomics-and-its-impact-on-project-security",
-      "snippet": "Nov 12, 2024 · Conclusion Tokenomics, the economic structure of a token within its ecosystem, is vital for evaluating the viability and …"
-    },
-    {
-      "title": "Tokenomics Fundamentals - 101 Blockchains",
-      "url": "https://101blockchains.com/course/tokenomics-fundamentals/",
-      "snippet": "The tokenomics basics training course by 101 Blockchains will help business owners evaluate the scope of new web3 projects. …"
-    }
-  ]
+  "sources": []
 }

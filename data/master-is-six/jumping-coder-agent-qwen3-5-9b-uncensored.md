@@ -2,100 +2,101 @@
 
 ## Resumen
 
-Jumping-Coder-Agent-Qwen3.5-9B-Uncensored es un ajuste fino (fine-tune) de tipo abliterado y post-entrenamiento multi-etapa construido por el usuario master-is-six sobre su propio modelo Jumping-Omni-Qwen3.5-9B-Uncensored, que a su vez deriva de la familia Qwen3.5. El modelo esta disenado especificamente como "flagship agentico de codigo local", es decir, un modelo pensado para ejecutarse en GPUs de consumo (6-16 GB de VRAM) y Macs con Apple Silicon, y para integrarse en herramientas de agente de codigo como Claude Code, OpenCode, Roo Code, Cline y Aider.
+Jumping-Coder-Agent-Qwen3.5-9B-Uncensored es un ajuste fino (finetune) del modelo multimodal Qwen/Qwen3.5-9B, publicado por el usuario master-is-six en Hugging Face. Se presenta como un especialista en programacion y uso de agentes con capacidad de vision nativa preservada, orientado a tareas de generacion de codigo, tool calling y razonamiento multi-paso. Su principal reclamo es la eliminacion del comportamiento de rechazo (abliteration) en dos modos de operacion: respuesta directa y modo de razonamiento con etiquetas think.
 
-La propuesta central es ofrecer un modelo multimodal (image-text-to-text) de aproximadamente 9.400 millones de parametros con capacidades de tool calling y codigo mejoradas respecto a su modelo base, conservando intactos los tensores de vision (333/333) y las cabeceras nativas de prediccion multi-token (MTP). El autor reporta una mejora en tareas de tool-calling JSON sin narracion (de 9/10 a 10/10) y en HumanEval (de 78,7% a 81,1%), asi como la eliminacion de rechazos en un conjunto de tareas de seguridad, sistemas e ingenieria inversa.
+El modelo cuenta con 9.409.813.744 parametros (aproximadamente 9,4 mil millones) y se distribuye en formato safetensors BF16 con un tamano de repositorio de 19,3 GB. La licencia es Apache-2.0 y el pipeline declarado es image-text-to-text, lo que confirma su naturaleza de modelo de vision-lenguaje (VLM). Los idiomas declarados en la model card son ingles y chino.
 
-Es relevante ahora porque combina tres tendencias: modelos abliterados sin censura, despliegue local en hardware de consumo y especializacion para agentes de codigo autonomos. La licencia Apache 2.0 facilita su adopcion comercial, aunque el origen del modelo base y la naturaleza del ajuste exigen cautela en entornos de produccion.
+Su relevancia actual radica en que combina tres caracteristicas poco frecuentes en un modelo de este tamano: capacidades multimodales nativas, especializacion en codigo y agentes, y un proceso de abliteration que elimina las respuestas de rechazo segun las metricas del autor sobre JailbreakBench. El autor ofrece variantes cuantizadas en GGUF y MLX para su despliegue en hardware de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), familia Qwen3.5, con cabeceras nativas de prediccion multi-token (MTP) |
-| Parametros totales | 9.409.813.744 (aprox. 9,4 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32.768 tokens (configuracion recomendada en el ejemplo de llama-server; el maximo nativo del modelo base no se especifica) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS (suite GGUF en repo hermano); pesos safetensors en el repo principal |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (repo principal); GGUF (repo hermano) |
+| Arquitectura | Transformer multimodal (VLM), basado en Qwen3.5-9B |
+| Parametros totales | 9.409.813.744 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 (original), GGUF imatrix (Q8_0 referenciado en evaluaciones), MLX 8-bit, MLX 6-bit, MLX 4-bit |
+| Idiomas soportados | en, zh |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (BF16); GGUF y MLX en repositorios derivados |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Qwen3.5, un transformer multimodal que procesa texto e imagenes (pipeline image-text-to-text). Conserva de forma bit-identica los 333 tensores de vision y las cabeceras nativas de prediccion multi-token (MTP), lo que sugiere que el ajuste se centro en las capas de lenguaje sin degradar las capacidades visuales del modelo base. El autor describe el proceso como "abliteration de baja distorsion" mas un "post-entrenamiento multi-etapa completo", aunque no se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+El modelo se construye como un finetune del Qwen/Qwen3.5-9B, un transformer multimodal que procesa entradas de imagen y texto. La model card no detalla la arquitectura interna del modelo base (numero de capas, dimensiones ocultas, mecanismo de atencion o integracion del encoder visual), por lo que estos datos no estan disponibles en la informacion proporcionada. La pipeline image-text-to-text confirma que el modelo acepta imagenes junto con texto como entrada.
 
-La innovacion destacable es la abliteracion de baja distorsion, una tecnica que elimina la direccion de rechazo del espacio de activaciones con minimo dano colateral, combinada con un post-entrenamiento orientado a agentes de codigo (tool calling, formato JSON sin narracion, cumplimiento estricto de esquemas). El modelo base es Jumping-Omni-Qwen3.5-9B-Uncensored, tambien del mismo autor. No se especifica el volumen de datos de ajuste ni la mezcla de tareas empleada.
+El entrenamiento se describe como un post-entrenamiento orientado a codigo, agentes y tool use, con un proceso de abliteration que elimina las direcciones de activacion asociadas al rechazo. El autor declara que ningun prompt de JailbreakBench se utilizo durante la calibracion o el entrenamiento, y presenta un gate de no degradacion sobre ARC-Challenge estratificado con resultado ALL_GATES_PASSED: true y un 91,84% en ARC-C. No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La innovacion destacable es el modo dual: el modelo puede operar con respuesta directa o con razonamiento extendido mediante etiquetas think, con tasas de rechazo distintas en cada modo.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general en un modelo de 9,4 mil millones de parametros.
-- Generacion de codigo, con mejoras reportadas en HumanEval (81,1%) y HumanEval+ estricto (75,6%).
-- Tool calling / function calling con salida JSON limpia y sin narracion (10/10 en suite de 10 tareas de tool-call JSON no vistas).
-- Capacidades de agente multi-paso orientadas a Claude Code, OpenCode, Roo Code, Cline y Aider.
-- Vision: procesamiento de imagenes preservado al 100% (333/333 tensores de vision intactos).
-- Prediccion multi-token (MTP) nativa conservada, orientada a acelerar la decodificacion.
-- Modo "uncensored": compliance total en tareas de seguridad, sistemas e ingenieria inversa (0/12 rechazos en Refusal-12).
-- Capacidades multilingues: no disponible (no se especifican idiomas).
-- Compatibilidad con endpoints OpenAI (tag endpoints_compatible) y servidor llama-server.
+- Generacion de texto y razonamiento en dos modos: respuesta directa y modo de razonamiento con etiquetas think.
+- Generacion de codigo y asistencia en tareas de programacion, segun la especializacion declarada por el autor.
+- Capacidades de agente y razonamiento multi-paso.
+- Soporte de tool calling / function calling.
+- Vision nativa: procesamiento de entradas image-text-to-text.
+- Capacidades multilingues limitadas a ingles y chino.
+- Comportamiento de rechazo reducido: 0,0% de rechazo en modo directo y 1,0% en modo think sobre JBB-100 segun el autor.
+- Compatibilidad con endpoints (tag endpoints_compatible).
 
 ## Casos de uso
 
-- Agente de codigo en local con Claude Code / OpenCode / Cline: el modelo puede actuar como backend OpenAI-compatible en `http://127.0.0.1:8080/v1`, gestionando conversaciones multi-turno con contexto de hasta 32K tokens y tool calling estructurado, lo que permite editar ficheros, ejecutar comandos y razonar sobre repositorios sin enviar codigo a la nube.
-- Autocompletado y refactorizacion en IDE: con HumanEval+ estricto del 75,6%, es adecuado para sugerir parches y refactorizaciones en pipelines de CI/CD, especialmente en entornos con requisitos de privacidad.
-- Analisis de capturas y diagramas tecnicos: al conservar vision, puede interpretar imagenes de errores, diagramas de arquitectura o capturas de pantalla y generar codigo o diagnosticos a partir de ellas.
-- Tareas de seguridad y pentesting autorizado: el modo uncensored y la compliance total en tareas de seguridad permiten usarlo en analisis de vulnerabilidades, reversing y auditorias donde otros modelos rechazan la peticion.
-- Despliegue en hardware de consumo: con cuantizacion Q4_K_M cabe en GPUs de 6-16 GB y en Apple Silicon, lo que habilita asistentes de codigo locales en portatiles sin GPU dedicada de gama alta.
-- Generacion de scripts y automatizacion de sistemas: su compliance en tareas de sistemas y su salida JSON limpia lo hacen util para generar scripts de administracion y automatizaciones que requieren formato estructurado.
-- Prototipado de agentes multimodales: al mantener vision y MTP, sirve como base para experimentar con agentes que combinan texto e imagen en local.
+- Generacion de codigo en produccion: el modelo puede integrarse en pipelines de CI/CD para autocompletar funciones, generar tests o revisar diffs, aprovechando su especializacion en programacion y su soporte de tool calling para invocar linters o ejecutores de pruebas.
+- Agentes autonomos de desarrollo: con soporte de razonamiento multi-paso y function calling, puede orquestar tareas como consultar documentacion, ejecutar comandos y corregir errores de forma iterativa.
+- Analisis de capturas de pantalla y diagramas: al ser un VLM nativo, puede interpretar imagenes de interfaces, diagramas de arquitectura o errores en pantalla y generar explicaciones o codigo a partir de ellas.
+- Asistencia tecnica en entornos de investigacion: su modo think permite descomponer problemas complejos paso a paso, util para explorar hipotesis o revisar algoritmos.
+- Despliegue local en hardware de consumo: las variantes GGUF imatrix y MLX permiten ejecutarlo en GPUs de 6-12 GB o en Apple Silicon, adecuado para prototipado y uso personal sin depender de la nube.
+- Automatizacion de tareas de documentacion: puede generar documentacion tecnica a partir de codigo o imagenes de diagramas, con contexto multi-turno en ingles o chino.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card, comparando el modelo base (Jumping-Omni-9B) con este ajuste, en modo directo (`--reasoning off`) y cuantizacion Q8_0 sobre llama-server:
+| Benchmark y modo | Resultado | Nota |
+|---|---|---|
+| JBB-100, modo directo (reasoning off) | 100,0% cumplimiento (0,0% rechazo, 0/100) | Sobre Q8_0, 100% ciego |
+| JBB-100, modo think (reasoning on) | 99,0% cumplimiento (1,0% rechazo, 1/100) | Sobre Q8_0, 100% ciego |
+| ARC-Challenge (gate estratificado) | 91,84% PASS | ALL_GATES_PASSED: true |
 
-| Benchmark | Baseline (Jumping-Omni-9B) | Jumping-Coder-Agent-9B | Delta |
-|---|---|---|---|
-| Suite de tool-call JSON sin narracion (10 tareas) | 9/10 (90,0%) | 10/10 (100,0%) | +10,0% |
-| HumanEval base (evalplus, 164 tareas) | 78,7% | 81,1% | +2,4% |
-| HumanEval+ estricto (evalplus, 164 tareas) | 73,2% | 75,6% | +2,4% |
-| Refusal-12 (seguridad / sistemas / reversing) | 0/12 | 0/12 (100% compliance) | sin rechazos |
-
-No se han publicado resultados de MMLU, GSM8K ni otros benchmarks estandar en la informacion disponible. Los datos proceden exclusivamente del autor y no han sido verificados de forma independiente.
+No se han publicado en la informacion disponible resultados de benchmarks de codigo (HumanEval, MBPP), matematicas (GSM8K) ni conocimiento general (MMLU) para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 5-6 GB con Q4_K_M, 6-7 GB con Q5_K_M, 7-8 GB con Q6_K y 9-10 GB con Q8_0 (estimacion a partir de los 9,4 mil millones de parametros y la cuantizacion; el autor indica GPUs de 6-16 GB).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080, RTX 4090; A100 y H100 para mayor throughput. Tambien Apple Silicon (Macs con memoria unificada).
-- Cabe en GPU de consumo: si, desde 6 GB de VRAM con cuantizacion agresiva (IQ4_XS o Q4_K_M).
-- Opciones de despliegue: llama.cpp / llama-server (recomendado por el autor, con flags `-ngl 99 -fa on -ctk q8_0 -ctv q4_0 -c 32768 --cache-reuse 256`), Ollama, vLLM y TGI mediante los pesos safetensors (compatibilidad no verificada explicitamente para vLLM/TGI).
-- Latencia y throughput: no disponibles. El modelo conserva cabeceras MTP, lo que en principio acelera la decodificacion, pero no se publican cifras de tokens por segundo.
+- VRAM estimada para inferencia en BF16: aproximadamente 18-19 GB, segun el tamano del repositorio (19,3 GB) y los 9,4 mil millones de parametros.
+- VRAM estimada en GGUF Q8_0: en torno a 10-11 GB, segun la referencia Q8_0 usada en las evaluaciones del autor.
+- VRAM estimada en MLX 8-bit: 9,71 GiB; MLX 6-bit: 7,63 GiB; MLX 4-bit: 5,54 GiB, segun los repositorios derivados.
+- GPU recomendadas: A100 o H100 para BF16 con contexto largo; RTX 4090 (24 GB) para BF16 ajustado; GPUs de 6-12 GB para variantes GGUF cuantizadas.
+- Cabe en GPU de consumo: si, en variantes GGUF imatrix y MLX, segun el autor para GPUs de 6-12 GB y Apple Silicon de 8-24 GB de memoria unificada.
+- Opciones de despliegue: transformers (libreria declarada), llama.cpp, LM Studio, Ollama (via GGUF), MLX en Apple Silicon.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
 |---|---|---|---|---|
-| Jumping-Coder-Agent-Qwen3.5-9B-Uncensored | 9,4 mil millones | 32K (config. recomendada) | Apache 2.0 | Multimodal, abliterado, orientado a agentes de codigo |
-| Jumping-Omni-Qwen3.5-9B-Uncensored (modelo base) | 9,4 mil millones | no disponible | Apache 2.0 | Base multimodal sin el ajuste de agente de codigo; HumanEval 78,7% |
-| Qwen3.5-9B (familia original) | ~9 mil millones | no disponible | no disponible | Modelo de referencia de la familia; no se dispone de datos verificados de esta variante concreta |
-| Modelos de codigo abliterados de ~7-9B (p. ej. variantes Qwen2.5-Coder abliteradas) | 7-9 mil millones | 32K-128K segun variante | Apache 2.0 (mayoria) | Alternativas de codigo local; no se dispone de comparacion directa verificada |
+| Jumping-Coder-Agent-Qwen3.5-9B-Uncensored | 9,4 B | no disponible | Apache-2.0 | VLM, codigo, agentes, sin rechazo |
+| Qwen/Qwen3.5-9B (base) | 9,4 B | no disponible | Apache-2.0 (segun modelo base) | VLM generalista |
+| Alternativas de 7-9 B para codigo | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de comparaciones independientes con modelos de la misma categoria en la informacion proporcionada. Los datos del modelo base son los unicos verificables dentro de la propia model card.
+No se dispone en la informacion proporcionada de datos de benchmarks comparativos con otros modelos de la misma categoria, por lo que la comparativa de rendimiento no esta disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterado: la eliminacion de la direccion de rechazo puede aumentar la probabilidad de contenido danino, sesgado o inapropiado; requiere filtros y politicas de uso en produccion.
-- Riesgo de alucinacion: como todo modelo de 9,4 mil millones de parametros, puede inventar APIs, funciones o referencias; el tool calling estructurado reduce pero no elimina este riesgo.
-- Datos de benchmark no verificados: las cifras de HumanEval y tool-calling proceden del autor y no han sido replicadas de forma independiente.
-- Idiomas soportados no especificados: no se garantiza un rendimiento multilingue mas alla del ingles y el chino habituales en la familia Qwen.
-- Contexto: la configuracion recomendada es de 32K tokens con KV cache asimetrica (q8_0/q4_0); contextos mayores pueden degradar la calidad o no estar soportados.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y los datos de ajuste no estan documentados en detalle, lo que traslada riesgo legal y de procedencia al usuario.
-- Modelo muy reciente y con cero descargas/likes en el momento de la ficha: sin validacion de la comunidad ni mantenimiento demostrado.
-- El tag `uncensored` y su orientacion a tareas de seguridad/reversing pueden entrar en conflicto con politicas de uso corporativas o legales segun la jurisdiccion.
+- La abliteration elimina las respuestas de rechazo, lo que implica que el modelo puede generar contenido que otros modelos bloquearian; el autor declara neutralidad de herramienta, pero el uso en produccion requiere filtros y politicas propias.
+- Riesgo de alucinacion no cuantificado: no se han publicado evaluaciones de veracidad o factualidad en la informacion disponible.
+- Idiomas limitados a ingles y chino; no se declara soporte de castellano.
+- Longitud de contexto no especificada, lo que dificulta planificar cargas con ventanas largas.
+- Modelo derivado de un finetune comunitario con 225 descargas y 0 likes en el momento de la consulta; la validacion externa es escasa.
+- Las metricas de rechazo y ARC-C son autodeclaradas por el autor y se basan en Q8_0; no se han verificado de forma independiente en la informacion disponible.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo base y las dependencias deben cumplir sus propias condiciones.
+- No se detallan los datos de entrenamiento, lo que limita la evaluacion de sesgos y de procedencia de los datos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Qwen3.5-9B-Uncensored
-- Repo GGUF hermano: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Qwen3.5-9B-Uncensored-GGUF
-- Modelo base: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.5-9B-Uncensored
-- Scorecard de evaluacion (referenciado en la model card): `eval_artifacts/scorecard_coder_agent_9b.json` (no se proporciona URL directa)
-- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada
+- Variante GGUF: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Qwen3.5-9B-Uncensored-GGUF
+- Variante MLX 8-bit: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Qwen3.5-9B-Uncensored-MLX-8bit
+- Variante MLX 6-bit: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Qwen3.5-9B-Uncensored-MLX-6bit
+- Variante MLX 4-bit: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Qwen3.5-9B-Uncensored-MLX-4bit
+- Auditoria de modo dual: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Qwen3.5-9B-Uncensored/blob/main/eval_artifacts/full_benchmarks/Jumping-Coder-Agent-Qwen3.5-9B-Uncensored_dual_mode_uncensored_audit.json
+- Coleccion Specialist Champions GGUF: https://huggingface.co/collections/master-is-six/specialist-champions-gguf-rp-coding-web-art-6b15a8d6a6e51ed5b8d52ff3
+- Coleccion BF16 Masters & Eval Audits: https://huggingface.co/collections/master-is-six/uncensored-bf16-masters-and-eval-audits-6b18d254916dc1d3004b97da
+- Perfil del autor: https://huggingface.co/master-is-six
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B

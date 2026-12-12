@@ -2,102 +2,104 @@
 
 ## Resumen
 
-SmolVLA es un modelo compacto de visión-lenguaje-acción (VLA) desarrollado por Hugging Face dentro del ecosistema LeRobot, diseñado para control robótico mediante imitación a partir de observaciones visuales y de estado. Esta ficha concreta, `AdrienCpt/g01_smolvla_so101_pickplace_v1`, es un fine-tuning del modelo base `lerobot/smolvla_base` sobre el dataset `nchph/so101_pickplace_v1`, orientado a una tarea específica de pick-and-place con un robot SO-101 (brazo tipo follower de 6 grados de libertad).
+SmolVLA es un modelo compacto de visión-lenguaje-acción (VLA) desarrollado por Hugging Face dentro del ecosistema LeRobot, diseñado para controlar robots manipuladores a partir de observaciones visuales y del estado de las articulaciones. La ficha que nos ocupa, `AdrienCpt/g01_smolvla_so101_pickplace_v1`, es un fine-tuning del checkpoint base `lerobot/smolvla_base` sobre un dataset concreto de 20 episodios de la tarea "coger un vaso y colocarlo sobre el círculo de una funda de teléfono", ejecutada con un robot SO-101 (tipo `so_follower`).
 
-El modelo resuelve el problema de generar acciones de control continuas de 6 dimensiones a partir de tres cámaras (muñeca y frontal, entre otras) y el estado articular del robot, sin necesidad de planificación explícita ni de un modelo de mundo separado. Su interés radica en que demuestra que un VLA de apenas 450 millones de parámetros puede ejecutarse en hardware de consumo, lo que rebaja drásticamente la barrera de entrada para experimentación en robótica.
+El modelo resuelve un problema muy específico: la política de imitación para una tarea de pick-and-place sobre un único robot y un único entorno. No es un modelo de propósito general, sino una política entrenada con aprendizaje por imitación que consume dos cámaras (muñeca y frontal), el estado de 6 articulaciones y produce comandos de acción de 6 dimensiones. Su relevancia radica en que demuestra el flujo completo de LeRobot: grabar datos, entrenar una política VLA compacta y desplegarla en hardware de consumo.
 
-La relevancia actual del modelo es doble: por un lado, valida el flujo de trabajo de LeRobot 0.7.0 para entrenamiento y despliegue de políticas de imitación; por otro, sirve como ejemplo reproducible de fine-tuning sobre un dataset pequeño (20 episodios, 13.300 frames) para una tarea concreta. Es, por tanto, una pieza didáctica y práctica más que un modelo de propósito general.
+Con 450 millones de parámetros y un repositorio de 1,8 GB, el modelo está pensado para ejecutarse en GPUs de consumo, lo que lo hace accesible para laboratorios y aficionados que trabajan con el brazo SO-101. La licencia Apache 2.0 permite uso comercial y modificación sin restricciones adicionales.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision-Language-Action (SmolVLA), transformer multimodal con cabeza de política de acciones |
+| Arquitectura | Vision-language-action (VLA) compacta, basada en SmolVLA |
 | Parámetros totales | 450.046.176 |
 | Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (política de control, no modelo de lenguaje conversacional) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (modelo de robótica; las instrucciones de tarea son en inglés en el dataset) |
-| Licencia | apache-2.0 |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (pesos en safetensors, sin variantes GGUF publicadas) |
+| Idiomas soportados | no disponible (modelo de robótica, no de texto) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Librería | lerobot 0.7.0 |
 | Modelo base | lerobot/smolvla_base |
-| Tipo de robot | so_follower |
-| Cámaras | wrist, front (3 entradas visuales de 256x256) |
+| Tipo de robot | so_follower (SO-101) |
+| Cámaras | wrist, front (3 canales visuales de 256x256) |
 | Entrada de estado | observation.state, shape (6,) |
-| Salida de acciones | action, shape (6,) |
-| Dataset de entrenamiento | nchph/so101_pickplace_v1 (20 episodios, 13.300 frames, 30 FPS) |
-| Tarea | "Pick the cup and place it on the circle of the phone case" |
-| Tamaño del repo | 0,9 GB |
+| Salida de acción | action, shape (6,) |
+| Dataset de entrenamiento | nchph/so101_pickplace_v1 |
+| Tamaño del repositorio | 1,8 GB |
 
 ## Arquitectura y entrenamiento
 
-SmolVLA es un modelo de visión-lenguaje-acción que combina un codificador visual y un codificador de lenguaje con un decodificador de acciones, siguiendo el paradigma de políticas de imitación condicionadas por instrucción en lenguaje natural. La arquitectura está pensada para ser compacta y desplegable en hardware de consumo, con un total de 450 millones de parámetros. El modelo consume tres imágenes de 256x256 píxeles y un vector de estado de 6 dimensiones, y produce un vector de acción de 6 dimensiones por paso de control.
+SmolVLA es una arquitectura de visión-lenguaje-acción que combina un codificador visual, un codificador de lenguaje y un cabezal de acciones, todo ello en un tamaño compacto (450 M de parámetros) para permitir inferencia en hardware de consumo. La política consume tres flujos visuales de 256x256 píxeles (dos cámaras físicas más una tercera entrada visual declarada en la model card) junto con un vector de estado de 6 dimensiones, y emite un vector de acción de 6 dimensiones por paso de tiempo.
 
-El entrenamiento de este fine-tuning se realizó sobre el dataset `nchph/so101_pickplace_v1`, compuesto por 20 episodios y 13.300 frames a 30 FPS, con una única tarea descrita en lenguaje natural. La configuración reportada es de 32 pasos de entrenamiento, batch size 4, optimizador AdamW y learning rate 1e-4, con semilla 1000, usando LeRobot 0.7.0. Se trata, por tanto, de un ajuste muy ligero sobre el modelo base, no de un entrenamiento desde cero; no se documentan detalles sobre composición del dataset base de SmolVLA, uso de RLHF/DPO ni innovaciones técnicas adicionales en esta ficha.
+El entrenamiento de este checkpoint concreto se realizó mediante fine-tuning del modelo base `lerobot/smolvla_base` sobre el dataset `nchph/so101_pickplace_v1`, compuesto por 20 episodios y 13.300 fotogramas a 30 FPS, con una única tarea: "Pick the cup and place it on the circle of the phone case". La configuración de entrenamiento reportada es de 32.000 pasos, batch size 4, optimizador AdamW, learning rate 1e-4, semilla 1000 y LeRobot 0.7.0. No se especifica el número total de tokens de entrenamiento ni si hubo etapas de RLHF o DPO; al tratarse de aprendizaje por imitación sobre demostraciones, el paradigma es de behavioral cloning, no de ajuste por preferencias.
 
 ## Capacidades
 
-- Generación de acciones de control continuas de 6 dimensiones para un brazo robótico SO-101 (so_follower).
-- Percepción visual multimodal a partir de tres cámaras (muñeca y frontal) con resolución de 256x256.
-- Condicionamiento por instrucción en lenguaje natural: la tarea se especifica como texto ("Pick the cup and place it on the circle of the phone case").
-- Ejecución de una tarea específica de pick-and-place aprendida por imitación.
-- Integración con el ecosistema LeRobot para rollout, evaluación y reentrenamiento.
-- No se documentan capacidades de tool calling, agentes multi-paso, razonamiento matemático ni generación de texto general; es un modelo de política robótica, no un LLM conversacional.
+- Control robótico de manipulación: genera comandos de acción de 6 dimensiones para un brazo SO-101 a partir de observaciones visuales y de estado articular.
+- Percepción visual multi-cámara: procesa entradas de cámara de muñeca y frontal (más una tercera entrada visual declarada) a 256x256.
+- Ejecución de una tarea de pick-and-place concreta: coger un vaso y colocarlo sobre el círculo de una funda de teléfono.
+- Aprendizaje por imitación: la política se ha entrenado sobre demostraciones humanas teleoperadas, no sobre refuerzo.
+- Despliegue en hardware de consumo: el tamaño compacto permite ejecutarlo en GPUs no empresariales.
+- Integración con el ecosistema LeRobot: comandos `lerobot-rollout` y `lerobot-train` para ejecución y reentrenamiento.
+- No soporta tool calling, function calling, agentes multi-paso ni capacidades multilingües en el sentido de los LLM; es un modelo de robótica, no un modelo de lenguaje conversacional.
 
 ## Casos de uso
 
-- Automatización de pick-and-place en laboratorio: el modelo ejecuta la tarea de coger un vaso y colocarlo sobre el círculo de una funda de móvil, adecuado para prototipos de manipulación con el brazo SO-101.
-- Base para fine-tuning en nuevas tareas: al partir de `lerobot/smolvla_base` y requerir solo 32 pasos de entrenamiento sobre 20 episodios, sirve como plantilla para adaptar políticas a tareas propias con datasets pequeños.
-- Docencia y formación en robótica de imitación: el flujo `lerobot-train` y `lerobot-rollout` permite a estudiantes reproducir el pipeline completo en hardware asequible.
-- Evaluación de pipelines de datos: útil para validar la calidad de grabaciones (frames, FPS, sincronización de cámaras) antes de escalar a datasets mayores.
-- Investigación en políticas VLA compactas: permite comparar el rendimiento de un modelo de 450M parámetros frente a alternativas mayores en tareas de manipulación acotadas.
-- Despliegue en robots de bajo coste: al caber en hardware de consumo, puede ejecutarse en estaciones de trabajo con GPU consumer para demostraciones en ferias, aulas o laboratorios con presupuesto limitado.
+- Automatización de pick-and-place en laboratorio: el modelo ejecuta la tarea de coger un vaso y depositarlo sobre una diana visual, útil como banco de pruebas para validar el pipeline completo de LeRobot antes de escalar a tareas más complejas.
+- Prototipado rápido de políticas de imitación: con solo 20 episodios y 13.300 fotogramas, sirve como ejemplo de cuántos datos hacen falta para una tarea sencilla y como plantilla para grabar y entrenar políticas propias.
+- Docencia y formación en robótica: al ejecutarse en GPUs de consumo y con licencia Apache 2.0, es adecuado para cursos que enseñan VLA, aprendizaje por imitación y despliegue en robots de bajo coste como el SO-101.
+- Validación de hardware SO-101: permite comprobar la calibración de cámaras, articulaciones y puerto del robot usando una política ya entrenada antes de invertir tiempo en grabar datos propios.
+- Base para fine-tuning en tareas similares: al partir de `lerobot/smolvla_base`, se puede reentrenar con `lerobot-train` sobre un dataset propio de pick-and-place y comparar la curva de aprendizaje con este checkpoint.
+- Investigación en generalización de políticas: sirve como referencia de política sobreajustada a un entorno concreto para estudiar degradación ante cambios de iluminación, posición de objetos o distractores.
+- Demostraciones reproducibles: la model card incluye el comando exacto de `lerobot-rollout` con la tarea en lenguaje natural, lo que facilita replicar el experimento en otro robot del mismo tipo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se han proporcionado resultados de evaluación para esta política.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente: "No evaluation results have been provided for this policy yet." No se reportan tasas de éxito, número de ensayos ni condiciones de evaluación en robot real.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 450M parámetros en safetensors (fp32 por defecto en el repo de 0,9 GB), la inferencia requiere aproximadamente 2 GB de VRAM en fp32 y menos de 1 GB en fp16, aunque esta cifra es una estimación, no un dato publicado.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, cualquier GPU con al menos 4 GB de VRAM debería ser suficiente; se sugiere una RTX 3060 o superior para comodidad.
-- Cabe en GPU consumer: sí, previsiblemente en la mayoría de GPU consumer modernas, dado el tamaño del modelo.
-- Opciones de despliegue: LeRobot (`lerobot-rollout` con `--strategy.type=base`), con soporte de `--policy.device=cuda`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
-- Latencia y throughput: no disponibles. El control se ejecuta a 30 FPS según el dataset, pero no se reportan métricas de latencia en la model card.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 450 M de parámetros en safetensors (fp32) el peso ronda 1,8 GB, por lo que la inferencia cabe holgadamente en GPUs de consumo con 8 GB o más.
+- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA; el comando de entrenamiento de la model card usa `--policy.device=cuda`. Para entrenamiento se recomienda al menos una RTX 3090/4090 o superior; para inferencia basta una GPU de gama media.
+- Cabe en GPU de consumo: sí, por tamaño de parámetros y de repositorio.
+- Opciones de despliegue: LeRobot (`lerobot-rollout` para inferencia, `lerobot-train` para entrenamiento). No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
+- Latencia y throughput estimados: no disponibles. La model card no reporta frecuencia de inferencia ni latencia por paso; el dataset se grabó a 30 FPS, pero no se confirma que la política opere a esa tasa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entradas | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Tipo | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AdrienCpt/g01_smolvla_so101_pickplace_v1 | 450M | 3 imágenes 256x256 + estado (6,) | Pick-and-place SO-101 | apache-2.0 | Hugging Face |
-| lerobot/smolvla_base | no disponible en la información | multimodal VLA | Política VLA general base | apache-2.0 (según repo base) | Hugging Face |
-| Políticas ACT / Diffusion Policy en LeRobot | no disponible en la información | visión + estado | Manipulación por imitación | no disponible | LeRobot |
+| AdrienCpt/g01_smolvla_so101_pickplace_v1 | 450 M | VLA (fine-tuning) | Pick-and-place SO-101 | Apache 2.0 | Hugging Face |
+| lerobot/smolvla_base | no disponible en la información | VLA (base) | Política general base para fine-tuning | no disponible en la información | Hugging Face |
+| Políticas ACT / Diffusion Policy en LeRobot | no disponible en la información | Políticas de imitación | Manipulación diversa | no disponible en la información | LeRobot |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada; la comparación se limita a categoría, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Entrenado para una única tarea y un único tipo de robot (so_follower); no generaliza a otras tareas ni morfologías sin reentrenamiento.
-- Dataset muy pequeño (20 episodios, 13.300 frames) y solo 32 pasos de entrenamiento: riesgo alto de sobreajuste y baja robustez ante cambios de iluminación, posición de objetos o distracciones.
-- No se han publicado evaluaciones de éxito en robot real; se desconoce la tasa de acierto.
-- Las cámaras y sus nombres deben coincidir exactamente con las claves de observación del entrenamiento (`wrist`, `front`, y la tercera cámara), lo que limita la portabilidad del despliegue.
-- Riesgo de alucinación de acciones no aplica en el sentido de texto, pero sí de comportamientos erráticos fuera de la distribución de entrenamiento.
-- Licencia apache-2.0 permite uso comercial, pero el modelo base y el dataset pueden tener sus propias condiciones; conviene revisarlas.
-- No se documentan sesgos ni evaluaciones de seguridad; el uso en producción requiere validación propia.
+- Sobreajuste al entorno de entrenamiento: entrenado con solo 20 episodios y una única tarea, es probable que falle ante cambios de iluminación, posición de objetos, fondo o tipo de vaso no vistos durante la grabación.
+- Sin evaluación publicada: no hay tasa de éxito reportada, por lo que no se puede afirmar su fiabilidad en producción.
+- Dependencia del hardware exacto: la política espera un robot `so_follower` y cámaras con nombres y calibración concretos; un robot distinto o cámaras mal calibradas degradarán el comportamiento.
+- Sin capacidades de lenguaje general: no es un LLM; no admite tool calling, agentes ni conversación multi-turno.
+- Idiomas: no aplica; la única entrada textual es la descripción de la tarea en el comando de rollout.
+- Riesgo de alucinación en el sentido de acciones erráticas: como toda política de imitación, puede generar comandos fuera de distribución si el estado observado se aleja del dataset.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte; el despliegue en producción es responsabilidad del integrador.
+- Fecha de creación y actualización del repositorio (diciembre de 2026) posteriores a la publicación del paper de SmolVLA; conviene verificar la versión de LeRobot (0.7.0) para reproducir el entrenamiento.
+- Sin variantes cuantizadas publicadas: no hay GGUF ni otros formatos que faciliten despliegue en CPU o GPUs muy limitadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AdrienCpt/g01_smolvla_so101_pickplace_v1
 - Modelo base: https://huggingface.co/lerobot/smolvla_base
-- Dataset: https://huggingface.co/datasets/nchph/so101_pickplace_v1
-- Paper SmolVLA: https://huggingface.co/papers/2506.01844
-- Guía LeRobot SmolVLA: https://huggingface.co/docs/lerobot/main/en/smolvla
-- Documentación LeRobot: https://huggingface.co/docs/lerobot/index
+- Dataset de entrenamiento: https://huggingface.co/datasets/nchph/so101_pickplace_v1
+- Visualizador del dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=nchph/so101_pickplace_v1
+- Paper de SmolVLA: https://huggingface.co/papers/2506.01844
 - Repositorio LeRobot: https://github.com/huggingface/lerobot
-- Visualizador de dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=nchph/so101_pickplace_v1
-- Guía de instalación: https://huggingface.co/docs/lerobot/main/en/installation
+- Guía de SmolVLA en LeRobot: https://huggingface.co/docs/lerobot/main/en/smolvla
+- Documentación de LeRobot: https://huggingface.co/docs/lerobot/index
+- Guía de instalación de LeRobot: https://huggingface.co/docs/lerobot/main/en/installation
 - Guía de hardware: https://huggingface.co/docs/lerobot/main/en/hardware_guide
-- Guía de grabación y entrenamiento: https://huggingface.co/docs/lerobot/en/il_robots
-- Cheat-sheet de CLI: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
-- Documentación de inferencia/rollout: https://huggingface.co/docs/lerobot/main/en/inference
+- Grabación de datos y entrenamiento: https://huggingface.co/docs/lerobot/en/il_robots
+- Chuleta de comandos CLI: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
+- Documentación de inferencia (rollout): https://huggingface.co/docs/lerobot/main/en/inference

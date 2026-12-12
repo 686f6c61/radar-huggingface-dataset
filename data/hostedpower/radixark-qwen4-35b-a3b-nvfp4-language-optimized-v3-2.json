@@ -5,7 +5,7 @@
   "author": "HostedPower",
   "url": "https://huggingface.co/HostedPower/RadixArk-Qwen4-35B-A3B-NVFP4-Language-Optimized-v3.2",
   "created_at": "2026-12-11T16:28:59.000Z",
-  "updated_at": "2026-12-11T16:51:16.000Z",
+  "updated_at": "2026-12-11T19:52:29.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

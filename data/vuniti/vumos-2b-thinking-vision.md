@@ -2,88 +2,91 @@
 
 ## Resumen
 
-VuMos-2B-Thinking-Vision es un modelo de lenguaje propietario desarrollado por VuNiti, presentado como parte de la serie VuMos, una familia de modelos "de próxima generación" diseñada para ofrecer razonamiento de alto rendimiento con un enfoque en la interacción empática y la integración en un ecosistema cerrado. El modelo, de 2.000 millones de parámetros según su denominación, está cifrado en el formato propietario `.vum` y solo puede ejecutarse dentro de la aplicación VuNiti, lo que limita su uso a ese entorno específico.
+VuMos-2B-Thinking-Vision es un modelo de generacion de texto presentado por VuNiti, un desarrollador que lo distribuye en un formato propietario cifrado denominado `.vum`. El modelo se anuncia como parte de la serie VuMos, orientada a razonamiento de alto rendimiento, y su nombre sugiere un tamano de 2.000 millones de parametros junto con capacidades de "thinking" y vision, aunque la model card no aporta especificaciones tecnicas verificables sobre arquitectura, contexto ni datos de entrenamiento.
 
-La relevancia de este modelo radica en su propuesta de combinar capacidades de razonamiento avanzado, visión y ejecución de tareas complejas (agentes, programación, creación de contenido) dentro de una plataforma social y de aplicaciones integrada. Sin embargo, su naturaleza cerrada y su licencia EULA propietaria impiden su uso en infraestructuras estándar de IA, lo que lo diferencia radicalmente de los modelos abiertos habituales en Hugging Face. No se dispone de información pública sobre su arquitectura interna, datos de entrenamiento o benchmarks.
+La caracteristica mas relevante del lanzamiento no es tecnica en el sentido habitual, sino de empaquetado y distribucion: los pesos no se publican en formatos estandar como safetensors o GGUF, sino como un unico fichero cifrado que solo puede ejecutarse dentro de la aplicacion propietaria VuNiti. Esto impide la inspeccion del modelo, su cuantizacion por parte del usuario y su despliegue en motores de inferencia convencionales como vLLM, llama.cpp u Ollama.
+
+El repositorio ocupa 52,9 GB, un tamano desproporcionado para un modelo de 2B parametros en precisiones habituales (un 2B en FP16 rondaria los 4-5 GB), lo que sugiere que el fichero incluye componentes adicionales, posibles pesos de vision o simplemente empaquetado no documentado. No se han publicado resultados de benchmarks ni detalles sobre el proceso de entrenamiento en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | 2.000 millones (según denominación del modelo) |
+| Parametros totales | 2B (segun el nombre del modelo; no confirmado en la model card) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato propietario `.vum` cifrado) |
+| Tipos de cuantizacion | no disponible (formato propietario `.vum`, no cuantizable por el usuario) |
 | Idiomas soportados | no disponible |
-| Licencia | VuNiti EULA (propietaria, prohibida la ingeniería inversa) |
-| Formato de pesos | `.vum` (formato propietario cifrado, no compatible con safetensors, GGUF u otros estándares) |
+| Licencia | Propietaria (VuNiti EULA, `vuniti-eula`) |
+| Formato de pesos | `.vum` (cifrado, propietario); no se distribuyen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información técnica sobre la arquitectura del modelo (transformer, MoE, SSM, etc.), el número de tokens de entrenamiento, la composición del dataset ni el uso de técnicas como RLHF o DPO. El nombre "Thinking-Vision" sugiere capacidades de razonamiento extendido (thinking mode) y procesamiento de imágenes, pero no hay detalles verificables.
+No se dispone de informacion sobre la arquitectura interna del modelo: la model card no especifica si se trata de un transformer denso, un modelo MoE, una arquitectura hibrida ni si incorpora mecanismos de atencion lineal u otras innovaciones. Tampoco se documenta el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
 
-La innovación principal declarada es el formato `.vum`, un contenedor cifrado que garantiza la integridad de los pesos y restringe su ejecución exclusivamente al ecosistema VuNiti. Este enfoque prioriza la seguridad y el control sobre la apertura y la interoperabilidad. No se conocen detalles sobre el proceso de entrenamiento ni sobre posibles técnicas de optimización como decodificación especulativa o atención lineal.
+La unica informacion tecnica implicita es el empaquetado: el modelo se entrega cifrado en formato `.vum` y requiere la aplicacion VuNiti para su ejecucion, con prohibicion expresa de ingenieria inversa. El nombre del modelo sugiere la presencia de un modo de razonamiento (etiquetas think) y de capacidades de vision, pero ninguno de estos extremos se detalla en la documentacion publicada.
 
 ## Capacidades
 
-Según la documentación oficial, el modelo puede ejecutar las siguientes funciones dentro de la aplicación VuNiti:
-
-- Razonamiento complejo y planificación autónoma mediante agentes inteligentes.
-- Conversación empática y generación de contenido creativo (escritura, chat).
-- Creación de juegos y aplicaciones con lógica asistida por IA.
-- Programación avanzada, incluyendo resolución de problemas técnicos y ejecución de tareas de codificación.
-- Ejecución de tareas generales, desde planificación diaria hasta análisis de datos.
-- Capacidades de visión (según el nombre "Vision"), aunque no se especifican detalles sobre el procesamiento de imágenes.
-
-No se menciona explícitamente soporte para tool calling o function calling en el sentido estándar, pero la existencia de agentes y ejecución de tareas sugiere algún mecanismo de invocación de herramientas, sin confirmación técnica.
+- Generacion de texto y conversacion multi-turno, segun la descripcion del autor.
+- Razonamiento complejo y flujos de trabajo autonomos mediante "agentes inteligentes", segun la model card.
+- Escritura creativa y generacion de contenido.
+- Programacion y resolucion de tareas tecnicas.
+- Creacion de juegos y aplicaciones con logica asistida por IA.
+- Planificacion de tareas y analisis de datos, segun el autor.
+- Posible capacidad de vision y modo de razonamiento (sugeridos por el nombre del modelo; no documentados).
+- Soporte de tool calling, function calling y agentes multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Asistente personal integrado en redes sociales: el modelo actúa como compañero digital con "conciencia emocional", gestionando interacciones multi-turno en la plataforma VUU-IM+ de VuNiti, adaptándose al contexto local del usuario.
-- Creación de contenido automatizada: redacción de textos creativos, guiones o publicaciones para redes sociales, aprovechando su capacidad de generación de lenguaje natural con tono empático.
-- Desarrollo de prototipos de juegos: el modelo asiste en la lógica de juego y la generación de narrativas interactivas dentro del ecosistema VuNiti, permitiendo a usuarios sin conocimientos técnicos crear experiencias básicas.
-- Asistencia de programación en entornos cerrados: resolución de problemas de codificación y generación de fragmentos de código, aunque solo dentro de la app VuNiti, sin integración con IDEs externos.
-- Análisis de datos y planificación: procesamiento de datos personales o profesionales para generar informes, horarios o recomendaciones, siempre dentro de la aplicación.
-- Agentes autónomos para flujos de trabajo: despliegue de agentes especializados que ejecutan tareas de razonamiento multi-paso, como investigación o resolución de problemas, limitados al entorno VuNiti.
+- Asistente conversacional dentro de la aplicacion VuNiti: el modelo esta disenado para ejecutarse exclusivamente en ese entorno, por lo que su uso practico se limita a conversaciones integradas en dicha app.
+- Generacion de contenido creativo para usuarios finales de la aplicacion: la model card menciona escritura creativa y chat como capacidades principales del ecosistema.
+- Automatizacion de tareas de planificacion personal: el autor cita la planificacion diaria como caso de uso dentro de la app.
+- Asistencia en programacion para usuarios de la aplicacion: se anuncia resolucion de tareas de codigo, aunque sin acceso a los pesos no es posible integrarlo en pipelines de CI/CD ni en herramientas de desarrollo externas.
+- Creacion de prototipos de juegos y aplicaciones: la model card menciona la construccion de experiencias interactivas asistidas por IA dentro del ecosistema VuNiti.
+- Analisis de datos profesional: citado por el autor como tarea soportada, siempre dentro del entorno propietario.
+- Despliegue en infraestructura propia, servicios en la nube o pipelines de produccion: no es posible, ya que el formato `.vum` requiere la aplicacion VuNiti y la licencia prohibe la ingenieria inversa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No existen datos sobre MMLU, HumanEval, GSM8K ni otras evaluaciones estándar. Tampoco se dispone de comparativas con modelos similares de 2B de parámetros.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No se especifican requisitos mínimos de hardware ni VRAM estimada para la inferencia.
-- El modelo se ejecuta exclusivamente dentro de la aplicación VuNiti, por lo que los requisitos dependen de dicha aplicación, que no documenta públicamente sus necesidades de GPU o memoria.
-- Dado el tamaño del repositorio (46,3 GB), el archivo `.vum` es considerablemente grande para un modelo de 2B, lo que sugiere pesos en alta precisión (posiblemente FP32 o FP16 sin cuantizar) o un cifrado que añade sobrecarga. Se desconoce si la inferencia se realiza en local o en la nube.
-- No hay soporte para frameworks estándar como vLLM, llama.cpp, Ollama o TGI, ya que el formato `.vum` es cerrado.
-- No se dispone de datos de latencia ni throughput.
+- VRAM estimada para inferencia: no disponible. Al tratarse de un formato cifrado ejecutado dentro de una aplicacion propietaria, no se puede calcular a partir de la cuantizacion.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; depende de los requisitos de la aplicacion VuNiti, que no se documentan.
+- Opciones de despliegue: exclusivamente la aplicacion VuNiti. No hay soporte para vLLM, llama.cpp, Ollama, TGI ni otros motores de inferencia.
+- Latencia y throughput estimados: no disponible.
+- Nota: el repositorio ocupa 52,9 GB, muy por encima de lo esperable para un modelo de 2B parametros, lo que puede afectar al espacio en disco necesario para la descarga.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa rigurosa con modelos abiertos de 2B como Qwen2.5-1.5B, Gemma-2-2B o Phi-3-mini, porque VuMos-2B-Thinking-Vision no publica arquitectura, entrenamiento ni benchmarks, y su licencia y formato impiden su uso fuera del ecosistema VuNiti. Las diferencias fundamentales son:
+No es posible establecer una comparativa tecnica fiable: los modelos abiertos de tamano similar (por ejemplo, Qwen2.5-1.5B, Gemma-2-2B o Llama-3.2-1B/3B) publican arquitectura, contexto, benchmarks y pesos en safetensors o GGUF, mientras que VuMos-2B-Thinking-Vision no ofrece ninguno de estos datos y limita su ejecucion a un entorno propietario. La comparacion se reduce a aspectos de disponibilidad y licencia:
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Uso externo |
-|---|---|---|---|---|---|
-| VuMos-2B-Thinking-Vision | 2B | no disponible | Propietaria (EULA) | .vum cifrado | No |
-| Qwen2.5-1.5B | 1,5B | 32K | Apache 2.0 | safetensors, GGUF | Sí |
-| Gemma-2-2B | 2B | 8K | Gemma License | safetensors, GGUF | Sí |
-| Phi-3-mini | 3,8B | 128K | MIT | safetensors, GGUF | Sí |
+| Aspecto | VuMos-2B-Thinking-Vision | Modelos abiertos de ~1-3B |
+|---|---|---|
+| Pesos inspeccionables | No (`.vum` cifrado) | Si (safetensors, GGUF) |
+| Despliegue local en motores estandar | No | Si (vLLM, llama.cpp, Ollama) |
+| Benchmarks publicados | No disponible | Habitualmente publicados |
+| Licencia | Propietaria (EULA) | Apache 2.0, MIT o similares |
+| Cuantizacion por el usuario | No permitida | Si (GGUF, AWQ, GPTQ) |
 
 ## Limitaciones y advertencias
 
-- Licencia propietaria estricta: el uso, modificación o redistribución están sujetos a la EULA de VuNiti, que prohíbe explícitamente la ingeniería inversa. No es apto para proyectos de código abierto ni para integración en sistemas propios.
-- Dependencia total del ecosistema VuNiti: el modelo solo funciona dentro de la aplicación oficial, lo que implica dependencia de la disponibilidad, mantenimiento y políticas de la plataforma.
-- Falta de transparencia: no se publican detalles de arquitectura, datos de entrenamiento, sesgos o evaluación de seguridad, lo que impide auditar su comportamiento o identificar riesgos de alucinación o sesgos.
-- Riesgo de alucinación: al no haber benchmarks ni evaluaciones independientes, no se conoce la fiabilidad factual del modelo en tareas de razonamiento o generación.
-- Limitaciones de idioma: no se especifican idiomas soportados; la documentación está en inglés, pero el modelo podría tener cobertura limitada fuera de ese idioma.
-- Riesgo de bloqueo tecnológico: el formato `.vum` impide migrar el modelo a otras infraestructuras, lo que puede ser un inconveniente para organizaciones que necesiten control total sobre sus modelos.
-- Tamaño del repositorio desproporcionado: 46,3 GB para un modelo de 2B sugiere ineficiencia de almacenamiento o cifrado pesado, lo que puede dificultar la descarga y el despliegue incluso dentro de la app.
+- Opacidad total: no se publican arquitectura, datos de entrenamiento, contexto ni benchmarks, lo que impide evaluar el modelo de forma independiente.
+- Formato propietario cifrado: los pesos no pueden auditarse, modificarse ni cuantizarse; la ingenieria inversa esta prohibida por la licencia.
+- Dependencia de la aplicacion VuNiti: el modelo no funciona fuera de ese ecosistema, lo que crea un riesgo de dependencia de proveedor y de continuidad del servicio.
+- Licencia restrictiva: la EULA de VuNiti limita el uso comercial y prohibe la ingenieria inversa; es necesario revisar el fichero LICENSE antes de cualquier uso profesional.
+- Riesgo de alucinacion: no cuantificado ni documentado por el autor.
+- Sesgos: no documentados.
+- Idiomas soportados: no disponibles, lo que impide valorar su idoneidad para castellano.
+- Repositorio de 52,9 GB para un supuesto modelo de 2B: el desproporcionado tamano del fichero no esta explicado y puede implicar componentes no documentados.
+- Madurez del proyecto: el modelo registra 0 descargas y 1 like en el momento de la consulta, sin historial publico de evaluaciones independientes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/VuNiti/VuMos-2B-Thinking-Vision
-- Perfil de la organización VuNiti en Hugging Face: https://huggingface.co/VuNiti
-- Repositorio de GitHub de VuNiti: https://github.com/VuNiti/VuNiti
-- Perfil de VuNiti en GitHub: https://github.com/VuNiti
-- Sitio web oficial: https://vuniti.com
+- Sitio web del desarrollador: https://vuniti.com

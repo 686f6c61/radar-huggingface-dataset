@@ -33,7 +33,7 @@
     "conversational"
   ],
   "likes": 47,
-  "downloads_30d": 388031,
+  "downloads_30d": 394201,
   "trending_score": 14,
   "parameters": 27320697856,
   "parameters_human": "27.32B",
@@ -50,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Kujirachan/Underdog-Saluki-27B-1.0-MTP-GGUF",
+  "renamed_at": "2026-12-12T04:16:35.949Z",
   "benchmarks": [],
   "sources": []
 }

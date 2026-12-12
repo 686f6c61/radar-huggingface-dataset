@@ -2,107 +2,106 @@
 
 ## Resumen
 
-Inkling-2-Mini `atlas-exl3-9g` es una cuantización de muy baja precisión del modelo base `thinkingmachines/Inkling-2-Mini`, un Mixture-of-Experts (MoE) con bucles de razonamiento de 26,07 mil millones de parámetros. La publica el usuario Atlas3D como parte de su colección de checkpoints comprimidos para el motor de inferencia propio `atlas-ingine`, y emplea una combinación de pesos MoE nativos en EXL3/Escha por debajo de 3 bits, embeddings en Q4_0 y una caché KV global de 4 bits (`--kv-q4`).
+Inkling-2-Mini-atlas-exl3-9g-ingine es una cuantización agresiva del modelo multimodal thinkingmachines/Inkling-2-Mini, publicada por Atlas3D. El checkpoint original es un transformer de tipo mezcla de expertos (MoE) con arquitectura de bucles por capas (loop-tiered), 128 expertos enrutados y 8 expertos activos por token, diseñado para contexto de hasta 1.048.576 tokens y entrada image-text-to-text. Esta versión reduce el peso desde los pesos originales en NVFP4/MXFP8 hasta un esquema EXL3 de 2 y 3 bits por experto, con embeddings de entrada en q4_0 y caché KV cuantizada a 4 bits.
 
-El objetivo de esta variante es claro: hacer que un modelo MoE de 26B con capacidad de contexto largo funcione en GPUs de consumo de 12 a 24 GB. Según las mediciones del autor, el checkpoint ocupa 11,38 GB en disco (10,08 GB de texto, 0,64 GB de codificador visual y 0,64 GB de borrador especulativo DSpark MTP) y permite una ventana completa de 262.144 tokens en 11,64 GiB de VRAM en una RTX 3090, o incluso un millón de tokens residentes en 18,62 GiB.
+El interés de esta ficha radica en que el autor reporta cifras de despliegue muy ajustadas para hardware de consumo: 262K de contexto en 11,64 GiB y 1M en 18,62 GiB sobre una RTX 3090, con decodificación especulativa opcional mediante un cabezal MTP (multi-token prediction). No obstante, la propia model card reconoce que no incluye código de inferencia, arneses de benchmark ni registros de ejecución, y que las cifras son mediciones externas del autor no reproducibles desde el repositorio.
 
-La relevancia actual reside en la combinación de contexto extremo (hasta 1M tokens), capacidades multimodales (pipeline image-text-to-text) y decodificación especulativa, todo ello bajo licencia Apache 2.0. Es, sin embargo, un artefacto muy experimental: requiere una rama concreta del motor `atlas-ingine`, no es compatible con los runners estándar de Hugging Face y su adopción fuera del ecosistema del autor es prácticamente nula (115 descargas, 1 like).
+La relevancia actual es doble: por un lado, explora los límites prácticos de la cuantización sub-3-bit en modelos MoE multimodales; por otro, advierte de que los tensores EXL3 no son cargables por transformers, vLLM, llama.cpp ni modelopt estándar, lo que restringe su uso a un runtime propio (Atlas3DSS/atlas-ingine). La licencia es Apache 2.0, pero la viabilidad en producción depende de un ecosistema de herramientas muy específico y de validación independiente pendiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts con bucle de razonamiento (3 pasadas), multimodal (texto + visión) |
-| Parametros totales | 26.070.000.000 (según model card); 16.958.627.328 según safetensors del repo |
-| Parametros activos | no disponible |
-| Longitud de contexto | Hasta 1.048.576 tokens (1M) con `--kv-q4`; 262.144 tokens en ventana completa |
-| Tipos de cuantizacion | EXL3/Escha sub-3-bit (MoE), Q4_0 (embeddings y KV cache), fp8 denso (`--dense-fp8`) |
+| Arquitectura | Transformer MoE con bucle por capas (loop-tiered), 128 expertos enrutados, 8 activos por token, atención híbrida (capas locales/SWA y capas de atención completa) |
+| Parametros totales | 16.958.627.328 (≈16,96 mil millones) |
+| Parametros activos | no disponible (el config declara 8 expertos por token, pero no se publica el recuento activo exacto) |
+| Longitud de contexto | 1.048.576 tokens (1M), según `model_max_length` y `max_position_embeddings` |
+| Tipos de cuantizacion | EXL3 2 y 3 bits en expertos, q4_0 en embeddings de entrada, bfloat16 en unembed y visión, caché KV en Q4 (`--kv-q4`) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (2 shards + `mtp.safetensors`); GGUF disponible en otra variante de la colección |
+| Formato de pesos | safetensors (2 shards de modelo + `mtp.safetensors`), con metadatos `hf_quant_config.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Mixture-of-Experts con un núcleo de razonamiento que se ejecuta en bucle tres veces, de modo que los bloques de preludio de una sola pasada y el núcleo de razonamiento de triple pasada no comparten el mismo régimen de precisión. La cuantización de Atlas3D es «loop-tiered»: aplica mayor precisión a ese núcleo iterado y a la cola de salida, y comprime más agresivamente los bloques de preludio. Los pesos MoE se almacenan en EXL3/Escha por debajo de 3 bits, los embeddings y la cabeza de salida en Q4_0, y la caché KV se cuantiza globalmente a 4 bits.
+El modelo base Inkling-2-Mini emplea una arquitectura MoE con 128 expertos enrutados y 8 activos por token, organizada en capas con un núcleo repetido tres veces (`core_start: 6`, `core_end: 18`, `num_passes: 3`) y un cabezal MTP para decodificación especulativa. La atención combina capas locales con ventana deslizante (SWA) y cuatro capas de atención completa (5, 11, 17 y 23), lo que permite un contexto declarado de 1M tokens. La componente multimodal se materializa en 422 tensores BF16 de visión y un pipeline image-text-to-text.
 
-El checkpoint incluye además un codificador visual separado (0,64 GB) y un borrador especulativo DSpark MTP (0,64 GB), ambos opcionales. El autor afirma haber validado 48 de 48 kernels (`kernels_bitlock`) en la rama `feat/kvq4-elastic-9g` del motor `atlas-ingine`. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base, ya que la model card de esta cuantización no los detalla.
+Esta variante de Atlas3D no reentrena: cuantiza los pesos del modelo base. Los expertos `w2_weight` de las 24 capas y los `w13_weight` de las cuatro capas de atención completa se almacenan en EXL3 de 3 bits; los `w13_weight` de las 20 capas locales/SWA se almacenan en EXL3 de 2 bits. El embedding de entrada pasa a q4_0 (U8, forma [201024, 1296]) y el unembed se mantiene en bfloat16. La model card reconoce que la asignación de precisión no respeta el escalado por niveles de bucle que describía una revisión anterior del README, lo que el propio autor marca como afirmación falsificada. No se documentan tokens de entrenamiento, composición del dataset ni etapas de RLHF/DPO para esta cuantización, y no se aportan métricas de pérdida de calidad frente al modelo original.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con ventanas de hasta 1M tokens.
-- Razonamiento iterativo gracias al núcleo MoE con triple bucle.
-- Procesamiento de imagen y texto combinados (pipeline `image-text-to-text`), con codificador visual incluido como archivo opcional.
-- Decodificación especulativa mediante el borrador DSpark MTP, que según el autor eleva el rendimiento de 112 a 160 tok/s en código sobre RTX 3090.
-- Recuperación de información en contexto largo: el autor reporta 9/9 aciertos en pruebas needle-in-a-haystack a 262K, 512K y 1M tokens.
-- Soporte de etiquetas think en el modelo base (modo de razonamiento explícito), aunque no se detalla su comportamiento tras la cuantización.
-- Tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente multi-paso: no disponible en la información proporcionada.
-- Idiomas: no disponible.
+- Generación de texto conversacional multi-turno con ventana de hasta 1M tokens.
+- Razonamiento de múltiples pasos y modo de pensamiento (etiquetas think) heredado del modelo base.
+- Comprensión de imágenes y respuesta image-text-to-text (422 tensores de visión en BF16).
+- Decodificación especulativa mediante cabezal MTP (`--spec`, con umbral configurable, p. ej. 0,8).
+- Recuperación en contexto largo: el autor reporta 9/9 en una prueba sintética de needle-in-a-haystack a 1M.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes: no evidenciado por artefactos del repositorio; la model card limita el alcance a la ejecución del runtime.
 
 ## Casos de uso
 
-- Análisis de repositorios completos: con 1M tokens de contexto residente en una sola RTX 3090, el modelo puede ingerir bases de código medianas y responder preguntas cruzadas entre archivos sin recuperación externa.
-- Asistente de documentación técnica: la ventana de 262K permite cargar manuales extensos y mantener conversaciones multi-turno con referencias precisas, en 11,64 GiB de VRAM.
-- Procesamiento de imágenes con texto asociado: el codificador visual permite describir capturas, diagramas o interfaces y combinarlas con instrucciones textuales largas.
-- Auditoría de contratos o informes largos: la prueba needle-in-a-haystack a 1M tokens sugiere utilidad para localizar cláusulas concretas en documentos de cientos de páginas.
-- Generación de código en estaciones de trabajo con GPU de consumo: a 112-160 tok/s en una RTX 3090, es viable para autocompletado y refactorización local sin depender de la nube.
-- Investigación sobre cuantización extrema: sirve como banco de pruebas para estudiar la degradación de un MoE de 26B comprimido por debajo de 3 bits con KV en 4 bits.
-- Despliegue en hardware antiguo: la variante hermana `atlas-10g` del mismo autor reporta funcionamiento en P100 y T4, lo que abre la puerta a inferencia en servidores heredados.
+- Análisis de documentación técnica extensa: con 1M de contexto, el modelo puede ingerir manuales, especificaciones o repositorios completos y responder preguntas cruzadas, siempre que se ejecute con el runtime atlas-ingine y se valide la calidad real en tareas multi-hop.
+- Procesamiento de imágenes con texto asociado: el pipeline image-text-to-text permite extraer y razonar sobre capturas, diagramas o documentos escaneados, aunque la precisión tras la cuantización EXL3 no está medida.
+- Asistente conversacional de contexto largo en estación de trabajo: con 262K en 11,64 GiB sobre RTX 3090, es viable mantener sesiones prolongadas con historial extenso en hardware de consumo.
+- Prototipado de decodificación especulativa: el cabezal MTP y el flag `--spec` permiten experimentar con drafting especulativo; el autor reporta 394,7 tok/s en código sobre RTX PRO 6000 Blackwell.
+- Investigación sobre cuantización sub-3-bit: sirve como caso de estudio de EXL3 2/3 bits en MoE, con layout por tensor documentado y hashes SHA256 para verificación de integridad.
+- Evaluación de recuperación en contexto largo: útil para reproducir pruebas needle-in-a-haystack a 1M y comparar con el modelo original, aunque la card advierte que 9/9 sintético no mide razonamiento multi-hop.
+- Despliegue en entornos con VRAM limitada: alternativa a los pesos NVFP4/MXFP8 originales cuando se dispone de una GPU NVIDIA CUDA compatible y se acepta la dependencia del runtime propietario.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Contexto | RTX 3090 (24 GB) | RTX PRO 6000 Blackwell |
-|---|---|---|---|
-| Prefill | 262K | 1.168,4 tok/s | no disponible |
-| Decode | 262K | 64,41 tok/s | no disponible |
-| Prefill | 512K | 925,5 tok/s | no disponible |
-| Decode | 512K | 45,15 tok/s | no disponible |
-| Prefill | 1M | 673,2 tok/s | no disponible |
-| Decode | 1M | 29,23 tok/s | no disponible |
-| Decode código (sin spec) | 262K | 112 tok/s | 100 tok/s |
-| Decode código (con spec) | 262K | 160 tok/s | 394,7 tok/s |
-| Decode chat (con spec) | 262K | 113-115 tok/s | 368,5 tok/s |
-| Needle-in-a-haystack | 262K / 512K / 1M | 9/9 (100%) | no disponible |
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card indica explícitamente que no incluye comparaciones de precisión lingüística, de código, de razonamiento, de seguridad ni multimodales frente al modelo original.
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las cifras anteriores son mediciones de rendimiento del motor, no de calidad.
+Los únicos datos numéricos son mediciones de rendimiento y VRAM reportadas por el autor, no reproducibles desde el repositorio:
+
+| Metrica | Valor reportado | Hardware |
+|---|---|---|
+| Contexto 262K, VRAM | 11,64 GiB | RTX 3090 |
+| Contexto 1M, VRAM en ejecución | 17,70 GiB | RTX 3090 |
+| Contexto 1M, VRAM con prefiller | 18,62 GiB | RTX 3090 |
+| Throughput código (sin spec) | 112 tok/s | RTX 3090 |
+| Throughput chat (sin spec) | 113–115 tok/s | RTX 3090 |
+| Prefill a 1M | 673,2 tok/s | RTX 3090 |
+| Decode a 1M | 29,23 tok/s | RTX 3090 |
+| Throughput código con `--spec` | 394,7 tok/s | RTX PRO 6000 Blackwell |
+| Throughput chat con `--spec` | 368,5 tok/s | RTX PRO 6000 Blackwell |
+| Needle recall sintético a 1M | 9/9 | RTX 3090 |
 
 ## Requisitos de hardware
 
-- VRAM para 262K tokens: 11,64 GiB en RTX 3090 con `--kv-q4 --dense-fp8` y sin drafting; 13,3-14,5 GB con decodificación especulativa.
-- VRAM para 1M tokens: 17,70 GiB en tiempo de ejecución (18,62 GiB con prefiller), quedando 4,67 GiB libres en una RTX 3090 de 24 GB.
-- GPU recomendadas: RTX 3090 (medido), RTX PRO 6000 Blackwell (medido). Cabe en GPUs de 12-24 GB según la tabla del autor.
-- Cabe en GPU de consumo: sí, en RTX 3090, RTX 4090 (variante de 12G medida a 236,7/278,3 tok/s) y presumiblemente en RTX 4080/5080 con 16 GB o más.
-- Opciones de despliegue: exclusivamente el motor `atlas-ingine`, rama `feat/kvq4-elastic-9g` (commit `61bfecd` o posterior), compilado con CUDA (`-DCMAKE_CUDA_ARCHITECTURES="86;89;120a"`). No es compatible con vLLM, TGI, llama.cpp ni Ollama en este formato; para esos runners existe la variante GGUF de la colección.
-- Throughput: 112-160 tok/s en código y 113-115 tok/s en chat sobre RTX 3090 a 262K; 394,7 tok/s en código sobre RTX PRO 6000 con drafting.
+- VRAM estimada: 11,64 GiB para 262K de contexto y 17,70–18,62 GiB para 1M, según mediciones del autor en RTX 3090.
+- GPU recomendadas: NVIDIA RTX 3090 para contexto largo en consumo; RTX PRO 6000 Blackwell para máximo throughput con decodificación especulativa. No se documentan pruebas en A100 ni H100.
+- Cabe en GPU de consumo: sí, en RTX 3090 (24 GB) para 1M de contexto según el autor; en GPUs de 16 GB no hay datos y probablemente no quepa a 1M.
+- Opciones de despliegue: exclusivamente el runtime Atlas3DSS/atlas-ingine, rama `feat/kvq4-elastic-9g`, commit `61bfecd` o posterior. No es cargable con transformers, vLLM, llama.cpp, Ollama, TGI ni modelopt estándar.
+- Latencia y throughput: 112 tok/s en código y 113–115 tok/s en chat sobre RTX 3090; 394,7 y 368,5 tok/s respectivamente con `--spec` en RTX PRO 6000 Blackwell. Sin registros de ejecución incluidos en el repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato / runtime | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| Inkling-2-Mini atlas-exl3-9g (este) | 26,07B MoE (16,96B en safetensors) | 1M | Apache 2.0 | safetensors + atlas-ingine | 115 descargas, 1 like |
-| Inkling-2-Mini atlas-12g-ingine | 26,07B MoE | 128K medido | Apache 2.0 | safetensors + atlas-ingine | Variante hermana, mayor precisión MoE |
-| Inkling-2-Mini Atlas-Elastic-GGUF | 26,07B MoE | 64K en 12 GB | Apache 2.0 | GGUF + llama.cpp | Variante hermana para runners estándar |
-| thinkingmachines/Inkling-2-Mini (base) | 26,07B MoE | no disponible | Apache 2.0 | safetensors | Modelo original |
+| Inkling-2-Mini-atlas-exl3-9g-ingine (esta ficha) | 16,96B | 1M | EXL3 2/3 bits + q4_0 + KV Q4 | Apache 2.0 | Solo atlas-ingine |
+| thinkingmachines/Inkling-2-Mini (base) | no disponible | 1M (heredado) | NVFP4/MXFP8 | Apache 2.0 | Ecosistema estándar (presumiblemente) |
+| Atlas3D/Inkling-2-Mini-Omni-Platos-Keys | no disponible | no disponible | no disponible | no disponible | Compatibilidad no evidenciada |
+| satellitedown/inkling-2-mini-abliterated-ingine | no disponible | no disponible | no disponible | no disponible | Runtime ingine |
 
-No se dispone de datos de benchmarks de calidad que permitan comparar el rendimiento real frente a alternativas de otros autores con el mismo tamaño.
+No se dispone de datos de benchmarks que permitan comparar calidad entre estas variantes. La comparación se limita a parámetros, contexto, licencia y vías de despliegue.
 
 ## Limitaciones y advertencias
 
-- Es una cuantización por debajo de 3 bits en los expertos: la degradación de calidad frente al modelo base no está cuantificada con benchmarks estándar, solo con pruebas de recuperación needle-in-a-haystack.
-- Requiere una rama concreta y reciente del motor `atlas-ingine`; no funciona con herramientas estándar de inferencia, lo que limita la portabilidad y añade riesgo de mantenimiento.
-- El autor reporta 26,07B de parámetros, pero el recuento real de safetensors es de 16,96B; la discrepancia no está explicada y conviene tratarla con cautela.
-- No hay información sobre idiomas soportados, sesgos, tasas de alucinación ni evaluación de seguridad.
-- El pipeline declarado es `image-text-to-text`, pero el codificador visual es un archivo opcional que hay que cargar aparte; sin él, el modelo es solo de texto.
-- La licencia Apache 2.0 permite uso comercial, pero al ser una cuantización de un modelo de terceros conviene verificar la licencia del modelo base y de los datos de entrenamiento originales.
-- Ecosistema muy reducido (115 descargas, 1 like, creado en noviembre de 2026): no hay validación independiente de las cifras de rendimiento ni de la calidad.
-- Las mediciones de velocidad y VRAM provienen del propio autor y de su motor; no se han replicado de forma externa.
+- No hay benchmarks de calidad: se desconoce la pérdida real por EXL3 2/3 bits, q4_0 en embeddings y KV Q4 en lenguaje, código, razonamiento, seguridad y visión.
+- El 9/9 de needle recall es sintético y no mide razonamiento multi-hop ni degradación por cuantización de expertos.
+- Los tensores EXL3 y q4_0 no son cargables por transformers, vLLM, llama.cpp ni modelopt; el `config.json` conserva metadatos NVFP4 que generan etiquetas engañosas en el Hub (`modelopt`, `8-bit`).
+- Dependencia de un runtime propietario y de una rama concreta (commit `61bfecd` o posterior) en GPUs NVIDIA CUDA.
+- El archivo `NOTICE` está heredado de un repositorio distinto y describe una redistribución sin cambios que no se corresponde con esta cuantización; `SHA256SUMS` registra el hash de una revisión anterior del README.
+- La asignación de precisión por niveles de bucle descrita en revisiones previas está marcada como falsificada por el propio autor.
+- No se documentan sesgos conocidos, idiomas soportados ni evaluación de alucinación.
+- Licencia Apache 2.0 permite uso comercial, pero la viabilidad práctica queda condicionada por la ausencia de validación independiente y por el soporte del runtime.
+- No hay evidencia de artefactos de prueba que demuestren compatibilidad con Inkling-2-Mini-Omni-Platos-Keys.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Atlas3D/Inkling-2-Mini-atlas-exl3-9g-ingine
+- Repositorio Hugging Face: https://huggingface.co/Atlas3D/Inkling-2-Mini-atlas-exl3-9g-ingine
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Colección Atlas 3D Inkling-2-Mini (6 GB a 96 GB): https://huggingface.co/collections/Atlas3D/inkling-2-mini-atlas-3d-6-gb-to-96-gb-6b054702b9c8001bb2b06675
-- Motor atlas-ingine: https://github.com/Atlas3DSS/atlas-ingine
-- Variante atlas-10g-ingine: https://huggingface.co/Atlas3D/Inkling-2-Mini-atlas-10g-ingine
-- Variante atlas-12g-ingine: https://huggingface.co/Atlas3D/Inkling-2-Mini-atlas-12g-ingine
-- Variante GGUF: https://huggingface.co/Atlas3D/Inkling-2-Mini-Atlas-Elastic-GGUF
+- Runtime atlas-ingine: https://github.com/Atlas3DSS/atlas-ingine (rama `feat/kvq4-elastic-9g`)
+- Repositorio relacionado: https://huggingface.co/Atlas3D/Inkling-2-Mini-Omni-Platos-Keys
+- Repositorio heredado citado en NOTICE: https://huggingface.co/satellitedown/inkling-2-mini-abliterated-ingine

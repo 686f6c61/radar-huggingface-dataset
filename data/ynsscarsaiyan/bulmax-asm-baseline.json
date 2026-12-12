@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "YNSScarSaiyan/bulmax-asm-baseline · Hugging Face",
-      "url": "https://huggingface.co/YNSScarSaiyan/bulmax-asm-baseline",
-      "snippet": "BulmaX-ASM Baseline A 2,067,130,880-parameter decoder-only transformer whose entire forward pass, backward pass and optimizer step run on hand-written x86-64 NASM kernels (AVX2+FMA), driven by a pure C runtime with no Python in the training loop. Deliberately plain: no MoE, no coherence graph, no liquid network, no RSM, no complex/quantum attention, no low-rank factorization. It exists as a ..."
-    },
-    {
-      "title": "YNSScarSaiyan (Dakuwon Moody) - Hugging Face",
-      "url": "https://huggingface.co/YNSScarSaiyan",
-      "snippet": "User profile of Dakuwon Moody on Hugging Face"
-    },
-    {
-      "title": "PDF Solo Researcher Builds Three Novel AI Architectures From ... - PRLog",
-      "url": "https://www.prlog.org/13137493-solo-researcher-builds-three-novel-ai-architectures-from-scratch-including-post-transformer-model.pdf",
-      "snippet": "BulmaX is a self-modifying transformer equipped with 13 novel subsystems, including dynamic neurogenesis that allows the model to grow new attention heads during training. The model began training with 24 attention heads and autonomously expanded to 396 heads through a process inspired by biological neural development. BulmaX is currently scaling to 7 billion parameters on Google Cloud TPU ..."
-    },
-    {
-      "title": "LLM Leaderboard - Comparison of AI models from OpenAI, Anthropic ...",
-      "url": "https://artificialanalysis.ai/leaderboards/models",
-      "snippet": "Comparison and ranking the performance of over 250 AI models (LLMs) across key metrics including intelligence, price, performance and speed (output speed - tokens per second & latency - TTFT), context window & others."
-    },
-    {
-      "title": "Models - ONNX Runtime",
-      "url": "https://onnxruntime.ai/models",
-      "snippet": "ONNX Models - find ONNX models for natural language processing, computer vision, and more."
-    }
-  ]
+  "sources": []
 }

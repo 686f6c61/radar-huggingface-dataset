@@ -2,81 +2,105 @@
 
 ## Resumen
 
-DiffusionOPSD es un marco de auto-destilación on-policy (on-policy self-distillation) para el post-entrenamiento de modelos de difusión guiado por recompensas. Desarrollado por Wei Chow y colaboradores, convierte recompensas a nivel de imagen en objetivos intermedios explícitos y continuamente actualizados para las predicciones de salida limpia durante el proceso de denoising. El modelo se presenta como tres adaptadores LoRA de rango 32 sobre los modelos base Stable Diffusion 3.5 Medium y Z-Image-Turbo, entrenados con objetivos como HPSv3 y recompensas pointwise.
+DiffusionOPSD es un framework de post-entrenamiento para modelos de difusion texto-a-imagen basado en autodestilacion on-policy. Lo desarrolla el autor WeiChow y se publica como un conjunto de adaptadores LoRA de rango 32 que se aplican sobre dos backbones: Stable Diffusion 3.5 Medium (512x512) y Z-Image-Turbo (1024x1024). El problema que resuelve es la alineacion de la salida generada con recompensas a nivel de imagen (HPSv3, HPSv2.1, CLIPScore, PickScore) sin necesidad de reentrenar el modelo base completo.
 
-La relevancia actual radica en que ofrece una alternativa eficiente y diagnóstica a los métodos de RL convencionales para alinear modelos de difusión con preferencias humanas o tareas específicas. Según el paper, DiffusionOPSD alcanza la mejor puntuación final en 19 de 20 configuraciones comparadas con DiffusionNFT, reduciendo además las horas de entrenamiento en GPU en un 40% (SD3.5-M) y 63% (Z-Image-Turbo). Los adaptadores se distribuyen bajo licencia Apache 2.0 y están disponibles en formato safetensors.
+La innovacion central es separar la sintesis del autoprofesor del backpropagation del estudiante: en cada iteracion externa, un autoprofesor con EMA congelado genera trayectorias y anclas de salida limpia, los gradientes normalizados de la recompensa local sintetizan profesores positivos y negativos acotados alrededor de cada ancla, y el estudiante destila esos profesores separados (detached) bajo un presupuesto finito de actualizaciones antes de refrescar el EMA. La variante DiffusionOPSD* (v2) simplifica a una sola rama con `M_tgt = 1`, `K = 1` y rollouts truncados en `sigma_q`.
+
+El resultado practico es un paquete de adaptadores listos para usar con la libreria diffusers que mejoran la puntuacion de recompensa mantenida en 19 de 20 configuraciones evaluadas, con hasta un 44,0 % de mejora sobre el mejor baseline y hasta 2,57 veces la ganancia del ReFL anclado al base. Es relevante ahora porque ofrece una receta de RL para difusion con coste de GPU reducido (hasta un 74 % menos de horas-GPU por cada 100 actualizaciones que DiffusionNFT) y porque transfiere zero-shot a evaluadores no vistos y a preferencia humana ciega.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA (rank 32) sobre Stable Diffusion 3.5 Medium y Z-Image-Turbo (modelos de difusion basados en transformer) |
-| Parametros totales | No disponible (depende del modelo base; el repo de adaptadores ocupa 1.1 GB) |
+| Arquitectura | Adaptadores LoRA de rango 32 sobre modelos de difusion (SD3.5-M y Z-Image-Turbo) |
+| Parametros totales | No disponible (adaptadores LoRA; el backbone no se redistribuye) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo text-to-image, no aplica contexto de texto largo) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles |
-| Licencia | Apache 2.0 (los modelos base tienen sus propias licencias) |
-| Formato de pesos | safetensors |
+| Longitud de contexto | No aplica (modelo texto-a-imagen; la ventana la fija el text encoder del backbone) |
+| Tipos de cuantizacion | No disponible (se distribuyen pesos safetensors en precision original del adaptador) |
+| Idiomas soportados | No disponible (prompts en lenguaje natural; el multilingue depende del text encoder del backbone) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`adapter_model.safetensors` + `adapter_config.json`), empaquetados en `new.zip` para la variante v2 |
 
 ## Arquitectura y entrenamiento
 
-DiffusionOPSD se basa en un bucle de auto-destilación on-policy. Una política de comportamiento congelada recoge estados de denoising de bajo ruido y anclas de salida limpia. Los gradientes de una recompensa diferenciable construyen objetivos positivos y negativos acotados alrededor de cada ancla; la política entrenable ajusta estos objetivos desacoplados bajo un presupuesto de actualización finito. Tras cada iteración, una actualización EMA refresca la política de comportamiento.
+El metodo es un esquema de autodestilacion on-policy para modelos de difusion. En cada iteracion externa, un autoprofesor EMA congelado hace rollout de trayectorias para producir estados de consulta de bajo ruido y anclas de salida limpia. Los gradientes normalizados de la recompensa local sintetizan profesores positivos y negativos acotados alrededor de cada ancla, y la politica estudiante destila esos profesores separados bajo un presupuesto finito de actualizaciones; despues se actualiza el EMA en linea. Al sacar el decodificador y el modelo de recompensa del backward del estudiante, el coste computacional baja y se pueden medir por separado la ganancia de sintesis y la ganancia realizada.
 
-Los adaptadores publicados se entrenan sobre dos backbones: Stable Diffusion 3.5 Medium (SD3.5-M) y Z-Image-Turbo. Los objetivos de recompensa incluyen HPSv3 (Human Preference Score v3) y una recompensa pointwise. El entrenamiento emplea técnicas de RL para alinear el modelo con preferencias humanas, pero convirtiendo la recompensa final en supervisión intermedia explícita. No se detallan en la documentación disponible el número de tokens de entrenamiento ni la composición exacta del dataset, pero el paper menciona que el método permite separar la construcción de objetivos de su realización finita, facilitando el diagnóstico.
+La variante DiffusionOPSD* (v2) usa `M_tgt = 1`, `K = 1` y rollouts de prefijo de consulta truncados en `sigma_q`, combinando sintesis de autoprofesor en un solo paso con una cobertura de prompts mas amplia. Los checkpoints canonicos usan `K = 24/12` y `M_tgt = 2`. Se publican ocho adaptadores v2 (cuatro recompensas por cada uno de los dos backbones) y nueve adaptadores canonicos, todos como pesos de inferencia EMA del `checkpoint-100`. El entrenamiento se hizo con recompensas HPSv3, HPSv2.1, CLIPScore y PickScore, y se reporta entrenamiento conjunto multi-recompensa (PickScore/26 + CLIPScore + HPSv2.1) con transferencia zero-shot.
 
 ## Capacidades
 
-- Generacion de imagenes de alta calidad alineadas con preferencias humanas o recompensas especificas.
-- Post-entrenamiento eficiente: reduce significativamente las horas de GPU frente a metodos como DiffusionNFT.
-- Adaptadores LoRA ligeros (rank 32) que se pueden cargar sobre los modelos base correspondientes.
-- Compatible con el ecosistema diffusers y safetensors.
-- Soporta multiples objetivos de recompensa (HPSv3, pointwise) segun el adaptador.
-- No incluye capacidades de texto, vision o audio mas alla de la generacion de imagenes.
+- Generacion de imagenes texto-a-imagen mediante adaptadores LoRA sobre SD3.5-M y Z-Image-Turbo.
+- Alineacion con recompensas de calidad estetica y de preferencia humana (HPSv3, HPSv2.1).
+- Alineacion con recompensas de fidelidad prompt-imagen (CLIPScore, PickScore).
+- Variante `pointwise` especifica para Z-Image-Turbo con recompensa puntual.
+- Entrenamiento multi-recompensa conjunto que transfiere a evaluadores no vistos.
+- Mejora de composicionalidad medida en GenEval (+117,9 % en el escenario reportado).
+- Transferencia a preferencia humana ciega con hasta un 90 % de win rate.
+- Compatibilidad con el pipeline `text-to-image` de diffusers mediante PEFT.
+- No soporta tool calling, agentes ni razonamiento multi-paso: es un modelo generativo de imagenes, no un LLM.
 
 ## Casos de uso
 
-- Generacion de imagenes publicitarias: el adaptador HPSv3 sobre SD3.5-M puede producir visuales con mayor atractivo estetico para campanas de marketing, reduciendo la necesidad de retoques manuales.
-- Creacion de arte conceptual: artistas pueden usar el adaptador Z-Image-Turbo-HPSv3 para obtener resultados rapidos y esteticamente alineados con preferencias humanas en fases de exploracion creativa.
-- Personalizacion de estilos visuales: el adaptador pointwise permite ajustar la generacion a una recompensa definida por el usuario, por ejemplo para imitar un estilo corporativo o una paleta de colores concreta.
-- Prototipado de productos: disenadores pueden generar variaciones de un producto con mayor coherencia estetica usando estos adaptadores sobre Z-Image-Turbo, que es rapido y ligero.
-- Ajuste fino de modelos internos: equipos de investigacion pueden utilizar el framework OPSD para post-entrenar sus propios modelos de difusion con recompensas personalizadas, aprovechando la eficiencia computacional demostrada.
-- Evaluacion de preferencias: al usar HPSv3 como recompensa, los adaptadores sirven para generar imagenes que maximicen ese puntaje, util en estudios de alineacion humana.
+- Generacion de arte conceptual con estetica alineada: aplicar el adaptador `sd35-m-hpsv3` o `z-image-turbo-hpsv3` sobre el backbone para obtener imagenes con mayor puntuacion estetica sin reentrenar el modelo base.
+- Ilustracion editorial fiel al brief: usar los adaptadores de CLIPScore o PickScore cuando la prioridad es que la imagen respete el prompt, util en catalogos de producto y mockups.
+- Prototipado rapido en 512x512: SD3.5-M con adaptadores DiffusionOPSD permite iterar en resolucion media con coste de inferencia contenido antes de pasar a produccion a 1024x1024.
+- Produccion a 1024x1024 con pocos pasos: Z-Image-Turbo es un modelo destilado en pasos, y sus adaptadores permiten mantener la velocidad del backbone con la calidad alineada por recompensa.
+- A/B testing de preferencia estetica: entrenar o seleccionar adaptadores por recompensa y comparar win rates en estudios ciegos con anotadores humanos.
+- Investigacion en RL para difusion: reutilizar la receta on-policy self-distillation como baseline reproducible para experimentos de alineacion con recompensas de imagen.
+- Personalizacion por dominio: servir como punto de partida para afinar adaptadores LoRA adicionales sobre un estilo de marca concreto manteniendo la licencia Apache 2.0.
 
 ## Benchmarks y rendimiento
 
-No se han publicado tablas numericas de benchmarks en la informacion disponible. El paper reporta que DiffusionOPSD logra la mejor puntuacion final held-out en 19 de 20 configuraciones reward-matched frente a DiffusionNFT, y reduce las horas de entrenamiento en GPU en un 40% (SD3.5-M) y 63% (Z-Image-Turbo). No se proporcionan metricas concretas como FID, CLIP score o HPSv3 numerico en la model card ni en los resultados de busqueda.
+| Metrica | Resultado reportado |
+|---|---|
+| Configuraciones de recompensa evaluadas | 20 |
+| Victorias frente al mejor baseline | 19 de 20 |
+| Mejora maxima sobre el mejor baseline | 44,0 % |
+| Ganancia relativa al ReFL anclado al base | Hasta 2,57x |
+| Reduccion de horas-GPU por 100 updates vs DiffusionNFT | Hasta 63 % (DiffusionOPSD) y 74 % (DiffusionOPSD*) |
+| Aceleracion hasta calidad terminal del baseline | Hasta 13,1x |
+| Mejora en GenEval composicional (entrenamiento multi-recompensa) | +117,9 % |
+| Win rate en preferencia humana ciega | Hasta 90 % |
+
+No se han publicado en la informacion disponible valores absolutos de FID, CLIPScore ni PickScore por checkpoint.
 
 ## Requisitos de hardware
 
-- No se especifican requisitos de VRAM en la informacion proporcionada.
-- Dado que se trata de adaptadores LoRA, los requisitos dependen del modelo base. SD3.5 Medium requiere aproximadamente 5 GB de VRAM en fp16, y Z-Image-Turbo es mas ligero, pero estos datos no estan confirmados en la documentacion.
-- Para inferencia local, se puede usar la libreria diffusers o herramientas como ComfyUI; para despliegue en produccion, se recomienda vLLM o TGI si se sirve como API, aunque no hay guias oficiales.
-- La latencia y el throughput no estan documentados.
+- VRAM estimada: no disponible de forma explicita; depende del backbone. SD3.5-M en 512x512 requiere del orden de 10-16 GB en fp16, y Z-Image-Turbo a 1024x1024 requiere mas, tipicamente 16-24 GB en fp16.
+- Los adaptadores LoRA en si ocupan muy poco (rango 32); el repositorio completo pesa 3,7 GB incluyendo `new.zip`.
+- GPU recomendadas: A100 o H100 para entrenamiento y para inferencia a 1024x1024 con lotes grandes; RTX 4090 (24 GB) para inferencia a 1024x1024 en fp16; RTX 3090/4080 para 512x512.
+- Cabe en GPU de consumo: si, con SD3.5-M a 512x512 en una RTX 3060 de 12 GB o superior; Z-Image-Turbo a 1024x1024 requiere 16 GB o mas.
+- Despliegue: diffusers con PEFT para cargar los adaptadores; tambien es posible exportar a otros runners compatibles con SD3.5 y Z-Image-Turbo.
+- Latencia y throughput: no disponibles en la informacion proporcionada. La reduccion de coste reportada se refiere al entrenamiento (horas-GPU por 100 updates), no a inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Objetivo | Licencia | Disponibilidad |
+| Modelo | Tipo | Backbone | Recompensas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DiffusionOPSD (este) | LoRA post-training | SD3.5-M, Z-Image-Turbo | HPSv3, pointwise | Apache 2.0 | Hugging Face |
-| DiffusionNFT | Framework RL post-training | Varios | Recompensas | No especificada | GitHub |
-| DPO para diffusion | Metodo de alineacion | Varios | Preferencias | No especificada | Varios |
+| DiffusionOPSD | LoRA de alineacion por RL | SD3.5-M y Z-Image-Turbo | HPSv3, HPSv2.1, CLIPScore, PickScore, pointwise | Apache 2.0 | Hugging Face |
+| DiffusionNFT | Metodo de RL para difusion (baseline) | No especificado | No disponible | No disponible | Referenciado en el paper |
+| ReFL | RL con recompensa de imagen (baseline) | No especificado | No disponible | No disponible | Referenciado en el paper |
+| Backbones base (SD3.5-M, Z-Image-Turbo) | Modelos de difusion completos | Propios | No aplica | Consultar cada backbone | Hugging Face |
 
-No se dispone de comparaciones numericas publicas entre DiffusionOPSD y otros metodos mas alla de las mencionadas en el paper. Los adaptadores son especificos para los backbones indicados; no hay versiones para otros modelos base.
+La comparativa cuantitativa con DiffusionNFT y ReFL se limita a las metricas relativas reportadas (mejora de recompensa y horas-GPU); no se dispone de tabla de benchmarks absolutos por modelo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los adaptadores solo funcionan con los modelos base indicados (SD3.5-M y Z-Image-Turbo); no son transferibles a otros backbones.
-- La licencia Apache 2.0 cubre los adaptadores, pero los modelos base tienen sus propias licencias (Stable Diffusion 3.5 Medium y Z-Image-Turbo), que pueden imponer restricciones de uso comercial.
-- No se documentan sesgos especificos, pero al entrenarse con preferencias humanas (HPSv3) pueden heredar sesgos esteticos o culturales del dataset de preferencias.
-- Riesgo de alucinacion visual tipico de modelos de difusion; el post-entrenamiento con recompensas puede exacerbar ciertos artefactos si la recompensa no esta bien calibrada.
-- No hay informacion sobre la robustez del modelo ante prompts adversariales o fuera de distribucion.
-- El repositorio tiene 0 descargas y 8 likes, lo que sugiere que es un proyecto reciente o poco usado; la documentacion de instalacion y uso se remite al repositorio de GitHub.
+- No es un modelo autonomo: requiere descargar y cargar el backbone correspondiente (SD3.5-M o Z-Image-Turbo) con su propia licencia y requisitos.
+- El rendimiento esta condicionado por el backbone; los adaptadores no mejoran capacidades fuera de la distribucion de las recompensas usadas en entrenamiento.
+- Riesgo de sobreoptimizacion de recompensa (reward hacking): los adaptadores pueden mejorar la metrica sin mejorar la calidad percibida en dominios alejados del dataset de prompts.
+- Sesgos conocidos: no documentados en la informacion disponible; hereda los sesgos de los datos de entrenamiento del backbone y de los modelos de recompensa.
+- Idiomas: no se especifican; el soporte multilingue depende del text encoder del backbone.
+- La licencia Apache 2.0 cubre los adaptadores, pero el uso comercial del backbone queda sujeto a su licencia propia.
+- Los pesos publicados son EMA de `checkpoint-100`; no se documentan curvas de convergencia ni intervalos de confianza por checkpoint.
+- El repositorio incluye `new.zip` con la variante v2, que debe descargarse y descomprimirse aparte de los adaptadores canonicos.
 
 ## Enlaces
 
-- Modelo Hugging Face: https://huggingface.co/WeiChow/DiffusionOPSD
-- Paper arXiv: https://arxiv.org/abs/2608.24646
-- Codigo GitHub: https://github.com/worldbench/DiffusionOPSD
+- Modelo en Hugging Face: https://huggingface.co/WeiChow/DiffusionOPSD
+- Paper (arXiv 2608.24646): https://arxiv.org/abs/2608.24646
 - Pagina del proyecto: https://diffusionopsd.github.io/
-- Perfil del autor en GitHub: https://github.com/weichow23/
+- Blog de la variante v2: https://diffusionopsd.github.io/blog/v2/
+- Codigo en GitHub: https://github.com/worldbench/DiffusionOPSD
+- Backbone SD3.5 Medium: https://huggingface.co/stabilityai/stable-diffusion-3.5-medium
+- Backbone Z-Image-Turbo: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo

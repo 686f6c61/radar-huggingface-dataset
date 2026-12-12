@@ -44,11 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Ingot · Open models, cast small",
-      "url": "https://theingot.ai/",
-      "snippet": "Ingot, Bittensor subnet 97: an open competition that improves ternary models, bringing small, quantized models as close to their full versions as possible."
-    }
-  ]
+  "sources": []
 }

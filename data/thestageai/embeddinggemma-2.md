@@ -2,110 +2,111 @@
 
 ## Resumen
 
-EmbeddingGemma 2 (Apple Silicon) es una distribución del modelo de embeddings `google/embeddinggemma-2` de Google, comprimida y empaquetada por TheStage AI para su ejecución en hardware de Apple mediante CoreML y la Neural Engine (NPU). El modelo original es multimodal: proyecta texto, imagen, audio, vídeo y entradas mixtas (por ejemplo, una imagen con su pie de foto) en un único espacio vectorial L2-normalizado de 768 dimensiones, lo que permite búsquedas cruzadas entre modalidades con una sola consulta.
+EmbeddingGemma 2 es un modelo de embeddings multimodales desarrollado originalmente por Google y empaquetado por TheStage AI para su ejecución en hardware Apple Silicon mediante CoreML y la Neural Engine. El modelo proyecta texto, imágenes, audio, vídeo y entradas mixtas (por ejemplo, una imagen junto con su pie de foto) en un único espacio vectorial compartido de 768 dimensiones, normalizado en L2, lo que permite búsquedas cruzadas entre modalidades: una consulta de texto puede recuperar un párrafo, una fotografía, un fragmento de audio o un clip de vídeo.
 
-La distribución de TheStage AI no es un modelo en el sentido tradicional, sino un conjunto de *engine bundles* de CoreML que se cargan a través del SDK propietario TheStage Apple SDK (`EmbeddingPipeline`). El SDK descarga, cachea y ejecuta los motores en el dispositivo, de modo que la inferencia ocurre íntegramente en local, sin enviar datos a la nube. Está pensado para aplicaciones iOS 18+ y macOS 15+ sobre Apple Silicon, con soporte opcional para Flutter.
+La variante publicada por TheStage AI es una cuantización del modelo base `google/embeddinggemma-2`, distribuida como bundles de motores CoreML que se cargan a través del SDK propietario TheStage Apple SDK. Está pensada para inferencia totalmente en dispositivo (on-device) en Macs con Apple Silicon, iPhones y iPads físicos, sin depender de servidores remotos una vez inicializado el SDK.
 
-Su relevancia radica en llevar un modelo de embeddings multimodal de calidad a la NPU de dispositivos Apple con requisitos de despliegue muy concretos: vectores Matryoshka (768/512/256/128), prompts de tarea especializados (query, document, STS, clasificación, clustering, recuperación de código, QA, verificación de hechos) y un espacio de embeddings compartido entre modalidades. La licencia del repositorio es Apache 2.0, aunque el uso requiere un token de acceso de TheStage AI validado en línea durante la inicialización.
+Su relevancia actual radica en la combinación de tres factores: soporte multimodal real en un solo espacio de embeddings, capacidad Matryoshka (los primeros 512, 256 o 128 valores de cada vector son a su vez embeddings válidos de menor dimensión) y despliegue nativo en la Neural Engine de Apple, lo que habilita búsqueda semántica y recuperación de información privada en aplicaciones móviles sin enviar datos a la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de embeddings multimodal (modelo base `google/embeddinggemma-2`), empaquetado como engine bundles CoreML |
+| Arquitectura | no disponible (modelo base de embeddings de Google; empaquetado como motores CoreML) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 2048 tokens de texto (el texto más largo se trunca); imagen 256-280 tokens; audio 25 tokens/s (primeros 30 s); vídeo 1 frame/s, hasta 14 frames por defecto, hasta 140 tokens por frame |
-| Tipos de cuantizacion | no disponible (comprimido por TheStage AI para CoreML/NPU; no se detallan esquemas) |
+| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | 2048 tokens para texto; imagen 256-280 tokens; audio 25 tokens/s (primeros 30 s); video 1 frame/s hasta 14 frames por defecto, hasta 140 tokens por frame |
+| Tipos de cuantizacion | cuantizacion para CoreML/Neural Engine (relacion base_model: quantized); niveles concretos no disponibles |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (repositorio); el SDK TheStage Apple SDK y el token de acceso tienen sus propias condiciones |
-| Formato de pesos | CoreML (engine bundles); el modelo base original en Hugging Face no se especifica en la información disponible |
-| Dimension de embedding | 768 (L2-normalizado); Matryoshka 512 / 256 / 128 |
-| Modalidades de entrada | texto, imagen, audio, vídeo, mixtas |
+| Licencia | apache-2.0 |
+| Formato de pesos | bundles de motores CoreML (repo de 10,9 GB); no safetensors ni GGUF |
+| Dimension de embedding | 768 (L2-normalizada); Matryoshka 512 / 256 / 128 |
+| Modalidades de entrada | texto, imagen, audio, video, mixtas |
 | Dispositivo por defecto | NPU (Neural Engine) |
-| Version del SDK | 1.7.0+ |
-| Requisitos de sistema | macOS 15.0+, iOS 18.0+, Xcode 16.0+, Swift 6.0+, Flutter 3.24+ (opcional); simulador no soportado |
-| Tamano del repo | 1.4 GB |
+| Version del SDK | TheStage Apple SDK 1.6.0+ |
+| Requisitos de sistema | macOS 15.0+, iOS 18.0+, Xcode 16.0+, Swift 6.0+; simulador no soportado |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `google/embeddinggemma-2` es un modelo de embeddings multimodal que mapea texto, imagen, audio, vídeo y combinaciones de ellos a un espacio vectorial único de 768 dimensiones L2-normalizado. Está entrenado con la técnica Matryoshka, de modo que los primeros 512, 256 o 128 valores del vector constituyen por sí mismos embeddings válidos de menor dimensionalidad, lo que permite ajustar el coste de almacenamiento y búsqueda sin reentrenar. La información proporcionada no detalla el número de parámetros, la composición del dataset de entrenamiento ni si se emplearon técnicas de RLHF o DPO.
+La informacion disponible no detalla la arquitectura interna del modelo base `google/embeddinggemma-2` (tipo de transformer, numero de capas, dimensiones ocultas ni composicion del dataset de entrenamiento). Lo que si se documenta es que se trata de un modelo de embeddings entrenado con objetivos Matryoshka, de modo que un unico vector de 768 dimensiones puede truncarse a 512, 256 o 128 valores conservando calidad de recuperacion util, lo que permite almacenar y comparar embeddings de menor coste en dispositivos con recursos limitados.
 
-La contribución de TheStage AI es de compresión y empaquetado: convierte el modelo original en motores CoreML optimizados para la Neural Engine de Apple Silicon, con prompts de tarea y límites de tokens definidos en el propio bundle. El SDK expone una API de alto nivel (`infer`, `similarity`) que abstrae la carga de motores, la gestión de modalidades y la selección de dimensión Matryoshka. No se documentan innovaciones de arquitectura propias más allá del proceso de compresión y del pipeline de despliegue on-device.
+El empaquetado de TheStage AI consiste en motores CoreML optimizados para la Neural Engine, con prompts de tarea predefinidos y limites de tokens gestionados desde el propio bundle. El SDK expone tareas diferenciadas (`query`, `document`, `STS`, `Classification`, `Clustering`, `CodeRetrieval`, `QuestionAnswering`, `FactChecking`) que aplican prefijos o plantillas distintas segun el caso de uso, practica habitual en modelos de recuperacion para mejorar la asimetria entre consulta y documento. No se especifican en la informacion proporcionada detalles sobre RLHF, DPO ni innovaciones de atencion.
 
 ## Capacidades
 
-- Generación de embeddings de texto con prompts de tarea especializados: `query`, `document`, `STS`, `Classification`, `Clustering`, `CodeRetrieval`, `QuestionAnswering` y `FactChecking`.
-- Embeddings de imagen de cualquier tamaño (256-280 tokens por imagen).
-- Embeddings de audio mono a cualquier frecuencia de muestreo (remuestreado internamente), a 25 tokens por segundo y limitado a los primeros 30 segundos.
-- Embeddings de vídeo a 1 frame por segundo, hasta 14 frames por defecto y hasta 140 tokens por frame.
-- Embeddings de entradas mixtas: una sola representación para combinaciones como imagen + texto.
-- Vectores Matryoshka de 768, 512, 256 y 128 dimensiones.
-- Similitud coseno entre embeddings mediante `EmbeddingPipeline.similarity`.
-- Inferencia completamente on-device en la NPU, sin envío de datos a la nube tras la inicialización.
-- Metadatos de salida: `dimension`, `embedding_space_id`, `token_count` y `truncated`.
-- No se documenta soporte de tool calling, agentes, generación de texto ni razonamiento multi-paso; es un modelo exclusivamente de extracción de características.
+- Generacion de embeddings de texto de hasta 2048 tokens, con truncado indicado mediante el campo `truncated`.
+- Embeddings de imagen de cualquier resolucion, consumiendo entre 256 y 280 tokens por imagen.
+- Embeddings de audio mono a cualquier frecuencia de muestreo (se remuestrea internamente), a 25 tokens por segundo y limitado a los primeros 30 segundos.
+- Embeddings de video a 1 frame por segundo, hasta 14 frames por defecto, con hasta 140 tokens por frame.
+- Embeddings mixtos: una sola representacion para combinaciones de texto, imagen, audio y video.
+- Espacio vectorial unico y compartido entre modalidades, con identificador `embedding_space_id` para garantizar comparaciones validas.
+- Dimensiones Matryoshka seleccionables en inferencia: 768, 512, 256 o 128.
+- Prompts de tarea especializados para busqueda, similitud semantica, clasificacion, clustering, recuperacion de codigo, question answering y fact checking.
+- Inferencia totalmente en dispositivo tras la inicializacion del SDK, sin llamadas de red durante la inferencia.
+- Integracion con Swift (SwiftPM) y Flutter (plugin `thestage_apple_sdk`).
 
 ## Casos de uso
 
-- Búsqueda semántica local en aplicaciones iOS y macOS: indexar documentos del usuario y responder consultas con `task: .QUERY` frente a `task: .DOCUMENT`, todo en el dispositivo, lo que evita enviar contenido sensible a servidores externos.
-- Búsqueda visual en galerías de fotos: generar embeddings de imágenes con `infer(image:)` y recuperarlas mediante una consulta textual en el mismo espacio de 768 dimensiones, sin necesidad de etiquetado manual.
-- Recuperación aumentada (RAG) en apps móviles: construir un índice vectorial local de notas, manuales o correos y recuperar fragmentos relevantes antes de pasarlos a un LLM, manteniendo la privacidad del corpus.
-- Detección de duplicados y clustering de contenido: usar `task: .Clustering` con vectores Matryoshka de 256 o 128 dimensiones para agrupar artículos, reseñas o imágenes con un coste de almacenamiento reducido.
-- Búsqueda de código en herramientas de desarrollo: emplear `task: .CodeRetrieval` para localizar fragmentos de código relevantes dentro de un repositorio o documentación técnica.
-- Moderación y verificación de hechos: usar `task: .FactChecking` y `task: .QuestionAnswering` para comparar afirmaciones con fuentes indexadas y detectar inconsistencias.
-- Análisis de audio y vídeo en el dispositivo: transcribir conceptualmente o indexar fragmentos de audio (primeros 30 s) y frames de vídeo para búsqueda por similitud en apps de notas de voz o grabaciones.
-- Aplicaciones Flutter multiplataforma en iOS: integrar el SDK mediante `thestage_apple_sdk` y pasar rutas de archivo para imagen, audio y vídeo desde Dart.
+- Busqueda semantica local en aplicaciones iOS: indexar notas, correos o documentos del usuario y recuperarlos mediante consultas en lenguaje natural, con todos los calculos en la Neural Engine y sin enviar contenido a servidores externos.
+- Busqueda visual en galerias fotograficas: generar embeddings de imagenes y de descripciones textuales en el mismo espacio para permitir consultas como "recibo del restaurante" sobre la fototeca del dispositivo.
+- Recuperacion multimodal en apps de productividad: indexar capturas de pantalla, audios de reuniones y clips de video en un unico indice vectorial, de modo que una consulta de texto recupere el fragmento relevante en cualquier formato.
+- Deduplicacion y clustering de contenido: agrupar articulos, imagenes o audios similares usando las dimensiones reducidas (128 o 256) para abaratar el almacenamiento y acelerar las comparaciones por similitud coseno.
+- Asistentes de atencion al cliente en dispositivo: clasificar y enrutar consultas de usuarios comparandolas contra una base de preguntas frecuentes preindexada, con latencia baja y funcionamiento offline.
+- Moderacion y fact checking locales: usar la tarea `FactChecking` para contrastar afirmaciones contra un corpus indexado, o `Classification` para etiquetar contenido sensible antes de su publicacion.
+- Recuperacion de codigo en herramientas de desarrollo para macOS: indexar repositorios y fragmentos de codigo con la tarea `CodeRetrieval` para ofrecer busqueda semantica dentro del IDE.
+- Sistemas de recomendacion on-device: calcular similitudes entre el perfil de intereses del usuario (texto e imagenes) y el catalogo de contenidos sin exponer datos personales.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla de calidad de referencia del modelo base (Google, bf16) por tamaño Matryoshka. Los datos disponibles están incompletos: solo se muestran la columna de 768 dimensiones y parte de la fila de 768.
+La model card incluye una tabla de calidad de referencia del modelo base de Google en bf16 (no de la version cuantizada de TheStage AI). Los datos disponibles estan incompletos: solo se muestran las filas de 768 dimensiones y la tabla queda truncada en la columna MIEB lite.
 
-| Tamano | MTEB eng v2 | MTEB Code | MIEB lite | MAEB | MMEB v2 |
+| Dimension | MTEB eng v2 | MTEB Code | MIEB lite | MAEB | MMEB v2 |
 |---|---|---|---|---|---|
-| 768 | 68.46 | 78.68 | 6 (dato incompleto) | no disponible | no disponible |
+| 768 | 68,46 | 78,68 | 6... (dato truncado) | no disponible | no disponible |
 | 512 | no disponible | no disponible | no disponible | no disponible | no disponible |
 | 256 | no disponible | no disponible | no disponible | no disponible | no disponible |
 | 128 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se han publicado en la información disponible resultados de benchmarks propios de la versión CoreML de TheStage AI, ni comparativas con otros modelos.
+No se han publicado en la informacion disponible resultados de benchmarks de la version CoreML cuantizada, ni datos de latencia o throughput en dispositivos concretos.
 
 ## Requisitos de hardware
 
-- Hardware: Mac con Apple Silicon o iPhone/iPad físico. El simulador no está soportado.
-- Sistema operativo: macOS 15.0+ o iOS 18.0+.
-- Herramientas de desarrollo: Xcode 16.0+, Swift 6.0+; Flutter 3.24+ si se usa la integración Flutter.
-- Ejecución por defecto en la NPU (Neural Engine); no se especifican requisitos de VRAM ni de memoria unificada.
-- Tamaño del repositorio de motores: 1.4 GB, que debe descargarse y cachearse en el dispositivo.
-- Despliegue: exclusivamente mediante TheStage Apple SDK (SwiftPM o plugin Flutter); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
-- Requiere conexión a internet en la primera inicialización para validar el token de TheStage AI; la inferencia posterior es totalmente local.
+- Hardware: Mac con Apple Silicon, iPhone o iPad fisico. El simulador no esta soportado.
+- Sistema operativo: macOS 15.0 o superior, iOS 18.0 o superior.
+- Herramientas de desarrollo: Xcode 16.0+ y Swift 6.0+; Flutter 3.24+ si se usa la via Flutter.
+- VRAM: no disponible; el modelo se ejecuta en la Neural Engine y en memoria unificada del dispositivo, no en GPU dedicada.
+- GPU dedicadas (A100, H100, RTX 4090): no aplicables; el paquete CoreML no esta pensado para CUDA.
+- Despliegue: exclusivamente mediante TheStage Apple SDK (`EmbeddingPipeline` en Swift o `thestage_apple_sdk` en Flutter). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo generativo.
+- Tamano del repo: 10,9 GB, descargado y cacheado por el SDK en el primer uso.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Requiere un token de acceso de TheStage AI (`th_...`) validado online en la inicializacion; la inferencia posterior es local.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones completas de modelos comparables en la información proporcionada. Como referencia cualitativa, el modelo base `google/embeddinggemma-2` es la alternativa directa (sin compresión CoreML y sin requisito de token de TheStage AI), pero no se detallan sus parámetros, contexto ni licencia en esta ficha.
+| Modelo | Desarrollador | Modalidades | Dimension | Contexto | Licencia | Despliegue |
+|---|---|---|---|---|---|---|
+| EmbeddingGemma 2 (TheStage AI, CoreML) | TheStage AI sobre Google | texto, imagen, audio, video, mixto | 768 / Matryoshka 512-256-128 | 2048 tokens (texto) | apache-2.0 | CoreML / Neural Engine via SDK propietario |
+| google/embeddinggemma-2 (original) | Google | no disponible en la informacion | 768 / Matryoshka | no disponible | no disponible en la informacion | frameworks estandar (no CoreML) |
+| Otros modelos de embeddings multimodales | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Despliegue |
-|---|---|---|---|---|
-| TheStageAI/embeddinggemma-2 | no disponible | 2048 tokens (texto) | Apache 2.0 (repo) + SDK propietario | CoreML / NPU Apple |
-| google/embeddinggemma-2 | no disponible | no disponible | no disponible | Hugging Face (formato no especificado) |
-| Otros modelos de embeddings multimodales | no disponible | no disponible | no disponible | no disponible |
+La informacion proporcionada no incluye datos suficientes para comparar rendimiento con alternativas concretas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El texto superior a 2048 tokens se trunca; el audio se limita a los primeros 30 segundos y el vídeo a un máximo de frames configurable (14 por defecto).
-- Los embeddings solo son comparables si comparten el mismo `embedding_space_id`; mezclar resultados de distintas configuraciones o dimensiones produce similitudes inválidas.
-- Requiere un token de acceso de TheStage AI y una validación en línea durante `initialize`; sin conexión, la inicialización falla.
-- El SDK es propietario y la licencia Apache 2.0 del repositorio no cubre necesariamente el SDK ni los términos de uso del servicio de token.
-- No funciona en el simulador de iOS; requiere hardware Apple Silicon real.
-- No se documentan sesgos conocidos, riesgo de alucinación (no genera texto) ni limitaciones idiomáticas concretas; los idiomas soportados figuran como no disponibles.
-- El tamaño del repo (1.4 GB) y la carga inicial de motores pueden afectar al tiempo de arranque en frío de la aplicación.
-- No se especifican los esquemas de cuantización aplicados, lo que dificulta evaluar la pérdida de calidad frente al modelo base en bf16.
+- El texto se trunca a 2048 tokens; el audio a los primeros 30 segundos; el video a un maximo de frames configurable (14 por defecto). Contenido mas alla de esos limites se descarta, lo que puede degradar la recuperacion.
+- Solo se pueden comparar embeddings con el mismo `embedding_space_id`; mezclar resultados de distintas configuraciones produce similitudes invalidas.
+- La inicializacion requiere conexion a internet para validar el token de TheStage AI; el arranque offline falla hasta que se restablezca la conexion.
+- Dependencia de un SDK propietario y de un token de acceso, lo que introduce un punto de fallo externo y acoplamiento a un proveedor, pese a que la licencia del modelo sea apache-2.0.
+- No funciona en el simulador de iOS ni en hardware que no sea Apple Silicon; no hay ruta documentada para Linux, Windows o GPU NVIDIA.
+- Al ser un modelo de embeddings y no generativo, no produce texto; no debe evaluarse con criterios de generacion.
+- Riesgo de sesgos inheritos al modelo base de Google: la informacion disponible no detalla la composicion del dataset ni evaluaciones de sesgo.
+- No se documentan en la informacion disponible resultados de benchmarks de la version cuantizada, por lo que la perdida de calidad respecto al modelo original en bf16 es desconocida.
+- Idiomas soportados no especificados; conviene validar el rendimiento multilingue antes de usarlo en produccion fuera del ingles.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/TheStageAI/embeddinggemma-2
+- Modelo en Hugging Face: https://huggingface.co/TheStageAI/embeddinggemma-2
 - Modelo base: https://huggingface.co/google/embeddinggemma-2
 - Repositorio del SDK: https://github.com/TheStageAI/AppleSDK
-- Documentación del SDK: https://docs.thestage.ai
+- Documentacion del SDK: https://docs.thestage.ai
 - Portal de tokens: https://app.thestage.ai

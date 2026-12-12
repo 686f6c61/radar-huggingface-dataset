@@ -2,84 +2,85 @@
 
 ## Resumen
 
-LAT-SWE-1-9B-Preview es un modelo de lenguaje especializado en ingeniería de software (SWE, *software engineering*) publicado por LatticeAG en Hugging Face. A pesar del sufijo "9B" en su nombre, los pesos en formato safetensors suman 16.202.658.176 parámetros totales, lo que sugiere una arquitectura de mezcla de expertos (MoE) en la que solo una fracción de los parámetros se activa por token; los tags del repositorio confirman explícitamente `moe`. El modelo deriva de la familia Qwen (tag `qwen4`) y ha sido sometido a un proceso de "weight surgery", una técnica de modificación directa de pesos que no requiere reentrenamiento completo.
+LAT-SWE-1-9B-Preview es un modelo de lenguaje especializado en ingeniería de software (SWE, *Software Engineering*) publicado por LatticeAG. Se distribuye en formato GGUF y está pensado para su ejecución en llama.cpp, con compatibilidad declarada con endpoints conversacionales. A pesar del sufijo "9B" en su nombre, los pesos en safetensors suman 36.379.587.712 parámetros totales, lo que sugiere una arquitectura de tipo mezcla de expertos (MoE) en la que solo una fracción de los parámetros estaría activa por token; el dato de parámetros activos no está disponible en la información proporcionada.
 
-El modelo se distribuye bajo licencia Apache 2.0 y en formato GGUF, lo que lo hace compatible con llama.cpp y con el ecosistema de inferencia local. Incluye el tag `endpoints_compatible`, lo que indica que puede servirse a través de la infraestructura de endpoints de Hugging Face. Su orientación a código y a tareas de agente lo sitúan en la categoría de modelos compactos para asistentes de programación y automatización de flujos de desarrollo.
+El modelo se apoya en la familia Qwen (etiqueta "qwen4") y emplea técnicas de *weight surgery*, es decir, modificación o recomposición de pesos sobre una base preentrenada para orientarla a tareas de código. Su licencia Apache 2.0 facilita el uso comercial, aunque el acceso al repositorio está restringido y requiere aceptar condiciones en Hugging Face. El repositorio ocupa 23,6 GB y acumula un interés muy limitado (21 descargas y 2 likes), lo que es coherente con su carácter de versión preliminar (*Preview*).
 
-La relevancia de este lanzamiento radica en su enfoque: en lugar de ser un modelo generalista, está afinado específicamente para tareas de SWE (resolución de issues, generación y refactorización de código, uso de herramientas), y se publica como preview, lo que indica que es una versión temprana sujeta a cambios. El acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
+Por su enfoque en tareas de ingeniería de software, el modelo resulta relevante para equipos que necesitan un asistente de código ejecutable localmente con llama.cpp y con requisitos de licencia permisivos. No obstante, la escasez de documentación pública sobre arquitectura, datos de entrenamiento y benchmarks obliga a tratar cualquier evaluación como preliminar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) derivada de Qwen; modificación mediante weight surgery |
-| Parametros totales | 16.202.658.176 |
+| Arquitectura | Mezcla de expertos (MoE) sobre base Qwen, según etiquetas; detalles no disponibles |
+| Parametros totales | 36.379.587.712 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | GGUF (cuantizaciones concretas no disponibles) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 6,1 GB); safetensors referenciados en los metadatos de parametros |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura de mezcla de expertos (MoE) construida sobre la familia Qwen, según el tag `qwen4`. El dato de 16.202 millones de parámetros totales frente a la denominación comercial "9B" es coherente con un diseño MoE en el que el cómputo por token activa un subconjunto de expertos, de modo que el coste de inferencia se aproxima al de un modelo denso de ~9B aunque el número total de parámetros sea mayor. No se ha publicado información sobre el número de expertos, el ratio de activación ni la dimensión de las capas.
+La información disponible indica que el modelo emplea una arquitectura de mezcla de expertos (MoE) construida sobre la familia Qwen, con la etiqueta "qwen4" como referencia de linaje. El número total de parámetros (36.379.587.712) es sustancialmente mayor que el "9B" que figura en el nombre, lo que refuerza la hipótesis de un diseño MoE con un subconjunto de expertos activos por token; sin embargo, no se especifica cuántos parámetros se activan en cada paso ni cuántos expertos componen la red.
 
-El aspecto técnico más destacable es el uso de *weight surgery*: una intervención directa sobre los pesos de un modelo base (presumiblemente Qwen) para especializarlo en tareas de ingeniería de software, en lugar de un entrenamiento completo desde cero. No se dispone de datos sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco hay información sobre innovaciones en el mecanismo de atención o en la decodificación.
+El proceso de entrenamiento se describe mediante la etiqueta "weight surgery", que apunta a una adaptación o reconfiguración de pesos a partir de un modelo base en lugar de un entrenamiento desde cero. No se han publicado datos sobre el volumen de tokens utilizados, la composición del corpus, la presencia de fases de RLHF o DPO, ni innovaciones técnicas concretas como decodificación especulativa o atención lineal. Toda esta información debe considerarse no disponible.
 
 ## Capacidades
 
-- Generación de código y tareas de ingeniería de software: el modelo está especializado en SWE, lo que incluye resolución de issues, generación de parches y refactorización.
-- Conversación multi-turno: el tag `conversational` indica soporte para diálogo.
-- Compatibilidad con llama.cpp: al distribuirse en GGUF, puede ejecutarse en el ecosistema de inferencia local de llama.cpp.
-- Compatibilidad con endpoints de Hugging Face: el tag `endpoints_compatible` sugiere que puede desplegarse en la infraestructura gestionada de HF.
-- Tool calling / function calling: no confirmado explícitamente en la información disponible.
-- Capacidades de agente y razonamiento multi-paso: no confirmado explícitamente, aunque la orientación a SWE lo hace plausible.
+- Generación de texto y código orientada a tareas de ingeniería de software, según la especialización declarada en el nombre del modelo.
+- Formato conversacional, con compatibilidad con endpoints de tipo chat.
+- Ejecución local mediante llama.cpp gracias a la distribución en GGUF.
+- Soporte de *tool calling* / *function calling*: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
 - Capacidades multilingües: no disponible.
-- Modo thinking, visión o audio: no disponible.
+- Capacidades especiales (modo *thinking*, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Resolución automática de issues en repositorios: el modelo puede recibir el contexto de un issue y el código relevante para proponer un parche; su especialización en SWE lo hace adecuado para integrarse en flujos de triaje y corrección.
-- Asistente de programación en local: gracias al formato GGUF y a llama.cpp, puede desplegarse en estaciones de trabajo de desarrolladores sin depender de la nube, lo que resulta útil en entornos con requisitos de privacidad.
-- Refactorización y revisión de código: puede emplearse para sugerir mejoras estructurales o detectar patrones problemáticos en bases de código existentes.
-- Generación de tests unitarios: dado su enfoque en ingeniería de software, es candidato para producir pruebas a partir de firmas de funciones y documentación.
-- Automatización de pipelines de CI/CD: puede integrarse como paso de generación o corrección de código dentro de flujos automatizados, siempre que se valide su salida.
-- Chat de soporte técnico para desarrolladores: su naturaleza conversacional permite construir asistentes que respondan dudas sobre APIs y fragmentos de código en diálogos multi-turno.
-- Prototipado rápido de herramientas de desarrollo: al ser un modelo compacto (repo de 6,1 GB en GGUF), permite experimentar con asistentes de código en hardware modesto.
+- Asistente de código en local: el modelo puede desplegarse con llama.cpp en estaciones de trabajo de desarrollo para autocompletar y generar funciones, sin dependencia de servicios en la nube, gracias a su formato GGUF.
+- Revisión de *pull requests*: integrado en un pipeline de CI, puede analizar diffs y generar comentarios sobre posibles errores o mejoras de estilo en el código modificado.
+- Generación de pruebas unitarias: a partir de una función o módulo, el modelo puede producir esqueletos de tests que el equipo complete, reduciendo el trabajo repetitivo en proyectos con alta cobertura exigida.
+- Refactorización asistida: puede proponer reescrituras de fragmentos de código para mejorar legibilidad o eliminar duplicación, con el desarrollador como revisor final.
+- Documentación técnica automatizada: generación de docstrings y descripciones de API a partir del código fuente, útil en bases de código heredadas con documentación escasa.
+- Chat de soporte para desarrolladores internos: al ser conversacional, puede responder preguntas sobre la base de código o sobre el uso de herramientas internas en un entorno controlado.
+- Experimentación e investigación: su licencia Apache 2.0 y su formato GGUF permiten usarlo como base para estudios de ajuste fino o de cuantización sin restricciones comerciales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión, ya que no se especifican las cuantizaciones GGUF incluidas. Como referencia, un repo GGUF de 6,1 GB sugiere que las variantes más comprimidas caben en GPUs con 8 GB de VRAM; las cuantizaciones de mayor precisión requerirían más memoria.
-- GPU recomendadas: no disponible. Por el tamaño del repo, es plausible su ejecución en GPUs de consumo (RTX 3060/4060 en adelante) con cuantizaciones bajas, pero no hay confirmación oficial.
-- ¿Cabe en GPU de consumo? Probablemente sí en cuantizaciones Q4/Q5, pero no confirmado.
-- Opciones de despliegue: llama.cpp (soportado por el formato GGUF) y endpoints de Hugging Face (tag `endpoints_compatible`). vLLM, TGI u Ollama no están confirmados.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: con 36.379.587.712 parámetros totales, una cuantización Q4 requeriría del orden de 20-24 GB de VRAM, y Q8 en torno a 36-40 GB; los valores exactos dependen de la proporción de expertos activos y del esquema de cuantización, que no se detalla.
+- GPU recomendadas: A100 (40/80 GB) o H100 para ejecución en precisión alta; RTX 4090 (24 GB) podría alojar cuantizaciones Q4 si el modelo MoE mantiene un *footprint* reducido en memoria.
+- ¿Cabe en GPU de consumo? Probablemente en RTX 4090 con cuantización Q4; en GPUs de 12-16 GB requeriría cuantizaciones más agresivas o descarga parcial a CPU.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), y potencialmente otros runners compatibles con GGUF; vLLM y TGI no están confirmados para este formato.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones completas (contexto, parámetros activos) que permitan una comparación rigurosa con alternativas. Se indica a continuación una comparación estructural mínima basada únicamente en información verificable.
-
-| Modelo | Parametros totales | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros totales | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| LAT-SWE-1-9B-Preview | 16,2 B (MoE) | no disponible | Apache 2.0 | GGUF | Especializado en SWE, acceso gated |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | Sin datos suficientes para comparar |
+| LAT-SWE-1-9B-Preview | 36.379.587.712 | no disponible | Apache 2.0 | safetensors, GGUF | Gated en Hugging Face |
+| Qwen2.5-Coder (familia) | 7B / 14B / 32B | hasta 128K en variantes | Apache 2.0 (mayoría) | safetensors, GGUF | Pública |
+| DeepSeek-Coder-V2-Lite | 16B (2,4B activos) | 128K | DeepSeek License | safetensors, GGUF | Pública |
+
+La comparación es orientativa: no se dispone de datos de rendimiento del modelo de LatticeAG que permitan una confrontación cuantitativa con las alternativas. La principal diferencia observable es el acceso restringido del modelo frente a la disponibilidad pública de las alternativas citadas.
 
 ## Limitaciones y advertencias
 
-- Es una versión preview: su comportamiento puede cambiar y no debe asumirse estabilidad para producción sin validación.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede complicar la automatización de despliegues.
-- No se han publicado datos sobre sesgos, alucinación ni evaluación de seguridad.
-- No se dispone de información sobre el contexto máximo soportado, lo que impide planificar su uso en tareas que requieran ventanas largas.
-- No se especifican los idiomas soportados; el rendimiento en castellano es desconocido.
-- La licencia Apache 2.0 permite uso comercial, pero al ser un modelo derivado de Qwen conviene verificar las obligaciones de atribución de la familia base.
-- El uso de weight surgery sin documentación pública del proceso dificulta auditar qué comportamientos del modelo base se han conservado o alterado.
-- No hay evidencia publicada de su rendimiento en benchmarks de código, por lo que las expectativas deben calibrarse con pruebas propias.
+- Acceso restringido: el repositorio es *gated* y requiere aceptar condiciones en Hugging Face antes de la descarga, lo que añade fricción a la adopción.
+- Documentación mínima: no hay información pública sobre datos de entrenamiento, contexto, idiomas ni parámetros activos, lo que dificulta evaluar su idoneidad en producción.
+- Estado preliminar: la etiqueta *Preview* y el bajo número de descargas (21) sugieren que el modelo no ha sido validado de forma amplia por la comunidad.
+- Riesgo de alucinación: al no disponer de benchmarks ni de evaluaciones publicadas, no puede descartarse un comportamiento alucinatorio en tareas de código, especialmente en APIs poco comunes.
+- Sesgos: no disponible; no se han publicado análisis de sesgo.
+- Limitaciones de idioma y contexto: no disponibles; no debe asumirse soporte multilingüe ni una ventana de contexto concreta.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones adicionales impuestas en el acceso restringido del repositorio.
+- Herencia de la base Qwen: cualquier limitación de la familia original (sesgos de entrenamiento, restricciones de uso) podría propagarse al modelo derivado.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/LatticeAG/LAT-SWE-1-9B-Preview)
+- Hugging Face: https://huggingface.co/LatticeAG/LAT-SWE-1-9B-Preview
+- Paper, blog o repositorio adicional: no disponible en la información proporcionada.

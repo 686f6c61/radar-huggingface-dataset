@@ -5,7 +5,7 @@
   "author": "MedMLX",
   "url": "https://huggingface.co/MedMLX/nnunet-pancreas-mlx",
   "created_at": "2026-10-16T04:57:06.000Z",
-  "updated_at": "2026-11-26T17:29:08.000Z",
+  "updated_at": "2026-12-11T21:37:34.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "image-segmentation",
@@ -15,6 +15,7 @@
   ],
   "tags": [
     "mlx",
+    "nnunet-pancreas",
     "medical-imaging",
     "apple-silicon",
     "research",
@@ -28,12 +29,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 22,
+  "downloads_30d": 44,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 409428103,
-  "storage_human": "409 MB",
+  "storage_bytes": 410211816,
+  "storage_human": "410 MB",
   "context_length": null,
   "base_model": null,
   "formats": [

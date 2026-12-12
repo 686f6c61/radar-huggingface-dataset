@@ -2,97 +2,88 @@
 
 ## Resumen
 
-Inkling-2-Mini-pi-adapted-vq3dc es una exportación pre-cuantizada del modelo multimodal Inkling-2-Mini (de thinkingmachines), tras fusionar el adaptador LoRA "pi-adapted" del repositorio harness-hub/Inkling-2-Mini-pi-adapted. El autor de esta ficha es thammegowda, que publica el checkpoint ya empaquetado en el formato nativo `kidi-inkling2-vq3d-compact-v1` del motor de inferencia Kidi, de modo que puede descargarse y ejecutarse sin recuantizar localmente.
+Inkling-2-Mini-pi-adapted-vq3dc es un checkpoint cuantizado del modelo multimodal Inkling-2-Mini de Thinking Machines, adaptado mediante LoRA para uso como agente de codificacion y empaquetado en el formato propietario `kidi-inkling2-vq3d-compact-v2` del motor de inferencia Kidi. Lo publica el desarrollador thammegowda como artefacto listo para ejecutar sin recuantizacion local, reduciendo los pesos base de 19,5 GB a un unico fichero safetensors de 8,18 GiB.
 
-El modelo es un MoE con núcleo "looped" (capas 6 a 17) y torre de visión, orientado a agentes de código que operan sobre terminal y navegador. La adaptación LoRA reduce, según la model card, entre un 22 y un 33 por ciento las llamadas a herramientas y entre un 38 y un 40 por ciento los tokens de salida en benchmarks agénticos respecto al modelo base, lo que lo hace interesante para sesiones largas en hardware local.
+El modelo combina una arquitectura MoE con atencion densa, torre de vision y una adaptacion LoRA fusionada (`r=32`, `lora_alpha=64`, escala 2.0) sobre las proyecciones de atencion de las 24 capas. Esta adaptacion, entrenada sobre el dataset UltraTerminal, reduce las llamadas a herramientas entre un 22% y un 33% y los tokens de salida entre un 38% y un 40% en benchmarks agenticos respecto al modelo base.
 
-El checkpoint ocupa 8,18 GiB en un único archivo safetensors (frente a los 19,5 GB de los pesos base), con 8,01 GiB para el LLM y 174 MiB para la torre de visión cuantizada en Q4-g32-MSE. Combinado con una caché KV en formato vq3d (~6,0 KiB por token), permite contextos de aproximadamente 350K tokens en unos 11-12 GiB de RAM o VRAM totales.
+Su relevancia practica reside en que permite ejecutar un agente de codificacion multimodal con vision (inspeccion de capturas de Playwright, diffs de UI) en hardware de consumo, con una cache KV extremadamente compacta (~6,0 KiB/token) que posibilita sesiones de hasta ~350K tokens en 11-12 GiB de RAM/VRAM totales. La licencia Apache 2.0 facilita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con núcleo "looped" (capas 6-17), preludio y cola densos, torre de visión |
+| Arquitectura | MoE con nucleo en bucle (looped-core), atencion densa y torre de vision |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (es MoE) |
-| Longitud de contexto | ~350K tokens con caché KV vq3d en ~11-12 GiB (según model card) |
-| Tipos de cuantizacion | VQ3D (expertos MoE del núcleo), VQ4D (expertos de preludio y cola), Q4-g32-MSE (atención densa, embeddings, LM head y visión), BF16/FP32 (routers, norms, convoluciones cortas, biases) |
+| Parametros activos | no disponible |
+| Longitud de contexto | ~350K tokens (con cache KV vq3d en ~11-12 GiB) |
+| Tipos de cuantizacion | VQ3D (expertos MoE capas 6-17), VQ4D (capas 0-5 y 18-23), Q4-g32-MSE (atencion densa, embeddings, LM head, vision), BF16/FP32 (routers, norms, convoluciones, biases) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato Kidi `kidi-inkling2-vq3d-compact-v1`, versión 2) |
+| Formato de pesos | safetensors (unico fichero, formato `kidi-inkling2-vq3d-compact-v2`) + `mtp.safetensors` para decodificacion especulativa |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini es un transformer de mezcla de expertos con una estructura poco habitual: un preludio denso (capas 0-5), un núcleo "looped" de capas 6 a 17 que se reutiliza iterativamente y una cola densa (capas 18-23), sumando 24 capas en total. Incorpora atención con proyecciones desacopladas (`wq_du`, `wk_dv`, `wv_dv`, `wo_ud`), convoluciones cortas y una torre de visión con 140 proyecciones lineales 2D. El checkpoint incluye además `mtp.safetensors` para decodificación especulativa multi-token en Kidi sobre Apple Metal.
+El modelo parte de thinkingmachines/Inkling-2-Mini, una arquitectura MoE con un nucleo en bucle (layers 6-17) y capas prelude y tail (0-5 y 18-23). Sobre el se fusiono el adaptador LoRA de harness-hub/Inkling-2-Mini-pi-adapted, entrenado sobre el dataset harness-hub/UltraTerminal, que modifica las 96 matrices de proyeccion de atencion (`wq_du`, `wk_dv`, `wv_dv`, `wo_ud`) en las 24 capas. La fusion se realizo en FP32 y se convirtio a BF16 con redondeo round-to-nearest-even.
 
-Sobre el entrenamiento del modelo base no se aporta información en la documentación disponible (número de tokens, composición del dataset, uso de RLHF o DPO). Lo que sí se documenta es el proceso de esta exportación: fusión del adaptador LoRA `pi` (r=32, lora_alpha=64, escala 2,0) en FP32 sobre las 96 matrices de atención actualizadas de las 24 capas, conversión a BF16 con redondeo round-to-nearest-even, y empaquetado con el conversor nativo de Kidi (809 tensores, 8,01 GiB). El adaptador se entrenó sobre el dataset harness-hub/UltraTerminal, orientado a tareas de terminal y agentes de código.
+La cuantizacion utiliza tres esquemas diferenciados: VQ3D (codebook 3D de 256 entradas con rotacion de Hadamard) para los expertos del nucleo en bucle, VQ4D (codebook 4D de 256 entradas) para preservar la fidelidad de las capas de entrada y salida, y Q4-g32-MSE (INT4, grupo 32, escalas F16) para atencion densa, embeddings, LM head y la torre de vision. Los routers, normas y convoluciones cortas permanecen en BF16/FP32 sin cuantizar. La torre de vision completa (140 proyecciones lineales) se empaqueta en Q4 y se ejecuta directamente en ese formato, ocupando 174,3 MiB frente a 607 MiB en BF16.
+
+El checkpoint incluye `mtp.safetensors` para decodificacion especulativa multi-token (`--mtp`) en Kidi sobre Apple Metal, y admite una cache KV en VQ3D con escalas F16 y rotacion de Hadamard que reduce el coste por token a ~6,0 KiB (aproximadamente 5 veces menos que BF16).
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional multi-turno.
-- Comprensión de imágenes: inspección de capturas de pantalla de páginas web, capturas de Playwright y diffs de interfaz de usuario, con la torre de visión cargada de forma perezosa solo cuando se adjuntan imágenes.
-- Agentes de código: ejecución de tareas autónomas sobre un workspace, con edición de archivos, terminal integrada y visor de diffs en la interfaz web de Kidi.
-- Tool calling y function calling, con una reducción documentada del 22-33 por ciento en llamadas a herramientas gracias al adaptador `pi`.
-- Razonamiento multi-paso en sesiones agénticas largas, favorecido por el contexto efectivo de ~350K tokens con caché KV vq3d.
-- Decodificación especulativa multi-token (MTP) en Apple Metal.
-- Servidor compatible con la API de OpenAI mediante `kidi serve`.
-- Capacidades multilingües: no disponible.
+- Generacion de texto y razonamiento multi-paso para tareas agenticas.
+- Generacion y edicion de codigo, con soporte para tareas autonomas de un solo disparo.
+- Vision: procesamiento de imagenes y texto (pipeline image-text-to-text), incluyendo capturas de pantalla de paginas web, capturas de Playwright y diffs de UI.
+- Tool calling / function calling optimizado mediante el adaptador `pi`, con reduccion de llamadas a herramientas del 22-33%.
+- Ejecucion de agentes con contexto largo (~350K tokens) para sesiones de codificacion prolongadas.
+- Decodificacion especulativa multi-token (MTP) en Apple Metal.
+- Integracion con servidor compatible con OpenAI (`kidi serve`).
+- Interfaz de terminal (TUI) y entorno web tipo IDE con arbol de ficheros, editor CodeMirror, visor de diffs y terminal integrada.
+- Control de esfuerzo de razonamiento en vivo (`/set effort high`).
+- Soporte de MCP (Model Context Protocol) segun la interfaz web de Kidi.
 
 ## Casos de uso
 
-- Agente de código en terminal: `kidi agent` apunta a un repositorio y el modelo resume la arquitectura, ejecuta la suite de tests y propone parches, aprovechando el modo one-shot (`-p`) o la TUI interactiva.
-- Revisión de interfaces web: se envían capturas de Playwright o screenshots de la aplicación y el modelo, con la torre de visión Q4-g32-MSE, detecta regresiones visuales y sugiere cambios en el CSS o en los componentes.
-- Automatización de tareas de mantenimiento en CI/CD: mediante `kidi serve` expuesto como endpoint compatible con OpenAI, se integra en pipelines para triaje de fallos de build y generación de parches automáticos con tool calling.
-- Sesiones agénticas de larga duración: con ~350K tokens de contexto en 11-12 GiB, el modelo mantiene el estado de una refactorización grande sin compactar el historial con frecuencia.
-- Asistente de desarrollo en portátil Apple Silicon: el checkpoint de 8,18 GiB más la caché KV vq3d cabe en equipos con 16 GiB de memoria unificada, con MTP activado para reducir latencia.
-- Despliegue local en GPU de consumo: al estar pre-cuantizado, se evita el paso de recuantización y se puede servir en una única GPU NVIDIA con CUDA 13 o superior.
-- IDE web local: `kidi agent --web` ofrece árbol de archivos, editor CodeMirror, visor de diffs y terminal integrada, con controles en vivo de modelo, precisión y esfuerzo de razonamiento.
+- Agente de codificacion en terminal: ejecutar `kidi agent` sobre un workspace para tareas como resumir la arquitectura de un repositorio y lanzar la suite de tests; el contexto de ~350K tokens permite mantener el estado del proyecto durante sesiones largas.
+- Revision de cambios de interfaz: usar la torre de vision Q4 para inspeccionar capturas de Playwright y diffs de UI, comparando estados visuales antes y despues de un cambio sin salir del flujo del agente.
+- Automatizacion de tareas autonomas en CI: invocar `kidi agent -p "<tarea>"` en modo one-shot para ejecutar tareas de refactorizacion o diagnostico dentro de pipelines, aprovechando la reduccion de tokens de salida del adaptador `pi`.
+- Servidor de API compatible con OpenAI: desplegar `kidi serve` en un puerto local para exponer el modelo a herramientas existentes que consuman la API de OpenAI, con precision `vq3d` y cache compacta.
+- Asistente de desarrollo en equipo sobre hardware de consumo: ejecutar el modelo en una GPU consumer o Apple Silicon con 11-12 GiB de RAM/VRAM, habilitando prototipado local sin dependencia de la nube.
+- Entorno web de desarrollo asistido: lanzar `kidi agent --web` para trabajar con arbol de ficheros, editor, visor de diffs y terminal integrada, ajustando modelo, precision y esfuerzo en caliente.
+- Analisis de repositorios con contexto masivo: cargar un proyecto completo en la ventana de contexto gracias a la cache KV VQ3D de ~6,0 KiB/token para responder preguntas sobre el codigo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numéricos en la información disponible. La model card solo aporta métricas relativas de eficiencia del adaptador `pi` frente al modelo base en benchmarks agénticos (no identificados):
-
-| Metrica | Mejora respecto al base |
-|---|---|
-| Llamadas a herramientas | reducción de ~22-33 % |
-| Tokens de salida | reducción de ~38-40 % |
+No se han publicado resultados de benchmarks numericos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card unicamente reporta mejoras relativas del adaptador `pi` frente al modelo base en benchmarks agenticos: reduccion de llamadas a herramientas del ~22-33% y de tokens de salida del ~38-40%.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: ~11-12 GiB totales para el checkpoint (8,18 GiB) más una caché KV vq3d de ~6,0 KiB por token; con 350K tokens de contexto se mantiene en ese rango.
-- GPU recomendadas: cualquier GPU NVIDIA con CUDA 13 o superior (el binario `make release-cuda` compila para CUDA); Apple Silicon con Metal mediante `-d mps`; también hay backend de CPU.
-- Cabe en GPU de consumo: sí, en tarjetas con al menos 12-16 GiB de VRAM, dado el tamaño del checkpoint y la caché KV compacta.
-- Opciones de despliegue: motor Kidi (binario C++23, sin PyTorch ni stack Python de ML), con modos `kidi agent`, `kidi agent --web` y `kidi serve` (API compatible con OpenAI). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible; la model card solo indica que la decodificación especulativa MTP está disponible en Metal.
+- VRAM/RAM estimada: ~11-12 GiB totales para contexto de ~350K tokens con cache KV `vq3d`; el checkpoint en disco ocupa 8,18 GiB (8,01 GiB LLM + 174 MiB vision).
+- GPU recomendadas: NVIDIA con CUDA 13+ (compilacion `make release-cuda`); Apple Silicon con Metal; CPU como fallback.
+- Cabe en GPU consumer: si, en tarjetas con 12 GiB o mas de VRAM (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4080) y en equipos Apple Silicon con memoria unificada suficiente.
+- Opciones de despliegue: motor Kidi (binario C++23 unico, sin PyTorch ni stack Python ML), con modos `kidi agent`, `kidi agent --web` y `kidi serve` (API compatible con OpenAI). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Se documenta soporte de decodificacion especulativa MTP en Apple Metal para acelerar la generacion.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones completas de parámetros para comparar con alternativas de la misma categoría. La model card solo referencia el modelo base y el adaptador del que deriva:
-
-| Modelo | Relacion | Tamano | Contexto | Licencia |
-|---|---|---|---|---|
-| thinkingmachines/Inkling-2-Mini | Modelo base | 19,5 GB en pesos base | no disponible | no disponible |
-| harness-hub/Inkling-2-Mini-pi-adapted | Base con LoRA `pi` sin fusionar | no disponible | no disponible | no disponible |
-| thammegowda/Inkling-2-Mini-pi-adapted-vq3dc | Esta ficha (pre-cuantizado) | 8,18 GiB | ~350K con KV vq3d | Apache 2.0 |
-
-Comparativa con modelos de terceros: no disponible.
+No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos alternativos que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al no publicarse la composición del dataset de entrenamiento, no es posible evaluar sesgos de dominio o idioma.
-- Riesgo de alucinación: inherente a los modelos generativos; en tareas de código conviene validar los parches y comandos propuestos antes de aplicarlos en producción.
-- Limitaciones de idioma: la model card no declara idiomas soportados, por lo que el rendimiento en castellano no está verificado.
-- Dependencia de herramienta: el checkpoint está empaquetado en el formato propietario de Kidi (`kidi-inkling2-vq3d-compact-v1`, versión 2) y no se documenta su uso con otros motores de inferencia.
-- La cuantización VQ3D/VQ4D y Q4-g32-MSE introduce pérdida de precisión frente a los pesos BF16 originales; la model card no publica métricas de degradación.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base thinkingmachines/Inkling-2-Mini, que no se detalla en la información disponible.
-- La torre de visión se carga de forma perezosa; en entornos con memoria muy ajustada, adjuntar imágenes incrementa el consumo en unos 174 MiB.
-- El repositorio tiene 35 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria muy limitada.
+- Formato propietario: el checkpoint solo es cargable por el motor Kidi (`kidi-inkling2-vq3d-compact-v2`); no es directamente utilizable en vLLM, llama.cpp, Ollama u otros runners.
+- Idiomas soportados no documentados: no se especifica cobertura multilingue, por lo que el rendimiento fuera del ingles es incierto.
+- Riesgo de alucinacion: no se documentan evaluaciones de fidelidad factual; como modelo generativo, es susceptible de inventar APIs, rutas o resultados de tests.
+- Sesgos: no se documentan analisis de sesgo ni composicion del dataset de entrenamiento (UltraTerminal) mas alla de su nombre.
+- Parametros totales y activos no publicados: dificulta estimar coste computacional teorico y comparar con alternativas.
+- Dependencia de toolchain: requiere compilacion con CUDA 13+ para NVIDIA o instalacion via pip con extras `[hf]` para Apple/CPU; la ruta CUDA exige clonar con submodulos y compilar.
+- Compatibilidad de cuantizacion: la calidad de VQ3D/VQ4D en los expertos MoE puede degradar tareas de precision numerica alta; no se publican metricas de perdida por cuantizacion.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base thinkingmachines/Inkling-2-Mini y del dataset UltraTerminal de forma independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/thammegowda/Inkling-2-Mini-pi-adapted-vq3dc
+- Modelo en Hugging Face: https://huggingface.co/thammegowda/Inkling-2-Mini-pi-adapted-vq3dc
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Modelo base con adaptador: https://huggingface.co/harness-hub/Inkling-2-Mini-pi-adapted
-- Dataset de entrenamiento del adaptador: https://huggingface.co/datasets/harness-hub/UltraTerminal
-- Repositorio de Kidi: https://github.com/thammegowda/kidi
+- Adaptador LoRA: https://huggingface.co/harness-hub/Inkling-2-Mini-pi-adapted
+- Dataset de adaptacion: https://huggingface.co/datasets/harness-hub/UltraTerminal
+- Repositorio del motor Kidi: https://github.com/thammegowda/kidi
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

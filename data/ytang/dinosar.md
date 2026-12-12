@@ -2,74 +2,89 @@
 
 ## Resumen
 
-DINOSAR es un conjunto de encoders de imagen SAR (radar de apertura sintética) preentrenados mediante aprendizaje autosupervisado a gran escala. Ha sido desarrollado por YTang y se publica bajo el identificador `YTang/DINOSAR` en Hugging Face. El modelo aborda el problema de la extracción de características en imágenes de teledetección SAR, que presentan propiedades distintas a las imágenes ópticas, y permite inicializar tareas downstream sin necesidad de grandes volúmenes de datos etiquetados. La relevancia actual radica en la escasez de datasets anotados para SAR y en la utilidad de representaciones preentrenadas para clasificación, detección y segmentación.
+DINOSAR es una familia de codificadores ViT preentrenados de forma autosupervisada sobre imágenes SAR (radar de apertura sintética) de un solo canal. Lo desarrolla YTang y se publica junto al artículo *DINOSAR: Large-Scale SAR Self-Supervised Pretraining with Content-Aware View Construction*, aceptado en el *International Journal of Digital Earth* (IJDE). El modelo resuelve el problema de la escasez de anotaciones en teledetección SAR: en lugar de depender de etiquetas, aprende representaciones transferibles mediante autodestilación profesor–estudiante.
 
-La arquitectura se basa en Vision Transformers (ViT) con dos variantes: ViT-S/16 y ViT-B/16, ambas con patch size 16, un canal de entrada y cuatro register tokens. Los pesos se distribuyen en formato PyTorch state dict (`.pth`) y ocupan un repositorio de 0.4 GB. No se especifica la longitud de contexto, ya que se trata de un modelo de visión, no de lenguaje.
+La innovación principal es la estrategia Content-Aware Multi-Crop (CAMC), que construye vistas globales y locales a partir de un mapa de contenido estructural derivado de respuestas de gradiente de razón multiescala, equilibrando contenido de dispersión informativo, proximidad a anclas y diversidad de cobertura. El preentrenamiento combina destilación DINO a nivel de imagen, destilación iBOT a nivel de parche y regularización KoLeo.
+
+Se liberan dos checkpoints: ViT-S/16 (dimensión CLS 384) y ViT-B/16 (dimensión CLS 768), ambos entrenados 60 épocas sobre UniSAR-7M, un corpus de 7.047.666 muestras SAR. La arquitectura es compatible con DINOv3, con entradas de un canal, RoPE y cuatro tokens de registro. El repo ocupa 0,5 GB y está pensado para extracción de características y inicialización de tareas posteriores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ViT-S/16 y ViT-B/16 (Vision Transformer) |
-| Parametros totales | no disponible |
+| Arquitectura | ViT (S/16 y B/16) compatible con DINOv3, autodestilación profesor–estudiante, RoPE y 4 tokens de registro |
+| Parametros totales | no disponible (repo de 0,5 GB; ViT-S/16 y ViT-B/16) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, no de texto) |
+| Longitud de contexto | no aplica (encoder de visión; entrada 224 x 224, patch 16) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (segun metadatos; no aplica a un modelo de vision) |
-| Licencia | no disponible (pendiente de revision de procedencia; no se afirma licencia MIT) |
-| Formato de pesos | PyTorch state dict (.pth) |
+| Idiomas soportados | en (metadatos del modelo; la tarea es visión, no texto) |
+| Licencia | no disponible (el autor indica que la declaración de licencia de los pesos está pendiente) |
+| Formato de pesos | `.pth` (state dict de PyTorch, solo backbone del teacher) |
 
 ## Arquitectura y entrenamiento
 
-Los modelos DINOSAR son Vision Transformers con patch size 16 y una sola canal de entrada. Incluyen cuatro register tokens, un componente que se ha mostrado util para reducir artefactos en las representaciones de ViT. Se ofrecen dos tamanos: ViT-S/16, con dimension de CLS de 384, y ViT-B/16, con dimension de CLS de 768. Ambos se preentrenaron sobre el dataset UniSAR-7M, compuesto por 7.047.666 imagenes SAR, durante 60 epocas. El metodo de preentrenamiento emplea CAMC (Content-Aware View Construction), una estrategia de construccion de vistas conscientes del contenido para aprendizaje autosupervisado.
+Los backbones son Vision Transformers con entrada de un solo canal, tamaño de parche 16, embeddings posicionales rotatorios (RoPE) y cuatro tokens de registro, siguiendo la arquitectura compatible con DINOv3 bajo una receta de autodestilación de una sola etapa. El profesor procesa las vistas globales y el estudiante todas las vistas; el profesor se actualiza por media móvil exponencial (EMA) del estudiante. Los objetivos combinan destilación DINO a nivel de imagen, destilación iBOT a nivel de parche y regularización KoLeo, con normalización Sinkhorn–Knopp en los objetivos del profesor y softmax en las predicciones del estudiante.
 
-Los checkpoints publicados contienen exclusivamente el backbone del teacher, sin cabezas de proyeccion ni estados del optimizador. Esto los hace adecuados para extraccion de caracteristicas e inicializacion de tareas posteriores, pero no para reanudar el entrenamiento de forma exacta. Los tamanos de batch efectivos fueron 1280 para ViT-S y 1536 para ViT-B, lo que explica los distintos numeros de pasos de entrenamiento (330360 y 275340, respectivamente). No se menciona ningun proceso de RLHF o DPO, al tratarse de un modelo de vision.
+El preentrenamiento usa UniSAR-7M (7.047.666 muestras SAR) durante 60 épocas. El ViT-S/16 alcanza el paso 330.360 con batch efectivo 1280 y el ViT-B/16 el paso 275.340 con batch efectivo 1536. La construcción de vistas CAMC deriva mapas de contenido estructural de respuestas de gradiente de razón multiescala y muestrea vistas equilibrando contenido de dispersión, proximidad a anclas y diversidad de cobertura. Los archivos publicados contienen únicamente los state dicts del backbone del teacher, sin cabezas de proyección ni estados del optimizador, por lo que no permiten reanudar el entrenamiento exacto.
 
 ## Capacidades
 
-- Extraccion de caracteristicas (feature extraction) de imagenes SAR, devolviendo tanto el token CLS normalizado (`x_norm_clstoken`) como los tokens de parches normalizados (`x_norm_patchtokens`).
-- Inicializacion de modelos para tareas downstream de vision por computador aplicadas a SAR.
-- Soporte de preprocesamiento especifico para clasificacion: imagenes en escala de grises, redimensionado preservando la relacion de aspecto y relleno con ceros hasta 224x224, conversion a tensor en [0, 1] y normalizacion con media 0.219 y desviacion estandar 0.220.
-- No es un modelo generativo de texto, por lo que no soporta tool calling, function calling ni razonamiento multi-paso en lenguaje natural.
-- No dispone de capacidades de vision en el sentido de un modelo vision-language; es exclusivamente un encoder de imagenes SAR.
-- Las capacidades multilingues no aplican, aunque los metadatos del repositorio indican `language: en` en la model card.
+- Extracción de características globales de imagen SAR mediante el token CLS (`x_norm_clstoken`).
+- Extracción de características espaciales densas por parche (`x_norm_patchtokens`), útiles para segmentación y detección.
+- Inicialización de backbones para ajuste fino en clasificación, detección, segmentación y recuperación imagen–texto.
+- Aprendizaje autosupervisado sin etiquetas, lo que permite aprovechar corpus SAR no anotados.
+- Procesamiento de imágenes SAR de un solo canal con preprocesado específico (escala de grises, resize preservando relación de aspecto, padding a cero hasta 224 x 224, normalización con media 0,219 y desviación 0,220).
+- No es un modelo generativo: no hay generación de texto, tool calling, agentes ni razonamiento multi-paso.
+- No incluye capacidades multimodales ni de audio.
 
 ## Casos de uso
 
-- Clasificacion de cobertura terrestre en imagenes SAR: se puede utilizar el encoder para extraer caracteristicas de una imagen y entrenar un clasificador lineal o un MLP sobre el token CLS. Es adecuado porque el preentrenamiento autosupervisado proporciona representaciones robustas sin necesidad de etiquetas.
-- Deteccion de cambios en la superficie terrestre: comparar los embeddings de dos imagenes SAR de la misma zona adquiridas en fechas distintas permite identificar areas alteradas. La capacidad de generar tokens de parches facilita el analisis a nivel de region.
-- Deteccion de objetos en imagenes SAR (barcos, vehiculos, infraestructuras): emplear el backbone DINOSAR como base para modelos de deteccion como Faster R-CNN o DETR. El preentrenamiento en un gran corpus SAR reduce la necesidad de datos anotados.
-- Segmentacion semantica de imagenes SAR: usar los tokens de parches como entrada a un decodificador denso (por ejemplo, U-Net o FPN). La representacion por parches se alinea bien con tareas por pixel.
-- Inicializacion de modelos en escenarios con pocos datos etiquetados: el preentrenamiento en 7 millones de imagenes permite transferir conocimiento a dominios SAR especificos con conjuntos pequenos de anotaciones.
-- Investigacion en aprendizaje autosupervisado para teledeteccion: comparar DINOSAR con otros encoders SAR preentrenados o con modelos de imagenes opticas para estudiar la transferibilidad de representaciones entre dominios.
+- Clasificación de escenas SAR: usar el token CLS como entrada a un clasificador lineal o MLP ligero entrenado con pocas etiquetas, aprovechando que el backbone ya ha aprendido representaciones discriminativas del corpus UniSAR-7M.
+- Segmentación semántica de imágenes SAR: alimentar los tokens de parche a una cabeza de segmentación (por ejemplo, decodificador tipo UPerNet) para delimitar agua, cultivos, infraestructura urbana o zonas inundadas.
+- Detección de objetos sobre SAR: inicializar el backbone de un detector (por ejemplo, Faster R-CNN o DETR adaptado a un canal) y ajustar con anotaciones de barcos, vehículos o edificios.
+- Recuperación imagen–texto en teledetección: congelar el encoder y entrenar una proyección conjunta con un encoder de texto para búsqueda semántica sobre archivos SAR.
+- Preetiquetado y muestreo activo: extraer embeddings de un archivo SAR no anotado y agruparlos para seleccionar las muestras más informativas que revisar manualmente, reduciendo el coste de anotación.
+- Monitorización de cambios: comparar características de parche entre adquisiciones SAR de la misma zona en fechas distintas para detectar cambios estructurales en superficie.
+- Control de calidad del corpus: detectar duplicados o imágenes anómalas en un archivo SAR calculando distancias entre embeddings CLS.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que este upload no constituye una nueva evaluacion de benchmarks y que se necesitan ajustes de preprocesamiento y evaluacion especificos para reproducir los resultados del paper original.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio tiene un tamano de 0.4 GB, lo que sugiere que los pesos son relativamente pequenos, pero no se proporcionan datos de consumo de memoria.
-- GPU recomendadas: no disponibles en la informacion.
-- Capacidad para ejecutarse en GPUs de consumo: probablemente si, dado el tamano del repositorio, pero no se confirma.
-- Opciones de despliegue: no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI. El modelo requiere el paquete Python DINOSAR del repositorio fuente y PyTorch para cargar los pesos. La inferencia se puede realizar en GPU o CPU usando el codigo proporcionado.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial; por el tamaño de los backbones (ViT-S/16 y ViT-B/16) la inferencia en FP32 a 224 x 224 es viable en GPUs de consumo, aunque no se publican cifras concretas.
+- GPU recomendadas: no disponible. Por tamaño, un ViT-B/16 cabe con holgura en RTX 3090, RTX 4090, A100 y H100; un ViT-S/16 cabe en GPUs de gama media.
+- Cabe en GPU de consumo: previsiblemente sí para ambos checkpoints, aunque el dato no está confirmado por el autor.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI. La carga se realiza con el paquete Python `dinosar` (`load_backbone_from_config`) y `huggingface_hub`; no requiere `AutoModel` de Transformers.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Por tanto, esta seccion se indica como no disponible.
+| Modelo | Arquitectura | Parametros | Contexto/entrada | Preentrenamiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| DINOSAR (ViT-S/16, ViT-B/16) | ViT DINOv3-compatible, 1 canal, RoPE, 4 registros | no disponible | 224 x 224, patch 16 | Autosupervisado, UniSAR-7M (7,05 M muestras), 60 épocas | no disponible (pendiente) | Hugging Face, pesos `.pth` |
+| DINOv3 (Meta) | ViT, 3 canales | no disponible | no disponible | Autosupervisado a gran escala en imágenes naturales | no disponible | Pesos públicos |
+| Otros encoders SAR autosupervisados | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de benchmarks que permitan una comparación cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- La licencia de los pesos no esta resuelta. La model card indica que no se afirma ninguna licencia MIT y que la declaracion de licencia esta pendiente de revision de procedencia. El uso comercial es incierto.
-- Los checkpoints contienen solo el backbone del teacher, sin cabezas de proyeccion ni estados del optimizador. No se puede reanudar el entrenamiento de forma exacta.
-- No se ha realizado una evaluacion de benchmarks en este repositorio. Para reproducir los resultados del paper se requieren configuraciones de preprocesamiento y evaluacion especificas.
-- La convencion de entrada es estricta: un canal, patch size 16, redimensionado y relleno a 224x224, normalizacion con media 0.219 y desviacion 0.220. No se deben usar valores SAR complejos sin el preprocesamiento adecuado.
-- No se mencionan sesgos conocidos, pero al estar entrenado en el dataset UniSAR-7M, el modelo puede presentar limitaciones en regiones o tipos de escenas no representadas en dicho corpus.
-- El riesgo de alucinacion no aplica, ya que no es un modelo generativo de texto.
-- Las limitaciones de contexto o idioma no aplican al tratarse de un modelo de vision.
+- Licencia no declarada: el autor indica que la declaración de licencia de los pesos está pendiente, por lo que no se puede confirmar el uso comercial.
+- Los pesos son solo el backbone del teacher; no incluyen cabezas de proyección ni estados del optimizador, así que no sirven para reanudar el entrenamiento exacto.
+- No son detectores, segmentadores ni modelos imagen–texto completos: requieren cabezas específicas, anotaciones y protocolos de entrenamiento.
+- El preprocesado es estricto (un canal, escala de grises, resize con padding a 224 x 224, normalización con media 0,219 y desviación 0,220); usar otras estadísticas degrada las representaciones.
+- Las estadísticas de normalización describen la representación de imagen preparada, no mediciones SAR complejas en bruto.
+- Las tareas de predicción densa tienen sus propios protocolos de preprocesado documentados en el código compañero.
+- No hay datos publicados de sesgos, robustez ante distintas bandas, polarizaciones o resoluciones SAR, ni de rendimiento fuera del dominio UniSAR-7M.
+- El modelo no es generativo y no soporta texto, tool calling ni agentes; los metadatos de idioma (`en`) no implican capacidades lingüísticas.
+- Sin benchmarks públicos, no es posible validar el rendimiento frente a alternativas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/YTang/DINOSAR
-- Repositorio de codigo fuente: mencionado en la model card como `DINOSAR_official/DINOSAR`, pero no se proporciona URL. Enlace no disponible.
+- Modelo en Hugging Face: https://huggingface.co/YTang/DINOSAR
+- Dataset UniSAR-7M: https://huggingface.co/datasets/YTang/UniSAR-7M
+- Página del proyecto: https://ehehe.cn/DINOSAR/
+- Artículo (DOI): https://doi.org/10.1080/17538947.2026.2757416
+- Repositorio de código compañero: `DINOSAR_official/DINOSAR` (referenciado en la model card, sin URL directa disponible)

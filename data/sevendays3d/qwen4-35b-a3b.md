@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje causal con codificador de visión desarrollado por Qwen Team (Alibaba) y publicado en diciembre de 2026. Se trata de un modelo híbrido de arquitectura MoE (Mixture of Experts) que combina atención lineal y atención dispersa, con 35B parámetros totales y 3B activos por token, más 20B parámetros de embeddings n-gram y 2B adicionales de MTP (Multi-Token Prediction). Su rasgo más destacado es un contexto nativo de 1.048.576 tokens, pensado para tareas agénticas de larga duración y para inferencia eficiente en producción.
+Qwen4-35B-A3B es un modelo de lenguaje multimodal con arquitectura de mezcla de expertos (MoE) desarrollado por el equipo Qwen (Alibaba). El repositorio analizado, SevenDays3D/Qwen4-35B-A3B, es una cuantización en formato GGUF del modelo original Qwen/Qwen4-35B-A3B, publicada por el usuario SevenDays3D para facilitar la inferencia local en hardware de consumo. El modelo resuelve el problema de equilibrar capacidad y eficiencia: con unos 57 mil millones de parámetros totales pero solo unos 3,8 mil millones activos por token, ofrece un rendimiento propio de modelos mucho mayores con un coste de cómputo reducido.
 
-La ficha que nos ocupa corresponde a una cuantización GGUF publicada por el usuario SevenDays3D, no al modelo original. El repositorio contiene pesos cuantizados en formato GGUF derivados del modelo base Qwen/Qwen4-35B-A3B, con licencia Apache 2.0 y declaración de idioma ruso. El dato de parámetros reales en safetensors asciende a 56.376.690.560, coherente con la suma de los 35B del transformer más los 20B de embeddings n-gram y los 2B de MTP.
+La arquitectura combina atención híbrida (Gated DeltaNet y Qwen Sparse Attention a lo largo de 40 capas), una ventana de contexto nativa de 1.048.576 tokens, embeddings N-gram por capa (PLE) y un módulo de predicción multi-token (MTP) para decodificación especulativa. Además integra un Vision Transformer para procesar imágenes y vídeo de forma nativa, y expone un parámetro `reasoning_effort` para controlar la profundidad del razonamiento antes de generar.
 
-Es relevante ahora porque combina contexto de un millón de tokens, un modo de razonamiento configurable (`reasoning_effort` con niveles xhigh/high/low/off) y soporte para despliegue en vLLM, SGLang, llama.cpp, Ollama y MLX, lo que lo sitúa como candidato para pipelines agénticos y de generación de código de gran ventana.
+Es relevante ahora porque permite desplegar un modelo de clase 35B activos con contexto de un millón de tokens y capacidades multimodales y agénticas en entornos locales, con licencia Apache 2.0 y compatibilidad con los principales motores de inferencia (vLLM, SGLang, llama.cpp, Ollama, MLX).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: Gated DeltaNet (atención lineal) + Qwen Sparse Attention, MoE con 256 expertos (8+1 activos), 40 capas |
-| Parametros totales | 56.376.690.560 (35B transformer + 20B embeddings n-gram + 2B MTP) |
-| Parametros activos | 3B |
+| Arquitectura | Transformer causal multimodal con MoE y atención híbrida (Gated DeltaNet + Qwen Sparse Attention), 40 capas |
+| Parametros totales | ~56.376.690.560 (según safetensors); ~57 mil millones según model card |
+| Parametros activos | ~3,8 mil millones por token (8 expertos enrutados + 1 compartido de 256) |
 | Longitud de contexto | 1.048.576 tokens (nativo) |
-| Tipos de cuantizacion | GGUF (variantes no especificadas en la model card del repositorio) |
-| Idiomas soportados | Ruso (declarado en el repositorio); idiomas del modelo base no detallados |
+| Tipos de cuantizacion | GGUF (el repo es una cuantización GGUF; niveles concretos no disponibles) |
+| Idiomas soportados | Ruso declarado en la model card; cobertura multilingüe del modelo base no detallada |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repositorio de cuantización); el modelo base se distribuye en safetensors |
+| Formato de pesos | GGUF (repo de cuantización); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura híbrida de 40 capas que combina Gated DeltaNet, un mecanismo de atención lineal, con Qwen Sparse Attention. La capa MoE contiene 256 expertos con 8+1 expertos activos por token, lo que permite un cómputo efectivo de 3B parámetros sobre un total de 35B en el transformer. A esto se suman 20B parámetros de embeddings n-gram y 2B de MTP, orientados a mejorar la eficiencia por token y a reducir el coste del caché KV en contextos largos.
+El modelo es un transformer causal con mezcla de expertos. La red MoE principal concentra unos 35 mil millones de parámetros, a los que se suman unos 20,5 mil millones correspondientes a la tabla de embeddings N-gram por capa (PLE), que codifica bigramas y trigramas en la segunda capa del decodificador, y entre 1 y 2 mil millones del módulo de predicción multi-token (MTP). En cada token se activan 8 expertos enrutados más uno compartido de un total de 256. Las 40 capas alternan Gated DeltaNet y Qwen Sparse Attention, lo que reduce el tamaño del KV-cache y acelera el procesamiento de secuencias largas mediante muestreo disperso de tokens.
 
-La model card menciona mejoras en eficiencia de tokens y reducción del caché, así como soporte para el parámetro `reasoning_effort` con cuatro niveles (xhigh, high, low, off). No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. Tampoco se especifican innovaciones adicionales como decodificación especulativa más allá del componente MTP.
+El módulo MTP actúa como decodificación especulativa para acelerar la generación. El modelo incorpora un Vision Transformer para el procesamiento nativo de imágenes y vídeo. No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO. La model card del repositorio cuantizado remite a la card oficial del modelo base para estos detalles.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento configurable mediante `reasoning_effort` (xhigh/high/low/off).
-- Codificación y generación de código, con especial énfasis en frontend según la model card.
-- Capacidades de visión gracias al codificador visual integrado.
-- Tareas de razonamiento agéntico multi-paso y de larga duración.
-- Contexto nativo de 1M tokens para documentos y conversaciones extensas.
-- Aplicaciones declaradas en 3D y desarrollo de videojuegos.
-- Compatibilidad con tool calling y function calling (implícita en el enfoque agéntico del modelo base; no detallada explícitamente en la información disponible).
-- Soporte multilingüe del modelo base no detallado; el repositorio declara únicamente ruso.
+- Generación de texto de gran extensión y conversación multi-turno con contexto de hasta 1.048.576 tokens.
+- Razonamiento controlable mediante el parámetro `reasoning_effort` con niveles `xhigh`, `high`, `low` y `off`.
+- Procesamiento multimodal nativo de imágenes y vídeo mediante Vision Transformer integrado.
+- Generación de imágenes en formato SVG según la model card.
+- Capacidades agénticas y de razonamiento multi-paso orientadas a tareas complejas.
+- Compatibilidad con tool calling y function calling a través de los motores de inferencia soportados (vLLM, SGLang, Transformers).
+- Decodificación especulativa mediante el módulo MTP para reducir latencia.
+- Soporte declarado de ruso; cobertura de otros idiomas no detallada en la información disponible.
 
 ## Casos de uso
 
-- Análisis de repositorios completos: con 1M tokens de contexto, el modelo puede ingerir bases de código extensas y responder preguntas de arquitectura o refactorización sin trocear el código en fragmentos.
-- Agentes autónomos de larga duración: el modo `reasoning_effort` permite ajustar el coste cognitivo por paso, y el contexto de 1M tokens mantiene el historial de acciones y observaciones sin truncar.
-- Generación de frontend: la model card destaca el uso en frontend, por lo que encaja en pipelines que generan componentes UI, maquetación y estilos a partir de especificaciones.
-- Asistencia en desarrollo de videojuegos y 3D: generación de lógica de juego, scripts y descripciones de escenas, con soporte de visión para interpretar capturas o referencias visuales.
-- Procesamiento de documentación técnica masiva: resumen y extracción de información de manuales, normativas o contratos de cientos de miles de tokens en una sola pasada.
-- Despliegue local en estaciones de trabajo: la disponibilidad de GGUF permite ejecutar el modelo cuantizado con llama.cpp u Ollama en hardware de gama alta sin GPU de datacenter.
-- Atención al cliente con contexto largo: conversaciones multi-turno con historial extenso e integración de herramientas mediante function calling.
+- Análisis de documentación extensa: con un millón de tokens de contexto, el modelo puede ingerir manuales técnicos, expedientes o bases de código completas en una sola pasada sin fragmentación, lo que resulta adecuado para resumen y extracción de información sobre corpus muy largos.
+- Asistentes de código en producción: su soporte de tool calling y su integración con vLLM y SGLang permiten conectarlo a pipelines de CI/CD para revisión automática de cambios, generación de tests y explicación de errores.
+- Atención al cliente automatizada: la ventana de contexto larga y el modo conversacional permiten mantener historiales de conversación extensos y consultar bases de conocimiento internas en la misma sesión.
+- Procesamiento de vídeo e imagen: el Vision Transformer integrado habilita tareas de descripción, moderación de contenido o extracción de información de material audiovisual sin un modelo auxiliar.
+- Agentes autónomos multi-paso: el control de `reasoning_effort` permite ajustar la profundidad de razonamiento según el coste aceptable, útil en orquestación de tareas con planificación y ejecución de herramientas.
+- Despliegue local en estaciones de trabajo: al distribuirse en GGUF y ser compatible con llama.cpp, Ollama y MLX, puede ejecutarse en equipos con GPU de consumo para prototipado y entornos con requisitos de privacidad.
+- Generación de diagramas y recursos vectoriales: la capacidad declarada de generar SVG permite producir esquemas y gráficos directamente en formato vectorial.
 
 ## Benchmarks y rendimiento
 
@@ -54,26 +54,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio GGUF ocupa 260,2 GB, lo que da una idea del tamaño de los pesos cuantizados agregados; la variante concreta de cuantización no se detalla.
-- Con 35B parámetros en el transformer y 3B activos, la VRAM necesaria para inferencia depende fuertemente de la cuantización elegida; no se dispone de cifras oficiales.
-- GPU recomendadas: no disponible en la información proporcionada. Por el tamaño del repositorio, se requiere hardware de gama alta o múltiples GPU.
-- Encaje en GPU de consumo: no confirmado; el volumen de pesos (260 GB) sugiere que las variantes de menor cuantización podrían requerir varias GPU de consumo o una GPU profesional con suficiente VRAM.
-- Opciones de despliegue declaradas: Transformers, vLLM, SGLang, TokenSpeed, llama.cpp, Ollama y MLX.
-- Latencia y throughput estimados: no disponible.
+- El repositorio ocupa 260,2 GB, lo que corresponde a la suma de los ficheros GGUF publicados; el tamaño de cada cuantización individual no está detallado en la información disponible.
+- VRAM estimada: no disponible con precisión. Para un modelo de ~57 mil millones de parámetros, una cuantización de 4 bits requeriría del orden de 30-35 GB de VRAM, y una de 8 bits en torno a 60 GB; estas cifras son estimaciones orientativas y no proceden de la model card.
+- GPU recomendadas: no especificadas por el autor. Por tamaño, un despliegue completo en precisión reducida encajaría en A100 80 GB o H100; las cuantizaciones más agresivas podrían caber en configuraciones multi-GPU de consumo.
+- Compatibilidad con GPU de consumo: no confirmada en la información disponible; dependerá del nivel de cuantización concreto.
+- Opciones de despliegue: Transformers, vLLM, SGLang, TokenSpeed, llama.cpp, Ollama y MLX, según la model card.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones de modelos alternativos que permitan una comparación rigurosa.
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B (este repo, GGUF) | ~57B | ~3,8B | 1.048.576 | Apache 2.0 | GGUF |
+| Qwen/Qwen4-35B-A3B (base) | ~57B | ~3,8B | 1.048.576 | Apache 2.0 | safetensors |
+
+No se dispone en la información proporcionada de datos de rendimiento ni de especificaciones de otros modelos comparables de la misma categoría, por lo que la comparación con alternativas externas se indica como no disponible.
 
 ## Limitaciones y advertencias
 
-- El repositorio es una cuantización de terceros (SevenDays3D), no la distribución oficial de Qwen; la fidelidad respecto al modelo base no está verificada en la información disponible.
-- La model card del repositorio declara únicamente el idioma ruso, lo que puede implicar un rendimiento degradado en castellano u otros idiomas respecto al modelo base.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan evaluaciones de fiabilidad en la información disponible.
-- No se detallan sesgos conocidos ni evaluaciones de seguridad.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base Qwen/Qwen4-35B-A3B antes de uso comercial.
-- El contexto de 1M tokens puede degradar la calidad en el extremo superior de la ventana; no se aportan datos de rendimiento por longitud.
-- El tamaño del repositorio (260 GB) complica el despliegue en entornos con almacenamiento limitado.
+- La model card declara únicamente ruso como idioma; el rendimiento en castellano u otros idiomas no está garantizado ni documentado.
+- Riesgo de alucinación inherente a los modelos generativos; no se documentan medidas específicas de mitigación.
+- Los sesgos conocidos del modelo no se detallan en la información disponible.
+- El repositorio es una cuantización de terceros (SevenDays3D): puede introducir degradación respecto al modelo base, y su calidad no está avalada por el equipo Qwen.
+- No se especifican los niveles de cuantización GGUF incluidos ni sus métricas de perdigón, lo que dificulta elegir el fichero adecuado.
+- La ventana de contexto de un millón de tokens exige memoria considerable para el KV-cache; en la práctica el contexto efectivo dependerá del hardware y del motor de inferencia.
+- Aunque la licencia es Apache 2.0 y permite uso comercial, conviene verificar las condiciones del modelo base original antes de un despliegue en producción.
+- La model card cita como fuente la card de Qwen/Qwen3.6-35B-A3B, lo que genera ambigüedad sobre la correspondencia exacta entre la documentación y los pesos publicados.
 
 ## Enlaces
 

@@ -2,86 +2,89 @@
 
 ## Resumen
 
-`arnhemlabs/ms-marco-minilm-int8-weightonly` es una cuantización int8 weight-only en formato ONNX del cross-encoder `cross-encoder/ms-marco-MiniLM-L6-v2`, un reranker de recuperación de información. Dado un par (consulta, pasaje), el modelo devuelve un único logit de relevancia: cuanto mayor es el valor, más relevante es el pasaje para la consulta. Lo publica el usuario `arnhemlabs` como componente in-process del motor de memoria Remanence (ADR-016 y su enmienda 1), que lo carga desde una revisión fijada y verifica cada fichero contra su SHA-256.
+ms-marco-minilm-int8-weightonly es una cuantización int8 weight-only del cross-encoder `cross-encoder/ms-marco-MiniLM-L6-v2`, un reranker entrenado sobre la tarea MS MARCO Passage Ranking. Lo publica arnhemlabs como componente del motor de memoria Remanence, que lo carga en proceso para reordenar pasajes recuperados por un retriever de primera etapa. El modelo recibe un par (query, pasaje) tokenizado y devuelve un único logit de relevancia: cuanto mayor, más pertinente es el pasaje para la consulta.
 
-El modelo base es un transformer MiniLM de 6 capas derivado de `microsoft/MiniLM-L6-v2`, afinado sobre el corpus MS MARCO para la tarea de reordenación de pasajes. La cuantización reduce el peso del fichero ONNX a unos 59,5 MB (0,1 GB de repositorio), manteniendo activaciones y cómputo en FP32, lo que permite ejecutar el reranker en CPU o en GPU modesta con un coste de memoria muy bajo.
+La relevancia práctica de esta ficha es acotada pero concreta: no es un modelo generativo ni un LLM, sino una pieza de infraestructura de búsqueda. Su interés radica en que reduce el peso de los pesos a 8 bits manteniendo activaciones y cómputo en FP32, lo que abarata el despliegue en CPU vía ONNX Runtime sin reentrenar ni alterar el tokenizador original. El repositorio ocupa unos 0,1 GB y el único artefacto de modelo es un `model.onnx` de 59.497.949 bytes.
 
-Su relevancia actual es práctica: los pipelines de RAG y búsqueda híbrida necesitan un reranker barato y determinista que pueda ejecutarse en proceso, sin servicio externo. Esta variante int8 conserva la firma de entrada del original (`input_ids`, `attention_mask`, `token_type_ids`) y la salida de un logit por par, de modo que es un reemplazo directo del export FP32 con menor huella de disco y de memoria.
+La arquitectura subyacente es un transformer MiniLM de 6 capas con alrededor de 22,7 millones de parámetros (dato no declarado en la model card, estimado a partir del modelo base). La licencia declarada es Apache-2.0, aunque conviene leer con atención la sección de advertencias sobre los términos del dataset MS MARCO.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer cross-encoder MiniLM de 6 capas (base: `cross-encoder/ms-marco-MiniLM-L6-v2`) |
-| Parametros totales | no disponible (el modelo base MiniLM-L6 ronda los 22,7 M, dato no declarado en la model card) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la model card (el modelo base se entrena con pares de hasta 512 tokens) |
-| Tipos de cuantizacion | int8 weight-only (MatMulNBits, `bits=8`, `block_size=128`, `is_symmetric=True`); activaciones y cómputo en FP32 |
-| Idiomas soportados | no disponible (el corpus MS MARCO es mayoritariamente inglés) |
+| Arquitectura | Transformer cross-encoder (MiniLM, 6 capas) sobre modelo base `cross-encoder/ms-marco-MiniLM-L6-v2` |
+| Parámetros totales | no disponible (el modelo base MiniLM-L6-v2 ronda los 22,7 M) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la model card (el modelo base admite secuencias de 512 tokens) |
+| Tipos de cuantización | int8 weight-only (MatMulNBits, `bits=8`, `block_size=128`, simétrica); activaciones y cómputo en FP32 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
 | Formato de pesos | ONNX (`model.onnx` con pesos int8 embebidos) + `tokenizer.json` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del cross-encoder original: un transformer MiniLM de 6 capas que procesa conjuntamente la consulta y el pasaje como una única secuencia con segmentos (`token_type_ids`) y produce una representación agregada que se proyecta a un logit escalar de relevancia. No hay generación ni decodificación; es una tarea de clasificación/regresión sobre pares.
+El modelo es un cross-encoder basado en MiniLM de 6 capas. A diferencia de un bi-encoder, procesa conjuntamente la consulta y el pasaje en una sola pasada y produce un logit escalar de relevancia, lo que permite modelar interacciones token a token entre ambos. La entrada son tres tensores int64 de forma `[batch, sequence]`: `input_ids`, `attention_mask` y `token_type_ids`; la salida es un logit por par.
 
-El entrenamiento no lo realiza el autor de esta ficha: se hereda íntegramente del modelo base `cross-encoder/ms-marco-MiniLM-L6-v2` en la revisión `c5ee24cb16019beea0893ab7796b1df96625c6b8`. La modificación introducida es exclusivamente la cuantización: se parte del export FP32 `onnx/model.onnx` del repositorio original, verificado por SHA-256, y se aplica `MatMulNBitsQuantizer` de onnxruntime con 8 bits, bloques de 128 y cuantización simétrica. Las matrices `MatMul` pasan a `MatMulNBits` con pesos de 8 bits, mientras que las activaciones y el cómputo permanecen en FP32. El `tokenizer.json` se copia byte a byte del original. El script de exportación (`scripts/export-models.sh` en el repositorio Remanence, commit `767aa23`) fija las versiones de `onnx==1.23.2`, `onnxruntime==1.31.1`, `numpy==2.5.4`, `onnx-ir==1.1.0` y `tokenizers==0.23.3`, lo que hace la conversión reproducible.
+El entrenamiento original corresponde al modelo base `cross-encoder/ms-marco-MiniLM-L6-v2`, que según su model card se entrenó sobre MS MARCO Passage Ranking y declara `cross-encoder/ms-marco-MiniLM-L12-v2` como modelo base. Esta versión concreta no reentrena nada: aplica una cuantización post-entrenamiento con `MatMulNBitsQuantizer` de ONNX Runtime (8 bits, bloque de 128, simétrica), convirtiendo las matrices de las capas MatMul en `MatMulNBits` mientras las activaciones permanecen en FP32. El proceso está completamente fijado: revisión `c5ee24cb16019beea0893ab7796b1df96625c6b8` del origen, verificaciones SHA-256 de los ficheros de entrada, y un entorno con versiones pinneadas (`onnx==1.23.2`, `onnxruntime==1.31.1`, `numpy==2.5.4`, `onnx-ir==1.1.0`, `tokenizers==0.23.3`). El `tokenizer.json` es idéntico byte a byte al del origen.
 
 ## Capacidades
 
-- Puntuación de relevancia consulta-pasaje: devuelve un logit por par, útil para reordenar candidatos recuperados por un retriever de primera etapa.
-- Clasificación de pares de texto: pipeline `text-classification` con salida de una sola dimensión.
-- Ejecución en proceso vía ONNX Runtime, sin dependencia de frameworks de deep learning pesados.
-- Inferencia por lotes: las entradas son tensores int64 de forma `[batch, sequence]`, por lo que admite batching.
-- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso, visión ni audio.
-- Capacidad multilingüe: no declarada; el corpus de entrenamiento del base es en inglés.
+- Puntuación de relevancia query-pasaje: devuelve un logit por par, útil para reordenar resultados de un retriever de primera etapa.
+- Reranking en pipelines de búsqueda y RAG: segunda etapa tras recuperación por BM25, embeddings o híbrida.
+- Clasificación de pares de texto en sentido amplio (la pipeline declarada es `text-classification`).
+- Ejecución en CPU mediante ONNX Runtime, sin necesidad de GPU.
+- No soporta generación de texto, tool calling, agentes, visión ni audio: es un modelo discriminativo, no generativo.
+- Capacidades multilingües: no disponibles; el modelo base está orientado a inglés por el corpus MS MARCO.
 
 ## Casos de uso
 
-- Reordenación en pipelines RAG: tras recuperar los N candidatos de un índice vectorial o BM25, el cross-encoder puntúa cada par (consulta, fragmento) y se conservan los K mejores; su tamaño reducido permite ejecutarlo en la misma máquina que el retriever.
-- Búsqueda documental interna: en un buscador corporativo, se usa como segunda etapa para desempatar resultados con señal semántica fina, con latencia baja al correr en CPU.
-- Filtrado de contexto antes de un LLM: se descartan pasajes con logit bajo antes de construir el prompt, reduciendo tokens de entrada y coste de inferencia del modelo generativo.
-- Sistemas de memoria de agentes: es el reranker del motor Remanence, que selecciona recuerdos relevantes para inyectarlos en el contexto de un agente.
-- Despliegue en entornos sin GPU: al ser ONNX int8 con cómputo FP32, funciona en servidores CPU-only y en dispositivos de borde donde un reranker FP32 más grande no cabría.
-- Evaluación offline de recuperadores: sirve para medir la calidad de un retriever comparando el ranking reordenado frente al original con métricas como MRR o nDCG.
-- Verificación de integridad en producción: los SHA-256 publicados permiten fijar la revisión exacta del artefacto en un pipeline de despliegue.
+- Reranking en sistemas RAG: tras recuperar los 50-100 pasajes más similares con un bi-encoder, el cross-encoder reordena y se conservan los 5-10 mejores para el prompt del LLM. La puntuación conjunta query-pasaje corrige falsos positivos típicos de la similitud vectorial.
+- Búsqueda documental interna: en un buscador corporativo sobre Elasticsearch u OpenSearch, se usa como etapa de reordenación de los resultados de BM25, mejorando la precisión en las primeras posiciones sin reindexar el corpus.
+- Motor de memoria para agentes (caso de uso original): el motor Remanence lo carga en proceso y lo activa opcionalmente para seleccionar los recuerdos más relevantes antes de inyectarlos en el contexto del agente.
+- Filtrado de candidatos en pipelines de anotación: dado un conjunto de pares (pregunta, respuesta candidata), puntuar y descartar los que quedan por debajo de un umbral antes de una revisión humana.
+- Deduplicación y near-duplicate detection: puntuar pares de pasajes para detectar contenidos redundantes en un corpus antes de indexar.
+- Evaluación offline de retrievers: usar el logit como métrica proxy de relevancia para comparar configuraciones de recuperación sin anotación humana continua.
+- Despliegue en entornos sin GPU: al ser ONNX int8 y CPU-friendly, encaja en funciones serverless o contenedores pequeños donde no hay acelerador disponible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de nDCG, MRR ni comparaciones de latencia o throughput frente al export FP32.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de calidad (MRR@10, nDCG@10, latencia) ni comparación con el modelo FP32 original.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB; el fichero `model.onnx` ocupa 59.497.949 bytes y las activaciones son de un modelo de 6 capas con dimensión oculta pequeña.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria libre; no requiere A100 ni H100. Una RTX 4090 o una T4 están sobradamente dimensionadas.
-- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna; también en CPU sin acelerador dedicado.
-- Opciones de despliegue: ONNX Runtime (CPU o GPU), con integración directa en servicios Python; no se distribuye en GGUF, por lo que no es directamente compatible con llama.cpp u Ollama.
+- VRAM: no aplica en el caso típico; el modelo está pensado para CPU. En GPU, el fichero ONNX ocupa ~59,5 MB, por lo que cabría en cualquier GPU con más de 1 GB de memoria.
+- GPU recomendadas: no hay recomendación publicada. Por tamaño, cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) puede ejecutarlo; el cuello de botella será el throughput de pares, no la memoria.
+- CPU: es el entorno natural. El modelo base MiniLM-L6 es conocido por su bajo coste; la cuantización int8 reduce el ancho de banda de memoria de los pesos.
+- Opciones de despliegue: ONNX Runtime (versión fijada 1.31.1), con posibles integraciones en servidores de inferencia compatibles con ONNX. No se distribuyen pesos en GGUF ni safetensors, por lo que llama.cpp, Ollama o vLLM no son aplicables directamente.
 - Latencia y throughput: no disponibles en la información proporcionada.
+- Verificación de integridad: el motor que lo consume comprueba SHA-256 de cada fichero al arrancar; conviene replicar esa verificación en cualquier despliegue propio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| `arnhemlabs/ms-marco-minilm-int8-weightonly` | no disponible (base MiniLM-L6) | no disponible | ONNX int8 weight-only | Apache-2.0 | Reranker cross-encoder, 59,5 MB |
-| `cross-encoder/ms-marco-MiniLM-L6-v2` | no disponible (base MiniLM-L6) | no disponible | PyTorch / ONNX FP32 | Apache-2.0 | Modelo base sin cuantizar; mayor huella |
-| `cross-encoder/ms-marco-MiniLM-L12-v2` | no disponible (base MiniLM-L12) | no disponible | PyTorch / ONNX | Apache-2.0 | 12 capas, mayor coste y presumiblemente mayor calidad; sin datos comparativos en esta ficha |
+| arnhemlabs/ms-marco-minilm-int8-weightonly | ~22,7 M (base) | no disponible (base: 512) | ONNX int8 | Apache-2.0 | Esta ficha; cuantización weight-only |
+| cross-encoder/ms-marco-MiniLM-L6-v2 | ~22,7 M | 512 | PyTorch / ONNX FP32 | Apache-2.0 | Modelo origen, sin cuantizar |
+| cross-encoder/ms-marco-MiniLM-L12-v2 | ~33,4 M | 512 | PyTorch / ONNX | Apache-2.0 | Más capas, mayor coste y habitualmente mejor calidad |
+| BAAI/bge-reranker-base | ~278 M | 512 | PyTorch / ONNX | MIT | Cross-encoder más grande, mayor precisión a mayor coste |
 
-No se dispone de datos de rendimiento comparado entre estas variantes en la información proporcionada.
+No se dispone de métricas comparativas publicadas para esta versión cuantizada; la comparación se limita a parámetros, formato y licencia.
 
 ## Limitaciones y advertencias
 
-- Es un reranker, no un modelo generativo: no puede usarse para responder preguntas ni producir texto.
-- El dominio y el idioma están determinados por el modelo base: entrenado sobre MS MARCO, mayoritariamente en inglés; el rendimiento en castellano no está documentado.
-- La cuantización int8 weight-only puede introducir una degradación pequeña pero no cuantificada del logit respecto al FP32; no se publican métricas de esa diferencia.
-- Riesgo de sesgo heredado del corpus MS MARCO, que refleja las distribuciones y sesgos de los datos de origen.
-- La licencia Apache-2.0 permite uso comercial, pero el repositorio original no incluye fichero LICENSE; esta ficha se apoya en la declaración de licencia de la model card del autor.
-- La model card no documenta la longitud máxima de secuencia soportada por el grafo ONNX exportado; conviene validarla empíricamente antes de producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria del artefacto; se recomienda verificar los SHA-256 publicados.
+- Es un modelo discriminativo: no genera texto, no razona de forma multi-paso y no soporta tool calling. No debe presentarse como un LLM.
+- La cuantización int8 weight-only puede degradar ligeramente la calidad de ranking frente al FP32 original; la model card no publica la magnitud de esa degradación.
+- Idioma: el modelo base está entrenado sobre MS MARCO en inglés; el rendimiento en castellano u otros idiomas no está documentado y probablemente sea inferior.
+- Longitud de contexto: la model card no la declara; el modelo base está limitado a 512 tokens, por lo que pasajes largos deben truncarse.
+- Licencia del modelo: Apache-2.0, pero el modelo base se entrenó sobre MS MARCO, cuyos términos de Microsoft restringen el dataset a investigación no comercial. La model card reproduce esos términos y advierte de que el repositorio no contiene el dataset. Para uso comercial conviene revisar esta cadena con atención legal.
+- El repositorio de origen no incluía fichero LICENSE; el autor añade el texto Apache-2.0 con una nota. Es una interpretación razonable, pero no una cesión explícita del titular original.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de puntuaciones de relevancia poco calibradas fuera de la distribución de MS MARCO.
+- El modelo está pensado para cargarse dentro del motor Remanence; su uso fuera de ese contexto no está documentado por el autor.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de comunidad ni de validación externa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/arnhemlabs/ms-marco-minilm-int8-weightonly
+- Hugging Face: https://huggingface.co/arnhemlabs/ms-marco-minilm-int8-weightonly
 - Modelo base: https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2
-- Revisión del modelo base: `c5ee24cb16019beea0893ab7796b1df96625c6b8`
-- Repositorio Remanence (scripts de exportación, commit `767aa23`): no disponible la URL en la información proporcionada
-- Paper de MS MARCO / MiniLM: no disponible en la información proporcionada
+- Motor Remanence: https://arnhemlabs.com/remanence
+- Términos del dataset MS MARCO: https://microsoft.github.io/msmarco/

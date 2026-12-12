@@ -2,87 +2,85 @@
 
 ## Resumen
 
-Este repositorio contiene un adaptador LoRA sobre el modelo base `openai/gpt-oss-20b`, publicado por el usuario roger33303 bajo licencia Apache 2.0. Segun la propia model card, no se trata de un modelo utilizable: es un *smoke test* de cinco pasos del pipeline de entrenamiento SFT (supervised fine-tuning) v1 y v2, ejecutado en Hugging Face Jobs sobre 2 GPU H200 con la version 1.3.0 de la herramienta Halo. Su unico proposito es verificar que el flujo completo funciona de extremo a extremo: carga de datos, evaluacion, guardado de checkpoints, recarga del mejor checkpoint y publicacion en el Hub.
+Este repositorio contiene un adaptador LoRA de tipo *smoke test* sobre el modelo base `openai/gpt-oss-20b`, publicado por el usuario `roger33303` en el contexto de la competición White Circle Halo (pista `ft-gpt-oss`). Según la propia model card, no se trata de un modelo utilizable: es una comprobación de cinco pasos del pipeline de entrenamiento supervisado (SFT) v1 y v2, ejecutada con la herramienta Halo 1.3.0 sobre 2 GPU H200, cuyo objetivo era verificar que la carga de datos, la evaluación, el guardado de checkpoints, la recarga del mejor checkpoint y el push a Hugging Face funcionan correctamente.
 
-El adaptador resultante esta apenas entrenado (cinco pasos), por lo que su calidad es practicamente identica a la del modelo base y no debe emplearse en produccion ni en evaluaciones de capacidad. Forma parte de un trabajo mayor orientado a auditar brechas de cumplimiento del Reglamento Europeo de IA (EU AI Act) con modelos gpt-oss, del que existen un run completo y una version enviada denominada "v5 Charlie", enlazados desde la propia model card.
+El adaptador está "apenas entrenado" (barely trained) y el autor indica explícitamente que no debe usarse. Su relevancia es, por tanto, metodológica y de trazabilidad: documenta el flujo de trabajo reproducible de un experimento de ajuste fino sobre gpt-oss-20b orientado a auditar brechas de cumplimiento del Reglamento Europeo de IA (EU AI Act), con enlaces al run completo, al modelo presentado a la competición y a un Space con el writeup.
 
-Por su naturaleza de artefacto de prueba, la informacion tecnica disponible es escasa: se conoce el modelo base, la libreria (PEFT), el tamano del repositorio (12,3 GB) y la licencia, pero no hay datos publicados sobre arquitectura del adaptador, datos de entrenamiento, benchmarks ni idiomas soportados.
+El modelo base, `openai/gpt-oss-20b`, es un transformer de tipo mezcla de expertos (MoE) de OpenAI con 20 mil millones de parámetros totales y aproximadamente 3,6 mil millones activos por token, contexto de 131 072 tokens y licencia Apache 2.0. La información proporcionada sobre este repositorio concreto no incluye detalles adicionales de arquitectura, datos de entrenamiento ni evaluación más allá de lo citado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre el modelo base `openai/gpt-oss-20b` (arquitectura del base: no disponible en esta ficha) |
-| Parametros totales | no disponible (el repositorio ocupa 12,3 GB e incluye pesos del adaptador; el base gpt-oss-20b tiene 20 mil millones segun su denominacion) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (heredada del modelo base, sin confirmar en esta ficha) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | LoRA (PEFT) sobre el modelo base `openai/gpt-oss-20b` (transformer MoE) |
+| Parametros totales | no disponible para el adaptador; modelo base: 20 000 millones (20B) |
+| Parametros activos | no disponible para el adaptador; modelo base: ~3,6 mil millones (MoE) |
+| Longitud de contexto | no disponible en el repositorio; modelo base: 131 072 tokens |
+| Tipos de cuantizacion | no disponible (el repositorio contiene pesos safetensors del adaptador) |
+| Idiomas soportados | no disponibles |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); el repositorio incluye tambien logs de tensorboard |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); el repositorio pesa 12,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA entrenado con la libreria PEFT sobre `openai/gpt-oss-20b`. Segun la model card, el entrenamiento consistio en un *smoke test* de cinco pasos ejecutado en Hugging Face Jobs (identificadores `6b13042c`, `6b132783` y `6b132c10` para las pruebas de correccion de plantilla) sobre 2 GPU H200 con la version 1.3.0 de Halo. El objetivo era validar el pipeline SFT v1 y v2: carga de datos, ejecucion de evaluacion, guardado de checkpoints, recarga del mejor checkpoint y push al Hub.
+El artefacto es un adaptador LoRA entrenado con la librería PEFT sobre `openai/gpt-oss-20b`. El pipeline utilizado es Halo 1.3.0 (repositorio `whitecircle/halo`), ejecutado en Hugging Face Jobs con identificadores `6b13042c`, `6b132783` y `6b132c10` sobre 2 GPU H200. Se trata de una prueba de humo de cinco pasos: carga de datos, evaluación, guardado, recarga del mejor checkpoint y push al Hub. No se especifican hiperparámetros, número de tokens de entrenamiento, composición del dataset ni técnicas de alineación adicionales (RLHF/DPO).
 
-No se detalla la composicion del dataset, el numero de tokens de entrenamiento, ni si hubo etapas de RLHF o DPO. El adaptador resultante esta, en palabras del autor, "apenas entrenado" (*barely trained*), por lo que no incorpora capacidades nuevas respecto al modelo base. El interes tecnico del repositorio es exclusivamente como referencia de infraestructura: documenta que el pipeline de entrenamiento y publicacion funciona sobre hardware H200 con Halo 1.3.0.
+La model card remite al run completo (`charlie-halo/halo-gpt-oss-20b-eu-ai-act-gap-sft-lora`) y al modelo presentado a la competición (`charlie-halo/halo-gpt-oss-20b-eu-ai-act-gap-sft-lora-v5c`) para obtener información sustantiva sobre el entrenamiento. En este repositorio no se documenta ninguna innovación técnica adicional más allá del propio flujo de verificación del pipeline.
 
 ## Capacidades
 
-- Generacion de texto: heredada del modelo base `openai/gpt-oss-20b`, no verificada en este adaptador.
-- Razonamiento y codigo: no evaluados en este adaptador; cualquier capacidad de este tipo procede del modelo base.
-- Tool calling / function calling: no disponible para este adaptador.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (el campo de idiomas del repositorio esta vacio).
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
-- Uso previsto real: verificacion del pipeline de entrenamiento SFT, no inferencia de calidad.
+- No se documentan capacidades funcionales propias del adaptador; el autor indica que no es un modelo utilizable.
+- Hereda teóricamente las capacidades del modelo base `openai/gpt-oss-20b` (generación de texto, razonamiento, código), pero el adaptador apenas ha sido entrenado y no se ha evaluado.
+- Soporte de tool calling / function calling: no evaluado en este adaptador.
+- Soporte de agentes y razonamiento multi-paso: no evaluado en este adaptador.
+- Capacidades multilingües: no disponibles.
+- Modo thinking, visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Validacion de pipelines de entrenamiento: sirve como referencia para comprobar que un flujo SFT con PEFT, evaluacion y publicacion en el Hub se ejecuta de extremo a extremo en Hugging Face Jobs sobre GPU H200.
-- Pruebas de integracion en CI: puede usarse como artefacto de prueba para verificar que el cargador de adaptadores PEFT de una plataforma de serving acepta un checkpoint LoRA sobre gpt-oss-20b.
-- Reproduccion de infraestructura: documenta la configuracion (Halo 1.3.0, 2x H200) necesaria para replicar el smoke test en un entorno propio.
-- Punto de partida para el run completo: el autor enlaza el entrenamiento completo (`halo-gpt-oss-20b-eu-ai-act-gap-sft-lora`) y la version enviada (v5 Charlie), que son los artefactos destinados a uso real.
-- Auditoria de cumplimiento del EU AI Act: el trabajo del que forma parte este adaptador apunta a evaluar brechas de cumplimiento normativo con modelos gpt-oss; el smoke test valida la infraestructura de ese estudio.
-- Docencia y formacion: util como ejemplo minimo de como estructurar un repositorio PEFT con metadatos de licencia, modelo base y logs de entrenamiento.
+- Verificación de pipelines de ajuste fino: sirve como referencia para comprobar que un flujo SFT con Halo carga datos, evalúa, guarda checkpoints y publica en el Hub sin errores.
+- Plantilla de reproducibilidad: permite a otros equipos replicar la estructura de un experimento de ajuste sobre gpt-oss-20b antes de lanzar runs completos.
+- Depuración de integraciones con Hugging Face Jobs: documenta identificadores de job y configuraciones de 2x H200 útiles para diagnosticar fallos de infraestructura.
+- Auditoría de trazabilidad en competiciones: el repositorio enlaza al run completo y al modelo final, lo que facilita reconstruir el historial de un envío.
+- Formación interna: puede usarse como ejemplo didáctico de qué es un smoke test y por qué no debe confundirse con un modelo desplegable.
+- Base para experimentos de cumplimiento del EU AI Act: el writeup asociado en el Space describe el caso de uso de auditoría de brechas regulatorias, aunque este adaptador concreto no lo implementa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que el adaptador apenas ha sido entrenado y que no debe usarse, por lo que no existen metricas de calidad asociadas a este repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador; depende del modelo base `openai/gpt-oss-20b` y de la cuantizacion elegida, dato no publicado en esta ficha.
-- GPU utilizadas en el entrenamiento del smoke test: 2x NVIDIA H200, segun la model card.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
-- Opciones de despliegue: al ser un adaptador PEFT en safetensors, requiere cargarse junto al modelo base mediante la libreria PEFT; no se documentan opciones de despliegue con vLLM, llama.cpp, Ollama o TGI para este artefacto.
+- El adaptador LoRA en sí es ligero, pero requiere cargar el modelo base `openai/gpt-oss-20b` para su uso.
+- VRAM estimada para inferencia del modelo base: no disponible en la información proporcionada; depende de la cuantización elegida (el repo no documenta cuantizaciones).
+- GPU recomendadas: el entrenamiento del smoke test se ejecutó sobre 2x H200; para inferencia del modelo base se requiere hardware de gama alta, aunque no se especifica en esta ficha.
+- ¿Cabe en GPU de consumo? No disponible en la información proporcionada.
+- Opciones de despliegue: PEFT (carga del adaptador sobre el modelo base); no se documentan opciones como vLLM, llama.cpp, Ollama o TGI para este artefacto.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| `roger33303/halo-gpt-oss-20b-eu-ai-act-gap-sft-lora-smoke` (este) | Adaptador sobre gpt-oss-20b | no disponible | apache-2.0 | Smoke test, no usable |
-| `roger33303/halo-gpt-oss-20b-eu-ai-act-gap-sft-lora` | Adaptador sobre gpt-oss-20b | no disponible | no disponible en esta ficha | Run completo del mismo autor |
-| `roger33303/halo-gpt-oss-20b-eu-ai-act-gap-sft-lora-v5c` | Adaptador sobre gpt-oss-20b | no disponible | no disponible en esta ficha | Version enviada ("v5 Charlie") |
-| `openai/gpt-oss-20b` | 20 mil millones (segun denominacion) | no disponible en esta ficha | no disponible en esta ficha | Modelo base |
-
-No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| `roger33303/halo-gpt-oss-20b-eu-ai-act-gap-sft-lora-smoke` | Adaptador LoRA sobre 20B (MoE) | no disponible | Apache 2.0 | Hugging Face | Smoke test, no usable |
+| `charlie-halo/halo-gpt-oss-20b-eu-ai-act-gap-sft-lora` | Adaptador LoRA sobre 20B (MoE) | no disponible | no disponible en la informacion | Hugging Face | Run completo del mismo pipeline |
+| `charlie-halo/halo-gpt-oss-20b-eu-ai-act-gap-sft-lora-v5c` | Adaptador LoRA sobre 20B (MoE) | no disponible | no disponible en la informacion | Hugging Face | Modelo presentado a la competición |
+| `openai/gpt-oss-20b` | 20B totales / ~3,6B activos | 131 072 | Apache 2.0 | Hugging Face | Modelo base |
 
 ## Limitaciones y advertencias
 
-- El autor advierte explicitamente: "Do not use it" (no lo uses). El adaptador apenas ha sido entrenado y no es un modelo utilizable.
-- No apto para produccion: cinco pasos de entrenamiento no producen un ajuste funcional; cualquier salida refleja esencialmente el comportamiento del modelo base.
-- Sin datos de evaluacion: no hay benchmarks, evaluaciones de sesgo ni pruebas de alucinacion publicadas para este artefacto.
-- Idiomas no declarados: el campo de idiomas esta vacio en el repositorio, por lo que no se puede garantizar cobertura linguistica.
-- Licencia Apache 2.0 declarada, pero al derivar de `openai/gpt-oss-20b` conviene verificar las condiciones del modelo base antes de cualquier uso comercial.
-- El repositorio incluye logs de tensorboard y pesos del adaptador (12,3 GB), lo que puede complicar su descarga y almacenamiento si solo se necesita el adaptador.
-- Para cualquier uso real, debe redirigirse al run completo o a la version v5 Charlie enlazados por el autor.
+- El autor declara explícitamente que el adaptador "apenas está entrenado" y que no debe usarse.
+- No es un modelo desplegable en producción: es una prueba de humo del pipeline.
+- No se documentan sesgos, riesgos de alucinación ni evaluaciones de seguridad para este artefacto.
+- No se especifican idiomas soportados ni limitaciones de contexto propias del adaptador.
+- La licencia Apache 2.0 permite uso comercial, pero el estado del entrenamiento hace inviable cualquier uso real.
+- Cualquier evaluación de capacidades debe realizarse sobre el modelo base o sobre el run completo enlazado, no sobre este repositorio.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/roger33303/halo-gpt-oss-20b-eu-ai-act-gap-sft-lora-smoke
-- Run completo: https://huggingface.co/roger33303/halo-gpt-oss-20b-eu-ai-act-gap-sft-lora
-- Version enviada (v5 Charlie): https://huggingface.co/roger33303/halo-gpt-oss-20b-eu-ai-act-gap-sft-lora-v5c
-- Writeup (Space): https://huggingface.co/spaces/roger33303/charlie-eu-ai-act-gap-auditor
 - Modelo base: https://huggingface.co/openai/gpt-oss-20b
+- Run completo: https://huggingface.co/charlie-halo/halo-gpt-oss-20b-eu-ai-act-gap-sft-lora
+- Modelo presentado (v5 Charlie): https://huggingface.co/charlie-halo/halo-gpt-oss-20b-eu-ai-act-gap-sft-lora-v5c
+- Writeup (Space): https://huggingface.co/spaces/charlie-halo/charlie-eu-ai-act-gap-auditor
+- Repositorio Halo: https://github.com/whitecircle/halo

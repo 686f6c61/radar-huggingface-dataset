@@ -26,12 +26,12 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 788,
   "trending_score": 0,
   "parameters": 55518065792,
   "parameters_human": "55.52B",
-  "storage_bytes": 145330201088,
-  "storage_human": "145.3 GB",
+  "storage_bytes": 145200243744,
+  "storage_human": "145.2 GB",
   "context_length": 1048576,
   "base_model": "BlackChamberLabs/Qwen4-35B-A3B-Shockwave-v1",
   "formats": [

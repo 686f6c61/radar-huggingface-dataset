@@ -2,95 +2,93 @@
 
 ## Resumen
 
-AquaScan Open Science Model (GeoAI Context v0) es un modelo de regresión tabular desarrollado por el autor angellopez dentro del proyecto AquaScan Open Science. Su tarea es predecir la profundidad al agua (`TARGET_DEPTH_TO_WATER`, en metros) a partir de 23 características documentales y contextuales de registros históricos de aguas subterráneas. Se distribuye como artefactos de scikit-learn (un `RandomForestRegressor` junto con su pipeline de preprocesamiento) bajo licencia Apache-2.0.
+AquaScan National Groundwater Depth Model v1 es un modelo de regresion tabular desarrollado por el usuario angellopez en el marco del proyecto AquaScan Open Science. Su objetivo es predecir la profundidad historica al agua subterranea (en metros) a partir de 21 variables documentales y contextuales de caracteristicas hidrogeologicas en Espana. No es un modelo de lenguaje ni una red neuronal: es un `RandomForestRegressor` de scikit-learn serializado con joblib, pensado como linea base de investigacion reproducible.
 
-No se trata de un modelo de lenguaje ni de un sistema de visión: es un baseline de investigación GeoAI entrenado sobre 563 registros Ground Truth A/B procedentes de los registros del IGME en España (Islas Baleares). El autor lo presenta explícitamente como una referencia reproducible y como un prior para comparar contra mediciones físicas futuras (ERT, sísmica), no como un detector de aguas subterráneas.
+El modelo se entrenó sobre 16.722 registros READY de profundidad al agua, extraidos de una instantanea nacional de 139.697 registros que cubre 48 provincias y 401 dominios hidrogeologicos. Tras aplicar el firewall de la Fase 0 (exclusion de 10 sitios sellados de San Antonio), la poblacion de modelado final abarca 44 provincias y 323 dominios. Sustituye a la linea base anterior GeoAI Context v0, entrenada sobre solo 563 registros de cinco dominios.
 
-Su relevancia actual es metodológica: el proyecto aplica validación leakage-safe, un firewall de fase 0 que excluye 10 emplazamientos sellados de San Antonio, e intervalos conformales de incertidumbre. Los resultados publicados muestran que el modelo no supera de forma significativa al baseline v2 sin fuga de datos, lo que convierte a esta ficha en un caso de estudio sobre los límites de la señal documental en prospección hídrica.
+Su relevancia es metodologica: implementa evaluacion con separacion por grupos (proximidad de 500 m, provincia y dominio) para evitar fuga de datos, e incorpora intervalos conformales de incertidumbre y una politica de confianza que permite abstenerse en dominios con soporte debil. Es una referencia para modelado geoespacial con leakage-safe evaluation, no una herramienta operativa de deteccion de agua.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RandomForestRegressor de scikit-learn (`max_depth=15`, `random_state=42`) con pipeline `ColumnTransformer` + `StandardScaler` + `OneHotEncoder(handle_unknown="ignore")` |
-| Parametros totales | No disponible (no se publica el número de árboles ni el recuento de nodos u hojas) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (entrada tabular de 23 columnas, sin ventana de contexto) |
-| Tipos de cuantizacion | No disponible (formato joblib, sin variantes cuantizadas publicadas) |
-| Idiomas soportados | Inglés (metadatos y documentación); las categorías de entrada proceden de registros españoles |
-| Licencia | Apache-2.0 (código y pesos) |
-| Formato de pesos | joblib (`model.joblib`, `preprocessor.joblib`), más `feature_manifest.json` y `confidence_policy.json` |
+| Arquitectura | RandomForestRegressor (scikit-learn 1.9.0) |
+| Parametros totales | no disponible (150 arboles, max_depth=20, min_samples_leaf=5) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada tabular de 21 caracteristicas) |
+| Tipos de cuantizacion | no aplica (modelo tabular, no cuantizable) |
+| Idiomas soportados | en (documentacion y metadatos) |
+| Licencia | Apache-2.0 (codigo y pesos) |
+| Formato de pesos | joblib (serializacion de scikit-learn) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un bosque aleatorio de regresión sobre datos tabulares, no una red neuronal. El preprocesamiento combina escalado estándar para las 9 variables numéricas (`elevation_m`, `latitude`, `longitude`, los cuatro indicadores `qa_*`, `qa_flag_count` y `total_depth_m`) y codificación one-hot con ignorancia de categorías desconocidas para las 14 variables categóricas restantes (`aquifer_system`, `construction_date`, `drilling_method`, `group_aquifer`, `group_domain`, `group_proximity_500m`, `group_spatial_cell`, `group_watershed`, `municipality`, `point_nature`, `province`, `pump_type`, `water_use`, `watershed`). Las filas deben contener las 23 columnas; si falta alguna, se lanza un error.
+El modelo es un bosque aleatorio de regresion con 150 estimadores, profundidad maxima de 20 y minimo de 5 muestras por hoja (`random_state=42`). El preprocesado combina imputacion por mediana y `StandardScaler` para variables numericas, e imputacion por moda junto con `OneHotEncoder(handle_unknown="infrequent_if_exist", min_frequency=10)` para categoricas. La entrada son 21 caracteristicas documentales y contextuales; la salida es `TARGET_DEPTH_TO_WATER` en metros.
 
-El entrenamiento se realizó sobre 563 registros Ground Truth A/B de profundidad, con un firewall de fase 0 activo que excluye 10 emplazamientos sellados de San Antonio para evitar fuga de información. La validación es leakage-safe y se organiza en tres regímenes: in-domain agrupado, holdout espacial y cross-domain. No se documentan en la información disponible datos de RLHF, DPO ni ajuste fino, algo esperable en un modelo de regresión tabular. La incertidumbre se cuantifica mediante intervalos conformales de residuo absoluto con `alpha = 0.1`, que producen un intervalo del 90 % de ±8,18 m (anchura total de 16,35 m), de naturaleza marginal y no garantizada por emplazamiento.
+El entrenamiento usa 16.722 registros READY con objetivo de profundidad al agua, filtrados del snapshot nacional de 139.697 registros. La validacion es leakage-safe: el mismo cluster de proximidad de 500 m, provincia o dominio nunca se reparte entre train y test. El firewall de la Fase 0 excluye 10 sitios sellados de San Antonio antes del agrupamiento, la evaluacion y el entrenamiento. La incertidumbre se estima con residuos absolutos conformales partidos a `alpha = 0.1`, y una politica de confianza (`confidence_policy.json`) marca dominios y provincias con soporte debil o no vistos.
 
 ## Capacidades
 
-- Regresión tabular: predice la profundidad al agua en metros a partir de 23 características documentales y contextuales.
-- Manejo de variables mixtas: numéricas continuas (coordenadas, elevación, profundidad total) y categóricas de alta cardinalidad (municipio, provincia, cuenca, método de perforación).
-- Robustez ante categorías no vistas: el `OneHotEncoder` con `handle_unknown="ignore"` asigna ceros a categorías desconocidas en lugar de fallar.
-- Cuantificación de incertidumbre: intervalos conformales del 90 % (±8,18 m) y política de bandas de confianza GREEN/YELLOW/RED en `confidence_policy.json`.
-- Contrato de entrada estricto: `feature_manifest.json` define las 23 columnas y sus tipos, lo que facilita la integración reproducible en pipelines.
-- No soporta tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni modo de pensamiento. No es un modelo generativo.
+- Regresion tabular: predice profundidad historica al agua subterranea en metros a partir de 21 caracteristicas documentales y contextuales.
+- Evaluacion con separacion por grupos: soporta validacion cruzada agrupada por proximidad de 500 m, provincia y dominio.
+- Cuantificacion de incertidumbre: intervalos conformales al 90% y bandera de confianza por dominio y provincia.
+- Mecanismo de abstencion: la politica de confianza puede marcar una prediccion como RED (abstenerse) cuando el dominio o la provincia tienen soporte insuficiente.
+- Cobertura nacional: 44 de 48 provincias y 323 de 401 dominios presentes en el snapshot nacional.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues; es un modelo puramente predictivo sobre datos tabulares.
 
 ## Casos de uso
 
-- Baseline de investigación reproducible: sirve para replicar la evaluación GeoAI Context v0 y comparar futuros modelos de prospección hídrica contra una referencia leakage-safe con métricas MAE publicadas por régimen de validación.
-- Prior en experimentos multimodales: el proyecto AquaScan combina contexto documental con ERT, sísmica de onda P y GNSS RTK; este modelo aporta una estimación previa de profundidad que puede contrastarse con mediciones físicas.
-- Auditoría metodológica de fuga de datos: el firewall de fase 0 y los tres regímenes de validación lo convierten en un ejemplo práctico para enseñar validación agrupada y espacial en datos geoespaciales.
-- Exploración de señal documental: permite cuantificar cuánto poder predictivo aportan variables como el sistema acuífero, la cuenca o el método de perforación frente a un dummy de mediana (MAE in-domain de 21,5–24,4 m).
-- Filtrado preliminar de registros históricos: con un intervalo de ±8,18 m, puede señalizar registros del IGME cuya profundidad documentada resulte anómala y merezca revisión manual.
-- Docencia en GeoAI tabular: ilustra un flujo completo de scikit-learn con preprocesamiento mixto, contrato de features en JSON y evaluación con incertidumbre conformal.
+- Linea base de investigacion reproducible: sirve para replicar la evaluacion nacional de profundidad al agua del proyecto AquaScan y comparar futuros modelos fisicos o de aprendizaje automatico contra una referencia publica con licencia Apache-2.0.
+- Priorizacion de campanas de campo: dado un conjunto de registros documentales de una zona, el modelo genera una estimacion de profundidad con intervalo conformal que ayuda a decidir donde merece la pena invertir en mediciones ERT o sismica.
+- Comparacion contra mediciones fisicas: actua como prior estadistico frente a mediciones directas (ERT, sismica, GNSS) en experimentos futuros, permitiendo cuantificar la discrepancia entre registro documental y medicion de campo.
+- Analisis de soporte por dominio: la politica de confianza permite identificar dominios con menos de 30 registros de entrenamiento (201 de 323) y abstenerse en ellos, lo que es util para auditorias de cobertura de datos.
+- Docencia y divulgacion en geo-ciencia de datos: el modelo, serializado en joblib y con dependencias minimas (scikit-learn), es facil de cargar en notebooks para ilustrar evaluacion leakage-safe en datos geoespaciales.
+- Investigacion sobre incertidumbre en modelos ambientales: los intervalos conformales al 90% (±31,62 m) y la cobertura empirica del 90,0% sirven como caso de estudio de calibracion de incertidumbre en regresion tabular con dominios heterogeneos.
 
 ## Benchmarks y rendimiento
 
-Resultados canónicos sin fuga para `TARGET_DEPTH_TO_WATER` (MAE en metros):
+| Regimen de evaluacion | RF MAE | Dummy (mediana) MAE | RF RMSE | RF R² |
+|---|---:|---:|---:|---:|
+| CV agrupada 5-fold (proximidad 500 m) | 11,52 m | 26,34 m | 23,28 m | 0,706 |
+| Holdout por provincia (5 folds; 44 provincias) | 16,33 m | 27,26 m | 31,30 m | 0,502 |
+| Holdout por dominio (21 dominios >=150 registros; ponderado) | 12,82 m | 23,14 m | 25,23 m | mediana 0,441 |
 
-| Regimen | Baseline v2 (RF) MAE | GeoAI Context v0 (RF) MAE |
-|---|---:|---:|
-| In-domain (agrupado) | ~10,00 m | ~9,94 m |
-| Holdout espacial | ~9,45 m | ~9,54 m |
-| Cross-domain | ~15,67 m | ~15,39 m |
-
-Dummy de mediana in-domain: MAE de ~21,5–24,4 m según el fold. Intervalo conformal al 90 %: ±8,18 m (`interval_width_m = 16,35 m`). El modelo no supera de forma significativa al baseline v2; la cifra cross-domain agrega un fallo catastrófico en `Región de los arenales`.
+Las cifras son medianas entre folds, salvo la fila de holdout por dominio, donde MAE y RMSE se ponderan por el numero de registros de test de cada dominio y el R² es la mediana entre dominios. El RandomForest supera al dummy de mediana en los tres regimenes. En el holdout por dominio, el modelo supera al dummy en 20 de 21 dominios evaluados; el unico donde no lo hace es `Vega Media y Baja del Segura`. Los errores mas altos por dominio son `Campo de Cartagena` (36,30 m MAE, n=243), `Madrid-Talavera` (26,91 m MAE, n=174), `Peñón-Montgó-Bernia` (25,67 m MAE, n=164), `Campo de Dalías` (23,98 m MAE, n=972) y `Cresta del Gallo` (20,61 m MAE, n=150).
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; la inferencia es en CPU. Un bosque aleatorio de 563 registros de entrenamiento y 23 features ocupa del orden de kilobytes a pocos megabytes en memoria.
-- GPU recomendadas: ninguna. No se requiere aceleración por hardware.
-- Cabe en cualquier equipo consumer, incluidos portátiles de gama baja y entornos sin GPU.
-- Despliegue: Python con scikit-learn 1.9.0 y joblib; no aplican vLLM, llama.cpp, Ollama ni TGI. Puede servirse detrás de FastAPI o Flask cargando los artefactos joblib.
-- Latencia y throughput: no publicados. Por la naturaleza del modelo (predicción de una fila mediante transformación y recorrido de árboles), la latencia esperada es de milisegundos por fila en CPU, aunque no se aporta una medición oficial.
+- VRAM: no aplica; el modelo no usa GPU. Se ejecuta en CPU.
+- GPU recomendadas: ninguna; no requiere aceleracion por hardware.
+- Cabe en cualquier equipo consumer: el repositorio ocupa 0,0 GB y el modelo es un bosque de 150 arboles serializado en joblib.
+- Memoria RAM: suficiente con unos pocos cientos de MB para cargar el modelo y preprocesadores en scikit-learn; no se especifica un minimo oficial.
+- Opciones de despliegue: carga directa con `joblib.load` en Python con scikit-learn 1.9.0; no es compatible con vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos neuronales.
+- Latencia y throughput: no disponibles; al ser un bosque de 150 arboles sobre 21 caracteristicas, la inferencia por muestra es del orden de milisegundos en CPU, pero no se publican cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | MAE in-domain | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| GeoAI Context v0 (AquaScan) | Random forest tabular | No disponible | No aplica | ~9,94 m | Apache-2.0 | Hugging Face |
-| Baseline v2 (AquaScan) | Random forest tabular | No disponible | No aplica | ~10,00 m | No disponible en la información | Repositorio del proyecto |
-| Dummy de mediana (AquaScan) | Estadístico | 0 | No aplica | ~21,5–24,4 m | No disponible en la información | Repositorio del proyecto |
+| AquaScan National Groundwater Depth Model v1 | RandomForestRegressor (scikit-learn) | 150 arboles, max_depth=20 | no aplica (tabular) | MAE 11,52 m (CV agrupada) | Apache-2.0 | Hugging Face |
+| AquaScan GeoAI Context v0 (tag `v0-5domain`) | Linea base tabular previa | no disponible | no aplica (tabular) | no disponible | Apache-2.0 | Hugging Face (tag) |
+| Alternativas de regresion tabular para hidrogeologia | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se conocen en la información proporcionada modelos públicos comparables de regresión tabular para profundidad al agua en España; la comparativa se limita a los baselines internos del propio proyecto.
+No se dispone de informacion sobre modelos comparables de terceros en la misma categoria (regresion tabular de profundidad al agua a escala nacional) en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sin validación de campo: no se ha realizado validación con ERT ni sísmica de aguas subterráneas.
-- Sin Ground Truth de pozos secos: los negativos confirmados son 0, por lo que no puede discriminar pozos secos.
-- Objetivo histórico: `TARGET_DEPTH_TO_WATER` deriva de observaciones fechadas (mediana) y no representa el nivel actual del agua.
-- Fallo OOD conocido en `Región de los arenales`: el dominio tiene soporte en entrenamiento pero una distribución de profundidad muy distinta (mediana ~7,8 m frente a ~36–48 m en el resto); el MAE cross-domain allí es mucho peor que el del dummy.
-- Sin entradas físicas: no ingiere ERT, sísmica ni GNSS; solo features documentales y contextuales.
-- Cambio de distribución: el rendimiento fuera de los dominios de entrenamiento y fuera de España no está establecido; el modelo solo se entrenó con registros del IGME en Baleares.
-- Incertidumbre no calibrada por emplazamiento: el intervalo conformal de ±8,18 m es marginal.
-- Uso fuera de alcance: no debe emplearse para afirmar descubrimientos de agua, sustituir un estudio hidrogeológico o una campaña de campo, ni para decisiones operativas, comerciales o de seguridad crítica.
-- Licencia Apache-2.0: permite uso comercial del código y los pesos, pero ello no elimina las advertencias científicas anteriores.
-- Idiomas: la documentación está en inglés y las categorías de entrada proceden de registros españoles; no hay soporte multilingüe.
+- Sin validacion de campo: no se ha realizado validacion con ERT, sismica ni GNSS; el modelo predice a partir de registros documentales historicos.
+- Objetivo historico: la prediccion es la mediana de observaciones fechadas, no el nivel actual del agua; no debe interpretarse como nivel presente.
+- No discrimina pozos secos: no predice presencia de agua ni clasifica pozos secos; no es un detector de agua subterranea.
+- Soporte desigual por dominio: de los 323 dominios de modelado, 122 tienen al menos 30 registros y 201 tienen entre 1 y 29; el holdout por dominio solo evalua los 21 dominios con al menos 150 registros. Las predicciones en dominios con soporte debil no tienen validacion a nivel de dominio.
+- Intervalo de incertidumbre amplio: el intervalo conformal al 90% es de ±31,62 m (anchura 63,25 m) y es marginal sobre la poblacion nacional, no una garantia por sitio; el objetivo abarca de 0,00 a 542,50 m.
+- Holdout por provincia es el regimen mas dificil (R² de 0,502): el rendimiento depende fuertemente de la provincia retenida.
+- Politica de confianza: una bandera RED implica abstenerse, no que la prediccion puntual sea valida.
+- Restricciones de uso: la model card prohibe explicitamente el uso operativo, comercial o en decisiones criticas de seguridad, inversion o perforacion; no sustituye un estudio hidrogeologico ni una campana de campo.
+- Idiomas: la documentacion y metadatos estan solo en ingles.
+- Licencia: Apache-2.0 permite uso comercial del codigo y los pesos, pero la model card restringe el uso comercial del modelo por motivos de validez cientifica, no por licencia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/angellopez/aquascan-open-science-model
-- Repositorio del proyecto: https://github.com/angelopezvpb/aquascan-open-science
-- README del repositorio: https://github.com/angelopezvpb/aquascan-open-science/blob/main/README.md
-- Resultados canónicos: https://github.com/angelopezvpb/aquascan-open-science/blob/main/docs/current-results.md
+- Hugging Face: https://huggingface.co/angellopez/aquascan-open-science-model
+- Tag de la version anterior v0-5domain: https://huggingface.co/angellopez/aquascan-open-science-model/tree/v0-5domain
+- Repositorio del proyecto AquaScan Open Science: https://github.com/angelopezvpb/aquascan-open-science

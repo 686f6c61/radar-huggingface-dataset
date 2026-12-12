@@ -2,133 +2,139 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-lowmem-NPU2 es un empaquetado del modelo Qwen4-35B-A3B del equipo Qwen (Alibaba Cloud), adaptado por FastFlowLM para su ejecución en PCs con memoria limitada equipados con NPU AMD XDNA 2. El modelo base es un transformer de mezcla de expertos (MoE) de 35.000 millones de parámetros totales con aproximadamente 3.000 millones activos por token, distribuidos en 256 expertos enrutados (8 activos por token) más un experto compartido. La innovación de este paquete concreto reside en su estrategia de reparto: los expertos enrutados se ejecutan en CPU desde archivos mapeados en memoria (paginados desde disco), mientras que el resto de componentes (atención, proyecciones Gated DeltaNet, mezcladores de hiperconexión, experto compartido y lm_head) se ejecutan en la NPU.
+Qwen4-35B-A3B-lowmem-NPU2 es un empaquetado del modelo Qwen4-35B-A3B del equipo Qwen (Alibaba Cloud), distribuido por FastFlowLM para ejecutarse en PCs con memoria limitada sobre la NPU AMD XDNA 2. Se trata de un transformer MoE de 35.000 millones de parametros totales con unos 3.000 millones activos por token, que combina 256 expertos enrutados (8 activos por token) mas un experto compartido. El paquete resuelve el problema de que el empaquetado estandar (`Qwen4-35B-A3B-NPU2`) fija 22,2 GB de memoria en la NPU; esta variante reduce esa cifra a 4,0 GB moviendo los expertos enrutados a CPU con paginacion desde disco.
 
-El paquete emplea el formato propietario `q4nx` de FLM y solo es cargable mediante el runtime FastFlowLM (versión 1.0.16 o superior). Está pensado para máquinas donde los 22,2 GB que fija el paquete completo en la NPU resultan excesivos: este paquete reduce esa cifra a 4,0 GB. El modelo acepta texto e imagen y produce texto, con una ventana de contexto de 128K tokens, modos de esfuerzo de razonamiento configurables y soporte de tool calling.
+La relevancia actual radica en que permite ejecutar un MoE de 35B en portatiles con Ryzen AI 300 o Ryzen AI MAX, con una ventana de contexto de 128K tokens y capacidad multimodal (texto e imagen de entrada, texto de salida). Los pesos estan en formato `q4nx` propio de FLM y no son cargables por otros runtimes; requiere FLM >= v1.0.16 y una CPU con AVX-512 VNNI.
 
-Su relevancia actual radica en que permite ejecutar un MoE de 35B con capacidades multimodales en hardware de consumo (portátiles con Ryzen AI 300 o Ryzen AI MAX) sin necesidad de GPU dedicada, a costa de una mayor divergencia respecto al modelo BF16 y de un rendimiento inferior en prefill que el paquete completo. La licencia Apache 2.0 facilita su uso comercial.
+La licencia es Apache 2.0, heredada del modelo base, y el paquete incluye un tower de vision, embeddings de n-gramas leidos desde disco y expertos cuantizados en 3,25 bits de media. El coste es un mayor alejamiento del modelo BF16 (divergencia KL de 1,31 frente a 0,37 del paquete completo) y un prefill mas lento en prompts largos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención, proyecciones Gated DeltaNet, mezcladores de hiperconexión y torre de visión; 40 capas |
-| Parametros totales | 35B (aproximado) |
+| Arquitectura | Transformer MoE con atencion, proyecciones Gated DeltaNet, mezcladores de hiper-conexion y tower de vision |
+| Parametros totales | 35B |
 | Parametros activos | ~3B por token |
 | Longitud de contexto | 128K tokens (por defecto) |
-| Tipos de cuantizacion | Expertos enrutados: mezcla IQ3_S, IQ2_S, IQ2_XXS, IQ3_XXS, IQ2_XS, IQ1_M (3,25 bits/peso de media); atención, Gated DeltaNet, hiperconexión, experto compartido y lm_head: Q8_0; embeddings de token: Q5_K; embeddings n-gram: Q8_0; torre de visión: BF16 |
+| Tipos de cuantizacion | Expertos enrutados en IQ3_S, IQ2_S, IQ2_XXS, IQ3_XXS, IQ2_XS, IQ1_M (3,25 bits de media); atencion, Gated DeltaNet, mezcladores, experto compartido y lm_head en Q8_0; embeddings de token en Q5_K; n-gram embedding en Q8_0; vision tower en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `q4nx` (formato propietario de FastFlowLM, no cargable por otros runtimes) |
+| Formato de pesos | `q4nx` (propio de FLM), no cargable por otros runtimes |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 40 capas. Cada capa contiene 256 expertos enrutados de los que se activan 8 por token, más un experto compartido siempre activo, lo que da lugar a unos 3.000 millones de parámetros activos sobre un total de 35.000 millones. La arquitectura incorpora proyecciones Gated DeltaNet, mezcladores de hiperconexión y una torre de visión que permite la entrada de imágenes. El paquete incluye además un fichero de embeddings n-gram (`Qwen4-35B-A3B-engram-Q8_0.gguf_file`, 21,8 GB) que se lee desde disco por token y no se carga en memoria.
+El modelo base es un transformer de tipo mezcla de expertos (MoE) con 256 expertos enrutados de los que se activan 8 por token, mas un experto compartido, lo que da unos 3B de parametros activos sobre 35B totales. Incorpora proyecciones Gated DeltaNet, mezcladores de hiper-conexion y un tower de vision para entrada de imagenes. El paquete lowmem mantiene intactos los tensores de atencion, Gated DeltaNet, mezcladores, experto compartido y lm_head respecto a `Qwen4-35B-A3B-NPU2` (Q8_0), y solo reemplaza los expertos enrutados por una mezcla GSQ-RCO IQ3_XXS tomada byte a byte del GGUF de ISTA-DASLab (revision `44ffdcf`, Apache 2.0), que elige el formato de cada tensor para minimizar la perdida a su tamano.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base, ya que la model card del paquete no los detalla. La innovación técnica destacable de este empaquetado es la separación de cómputo: los expertos enrutados se toman byte a byte del GGUF GSQ-RCO IQ3_XXS publicado por ISTA-DASLab (revisión `44ffdcf`, Apache 2.0), que selecciona el formato de cada tensor para minimizar la pérdida a su tamaño, y se ejecutan en CPU con paginación desde disco; el resto de tensores proviene de `Qwen4-35B-A3B-NPU2` y se ejecuta en la NPU. Esta división permite que las páginas de los expertos sean cache de fichero que el sistema operativo puede liberar bajo presión de memoria.
+Los expertos enrutados (gate, up, down) de las 40 capas se cuantizan en una mezcla por tensor: IQ3_S (66 tensores), IQ2_S (22), IQ2_XXS (11), IQ3_XXS (10), IQ2_XS (9) e IQ1_M (2), con 3,25 bits por peso de media. El token embedding va en Q5_K, y el n-gram embedding (21,8 GB, `Qwen4-35B-A3B-engram-Q8_0.gguf_file`) se lee desde disco por token en lugar de cargarse en memoria. El tower de vision (1,0 GB, `vision_weight.q4nx`) esta en BF16. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+
+La innovacion clave del empaquetado es la ejecucion hibrida: los expertos enrutados corren en CPU desde archivos mapeados en memoria (paginados desde disco como cache de ficheros, descartables por el SO bajo presion) y el resto corre en la NPU AMD XDNA 2. Esto reduce la memoria fijada por la NPU de 22,2 GB a 4,0 GB. El motor de CPU calcula los expertos de forma independiente del troceado del prompt (necesario para la cache de prefijo), lo que cambia el redondeo y eleva la KLD medida a 1,31 frente a 0,88 en la medicion con el motor anterior.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con cuatro niveles de esfuerzo configurables: `off`, `low`, `high` (por defecto) y `xhigh`.
-- Comprensión de imágenes y texto (pipeline `image-text-to-text`): acepta entrada multimodal y produce texto.
-- Tool calling / function calling integrado.
-- Soporte de conversaciones multi-turno con contexto de hasta 128K tokens.
-- Capacidades de razonamiento multi-paso y uso como agente.
-- Capacidades multilingües: no se especifican los idiomas concretos en la información disponible.
-- Modo de razonamiento con etiquetas think (según la model card del modelo base, no detallado en este paquete).
+- Generacion de texto conversacional multi-turno.
+- Razonamiento con esfuerzo configurable: `off`, `low`, `high` (por defecto) o `xhigh`.
+- Entrada de imagen y texto, salida de texto (pipeline `image-text-to-text`).
+- Tool calling / function calling.
+- Capacidades de codigo y matematicas (se mencionan en la evaluacion de 47 prompts de chat, matematicas, codigo e imagen, aunque sin desglose por tarea).
+- Ejecucion en NPU AMD XDNA 2 con soporte de cache de prefijo.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local en portátiles con Ryzen AI: el modelo gestiona conversaciones multi-turno con hasta 128K tokens de contexto ejecutándose íntegramente en la NPU y CPU del equipo, sin GPU dedicada ni conexión a la nube, lo que resulta adecuado para entornos con requisitos de privacidad.
-- Análisis de documentos largos con imágenes: gracias a la ventana de 128K y a la torre de visión, puede procesar informes, contratos o manuales que combinen texto y figuras, respondiendo preguntas sobre su contenido. Un prompt de 32K tokens empieza a responder en unos 99 segundos.
-- Automatización de tareas con tool calling: integrable en flujos de agente que invoquen APIs o funciones externas, aprovechando el soporte nativo de function calling y los modos de razonamiento configurables para equilibrar latencia y precisión.
-- Asistencia de código en local: generación y explicación de código en un entorno de desarrollo sobre hardware de consumo, con la ventaja de mantener el código dentro del equipo.
-- Procesamiento por lotes en segundo plano: para tareas donde el throughput no es crítico (clasificación, resumen, extracción de información), el modelo puede ejecutarse con límites de memoria de 10-16 GB manteniendo velocidades de decodificación de 7-14 tokens/s.
-- Prototipado de aplicaciones multimodales: desarrolladores que quieran validar pipelines image-text-to-text en hardware AMD Ryzen AI antes de escalar a infraestructura mayor, usando `flm serve` para exponer el modelo como servicio local.
+- Asistente conversacional local en portatiles Ryzen AI: el modelo gestiona dialogos multi-turno con hasta 128K tokens de contexto, adecuado para uso offline en equipos con 16-24 GB de memoria utilizable gracias a los 4,0 GB fijados en NPU.
+- Procesamiento de documentos largos con imagen: al aceptar entrada de imagen y texto y disponer de 128K de contexto, permite extraer informacion de capturas, PDFs renderizados o diagramas junto con texto extenso.
+- Agente con tool calling en escritorio: el soporte de function calling y razonamiento multi-paso permite integrarlo en automatizaciones locales que invocan APIs o scripts sin enviar datos a la nube.
+- Generacion de codigo asistida en IDE local: el modelo puede integrarse en flujos de autocompletado o revision de codigo en maquina del desarrollador, con latencia de decodificacion de ~14-15 tokens/s.
+- Analisis de imagenes tecnicas: el tower de vision en BF16 permite describir o interpretar diagramas, esquemas y capturas en entornos sin conectividad.
+- Prototipado de razonamiento con niveles de esfuerzo: util para comparar respuestas con `low`, `high` y `xhigh` en tareas de matematicas o logica antes de desplegar en produccion.
+- Despliegue en servidor ligero de oficina: con `flm serve` puede exponerse como servicio local para varios usuarios en una maquina con 24-32 GB, aceptando la caida de rendimiento en prefill bajo limites de memoria (311 tokens/s a 2K con 24 GB frente a 373 sin limite).
 
 ## Benchmarks y rendimiento
 
-La model card proporciona mediciones de velocidad y divergencia respecto al modelo BF16, no benchmarks de tareas estándar (MMLU, HumanEval, GSM8K). Se reproducen a continuación los datos disponibles.
+Rendimiento medido en AMD Ryzen AI MAX+ PRO 395 (Strix Halo, 16 nucleos, 128 GB), FLM v1.0.16, modo Performance, `flm bench`:
 
-Divergencia KL respecto a BF16 (47 prompts de chat, matemáticas, código e imagen; greedy; media de log-probabilidades top-20 del primer token de respuesta):
+| Contexto | 1K | 2K | 4K | 8K | 16K | 32K |
+|---|---|---|---|---|---|---|
+| Prefill (tokens/s) | 359 | 373 | 358 | 352 | 349 | 344 |
+| Decode (tokens/s) | 15,4 | 15,3 | 15,0 | 14,8 | 14,4 | 14,3 |
+
+Comparativa de paquetes (47 prompts de chat, matematicas, codigo e imagen, greedy, top-20 log-probabilities, KLD del primer token de respuesta):
 
 | Paquete | Expertos | `model.q4nx` | KLD |
 |---|---|---|---|
 | `Qwen4-35B-A3B-NPU2` | Q4_K | 22,2 GB | 0,37 |
-| **Este paquete** | GSQ-RCO IQ3_XXS mix | 15,7 GB | 0,88 (1,31 con el motor publicado) |
+| Este paquete | GSQ-RCO IQ3_XXS mix | 15,7 GB | 0,88 (1,31 con el motor publicado) |
 | (no publicado) | Q3 en todo | 18,1 GB | 0,89 |
 | (no publicado) | GSQ-RCO IQ2_S mix | 13,6 GB | 1,12 |
 
-Velocidad en AMD Ryzen AI MAX+ PRO 395 (Strix Halo, 16 núcleos, 128 GB), FLM v1.0.16, modo de energía Performance:
+Comparativa directa entre paquetes:
 
-| Contexto | 1K | 2K | 4K | 8K | 16K | 32K |
-|---|---|---|---|---|---|---|
-| Prefill (tokens/s) | 350 | 353 | 338 | 331 | 329 | 324 |
-| Decode (tokens/s) | 14,5 | 14,6 | 14,1 | 14,2 | 14,0 | 13,4 |
+| Metrica | `qwen4:35b-a3b` | `qwen4-lowmem:35b-a3b` |
+|---|---|---|
+| Memoria fijada por la NPU | 22,2 GB | 4,0 GB |
+| Expertos enrutados | Q4_K en NPU | 2-3 bits (IQ) en CPU, paginados desde disco |
+| Descarga | 45,0 GB | 38,4 GB |
+| Prefill, prompt 2K (tokens/s) | 884 | 373 |
+| Decode (tokens/s) | 14,7 | 15,3 |
+| KLD a BF16, primer token | 0,37 | 1,31 |
 
-Otros equipos (sin límite de memoria, `flm bench` 1K / 2K):
+Otros equipos (sin limite de memoria, `flm bench` 1K / 2K):
 
 | Sistema | Prefill 1K / 2K (tokens/s) | Decode 1K / 2K (tokens/s) | Memoria del servidor |
 |---|---|---|---|
 | Ryzen AI 9 HX 370, Linux | 239 / 201 | 12,1 / 12,0 | 28 GB |
-| Ryzen AI 9 HX 470, Windows | 164 / 162 | 7,5 / 7,3 | 23 GB |
+| Ryzen AI 5 340, Linux | 169 / 166 | 13,7 / 13,2 | 30 GB |
+| Ryzen AI MAX+ 395, Windows | 264 / 254 | 13,1 / 12,7 | 24 GB |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
+Efecto del limite de memoria (arranque en frio, `flm bench` 1K / 2K):
 
-## Requisitos de hardware
-
-- NPU AMD XDNA 2 obligatoria: el paquete requiere un procesador de la serie Ryzen AI 300 o Ryzen AI MAX.
-- CPU con soporte AVX-512 VNNI obligatorio.
-- Memoria fijada por la NPU: 4,0 GB (frente a 22,2 GB del paquete completo). Tras un prompt de 2K tokens el proceso retiene unos 8,3 GB no liberables (4,0 GB fijados por la NPU más 4,3 GB de memoria de trabajo), además de unos 13,5 GB de cache de fichero correspondientes a expertos y filas n-gram ya accedidos.
-- Descarga: 38,4 GB. El paquete completo `qwen4:35b-a3b` ocupa 45,0 GB.
-- Rendimiento con límites de memoria (arranque en frío, `flm bench` 1K / 2K):
-
-| Límite de memoria | Prefill 1K / 2K (tokens/s) | Decode 1K / 2K (tokens/s) |
+| Limite de memoria | Prefill 1K / 2K (tokens/s) | Decode 1K / 2K (tokens/s) |
 |---|---|---|
 | 24 GB | 345 / 311 | 14,3 / 14,2 |
 | 16 GB | 301 / 293 | 14,3 / 13,4 |
 | 12 GB | 188 / 236 | 9,1 / 8,7 |
 | 10 GB | 174 / 230 | 7,7 / 7,1 |
 
-- Arranque: la carga tarda unos 5 segundos. Con la cache de fichero vacía, la primera respuesta corta empieza a los 1,2 segundos y decodifica a unos 11 tokens/s mientras se leen las páginas de los expertos desde disco; una vez cacheadas, 0,3 segundos y 14 tokens/s.
-- Prompts largos: un prompt de 32K tokens empieza a responder en unos 99 segundos; uno de 126K tokens, en unos 7,5 minutos (unos 290 tokens/s de prefill); la decodificación se mantiene en torno a 14 tokens/s.
-- Despliegue: exclusivamente mediante el runtime FastFlowLM (FLM >= v1.0.16), con los comandos `flm run qwen4-lowmem:35b-a3b` o `flm serve qwen4-lowmem:35b-a3b`. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- No cabe en GPU de consumo convencionales: el diseño está orientado a NPU AMD con CPU de apoyo, no a GPU dedicadas.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+
+## Requisitos de hardware
+
+- NPU: AMD XDNA 2 obligatoria (Ryzen AI 300 series y Ryzen AI MAX). No funciona en otras NPU ni en GPU.
+- CPU: requiere AVX-512 VNNI (todos los Ryzen AI 300 y Ryzen AI MAX lo incluyen).
+- Memoria: 4,0 GB fijados por la NPU mas 4,3 GB de memoria de trabajo (unos 8,3 GB no descartables tras un prompt de 2K), mas unos 13,5 GB de cache de ficheros para expertos y filas de n-gramas tocadas. Funciona con menos memoria, pero mas lento (ver tabla de limites: a 10-12 GB el decode cae a 7-9 tokens/s).
+- Software: FLM >= v1.0.16. Comandos: `flm run qwen4-lowmem:35b-a3b` o `flm serve qwen4-lowmem:35b-a3b`.
+- Despliegue: exclusivamente mediante FastFlowLM (`flm`); no es compatible con vLLM, llama.cpp, Ollama ni TGI por el formato `q4nx`.
+- Latencia: un prompt de 32K empieza a responder en unos 95 s; uno de 126K en unos 7,5 minutos (~290 tokens/s de prefill); el decode se mantiene en ~14 tokens/s.
+- Arranque en frio: carga en ~5 s; primera respuesta corta tras 1,2 s a ~11 tokens/s mientras se leen paginas de disco; con cache caliente, 0,3 s y 14 tokens/s.
+- El decode usa todos los nucleos de CPU para los expertos, por lo que carga intensa en otros programas lo ralentiza.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Memoria NPU | Prefill 2K (tokens/s) | Decode (tokens/s) | Licencia |
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato / runtime | Notas |
 |---|---|---|---|---|---|---|
-| **Este paquete** | 35B totales / ~3B activos | 128K | 4,0 GB | 353 | 14,6 | Apache 2.0 |
-| `Qwen4-35B-A3B-NPU2` | 35B totales / ~3B activos | 128K | 22,2 GB | 735 | 15,0 | Apache 2.0 |
-| Qwen4-35B-A3B (base, BF16) | 35B totales / ~3B activos | 128K | no disponible | no disponible | no disponible | Apache 2.0 |
-
-La comparativa con alternativas de otros ecosistemas (por ejemplo, modelos MoE de tamaño similar ejecutables en GPU) no está disponible en la información proporcionada, ya que el paquete solo es compatible con el runtime FLM y hardware AMD Ryzen AI.
+| Qwen4-35B-A3B-lowmem-NPU2 (este) | 35B | ~3B | 128K | Apache 2.0 | `q4nx` / FLM | Expertos en CPU, 4,0 GB fijados en NPU, KLD 1,31 |
+| Qwen4-35B-A3B-NPU2 | 35B | ~3B | 128K | Apache 2.0 | `q4nx` / FLM | Expertos Q4_K en NPU, 22,2 GB fijados, KLD 0,37, prefill 884 tokens/s a 2K |
+| Qwen4-35B-A3B (base) | 35B | ~3B | 128K | Apache 2.0 | safetensors / BF16 | Modelo de referencia; requiere hardware mucho mayor |
+| Qwen4-35B-A3B-GSQ-RCO-GGUF (ISTA-DASLab) | 35B | ~3B | 128K | Apache 2.0 | GGUF | Origen de los expertos cuantizados; ejecutable en llama.cpp |
 
 ## Limitaciones y advertencias
 
-- Formato propietario: los pesos en formato `q4nx` solo se cargan con FastFlowLM; no son portables a otros runtimes.
-- Divergencia mayor respecto a BF16 que el paquete completo: KLD de 0,88 (1,31 con el motor publicado) frente a 0,37. Los expertos de 3 bits hacen el modelo más sensible al redondeo.
-- Requisitos de hardware estrictos: NPU AMD XDNA 2 y CPU con AVX-512 VNNI; no funciona en otras plataformas.
-- Rendimiento en Windows inferior al de Linux en decodificación con expertos en CPU (7,5 frente a 12,1 tokens/s en equipos comparables); el autor indica que hay una corrección en curso.
-- La decodificación usa todos los núcleos de CPU para los expertos, por lo que otras cargas de trabajo en el sistema la ralentizan.
-- Con poca memoria disponible, el rendimiento cae notablemente: con límite de 10 GB la decodificación baja a 7,1-7,7 tokens/s.
-- Riesgo de alucinación: no cuantificado en la información disponible; aplicable el riesgo habitual de los modelos generativos.
-- Sesgos conocidos: no documentados en la información disponible.
-- Idiomas soportados: no especificados; conviene validar el comportamiento en castellano antes de usarlo en producción.
-- Licencia Apache 2.0: permite uso comercial, pero debe verificarse el cumplimiento de las condiciones del modelo base y de los pesos de ISTA-DASLab reutilizados.
-- El paquete tiene 0 descargas y 0 likes en el momento de la consulta; se trata de una publicación reciente (8 de diciembre de 2026) sin validación comunitaria.
+- Solo funciona en NPU AMD XDNA 2 con CPU AVX-512 VNNI; no es portable a GPU NVIDIA, AMD u otras NPU.
+- Formato `q4nx` propietario de FLM: no cargable por vLLM, llama.cpp, Ollama ni TGI, lo que limita la integracion en pipelines existentes.
+- Mayor divergencia respecto a BF16 que el paquete completo: KLD de 1,31 frente a 0,37 en el conjunto de 47 prompts; los expertos de 3 bits son mas sensibles al redondeo.
+- El rendimiento depende de la cache de ficheros del sistema operativo: con poca memoria o disco lento, el decode cae hasta 7-9 tokens/s.
+- El decode consume todos los nucleos de CPU; la carga concurrente de otras aplicaciones degrada la latencia.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan evaluaciones de fidelidad en la informacion disponible.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Idiomas soportados: no disponibles; no se puede confirmar cobertura multilingue.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de los tensores de ISTA-DASLab (ambos Apache 2.0).
+- El n-gram embedding se lee desde disco por token, lo que anade dependencia de I/O en cada generacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/FastFlowLM/Qwen4-35B-A3B-lowmem-NPU2
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Paquete completo para NPU: https://huggingface.co/FastFlowLM/Qwen4-35B-A3B-NPU2
-- GGUF GSQ-RCO de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Paquete completo: https://huggingface.co/FastFlowLM/Qwen4-35B-A3B-NPU2
 - Repositorio FastFlowLM: https://github.com/FastFlowLM/FastFlowLM
-- Repositorio ROCm/FastFlowLM: https://github.com/ROCm/FastFlowLM
-- Releases de FastFlowLM: https://github.com/ROCm/FastFlowLM/releases
-- Sitio web de FastFlowLM: https://fastflowlm.com/
-- Documentación de FastFlowLM: https://fastflowlm.com/docs/
-- Anuncio de FastFlowLM en AMD: https://www.amd.com/en/blogs/2026/fastflowlm-joins-amd-to-advance-ai-inference.html
+- GGUF de expertos (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE

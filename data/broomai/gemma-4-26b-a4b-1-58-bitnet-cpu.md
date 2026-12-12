@@ -2,101 +2,98 @@
 
 ## Resumen
 
-Gemma-4-26B-A4B-1.58-Bitnet-CPU es una conversión del modelo multimodal Gemma 4 de Google (arquitectura MoE con 25.800 millones de parámetros totales y 3.800 millones activos) a un formato binario propietario denominado `.broom` v1, orientado a inferencia en CPU sin dependencias de Python, PyTorch ni GPU. El autor de la conversión y del motor de ejecución es Kushagra Singh, bajo el paraguas del proyecto BroomAI / Broom-Core. El modelo original resuelve tareas de razonamiento, generación de código, matemáticas, comprensión de imágenes y conversación multilingüe; esta versión traslada esas capacidades a hardware de consumo mediante cuantización agresiva.
+Broom-Core 26B-A4B es una adaptación del modelo Gemma 4 de Google, empaquetada por BroomAI (Kushagra Singh) en un contenedor binario propietario de 8,63 GiB denominado `.broom` v1. El modelo original, de 25,8 mil millones de parámetros con arquitectura MoE (3,8 mil millones activos), se ha cuantizado a 1.58 bits ternarios en sus 3.840 expertos MoE, manteniendo el resto de componentes en INT4/INT8 y el codificador visual en FP16/FP32. El resultado es un motor de inferencia multimodal que funciona íntegramente en CPU, sin Python, sin PyTorch y sin GPU.
 
-La innovación central es la cuantización ternaria de 1,58 bits (`{-1, 0, +1}`) aplicada a los 3.840 expertos MoE (30 capas × 128 expertos), combinada con INT4 para atención y MLPs compartidos, INT8 para embeddings y FP16/FP32 para el codificador visual. El resultado se empaqueta en un único fichero de 8,63 GiB (frente a los 48,07 GiB en BF16) que se carga mediante `mmap` en menos de 5 ms y se ejecuta con un binario C++17 de 159 KB usando kernels AVX2 con tablas de búsqueda `pshufb`.
+La propuesta diferencial es el motor `broom_cli`: un binario C++17 de 159 KB con kernels AVX2 `pshufb` LUT para la multiplicación ternaria, tokenizador BPE nativo y cargador de imágenes PPM P6. Esto permite arrancar el modelo en menos de 5 ms mediante `mmap` y ejecutar generación de texto, razonamiento, código y visión sobre un portátil convencional. El modelo conserva las capacidades del Gemma 4 original, incluyendo etiquetas think para razonamiento, tool calling y comprensión de imágenes.
 
-Es relevante porque demuestra que un modelo multimodal de casi 26.000 millones de parámetros puede ejecutarse en un portátil convencional con velocidades de decodificación de 2-3 tok/s en 4 núcleos (6-10 tok/s estimados en 8-12 núcleos), sin reentrenamiento ni QAT, preservando el modo de razonamiento con etiquetas think, la sintaxis de tool calling y la fluidez en hindi.
+Es relevante porque demuestra que un modelo multimodal de escala 26B puede desplegarse en hardware de consumo sin GPU, a costa de un throughput bajo (2-3 tok/s en CPU de 4 núcleos) y de un formato binario cerrado que requiere el motor propietario del autor. La licencia es la de Gemma, con restricciones de uso comercial que deben consultarse en el aviso incluido en el repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (Gemma 4) con atención deslizante y global; encoder visual de 27 capas |
-| Parametros totales | 25.800 millones (26B) |
-| Parametros activos | 3.800 millones (A4B, top-8 de 128 expertos por capa) |
-| Longitud de contexto | No disponible (ventana de atención deslizante de 1024 tokens; contexto global no especificado) |
-| Tipos de cuantizacion | Ternaria 1,58 bits (`BROOM_T2B_G64`) en expertos MoE; INT4 simétrico G64 en atención y MLPs compartidos; INT8 simétrico G64 en embeddings y LM head; FP16/FP32 en encoder visual y normas |
+| Arquitectura | Transformer MoE multimodal (Gemma 4), con atención deslizante y global, más codificador visual de 27 capas |
+| Parametros totales | 25,8 mil millones (26B) |
+| Parametros activos | 3,8 mil millones (top-8 de 128 expertos por capa) |
+| Longitud de contexto | No disponible (ventana de atención deslizante de 1024 tokens; contexto total no especificado) |
+| Tipos de cuantizacion | Ternaria 1.58-bit (`BROOM_T2B_G64`) en expertos MoE; INT4 simétrico G64 en atención y MLPs compartidos; INT8 simétrico G64 en embeddings y LM head; FP16/FP32 en visión y normas |
 | Idiomas soportados | Inglés, hindi (según model card) |
 | Licencia | Gemma (license: other, license_name: gemma) |
-| Formato de pesos | `.broom` v1 (contenedor binario propietario, 8,63 GiB, 953 tensores) |
+| Formato de pesos | Contenedor binario propietario `.broom` v1 (no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Gemma 4 en configuración MoE: 30 capas transformer con 128 expertos por capa y enrutamiento top-8, más un MLP compartido por capa con GeGLU paralelo (`intermediate=2112`) y expertos con `moe_intermediate=704`. La atención combina 25 capas deslizantes (16 cabezas Q, 8 KV, `head_dim=256`, ventana 1024, theta 10k) con 5 capas globales en las posiciones 5, 11, 17, 23 y 29 (16 Q, 2 KV, `head_dim=512`, K=V, rotary parcial 0,25). El encoder visual tiene 27 capas, `hidden=1152`, 16 cabezas, `head_dim=72`, RoPE axial 2D y pooling espacial 3×3. Embeddings y LM head están atados con vocabulario de 262.144 tokens y tokenizador BPE de 514.906 merges.
+El modelo subyacente es Gemma 4 con arquitectura MoE: 30 capas, de las cuales 25 usan atención deslizante (16 cabezas Q, 8 KV, `head_dim=256`, ventana de 1024, theta 10k) y 5 usan atención global (capas 5, 11, 17, 23 y 29, con 16 Q, 2 KV, `head_dim=512`, K=V y `partial_rotary=0.25`). Cada capa contiene 128 expertos MoE enrutados top-8 con GeGLU paralelo (`moe_intermediate=704`) más un MLP de experto compartido (`intermediate=2112`). Los embeddings y el LM head están atados con vocabulario de 262.144 tokens. El codificador visual tiene 27 capas, `hidden=1152`, 16 cabezas, `head_dim=72`, RoPE axial 2D y pooling espacial 3x3.
 
-No se especifican en la información disponible los datos de entrenamiento originales (número de tokens, composición del dataset, fases de RLHF/DPO) del modelo Gemma 4 base. La conversión a `.broom` no emplea QAT ni fine-tuning: se basa en cuantización guiada por calibración (denominada "Profile C") que, según el autor, preserva el modo de razonamiento con etiquetas think (KL = 0,0000), la generación de código Python, la fluidez en hindi y la comprensión de imágenes. La innovación técnica destacable es el motor de inferencia C++17 puro con kernels AVX2 `pshufb` para la multiplicación ternaria, streaming de expertos mediante `madvise(MADV_WILLNEED)` y GEMM bloqueado en L1 (`6x16` AVX2+FMA) para el encoder visual.
+No se especifican en la información disponible los datos de entrenamiento originales (número de tokens, composición del dataset, fases de RLHF/DPO), que corresponden a Gemma 4 y no al proceso de BroomAI. La contribución técnica de BroomAI es la cuantización guiada por calibración (Profile C) sin QAT ni fine-tuning, que preserva el razonamiento con etiquetas think (KL = 0.0000 reportado), la sintaxis de tool calling y la fluidez multilingüe. Los kernels AVX2 `pshufb` LUT implementan la multiplicación ternaria `{-1, 0, +1}` sobre bloques de 4 KB alineados por experto (1.675.264 bytes/expert) con streaming `madvise(MADV_WILLNEED)`. El tokenizador BPE nativo en C++17 alcanza coincidencia exacta del 100% con el tokenizador de referencia.
 
 ## Capacidades
 
 - Generación de texto conversacional multi-turno en inglés e hindi.
-- Razonamiento matemático con modo de pensamiento (etiquetas think); el autor reporta resolución exacta de problemas de cinemática.
-- Generación de código, con ejemplos verificados de funciones Python (`is_prime`).
-- Comprensión de imágenes: clasificación de formas y colores, descripción de escenas (pipeline image-text-to-text).
-- Tool calling / function calling: la cuantización preserva la sintaxis según la model card.
-- Capacidades multilingües limitadas a inglés e hindi según los tags del repositorio.
-- Inferencia 100 % en CPU sin Python, PyTorch, OpenBLAS, SentencePiece ni GPU.
-- Tokenizador BPE nativo en C++ con coincidencia exacta del 100 % respecto al tokenizador de referencia.
+- Razonamiento matemático con etiquetas think (verificado con un problema de velocidad media).
+- Generación de código Python (función `is_prime` verificada funcional).
+- Comprensión de imágenes: identificación de formas y colores en imágenes PPM P6 mediante el codificador visual nativo.
+- Tool calling / function calling: la model card indica que la cuantización preserva la sintaxis de tool calling.
+- Capacidades multilingües limitadas a inglés e hindi según los metadatos.
+- Inferencia 100% en CPU sin dependencias de Python, PyTorch, OpenBLAS, SentencePiece ni GPU.
+- Carga instantánea del modelo mediante `mmap` (< 5 ms) y tokenizador cargado en ~0,51 s.
 
 ## Casos de uso
 
-- Asistente de código en portátiles sin GPU: el modelo genera funciones Python completas a 2,5-3 tok/s en CPU de 4 núcleos, adecuado para autocompletado offline o revisión de snippets en entornos air-gapped.
-- Procesamiento de documentos con imágenes en servidores sin acelerador: gracias al encoder visual nativo y al pipeline image-text-to-text, permite extraer descripciones o clasificar capturas en infraestructura CPU-only.
-- Despliegue en dispositivos de borde con restricciones de memoria: el fichero único de 8,63 GiB y el binario de 159 KB permiten distribuir el modelo junto a la aplicación sin gestor de paquetes Python.
-- Atención al cliente en inglés e hindi: el soporte bilingüe verificado y el modo conversacional permiten construir bots para mercados del sur de Asia en hardware económico.
-- Educación y tutoría matemática offline: el modo de razonamiento con etiquetas think produce cadenas de resolución paso a paso verificables, útil en entornos sin conectividad.
-- Investigación en cuantización extrema: el formato `.broom` y los kernels ternarios sirven como banco de pruebas reproducible para estudiar el impacto de 1,58 bits en modelos MoE multimodales.
-- Prototipado rápido en Kaggle o portátiles: el arranque en ~0,5 s y la demo interactiva publicada facilitan experimentación sin aprovisionar GPU.
+- Despliegue en portátiles sin GPU: el motor `broom_cli` y el archivo `.broom` de 8,63 GiB permiten ejecutar un modelo multimodal de 26B en un portátil convencional con 8-12 núcleos, útil para entornos air-gapped o de campo donde no hay aceleradores disponibles.
+- Asistentes de código en local: la generación de funciones Python verificada y la preservación de tool calling permiten integrar el modelo en editores o scripts de automatización sin conexión a la nube, aceptando el throughput de 2-3 tok/s.
+- Procesamiento de documentos con imágenes: el codificador visual nativo y el cargador PPM P6 permiten extraer descripciones de diagramas o capturas en pipelines batch donde la latencia no es crítica.
+- Razonamiento matemático asistido: el modo think produce cadenas de razonamiento paso a paso útiles para tutoría o verificación de cálculos, con la salvedad de la velocidad de decodificación.
+- Prototipado e investigación en cuantización extrema: el formato `.broom` y los kernels ternarios sirven como referencia reproducible para estudiar el impacto de 1.58 bits en modelos MoE multimodales.
+- Aplicaciones multilingües inglés-hindi: respuestas verificadas en devanagari lo hacen adecuado para atención al cliente o FAQ en esos dos idiomas, sin soporte para castellano.
+- Educación y demos interactivas: el notebook de Kaggle permite probar el modelo sin infraestructura propia, útil para talleres sobre inferencia en CPU.
 
 ## Benchmarks y rendimiento
 
-Resultados verificados por el autor en CPU Intel Xeon de 4 núcleos a 2,20 GHz, sin GPU:
+Datos verificados por el autor en CPU Intel Xeon de 4 núcleos a 2,20 GHz, sin GPU:
 
-| Prueba | Arranque / carga | Vision / prefill | Decodificacion | Resultado |
+| Prueba | Arranque/carga | Prefill/visión | Decodificación | Resultado |
 |---|---|---|---|---|
-| Codigo Python (`is_prime`) | 0,52 s | 13-33 s | 2,45-3,19 tok/s | Funcion `def is_prime(n)` correcta |
-| Razonamiento matematico (etiquetas think) | 0,52 s | 13,1 s | 2,52 tok/s (pico 2,66) | 180 km / 2,5 h = 72 km/h exacto |
-| Hindi / multilingue | 0,52 s | 9,2 s | 2,50 tok/s (pico 2,71) | Respuesta correcta en devanagari |
-| Vision multimodal | 0,51 s | 9,8 s en caliente / 24,6 s en frio | 2,14 tok/s | Identifica rectangulo rojo, circulo amarillo y fondo azul |
+| Python (`is_prime`) | 0,52 s | 13-33 s | 2,45-3,19 tok/s | Función correcta |
+| Razonamiento matemático (think) | 0,52 s | 13,1 s | 2,52 tok/s (pico 2,66) | 72 km/h exacto |
+| Hindi multilingüe | 0,52 s | 9,2 s | 2,50 tok/s (pico 2,71) | Respuesta correcta en devanagari |
+| Visión multimodal | 0,51 s | 9,8 s en caliente / 24,6 s en frío | 2,14 tok/s | Identificación correcta de formas y colores |
 
-Similitud coseno por componente: embeddings y LM head 0,999981; atención y MLPs compartidos 0,99264-0,99362; expertos MoE ternarios 0,89690-0,90128; encoder visual 0,9999999. El autor estima 6-10 tok/s en CPUs de 8-12 núcleos (Ryzen 7, Intel Core Ultra, Apple Silicon) con NVMe local. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor estima 6-10 tok/s en CPUs de 8-12 núcleos modernas (Ryzen 7, Intel Core Ultra, Apple Silicon) con NVMe local.
 
 ## Requisitos de hardware
 
-- Almacenamiento: 8,63 GiB para el fichero `.broom` más el binario `broom_cli` de 159 KB.
-- Memoria RAM: no especificada explícitamente; el diseño usa `mmap` con streaming de expertos desde disco, por lo que se recomienda SSD NVMe y al menos ~10-12 GiB de RAM para evitar swapping.
-- GPU: no requiere ninguna; el motor es CPU-only con instrucciones AVX2 (obligatorias) y FMA.
-- CPU: verificado en Xeon de 4 núcleos a 2,20 GHz; se espera mejor rendimiento en 8-12 núcleos modernos.
-- Cabe en cualquier portátil consumer con AVX2 y SSD; no se mencionan requisitos para GPU de consumo porque no las usa.
-- Opciones de despliegue: únicamente el binario propietario `broom_cli` del proyecto Broom-Core; no hay soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: arranque < 5 ms (`mmap`) más ~0,51 s de carga del tokenizador; prefill de 9-33 s según tarea; decodificación de 2,1-3,2 tok/s en 4 núcleos.
+- VRAM: no aplica; el modelo se ejecuta en CPU. El archivo `.broom` ocupa 8,63 GiB en disco y se mapea en memoria mediante `mmap`, por lo que se recomienda al menos 16 GiB de RAM.
+- GPU: no requiere GPU; no se documenta soporte para CUDA, ROCm ni Metal.
+- CPU: requiere AVX2 (kernels `pshufb`). Verificado en Xeon de 4 núcleos a 2,20 GHz; se recomiendan 8-12 núcleos para 6-10 tok/s.
+- Almacenamiento: SSD NVMe recomendado para el streaming `madvise(MADV_WILLNEED)` de los bloques MoE.
+- Despliegue: exclusivamente mediante el binario propietario `broom_cli` (C++17). No hay soporte para vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.broom` no es compatible con esos ecosistemas.
+- Latencia: arranque < 5 ms, carga del tokenizador ~0,51 s, prefill de 9-33 s según tarea, decodificación de 2-3 tok/s en 4 núcleos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / motor | Licencia | Ejecucion en CPU |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| Gemma-4-26B-A4B-1.58-Bitnet-CPU (esta ficha) | 26B totales / 3,8B activos | No disponible | `.broom` + C++17 AVX2 | Gemma | Si, nativa |
-| Gemma 4 26B-A4B original (BF16) | 26B totales / 3,8B activos | No disponible | safetensors + PyTorch/vLLM | Gemma | Posible pero impractical (48 GiB) |
-| Mistral Small 3 / 24B (referencia de tamano similar) | 24B densos | 32k-128k segun version | safetensors, GGUF | Apache 2.0 | Si via llama.cpp con cuantizacion Q4 |
-| Qwen2.5-VL 7B (referencia multimodal) | 7B densos | 32k+ | safetensors, GGUF | Apache 2.0 | Si via llama.cpp |
+| Broom-Core 26B-A4B (este) | 25,8B totales / 3,8B activos | No disponible | 1.58-bit ternaria + INT4/INT8 | Gemma | Binario C++ propietario, solo CPU |
+| Gemma 4 26B-A4B (original) | 25,8B totales / 3,8B activos | No disponible en esta ficha | BF16 | Gemma | PyTorch, GPU/TPU |
+| BitNet b1.58 (Microsoft) | Varía (2B-3.9B en papers) | No disponible | 1.58-bit ternaria | MIT (referencia) | llama.cpp y frameworks de investigación |
+| Modelos MoE cuantizados GGUF (p. ej. Mixtral 8x7B Q4) | 46,7B totales / 12,9B activos | 32k | INT4 GGUF | Apache 2.0 | llama.cpp, Ollama, CPU/GPU |
 
-La comparativa con modelos densos de tamano similar muestra que esta ficha es la unica con cuantizacion ternaria nativa y motor C++ sin dependencias, pero carece del ecosistema de herramientas (llama.cpp, Ollama, vLLM) y de la licencia permisiva de las alternativas. Los datos de rendimiento comparativo en benchmarks estándar no están disponibles.
+La comparativa con BitNet y con modelos GGUF es orientativa: Broom-Core se distingue por combinar multimodalidad, MoE de gran escala y cuantización ternaria en un único binario, pero pierde interoperabilidad al no usar formatos estándar.
 
 ## Limitaciones y advertencias
 
-- Velocidad de decodificación muy baja en CPU de gama baja (2-3 tok/s), lo que limita su uso interactivo en tiempo real.
-- Prefill lento (hasta 33 s en tareas de código) y vision en frío de 24,6 s.
-- Formato `.broom` propietario y binario único: no es compatible con el ecosistema Hugging Face Transformers, llama.cpp, vLLM ni Ollama; requiere el motor `broom_cli` del autor.
-- Licencia Gemma con términos de uso de Google; revisar restricciones comerciales y de redistribución en el fichero NOTICE antes de producción.
-- Idiomas limitados a inglés e hindi según la model card; el rendimiento en castellano no está verificado.
-- Pérdida de fidelidad en expertos MoE ternarios (coseno ~0,90), con riesgo de degradación en tareas que dependan de matices finos.
-- Riesgo de alucinación inherente al modelo base, no cuantificado en la información disponible.
-- Modelo con 0 descargas y 1 like en el momento de la ficha: ecosistema y validación comunitaria prácticamente inexistentes.
-- Dependencia de instrucciones AVX2; no funciona en CPUs antiguas sin ese conjunto de instrucciones.
-- No se documentan sesgos específicos del modelo base ni evaluaciones de seguridad.
+- Throughput muy bajo: 2-3 tok/s en CPU de 4 núcleos limita su uso interactivo; incluso en CPUs de 8-12 núcleos se estiman 6-10 tok/s, insuficiente para muchas aplicaciones en tiempo real.
+- Formato cerrado: el contenedor `.broom` v1 solo lo lee el motor `broom_cli` del autor; no hay soporte en llama.cpp, vLLM, Ollama ni otras herramientas estándar.
+- Idiomas limitados: solo inglés e hindi según los metadatos; no se documenta soporte para castellano.
+- Contexto no especificado: la ventana deslizante es de 1024 tokens, pero la longitud total de contexto no se detalla en la información disponible.
+- Riesgo de alucinación: no se han publicado evaluaciones de factualidad ni de sesgos; el proceso de cuantización ternaria de los expertos (coseno ~0,90) introduce degradación respecto al BF16 original.
+- Licencia Gemma: el uso comercial está sujeto a los términos de Google para Gemma, con restricciones y obligaciones que deben revisarse en el enlace NOTICE del repositorio.
+- Madurez: 63 descargas y 6 likes en el momento de la consulta; proyecto de un único autor, sin validación independiente de los benchmarks reportados.
+- Sin soporte GPU: no se puede acelerar con CUDA, ROCm ni Metal, lo que descarta su uso en infraestructura con aceleradores.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/BroomAI/Gemma-4-26B-A4B-1.58-Bitnet-CPU
-- Aviso de licencia (NOTICE): https://huggingface.co/BroomAI/Gemma-4-26B-A4B-1.58-Bitnet-CPU/blob/main/NOTICE
+- Aviso de licencia: https://huggingface.co/BroomAI/Gemma-4-26B-A4B-1.58-Bitnet-CPU/blob/main/NOTICE
 - Demo interactiva en Kaggle: https://www.kaggle.com/code/kushagrasingh95/broom-26b-bitnet-interactive-cpu-demo

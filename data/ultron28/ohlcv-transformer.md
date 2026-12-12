@@ -2,106 +2,110 @@
 
 ## Resumen
 
-Ultrón OHLCV Transformer es un modelo fundacional de series temporales financieras de 1.189.135.740 parámetros (1.189B), desarrollado por Suryaansh Prithvijit Singh (Ultron28). Su objetivo es procesar series de velas OHLCV (apertura, máximo, mínimo, cierre y volumen) a resolución de un minuto sobre acciones estadounidenses líquidas y generar, de forma conjunta, vectores de retorno esperado y probabilidades direccionales calibradas para múltiples horizontes temporales. Se posiciona como una alternativa a gran escala frente a los modelos académicos habituales de 10-50M de parámetros.
+Ultron28/ohlcv-transformer es un modelo fundacional de series temporales financieras desarrollado por Suryaansh Prithvijit Singh (Airborne AI / AirborneHRS). Se trata de un Conformer híbrido convolución-atención de 1.189B parámetros (1.189.135.740 exactos, repartidos en 283 tensores) preentrenado sobre 14 años naturales de barras OHLCV de 1 minuto (2010-2023) de 15 activos líquidos de renta variable estadounidense (AAPL, AMD, AMZN, BAC, GOOGL, INTC, IWM, JPM, META, MSFT, NFLX, NVDA, QQQ, SPY, TSLA).
 
-La arquitectura es un conformer: 20 bloques que intercalan atención con Grouped-Query Attention (GQA) y Rotary Position Embeddings (RoPE) con filtros de convolución separable en profundidad y redes feed-forward SwiGLU. Incorpora un tokenizador de inicio temporal (inception) multi-escala con ventanas solapadas de [3m, 7m, 15m, 31m, 63m, 127m] y una ventana de contexto de 2.048 minutos (unas 34,1 horas de negociación). El modelo se entrenó sobre el dataset mito0o852/OHLCV-1m, que abarca 14 años naturales continuos (2010-2023) repartidos en 168 fragmentos mensuales y aproximadamente 90 GB, reservando 2024, 2025 y 2026 como conjunto de test fuera de muestra.
+El modelo aborda el problema de la previsión de microestructura de mercado multi-horizonte: dado un contexto de hasta 2.048 minutos (unas 34 horas) de barras OHLCV, produce logits direccionales para múltiples horizontes temporales (1m, 5m, 15m, 60m, 1d). Su relevancia radica en ser una arquitectura fundacional específica de dominio financiero con auditoría determinista publicada, incluida telemetría de preentrenamiento, análisis de deriva de pesos y evaluaciones walk-forward sobre 2024, 2025 y 2026, además de pruebas de olvido catastrófico sobre crisis previas (COVID 2020, shock de tipos de la Fed 2022).
 
-Su relevancia radica en la escala y en la ambición de tratar el mercado como una variedad física multi-escala continua, con predicción conjunta de retorno y dirección en siete horizontes. No obstante, conviene interpretar con cautela sus métricas autoinformadas: el propio autor reporta precisiones direccionales que en algunos horizontes alcanzan el 100%, valores altamente improbables en mercados eficientes y que requieren validación externa independiente antes de cualquier uso en producción.
+El modelo se distribuye bajo licencia Apache 2.0, está implementado en PyTorch y se publica junto con una monografía unificada y tres estudios de investigación adicionales, además de un cuaderno de Colab para reproducibilidad. El repositorio ocupa 3.069,3 GB, lo que refleja la inclusión de pesos, checkpoints y artefactos de auditoría.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer (20 bloques) con GQA + RoPE, convolucion separable en profundidad y FFN SwiGLU; tokenizador temporal multi-escala (inception) |
-| Parametros totales | 1.189.135.740 (1.189B) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 2.048 minutos (aprox. 34,1 horas de negociacion) |
+| Arquitectura | Conformer híbrido convolución-atención (transformer con módulos convolucionales) |
+| Parametros totales | 1.189.135.740 (1.189B) en 283 tensores |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2.048 minutos (~34 horas) de barras de 1 minuto |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles, para etiquetas/documentacion; la entrada es numerica OHLCV) |
-| Licencia | apache-2.0 (segun metadatos y model card; una fuente de busqueda menciona mit, existe discrepancia) |
-| Formato de pesos | PyTorch (library_name: pytorch); formato exacto de checkpoint (safetensors/bin) no confirmado |
+| Idiomas soportados | en (inglés; el modelo opera sobre datos numéricos, no texto) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PyTorch (checkpoints nativos; no se especifican safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura conformer de 20 bloques que combina auto-atención con GQA y RoPE con módulos convolucionales de filtros separables en profundidad, que aportan un sesgo inductivo de "momentum" temporal, y capas feed-forward SwiGLU. Antes del cuerpo del transformer, un tokenizador de inicio temporal (inception) aplica convoluciones 1D con múltiples tamaños de kernel (3, 7, 15, 31, 63 y 127 minutos) para capturar patrones multi-escala de forma solapada. La cabeza de salida es doble y multi-horizonte: una regresión Huber para el retorno esperado y una clasificación binaria calibrada (entropía cruzada binaria) para la dirección, evaluadas conjuntamente en los horizontes [1m, 3m, 5m, 10m, 15m, 30m, 60m].
+El modelo es un Conformer: una arquitectura híbrida que combina bloques convolucionales (para capturar patrones locales en la serie temporal) con mecanismos de atención (para dependencias de largo alcance). La entrada son barras OHLCV de 1 minuto y la salida son logits direccionales para varios horizontes temporales. El preentrenamiento se realizó sobre 168 shards Parquet mensuales (2010-2023), con 15.030 pasos de optimización, sobre el dataset mito0o852/OHLCV-1m. El entrenamiento usa pérdida BCE para los logits direccionales y se documenta una auditoría de geometría coseno global en float64, con deriva de Frobenius del 0,5439% entre la época 3 y el walk-forward de 2024, y del 0,7860% acumulado hasta 2025.
 
-El entrenamiento se realizó sobre datos OHLCV a un minuto de acciones estadounidenses líquidas (dataset mito0o852/OHLCV-1m), cubriendo 14 años naturales continuos (2010-2023, 168 fragmentos mensuales, ~90 GB) durante 3 épocas completas sobre hardware NVIDIA A100-SXM4-80GB. Los años 2024, 2025 y 2026 se reservaron estrictamente para pruebas fuera de muestra. No se documenta en la información disponible el uso de RLHF, DPO ni fases de alineación, algo coherente con un modelo de predicción numérica y no de lenguaje. La model card menciona además una agenda de investigación de tres artículos (leyes de escala, alfa fuera de muestra e interpretabilidad mecanicista), aunque el contenido detallado no está disponible en el extracto.
+La model card describe innovaciones de evaluación más que de arquitectura: descomposición de barras planas (retorno exactamente cero), calibración de umbral previo, AUC estricto sobre barras no nulas (NZAUC), análisis de sensibilidad por ablación de canales con controles aleatorios de 341 y 682 canales, y una prueba de que el pico aparente a 15m en la sensibilidad L2 es un efecto de denominador (la norma RMS de z a 15m es 0,0405 frente a 0,2041 a 1m). También se documenta una política de ejecución congelada seleccionada sobre 2024 con pasos no solapados S_h = ceil(tau_h / 32).
 
 ## Capacidades
 
-- Predicción de series temporales financieras: genera vectores de retorno esperado continuo (pérdida Huber) a partir de entradas OHLCV a un minuto.
-- Clasificación direccional multi-horizonte: calcula probabilidad de subida/bajada en siete horizontes simultáneos (1, 3, 5, 10, 15, 30 y 60 minutos).
-- Procesamiento multi-escala: captura dinámicas a lo largo de ventanas de 3 a 127 minutos mediante su tokenizador de convoluciones solapadas.
-- Contexto intradía amplio: modela hasta 2.048 minutos, incluyendo dinámicas intradía y huecos nocturnos (overnight gaps).
-- Entrada de datos numéricos: diseñado para series de precios y volumen, no para texto ni lenguaje natural.
-- Tool calling / function calling: no disponible (no es un modelo de lenguaje).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no aplica (entrada numérica; metadatos de idioma en inglés).
-- Capacidades de visión, audio o modo "thinking": no disponibles.
+- Previsión direccional multi-horizonte sobre barras OHLCV de 1 minuto: logits para 1m, 5m, 15m, 60m y 1d.
+- Modelado de microestructura de mercado con contexto de hasta 2.048 minutos.
+- Discriminación estadística documentada: ROC-AUC de 1m de 0,5375 / 0,5262 / 0,5274 sobre 2024 / 2025 / 2026; NZAUC de 0,5248 / 0,5138 / 0,5159.
+- Precisión calibrada por prior de 52,04% / 51,23% / 51,25% (2024 / 2025 / 2026).
+- Precisión estricta bidireccional a 5m de 51,74% (2024) y 51,18% (2026).
+- Evaluación de olvido catastrófico sobre crisis previas (COVID 2020-03, shock Fed 2022-06) con AUC estable (0,5130 → 0,5135).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso en el sentido de los LLM; es un modelo numérico de series temporales.
+- Capacidades multilingües: no aplica (entrada numérica, etiqueta de idioma "en" por convención del Hub).
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Investigación cuantitativa académica: servir como modelo fundacional de referencia para estudiar leyes de escala e inductores multi-escala en series temporales financieras, con posibilidad de evaluar transferencia fuera de muestra sobre 2024-2026.
-- Señalización direccional intradía: generar probabilidades direccionales a 1-60 minutos para alimentar un motor de decisión de trading con gestión de riesgo propia, dado el horizonte multi-escala que ofrece.
-- Modelado de microestructura de mercado: analizar cómo se comportan los filtros convolucionales y la atención sobre patrones de precio-volumen a nivel de minuto en acciones líquidas estadounidenses.
-- Extracción de embeddings financieros: usar las representaciones internas del conformer como características para modelos posteriores (por ejemplo, modelos de riesgo o de asignación de cartera).
-- Estudio de interpretabilidad mecanicista: investigar qué estructuras temporales y regímenes aprende el modelo, según la agenda de investigación declarada por el autor.
-- Benchmarking de pipeline de datos: poner a prueba infraestructuras de ingesta y preprocesado de series temporales financieras a escala de 14 años y ~90 GB de datos OHLCV.
-- Backtesting de estrategias con horizonte de minutos: validar hipótesis direccionales en un marco estrictamente fuera de muestra, siempre que se disponga de datos de test reservados e independientes.
+- Señal direccional a 1 minuto para sistemas de trading de alta frecuencia: el modelo produce logits por barra con contexto de 2.048 minutos, adecuado para alimentar un motor de ejecución que opere con pasos no solapados S_h = ceil(tau_h / 32).
+- Filtro de régimen a 60m y 1d: usar los logits de horizontes largos como capa de confirmación antes de ejecutar señales de corto plazo, reduciendo falsos positivos en momentos de baja volatilidad.
+- Investigación en microestructura: analizar la sensibilidad por canal (Meso K=15,31 frente a controles aleatorios de 682 canales) para identificar qué canales de entrada contribuyen a la predicción.
+- Backtesting walk-forward: el modelo incluye cohorts estratificados de 2024 (8.044 ventanas), 2025 (8.060) y 2026 (8.100), lo que permite reproducir evaluaciones fuera de muestra con intervalos de confianza por block-bootstrap.
+- Detección de barras planas y ajuste de umbrales: la descomposición de barras con retorno cero (7,86% en 2024, 6,85% en 2025, 6,46% en 2026) permite calibrar umbrales de decisión y evitar el sesgo de umbral estático z > 0, que dispara el 0,0% de las veces.
+- Auditoría de deriva de pesos en producción: el análisis de geometría coseno en float64 permite monitorizar el drift del modelo entre reentrenamientos y detectar degradación antes de que afecte a las señales.
+- Estudio de olvido catastrófico: evaluar sobre shards de crisis (2020-03, 2022-06) para verificar que el modelo mantiene capacidad discriminativa en regímenes extremos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.), que además no aplican a este tipo de modelo. La model card reporta telemetría de entrenamiento autoinformada, no métricas de test independientes. Se reproduce a continuación tal como aparece, con la advertencia de que no está verificada externamente:
+| Metrica | 2024 | 2025 | 2026 |
+|---|---|---|---|
+| ROC-AUC 1m (todas las barras) | 0,5375 | 0,5262 | 0,5274 |
+| ROC-AUC 1m estricto no nulo (NZAUC) | 0,5248 | 0,5138 | 0,5159 |
+| Precisión calibrada por prior | 52,04% | 51,23% | 51,25% |
+| Precisión estricta bidireccional 5m | 51,74% | no disponible | 51,18% |
+| Barras planas (retorno cero) | 7,86% | 6,85% | 6,46% |
+| P(y > 0) 1m | 46,51% | 46,36% | 46,15% |
 
-| Metrica (autoinformada) | Valor reportado |
+| Metrica de olvido | Valor |
 |---|---|
-| Perdida total (floor) | 0,3273 |
-| Perdida direccional | 0,6545 (por debajo del umbral aleatorio 0,6931) |
-| Precision direccional agregada | 58,9% - 69,6% |
-| Precision a 1 minuto | 75,0% - 87,5% (pico reportado 100,0%) |
-| Precision a 5 minutos | 62,5% - 75,0% (pico reportado 100,0%) |
-| Precision a 15 minutos | 75,0% |
-| Precision a 1 hora | 75,0% - 87,5% |
-| Information Coefficient (IC) | > 0,15 (estimado) |
+| AUC pre-2024 (7.896 ventanas) | 0,5130 → 0,5135 |
+| Delta AUC COVID 2020-03 (1m) | +0,0052 [+0,0015, +0,0084] |
+| Delta AUC forward 2026 (1m) | +0,0022 [+0,0001, +0,0040] |
+| Deriva Frobenius Ep3 → WF-2024 | 0,5439% (cos exacto 0,99998521) |
+| Deriva Frobenius WF-2024 → WF-2025 | 0,5725% (cos exacto 0,99998361) |
+| Deriva acumulada Ep3 → WF-2025 | 0,7860% (cos exacto 0,99996911) |
+
+No se han publicado resultados de benchmarks estándar de LLM (MMLU, HumanEval, GSM8K) en la información disponible; las métricas son específicas de series temporales financieras.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en FP16 ocupan aproximadamente 2,4 GB; en FP32, unos 4,8 GB; una hipotetica cuantizacion INT8 requeriria ~1,2 GB e INT4 ~0,6 GB, aunque no se documentan pesos cuantizados oficialmente.
-- Memoria adicional: al procesar 2.048 pasos temporales con 20 bloques, el consumo de activaciones incrementa la VRAM necesaria por encima del peso puro; no se dispone de cifras oficiales.
-- GPU de entrenamiento documentada: NVIDIA A100-SXM4-80GB (3 epocas).
-- Cabida en GPU de consumo: por tamano de parametros (1.189B) es plausible que quepa en GPU de consumo de gama alta (por ejemplo, RTX 4090 con 24 GB), pero no hay confirmacion oficial.
-- Opciones de despliegue: al no ser un modelo de lenguaje, las pilas estandar tipo vLLM, llama.cpp, Ollama o TGI no son directamente aplicables; el despliegue se realizaria mediante PyTorch (library_name: pytorch).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 1.189B parámetros, una estimación orientativa en fp16 sería de unos 2,4 GB de pesos, más activaciones y buffers de contexto de 2.048 minutos; en fp32, unos 4,8 GB solo de pesos.
+- GPU recomendadas: no especificadas por el autor. Por tamaño, cabría en GPUs de consumo con suficiente VRAM (RTX 3090, RTX 4090, RTX 5090) en fp16, y en A100/H100 para lotes grandes o fp32.
+- Cabe en GPU de consumo: probablemente sí en fp16 con las GPUs citadas, aunque el autor no lo confirma.
+- Opciones de despliegue: PyTorch nativo; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de series temporales).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables directos en la informacion proporcionada. La propia model card menciona como referencia cualitativa los modelos academicos tradicionales de 10M-50M de parametros (LSTM o transformers vanilla entrenados sobre un solo ticker durante 1-2 anos), frente a los cuales este modelo se presenta a una escala muy superior. Existen modelos fundacionales de series temporales genericas (por ejemplo, de la familia Chronos, TimesFM o Moirai), pero no son directamente comparables por tarea (prediccion financiera de microestructura a nivel de minuto) y no se dispone aqui de sus especificaciones verificadas para una tabla honesta.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ultron28/ohlcv-transformer | 1,189B | 2.048 min | Previsión OHLCV multi-horizonte | Apache 2.0 | Hugging Face |
+| Alternativas de series temporales financieras | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Aspecto | Ultrón OHLCV Transformer | Alternativas de la misma categoria |
-|---|---|---|
-| Parametros | 1.189B | no disponible |
-| Contexto | 2.048 minutos | no disponible |
-| Dominio | Microestructura financiera OHLCV 1m (renta variable EE. UU.) | no disponible |
-| Licencia | apache-2.0 | no disponible |
-| Disponibilidad | Hugging Face (0 descargas, 2 likes en el momento de la ficha) | no disponible |
+No se dispone de información sobre modelos comparables de la misma categoría (fundacionales de microestructura financiera con este tamaño y contexto) en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Metricas autoinformadas y no verificadas: las precisiones direccionales reportadas, con picos del 100%, son altamente improbables en mercados con eficiencia semi-fuerte. Pueden deberse a fuga de informacion, sobreajuste o artefactos de evaluacion. No deben tomarse como evidencia de capacidad predictiva real.
-- Riesgo financiero: cualquier uso para trading implica riesgo de perdida de capital. Un modelo de este tipo no garantiza rentabilidad y sus senales deben validarse con backtesting riguroso e independiente.
-- Ambito reducido a acciones estadounidenses liquidas: los datos de entrenamiento se limitan a renta variable de EE. UU. a un minuto; el rendimiento en otros mercados, activos o temporalidades es incierto.
-- Idiomas y modalidad: el modelo solo procesa series numericas OHLCV; no admite texto, vision ni audio.
-- Discrepancia de licencia: los metadatos y la model card indican apache-2.0, mientras que una fuente de busqueda menciona licencia MIT. Debe confirmarse la licencia exacta en el repositorio antes de un uso comercial.
-- Tamano de repositorio anomalo: el repositorio se lista con 2776 GB, muy por encima de los ~90 GB descritos para el dataset, lo que sugiere componentes no documentados y debe aclararse antes de su descarga.
-- Adopcion practicamente nula: 0 descargas y 2 likes, sin validacion independiente ni comunidad. No se documentan cuantizaciones, formatos de pesos confirmados ni guias de despliegue.
-- Sesgos potenciales: al entrenar exclusivamente con datos de mercado estadounidenses de 2010-2023, puede heredar sesgos de regimen de ese periodo y comportarse mal ante regimenes no vistos (por ejemplo, crisis atipicas posteriores).
-- Sin documentacion de RLHF, DPO ni evaluacion de robustez ante cambios de distribucion.
+- El rendimiento discriminativo es modesto: ROC-AUC de 1m en torno a 0,52-0,54, apenas por encima del azar; la precisión calibrada ronda el 51-52%.
+- El umbral no calibrado z > 0 no dispara ninguna señal (0,0%), lo que exige calibración por prior antes de cualquier uso en producción.
+- El sesgo hacia barras planas y la asimetría de clases (P(y > 0) ≈ 46%) pueden inducir predicciones degeneradas si no se ajusta el umbral.
+- Entrenado solo con 15 activos estadounidenses (2010-2023); la generalización a otros mercados, activos o regímenes no está validada.
+- Riesgo de sobreajuste a regímenes históricos: aunque se documenta ausencia de olvido en crisis previas, el periodo de evaluación 2024-2026 es limitado.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes; su uso está restringido a previsión numérica de series temporales.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre resultados financieros; cualquier uso en trading conlleva riesgo de pérdida.
+- El repositorio de 3.069,3 GB incluye artefactos de auditoría y checkpoints; la descarga completa es costosa y puede requerir almacenamiento dedicado.
+- No se documentan tipos de cuantización ni formatos alternativos (GGUF, safetensors), lo que limita el despliegue en entornos con restricciones de memoria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Ultron28/ohlcv-transformer
-- Repositorio GitHub: https://github.com/Ultron09/ohlcv-transformer
-- Notebook Colab: https://colab.research.google.com/github/Ultron09/ohlcv-transformer/blob/main/OHLCV_Transformer_Colab.ipynb
+- Hugging Face: https://huggingface.co/Ultron28/ohlcv-transformer
+- GitHub: https://github.com/AirBorneAI/ohlcv-transformer
+- DOI (Zenodo): https://doi.org/10.5281/zenodo.23466965
+- Cuaderno de Colab: https://colab.research.google.com/github/AirBorneAI/ohlcv-transformer/blob/main/OHLCV_Transformer_Colab.ipynb
 - Dataset: https://huggingface.co/datasets/mito0o852/OHLCV-1m
 - Perfil del autor en Hugging Face: https://huggingface.co/Ultron28
-- Perfil del autor en GitHub: https://github.com/Ultron09
+- GitHub del autor: https://github.com/Ultron09

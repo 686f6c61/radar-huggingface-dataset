@@ -2,107 +2,110 @@
 
 ## Resumen
 
-`focustiki/eigentiki-v6-blender-vl` es un adaptador LoRA entrenado sobre `Qwen/Qwen2.5-VL-7B-Instruct` para actuar como agente vision-language especializado en la generacion y edicion de escenas 3D dentro de Blender 4.2.3 LTS. Lo desarrolla el usuario focustiki y resuelve un problema concreto: convertir instrucciones en lenguaje natural en operaciones ejecutables sobre la API de Blender, incluyendo Geometry Nodes, exportacion `.glb` y validacion geometrica de mallas. No es un modelo base nuevo, sino un ajuste fino PEFT que hereda la arquitectura del VLM de Qwen.
+Eigentiki-v6-blender-vl es un adaptador LoRA de tipo PEFT sobre el modelo vision-lenguaje Qwen2.5-VL-7B-Instruct, desarrollado por el usuario focustiki. Su propósito es convertir un VLM generalista en un agente especializado en la manipulación programática de Blender 4.2.3 LTS: generación y edición de escenas 3D, construcción de árboles de Geometry Nodes y exportación de mallas en formato .glb, todo ello guiado por retroalimentación visual multimodal.
 
-El modelo se entrena con GRPO asincrono multimodal usando renders de cuatro vistas (frontal, lateral, superior y en angulo) a 512x512 en 2x2, lo que permite un bucle de retroalimentacion visual: el agente propone codigo, Blender lo ejecuta, se renderiza y un juez VLM congelado evalua el resultado. Esta innovacion de "visual feedback" es la aportacion principal frente al modelo base, que obtiene 0/32 en las tareas held-out de GeoNodes y objetos multiples mientras el adaptador alcanza 27/32 con tres turnos visuales.
+El adaptador se entrena mediante AsyncGRPO (una variante asíncrona de Group Relative Policy Optimization) con un juez de rúbrica VLM congelado que evalúa renders de cuatro vistas (FRONT, SIDE, TOP, ANGLED) a 512x512 píxeles generados con Cycles en modo headless. Además, incorpora comprobaciones geométricas exactas: verificación BFS de partes flotantes sobre el suelo y detección de solapamiento de paredes mediante BVH con contracción hacia dentro.
 
-Es relevante para quienes investigan agentes de codigo con verificacion visual y para desarrolladores que quieran automatizar pipelines de modelado 3D procedural. El repositorio pesa 0.3 GB (solo pesos del adaptador) y se distribuye bajo licencia Apache 2.0.
+Es relevante porque demuestra que un LoRA de bajo rango (r=32, alpha=64) sobre un VLM de 7B puede especializarse en tareas de agente 3D con refuerzo multimodal, pasando de 0/32 a 27/32 en tareas retenidas de GeoNodes y objetos múltiples, y alcanzando 30/30 en BlenderBench 30. El repositorio pesa 1.0 GB y se distribuye con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer vision-language (base Qwen2.5-VL-7B-Instruct) |
-| Parametros totales | 7B en el modelo base; adaptador LoRA r=32, alpha=64 (tamano exacto del adaptador no disponible) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base, no especificada en la model card) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, entrenamiento en BF16) |
-| Idiomas soportados | no disponible |
+| Arquitectura | LoRA (PEFT) sobre transformer vision-lenguaje Qwen2.5-VL-7B-Instruct |
+| Parametros totales | 7B (modelo base); adaptador LoRA con r=32, alpha=64 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base Qwen2.5-VL-7B-Instruct) |
+| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors; el base admite cuantizacion estandar de Qwen2.5-VL) |
+| Idiomas soportados | no disponibles |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Modulos excluidos del adaptador | `.*visual.*` (la torre visual permanece congelada) |
+| Dataset de entrenamiento | focustiki/eigentiki-blender-v6-grpo |
+| Version de Blender objetivo | 4.2.3 LTS |
+| Resolucion de render | 512x512, 4 vistas (FRONT, SIDE, TOP, ANGLED) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre un transformer vision-language denso de 7B parametros (Qwen2.5-VL-7B-Instruct) mediante LoRA con rango 32 y alpha 64, excluyendo explicitamente los modulos visuales (`exclude_modules=r'.*visual.*'`), de modo que solo se ajustan las capas del decodificador de lenguaje. El entrenamiento usa AsyncGRPO multimodal con dos GPUs y un entorno headless de Blender 4.2.3 LTS que renderiza cuatro vistas Cycles a 512x512 en una cuadricula 2x2 (FRONT, SIDE, TOP, ANGLED) y exporta `.glb`.
+El modelo es un adaptador LoRA de rango 32 y alpha 64 aplicado sobre Qwen2.5-VL-7B-Instruct en precisión BF16, excluyendo explícitamente los módulos visuales (`exclude_modules=r'.*visual.*'`), de modo que la torre de visión del modelo base permanece congelada y solo se ajustan las capas del decoder de lenguaje. El entrenamiento emplea AsyncGRPO, una variante asíncrona de GRPO, ejecutada sobre dos GPUs con renderizado multimodal en Blender headless 4.2.3 LTS.
 
-La senal de recompensa combina verificaciones geometricas exactas (comprobacion de alcanzabilidad BFS de partes flotantes respecto al suelo y solapamiento de muros mediante BVH encogido hacia dentro) con un juez VLM congelado que evalua las cuatro vistas segun una rubrica. El dataset de entrenamiento es `focustiki/eigentiki-blender-v6-grpo`. La innovacion destacable es el bucle de retroalimentacion visual multi-turno: el agente puede corregir su propia salida a partir de renders intermedios, lo que explica la mejora de 71.9% (turno 1 ciego) a 84.4% (tres turnos visuales) en tareas held-out.
+El bucle de entrenamiento combina tres señales: renders de cuatro vistas a 512x512 con Cycles evaluados por un juez VLM de rúbrica congelado; comprobaciones geométricas exactas sobre la malla exportada (verificación BFS de alcanzabilidad de partes flotantes desde el suelo y detección de solapamiento de paredes mediante BVH con contracción hacia dentro); y la construcción de árboles de Geometry Nodes mediante `GeometryNodeTree` e `interface.new_socket`. El dataset asociado es focustiki/eigentiki-blender-v6-grpo. No se especifican en la información disponible el número de tokens de entrenamiento ni la composición detallada del dataset.
 
 ## Capacidades
 
-- Generacion de codigo Python para la API de Blender 4.2.3 LTS, incluyendo creacion de mallas, materiales y objetos multiples.
-- Construccion de Geometry Nodes (`GeometryNodeTree` con `interface.new_socket`).
-- Exportacion de escenas a formato `.glb`.
-- Razonamiento visual multi-turno: interpreta renders de cuatro vistas para autocorregir geometria.
-- Verificacion geometrica implicita: el agente esta entrenado para producir mallas sin partes flotantes y sin solapamientos de muros.
-- Edicion 3D guiada por lenguaje natural sobre escenas existentes (evaluado en el dominio BlenderGym).
-- Generacion de codigo general (HumanEval pass@1 de 71.34% en 164 problemas), capacidad heredada del modelo base.
-- Soporte de tool calling y function calling: no confirmado explicitamente en la model card.
-- Capacidades multilingues: no disponibles.
+- Generación y edición de escenas 3D en Blender 4.2.3 LTS mediante código Python ejecutable.
+- Construcción de árboles de Geometry Nodes con `GeometryNodeTree` e `interface.new_socket`.
+- Exportación de mallas en formato .glb.
+- Razonamiento multimodal guiado por retroalimentación visual de cuatro vistas (FRONT, SIDE, TOP, ANGLED).
+- Agente multi-turno con razonamiento multi-paso: el benchmark distingue entre Turn 1 ciego y 3 turnos visuales.
+- Verificación geométrica implícita: el modelo aprende a producir mallas sin partes flotantes y sin solapamiento de paredes.
+- Capacidades heredadas de Qwen2.5-VL-7B-Instruct: generación de texto, razonamiento, código, matemáticas, visión y tool calling (no verificadas específicamente en esta ficha).
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Automatizacion de modelado procedural en Blender: el agente recibe una descripcion textual ("una casa con tejado a dos aguas y ventanas en la fachada sur") y genera el script de Geometry Nodes y mallas correspondiente, validado por los checks geometricos internos.
-- Generacion de assets 3D para pipelines de videojuegos: exportacion directa a `.glb` permite integrar los resultados en motores como Unity o Unreal sin postprocesado manual.
-- Edicion iterativa de escenas con retroalimentacion visual: en un bucle de tres turnos, el modelo renderiza, inspecciona las cuatro vistas y corrige solapamientos o partes flotantes, adecuado para tareas de refinamiento donde el primer intento no basta.
-- Docencia y prototipado de Geometry Nodes: el modelo traduce instrucciones a grafos de nodos, util para generar ejemplos didacticos o explorar variaciones de un diseno.
-- Generacion de codigo Blender en scripts de CI: los resultados de HumanEval (71.34%) y la capacidad de producir scripts ejecutables lo hacen util para automatizar tareas repetitivas de escena (iluminacion, camaras, materiales).
-- Investigacion en agentes con verificacion visual: el par (modelo, juez VLM congelado, checks geometricos) sirve como banco de pruebas reproducible para estudiar recompensas multimodales en RL.
-- Creacion de variaciones de un objeto base: dado un `.glb` y una instruccion de cambio ("hazlo mas alto y anade una base"), el agente edita y reexporta, util en catalogos de producto o generacion de variantes.
+- Generación automática de escenas 3D a partir de descripciones en lenguaje natural: el modelo produce scripts de Blender que construyen objetos múltiples y exportan .glb, adecuado para pipelines de contenido 3D.
+- Edición iterativa de escenas con retroalimentación visual: el agente recibe renders de cuatro vistas y corrige la geometría en turnos sucesivos, útil en herramientas de autoría asistida.
+- Construcción de Geometry Nodes para artistas técnicos: el modelo genera árboles de nodos con sockets correctos, reduciendo el trabajo manual en tareas repetitivas de modelado procedural.
+- Validación geométrica automatizada en producción: las comprobaciones BFS y BVH integradas en el entrenamiento permiten usar el modelo para generar mallas listas para impresión 3D o motores de juego sin partes flotantes.
+- Agente de razonamiento multi-paso en entornos simulados: el esquema AsyncGRPO con juez VLM es replicable para otras tareas de agente con recompensa visual.
+- Evaluación comparativa de VLMs en tareas 3D: los benchmarks BlenderBench 30 y BlenderGym permiten medir la especialización frente al base Qwen2.5-VL-7B-Instruct.
+- Asistencia en docencia de Blender: el estudio interactivo en ZeroGPU permite probar el agente en vivo con retroalimentación visual.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (Stage 6, tareas held-out):
-
-| Benchmark | Base Qwen2.5-VL-7B-Instruct | Adaptador (turno 1 ciego) | Adaptador (3 turnos visuales) |
+| Benchmark | Base Qwen2.5-VL-7B-Instruct | Eigentiki-v6 (Turn 1 ciego) | Eigentiki-v6 (3 turnos visuales) |
 |---|---|---|---|
-| Stage 6 GeoNodes y 3D multiobjeto (32 tareas) | 0/32 (0.0%) | 23/32 (71.9%) | 27/32 (84.4%) |
-| BlenderBench 30 (5 familias 3D) | no disponible | no disponible | 30/30 (100.0%) |
+| Stage 6 GeoNodes y objetos múltiples (32 tareas retenidas) | 0/32 (0.0%) | 23/32 (71.9%) | 27/32 (84.4%) |
+| BlenderBench 30 (5 familias 3D, retenido) | no disponible | no disponible | 30/30 (100.0%) |
 | BlenderGym Exec Rate (mayor mejor) | 100.0% | 88.0% | 88.0% |
 | BlenderGym Photometric Loss (menor mejor) | 0.0153 | 0.0329 | 0.0329 |
 | BlenderGym Negative Visual Dist (menor mejor) | 0.0409 | 0.1291 | 0.1291 |
-| BlenderGym Chamfer Distance (menor mejor) | 0.12282 | 0.41113 | 0.41113 |
-| BlenderWorld sample (Exec + 3D valido, 12 tareas) | no disponible | no disponible | 0/12 (0.0%) |
-| Suite estricta de 25 bugs Python (solo lectura de tests) | no disponible | no disponible | 0/25 (0.0%) |
-| HumanEval pass@1 (164 problemas) | no disponible | no disponible | 117/164 (71.34%) |
-
-Observacion: el adaptador mejora drasticamente en tareas de GeoNodes y 3D multiobjeto, pero empeora en las metricas de BlenderGym (Exec Rate baja de 100% a 88%, y las distancias fotometrica, visual y Chamfer aumentan). El autor no ofrece explicacion de este trade-off.
+| BlenderGym Chamfer Distance (menor mejor) | 0.39534 | 0.39069 | 0.39069 |
+| BlenderWorld sample (Exec + 3D válido) | no disponible | no disponible | 1/12 (8.3%) |
+| Suite estricta de 25 bugs Python (tests/ solo lectura) | no disponible | no disponible | 2/25 (8.0%) |
+| HumanEval pass@1 (164 problemas) | no disponible | no disponible | 114/164 (69.51%) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al ser un adaptador LoRA sobre un modelo de 7B, la inferencia requiere cargar el modelo base completo. En BF16, aproximadamente 15-16 GB; en cuantizacion de 8 bits, unos 8-9 GB; en 4 bits, unos 5-6 GB (estimaciones estandar para 7B, no publicadas por el autor).
-- GPU recomendadas: A100 40/80 GB o H100 para entrenamiento e inferencia en BF16 con margen; RTX 4090 (24 GB) suficiente para inferencia BF16 del modelo base.
-- Cabe en GPU de consumo: si, en RTX 3090/4090 (24 GB) en BF16, y en GPUs de 8-12 GB con cuantizacion 4/8 bits.
-- Opciones de despliegue: vLLM o TGI para servir el modelo base y cargar el adaptador LoRA encima; llama.cpp/Ollama solo si se fusiona el adaptador y se convierte a GGUF (no documentado por el autor). El bucle de agente requiere ademas Blender 4.2.3 LTS headless para ejecutar y renderizar.
-- Latencia y throughput: no disponibles. El coste dominante en produccion no es la inferencia del VLM, sino los renders Cycles de cuatro vistas por turno.
+- El adaptador LoRA pesa 1.0 GB; el modelo base Qwen2.5-VL-7B-Instruct requiere pesos completos en BF16 (aproximadamente 14-16 GB) o cuantización.
+- VRAM estimada para inferencia en BF16: aproximadamente 16-18 GB incluyendo overhead; en cuantización de 8 bits, aproximadamente 8-9 GB; en 4 bits, aproximadamente 5-6 GB.
+- GPU recomendadas: A100 40/80 GB, H100 para entrenamiento y despliegue a gran escala; RTX 4090 (24 GB) suficiente para inferencia en BF16.
+- Cabe en GPU de consumo: RTX 4090 en BF16; RTX 3090 (24 GB) en BF16; GPUs de 8-12 GB solo con cuantización de 4-8 bits.
+- El entrenamiento reportado usa dos GPUs con renderizado Blender headless; no se especifica el modelo exacto.
+- Opciones de despliegue: vLLM, TGI, llama.cpp (si se convierte a GGUF), Ollama; el adaptador PEFT se carga con la librería `peft` sobre el base.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- El estudio interactivo está desplegado en ZeroGPU (Hugging Face Spaces), lo que indica viabilidad en hardware compartido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Especialización 3D | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| eigentiki-v6-blender-vl | 7B (LoRA) | no disponible | Agente Blender con feedback visual 4 vistas | apache-2.0 | Hugging Face, 0 descargas |
-| Qwen2.5-VL-7B-Instruct (base) | 7B | no disponible | VLM generalista | apache-2.0 | Ampliamente disponible |
-| Modelos especializados en generacion 3D (p. ej. familias tipo BlenderGPT/BlenderLLM) | no disponible | no disponible | Generacion de scripts Blender | variable | no disponible |
+| Eigentiki-v6-blender-vl | 7B (LoRA sobre Qwen2.5-VL-7B) | no disponible | Blender 4.2.3, GeoNodes, 4 vistas | apache-2.0 | Hugging Face (46 descargas) |
+| Qwen2.5-VL-7B-Instruct (base) | 7B | no disponible en la información | Generalista; 0/32 en Stage 6 | apache-2.0 | Hugging Face |
+| Gemma 2 9B (comparado en Stage 5) | 9B | no disponible | Generalista; estudio comparativo en Space eigentiki-v5-studio | licencia Gemma | Hugging Face |
 
-La comparativa con alternativas especializadas en Blender no puede completarse con rigor porque la model card no cita modelos comparables y no se dispone de datos verificables de terceros en la informacion proporcionada. El unico punto de referencia solido es el modelo base, frente al cual el adaptador mejora de 0/32 a 27/32 en tareas de GeoNodes y multiobjeto, a costa de degradar las metricas de BlenderGym.
+No se dispone de datos de benchmarks de otros modelos 3D-específicos en la información proporcionada para una comparativa más amplia.
 
 ## Limitaciones y advertencias
 
-- El adaptador no supera al modelo base en todas las metricas: en BlenderGym el Exec Rate cae del 100% al 88% y las distancias fotometrica, visual y Chamfer empeoran notablemente. No es una mejora universal.
-- Falla por completo en el sample de BlenderWorld (0/12) y en la suite estricta de bugs Python (0/25), lo que indica poca generalizacion fuera del dominio de entrenamiento.
-- Dependencia fuerte del entorno: requiere Blender 4.2.3 LTS headless, renders Cycles a 512x512 y el juez VLM congelado para reproducir los resultados. Fuera de ese pipeline el rendimiento puede diferir.
-- Riesgo de alucinacion en la API de Blender: puede generar llamadas a funciones inexistentes o con argumentos incorrectos, especialmente en versiones distintas de 4.2.3.
-- Idiomas soportados no documentados; el entrenamiento parece centrado en ingles, por lo que el rendimiento en castellano no esta verificado.
-- Sesgos: no documentados por el autor.
-- Uso comercial: la licencia Apache 2.0 del adaptador lo permite, pero debe verificarse la licencia del modelo base Qwen2.5-VL-7B-Instruct (tambien Apache 2.0 segun la informacion disponible) y de los datos de entrenamiento.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: no hay validacion independiente de los benchmarks publicados.
-- El repositorio solo contiene el adaptador (0.3 GB); es imprescindible descargar el modelo base por separado.
+- Es un adaptador LoRA, no un modelo autónomo: requiere cargar Qwen2.5-VL-7B-Instruct como base.
+- El rendimiento en BlenderGym empeora respecto al base en Exec Rate (88.0% frente a 100.0%), Photometric Loss (0.0329 frente a 0.0153) y Negative Visual Dist (0.1291 frente a 0.0409); la especialización tiene coste en tareas generales de edición.
+- El rendimiento en BlenderWorld es muy bajo (1/12, 8.3%) y en la suite de bugs Python también (2/25, 8.0%), lo que limita su uso como agente general de código.
+- HumanEval pass@1 de 69.51% (114/164), inferior a modelos de código dedicados.
+- Idiomas soportados no disponibles; el comportamiento multilingüe no está verificado.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación en la generación de código de Blender y en la descripción de geometría; las comprobaciones BFS/BVH mitigan pero no eliminan este riesgo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen2.5-VL-7B-Instruct y de los datos de entrenamiento.
+- Dependencia estricta de Blender 4.2.3 LTS y de la API de Geometry Nodes; cambios de versión pueden romper la generación de código.
+- El modelo tiene solo 46 descargas y 0 likes, lo que indica escasa validación por parte de la comunidad.
+- La fecha de creación del repositorio (2026-12-08) es posterior a la fecha actual en muchos entornos; verificar la integridad y procedencia antes de usarlo en producción.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/focustiki/eigentiki-v6-blender-vl
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct
+- Modelo en Hugging Face: https://huggingface.co/focustiki/eigentiki-v6-blender-vl
 - Dataset de entrenamiento: https://huggingface.co/datasets/focustiki/eigentiki-blender-v6-grpo
-- Studio interactivo Stage 6 (ZeroGPU): https://huggingface.co/spaces/focustiki/eigentiki-v6-studio
-- Studio comparativo Stage 5 con Gemma 2 9B (ZeroGPU): https://huggingface.co/spaces/focustiki/eigentiki-v5-studio
-- Stream de ensenanza visual en vivo: https://tolani007--eigentiki-v4-live-stream-dashboard.us-east.modal.run
-- Paper, blog o repositorio adicional: no disponible
+- Estudio interactivo Stage 6 (ZeroGPU): https://huggingface.co/spaces/focustiki/eigentiki-v6-studio
+- Estudio comparativo Stage 5 con Gemma 2 9B: https://huggingface.co/spaces/focustiki/eigentiki-v5-studio
+- Stream de enseñanza visual en vivo: https://tolani007--eigentiki-v4-live-stream-dashboard.us-east.modal.run
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct

@@ -2,87 +2,110 @@
 
 ## Resumen
 
-LAW (Loopholing All the Way) es un modelo de lenguaje de difusion continua desarrollado por el autor aerdna en el contexto del curso CS-433 (Machine Learning) de la EPFL. Se trata de un checkpoint de investigacion entrenado especificamente para resolver puzles de Sudoku de dificultad alta, no un modelo de proposito general. El repositorio incluye tres semillas de entrenamiento con sus respectivos pesos y configuraciones.
+LAW (Loopholing All the Way) es un modelo de lenguaje de difusion continua desarrollado por el autor `aerdna` en el contexto del curso CS-433. Se trata de un trabajo de investigacion centrado en el razonamiento sobre tareas estructuradas y restringidas: Sudoku de dificultad alta y laberintos de 20x20. El modelo no es un LLM de proposito general, sino una implementacion de referencia con checkpoints entrenados para validar una receta concreta de difusion discreta sobre embeddings.
 
-El modelo resuelve el Sudoku mediante un bucle de denoising iterativo en el que cada paso realimenta la embedding esperada de la prediccion anterior. La configuracion corresponde a la mejor reportada en el paper asociado para Sudoku dificil: arquitectura `tiny-loop` con 8 bloques DiT, anchura 512 y longitud de secuencia 180. Los tres checkpoints alcanzan una precision media del 95,3 % en 2.000 puzles de validacion, frente al 96,5 % que reporta el paper para esta misma configuracion.
+La innovacion principal reside en el bucle de denoising: en cada paso se realimenta el embedding esperado de la prediccion del paso anterior, en lugar de muestrear un token discreto. El repositorio incluye tres semillas de entrenamiento para Sudoku-hard (configuracion `tiny-loop`: 8 bloques DiT, anchura 512, longitud de secuencia 180) y cuatro checkpoints para Maze-Hard de 20x20 (configuracion `maze-loop`: 8 bloques DiT, anchura 256, unos 8M de parametros, longitud de secuencia 800).
 
-Es relevante como material reproducible para investigacion en modelos de difusion para texto y en razonamiento estructurado sobre tareas de restricciones, no como modelo de produccion. El tamano del repositorio es de 1,4 GB, coherente con tres checkpoints de un transformer pequeno que incluyen estado del optimizador y pesos EMA.
+Es relevante ahora como material reproducible para investigadores que trabajan en modelos de difusion para lenguaje y en razonamiento simbolico con restricciones duras. No esta pensado para uso en produccion ni para tareas de lenguaje abierto: su valor es experimental y academico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion language model continua, backbone DiT (`tiny-loop`, 8 bloques, anchura 512) |
-| Parametros totales | no disponible (arquitectura pequena; el repo pesa 1,4 GB para 3 checkpoints con estado del optimizador) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 180 tokens (longitud de secuencia del Sudoku) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (entrenado sobre Sudoku, no sobre texto natural) |
+| Arquitectura | Transformer de difusion continua (DiT, 8 bloques); bucle de denoising con realimentacion del embedding esperado |
+| Parametros totales | Sudoku (`tiny-loop`): no disponible; Maze (`maze-loop`): aproximadamente 8M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 180 tokens (Sudoku); 800 tokens (Maze 20x20) |
+| Tipos de cuantizacion | no disponible (checkpoints PyTorch Lightning en precision de entrenamiento) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje natural; opera sobre tokens de Sudoku y laberintos) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | checkpoint de PyTorch Lightning (`.ckpt`) con estado del optimizador y pesos EMA; configuracion Hydra en YAML |
+| Formato de pesos | Checkpoints PyTorch Lightning (`.ckpt`) con estado del optimizador y pesos EMA; configuracion Hydra en YAML |
 
 ## Arquitectura y entrenamiento
 
-LAW es un modelo de difusion continua para texto construido sobre bloques DiT (Diffusion Transformer). El bucle de denoising realimenta en cada paso la embedding esperada de la prediccion del paso anterior, en lugar de operar solo sobre tokens discretos. La configuracion `tiny-loop` emplea 8 bloques DiT con anchura 512 y longitud de secuencia 180, dimensionada para la cuadricula de Sudoku.
+LAW es un modelo de difusion continua para lenguaje. La arquitectura subyacente es un transformer DiT de 8 bloques. En cada paso del bucle de denoising, el modelo recibe como entrada el embedding esperado de la prediccion del paso anterior (en lugar de un token muestreado), lo que constituye el mecanismo central de la propuesta. El entrenamiento usa perdida de entropia cruzada en la configuracion de Sudoku y perdida ELBO en la de laberintos.
 
-El entrenamiento sigue la receta del paper para Sudoku dificil: `algo=law`, perdida de entropia cruzada, M = 2 pasadas con probabilidades p = (0,1; 0,9), objetivo de ultima pasada, stop-gradient entre pasadas, avance temporal entre pasadas (dt = 1/180), regularizacion de temperatura de carry con rho = 2, batch de 256 y 15.385 pasos. Se publican tres semillas (1, 2 y 3), cada una con su checkpoint final `81-15385.ckpt` y los ficheros `config.yaml` y `overrides.yaml` de Hydra. No se documentan en la informacion disponible detalles sobre el dataset de entrenamiento mas alla de que son puzles de Sudoku dificil, ni el uso de RLHF o DPO.
+Para Sudoku-hard se emplea la configuracion `tiny-loop` (anchura 512, longitud de secuencia 180), con `algo=law`, objetivo de ultimo paso, stop-gradient entre pasadas, avance temporal entre pasadas (dt = 1/180), regularizacion de temperatura de carry rho = 2, batch de 256 y 15.385 pasos. Para Maze-Hard 20x20 se usa `maze-loop` (anchura 256, unos 8M de parametros, longitud 800), con perdida ELBO, M = 2 pasadas con p = (0.25, 0.75), dt = 0.00125, batch 256 y 80.000 pasos. Los datos de laberinto provienen de la receta Maze-Hard de HRM (1.000 laberintos de entrenamiento y 1.000 de validacion). No se documenta uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Resolucion de puzles de Sudoku de dificultad alta mediante denoising iterativo (180 NFE en la evaluacion reportada).
-- Generacion condicionada por la pista inicial del puzle, con realimentacion de embeddings esperadas entre pasos.
-- Modo de evaluacion con pesos EMA (`model._eval_mode()`).
-- Reproducibilidad: cada semilla incluye configuracion Hydra completa para reentrenamiento o evaluacion.
-- No soporta tool calling, function calling, agentes, vision, audio ni capacidades multilingues segun la informacion disponible.
-- No es un modelo de chat ni de generacion de texto libre; su dominio esta acotado al Sudoku.
+- Resolucion de Sudoku de dificultad alta mediante difusion iterativa (180 pasos de funcion de evaluacion, NFE).
+- Resolucion de laberintos 20x20 generando caminos, incluida la produccion de caminos minimos validos.
+- Razonamiento con restricciones duras: el bucle de denoising permite corregir progresivamente asignaciones invalidas.
+- Generacion con multiples semillas de muestreo: la evaluacion de Sudoku promedia 8 semillas de muestreo por puzle.
+- Reproducibilidad experimental: cada checkpoint incluye configuracion Hydra y, en el caso de laberintos, salida de evaluacion con generaciones por instancia.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso en el sentido de los LLM conversacionales.
+- No tiene capacidades multilingues ni de vision, audio o modalities de lenguaje natural.
+- No dispone de modo de pensamiento explicito mas alla del bucle de difusion.
 
 ## Casos de uso
 
-- Investigacion en modelos de difusion para texto: el checkpoint permite reproducir y extender los experimentos del paper sobre denoising continuo con realimentacion de embeddings.
-- Estudio de razonamiento bajo restricciones: el Sudoku es un banco de pruebas controlado para medir la capacidad de un modelo de difusion de satisfacer restricciones duras (filas, columnas y cajas).
-- Analisis de estabilidad entre semillas: las tres semillas publicadas permiten estudiar la varianza de resultados (94,4 % a 95,9 %) en un mismo recipe.
-- Docencia y cursos de machine learning: el repo incluye configuracion y overrides, lo que facilita su uso como ejemplo reproducible en asignaturas de generacion o aprendizaje profundo.
-- Comparacion de objetivos de entrenamiento: la receta concreta (M = 2, last-pass, stop-gradient, dt = 1/180) sirve como referencia para ablaciones sobre modelos de difusion.
-- Evaluacion de decodificacion especulativa o aceleracion de NFE: al fijarse 180 NFE y 8 semillas de muestreo, es un entorno medible para estudiar el coste de inferencia.
+- Investigacion en modelos de difusion para lenguaje: el repositorio sirve como implementacion de referencia reproducible de la receta LAW, con tres semillas para medir varianza entre entrenamientos.
+- Estudio de razonamiento simbolico con restricciones: el Sudoku-hard es un banco de pruebas controlado para evaluar como un modelo de difusion corrige estados invalidos paso a paso.
+- Evaluacion de planificacion en grafos: los laberintos 20x20 permiten medir la tasa de caminos minimos validos (hasta 88,2 % con la variante sin regularizacion) frente a caminos etiquetados exactos.
+- Reproduccion de resultados academicos: los checkpoints finales (`81-15385.ckpt` y `19999-80000.ckpt`) junto con `config.yaml` y `overrides.yaml` permiten replicar las cifras publicadas.
+- Comparacion de objetivos de entrenamiento: la presencia de variantes con y sin regularizacion de temperatura de carry (rho = 2 frente a ninguna) facilita estudios ablativos sobre estabilidad del muestreo.
+- Docencia y cursos de generacion: el tamano reducido (unos 8M de parametros en Maze) permite ejecutar experimentos en hardware modesto y analizar el bucle de denoising con trazabilidad completa.
+- Analisis de sensibilidad a semillas: las tres semillas de Sudoku (95,7 %, 95,9 %, 94,4 %) permiten estudiar la varianza del entrenamiento en tareas de razonamiento.
 
 ## Benchmarks y rendimiento
 
-| Checkpoint | Precision (2.000 puzles, 180 NFE, T = 1, 8 semillas) |
-|---|---|
-| seed1 | 95,7 % |
-| seed2 | 95,9 % |
-| seed3 | 94,4 % |
-| Media | 95,3 % |
-| Paper (misma configuracion) | 96,5 % |
+Resultados reportados en la model card.
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Sudoku-hard (2.000 puzles de validacion, 180 NFE, T = 1, 8 semillas de muestreo):
+
+| Checkpoint | Semilla | Precision |
+|---|---|---|
+| `seed1/` | 1 | 95,7 % |
+| `seed2/` | 2 | 95,9 % |
+| `seed3/` | 3 | 94,4 % |
+| Media | - | 95,3 % |
+
+La model card indica que el articulo reporta 96,5 % para esta configuracion, por encima de la media de los checkpoints publicados.
+
+Maze-Hard 20x20 (1.000 laberintos de validacion, 800 pasos, T = 1, una muestra por laberinto):
+
+| Checkpoint | Regularizacion | Semilla | Camino etiquetado exacto | Camino minimo valido |
+|---|---|---|---|---|
+| `maze/rho2-seed1/` | rho = 2 | 1 | 79,9 % | 87,3 % |
+| `maze/rho2-seed2/` | rho = 2 | 2 | 77,9 % | 85,8 % |
+| `maze/rho2-seed3/` | rho = 2 | 3 | 76,7 % | 84,5 % |
+| `maze/noreg-seed1/` | ninguna | 1 | 81,1 % | 88,2 % |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de lenguaje general en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; por la arquitectura (8 bloques DiT, anchura 512, secuencia 180) es un modelo pequeno que previsiblemente cabe en GPU de consumo, aunque no se aportan cifras.
-- GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: probablemente si, dado el tamano reducido de la arquitectura, pero no confirmado en la informacion disponible.
-- Opciones de despliegue: carga via PyTorch Lightning (`algo.LAW.load_from_checkpoint`) con tokenizer y configuracion Hydra; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la evaluacion se realiza con 180 NFE y 8 semillas de muestreo por puzle.
+- VRAM estimada: no disponible de forma explicita. El checkpoint de Maze ronda los 8M de parametros, por lo que la inferencia cabe holgadamente en cualquier GPU consumer; el checkpoint de Sudoku es de mayor anchura (512) pero de dimensiones modestas.
+- GPU recomendadas: cualquier GPU con soporte CUDA suficiente para PyTorch; una RTX 3060 o superior es mas que suficiente para los checkpoints de Maze. Para Sudoku, una RTX 4090 o A100 no aportan ventaja practica por el tamano reducido.
+- Cabe en GPU consumer: si, en todas las variantes publicadas.
+- Opciones de despliegue: no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI. El unico camino documentado es cargar los checkpoints con PyTorch Lightning y el codigo del repositorio (`algo.LAW.load_from_checkpoint`), con configuracion Hydra.
+- Latencia y throughput: no disponibles. La evaluacion de Sudoku usa 180 NFE por puzle y la de laberintos 800 pasos, lo que implica cientos de pasadas por instancia.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (difusion para Sudoku o difusion de lenguaje de este tamano) con datos de parametros, contexto o rendimiento que permitan una comparacion rigurosa.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LAW (este modelo) | ~8M (Maze); no disponible (Sudoku) | 180 / 800 tokens | Sudoku-hard y Maze 20x20 | Apache 2.0 | Hugging Face, checkpoints PyTorch |
+| HRM (Hierarchical Reasoning Model) | no disponible en la informacion | no disponible | Maze-Hard 20x20 (receta de datos citada) | no disponible | no disponible |
+| Modelos de difusion para lenguaje de proposito general | no disponible | no disponible | Generacion de texto | variable | variable |
+
+No se dispone de datos comparativos de rendimiento frente a HRM ni frente a otros modelos de difusion en la informacion proporcionada. La unica referencia directa es que la receta de datos de Maze-Hard proviene de HRM.
 
 ## Limitaciones y advertencias
 
-- Dominio muy acotado: entrenado exclusivamente para Sudoku dificil; no es utilizable para generacion de texto general, codigo ni dialogos.
-- Precision por debajo del paper: la media de las tres semillas (95,3 %) queda 1,2 puntos por debajo del 96,5 % reportado, lo que sugiere variabilidad o diferencias de reproduccion.
-- Varazon entre semillas: el rango observado (94,4 % a 95,9 %) implica que el resultado depende de la semilla de entrenamiento.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; en Sudoku se traduce en cuadriculas invalidas o incompletas.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo no esta pensado para produccion y no se ofrecen garantias.
-- Checkpoints con estado del optimizador y pesos EMA: el tamano (1,4 GB para tres semillas) incluye artefactos de entrenamiento, no solo pesos de inferencia.
-- Idiomas y sesgos: no documentados; al no entrenarse sobre texto natural, las consideraciones habituales de sesgo linguistico no aplican de forma directa.
-- Sin pipeline declarado en Hugging Face ni idiomas definidos: la integracion con herramientas estandar de inferencia no esta soportada de serie.
+- Modelo de investigacion: no es un LLM de proposito general; no genera lenguaje natural ni mantiene conversaciones.
+- Dominio restringido: solo Sudoku y laberintos 20x20. Fuera de esas tareas no hay garantia de comportamiento util.
+- Varianza entre semillas: en Sudoku, la precision oscila entre 94,4 % y 95,9 %; en Maze, entre 76,7 % y 81,1 % en camino etiquetado exacto, lo que indica sensibilidad al entrenamiento.
+- Brecha con el articulo: la media de los checkpoints de Sudoku (95,3 %) queda por debajo del 96,5 % reportado en el paper, por lo que la reproducibilidad no es exacta.
+- Ambiguedad en la metrica de laberintos: el camino etiquetado es solo uno de los caminos minimos posibles; la metrica de camino minimo valido es mas representativa del rendimiento real.
+- Sin datos de sesgo ni de alucinacion en lenguaje natural, porque el modelo no opera en ese dominio.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo carece de aplicacion comercial directa fuera de la investigacion.
+- Sin soporte de herramientas de despliegue estandar (vLLM, llama.cpp, Ollama, TGI): la integracion requiere el codigo del repositorio y PyTorch Lightning.
+- Idiomas no aplicables: no se documenta ningun soporte linguistico.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aerdna/LAW-cs433
-- Paper de LAW (referenciado en la model card, sin URL explicita en la informacion disponible): no disponible
-- Repositorio de codigo (`algo`, `dataloader`): no disponible en la informacion proporcionada
-- Demo: no disponible
+- No se han encontrado en la informacion disponible enlaces adicionales a papers, blogs, repositorios de codigo o demos.

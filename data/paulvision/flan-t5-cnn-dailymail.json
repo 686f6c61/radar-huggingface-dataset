@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "paulvision/flan-t5-cnn-dailymail",
+  "slug": "paulvision-flan-t5-cnn-dailymail",
+  "author": "paulvision",
+  "url": "https://huggingface.co/paulvision/flan-t5-cnn-dailymail",
+  "created_at": "2026-12-12T02:50:57.000Z",
+  "updated_at": "2026-12-12T02:51:46.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "summarization",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "t5",
+    "summarization",
+    "flan-t5",
+    "en",
+    "dataset:abisee/cnn_dailymail",
+    "base_model:google/flan-t5-base",
+    "base_model:finetune:google/flan-t5-base",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 247577856,
+  "parameters_human": "247.6M",
+  "storage_bytes": 991136720,
+  "storage_human": "991 MB",
+  "context_length": null,
+  "base_model": "google/flan-t5-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

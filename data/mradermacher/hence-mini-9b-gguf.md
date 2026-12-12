@@ -2,52 +2,52 @@
 
 ## Resumen
 
-hence-mini-9b-GGUF es la version cuantizada en formato GGUF del modelo hence-mini-9b, desarrollado originalmente por ColineApp y empaquetada por mradermacher. Se trata de un modelo de aproximadamente 9.200 millones de parametros orientado especificamente a tareas de autocompletado de codigo, completado de codigo y edicion de siguiente paso (next-edit), con soporte para fill-in-the-middle (FIM). La licencia es Apache 2.0, lo que facilita su uso comercial.
+Hence-mini-9b-GGUF es la version cuantizada en formato GGUF del modelo base ColineApp/hence-mini-9b, publicada por el usuario mradermacher. Se trata de un modelo de 9.197.093.888 parametros (aproximadamente 9,2 mil millones) orientado especificamente a tareas de autocompletado de codigo, completado de codigo (code-completion), edicion de siguiente paso (next-edit) y fill-in-the-middle (FIM), segun las etiquetas declaradas en su model card. La licencia es Apache 2.0 y el unico idioma declarado es el ingles.
 
-El modelo esta etiquetado como especializado en completado de codigo y "next-edit", lo que sugiere un enfoque en asistentes de programacion integrados en editores mas que en generacion de texto general. Esta disponible en ingles y se distribuye en multiples cuantizaciones GGUF (desde Q2_K hasta f16), lo que permite desplegarlo en hardware muy diverso, desde GPUs de consumo hasta servidores.
+El repositorio contiene unicamente cuantizaciones estaticas generadas con llama.cpp a partir de los pesos originales en transformers del modelo base, e incluye tambien suplementos multimodales (mmproj) en Q8_0 y f16, lo que sugiere que el modelo base incorpora capacidades de vision. No se dispone de informacion sobre la arquitectura interna, el numero de tokens de entrenamiento ni el proceso de alineacion en la informacion proporcionada.
 
-La relevancia de esta ficha radica en que el repositorio original (ColineApp/hence-mini-9b) no expone en la informacion disponible detalles sobre arquitectura interna, datos de entrenamiento o benchmarks; la model card del repositorio cuantizado se limita a describir el proceso de cuantizacion. Por tanto, varios campos tecnicos se marcan como "no disponible".
+La relevancia de esta ficha radica en que ofrece una via practica para ejecutar un modelo de 9B especializado en asistencia de codigo en hardware de consumo, gracias a las cuantizaciones Q4_K_M (5,9 GB) y Q5_K_M (6,8 GB), sin necesidad de GPUs de centro de datos. El autor de la cuantizacion es un colaborador habitual de Hugging Face que publica versiones GGUF estaticas de modelos populares.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base transformer, segun libreria transformers; detalles no publicados en la informacion disponible) |
-| Parametros totales | 9.197.093.888 (~9,2 B) |
+| Arquitectura | no disponible (modelo base transformer, detalles no publicados en la informacion disponible) |
+| Parametros totales | 9.197.093.888 (aproximadamente 9,2B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q4_K_S, Q2_K (estaticas); mmproj-Q8_0 y mmproj-f16 (suplementos multimodales) |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base original) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; ademas mmproj-Q8_0 y mmproj-f16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors/transformers |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base ColineApp/hence-mini-9b en la documentacion proporcionada. El repositorio cuantizado indica que se genero con la libreria transformers y que el modelo base es un modelo de 9.197.093.888 parametros. Las etiquetas del modelo (autocomplete, code-completion, next-edit, fill-in-the-middle) indican que fue entrenado o ajustado para tareas de asistencia a la programacion.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base ColineApp/hence-mini-9b en la documentacion proporcionada. Por el tamano (9,2B parametros) y las etiquetas declaradas (autocomplete, code-completion, next-edit, fill-in-the-middle), se trata de un modelo especializado en asistencia de codigo dentro del editor, probablemente entrenado con objetivos de completado en linea y edicion contextual. La presencia de ficheros mmproj en el repositorio GGUF indica que el modelo base incorpora un codificador multimodal, aunque no se especifica que modalidad (vision, audio u otra).
 
-No se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detalla ninguna innovacion arquitectonica especifica (atencion lineal, decodificacion especulativa, etc.). La presencia de archivos mmproj (suplementos multimodales) sugiere que el modelo base podria tener capacidades multimodales, aunque no se confirma en el texto disponible.
+No se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal. El repositorio de cuantizacion no incluye estos detalles; habria que consultar la model card del modelo base ColineApp/hence-mini-9b para obtenerlos.
 
 ## Capacidades
 
-- Autocompletado de codigo: el modelo esta etiquetado explicitamente para tareas de autocomplete y code-completion.
-- Fill-in-the-middle (FIM): soporte para completar codigo entre un prefijo y un sufijo, tipico de asistentes integrados en editores.
-- Next-edit: capacidad de sugerir la siguiente edicion en un flujo de trabajo de programacion.
-- Generacion de texto conversacional: la etiqueta "conversational" aparece en los metadatos del repositorio.
-- Capacidades multimodales: la existencia de archivos mmproj sugiere soporte de entrada multimodal, aunque no se detalla en la informacion disponible.
+- Autocompletado de codigo en linea (code-completion): el modelo esta disenado para sugerir continuaciones de codigo en tiempo real dentro de un editor.
+- Fill-in-the-middle (FIM): puede rellenar huecos en fragmentos de codigo existentes, util para refactorizaciones y edicion asistida.
+- Edicion de siguiente paso (next-edit): orientado a predecir la siguiente modificacion que el desarrollador realizara en el fichero.
+- Generacion de texto conversacional: la etiqueta "conversational" sugiere soporte de dialogos, aunque no se detalla su alcance.
+- Capacidades multimodales: la presencia de ficheros mmproj indica soporte de entrada multimodal en el modelo base, sin especificar la modalidad exacta.
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun los metadatos.
-- Capacidades especiales (thinking mode, vision, audio): no confirmadas; la presencia de mmproj apunta a posible vision, pero no se especifica.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Autocompletado en editores de codigo: el modelo puede integrarse en plugins de VS Code, Neovim o JetBrains para sugerir lineas y bloques de codigo mientras el desarrollador escribe, gracias a su entrenamiento especifico en code-completion y FIM.
-- Asistente de edicion de siguiente paso: en flujos de refactorizacion, el modelo puede proponer la siguiente modificacion coherente con el contexto del archivo, usando su capacidad de next-edit.
-- Generacion de tests unitarios: a partir de una funcion existente, el modelo puede completar el codigo de pruebas siguiendo el patron del proyecto, aprovechando su especializacion en codigo.
-- Relleno de plantillas y scaffolding: en pipelines de generacion de codigo boilerplate, el modelo puede completar secciones entre marcadores (FIM) para producir archivos completos.
-- Despliegue en local para privacidad de codigo: al estar disponible en GGUF y con licencia Apache 2.0, puede ejecutarse en estaciones de trabajo sin enviar codigo propietario a servicios en la nube.
-- Integracion en herramientas CLI de desarrollo: mediante llama.cpp u Ollama, el modelo puede servir como backend de completado en herramientas de terminal para desarrolladores que trabajan en entornos sin GPU dedicada (usando cuantizaciones Q4_K_S o Q2_K).
-- Prototipado rapido de asistentes de codigo: investigadores pueden usar las cuantizaciones ligeras para experimentar con tecnicas de FIM y next-edit sin requerir hardware de gama alta.
+- Autocompletado en editores de codigo: integrado mediante un servidor compatible con la API de llama.cpp u Ollama, el modelo puede generar sugerencias de continuacion mientras el desarrollador escribe, aprovechando su entrenamiento especifico en code-completion y su tamano de 9B que permite latencias aceptables en GPU de consumo con cuantizacion Q4_K_M.
+- Relleno de huecos en refactorizaciones: gracias a su capacidad FIM, se puede usar para completar bloques de codigo incompletos tras eliminar una funcion o cambiar una firma, reduciendo el trabajo manual en tareas de migracion.
+- Edicion asistida de siguiente paso: en un plugin de IDE, el modelo puede predecir la proxima modificacion coherente en un fichero (next-edit), lo que resulta util en flujos de desarrollo iterativo y revision de codigo.
+- Generacion de tests unitarios: el modelo puede completar esqueletos de tests a partir del codigo fuente, aprovechando su especializacion en completado de codigo en ingles.
+- Asistencia en documentacion tecnica: con la etiqueta conversational, puede generar y completar docstrings y comentarios en ingles dentro del codigo, integrado en pipelines de documentacion automatizada.
+- Despliegue local en estaciones de trabajo: al caber en cuantizacion Q4_K_M (5,9 GB) en GPUs de consumo como RTX 3060 de 12 GB o superiores, permite ofrecer asistencia de codigo sin enviar el codigo a servicios en la nube, lo que resulta relevante para entornos con requisitos de privacidad.
+- Prototipado rapido con llama.cpp u Ollama: los ficheros GGUF permiten probar el modelo en portatiles y equipos sin GPU dedicada usando cuantizaciones Q2_K (4,1 GB) o Q3_K_S (4,5 GB), aunque con menor calidad.
 
 ## Benchmarks y rendimiento
 
@@ -55,44 +55,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (segun cuantizacion):
-  - Q2_K: ~4,1 GB de pesos; con overhead de contexto, aproximadamente 5-6 GB de VRAM.
-  - Q4_K_S: ~5,6 GB de pesos; aproximadamente 7-8 GB de VRAM en uso real.
-  - Q8_0: ~9,9 GB de pesos; aproximadamente 11-12 GB de VRAM.
-  - f16: ~18,5 GB de pesos; aproximadamente 20-22 GB de VRAM.
-  - Suplementos mmproj: 0,7 GB (Q8_0) o 1,0 GB (f16) adicionales si se usa la parte multimodal.
-- GPU recomendadas: RTX 3060 12 GB o superior para Q4_K_S/Q8_0; RTX 4090 (24 GB) para f16; A100/H100 para despliegues de alta concurrencia.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas para cuantizaciones Q4_K_S y Q2_K; 12 GB o mas para Q8_0.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF. Para el modelo base en safetensors, vLLM o TGI (no confirmado para esta variante).
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia segun cuantizacion: Q2_K aproximadamente 4,1 GB; Q3_K_S 4,5 GB; Q3_K_M 4,9 GB; Q3_K_L 5,3 GB; IQ4_XS 5,5 GB; Q4_K_S 5,6 GB; Q4_K_M 5,9 GB; Q5_K_S 6,6 GB; Q5_K_M 6,8 GB; Q6_K 7,7 GB; Q8_0 9,9 GB; f16 18,5 GB. Hay que anadir la VRAM del contexto y, si se usa, el suplemento multimodal mmproj (0,7 GB en Q8_0 o 1,0 GB en f16).
+- GPU recomendadas: para Q4_K_M o Q5_K_M, una RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB o RTX 4070 de 12 GB son suficientes. Para Q8_0 o f16 se recomienda una RTX 4090 de 24 GB, A100 o H100.
+- Cabe en GPU de consumo: si, en la mayoria de cuantizaciones Q4 y Q5; las versiones Q8_0 y f16 requieren GPUs de gama alta o profesionales.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF (LM Studio, kobold.cpp, etc.). El modelo base es compatible con transformers y la etiqueta "endpoints_compatible" sugiere integracion con inference endpoints de Hugging Face.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. Como alternativas de la misma categoria (modelos de completado de codigo de ~7-9 B) podrian considerarse CodeLlama-7B, DeepSeek-Coder-6.7B o Qwen2.5-Coder-7B, pero no se han publicado comparaciones directas con hence-mini-9b en la documentacion disponible.
+No se dispone de datos de benchmarks ni de especificaciones detalladas del modelo base que permitan una comparacion rigurosa con alternativas de la misma categoria (modelos de 9B especializados en completado de codigo). Se indica "no disponible".
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato |
 |---|---|---|---|---|
-| hence-mini-9b | ~9,2 B | no disponible | Apache 2.0 | GGUF, safetensors (base) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| hence-mini-9b-GGUF | 9,2B | no disponible | Apache 2.0 | GGUF |
+| Alternativas de completado de codigo de tamano similar | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Idiomas: el modelo solo declara soporte de ingles, por lo que su rendimiento en castellano u otros idiomas no esta garantizado.
-- Especializacion: al estar orientado a completado y edicion de codigo, su comportamiento en generacion de texto general o conversacion puede ser limitado.
-- Falta de documentacion: no se dispone de informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad, lo que dificulta una evaluacion rigurosa para produccion.
-- Riesgo de alucinacion: como todo modelo generativo, puede producir codigo sintacticamente plausible pero incorrecto; se recomienda validacion automatica (tests, linters) en produccion.
-- Contexto: se desconoce la longitud de contexto soportada, lo que impide garantizar el manejo de archivos grandes o conversaciones multi-turno largas.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia y condiciones del modelo base original (ColineApp/hence-mini-9b) por si hubiera terminos adicionales no reflejados en los metadatos.
-- Cuantizaciones bajas (Q2_K): pueden degradar notablemente la calidad; para produccion se recomienda Q4_K_S o superior.
-- Suplementos mmproj: si se usan, anaden requisitos de VRAM y complejidad de despliegue no documentados en detalle.
+- Idioma: el modelo solo declara soporte de ingles, por lo que su rendimiento en castellano u otros idiomas no esta garantizado.
+- Especializacion: al estar orientado a autocompletado y edicion de codigo, su comportamiento en tareas genericas de texto o razonamiento abierto puede ser limitado.
+- Alucinacion: no se dispone de datos sobre tasas de alucinacion; en generacion de codigo existe riesgo de sugerir APIs inexistentes o fragmentos incorrectos que deben revisarse.
+- Sesgos: no se han publicado evaluaciones de sesgo en la informacion disponible.
+- Contexto: se desconoce la longitud de contexto soportada, lo que impide garantizar su uso en ficheros o repositorios grandes.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia y condiciones del modelo base ColineApp/hence-mini-9b, ya que la cuantizacion hereda sus terminos.
+- Produccion: las cuantizaciones de baja calidad (Q2_K, Q3_K_M) pueden degradar notablemente la calidad del codigo generado; para uso en produccion se recomienda Q4_K_M o superior.
+- Fecha de creacion del repositorio: 2026-12-08, por lo que se trata de una publicacion reciente con pocas descargas (2186) y un solo like, lo que limita la validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/hence-mini-9b-GGUF
 - Modelo base: https://huggingface.co/ColineApp/hence-mini-9b
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#hence-mini-9b-GGUF
-- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Pagina de descargas del autor para este modelo: https://hf.tst.eu/model#hence-mini-9b-GGUF
+- Solicitudes de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
+- Perfil de GitHub del autor: https://github.com/mradermacher
+- Guia de uso de GGUF (ejemplo de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico comparativo de cuantizaciones de ikawrakow: https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Empresa del cuantizador: https://www.nethype.de/
+- Web de nethype GmbH: https://www.nethype.de/

@@ -2,78 +2,90 @@
 
 ## Resumen
 
-RCTSynth (también denominado SynthRCT) es un modelo de síntesis condicional de deformaciones para la generación de tomografías computarizadas (TC) repetidas sintéticas. Desarrollado por Tomás Guija Valiente, se basa en una arquitectura de registro variacional condicional que aprende una distribución de deformaciones anatómicas plausibles específicas del paciente a partir de imágenes TC torácicas longitudinales. Dado un volumen TC de entrada, el modelo muestrea un código latente condicionado por la anatomía, lo decodifica en un campo de velocidad estacionario, lo integra en un campo de desplazamiento denso y deforma la entrada para producir una TC repetida sintética.
+RCTSynth (SynthRCT) es un modelo de síntesis de imágenes médicas desarrollado por Tomás Guija-Valiente, Norberto Malpica y Blanca Rodríguez-González, presentado en el congreso MICCAI 2026 (workshops y challenges). Resuelve un problema concreto de radioterapia guiada por imagen: la escasez de tomografías computarizadas (CT) repetidas de un mismo paciente para evaluar el movimiento anatómico y respiratorio a lo largo del tratamiento. En lugar de generar imágenes de forma genérica, el modelo aprende el campo de deformación anatómica entre volúmenes CT y lo aplica para sintetizar una CT "repetida" realista a partir de una CT de referencia.
 
-El modelo está entrenado sobre el conjunto de datos DIR-Lab 4DCT, que contiene pares de imágenes TC respiratorias de pacientes oncológicos, y está diseñado para aplicaciones de investigación en imagen médica, especialmente en radioterapia adaptativa y análisis longitudinal. Su relevancia reside en que permite generar variaciones anatómicas realistas sin necesidad de adquirir nuevas exploraciones, lo que reduce costes y riesgos en entornos clínicos y de investigación. Los pesos oficiales se distribuyen bajo licencia MIT y el código completo está disponible en GitHub.
+Técnicamente es una arquitectura de registro variacional condicional (variational registration) que predice un campo de velocidad estacionario (stationary velocity field), lo integra en un campo de desplazamiento denso y deforma (warps) el volumen de origen. Incorpora un prior de anatomía de volumen completo y un decodificador por slabs con gestión de memoria, lo que permite procesar volúmenes 3D completos sin colapsar la VRAM. Se distribuye en dos checkpoints: el modelo variacional original y una extensión determinista condicionada por fase respiratoria.
 
-El checkpoint `rctsynth.ckpt` tiene un tamaño de aproximadamente 0,1 GB y está publicado en Hugging Face con licencia MIT. La arquitectura incluye un prior anatómico de volumen completo y un decodificador de slab consciente de memoria, lo que permite manejar volúmenes TC completos de forma eficiente.
+El modelo es relevante para investigadores en imagen médica porque separa explícitamente la deformación (interpretable, exportable como campo de velocidad y de desplazamiento) de la imagen sintetizada, y porque permite muestreo de deformaciones específicas por paciente y recorrido del espacio latente. Su licencia MIT facilita la reutilización, aunque los datos de entrenamiento (DIR-Lab 4DCT) no se redistribuyen.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Registro variacional condicional con prior anatómico de volumen completo y decodificador de slab consciente de memoria |
+| Arquitectura | Registro variacional condicional (VAE condicional) con prior de anatomía de volumen completo y decodificador por slabs con gestión de memoria |
 | Parámetros totales | no disponible |
 | Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada es un volumen TC 3D) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no aplica (imágenes médicas) |
-| Licencia | MIT |
-| Formato de pesos | checkpoint PyTorch (.ckpt) |
+| Longitud de contexto | no aplica (entrada: volúmenes CT 3D; tamaño de ventana no especificado) |
+| Tipos de cuantización | no disponible (pesos en checkpoint PyTorch; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no aplica (modelo de imagen médica, no lingüístico) |
+| Licencia | MIT (los pesos; no cubre los datos DIR-Lab ni datasets de terceros) |
+| Formato de pesos | checkpoint PyTorch (`.ckpt`): `rctsynth.ckpt` y `phase_conditioned.ckpt`; tamaño del repo 0,2 GB |
+| Pipeline | image-to-image |
+| Frameworks | PyTorch, MONAI |
+| Datos de entrenamiento | DIR-Lab 4DCT (caso 0 como validación); checkpoint de fase: subconjunto del tutorial MONAI Physio TCIA-4DLung |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un modelo de registro variacional condicional que combina un codificador que mapea el volumen TC de entrada a un código latente condicionado por la anatomía, un decodificador que produce un campo de velocidad estacionario, y una capa de integración que convierte el campo de velocidad en un campo de desplazamiento denso. El diseño incluye un prior anatómico de volumen completo que condiciona el espacio latente y un decodador de slab que procesa el volumen por secciones para reducir la demanda de memoria, lo que permite manejar volúmenes completos de TC sin fragmentación.
+El modelo sigue una formulación de registro deformable variacional: dado un volumen CT de origen, un encoder de prior condicionado por anatomía de volumen completo estima una distribución latente; el decodificador por slabs, diseñado para gestionar memoria, reconstruye el campo de velocidad estacionario. Ese campo se integra (integración de flujo) para obtener un campo de desplazamiento denso, que finalmente se usa para deformar la imagen de origen mediante warping. La separación entre campo de deformación e imagen final permite exportar ambos artefactos de forma independiente.
 
-El entrenamiento se realizó sobre los pares de imágenes 4DCT del dataset DIR-Lab, que incluye imágenes respiratorias torácicas de pacientes oncológicos. El caso ID 0 se reservó para validación. No se proporcionan detalles sobre el número de tokens de entrenamiento ni sobre técnicas de optimización como RLHF o DPO, ya que el modelo se enfoca en registro de imágenes, no en generación de texto. Los datos de entrenamiento no se redistribuyen y quedan sujetos a los términos del proveedor del dataset.
+El checkpoint original se entrenó con imágenes 4DCT torácicas pareadas del dataset DIR-Lab 4DCT, reservando el caso 0 para validación. La extensión condicionada por fase respiratoria se entrenó con diez fases respiratorias por sujeto siguiendo la configuración de MONAI Physio, usando la fase aproximadamente al 70 % del ciclo respiratorio como estado de origen fijo y una fase escalar objetivo `s ∈ [0, 1)` que condiciona tanto el prior de volumen completo como el decodificador local por slabs. En esta variante de prueba de concepto no se usa la ruta posterior: se decodifica directamente la media del prior condicionado, por lo que la inferencia es determinista. No se documentan en la información disponible el número de tokens, la composición detallada del dataset ni si hubo RLHF/DPO (no aplicable en este dominio).
 
 ## Capacidades
 
-- Generación de TC repetidas sintéticas: dado un volumen TC de entrada, produce una variante deformada anatómicamente plausible.
-- Muestreo de deformaciones específicas del paciente: permite generar múltiples muestras de deformación condicionadas a la anatomía individual.
-- Exploración del espacio latente: soporta interpolación y recorrido en el espacio latente para analizar variaciones anatómicas continuas.
-- Exportación de campos de desplazamiento y velocidad: genera campos de deformación densos (SVF y DVF) listos para su uso en otros pipelines de registro o análisis.
-- Integración con MONAI y PyTorch: implementado en PyTorch y compatible con el ecosistema MONAI, facilitando su integración en flujos de trabajo de imagen médica.
-- Capacidad de procesamiento de volúmenes 3D completos: gracias al decodador de slab, maneja volúmenes de TC sin fragmentar, a diferencia de métodos basados en parches.
+- Síntesis de CT torácicas repetidas a partir de una CT de origen, mediante aprendizaje de deformaciones anatómicas.
+- Predicción y exportación de campos de velocidad estacionarios y campos de desplazamiento densos.
+- Exportación de volúmenes CT deformados (warped) listos para análisis posterior.
+- Muestreo de deformaciones específicas por paciente (muestreo en el espacio latente).
+- Recorrido e interpolación del espacio latente para explorar variabilidad anatómica.
+- Síntesis de movimiento respiratorio condicionada por fase escalar (checkpoint `phase_conditioned.ckpt`), con inferencia determinista.
+- Procesamiento de volúmenes 3D completos gracias al decodificador por slabs con gestión de memoria.
+- No soporta tool calling, function calling, agentes ni capacidades multilingües: es un modelo de imagen médica, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Planificación radioterápica adaptativa: el modelo puede generar TC repetidas sintéticas para simular variaciones anatómicas del paciente entre sesiones de tratamiento, ayudando a evaluar la robustez de los planes de radioterapia frente a cambios respiratorios o de peso.
-- Evaluación de algoritmos de registro deformable: los campos de desplazamiento generados permiten crear datos de referencia (ground truth) sintéticos para validar y comparar métodos de registro deformable sin necesidad de anotaciones manuales.
-- Aumento de datos para aprendizaje profundo: las TC repetidas sintéticas pueden ampliar conjuntos de datos de imagen médica para entrenar otros modelos de segmentación, detección de lesiones o clasificación, mejorando su generalización.
-- Análisis longitudinal de enfermedad: permite simular variantes de la anatomía de un paciente en diferentes momentos, facilitando estudios de progresión tumoral o respuesta a tratamiento sin nuevas adquisiciones.
-- Investigación en incertidumbre de deformación: al muestrear múltiples deformaciones plausibles, el modelo puede cuantificar la incertidumbre en el registro de imagen, útil para aplicaciones de radioterapia guiada por imagen.
-- Generación de simulaciones para planificación quirúrgica: las deformaciones sintéticas pueden utilizarse en simulaciones de procedimientos quirúrgicos o intervenciones percutáneas, mejorando la planificación preoperatoria.
+- Generación de CT repetidas sintéticas para aumento de datos: a partir de una única CT de un paciente se pueden muestrear múltiples deformaciones realistas y ampliar el conjunto de entrenamiento de modelos de segmentación o detección de lesiones torácicas.
+- Evaluación de algoritmos de registro deformable: el modelo exporta campos de desplazamiento y de velocidad conocidos, lo que permite usarlos como verdad de referencia sintética para validar pipelines de registro.
+- Estudio del movimiento respiratorio en radioterapia: con el checkpoint condicionado por fase se puede sintetizar el estado respiratorio en cualquier fase `s ∈ [0, 1)` a partir de una CT de referencia, útil para planificación y análisis de márgenes.
+- Simulación de variabilidad anatómica entre fracciones de tratamiento: el muestreo de deformaciones específicas por paciente permite modelar cambios anatómicos inter-fracción sin adquirir nuevas CT.
+- Validación de sistemas de seguimiento tumoral: las CT sintéticas con desplazamientos conocidos permiten medir la precisión de algoritmos de localización de tumores en escenarios controlados.
+- Investigación en modelos generativos médicos: el espacio latente interpretable y la separación entre deformación e imagen facilitan experimentos de interpolación y análisis de factores de variación anatómica.
+- Docencia y prototipado en imagen médica: el tamaño reducido del repo (0,2 GB) y la licencia MIT permiten desplegar el modelo en entornos académicos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas cuantitativas como Dice, TRE (Target Registration Error) ni comparaciones con otros métodos de registro. La ausencia de benchmarks públicos limita la evaluación objetiva del rendimiento frente a alternativas establecidas.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la documentación. Dado que el checkpoint pesa 0,1 GB y procesa volúmenes TC completos, se estima que requiere entre 16 y 24 GB de VRAM para volúmenes de tamaño estándar (p. ej., 512×512×300), dependiendo del tamaño del lote y la resolución.
-- GPU recomendadas: tarjetas de gama alta como NVIDIA RTX 4090 (24 GB), A100 (40-80 GB) o H100 (80 GB) son adecuadas. GPUs de 12 GB podrían manejar volúmenes más pequeños o con submuestreo.
-- Capacidad en GPUs de consumo: es factible en RTX 3090/4090 (24 GB) con volúmenes reducidos o usando el decodador de slab que minimiza memoria.
-- Opciones de despliegue: al ser un modelo PyTorch, puede ejecutarse con scripts propios, Jupyter notebooks, o integrarse en pipelines con MONAI. No se menciona soporte para vLLM, llama.cpp u Ollama, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no disponible. La inferencia depende de la resolución del volumen y del número de muestras generadas.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repo ocupa 0,2 GB, pero el procesamiento de volúmenes CT 3D completos con decodificador por slabs requiere memoria adicional no documentada.
+- GPU recomendadas: no disponible. Por el tipo de carga (volúmenes 3D y MONAI) se espera que requiera GPU con memoria dedicada suficiente para el volumen completo; no se especifican modelos concretos.
+- ¿Cabe en GPU de consumo? No disponible. El diseño por slabs con gestión de memoria sugiere que se concibió para reducir el pico de VRAM, pero no se confirma compatibilidad con GPUs de consumo.
+- Opciones de despliegue: PyTorch y MONAI (frameworks declarados). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la misma categoría (síntesis de deformaciones condicionales para TC). La comparativa con métodos de registro deformable clásicos (p. ej., Demons, ANTs, NiftyReg) no es directa porque RCTSynth genera deformaciones sintéticas, no solo registra dos imágenes. No se han identificado modelos con la misma función en la información proporcionada.
+No disponible. La información proporcionada no incluye comparaciones con otros modelos de síntesis de CT o de registro deformable.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente para investigación: el modelo no ha sido validado para diagnóstico clínico, planificación de tratamiento ni cálculo de dosis.
-- Dependencia de un dataset específico: entrenado solo con datos del DIR-Lab 4DCT, lo que limita la generalización a otras anatomías (p. ej., abdomen, cabeza) o protocolos de adquisición diferentes.
-- No se redistribuyen los datos de entrenamiento: los datos de DIR-Lab no se incluyen en el repositorio y están sujetos a los términos del proveedor.
-- Riesgo de deformaciones no plausibles: el modelo podría generar deformaciones anatómicas fuera de lo realista si se aplica a pacientes o regiones no representadas en el entrenamiento.
-- Sin validación clínica: la documentación indica explícitamente que no es apto para decisiones médicas.
-- Formato de pesos propietario: aunque la licencia es MIT, el checkpoint está en formato `.ckpt` de PyTorch Lightning, lo que puede requerir ajustes para su integración en otros frameworks.
+- Dominio restringido: entrenado con CT torácicas 4DCT (DIR-Lab) y un subconjunto de TCIA-4DLung; no se garantiza su generalización a otras regiones anatómicas, modalidades o poblaciones.
+- El checkpoint condicionado por fase es una prueba de concepto: no usa la ruta posterior y decodifica la media del prior, por lo que la inferencia es determinista y no modela incertidumbre.
+- Riesgo de artefactos de deformación: al ser un modelo de warping, errores en el campo de velocidad pueden producir deformaciones anatómicamente no plausibles; no se documentan métricas de validación en la información disponible.
+- Los datos de entrenamiento no se redistribuyen y quedan sujetos a los términos del proveedor (DIR-Lab, TCIA); la licencia MIT solo cubre los pesos.
+- No se documentan sesgos demográficos ni de adquisición, pero la procedencia limitada de los datos hace probable un sesgo hacia las características de las cohortes de DIR-Lab y TCIA.
+- Uso clínico: no hay evidencia en la información disponible de validación regulatoria ni clínica; no debe usarse para decisiones de tratamiento sin validación adicional.
+- No es un modelo de lenguaje: no soporta texto, tool calling ni agentes; cualquier ficha orientada a esos usos no aplica.
 
 ## Enlaces
 
-- [Página del modelo en Hugging Face](https://huggingface.co/TomasGuija/RCTSynth)
-- [Repositorio GitHub oficial](https://github.com/TomasGuija/RCTSynth)
-- [Dataset DIR-Lab 4DCT](https://med.emory.edu/departments/radiation-oncology/research-laboratories/deformable-image-registration/index.html)
-- [Perfil del autor en GitHub](https://github.com/TomasGuija/)
-- [Perfil del autor en Hugging Face](https://huggingface.co/TomasGuija)
+- Modelo en Hugging Face: https://huggingface.co/TomasGuija/RCTSynth
+- Paper (Hugging Face Papers): https://huggingface.co/papers/2609.08627
+- Repositorio GitHub: https://github.com/TomasGuija/RCTSynth
+- Dataset DIR-Lab 4DCT: https://med.emory.edu/departments/radiation-oncology/research-laboratories/deformable-image-registration/index.html
+- MONAI Physio: https://github.com/Project-MONAI/monai-physio
+- Licencia MIT: https://opensource.org/license/mit
+- Referencia Castillo et al. (2010): https://doi.org/10.1088/0031-9155/55/1/018
+- Referencia Castillo et al. (2009): https://doi.org/10.1088/0031-9155/54/7/001
+- Referencia Hugo et al. (2017): https://doi.org/10.1002/mp.12059
+- Dataset 4D-Lung (TCIA): https://doi.org/10.7937/K9/TCIA.2016.ELN8YGLE

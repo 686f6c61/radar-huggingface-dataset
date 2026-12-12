@@ -2,110 +2,104 @@
 
 ## Resumen
 
-af123Af/clausify-models es un repositorio de Hugging Face que agrupa dos checkpoints de distilbert-base-uncased ajustados para el análisis de cláusulas contractuales. No es un modelo generativo ni un asistente conversacional: son dos cabezas sobre un encoder transformer de 6 capas y unos 66 millones de parámetros, con un límite posicional de 512 tokens. Ambos checkpoints se entrenaron sobre el split de 408 contratos de CUAD (theatticusproject/cuad) con semilla 42 y partición a nivel de contrato, y se evaluaron sobre 102 contratos reservados.
+Clausify models es un repositorio de dos checkpoints de distilbert-base-uncased afinados para tareas de analisis de contratos legales sobre el conjunto de datos CUAD (Contract Understanding Atticus Dataset). Lo desarrolla el usuario af123Af como componente del prototipo de aplicacion Clausify, y resuelve dos subtareas complementarias: deteccion de presencia de clausulas (clasificacion binaria por ventana de texto) y extraccion del span de la clausula (question answering extractivo). Ambos checkpoints se entrenaron sobre el split de 408 contratos de entrenamiento de CUAD con una particion 80/20 a nivel de contrato y semilla 42.
 
-El primero, `presence_mil/final`, responde a si una ventana de 2.000 caracteres contiene una cláusula de una categoría concreta; aplica max-pooling sobre las ventanas y obtiene un micro-F1 de 0,692 en solitario y de 0,779 combinado con un baseline TF-IDF mediante un AND-ensemble. El segundo, `span/final`, realiza question answering extractivo para devolver el fragmento literal de la cláusula, con un token-F1 de 0,764 siempre que la ventana contenga la respuesta.
+La relevancia del proyecto es practica: demuestra como un modelo encoder pequeno (DistilBERT, ~66 millones de parametros) puede resolver tareas de revision contractual con resultados razonables (micro-F1 de 0.692 en presencia y token-F1 de 0.764 en extraccion de span) sin necesidad de infraestructura de inferencia pesada. Es un ejemplo de destilacion aplicada a un dominio vertical regulado, donde la trazabilidad de la evaluacion (102 contratos de test reservados) importa tanto como la metrica.
 
-Su interés es doble: sirve como baseline reproducible y ligero para tareas de revisión contractual y su licencia Apache 2.0 permite reutilizarlo o reajustarlo. El autor lo describe explícitamente como prototipo de investigación y advierte de que no constituye asesoramiento jurídico.
+Se trata de un prototipo de investigacion, no de un producto legal. El autor lo declara explicitamente en la model card: los resultados no constituyen asesoramiento juridico y el modelo no debe usarse como sustituto de revision profesional. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica un proyecto incipiente y sin validacion externa por parte de la comunidad.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DistilBERT: 6 capas, 768 de dimensión oculta, 12 cabezas de atención), con dos cabezas específicas: clasificación binaria sobre ventanas (presence_mil) y question answering extractivo (span) |
-| Parámetros totales | ~66 millones por checkpoint, heredados de distilbert-base-uncased; dos checkpoints en el repositorio |
-| Longitud de contexto | 512 tokens (límite posicional del modelo base); el modelo de presencia opera sobre ventanas de 2.000 caracteres con max-pooling |
-| Tipos de cuantización | No disponible. El repositorio publica safetensors sin versiones cuantizadas documentadas |
-| Idiomas soportados | Inglés (el corpus CUAD son contratos en inglés); no hay datos sobre otros idiomas |
+| Arquitectura | Transformer encoder (DistilBERT, destilado de BERT-base) |
+| Parametros totales | ~66 millones (DistilBERT-base) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (limite estandar de DistilBERT); ventanas de 2.000 caracteres en la tarea de presencia |
+| Tipos de cuantizacion | no disponible (pesos safetensors en precision original) |
+| Idiomas soportados | no disponibles (el modelo base es uncased en ingles; CUAD es un corpus en ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con configuración de transformers; carpetas `presence_mil/final` y `span/final` |
-| Modelo base | distilbert/distilbert-base-uncased |
-| Dataset de ajuste | theatticusproject/cuad (408 contratos de entrenamiento, 102 de test, semilla 42, partición a nivel de contrato) |
-| Tamaño del repositorio | 0,5 GB |
-| Pipeline declarado | No disponible |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 1,4 GB |
+| Modelo base | distilbert-base-uncased |
+| Dataset de entrenamiento | theatticusproject/cuad (408 contratos de train) |
+| Tarea 1 | Clasificacion de presencia de clausula por ventana (max-pooling sobre ventanas) |
+| Tarea 2 | Question answering extractivo (span de clausula) |
 
 ## Arquitectura y entrenamiento
 
-La base es DistilBERT, la variante destilada de BERT-base que conserva 6 de sus 12 capas y en torno al 60 % de sus parámetros, manteniendo una dimensión oculta de 768 y 12 cabezas de atención. Sobre ella se han ajustado dos cabezas independientes con pesos separados: un clasificador binario de presencia de cláusula, que se aplica a ventanas de 2.000 caracteres y agrega sus salidas mediante max-pooling, y un modelo de question answering extractivo que localiza el span de la cláusula a partir de una pregunta de categoría. El límite de 512 tokens del encoder obliga a trocear los contratos antes de la inferencia.
+Ambos checkpoints parten de distilbert-base-uncased, un encoder transformer de 6 capas y ~66 millones de parametros obtenido por destilacion de BERT-base. La tarea de presencia se formula como clasificacion binaria sobre ventanas de 2.000 caracteres: cada ventana se evalua de forma independiente y la prediccion final del documento se obtiene por max-pooling sobre las ventanas. La tarea de span se formula como question answering extractivo al estilo SQuAD: dada una pregunta de categoria y una ventana que contiene la respuesta, el modelo predice los indices de inicio y fin del fragmento.
 
-Los datos de entrenamiento proceden del split de 408 contratos de CUAD, con partición a nivel de contrato (no a nivel de fragmento) y semilla 42, lo que evita la fuga de información entre entrenamiento y evaluación. La evaluación se realizó sobre 102 contratos reservados. El autor no documenta en la información disponible si hubo una fase adicional de RLHF, DPO, aumento de datos o destilación propia; tampoco detalla la composición exacta del dataset más allá de su origen en CUAD ni el número de tokens de entrenamiento. La innovación técnica destacable es de bajo coste: el uso de max-pooling sobre ventanas para convertir un clasificador de fragmentos en un detector de presencia a nivel de documento, y la combinación mediante AND-ensemble con un baseline TF-IDF para elevar el micro-F1 de 0,692 a 0,779.
+El entrenamiento se realizo sobre el split de 408 contratos de CUAD, con una particion 80/20 a nivel de contrato (no a nivel de fragmento) y semilla 42, lo que evita fugas de informacion entre train y test. La evaluacion se reporta sobre 102 contratos reservados. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset mas alla de CUAD, ni si se aplicaron tecnicas de RLHF o DPO (poco habituales en encoders de este tipo). Tampoco se detalla si hubo data augmentation, hard negative mining o ajuste de hiperparametros mas alla de lo indicado.
 
 ## Capacidades
 
-- Clasificación binaria de presencia de cláusula por categoría sobre ventanas de 2.000 caracteres, con agregación a nivel de documento mediante max-pooling.
-- Extracción extractiva del fragmento literal de una cláusula (question answering) cuando la ventana contiene la respuesta.
-- Etiquetado de contratos en inglés con vocabulario jurídico-comercial aprendido de CUAD.
-- Ejecución sobre CPU y GPU de gama baja, al tratarse de un encoder de 66 millones de parámetros.
-- Inferencia por lotes y despliegue con las clases estándar de transformers (`AutoModelForSequenceClassification` y `AutoModelForQuestionAnswering`).
-- No soporta generación de texto libre, tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni modo de pensamiento: es un modelo discriminativo con salida restringida a etiquetas o spans.
-- Multilingüismo: no soportado; el modelo base es monolingüe en inglés y CUAD también.
+- Clasificacion de presencia de clausulas contractuales: dado un par (pregunta de categoria, ventana de texto), predice si la ventana contiene la clausula.
+- Extraccion de spans de clausulas: dado un par (pregunta de categoria, ventana con respuesta), devuelve los indices del fragmento que responde.
+- Procesamiento por ventanas deslizantes: la tarea de presencia agrega predicciones por max-pooling, lo que permite cubrir documentos mas largos que el limite de 512 tokens.
+- Dominio especializado en contratos legales en ingles (CUAD cubre 41 categorias de clausulas).
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento agentico.
+- No soporta vision, audio ni modalidades distintas de texto.
+- No dispone de modo de razonamiento explicito (thinking mode).
+- Capacidades multilingues no documentadas; el modelo base es uncased en ingles.
 
 ## Casos de uso
 
-- Triaje previo a la revisión manual: dividir cada contrato en ventanas de 2.000 caracteres, obtener la puntuación de presencia por categoría y marcar solo los contratos y secciones que requieren atención de un abogado, reduciendo el volumen de lectura.
-- Extracción de cláusulas literales: encadenar `presence_mil/final` para localizar las ventanas relevantes y `span/final` para devolver el texto exacto de la cláusula (con un token-F1 de 0,764 cuando la ventana contiene la respuesta), útil para generar fichas de contrato.
-- Filtrado previo en un pipeline de RAG jurídico: usar el clasificador de presencia como etapa de criba antes del recuperador vectorial, de modo que solo las ventanas candidatas entren en el índice y en el contexto del modelo generador.
-- Due diligence sobre carteras de contratos: al ocupar menos de 1 GB de VRAM por checkpoint, es viable procesar cientos de contratos en paralelo en una sola GPU consumer, aplicando la clasificación por lotes.
-- Auditoría de cumplimiento: comprobar de forma sistemática la presencia de cláusulas concretas (ley aplicable, renovación automática, indemnización, cesión) en un conjunto de contratos, generando una matriz de resultados para revisión humana.
-- Anotación asistida (human-in-the-loop): pre-etiquetar contratos y presentar las sugerencias del modelo a un revisor, que corrige falsos positivos y falsos negativos; el ahorro proviene de que el revisor parte de un borrador.
-- Punto de partida para ajuste fino propio: la licencia Apache 2.0 permite reentrenar las cabezas sobre un corpus propio, siempre que existan anotaciones a nivel de cláusula; sería el camino necesario para otros idiomas o jurisdicciones distintas de la estadounidense.
-- Docencia e investigación: baseline reproducible y ligero sobre el split seed-42 de CUAD, con resultados publicados de micro-F1 y token-F1 para comparar alternativas.
+- Revision automatizada de contratos en pipelines de legal tech: el checkpoint de presencia permite filtrar documentos o secciones que contienen clausulas de interes (por ejemplo, limitacion de responsabilidad o renovacion automatica) antes de la revision humana, reduciendo el volumen de lectura.
+- Extraccion de clausulas para bases de conocimiento contractual: el checkpoint de span devuelve el fragmento exacto que responde a una categoria, lo que facilita poblar un indice estructurado de obligaciones y derechos por contrato.
+- Pre-revision en due diligence: dado un lote de contratos, el sistema marca que documentos contienen cada tipo de clausula y extrae el texto relevante para que el abogado valide, acelerando la fase de triaje.
+- Alertas de riesgo contractual: combinando presencia y span, se pueden generar avisos sobre clausulas potencialmente problematicas (indemnizaciones, no competencia) con el texto de soporte citado.
+- Anotacion asistida para equipos legales: el modelo propone spans que un revisor humano acepta o corrige, sirviendo como herramienta de etiquetado semiautomatico para construir datasets propios.
+- Investigacion en NLP juridico: el par de checkpoints y su evaluacion reproducible (split semilla 42, contratos reservados) sirven como linea base para comparar tecnicas de extraccion de clausulas sobre CUAD.
+- Clasificacion de contratos en entornos con recursos limitados: al ser DistilBERT, se puede desplegar en CPU o GPU consumer, lo que permite integraciones en herramientas internas sin infraestructura dedicada.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre 102 contratos de test reservados (partición a nivel de contrato, semilla 42):
+Los unicos resultados publicados en la informacion disponible son los de la model card, medidos sobre 102 contratos de test reservados:
 
-| Checkpoint | Tarea | Métrica | Resultado |
-|---|---|---|---|
-| `presence_mil/final` | Presencia de cláusula por ventana de 2.000 caracteres, max-pooling | micro-F1 | 0,692 |
-| `presence_mil/final` + baseline TF-IDF (AND-ensemble) | Presencia de cláusula por ventana | micro-F1 | 0,779 |
-| `span/final` | Question answering extractivo, dado un fragmento que contiene la respuesta | token-F1 | 0,764 |
+| Tarea | Metrica | Resultado |
+|---|---|---|
+| Presencia de clausula (presence_mil/final) | micro-F1 | 0,692 |
+| Presencia de clausula en ensemble AND con baseline TF-IDF | micro-F1 | 0,779 |
+| Extraccion de span (span/final) | token-F1 (dada ventana con respuesta) | 0,764 |
 
-No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni comparaciones directas con otros modelos ajustados en CUAD.
+No se han publicado resultados comparativos con otros modelos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El token-F1 de span se mide condicionado a que la ventana contenga la respuesta, por lo que no es directamente comparable con metricas de extremo a extremo.
 
 ## Requisitos de hardware
 
-- Peso por checkpoint: aproximadamente 260 MB en fp32, unos 130 MB en fp16 y unos 66 MB en INT8 dinámico; el repositorio completo ocupa 0,5 GB.
-- VRAM para inferencia: por debajo de 1 GB con lotes pequeños en fp32; cabe holgadamente en cualquier GPU consumer (GTX 1650 de 4 GB, RTX 3060, RTX 4090) y funciona también en CPU.
-- GPU recomendadas: no requiere GPU dedicada. Para procesar carteras completas en paralelo resulta útil cualquier GPU con 8 GB o más; A100 o H100 solo tendrían sentido para volúmenes muy altos, donde el cuello de botella pasa a ser el troceado en ventanas de 2.000 caracteres.
-- Despliegue: transformers con `pipeline("text-classification")` para `presence_mil/final` y `pipeline("question-answering")` para `span/final`; también exportación a ONNX Runtime, TorchScript, TorchServe, Triton o un servicio FastAPI. No aplica llama.cpp ni Ollama, al no ser un modelo generativo con pesos GGUF; vLLM tampoco cubre este tipo de encoder de clasificación.
-- Latencia y throughput: no disponible. El autor no publica mediciones, y el coste real depende del número de ventanas de 2.000 caracteres por contrato en el modelo de presencia y de mantener adicionalmente el baseline TF-IDF si se usa el ensemble.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 para un solo checkpoint (~66 M de parametros); en fp16, aproximadamente 150 MB de pesos mas overhead de activaciones.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; tambien funciona en CPU con latencia aceptable para lotes pequenos.
+- Cabe en GPU consumer: si, en cualquier GPU consumer moderna (GTX 1050 o superior, RTX 2060, RTX 3060, RTX 4090) e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: transformers (PyTorch) de forma nativa; exportacion a ONNX Runtime o TorchScript para produccion; integracion con FastAPI o similares. No se documenta soporte nativo en vLLM, llama.cpp u Ollama, que estan orientados a modelos generativos.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Por el tamano del modelo, se espera un throughput alto en GPU y moderado en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Resultados en CUAD | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| clausify-models (`presence_mil/final`) | ~66 M | 512 tokens; ventanas de 2.000 caracteres | Apache 2.0 | micro-F1 0,692 (0,779 con ensemble TF-IDF) | Hugging Face, 2 checkpoints |
-| clausify-models (`span/final`) | ~66 M | 512 tokens | Apache 2.0 | token-F1 0,764 con ventana que contiene la respuesta | Hugging Face |
-| distilbert-base-uncased sin ajustar | ~66 M | 512 tokens | Apache 2.0 | No disponible (no resuelve la tarea) | Hugging Face |
-| bert-base-uncased ajustado en CUAD | ~110 M | 512 tokens | Apache 2.0 | No disponible en la información proporcionada | Hugging Face (requiere ajuste propio) |
-| legal-bert-base-uncased | ~110 M | 512 tokens | No disponible (verificar en el repositorio) | No disponible | Hugging Face |
-| longformer-base-4096 | ~149 M | 4096 tokens | No disponible (verificar en el repositorio) | No disponible | Hugging Face |
+| Clausify models (este) | ~66 M | 512 tokens | Presencia y span de clausulas CUAD | Apache 2.0 | Hugging Face |
+| distilbert-base-uncased (base) | ~66 M | 512 tokens | Representaciones generales en ingles | Apache 2.0 | Hugging Face |
+| bert-base-uncased | ~110 M | 512 tokens | Representaciones generales en ingles | Apache 2.0 | Hugging Face |
+| Modelos generativos tipo Llama o Mistral | miles de millones | 8k-128k | Generacion y QA zero-shot | licencias variables | Hugging Face |
 
-La comparativa de rendimiento con alternativas no puede completarse: el autor solo publica resultados frente a su propio baseline TF-IDF, no frente a otros encoders ajustados en CUAD. La ventaja diferencial de clausify-models es el coste computacional (66 M de parámetros) y la licencia permisiva; su desventaja potencial es la menor capacidad de DistilBERT frente a BERT-base o modelos específicos de dominio jurídico.
+La comparativa con modelos generativos no es directa: Clausify es un encoder discriminativo especializado, no un modelo de generacion. Frente a distilbert-base-uncased, la diferencia es el afinamiento sobre CUAD; frente a bert-base-uncased, Clausify sacrifica capacidad representacional a cambio de menor coste de inferencia. No se dispone de resultados de benchmarks de modelos comparables sobre CUAD en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Prototipo de investigación: el propio autor indica que no constituye asesoramiento jurídico. No debe usarse como única fuente en decisiones legales.
-- Un micro-F1 de 0,692 implica una tasa de error apreciable a nivel de categoría y ventana; los falsos negativos en cláusulas críticas son el riesgo operativo principal.
-- El ensemble con TF-IDF mejora hasta 0,779, pero obliga a mantener, versionar y recalibrar un componente adicional fuera del repositorio.
-- `span/final` solo alcanza token-F1 0,764 y únicamente cuando la ventana contiene la respuesta: el rendimiento de extremo a extremo queda limitado por el recall del detector de presencia.
-- Límite de 512 tokens: los contratos largos deben trocearse y las cláusulas que cruzan el límite de ventana pueden perderse, ya que el max-pooling no recupera contexto entre ventanas.
-- Solo inglés y dominio de contratos comerciales estadounidenses (CUAD). No hay validación en otras jurisdicciones, idiomas ni tipos documentales.
-- DistilBERT es un modelo destilado de 6 capas con menor capacidad que BERT-base o Legal-BERT; no se han publicado comparaciones que cuantifiquen esa diferencia en esta tarea.
-- Riesgo de alucinación bajo en el sentido generativo (el modelo es extractivo y no produce texto libre), pero puede devolver un span incorrecto con alta confianza cuando la ventana no contiene la cláusula.
-- Sesgos: no documentados por el autor. El modelo hereda los sesgos del corpus CUAD y del preentrenamiento de distilbert-base-uncased sobre texto web en inglés.
-- Licencia del modelo Apache 2.0, pero la información disponible no especifica la licencia de CUAD: conviene verificarla antes de redistribuir derivados del conjunto de datos.
-- Repositorio con 0 descargas, 0 likes y sin pipeline declarado; no hay garantía de mantenimiento ni de soporte.
-- Ausencia de documentación sobre cuantización, latencia o consumo real de memoria: cualquier plan de producción debe medirse en el entorno objetivo.
+- Prototipo de investigacion: el autor declara explicitamente que no constituye asesoramiento juridico y que no debe usarse como sustituto de revision profesional.
+- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse sobre CUAD, hereda los sesgos de ese corpus (contratos en ingles, principalmente de jurisdiccion estadounidense).
+- Riesgo de alucinacion: bajo en sentido estricto (es un encoder extractivo, no genera texto), pero puede producir falsos positivos en presencia y spans incorrectos en extraccion.
+- Limitaciones de contexto: 512 tokens por ventana; documentos largos requieren segmentacion y agregacion, lo que puede perder clausulas que cruzan fronteras de ventana.
+- Limitaciones de idioma: el modelo base es uncased en ingles y CUAD esta en ingles; no hay evidencia de funcionamiento en castellano u otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la licencia del dataset CUAD y de los contratos subyacentes debe verificarse por separado antes de un despliegue comercial.
+- Caveat de produccion: el token-F1 de span se mide condicionado a que la ventana contenga la respuesta; en un pipeline real, los errores de la etapa de presencia se propagan a la de extraccion.
+- Sin validacion externa: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso independiente ni de replicacion de resultados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/af123Af/clausify-models
-- Repositorio de la aplicación Clausify: https://github.com/afnanmz168/clausify-p3-app
-- Repositorio con detalles y evaluación completa: https://github.com/afnanmz168/clausify-p3
-- Dataset CUAD: https://huggingface.co/datasets/theatticusproject/cuad
-- Modelo base: https://huggingface.co/distilbert/distilbert-base-uncased
-- Paper de DistilBERT: https://arxiv.org/abs/1910.01108
-- Paper de CUAD: https://arxiv.org/abs/2103.06268
+- Repositorio de la aplicacion Clausify: https://github.com/afnanmz168/clausify-p3-app
+- Repositorio de evaluacion y detalles: https://github.com/afnanmz168/clausify-p3
+- Dataset CUAD en Hugging Face: https://huggingface.co/datasets/theatticusproject/cuad
+- Modelo base distilbert-base-uncased: https://huggingface.co/distilbert/distilbert-base-uncased

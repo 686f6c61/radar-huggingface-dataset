@@ -1,107 +1,88 @@
 # bertholomus/DeepSeek-V4.1-Flash-TensorFold-TP2-2xGB10
 
 ## Resumen
+DeepSeek-V4.1-Flash-TensorFold-TP2-2xGB10 es un repositorio de artefactos de inferencia (no un modelo con pesos propios) publicado por el usuario bertholomus. Contiene el "kit" de kernels y tablas auxiliares necesario para servir el modelo DeepSeek-V4.1-Flash-1017 en configuracion tensor-parallel de dos nodos sobre NVIDIA DGX Spark (GB10), usando el motor TensorFold en su rama `deepseek-v41-zig-tp2`. El modelo base es un transformer de tipo MoE con capacidades de vision (pipeline image-text-to-text) desarrollado por DeepSeek.
 
-DeepSeek-V4.1-Flash-TensorFold-TP2-2xGB10 es un repositorio de receta e ingeniería, no un conjunto de pesos completo, publicado por el usuario bertholomus. Contiene el «kit» de kernels (cuatro tablas RoPE y el fichero `vision/gate_bias_vl.safetensors`) que acompaña a la receta `bertholomus/deepseek-v4.1-tensorfold-tp2-2xgb10` (v0.7.4), cuyo objetivo es servir el modelo DeepSeek-V4.1-Flash-1017 en paralelismo tensorial (TP2) sobre dos nodos NVIDIA DGX Spark con GPU GB10. Los pesos reales se alojan en un repositorio aparte (`bertholomus/DeepSeek-V4.1-Flash-1017-EXL3-2.5bpw`, cuantización EXL3 a 2,5 bits por peso).
+La relevancia de este repositorio es practica: documenta una receta reproducible (version v0.7.5) para desplegar un modelo de gran tamano cuantizado en EXL3 a 2,5 bits por peso sobre hardware de consumo profesional (dos GB10), con decodificacion especulativa, procesamiento por lotes de multiples peticiones y una ventana de contexto que la receta situa en 7.340.032 posiciones. Incluye verificaciones de exactitud frente a la codificacion de referencia de DeepSeek y pruebas de agujas en prompts de mas de un millon de tokens.
 
-El modelo base, DeepSeek-V4.1-Flash-1017 de DeepSeek, es un transformer de mezcla de expertos (MoE) con capacidades multimodales de imagen a texto, tal como indica el pipeline `image-text-to-text`. La propuesta de esta receta es poco habitual: ejecutar un modelo MoE de gran tamaño en hardware de consumo profesional (dos estaciones DGX Spark) mediante cuantización agresiva a 2,5 bpw, paralelismo tensorial entre nodos y decodificación especulativa, con una ventana de contexto declarada de 2.097.152 posiciones.
+El repositorio ocupa 0,8 GB y no aloja los pesos: solo el kit de kernels (incluidos los cubins `_rowmm_parts` RB 49..64 anadidos en v0.7.5), las cuatro tablas RoPE y el fichero `kit/vision/gate_bias_vl.safetensors`. Los pesos cuantizados se referencian en otro repositorio del mismo autor.
 
-La relevancia actual reside en la ingeniería de despliegue: la receta documenta compuertas de validación (43 comprobaciones), coincidencia byte a byte con la codificación de referencia de DeepSeek en chat (71/71), soporte de tool calling forzado y automático, salida estructurada, escudo de prompt y recuperación de agujas en prompts de más de un millón de tokens. Es material de referencia para quien quiera replicar el despliegue, no un modelo listo para descargar y usar directamente.
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+## Especificaciones tecnicas
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer multimodal (imagen-texto a texto), servido con motor TensorFold (Zig) en TP2 |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 2.097.152 posiciones (ventana declarada en la receta v0.7.4) |
-| Tipos de cuantización | EXL3 a 2,5 bpw (pesos del repo asociado); versiones anteriores usaban EXL3 2,9 bpw |
+| Arquitectura | Transformer MoE con vision (modelo base DeepSeek-V4.1-Flash-1017); motor TensorFold en Zig |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (el modelo base es MoE, pero no se detalla el ratio) |
+| Longitud de contexto | 7.340.032 posiciones segun la receta v0.7.5 (probado con prompts de 1.039.836 tokens) |
+| Tipos de cuantizacion | EXL3 a 2,5 bpw (pesos v0.7.0 en adelante); EXL3 a 2,9 bpw en versiones hasta v0.6.1 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (repo); pesos base MIT según la model card |
-| Formato de pesos | safetensors (kit: tablas RoPE y `gate_bias_vl.safetensors`); pesos EXL3 en repo separado |
+| Licencia | apache-2.0 (repositorio); pesos base MIT segun la model card |
+| Formato de pesos | safetensors para el kit y las tablas; pesos EXL3 en repositorio separado |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer con mezcla de expertos (MoE) y torre de vision, segun las etiquetas del repositorio (`moe`, `vision`, `image-text-to-text`). No se proporcionan en la informacion disponible datos sobre numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO. La model card indica que las matematicas del modelo se reimplementaron en limpio a partir del codigo de inferencia MIT y el informe tecnico de DeepSeek, sin leer ni copiar otras recetas.
 
-El modelo base es un transformer de mezcla de expertos con torre de visión, según se deduce de las etiquetas `moe`, `vision` e `image-text-to-text`. La model card no detalla el número de expertos, la composición del dataset ni las fases de alineación (RLHF/DPO) del modelo original; esa información correspondería a la documentación de DeepSeek y no está incluida en la información disponible.
-
-La innovación técnica de esta receta es de despliegue, no de entrenamiento. El motor TensorFold (familia `dsv41`, reimplementación limpia en Zig a partir del código de inferencia MIT de DeepSeek) reparte el modelo en paralelismo tensorial entre dos nodos GB10, usa decodificación especulativa, lee las tablas Engram en tiempo de ejecución desde los shards 47 y 48 originales de DeepSeek, y aplica un kit de kernels específico (tablas RoPE y sesgo de compuerta de visión). La versión v0.7.4 añade semillas aleatorias por petición opcionales (`TF_SEED_RANDOM`), un tope de `top_k` (`TF_TOP_K_MAX`) y un ajuste de `TF_DS_IDX_SPLIT` de 1 a 8192, con 16 flujos de decodificación y 16 peticiones en paralelo.
+La innovacion tecnica de esta ficha no esta en el modelo sino en el motor de servicio. TensorFold implementa tensor-parallel sobre dos nodos GB10, decodificacion especulativa con un drafter, procesamiento por rondas de hasta 64 filas (`TF_DS_ROUND_ROWS`, acepta 16..64), pools de 32 streams y un esquema de estados conservados ("kept states") que permite reanudar la prefijacion de prompts largos: en la prueba de 1M, la segunda y tercera consulta reanudaron 1.038.336 tokens del estado guardado en 2,4 s cada una. Tambien incluye un "prompt shield" y soporte de tool calling forzado y automatico.
 
 ## Capacidades
-
-- Generación de texto y conversación multi-turno con contexto muy largo (hasta 2.097.152 posiciones declaradas).
-- Procesamiento de imágenes en pipeline imagen-texto a texto (validado con 6/6, 9/9 y 18/18 imágenes en lote).
-- Tool calling forzado (10/10 en las compuertas) y automático (6/6), con validación de esquema por fila.
-- Salida estructurada (11/11 en las compuertas), incluida en ráfagas y ejecuciones escalonadas.
-- Recuperación de información en contexto largo: 3/3 agujas encontradas en un prompt de 1.039.836 tokens.
-- Reanudación de estado conservado: reanudación de 1.038.336 tokens en 2,3 s en dos de las tres consultas.
-- Decodificación especulativa integrada en el motor.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento conversacional multi-turno, con verificacion de exactitud de 71/71 frente a la codificacion de referencia de DeepSeek.
+- Procesamiento de imagenes y texto combinados (pipeline image-text-to-text); las pruebas reportan 6/6, 9/9 y 18/18 en lotes concurrentes.
+- Tool calling o function calling, tanto forzado (10/10) como automatico (6/6), con validacion contra el esquema de la herramienta ofrecida.
+- Salida estructurada (structured output), con 11/11 en las pruebas y equivalencia entre ejecuciones en rafaga y escalonadas.
+- Razonamiento multi-paso y agentes mediante tool calling y estados conservados entre peticiones.
+- Contexto extremadamente largo: recuperacion de 3/3 agujas en un prompt de 1.039.836 tokens.
+- Servicio concurrente: 32 peticiones simultaneas y 32 streams de decodificacion.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-
-- Despliegue de un MoE grande en hardware de gama profesional: dos DGX Spark con GB10 permiten servir DeepSeek-V4.1-Flash con cuantización EXL3 a 2,5 bpw y paralelismo tensorial, evitando clústeres de GPU de centro de datos.
-- Análisis de documentos extensos: con una ventana de más de dos millones de posiciones y recuperación de agujas validada a 1M de tokens, el modelo puede responder preguntas sobre corpus largos manteniendo el estado entre consultas.
-- Asistentes con acceso a herramientas: el tool calling forzado y automático validado permite integrar el modelo en flujos donde debe invocar APIs con esquemas estrictos.
-- Extracción de datos estructurados: la validación de salida estructurada (11/11) lo hace apto para pipelines que requieren JSON conforme a esquema.
-- Procesamiento por lotes de imágenes con texto: el pipeline imagen-texto a texto soporta lotes de cuatro imágenes simultáneas con resultados idénticos a los individuales.
-- Servicio conversacional de baja concurrencia: la configuración de referencia sirve 16 peticiones simultáneas con 16 flujos de decodificación, adecuada para equipos pequeños o entornos de investigación.
-- Replicación de recetas de inferencia: el kit y las compuertas documentadas permiten verificar un despliegue byte a byte contra la codificación de referencia de DeepSeek.
+- Analisis de documentacion extensa: con una ventana de mas de 7 millones de posiciones y reanudacion de estados, se pueden procesar expedientes, contratos o bases de codigo completas sin truncar, reutilizando la prefijacion entre consultas sucesivas.
+- Atencion al cliente con historial largo: el modelo mantiene conversaciones multi-turno con contexto amplio y tool calling para consultar sistemas internos (pedidos, cuentas) validando la llamada contra el esquema ofrecido.
+- Asistentes sobre imagenes: al ser image-text-to-text, sirve para extraer datos de capturas, facturas o diagramas y responder preguntas sobre ellos, con pruebas de lotes concurrentes de imagenes.
+- Automatizacion de agentes: el soporte de tool calling forzado y automatico permite integrarlo en pipelines donde el modelo debe invocar funciones concretas de forma fiable.
+- Despliegue en laboratorio con hardware modesto: la receta esta pensada para dos DGX Spark (GB10), lo que permite servir un modelo MoE grande cuantizado a 2,5 bpw sin un cluster de GPUs de datacenter.
+- Investigacion sobre inferencia eficiente: el repositorio documenta gates de exactitud, memoria y latencia, util como referencia para reproducir tecnicas de tensor-parallel, decodificacion especulativa y gestion de estados en contextos de un millon de tokens.
+- Generacion de codigo asistida: el modelo base y el soporte de salida estructurada permiten integrarlo en herramientas de desarrollo que necesitan respuestas con formato fijo y llamadas a herramientas.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. Los datos de rendimiento del sistema son los siguientes, medidos en la receta v0.7.4:
-
-| Métrica | Valor |
-|---|---|
-| Prefill | 93.335 tokens a 2.355 tok/s (v0.7.3: 2.364 tok/s) |
-| Arranque hasta listo | 31,0 s |
-| Reanudación de estado (1.038.336 tokens) | 2,3 s y 2,3 s |
-| Memoria libre mínima con prompt de 1M | 15,0 GiB (rank 0) y 18,0 GiB (rank 1) |
-| Comprobaciones de compuerta | 43, todas superadas |
-| Coincidencia de chat con referencia | 71/71 |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta resultados de las puertas de verificacion internas (43 comprobaciones aprobadas en `results/served-v075/gate/result.txt`): exactitud de chat 71/71, tool calling 10/10 y 6/6, salida estructurada 11/11, imagenes 6/6, 9/9 y 18/18, prompt shield 14/14, y 3/3 agujas en un prompt de 1.039.836 tokens. La memoria libre minima durante la prueba de 1M fue de 10,3 GiB en el nodo del rank 0 y 13,0 GiB en el del rank 1.
 
 ## Requisitos de hardware
-
-- Dos nodos NVIDIA DGX Spark con GPU GB10, conectados para paralelismo tensorial TP2.
-- Pesos EXL3 a 2,5 bpw dimensionados para dos nodos; el repositorio de la receta no contiene pesos (0,7 GB de kit).
-- Memoria libre observada durante la prueba de 1M de tokens: 15,0 GiB en el nodo del rank 0 y 18,0 GiB en el del rank 1.
-- No cabe en una GPU de consumo convencional: requiere el par de nodos GB10 de la receta.
-- Despliegue mediante el motor TensorFold (rama `deepseek-v41-zig-tp2`), con `scripts/serve.sh` y `config.env.example`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Throughput de prefill de 2.355 tok/s y 16 peticiones concurrentes según la configuración de referencia.
+- Dos nodos NVIDIA DGX Spark con GB10, conectados para tensor-parallel de dos vias (TP2). Es el unico despliegue documentado.
+- Pesos EXL3 a 2,5 bpw dimensionados para dos nodos; la version anterior a v0.7.0 usaba pesos a 2,9 bpw.
+- Memoria: durante la prueba de 1M quedaron al menos 10,3 GiB libres en un nodo y 13,0 GiB en el otro, lo que da margen sobre la VRAM unificada de cada GB10.
+- No se documenta compatibilidad con GPUs de consumo tipo RTX 4090 ni con A100/H100 en esta receta.
+- Despliegue mediante el motor TensorFold (rama `deepseek-v41-zig-tp2`), con `scripts/serve.sh` y `config.env.example`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: la reanudacion de 1.038.336 tokens desde estado conservado tarda 2,4 s en la version v0.7.5. No se publican cifras de throughput en tokens por segundo.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| DeepSeek-V4.1-Flash-TensorFold-TP2-2xGB10 (esta receta) | no disponible | 2.097.152 | Apache-2.0 (repo), MIT (base) | Hugging Face, 0 descargas |
-| deepseek-ai/DeepSeek-V4.1-Flash-1017 (base) | no disponible | no disponible | MIT | Hugging Face |
-| bertholomus/DeepSeek-V4.1-Flash-1017-EXL3-2.5bpw | no disponible | no disponible | MIT | Hugging Face |
-| Mia-AiLab/DeepSeek-V4.1-Flash-EXL3-2.9bpw | no disponible | no disponible | MIT | Hugging Face |
+| DeepSeek-V4.1-Flash-1017 (base) | no disponible | no disponible | MIT segun la model card | Hugging Face (deepseek-ai) |
+| DeepSeek-V4.1-Flash-1017-EXL3-2.5bpw (bertholomus) | no disponible | no disponible | MIT | Hugging Face (bertholomus) |
+| DeepSeek-V4.1-Flash-EXL3-2.9bpw (Mia-AiLab) | no disponible | no disponible | MIT | Hugging Face (Mia-AiLab) |
+| Este repositorio (kit TP2) | no aplica (artefactos) | 7.340.032 posiciones segun la receta | apache-2.0 | Hugging Face (bertholomus) |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- El repositorio no contiene pesos: solo el kit de kernels; requiere descargar los pesos EXL3 desde el repositorio asociado y el motor desde GitHub.
-- La cuantización a 2,5 bpw puede degradar la calidad frente a los pesos originales; no se publican evaluaciones de calidad en la información disponible.
-- El despliegue está atado a hardware específico (2× DGX Spark/GB10) y a un motor propio (TensorFold), sin soporte documentado para stacks estándar.
-- La receta está en evolución activa (v0.7.4) con cambios de configuración entre versiones; la reproducibilidad depende de fijar revisión y commit del motor.
-- Riesgo de alucinación y sesgos: no documentados en la información proporcionada.
-- Idiomas soportados: no disponibles; conviene validar el comportamiento multilingüe antes de producción.
-- La licencia Apache-2.0 del repositorio y la MIT del modelo base permiten uso comercial, pero deben verificarse las condiciones de los repositorios de pesos y del motor.
-- El estado de memoria a largo plazo (memtrace) figura como elemento abierto en la propia receta.
+- El repositorio no contiene pesos: es un kit de kernels y tablas; para servir el modelo hay que descargar los pesos EXL3 de otro repositorio.
+- La receta esta acotada a dos DGX Spark (GB10); no hay evidencia de funcionamiento en otras GPUs.
+- La ventana de 7.340.032 posiciones es una cifra de configuracion del motor, no una validacion exhaustiva de calidad en toda esa longitud; las pruebas de agujas se hicieron con prompts de aproximadamente 1,04 millones de tokens.
+- La model card reconoce un elemento abierto: la traza de memoria muestreada cada segundo (`memtrace`) no se ha ejecutado y queda pendiente.
+- Riesgo de alucinacion y sesgos del modelo base: no se documentan en la informacion disponible.
+- Idiomas soportados: no disponible, lo que impide garantizar calidad en castellano.
+- La licencia apache-2.0 del repositorio no cubre necesariamente los pesos del modelo base, cuya licencia se indica como MIT en la model card; conviene verificar terminos antes de uso comercial.
+- El proyecto depende de una rama concreta y de una version del motor (TensorFold 1.0.12, rama `deepseek-v41-zig-tp2`), lo que puede complicar la reproducibilidad a medio plazo.
 
 ## Enlaces
-
 - Repositorio en Hugging Face: https://huggingface.co/bertholomus/DeepSeek-V4.1-Flash-TensorFold-TP2-2xGB10
 - Receta en GitHub: https://github.com/bertholomus/deepseek-v4.1-tensorfold-tp2-2xgb10
-- Instrucciones de ejecución: https://github.com/bertholomus/deepseek-v4.1-tensorfold-tp2-2xgb10/blob/v0.7.4/RUNNING.md
-- Mediciones: https://github.com/bertholomus/deepseek-v4.1-tensorfold-tp2-2xgb10/blob/v0.7.4/results/README.md
+- Instrucciones de ejecucion: https://github.com/bertholomus/deepseek-v4.1-tensorfold-tp2-2xgb10/blob/v0.7.5/RUNNING.md
+- Mediciones: https://github.com/bertholomus/deepseek-v4.1-tensorfold-tp2-2xgb10/blob/v0.7.5/results/README.md
 - Motor TensorFold (rama TP2): https://github.com/bertholomus/TensorFold/tree/deepseek-v41-zig-tp2
-- Atribución del motor: https://github.com/bertholomus/TensorFold/blob/deepseek-v41-zig-tp2/ATTRIBUTION.md
+- Atribucion del motor: https://github.com/bertholomus/TensorFold/blob/deepseek-v41-zig-tp2/ATTRIBUTION.md
 - Receta de cuatro nodos: https://github.com/bertholomus/deepseek-v4.1-tensorfold-tp4-4xgb10
-- TensorFold original: https://github.com/ashhart/TensorFold
 - Pesos EXL3 2,5 bpw: https://huggingface.co/bertholomus/DeepSeek-V4.1-Flash-1017-EXL3-2.5bpw
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Cuantización EXL3 2,9 bpw (Mia-AiLab): https://huggingface.co/Mia-AiLab/DeepSeek-V4.1-Flash-EXL3-2.9bpw
+- Pesos EXL3 2,9 bpw de Mia-AiLab: https://huggingface.co/Mia-AiLab/DeepSeek-V4.1-Flash-EXL3-2.9bpw
+- TensorFold original: https://github.com/ashhart/TensorFold

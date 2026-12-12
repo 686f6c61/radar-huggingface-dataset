@@ -2,42 +2,51 @@
 
 ## Resumen
 
-Unisense es un repositorio de modelo publicado en Hugging Face por el usuario Christinexx bajo el identificador `Christinexx/Unisense`. La model card asociada contiene unicamente la declaracion de licencia (`apache-2.0`) y ningun otro contenido: no se documentan arquitectura, numero de parametros, longitud de contexto, datos de entrenamiento ni capacidades. El pipeline declarado en los metadatos de Hugging Face figura como no disponible, y los idiomas soportados tampoco estan indicados.
+UniSense-9B es un modelo multimodal desarrollado por Christinexx que parte del backbone de lenguaje y visión de Qwen3.5-9B y le añade ocho conjuntos de proyectores, routers y expertos específicos por modalidad. Su objetivo es la comprensión de señales de sensores: genera texto a partir de mapas de profundidad, nubes de puntos, señales táctiles, medidas inerciales (IMU), imágenes térmicas, radar, movimiento y olores. Esto lo sitúa en un nicho distinto al de los modelos visión-lenguaje convencionales, orientado a robótica, percepción industrial y sistemas embebidos con sensores heterogéneos.
 
-En el momento de la consulta el repositorio registra 0 descargas y 0 likes, con fecha de creacion y de ultima actualizacion identicas (2026-10-14), lo que indica que no ha habido actividad posterior a la publicacion inicial. No existe, por tanto, evidencia publica de uso, evaluacion o validacion por parte de terceros.
+El modelo tiene 9.549.427.708 parámetros en formato safetensors y se distribuye con licencia Apache 2.0, lo que facilita su uso comercial. El repositorio ocupa 21,6 GB e incluye los dos shards principales de pesos, la torre de visión de Qwen y la torre de voz Whisper large-v3-turbo, además de un runtime propio de inferencia (`unisense.model.builder`).
 
-La busqueda web realizada no ha devuelto ningun resultado relacionado con este modelo. Los unicos enlaces recuperados corresponden a portales de videojuegos (Esprit Games) y a un articulo de geoquimica que menciona sensores de oxigeno de la empresa danesa Unisense, sin relacion alguna con un modelo de lenguaje. En consecuencia, esta ficha se limita a reflejar los metadatos disponibles y marca explicitamente como "no disponible" todo aquello que no puede verificarse.
+Es relevante por su enfoque modular: en lugar de un único adaptador multimodal, emplea ocho rutas de expertos especializadas que se combinan con el backbone de 9B. La información pública disponible es escasa (15 descargas, 0 likes, sin pipeline declarado ni idiomas especificados), por lo que muchas especificaciones quedan como no disponibles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | Transformer multimodal con backbone Qwen3.5-9B y ocho conjuntos de proyectores, routers y expertos por modalidad |
+| Parametros totales | 9.549.427.708 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (el runtime devuelve una variable `context_length`, pero no se publica su valor) |
+| Tipos de cuantizacion | no disponible (la referencia de inferencia usa bf16) |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (dos shards principales), con torres de visión Qwen y voz Whisper large-v3-turbo incluidas |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe la arquitectura del modelo (no se especifica si es un transformer denso, un modelo de mezcla de expertos, una arquitectura de espacio de estados o un diseno hibrido), ni el numero de parametros, ni la ventana de contexto. Tampoco se indica el tokenizador empleado.
+UniSense-9B combina el backbone de lenguaje y visión de Qwen3.5-9B con ocho módulos de modalidad específica compuestos por proyectores, routers y expertos. La torre de voz es Whisper large-v3-turbo, reutilizada del upstream de OpenAI. El modelo se carga mediante un runtime propio incluido en el repositorio (`runtime/unisense/model/builder.py`), con una función `load_pretrained_model` que devuelve tokenizador, modelo, procesador de imagen, longitud de contexto y procesador de voz. El entorno de referencia es Python 3.10 y PyTorch 2.10.0, con versiones de Transformers fijadas en `requirements.txt`.
 
-No hay informacion sobre el corpus de entrenamiento (numero de tokens, composicion del dataset, idiomas incluidos), ni sobre si se aplicaron tecnicas de ajuste como RLHF, DPO, SFT o decodificacion especulativa. El repositorio no incluye pesos, configuracion, scripts de entrenamiento ni artefactos de evaluacion visibles en los metadatos proporcionados.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, si hubo RLHF o DPO, ni sobre innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.). La model card solo describe la arquitectura de alto nivel y el procedimiento de carga.
 
 ## Capacidades
 
-- No disponible. No se documenta ninguna capacidad funcional del modelo.
-- No se confirma soporte de generacion de texto, razonamiento, generacion de codigo, matematicas o vision.
-- No se confirma soporte de tool calling ni de function calling.
-- No se confirma soporte de agentes ni de razonamiento multi-paso.
-- No se confirma capacidad multilingue ni ninguna capacidad especial (modo de pensamiento, audio, vision u otras).
+- Generación de texto condicionada por ocho modalidades de sensor: profundidad, nubes de puntos, tacto, IMU, imágenes térmicas, radar, movimiento y olores.
+- Comprensión multimodal más allá de imagen y texto, orientada a señales físicas de robótica y percepción.
+- Procesamiento de voz mediante la torre Whisper large-v3-turbo incluida en el repositorio.
+- Procesamiento de imagen mediante la torre de visión de Qwen3.5-9B.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible (idiomas no declarados).
+- Modo thinking, visión, audio u otras capacidades especiales: solo se documentan las modalidades de sensor y la torre de voz; no se menciona un modo thinking explícito.
 
 ## Casos de uso
 
-No es posible enumerar casos de uso concretos y realistas sin conocer las caracteristicas tecnicas del modelo. Cualquier aplicacion propuesta seria especulativa, ya que se desconoce el tamano, el contexto, los idiomas soportados y las capacidades reales. Se recomienda no evaluar este repositorio para un caso de produccion hasta que el autor publique una model card completa con especificaciones verificables.
+- Robótica de manipulación: el modelo puede interpretar señales táctiles y de IMU junto con nubes de puntos para generar descripciones del estado de agarre o instrucciones de alto nivel, gracias a sus expertos específicos por modalidad.
+- Inspección térmica industrial: a partir de imágenes térmicas, generar informes textuales de anomalías en equipos o componentes, usando la ruta de experto térmico del modelo.
+- Percepción con radar en automoción o drones: convertir lecturas de radar en descripciones textuales de obstáculos y entorno, adecuado por la ruta de modalidad radar.
+- Análisis de olores en control de calidad: clasificar y describir señales de sensores de gas u olor en procesos alimentarios o medioambientales mediante la ruta de olores.
+- Reconstrucción y descripción de escenas 3D: procesar nubes de puntos y mapas de profundidad para generar resúmenes textuales de geometría y objetos, útil en gemelos digitales.
+- Asistentes de voz en entornos con sensores: combinar la torre Whisper large-v3-turbo con señales inerciales o de movimiento para interfaces conversacionales en dispositivos wearable.
+- Investigación en fusión de modalidades: servir como base para experimentos de integración de sensores heterogéneos gracias a su arquitectura de routers y expertos por modalidad.
 
 ## Benchmarks y rendimiento
 
@@ -45,29 +54,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Sin conocer el numero de parametros ni la precision de los pesos no es posible calcular una estimacion fiable.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible. No se confirma que el repositorio contenga pesos en safetensors, GGUF u otro formato cargable por estos motores.
+- VRAM estimada para inferencia en bf16: aproximadamente 19-20 GB solo para pesos (9.549 millones de parámetros × 2 bytes), más overhead de activaciones y de las torres de visión y voz.
+- El repositorio completo ocupa 21,6 GB, por lo que se recomienda al menos 24 GB de VRAM para bf16.
+- GPU recomendadas: A100 40/80 GB, H100, L40S; en consumer, RTX 4090 (24 GB) o RTX 3090 (24 GB) como mínimo ajustado.
+- No se documentan cuantizaciones (GGUF, AWQ, GPTQ), por lo que no se puede confirmar su funcionamiento en GPU consumer de 12-16 GB.
+- Opciones de despliegue: el runtime propio incluido en el repositorio (`unisense.model.builder.load_pretrained_model`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible identificar modelos comparables al no conocerse la categoria, el tamano ni la tarea de Unisense.
+| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| UniSense-9B | 9.549 M | no disponible | Texto, visión, voz y ocho modalidades de sensor | Apache 2.0 | Hugging Face (15 descargas) |
+| Qwen3.5-9B (base) | ~9B | no disponible | Texto y visión | no disponible en esta ficha | Hugging Face |
+| Whisper large-v3-turbo (componente) | no disponible | no disponible | Voz | no disponible en esta ficha | Hugging Face |
+| Alternativas de comprensión de sensores | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de rendimiento para comparar con alternativas de la misma categoría. La comparación se limita a parámetros, licencia y modalidades.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: la model card solo contiene la licencia, por lo que no hay base para evaluar el modelo.
-- Imposibilidad de reproducir o auditar: no se han publicado datos de entrenamiento, hiperparametros ni resultados de evaluacion.
-- Riesgo de alucinacion: indeterminado, al no existir evaluaciones publicadas.
-- Sesgos conocidos: no documentados.
-- Limitaciones de contexto o idioma: no documentadas.
-- Licencia: apache-2.0 permite uso comercial y modificacion, pero dicha licencia se aplica a un artefacto cuyo contenido y procedencia no estan documentados; conviene verificar el origen de los pesos y de los datos antes de un uso en produccion.
-- Estado del repositorio: 0 descargas y 0 likes en la fecha de consulta, sin actualizaciones desde su creacion (2026-10-14). No hay senales de mantenimiento ni de soporte.
-- Se recomienda tratar este repositorio como no evaluado y no integrarlo en sistemas en produccion sin una validacion propia previa.
+- Información pública muy escasa: sin benchmarks, sin idiomas declarados, sin pipeline definido y con solo 15 descargas, lo que dificulta evaluar su calidad en producción.
+- Riesgo de alucinación no cuantificado; al ser un modelo generativo de 9B, es esperable en tareas de descripción de sensores.
+- Sesgos conocidos: no disponible.
+- Limitaciones de contexto e idioma: no disponibles; el runtime expone `context_length` pero no se publica su valor.
+- Requiere el runtime propio del repositorio y versiones específicas de dependencias (Python 3.10, PyTorch 2.10.0), lo que puede complicar la integración con stacks estándar.
+- Licencia Apache 2.0 permite uso comercial, pero las licencias upstream de Qwen3.5-9B y Whisper large-v3-turbo deben revisarse en el directorio `licenses/` del repositorio.
+- No se documentan cuantizaciones, por lo que el despliegue en hardware limitado no está soportado oficialmente.
+- Modelo reciente (creado en octubre de 2026, actualizado en diciembre de 2026) y con poca validación comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Christinexx/Unisense
-- Resultados de busqueda web relevantes para el modelo: ninguno. Los enlaces recuperados (portales de videojuegos Esprit Games y un articulo de geoquimica que cita sensores Unisense) no guardan relacion con este repositorio.
-- Paper, blog, repositorio de codigo o demo: no disponible.
+- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Whisper large-v3-turbo: https://huggingface.co/openai/whisper-large-v3-turbo

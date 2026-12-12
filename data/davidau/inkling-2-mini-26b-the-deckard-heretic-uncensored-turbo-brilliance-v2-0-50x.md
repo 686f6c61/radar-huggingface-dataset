@@ -2,91 +2,92 @@
 
 ## Resumen
 
-Inkling-2-Mini-26B-The-DECKARD-Heretic-Uncensored-Turbo-Brilliance-V2.0-50X es un ajuste fino (finetune) del modelo base thinkingmachines/Inkling-2-Mini, publicado por el creador independiente DavidAU en Hugging Face. Se trata de un modelo de mezcla de expertos (MoE) con 26.388.641.280 parametros totales, orientado a generacion de texto, razonamiento multi-modo, codigo y escritura creativa sin restricciones de contenido (abliterated/uncensored). El pipeline declarado es image-text-to-text, aunque no se especifica en la informacion disponible la arquitectura de vision concreta.
+Inkling-2-Mini-26B-The-DECKARD-Heretic-Uncensored-Turbo-Brilliance-V2.0-50X es un ajuste fino (finetune) del modelo thinkingmachines/Inkling-2-Mini publicado por DavidAU, un creador independiente de modelos en Hugging Face. El modelo base es un Mixture of Experts (MoE) disperso de 26.388.641.280 parámetros (26B), con 128 expertos y 8 activados por token, construido sobre una arquitectura de transformer con bucle (looping transformer) de tres pasadas: 16 capas internas procesadas tres veces y capas externas procesadas una sola vez. Según el autor, esta configuración equivale funcionalmente a un modelo de unos 5.4B de parámetros activos, lo que reduce los requisitos de VRAM y acelera el entrenamiento.
 
-El modelo se presenta como una variante "Turbo-Brilliance" que incorpora, segun sus tags, 27 modos de razonamiento, 27 modos instruct, 15 "AI Constructs", 5 "Super AI Constructs" y 21 "AGI Constructs", asi como 9 modos de razonamiento Xhigh. Estos terminos son etiquetas propias del autor y no corresponden a una nomenclatura tecnica estandar, por lo que deben interpretarse como configuraciones de prompt o personalidades predefinidas mas que como capacidades arquitectonicas verificables.
+El ajuste aplica cuatro finetunes sucesivos sobre los datasets internos "DECKARD" usando Unsloth, partiendo de una versión "Unbound" (sin censura) del modelo. El resultado es una variante "heretic/abliterated" que elimina los mecanismos de rechazo del modelo original y añade un sistema propietario llamado "Turbo Brilliance" que el autor describe como un conjunto de 27 modos de razonamiento, 27 modos de instrucción, 15 "AI Constructs", 5 "Super AI Constructs" y 21 "AGI Constructs". El modelo se distribuye con licencia Apache 2.0, soporta inglés y chino, y está orientado a generación de texto, razonamiento, código y escritura creativa sin restricciones de contenido.
 
-Su relevancia actual radica en ser un ejemplo de la practica de finetuning comunitario sobre modelos MoE recientes, con licencia Apache 2.0 y acceso restringido (gated) en Hugging Face. No obstante, la informacion publica disponible es escasa: no se detallan datos de entrenamiento, benchmarks ni especificaciones de contexto, y el numero de descargas (4) sugiere una adopcion muy limitada.
+Es relevante en el contexto de los modelos abiertos por su arquitectura MoE con bucle, que busca un equilibrio entre tamaño total y coste de inferencia, y por su enfoque en la eliminación de alineación de seguridad, un fenómeno creciente en la comunidad de modelos abiertos. No obstante, la información técnica verificable es escasa: los benchmarks no están publicados en la información disponible y la mayor parte de las capacidades descritas provienen de afirmaciones del autor sin validación independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE); tag `inkling2_loop`; detalles de capas y atencion no disponibles |
-| Parametros totales | 26.388.641.280 |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer MoE disperso con bucle (3 pasadas), 128 expertos, 8 activos por token |
+| Parametros totales | 26.388.641.280 (26B) |
+| Parametros activos | ~5.4B (equivalente funcional según el autor; nominal ~3B-A por configuración MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en bfloat16 en el repo) |
+| Tipos de cuantizacion | bfloat16 en safetensors; GGUF (q4km mencionado por el autor, en preparación) |
 | Idiomas soportados | en, zh |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bfloat16) |
-| Tamano del repo | 52,8 GB |
-| Acceso | Restringido (gated), requiere aceptar condiciones |
-| Modelo base | thinkingmachines/Inkling-2-Mini |
-| Pipeline | image-text-to-text |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (repo de 52.8 GB); GGUF anunciado pero pendiente |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo es una mezcla de expertos (MoE) derivada de thinkingmachines/Inkling-2-Mini, con un total de 26.388.641.280 parametros. El tag `inkling2_loop` sugiere algun tipo de mecanismo de bucle o iteracion recurrente en el modelo base, pero no se dispone de documentacion tecnica que lo confirme ni de detalles sobre el numero de expertos, el numero de parametros activos por token, la dimension del estado oculto o el tipo de atencion empleado.
+El modelo base Inkling-2-Mini emplea una arquitectura de transformer con bucle: 16 capas internas se procesan tres veces y las capas externas una sola vez, combinada con un MoE disperso de 128 expertos del que se activan 8 por token. Esta configuración, según el autor, reduce el coste computacional efectivo a unos 5.4B de parámetros activos y permite un entrenamiento rápido (25 minutos por época sobre cinco datasets DECKARD en una RTX 5090 con aproximadamente 24 GB de VRAM a 2k de contexto). El ajuste se realizó con Unsloth sobre una versión "Unbound" del modelo base, aplicando cuatro finetunes sucesivos denominados Deckard 1, Deckard 2a y 2b, y una variante de tres pasadas.
 
-Respecto al entrenamiento, no se han publicado en la informacion disponible datos sobre el numero de tokens utilizados, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o similares. Los tags del repositorio mencionan "heretic", "uncensored", "abliterated" y "unsloth", lo que indica que el ajuste fino se realizo presumiblemente con herramientas de Unsloth y mediante tecnicas de abliteration (eliminacion de direcciones de rechazo en el espacio de activaciones) para reducir las negativas del modelo. No se detalla la innovacion tecnica concreta ni los hiperparametros del entrenamiento.
+El autor menciona innovaciones como el sistema "Turbo Brilliance", que estructura la generación en modos de razonamiento e instrucción predefinidos, y "AI Constructs" que actúan como perfiles de comportamiento (Brainstorm, Universal Teacher, Agent, Coder). También se documentan experimentos con versiones de una sola pasada ("pass 1") que alcanzan 180-235 tokens por segundo en GGUF q4km sobre una RTX 5090, frente a los 80-85 T/s de la configuración estándar de tres pasadas. No se especifican el número de tokens de entrenamiento, la composición exacta de los datasets DECKARD ni si se aplicaron técnicas de RLHF o DPO. La información sobre el proceso de "abliteration" (eliminación de rechazos) no detalla la metodología concreta.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de formato largo, con soporte declarado para todos los generos de escritura creativa, ficcion y roleplay.
-- Razonamiento multi-modo: el autor declara 27 modos de razonamiento y 9 modos Xhigh, presumiblemente activables mediante instrucciones de sistema.
-- Generacion de codigo y tareas de programacion (tag `coder`).
-- Capacidades multimodales de entrada imagen-texto segun el pipeline declarado, aunque sin especificacion tecnica disponible.
-- Soporte de modo "thinking" mediante etiquetas think, segun los tags del repositorio.
-- Multilinguee limitado a ingles y chino.
-- Configuraciones de personalidad predefinidas ("AI Constructs", "Super AI Constructs", "AGI Constructs") que el autor presenta como modos de comportamiento especializados.
-- No se especifica soporte de tool calling, function calling ni razonamiento agentico multi-paso en la informacion disponible.
+- Generación de texto general, razonamiento y escritura creativa en inglés y chino.
+- Razonamiento multi-paso con modo "thinking" (etiquetas think) y 9 modos de razonamiento de alta intensidad ("Xhigh") según el autor.
+- Generación de código y tareas de programación, con un "Coder AI Construct" dedicado.
+- Capacidades multimodales declaradas por el pipeline image-text-to-text (entrada de imagen y texto), aunque no se detallan en la model card.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes: el autor incluye un "Agent AI Construct" y "AGI Constructs", pero sin especificación técnica verificable.
+- Modos de instrucción y razonamiento conmutables mediante el comando "help" en el chat.
+- Escritura de ficción, roleplaying y todos los géneros literarios, sin restricciones de contenido (modelo "uncensored/heretic").
+- Multilingüe limitado a inglés y chino.
 
 ## Casos de uso
 
-- Escritura creativa y narrativa: el modelo esta explicitamente orientado a ficcion, story y roleplay en todos los generos, por lo que puede emplearse para generar relatos largos y coherentes con instrucciones de estilo, aunque la longitud de contexto efectiva no esta documentada.
-- Generacion de codigo en entornos controlados: el tag `coder` indica capacidad de programacion; podria integrarse en asistentes de desarrollo internos, siempre que se valide el comportamiento del modelo abliterated en produccion.
-- Prototipado de asistentes conversacionales sin filtros: util para investigacion sobre comportamiento de modelos sin alineacion de seguridad, en entornos aislados y con supervision humana.
-- Experimentacion con modos de razonamiento: los multiples modos declarados permiten comparar respuestas bajo distintas instrucciones de sistema para estudiar variabilidad de salida.
-- Traduccion y generacion bilinguee ingles-chino: el modelo declara soporte para ambos idiomas, adecuado para tareas de traduccion o generacion en esos dos idiomas.
-- Investigacion sobre abliteration y seguridad: sirve como caso de estudio para analizar como el finetuning comunitario altera las negativas de un modelo base y que riesgos introduce.
-- Generacion de datos sinteticos: puede emplearse para producir corpus de texto en dominios creativos o de codigo, con revision posterior obligatoria por el riesgo de alucinacion.
+- Escritura creativa y ficción sin restricciones: el modelo está ajustado para eliminar rechazos, por lo que puede generar narrativa de géneros adultos, terror o roleplaying que otros modelos alineados rechazarían; adecuado para autores que necesitan libertad creativa total.
+- Generación de código en entornos controlados: el "Coder AI Construct" y los modos de instrucción permiten tareas de programación, aunque su uso en producción requiere validación humana por la falta de benchmarks publicados.
+- Asistencia conversacional multi-turno: los modos de razonamiento e instrucción conmutables permiten adaptar el comportamiento del modelo a distintos perfiles de usuario dentro de una misma sesión.
+- Prototipado de agentes: el "Agent AI Construct" y los "AGI Constructs" ofrecen perfiles preconfigurados para experimentar con flujos multi-paso, siempre con supervisión.
+- Investigación sobre alineación y seguridad: como modelo "abliterated", sirve para estudiar el comportamiento de modelos sin mecanismos de rechazo y comparar con sus versiones alineadas.
+- Fine-tuning rápido sobre hardware de consumo: su arquitectura MoE con bucle permite entrenar épocas en menos de 30 minutos en una RTX 5090, lo que lo hace útil para experimentación académica con recursos limitados.
+- Generación de texto bilingüe inglés-chino para documentación técnica o contenido localizado, dentro de las capacidades declaradas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El autor menciona pruebas internas ("Turbo Brilliance testing") y cifras de throughput (80-85 T/s en configuración estándar, 180-235 T/s en variantes de una pasada, GGUF q4km sobre RTX 5090), pero no ofrece resultados de MMLU, HumanEval, GSM8K ni métricas comparables. Los benchmarks del modelo base podrían consultarse en el repositorio thinkingmachines/Inkling-2-Mini, pero no se incluyen en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos en bfloat16 (52,8 GB de repo), se necesitan aproximadamente 53 GB o mas solo para los pesos, mas memoria para el contexto y el runtime; en cuantizacion de 8 bits estimada en torno a 27 GB y en 4 bits en torno a 14-16 GB, aunque no se ofrecen cuantizaciones oficiales en la informacion disponible.
-- GPU recomendadas: para bfloat16, una A100 80 GB o H100 80 GB; para cuantizaciones de 8 bits, una A100 40 GB o dos RTX 4090; para 4 bits, potencialmente una RTX 4090 24 GB, sujeto a que existan pesos GGUF compatibles, que no se confirman.
-- Cabe en GPU de consumo: probablemente solo en cuantizaciones de 4 bits en GPUs de 24 GB, sin garantia al no haber cuantizaciones publicadas.
-- Opciones de despliegue: vLLM o TGI para safetensors en bfloat16; llama.cpp u Ollama solo si se generan cuantizaciones GGUF, no disponibles en la informacion proporcionada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: aproximadamente 24 GB para inferencia a 2k de contexto en la configuración de referencia del autor (probablemente en bfloat16 o cuantización alta).
+- GPU recomendadas: RTX 5090 (usada por el autor para entrenamiento e inferencia), A100 y H100 para despliegues en bfloat16 completo; GPUs con 24 GB o más para cuantizaciones.
+- Cabe en GPU de consumo: sí, en tarjetas con 24 GB o más (RTX 4090, RTX 5090) usando cuantización GGUF q4km; el repo safetensors de 52.8 GB requiere más VRAM en precisión completa.
+- Opciones de despliegue: llama.cpp (mencionado explícitamente para GGUF), Ollama y vLLM previsiblemente compatibles, aunque no se confirman en la información disponible.
+- Latencia y throughput: 80-85 T/s en GGUF q4km sobre RTX 5090 en configuración de tres pasadas; 180-235 T/s en variantes de una sola pasada según el autor. No hay datos de latencia para otras GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Inkling-2-Mini-26B-The-DECKARD (este modelo) | 26,4 B (MoE) | no disponible | Apache 2.0 | Gated en Hugging Face |
-| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | no disponible | no disponible |
-| Alternativas de tamano similar | no disponible | no disponible | no disponible | no disponible |
+| Inkling-2-Mini-26B-DECKARD-Heretic (este) | 26B totales, ~5.4B activos | no disponible | Apache 2.0 | safetensors; GGUF pendiente |
+| thinkingmachines/Inkling-2-Mini (base) | 26B totales, ~5.4B activos | no disponible | no disponible | Hugging Face |
+| thinkingmachines/TML-d24-varloop-research | no disponible | no disponible | no disponible | Hugging Face (investigación) |
 
-No se dispone de informacion suficiente para comparar con modelos alternativos concretos de la misma categoria.
+No se dispone de datos de benchmarks ni de especificaciones completas de los modelos comparables en la información proporcionada, por lo que la comparación cuantitativa de rendimiento no es posible.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated y uncensored: se ha eliminado deliberadamente parte de la alineacion de seguridad, por lo que puede generar contenido danino, ofensivo o ilegal sin las salvaguardas habituales.
-- Riesgo elevado de alucinacion: no hay benchmarks publicados ni evaluaciones independientes que validen la fidelidad de sus respuestas.
-- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado y probablemente sea deficiente.
-- Longitud de contexto no especificada, lo que impide planificar casos de uso con documentos largos.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de la descarga.
-- Adopcion muy baja (4 descargas) y documentacion tecnica minima; no es recomendable para produccion sin evaluacion exhaustiva propia.
-- Los terminos "AI Constructs", "Turbo-Brilliance" y similares son etiquetas de marketing del autor sin respaldo tecnico verificable.
-- Aunque la licencia es Apache 2.0, el uso comercial de un modelo sin alineacion de seguridad puede acarrear riesgos legales y reputacionales segun la jurisdiccion y el caso de uso.
+- Modelo "uncensored/heretic/abliterated": se han eliminado deliberadamente los mecanismos de rechazo, por lo que puede generar contenido dañino, ilegal o sexualmente explícito sin filtros. No apto para aplicaciones orientadas al público general sin moderación externa.
+- Riesgo elevado de alucinación: no hay benchmarks publicados que validen la fiabilidad factual; los ajustes agresivos y la eliminación de alineación pueden incrementar la generación de información falsa.
+- Sesgos conocidos: no documentados en la información disponible; la falta de evaluación independiente impide conocer los sesgos de género, raza o idioma.
+- Limitaciones de idioma: solo inglés y chino declarados; el rendimiento en castellano no está garantizado ni evaluado.
+- Longitud de contexto no especificada: no se puede confirmar la ventana real de contexto, lo que limita su uso en tareas de documentos largos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y los datasets DECKARD podrían tener condiciones adicionales no detalladas; verificar antes de producción.
+- Caveat de producción: los "AI Constructs" y "Turbo Brilliance" son sistemas propietarios del autor sin documentación técnica pública; su comportamiento no es reproducible ni auditable.
+- Disponibilidad limitada: el GGUF está anunciado pero pendiente de publicación; solo hay safetensors en el repo, lo que dificulta el despliegue en hardware de consumo.
+- Trazabilidad dudosa: el modelo tiene 15 descargas y 40 likes, con afirmaciones de rendimiento no verificadas por terceros.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/DavidAU/Inkling-2-Mini-26B-The-DECKARD-Heretic-Uncensored-Turbo-Brilliance-V2.0-50X
+- Repositorio Hugging Face: https://huggingface.co/DavidAU/Inkling-2-Mini-26B-The-DECKARD-Heretic-Uncensored-Turbo-Brilliance-V2.0-50X
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales sobre este modelo.
+- Versión de investigación con bucle variable: https://huggingface.co/thinkingmachines/TML-d24-varloop-research
+- Documentación de Turbo Brilliance (modelo relacionado): https://huggingface.co/DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-50x-AGI-NEO-GGUF
+- GGUF de una pasada (Warp Speed): https://huggingface.co/DavidAU/Inkling-2-Mini-26B-A1.5B-Warp-Speed-DECKARD-Heretic-Turbo-Brilliance-50X-V2-AGI-gguf
+- Perfil del autor: https://huggingface.co/DavidAU

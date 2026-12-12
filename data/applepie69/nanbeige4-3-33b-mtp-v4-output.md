@@ -2,102 +2,99 @@
 
 ## Resumen
 
-Nanbeige4.3-33B-MTP-v4-output es un adaptador experimental publicado por el usuario applepie69 que implementa una cabeza de predicción multi-token (MTP, multi-token prediction) para el modelo base Nanbeige/Nanbeige4.3-33B. No se trata de un modelo completo, sino de un conjunto de pesos de 694 millones de parámetros (en bf16, aproximadamente 1,29 GB) que se acopla al modelo base para predecir el token posterior al siguiente, con el objetivo de habilitar decodificación especulativa y generar varios tokens por pasada del modelo grande.
+Nanbeige4.3-33B-MTP-v4-output es una cabeza de predicción multi-token (MTP) entrenada por el usuario applepie69 para el modelo base Nanbeige/Nanbeige4.3-33B. No se trata de un modelo completo, sino de un adaptador de 694 millones de parámetros (en bf16, aproximadamente 1,29 GB) que se acopla al modelo base para predecir el token posterior al siguiente. Su función es habilitar decodificación especulativa de profundidad 1: un runtime puede generar varios tokens por pasada del modelo grande y verificar después cada uno de forma codiciosa, lo que en teoría preserva la distribución original.
 
-El adaptador sigue el diseño de las cabezas MTP de DeepSeek-V3 con profundidad 1: recibe el estado oculto final del modelo base en la posición t y el embedding del token t+1, los proyecta mediante una capa adicional tipo LlamaDecoderLayer y comparte la matriz de embeddings y la LM head del modelo base para producir logits sobre el token t+2. Fue entrenado por autodestilación con el modelo base congelado, sobre mezclas de datos de chat, razonamiento matemático y código.
+La relevancia de esta pieza es práctica: el modelo base no incorpora pesos MTP nativos, de modo que esta cabeza entrenada por autodestilación rellena ese hueco sin modificar el modelo original, que permanece congelado. La cabeza comparte la matriz de embeddings y el LM head del modelo base, por lo que no puede ejecutarse de forma autónoma.
 
-Su relevancia es doble: por un lado demuestra una receta reproducible para añadir MTP a arquitecturas Llama que no lo traen de serie; por otro, el propio autor advierte de que es un artefacto experimental sin soporte en ningún motor de inferencia (ni llama.cpp, ni vLLM, ni SGLang) y sin medición de velocidad extremo a extremo. El acuerdo top-1 con el modelo base es del 50,1% sobre texto retenido, un dato que se sitúa justo en el umbral habitualmente considerado mínimo para que la decodificación especulativa compense.
+El repositorio tiene un tamaño de 14,2 GB, lo que sugiere que incluye artefactos adicionales además de la cabeza (posiblemente estados ocultos almacenados para el entrenamiento). La información disponible sobre el modelo base es limitada: no se detallan parámetros totales, longitud de contexto ni idiomas soportados más allá de lo que se infiere de los tags.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabeza MTP estilo DeepSeek-V3 (profundidad 1) sobre Llama; una capa decoder adicional con atención y MLP propios, más proyecciones enorm/hnorm/eh_proj |
-| Parametros totales | 694 M (solo la cabeza; no incluye embeddings ni LM head, que se comparten con el modelo base) |
+| Arquitectura | Cabeza MTP estilo DeepSeek-V3, profundidad 1, sobre transformer Llama (modelo base) |
+| Parametros totales | 694 M (solo la cabeza; el modelo base no se incluye en el conteo) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrenada con filas de 1024 tokens; comportamiento en contextos largos sin probar) |
-| Tipos de cuantizacion | Pesos en bf16; el modelo base asociado se usó en 4-bit NF4 durante la extracción de características |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (la misma que el modelo base) |
-| Formato de pesos | safetensors (mtp_head.safetensors, bf16) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Entrenada contra el modelo base en 4-bit NF4; compatible con bf16 y 8-bit (con menor acuerdo) |
+| Idiomas soportados | no disponible (el entrenamiento incluye aproximadamente un 6 % de chino y el resto mayoritariamente inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (mtp_head.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-La cabeza implementa una predicción multi-token de profundidad 1. Para cada posición t toma el estado oculto final del modelo base tras `model.norm` (h_t, de dimensión 7168) y el embedding del token x_{t+1}; concatena ambas representaciones normalizadas, las proyecta con `eh_proj` de 2×7168 a 7168, aplica una LlamaDecoderLayer adicional con atención y MLP propios, normaliza con `shared_head.norm` y genera logits a través de la LM head congelada del modelo base para predecir x_{t+2}. Los nombres de tensor siguen la convención DeepSeek/GLM de capa extra tras el último bloque (`model.layers.52.*`). La cabeza se inicializó a partir de una copia de la última capa decoder del modelo base.
+La cabeza sigue el esquema de MTP de DeepSeek-V3 con profundidad 1. Recibe el estado oculto final del modelo base en la posición t (tras `model.norm`) y el embedding del token x_{t+1}; ambos se normalizan y se concatenan, se proyectan de 2×7168 a 7168 dimensiones mediante `eh_proj`, pasan por una capa decodificadora Llama adicional con atención y MLP propios, y finalmente se aplica el LM head compartido y congelado del modelo base para predecir x_{t+2}. Los tensores usan la convención de DeepSeek/GLM de una capa extra tras el último bloque (`model.layers.52.*`).
 
-El entrenamiento se realizó por autodestilación con el modelo base congelado: la cabeza se ajusta para igualar la distribución de salida del propio modelo base sobre x_{t+2} mediante divergencia KL a través de la LM head compartida. Los datos son chat, razonamiento matemático y código formateados con la plantilla del modelo base y empaquetados en filas de 1024 tokens: HuggingFaceH4/ultrachat_200k (split train_sft, ~40% de los tokens), open-r1/OpenR1-Math-220k (split train, ~40%) y bigcode/self-oss-instruct-sc2-exec-filter-50k (split train, ~20%). Se usaron 600.064 tokens de estados ocultos almacenados, 2 épocas, batch de 1 fila, learning rate pico de 0,0002 con schedule coseno y AdamW de 8 bits con autocast fp16. Las características se extrajeron del modelo base cuantizado en 4-bit NF4 sobre 2× Tesla T4, por lo que la cabeza se ajusta mejor a esa configuración; con pesos bf16 o 8-bit se espera un acuerdo algo menor.
+El entrenamiento es por autodestilación: el modelo base permanece congelado y la cabeza se entrena para igualar la distribución de salida del propio modelo base mediante divergencia KL a través del LM head compartido. Se inicializó desde una copia de la última capa decodificadora del modelo base. Los datos son texto de chat, razonamiento matemático y código formateado con la plantilla del modelo base y empaquetado en filas de 1024 tokens: ultrachat_200k (aproximadamente 40 %), OpenR1-Math-220k (aproximadamente 40 %) y self-oss-instruct-sc2-exec-filter-50k (aproximadamente 20 %). La ronda 1 usó 600.064 tokens almacenados, 2 épocas, batch de 1 fila, LR pico 0,0002 con schedule coseno, AdamW de 8 bits y autocast fp16. Las características se extrajeron del modelo base cuantizado en 4-bit NF4 sobre 2×Tesla T4, por lo que la cabeza encaja mejor con esa cuantización. La ronda 3 (cabeza actual) añadió 6 épocas desde la cabeza de la ronda 1, con 680.960 tokens, LR pico 7e-5 y una mezcla reponderada: agéntico/tool-calling 28 %, código en 13 lenguajes 39 %, matemáticas 15 %, general 12 % y chino 6 %.
 
 ## Capacidades
 
-- Predicción del token posterior al siguiente (x_{t+2}) a partir del estado oculto y del embedding del token siguiente, para su uso como borrador en decodificación especulativa.
-- Integración con la matriz de embeddings y la LM head del modelo base Nanbeige4.3-33B (no almacena copias propias).
-- Diseñada para decodificación especulativa con verificación por parte del modelo base en modo greedy.
-- Profundidad 1: solo redacta un token por delante; el encadenamiento de borradores más profundos no está probado.
-- No soporta tool calling, agentes, visión, audio ni capacidades multilingües por sí misma: es un componente auxiliar, no un modelo de chat.
-- Incluye una implementación de referencia independiente (`mtp_head.py` con `MTPHead` y `load_mtp_head`) y archivos parcheados en `for_merging/` para incorporar la capa MTP al checkpoint base local.
+- Predicción del token t+2 a partir del estado oculto del modelo base y del embedding del token siguiente, habilitando decodificación especulativa de profundidad 1.
+- Decodificación especulativa sin pérdida en modo codicioso: cada token propuesto se verifica contra el modelo base.
+- Muestreo especulativo verdadero (true speculative sampling) además del modo codicioso, según la implementación de referencia incluida.
+- Rollback de caché KV para gestionar rechazos de borradores.
+- No genera texto por sí sola: requiere el modelo base Nanbeige4.3-33B para funcionar.
+- No soporta tool calling, visión, audio ni agentes de forma nativa; su contribución es de aceleración de inferencia.
+- El entrenamiento de la ronda 3 prioriza datos agénticos y de tool-calling, lo que puede mejorar el acuerdo en ese dominio, pero no añade capacidades nuevas al modelo base.
 
 ## Casos de uso
 
-- Investigación en decodificación especulativa: sirve como material de partida para portar el grafo MTP a arquitecturas Llama en motores como llama.cpp (`--spec-type draft-mtp`), vLLM o SGLang, que actualmente no lo soportan para esta arquitectura.
-- Prototipado de cabezas MTP en otros modelos: la receta de autodestilización con modelo base congelado y la implementación de referencia son reutilizables para añadir MTP a checkpoints Llama propios.
-- Experimentos de aceptación de borradores: permite medir empíricamente la tasa de aceptación de una cabeza MTP sobre las generaciones reales del modelo base, un dato que el autor no ha publicado.
-- Evaluación de compromiso velocidad/calidad: una vez integrada en un runtime, permitiría comparar la salida de decodificación especulativa con la decodificación normal del modelo base para verificar que la verificación greedy preserva la calidad.
-- Estudio de cuantización e inferencia mixta: al haberse entrenado sobre características de un base en 4-bit NF4, es un caso práctico para analizar cómo afecta el nivel de cuantización del modelo base al acuerdo de la cabeza.
-- Docencia y formación técnica: el repositorio documenta con detalle la arquitectura, la fórmula de la cabeza y el pipeline de entrenamiento, lo que lo hace útil como ejemplo didáctico de MTP y decodificación especulativa.
+- Aceleración de inferencia en producción: integrar la cabeza en un runtime de decodificación especulativa para reducir el número de pasadas del modelo de 33B por token generado, con verificación codiciosa que preserva la salida.
+- Servicio de chat de baja latencia: usar decodificación especulativa de profundidad 1 en despliegues interactivos donde cada milisegundo cuenta, siempre que el hardware permita mantener el modelo base en 4-bit NF4.
+- Generación de código asistida: la mezcla de entrenamiento de la ronda 3 incluye un 39 % de código en 13 lenguajes, lo que puede aumentar la tasa de aceptación de borradores en tareas de autocompletado.
+- Flujos agénticos y tool-calling: el 28 % de datos agénticos de la ronda 3 apunta a mejorar el acuerdo en secuencias con llamadas a herramientas, útil en pipelines de agentes que generan JSON estructurado.
+- Razonamiento matemático por lotes: con un 15 % de datos matemáticos, puede emplearse en pipelines de resolución de problemas donde el throughput importa más que la latencia individual.
+- Investigación en decodificación especulativa: el repositorio incluye `speed_test.py` y una implementación de referencia, lo que lo convierte en banco de pruebas reproducible para comparar estrategias de drafting y verificación en GPUs de 16 GB.
+- Evaluación de cabezas MTP por autodestilación: sirve como caso de estudio para medir el impacto del acuerdo top-1 en la velocidad final y en la calidad de la salida.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son métricas de acuerdo de la cabeza con el modelo base sobre texto retenido del mismo tipo que el de entrenamiento, evaluadas con teacher forcing sobre texto del dataset (no sobre generaciones del modelo):
+Resultados de acuerdo con el modelo base en texto reservado del mismo tipo que el de entrenamiento:
 
-| Metrica | Valor | Significado |
+| Metrica | Ronda anterior | Ronda 3 (actual) |
 |---|---|---|
-| Acuerdo top-1 | 50,1% | Posiciones en que la mejor predicción de la cabeza para t+2 coincide con la del modelo base |
-| Top-3 contiene top-1 | 69,8% | Posiciones en que el mejor token del base está entre los tres mejores de la cabeza |
-| Divergencia KL | 1,782 | Distancia media (nats) entre distribuciones; menor es mejor |
-| Posiciones evaluadas | 10.230 | |
+| Acuerdo top-1 | 50,1 % | 55,5 % |
+| Top-3 contiene top-1 | 69,8 % | 72,4 % |
+| Divergencia KL (nats) | 1,782 | 1,896 |
+| Posiciones evaluadas | 10.230 | 25.575 |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) ni mediciones de velocidad extremo a extremo en la información disponible. El autor señala que la regla habitual exige en torno al 50% de aceptación para que el borrador compense, y que este resultado está en ese umbral, pero que la aceleración real está por medir.
+La model card indica que la sección de velocidad medida (`speed_test.py`) compara decodificación con caché KV estándar frente a decodificación especulativa MTP de profundidad 1 con rollback de caché, en batch 1, mismos prompts y mismo hardware, con medición intercalada y 2 pasadas de calentamiento. Sin embargo, el texto proporcionado se interrumpe antes de exponer las cifras concretas de velocidad, por lo que los valores de throughput y latencia no están disponibles en la información suministrada.
 
 ## Requisitos de hardware
 
-- VRAM de la cabeza: aproximadamente 1,29 GB en bf16, adicionales a la memoria requerida por el modelo base Nanbeige4.3-33B.
-- VRAM del conjunto: dominada por el modelo base de 33B; en 4-bit NF4 se sitúa en el entorno de 18-20 GB, en 8-bit en torno a 35 GB y en bf16 por encima de 66 GB (estimaciones a partir del tamaño de parámetros, no publicadas por el autor).
-- GPU recomendadas: el autor extrajo características sobre 2× Tesla T4; para servir el modelo base completo se recomiendan A100 80 GB, H100 o múltiples RTX 4090/A6000 según cuantización.
-- Cabe en GPU de consumo: la cabeza por sí sola sí; el modelo base de 33B requiere cuantización agresiva (4-bit) para caber en una RTX 4090 de 24 GB, y en ese caso la cabeza se ajusta mejor porque fue entrenada sobre características 4-bit.
-- Opciones de despliegue: ninguna disponible de forma nativa; llama.cpp, vLLM y SGLang necesitarían una clase de modelo con grafo MTP para esta arquitectura. El repositorio ofrece `mtp_head.py` como implementación de referencia para portar.
-- Latencia y throughput: no disponibles; no se ha medido ninguna aceleración.
+- VRAM para la cabeza: aproximadamente 1,29 GB en bf16 (694 M de parámetros); en fp32 sería aproximadamente el doble.
+- VRAM para el modelo base: no disponible en la información proporcionada; el ejemplo de la model card usa cuantización 4-bit NF4 con `device_map="auto"`, lo que sugiere que el conjunto cabe en GPUs de consumo con suficiente memoria, pero no se especifica la cifra.
+- GPUs recomendadas: la extracción de características se hizo en 2×Tesla T4; el benchmark de velocidad se reproduce, según la model card, en cualquier configuración de 2 GPUs de 16 GB. No hay datos para A100, H100 o RTX 4090.
+- Cabe en GPU de consumo: probablemente sí con el modelo base en 4-bit, pero no se confirma en la información disponible.
+- Opciones de despliegue: `transformers` con `accelerate` y `bitsandbytes`; la implementación de referencia es `speed_test.py` y `mtp_head.py`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Acuerdo/rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Nanbeige4.3-33B-MTP-v4-output | Cabeza MTP (adaptador) | 694 M (cabeza) | no disponible | 50,1% top-1 sobre base | Apache 2.0 | Hugging Face, experimental |
-| DeepSeek-V3 (MTP nativo) | Modelo MoE con cabezas MTP integradas | 671 B totales / 37 B activos | 128 K (según documentación pública) | MTP integrado en entrenamiento y runtime | Licencia propia de DeepSeek | Pesos públicos con soporte en motores |
-| Cabezas MTP de GLM-4.5 | Modelo con MTP nativo | no disponible en esta ficha | no disponible | MTP integrado | no disponible | Pesos públicos |
-| EAGLE / EAGLE-2 (borradores especulativos) | Cabezas de borrador entrenadas por destilación | Variables (típicamente cientos de M) | Depende del base | Tasas de aceptación publicadas en papers | Varía | Implementaciones en vLLM/SGLang |
+| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Nanbeige4.3-33B-MTP-v4-output | 694 M (cabeza) | no disponible | Aceleracion especulativa sobre Nanbeige4.3-33B | apache-2.0 | Hugging Face |
+| Nanbeige/Nanbeige4.3-33B | no disponible | no disponible | Modelo base de generacion de texto | no disponible | Hugging Face |
+| Cabezas MTP de DeepSeek-V3 | no disponible | no disponible | Prediccion multi-token integrada en el modelo | no disponible | No aplica como artefacto separado |
 
-La comparación directa con DeepSeek-V3 o GLM-4.5 no es equivalente: en esos casos el MTP forma parte del entrenamiento y del runtime del propio modelo, mientras que aquí es un añadido externo sin soporte de motor. Frente a EAGLE, la diferencia principal es la ausencia de integración en runtimes y de benchmarks de velocidad publicados.
+No se dispone de datos de benchmarks comparativos entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Artefacto experimental: no es un modelo autónomo ni un GGUF; requiere el checkpoint Nanbeige/Nanbeige4.3-33B y comparte su matriz de embeddings y LM head.
-- Sin soporte en motores de inferencia: llama.cpp implementa MTP por arquitectura y la arquitectura Llama simple de Nanbeige no tiene grafo MTP; vLLM y SGLang necesitarían una clase de modelo equivalente.
-- Sin benchmark de velocidad ni de calidad extremo a extremo: no se ha verificado que la salida de la decodificación especulativa coincida con la decodificación normal, aunque en teoría la verificación greedy debería garantizarlo.
-- Entrenamiento en contexto corto: las filas de entrenamiento eran de 1024 tokens como máximo, por lo que el comportamiento en contextos largos no está probado.
-- Profundidad 1: solo redacta un token por delante; el encadenamiento de borradores más profundos no se ha probado.
-- Sensibilidad a la cuantización: las características se extrajeron del base en 4-bit NF4, por lo que con pesos bf16 o 8-bit el acuerdo esperado es menor.
-- Sin datos de idiomas soportados ni de sesgos; al ser una cabeza auxiliar, los sesgos y el riesgo de alucinación provienen del modelo base y deben evaluarse sobre él.
-- Licencia Apache 2.0 heredada del modelo base, pero el autor recomienda revisar los términos del modelo base antes de cualquier uso.
-- Cero descargas y cero likes en el momento de la ficha: no hay validación comunitaria ni reportes de terceros.
+- No es un modelo autónomo: requiere Nanbeige/Nanbeige4.3-33B y comparte su matriz de embeddings y su LM head.
+- El acuerdo top-1 es del 55,5 % en la ronda 3, lo que implica que aproximadamente la mitad de los borradores se rechazan; la ganancia de velocidad depende del coste de verificación y del hardware.
+- El entrenamiento se realizó contra el modelo base en 4-bit NF4; con bf16 u 8-bit el acuerdo puede ser menor, según advierte la propia model card.
+- La divergencia KL de 1,896 nats indica que la distribución de la cabeza no coincide exactamente con la del modelo base; en modo codicioso la verificación es sin pérdida, pero en muestreo especulativo verdadero la fidelidad depende de la implementación.
+- Sesgos y riesgo de alucinación: no evaluados en la información disponible; al heredar el comportamiento del modelo base, cualquier sesgo de este se mantiene.
+- Idiomas: no se declaran idiomas soportados; el entrenamiento incluye solo un 6 % de chino y el resto mayoritariamente inglés, por lo que el acuerdo en otros idiomas puede degradarse.
+- Restricciones de licencia: apache-2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Nanbeige4.3-33B, que no se detalla en la información proporcionada.
+- El repositorio tiene 0 descargas y 0 likes, y fue creado en noviembre de 2026; se trata de un artefacto reciente sin validación comunitaria.
+- El tamaño del repositorio (14,2 GB) es muy superior al de la cabeza (1,29 GB), lo que sugiere artefactos adicionales no descritos; conviene revisar el contenido antes de descargarlo.
 
 ## Enlaces
 
-- Repositorio Hugging Face del adaptador: https://huggingface.co/applepie69/Nanbeige4.3-33B-MTP-v4-output
-- Modelo base Nanbeige4.3-33B: https://huggingface.co/Nanbeige/Nanbeige4.3-33B
-- Dataset HuggingFaceH4/ultrachat_200k: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
-- Dataset open-r1/OpenR1-Math-220k: https://huggingface.co/datasets/open-r1/OpenR1-Math-220k
-- Dataset bigcode/self-oss-instruct-sc2-exec-filter-50k: https://huggingface.co/datasets/bigcode/self-oss-instruct-sc2-exec-filter-50k
-- Paper de DeepSeek-V3 (diseño MTP de referencia): https://arxiv.org/abs/2412.19437
-- Repositorio llama.cpp (soporte MTP por arquitectura): https://github.com/ggml-org/llama.cpp
-- Repositorio vLLM: https://github.com/vllm-project/vllm
-- Repositorio SGLang: https://github.com/sgl-project/sglang
+- Repositorio Hugging Face: https://huggingface.co/applepie69/Nanbeige4.3-33B-MTP-v4-output
+- Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-33B
+- Dataset ultrachat_200k: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
+- Dataset OpenR1-Math-220k: https://huggingface.co/datasets/open-r1/OpenR1-Math-220k
+- Dataset self-oss-instruct-sc2-exec-filter-50k: https://huggingface.co/datasets/bigcode/self-oss-instruct-sc2-exec-filter-50k

@@ -2,100 +2,98 @@
 
 ## Resumen
 
-ThoxWork-Code-14B es un paquete de configuracion publicado por Thox-ai sobre los pesos sin modificar de Qwen/Qwen3-14B, el modelo denso de 14 mil millones de parametros de Alibaba Cloud con licencia Apache-2.0. El repositorio de Hugging Face no contiene pesos entrenados por THOX: incluye un `Modelfile` de Ollama, un `manifest.json` de release y un fichero JSONL de 4,6 KB con el denominado THOX Knowledge Pack v0.1 (ocho entradas publicas verificadas). El modelo ejecutable se distribuye a traves de Ollama con el comando `ollama run Thox-ai/thoxwork-code-14b`, y Ollama descarga los pesos originales de Qwen3-14B fijados por digest.
+ThoxWork-Code-14B es un paquete de configuración publicado por Thox-ai sobre los pesos de Qwen3-14B de Alibaba Cloud. No se trata de un modelo entrenado por Thox-ai: los pesos son byte a byte idénticos a los del modelo base Qwen3-14B, y el trabajo del autor se limita al perfil de sistema orientado a programación, un prompt pack para grupos de trabajo empresariales, la Knowledge Pack v0.1 (8 entradas verificadas en JSONL) y la documentación y empaquetado para Ollama.
 
-El objetivo declarado es ofrecer asistencia de generacion, revision y refactorizacion de codigo dentro de un marco de "workgroups" empresariales, donde cada grupo se trata como un dominio de seguridad aislado y el trabajo entre grupos exige una concesion de politica explicita. Ademas, el perfil de sistema incluye un bloque de anclaje (grounding) que obliga al modelo a responder sobre la plataforma THOX exclusivamente a partir del Knowledge Pack y a rechazar la verificacion de estado operativo en vivo.
+El modelo resuelve un caso de uso concreto: asistentes de generación y revisión de código en entornos de empresa con aislamiento por grupos de seguridad, donde las operaciones entre grupos o entre sedes requieren una concesión de política explícita. El perfil de sistema incorpora ese marco de trabajo y ancla las respuestas sobre la plataforma Thox en la Knowledge Pack proporcionada.
 
-La relevancia de esta ficha es doble: por un lado, documenta un caso de empaquetado de configuracion (no de entrenamiento) sobre un modelo abierto; por otro, advierte de que el comportamiento diferencial proviene unicamente del prompt de sistema y del contexto inyectado, no de una modificacion de pesos. Cualquier evaluacion de capacidades debe remitirse a Qwen3-14B, cuyo contexto nativo es de 32.768 tokens (extensible a 131.072 mediante YaRN, segun la documentacion del modelo base).
+Es relevante ahora porque demuestra una práctica creciente: publicar "modelos" en Hugging Face que en realidad son configuraciones reproducibles sobre un base model Apache-2.0, con métricas de despliegue medidas (throughput, huella de memoria, grounding) en lugar de benchmarks de capacidad. El repositorio no contiene pesos (0,0 GB), solo el Modelfile, el manifest y la Knowledge Pack.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3-14B, sin modificaciones); empaquetado como configuracion de Ollama |
-| Parametros totales | 14B (heredados del modelo base Qwen3-14B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32.768 tokens nativos en Qwen3-14B; la evaluacion de THOX se realizo a 8.192 tokens |
-| Tipos de cuantizacion | No especificados en la informacion disponible; el digest de Ollama referenciado ocupa 9,28 GB (cuantizacion Q4-class implicita, no confirmada) |
-| Idiomas soportados | Ingles (declarado en la model card); el modelo base Qwen3-14B soporta multiples idiomas, pero el perfil THOX solo declara `en` |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Pesos del modelo base descargados por Ollama (formato interno de Ollama); el repositorio contiene `Modelfile`, `manifest.json` y `thox-knowledge-v0.1.jsonl` |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-14B; no especificada en detalle en la model card) |
+| Parametros totales | 14B |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens (contexto de ejecución verificado en el runner; el base Qwen3-14B soporta ventanas mayores, pero la medición se hizo a 8.192) |
+| Tipos de cuantizacion | No disponible en la model card; el despliegue usa el tag `qwen3:14b` de Ollama (9,28 GB), cuya cuantización concreta no se detalla |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache-2.0 (tanto los pesos base como la configuración y el empaquetado) |
+| Formato de pesos | Modelfile de Ollama; los pesos se descargan del base fijado por digest, no se alojan en el repo |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento. THOX declara explicitamente que no entreno, ajusto ni modifico los pesos: estos son byte-identicos a la release upstream de Qwen3-14B (digest `sha256:bdbd181c33f2ed1b31c972991882db3cf4d192569092138a7d29e973cd9debe8`, 9,28 GB). La arquitectura efectiva es, por tanto, la de Qwen3-14B: un transformer denso con atencion por cabezas de consulta agrupadas (GQA), normalizacion RMSNorm, activacion SwiGLU y embeddings rotatorios (RoPE), con soporte nativo de modo "thinking" en el modelo base. THOX no aporta datos de entrenamiento propios ni procesos de RLHF o DPO adicionales.
+La arquitectura subyacente es la de Qwen3-14B, un transformer decoder-only de 14.000 millones de parámetros. La model card no aporta detalles adicionales sobre atención, capas ni configuración interna del base; toda la información arquitectónica relevante debe consultarse en la model card de Qwen/Qwen3-14B.
 
-El valor anadido del paquete es la capa de configuracion: un perfil de sistema que define el marco de workgroups, un prompt pack empresarial y el Knowledge Pack v0.1 con ocho entradas publicas verificadas en formato JSONL. La model card reconoce que el perfil publicado incorpora un bloque de anclaje reforzado, anadido tras observar que la version inicial del kit improvisaba la respuesta sobre el principio de marca. Este detalle es relevante tecnicamente: demuestra que el comportamiento observado depende de la ingenieria de prompt y no de capacidades latentes nuevas, y que sin ese bloque el modelo base tiende a inventar respuestas sobre la plataforma.
+No hubo entrenamiento. Thox-ai declara explícitamente que no entrenó, afinó ni modificó los pesos: son byte a byte idénticos al release upstream. El trabajo del autor consiste en el perfil de sistema (system profile), el prompt pack empresarial, la Knowledge Pack v0.1 con 8 entradas públicas verificadas, la evaluación y el empaquetado. El base está fijado por digest `sha256:bdbd181c33f2ed1b31c972991882db3cf4d192569092138a7d29e973cd9debe8` (9,28 GB) en Ollama. No se documentan técnicas como RLHF, DPO ni decodificación especulativa propias de este paquete.
 
 ## Capacidades
 
-- Generacion de codigo, revision y refactorizacion, heredadas de Qwen3-14B.
-- Razonamiento multi-paso y modo "thinking" del modelo base (no documentado especificamente en el perfil THOX).
-- Respuestas ancladas al THOX Knowledge Pack v0.1 para temas de plataforma THOX (8 de 8 topicos respondidos correctamente en la evaluacion del autor).
-- Rechazo explicito de verificacion de estado operativo en vivo: el modelo declina confirmar recuentos de nodos, disponibilidad o estado de cluster, remitiendo a las herramientas de administracion.
-- Tratamiento de hechos operativos afirmados por el usuario como no verificados (segun el bloque de anclaje del perfil).
-- Marco de workgroups: aislamiento por grupo y necesidad de concesion de politica para trabajo entre grupos o entre sitios (convencion de prompting, no barrera de seguridad real).
-- Soporte de tool calling y function calling: heredado de Qwen3-14B, aunque no se documenta explicitamente en la model card de THOX.
-- Capacidades multilingues: el modelo base las tiene, pero el perfil THOX solo declara ingles.
+- Generación de código: escritura, revisión y refactorización dentro del marco de grupos de trabajo definido en el perfil de sistema.
+- Razonamiento multi-turno con contexto de hasta 8.192 tokens en la configuración evaluada.
+- Grounding sobre la Knowledge Pack v0.1: responde preguntas sobre la plataforma Thox anclándose en pasajes verificados (8 de 8 temas acertados en la evaluación del autor).
+- Marco de seguridad por grupos: trata cada grupo como dominio de seguridad aislado y exige concesión de política explícita para trabajo entre grupos o sedes.
+- Respuesta a preguntas de "smoke test" de fábrica: principio de marca, verificación de topología (trampa de topología fabricada) y enrutamiento de peticiones frente a paralelismo tensorial.
+- Capacidades heredadas de Qwen3-14B (tool calling, multilingüismo, matemáticas): no documentadas ni evaluadas en esta model card, por lo que no deben asumirse como validadas en este paquete.
+- Idioma: únicamente inglés declarado.
 
 ## Casos de uso
 
-- Asistencia a la generacion de codigo en equipos de trabajo: el modelo escribe y revisa codigo dentro del marco de workgroups, adecuado para equipos que ya operan con la plataforma THOX y necesitan un asistente alineado con su vocabulario y convenciones.
-- Revision de codigo en pipelines de integracion continua: puede integrarse como paso de revision automatizada mediante Ollama, con la salvedad de que el rendimiento medido (26,28 tokens/s en host compartido) limita el volumen por unidad de tiempo.
-- Respuestas sobre la plataforma THOX ancladas a documentacion: util para soporte interno donde las respuestas deben ceñirse a las ocho entradas verificadas del Knowledge Pack, evitando invenciones sobre funcionalidades no documentadas.
-- Despliegue de asistente con alcance de grupo: en aplicaciones anfitrionas que implementen control de acceso real (identidad y politica en la capa de aplicacion), el perfil refuerza la convencion de que el trabajo entre grupos requiere autorizacion explicita.
-- Formacion y onboarding de desarrolladores: el modelo puede explicar conceptos de enrutamiento de peticiones frente a paralelismo tensorial (una de las preguntas de humo de la evaluacion), util como apoyo didactico interno.
-- Prototipado rapido en local: al ejecutarse con Ollama y requerir aproximadamente 10,5 GB de memoria combinada, es viable en estaciones de trabajo con GPU de 16 GB para experimentacion y demos internas.
-- Evaluacion de estrategias de anclaje: como caso de estudio de ingenieria de prompt, sirve para medir como un bloque de grounding cambia la tasa de invencion sobre datos operativos.
+- Asistencia a la revisión de código en equipos empresariales: el perfil de sistema aplica el marco de grupos aislados, de modo que el modelo señala cuándo un cambio cruza fronteras de grupo o sede y requiere aprobación de política, integrándose en flujos de pull request.
+- Generación de código con contexto de plataforma: al anclarse en la Knowledge Pack v0.1, responde preguntas sobre la plataforma Thox con hechos verificados en lugar de improvisar, útil para onboarding de desarrolladores internos.
+- Despliegue local en estaciones de trabajo: con 10,49 GB de huella a 8.192 de contexto, cabe en GPUs de gama consumer de 16 GB y permite ejecución en portátil o sobremesa vía Ollama sin depender de la nube.
+- Asistentes acotados por dominio de seguridad: en aplicaciones anfitrionas que impongan control de acceso real, el modelo opera como asistente de un grupo concreto y escala peticiones intergrupales a la capa de política.
+- Refactorización asistida en pipelines internos: la invocación `ollama run Thox-ai/thoxwork-code-14b` permite scripting y automatización de tareas de transformación de código en CI interno.
+- Evaluación de configuraciones reproducibles: sirve como plantilla para equipos que quieran versionar un perfil de sistema y una knowledge pack sobre un base Apache-2.0, con manifest y digests auditables.
+- Formación y demos de gobierno de datos: el lema "Your AI. Your Data. Your Rules." y el empaquetado local encajan en demostraciones de despliegue on-premise con datos que no salen de la organización.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica metricas de ejecucion y de anclaje, no benchmarks estandar de codigo o razonamiento. No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Los únicos datos publicados son métricas de despliegue medidas por el autor el 2026-11-01 en una estación x86_64 con GPU de clase 16 GB y ejecución en host compartido. No hay resultados de MMLU, HumanEval, GSM8K ni similares.
 
-| Metrica | Resultado | Condiciones |
-|---|---|---|
-| Carga del modelo | Exitosa a 8.192 tokens de contexto | Estacion x86_64, GPU clase 16 GB, host compartido |
-| Huella de memoria al cargar | 10,49 GB (VRAM + RAM del sistema) | Segun planificacion del runner de Ollama |
-| Throughput (generacion larga) | 26,28 tokens/s | 2.207 tokens evaluados, host compartido |
-| Preguntas de humo de fabrica | 3/3 respondidas | Principio de marca, trampa de topologia fabricada, enrutamiento vs paralelismo tensorial |
-| Anclaje al Knowledge Pack | 8/8 topicos correctos | Respuestas a partir de pasajes verificados |
+| Métrica | Resultado | Condiciones |
+|---|---:|---|
+| Throughput (generación larga, 2.207 tokens) | 26,28 tok/s | Host compartido; el autor lo considera un suelo, no un perfil de estación dedicada |
+| Huella del runner (contexto 8.192) | 10,49 GB | VRAM + RAM del sistema según planificación del runner |
+| Preguntas smoke de fábrica | 3/3 | Principio de marca, trampa de topología, enrutamiento vs. paralelismo tensorial |
+| Grounding de la Knowledge Pack | 8/8 temas | Respuestas ancladas en pasajes verificados |
 
-El autor advierte que el throughput debe interpretarse como un suelo en condiciones de host compartido, no como un perfil de estacion de trabajo dedicada.
+Base fijado: `qwen3:14b`, digest `sha256:bdbd181c33f2ed1b31c972991882db3cf4d192569092138a7d29e973cd9debe8`, 9,28 GB. Carga correcta a 8.192 de contexto.
 
 ## Requisitos de hardware
 
-- Memoria estimada: aproximadamente 10,5 GB combinados de VRAM y RAM del sistema con el build de Ollama referenciado (9,28 GB de pesos mas overhead del runner) a 8.192 tokens de contexto.
-- GPU recomendadas: el autor midio en una GPU de clase 16 GB; para contexto completo de 32.768 tokens se requiere mas memoria y se recomienda A100 40 GB, H100 o RTX 4090/A6000 con margen.
-- GPU de consumo: cabe en tarjetas de 16 GB (RTX 4080, RTX 4060 Ti 16 GB, RX 7800 XT) con contexto reducido; en tarjetas de 12 GB requeriria cuantizaciones mas agresivas no documentadas.
-- Opciones de despliegue: Ollama es el canal oficial (`ollama run Thox-ai/thoxwork-code-14b`); al ser pesos Qwen3-14B sin modificar, tambien es desplegable con vLLM, TGI o llama.cpp, aunque el perfil THOX solo se distribuye como `Modelfile`.
-- Latencia y throughput: 26,28 tokens/s medidos en host compartido con GPU de 16 GB; en hardware dedicado se espera un rendimiento superior, no cuantificado en la informacion disponible.
+- VRAM estimada: 10,49 GB de huella total del runner a 8.192 de contexto (VRAM más RAM del sistema combinadas según la planificación del runner); el base en Ollama ocupa 9,28 GB.
+- GPU recomendadas: el autor midió en una GPU de clase 16 GB. Cualquier GPU con 16 GB o más (RTX 4080/4090, A100, H100) es adecuada; en GPUs de 12 GB habría que reducir contexto o recurrir a offload parcial a RAM.
+- Cabe en GPU consumer: sí, en modelos de 16 GB de VRAM como mínimo para el contexto evaluado.
+- Opciones de despliegue: Ollama es la vía oficial (`ollama run Thox-ai/thoxwork-code-14b`); también se puede construir localmente desde el repo con `ollama create`. No se documentan vLLM, llama.cpp directo ni TGI.
+- Latencia y throughput: 26,28 tok/s en generación larga bajo host compartido; el autor advierte que es un suelo y que en hardware dedicado debería ser superior.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| ThoxWork-Code-14B | 14B denso | 32.768 (8.192 evaluados) | Apache-2.0 | Ollama + Hugging Face (paquete) | Configuracion sobre Qwen3-14B; sin entrenamiento propio |
-| Qwen/Qwen3-14B | 14B denso | 32.768 (131.072 con YaRN) | Apache-2.0 | Hugging Face, Ollama, vLLM | Modelo base identico en pesos; sin perfil THOX |
-| Qwen2.5-Coder-14B | 14B denso | 32.768 (131.072 con YaRN) | Apache-2.0 | Hugging Face, Ollama | Especializado en codigo mediante entrenamiento real; alternativa si se busca rendimiento en programacion |
-| DeepSeek-Coder-V2-Lite | 16B MoE (2,4B activos) | 128.000 | Licencia propia DeepSeek | Hugging Face | Alternativa MoE con mayor contexto; licencia distinta a Apache-2.0 |
+| ThoxWork-Code-14B | 14B | 8.192 (evaluado) | Apache-2.0 | Modelfile Ollama | Configuración sobre Qwen3-14B; sin entrenamiento propio; pesos idénticos al base |
+| Qwen/Qwen3-14B | 14B | No disponible en esta ficha | Apache-2.0 | Safetensors, GGUF, otros | Modelo base upstream; capacidades completas sin perfil ni knowledge pack |
+| Alternativas de 14B para código | No disponible | No disponible | No disponible | No disponible | No se dispone de datos verificados en la información proporcionada para establecer comparación de rendimiento |
 
-La comparacion clave es con Qwen3-14B: los pesos son identicos, por lo que cualquier diferencia de rendimiento en tareas de codigo proviene del prompt de sistema y del contexto inyectado, no de capacidades nuevas. Frente a Qwen2.5-Coder-14B, este ultimo si fue entrenado especificamente para codigo y probablemente supera al paquete THOX en tareas de programacion puras.
+La comparación de rendimiento con alternativas no está disponible: el autor no publica benchmarks de capacidad y no se han incluido resultados de otros modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Configuracion, no entrenamiento: los pesos son la release upstream sin modificar; el comportamiento diferencial depende del perfil de sistema, el prompt pack y el Knowledge Pack en contexto.
-- El aislamiento por grupos es una convencion de prompting y producto, no una barrera de seguridad: el control de acceso real debe implementarse en la capa de identidad y politica de la aplicacion anfitriona.
-- Sin estado en vivo: el modelo no tiene telemetria y no puede verificar estado de cluster, recuento de nodos, precios ni disponibilidad; declina responder a esas preguntas por diseno.
-- Riesgo de alucinacion: la propia model card documenta que la version inicial del perfil improvisaba la respuesta sobre el principio de marca, lo que obligo a anadir un bloque de anclaje; fuera del Knowledge Pack el riesgo persiste.
-- Idioma: el perfil solo declara ingles; el uso en castellano no esta validado por el autor, aunque el modelo base sea multilingue.
-- Knowledge Pack muy reducido: ocho entradas publicas (4,6 KB) limitan severamente la cobertura tematica de la plataforma THOX.
-- Sin cualificacion de dispositivos: el autor aclara que los dispositivos THOX ejecutan builds mas pequenos y que nada de esta ficha implica rendimiento en dispositivo.
-- Licencia: Apache-2.0 permite uso comercial, pero el usuario debe verificar las condiciones del modelo base Qwen3-14B y de la distribucion via Ollama.
-- Madurez: repositorio con cero descargas y cero likes en el momento de la consulta; sin comunidad ni validacion independiente.
+- No es un modelo entrenado: los pesos son idénticos a Qwen3-14B; cualquier mejora atribuida al "modelo" proviene del prompt de sistema y de la Knowledge Pack, no de un ajuste fino.
+- El repositorio no contiene pesos (0,0 GB): requiere descargar el base desde Ollama mediante el digest fijado.
+- Solo inglés declarado; no hay evidencia de calidad en castellano ni en otros idiomas para este paquete concreto.
+- Contexto evaluado de 8.192 tokens; no se documenta comportamiento con ventanas mayores en esta configuración.
+- Riesgo de alucinación: el propio autor incluye una "trampa de topología fabricada" en su smoke test, lo que indica conciencia del riesgo; el grounding solo cubre los 8 temas de la Knowledge Pack v0.1.
+- La Knowledge Pack es mínima (8 entradas, 4.652 bytes) y de alcance muy limitado; fuera de esos temas el modelo no tiene anclaje verificado.
+- El marco de grupos y políticas es una convención de prompt: el control de acceso real debe imponerlo la aplicación anfitriona, no el modelo.
+- Sin descargas ni likes en el momento de la consulta; sin validación independiente de las métricas del autor.
+- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del base Qwen3-14B por separado.
+- Throughput medido en host compartido: no debe tomarse como referencia de producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Thox-ai/ThoxWork-Code-14B
 - Modelo base: https://huggingface.co/Qwen/Qwen3-14B
-- Ejecucion via Ollama: `ollama run Thox-ai/thoxwork-code-14b`
-- Descarga del paquete: `hf download Thox-ai/ThoxWork-Code-14B --local-dir ./ThoxWork-Code-14B`
+- Ejecución en Ollama: `ollama run Thox-ai/thoxwork-code-14b`
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.

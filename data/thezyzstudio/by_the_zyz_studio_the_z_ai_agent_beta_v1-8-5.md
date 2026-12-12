@@ -2,9 +2,11 @@
 
 ## Resumen
 
-The Z AI/AGENT BETA V1.8.5 es un asistente inteligente multimodal publicado por THE ZYZ Studio en Hugging Face. Según la model card, se presenta como un agente capaz de realizar tareas de búsqueda web, generación de texto, imagen y vídeo, edición de código, razonamiento estructurado, uso de herramientas de sistema y colaboración multiagente (swarm). El repositorio tiene un tamaño de 0.0 GB, lo que indica que no contiene pesos de modelo descargables; se trata de una aplicación (probablemente un Space de Hugging Face) que actúa como interfaz sobre un modelo subyacente no especificado.
+The Z AI/Agent Beta V1.8.5 es un modelo publicado en Hugging Face por THEZYZSTUDIO, un estudio independiente que lo presenta como su asistente inteligente insignia, multimodal y multimodo. El repositorio se etiqueta como `text-generation` con soporte declarado para agentes, código, búsqueda, generación de vídeo e imagen, voz y enjambres (swarm). Los idiomas declarados son inglés y árabe, y la licencia es "other" (personalizada, no estándar).
 
-La versión 1.8.5 incorpora mejoras en reconocimiento de voz mediante la Web Speech API del navegador, soporte de francés para entrada de voz, un selector de perfiles PLUS (Moon, Earth, Sun) y la eliminación de la pantalla de avisos inicial. La ficha oficial no detalla arquitectura, número de parámetros, datos de entrenamiento ni benchmarks, por lo que la información técnica cuantitativa es prácticamente inexistente. El proyecto parece orientado a usuarios finales más que a desarrolladores que necesiten integrar un modelo open source.
+La información técnica disponible es prácticamente nula: el repositorio ocupa 0.0 GB, no hay pesos publicados, no se especifican parámetros, arquitectura, longitud de contexto ni datos de entrenamiento. La model card describe funcionalidades de una aplicación web (interfaz de chat, modo IDE, generación de vídeo, sistema de créditos y suscripción Plus) más que las características de un modelo de lenguaje descargable. Esto sugiere que el artefacto es la documentación de un producto SaaS construido sobre modelos de terceros, no un modelo abierto entrenado por el estudio.
+
+Por tanto, esta ficha documenta lo que el autor declara, marcando explícitamente como "no disponible" todo aquello que no se puede verificar. No debe interpretarse como una evaluación técnica del modelo, sino como un inventario de las afirmaciones de la model card.
 
 ## Especificaciones tecnicas
 
@@ -12,69 +14,81 @@ La versión 1.8.5 incorpora mejoras en reconocimiento de voz mediante la Web Spe
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Parametros activos | no disponible (no se declara que sea MoE) |
+| Longitud de contexto | no disponible (la model card menciona "larger context limits" en el perfil Sun, sin cifra) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en), arabe (ar) segun metadatos; la aplicacion menciona tambien frances (fr-FR) para voz |
-| Licencia | other (no especificada) |
-| Formato de pesos | no disponible (repositorio de 0.0 GB, sin pesos publicados) |
+| Idiomas soportados | en, ar (la app añade fr para la interfaz y voz) |
+| Licencia | other (licencia personalizada, sin texto publicado) |
+| Formato de pesos | no disponible (repositorio de 0.0 GB, sin ficheros de pesos) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo subyacente. La model card no menciona si se trata de un transformer, un modelo de mezcla de expertos (MoE) o cualquier otra topologia. Tampoco hay datos sobre el conjunto de datos de entrenamiento, el numero de tokens procesados ni el uso de tecnicas como RLHF o DPO. El repositorio no contiene archivos de pesos (0.0 GB), por lo que no es posible verificar la arquitectura ni el proceso de entrenamiento. La aplicacion parece ser una interfaz que conecta con servicios externos o con un modelo propietario no revelado.
+No se ha publicado información sobre la arquitectura del modelo: no se indica si es un transformer denso, un MoE, un modelo híbrido o una envoltura sobre APIs de terceros. Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO.
+
+La model card describe un sistema de "refinamiento de prompt y respuesta" con perfiles seleccionables (Moon, Earth, Sun) que ajustan el número de pasadas de auditoría y reescritura, lo que apunta a un pipeline de orquestación con múltiples llamadas a modelos subyacentes más que a un modelo único con pesos propios. No se documenta ninguna innovación arquitectónica verificable.
 
 ## Capacidades
 
-Segun la model card, la aplicacion ofrece multiples modos de funcionamiento, aunque no se especifica si estas capacidades provienen del modelo en si o de la capa de aplicacion:
-
-- Busqueda web estandar, busqueda rapida y busqueda avanzada multi-fuente.
-- Razonamiento estructurado con modos Think, DeepThink y Advanced Think.
-- Ejecucion autonoma de tareas mediante modos Agent y Swarm (multiagente).
-- Generacion de video de hasta 15 segundos a partir de texto o imagenes.
-- Generacion de imagenes (hasta 100 por sesion) y edicion de imagenes con instrucciones en lenguaje natural.
-- Modo Computer para interaccion directa con el sistema operativo.
-- Edicion de codigo en tiempo real y modo Coder para desarrollo full-stack.
-- Conversacion por voz y video en tiempo real (Face-to-Face).
-- Sistema de habilidades personalizadas (solo suscriptores Plus).
-- Soporte multilingue declarado: ingles, arabe y frances (este ultimo solo para voz segun las notas de actualizacion).
+- Generación de texto conversacional multi-turno, según la etiqueta `text-generation`.
+- Modo agente autónomo y modo "swarm" (coordinación de múltiples agentes), declarados en la model card.
+- Generación de código y modo "Edit Code" para modificación en tiempo real.
+- Búsqueda integrada (etiqueta `search`).
+- Generación de imágenes (hasta 100 por sesión, según el autor).
+- Generación de vídeo de hasta 15 segundos a partir de texto o imágenes.
+- Interfaz de voz cara a cara en tiempo real (inglés, árabe y francés).
+- Modo "Computer use" para control de sistemas.
+- Creación de juegos y aplicaciones.
+- Sistema de habilidades personalizadas ("Skills System") para suscriptores Plus.
+- Soporte multilingüe limitado a inglés y árabe en el modelo; francés solo en la capa de aplicación.
 
 ## Casos de uso
 
-- Asistente conversacional multimodal: el usuario puede mantener conversaciones por texto, voz o video, con respuestas generadas en tiempo real. Adecuado para entornos donde se necesita interaccion natural sin escribir.
-- Busqueda web integrada: el modo Search permite obtener respuestas con informacion actualizada de internet, util para consultas factuales o investigacion rapida.
-- Generacion de contenido visual: el modo Image Gen permite crear hasta 100 imagenes por sesion, lo que puede servir para brainstorming de diseno, ilustraciones o prototipos visuales.
-- Creacion de video corto: el modo Video Gen genera clips de hasta 15 segundos, util para demos, avances o contenido para redes sociales.
-- Asistencia de programacion: el modo Edit Code y Coder pretenden ayudar a escribir, refactorizar y depurar codigo, aunque no se aportan detalles sobre lenguajes soportados ni integracion con IDEs.
-- Automatizacion de tareas con agentes: el modo Agent y Swarm podrian ejecutar tareas complejas de forma autonoma, como recopilacion de datos o coordinacion de multiples subtareas, aunque no hay documentacion tecnica sobre su fiabilidad.
+- Asistente conversacional general: la aplicación permite chat multi-turno con acceso a modos de búsqueda y razonamiento, adecuado para consultas cotidianas siempre que se acepte la dependencia de la infraestructura del proveedor.
+- Generación de código asistida en un IDE integrado: el modo IDE v2.0 está pensado para flujos de ingeniería de software, con selector de fuerza de modelo y conmutador de razonamiento.
+- Creación de prototipos de vídeo corto: la generación de clips de hasta 15 segundos sirve para maquetas de marketing o storyboards, no para producción final.
+- Generación de imágenes por lotes: útil para exploración creativa rápida, con el límite de 100 imágenes por sesión.
+- Automatización de agentes multi-paso: los modos Agent y Swarm permiten orquestar tareas encadenadas, aunque sin garantías de reproducibilidad documentadas.
+- Atención al cliente en árabe e inglés: el soporte bilingüe declarado encaja con mercados de Oriente Medio, siempre que se valide la calidad real del modelo subyacente.
+- Desarrollo de videojuegos sencillos: el modo de creación de juegos apunta a prototipado rápido, no a producción comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No existen datos de MMLU, HumanEval, GSM8K ni ninguna otra evaluacion estandarizada. Tampoco se indica el rendimiento en tareas especificas como generacion de codigo o razonamiento. La unica informacion de rendimiento es cualitativa: el perfil PLUS "Moon" se describe como mas rapido y "Sun" como mas exhaustivo, pero sin metricas concretas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No se dispone de informacion sobre requisitos de hardware. Dado que el repositorio no contiene pesos y la aplicacion parece ejecutarse en un Space de Hugging Face (posiblemente con backend en la nube), no se puede estimar VRAM, GPU recomendadas ni opciones de despliegue local. No hay indicaciones sobre compatibilidad con vLLM, llama.cpp, Ollama u otras herramientas de inferencia.
+- VRAM estimada: no disponible, al no existir pesos publicados.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no determinable sin pesos ni arquitectura.
+- Opciones de despliegue: la model card solo ofrece una aplicación web alojada (Render) y no menciona vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el autor menciona perfiles "más rápido" (Moon) y "más preciso" (Sun) sin cifras.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no existir informacion sobre el modelo subyacente (arquitectura, parametros, contexto), no es posible compararlo con alternativas como Llama 3, Mistral, Gemma u otros agentes open source. La comparativa requeriria datos tecnicos que no se han publicado.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad de pesos |
+|---|---|---|---|---|
+| The Z AI/Agent Beta V1.8.5 | no disponible | no disponible | other | no (repo de 0.0 GB) |
+| Llama 3.1 8B Instruct | 8B | 128k | Llama 3.1 Community | sí (safetensors, GGUF) |
+| Qwen2.5 7B Instruct | 7B | 128k | Apache 2.0 | sí (safetensors, GGUF) |
+| Mistral 7B Instruct | 7B | 32k | Apache 2.0 | sí (safetensors, GGUF) |
+
+La comparación es estructural: los tres modelos de referencia publican pesos, arquitectura y benchmarks verificables, mientras que The Z AI/Agent no ofrece ninguno de esos elementos. No se puede establecer una comparación de rendimiento.
 
 ## Limitaciones y advertencias
 
-- No hay informacion tecnica verificable: el repositorio no contiene pesos, por lo que no se puede auditar el modelo ni replicar su funcionamiento.
-- La licencia "other" no especifica condiciones de uso comercial ni redistribucion; se debe contactar con el autor antes de cualquier uso en produccion.
-- La aplicacion depende de servicios externos (Web Speech API de Google, posiblemente APIs de generacion de imagen y video) que pueden tener costes asociados o limitaciones de disponibilidad.
-- Los modos avanzados (Agent, Swarm, Computer) estan marcados como beta en la propia model card, lo que sugiere una fiabilidad limitada y posible comportamiento impredecible.
-- No se proporcionan datos sobre sesgos, alucinaciones ni limitaciones de contexto o idioma; al ser un sistema cerrado, es dificil evaluar estos riesgos.
-- El plan Plus es de pago (10 USD/mes segun la insignia) y el sistema de creditos (1 credito = 0.10 USD) implica que el uso intensivo puede generar costes significativos.
-- La fecha de creacion (2026-06-15) y actualizacion (2026-08-17) son futuras respecto a la fecha actual, lo que sugiere que los metadatos podrian ser incorrectos o manipulados.
+- Ausencia total de pesos: el repositorio no contiene ficheros de modelo, por lo que no es desplegable de forma local ni auditable.
+- Licencia "other" sin texto publicado: no se puede determinar si el uso comercial está permitido; tratar como no apto para producción hasta aclararlo con el autor.
+- Model card centrada en producto, no en modelo: mezcla funcionalidades de la aplicación web con capacidades del supuesto modelo, lo que impide separar ambas capas.
+- Idiomas limitados a inglés y árabe en el modelo; el francés solo afecta a la interfaz y la voz de la app.
+- Sin datos de entrenamiento, sesgos ni evaluación de alucinación: riesgo desconocido en cualquier uso sensible.
+- Dependencia de infraestructura de terceros: la app se sirve desde Render y usa el motor de voz del navegador (Web Speech API), con implicaciones de privacidad y disponibilidad.
+- Modelo de negocio por créditos (1 crédito = 0,10 USD) y suscripción Plus de 10 USD/mes: coste variable no cuantificado por tarea.
+- Versión beta (V1.8.5 en el identificador, V1.9 en la model card): inconsistencia de versionado que dificulta el seguimiento de cambios.
+- Cero descargas y un único "like" en el momento de la consulta: sin validación por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/THEZYZSTUDIO/BY_THE_ZYZ_STUDIO_THE_Z_AI_AGENT_BETA_V1.8.5
-- Aplicacion desplegada: https://thezaiagentbeta-github-io-1.onrender.com/
-- Espacio de la camara (THE Z CAM): https://huggingface.co/spaces/THEZYZSTUDIO/BY_THE_ZYZ_STUDIO_THE_Z_CAM/tree/main
-- Espacio de la version anterior (V1.0 Y26): https://huggingface.co/spaces/THEZYZSTUDIO/BY_THE_ZYZ_STUDIO_THE_Z_AI_BETA_V1.0_Y26_MINI_LITE_PREVIEW
-- Pagina del estudio: https://sites.google.com/view/the-zyz-studio/the-zyz-studio-games
-- Tienda y soporte en Ko-fi: https://ko-fi.com/thezyzstudio/shop
-- Entrada en itch.io: https://itch.io/e/40933171/the-zyz-studio-updated-by-the-zyz-studio-the-z-aiagentswarmcreatordesigner-beta-v10-y26-mininpromax-preview
+- Hugging Face: https://huggingface.co/THEZYZSTUDIO/BY_THE_ZYZ_STUDIO_THE_Z_AI_AGENT_BETA_V1.8.5
+- Aplicación web: https://thezaiagentbeta-github-io-1.onrender.com/
+- Sitio del estudio: https://sites.google.com/view/the-zyz-studio/the-zyz-studio-games
+- Tienda / suscripción: https://ko-fi.com/thezyzstudio/shop

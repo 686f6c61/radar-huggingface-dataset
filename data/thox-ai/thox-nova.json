@@ -52,11 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - ETHarvest/HyperHarvest",
-      "url": "https://github.com/ETHarvest/HyperHarvest",
-      "snippet": "HyperHarvest is an innovative cross-chain yield aggregator that maximizes USDC returns across Arbitrum Sepolia and Optimism …"
-    }
-  ]
+  "sources": []
 }

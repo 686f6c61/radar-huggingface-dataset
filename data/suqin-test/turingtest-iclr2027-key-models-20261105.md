@@ -2,60 +2,50 @@
 
 ## Resumen
 
-El repositorio `Suqin-Test/turingtest-iclr2027-key-models-20261105` es una coleccion de checkpoints finales de modelos de lenguaje publicados por el autor Suqin-Test bajo el contexto de un envio a ICLR 2027 (segun el propio nombre del repositorio y la model card). No se trata de un modelo unico, sino de un conjunto de seis directorios con pesos en formato safetensors, cada uno correspondiente a una variante de ajuste fino sobre modelos base conocidos: Qwen2.5-3B, Qwen2.5-7B y Llama-3-8B.
+El repositorio `Suqin-Test/turingtest-iclr2027-key-models-20261105` es una colección de seis checkpoints finales de modelos de lenguaje derivados de Qwen2.5 (3B y 7B) y Llama-3-8B, publicados por el usuario Suqin-Test como material asociado a un experimento denominado "Helios" y enmarcado en una supuesta submission a ICLR 2027. No se trata de un modelo único, sino de un contenedor de artefactos de investigación: cada subdirectorio corresponde a una variante de ajuste fino (SFT, DPO o SimPO) sobre un modelo base distinto, orientada a estudiar respuestas humanas, optimización de preferencias y orden de entrenamiento.
 
-El objetivo declarado es servir como material de replicacion parcial para un estudio comparativo de metodos de alineamiento (SFT, DPO y SimPO) y de experimentos de escala y orden de entrenamiento. La model card indica que el codigo, las configuraciones, el paper y los resultados completos se conservan en un archivo privado de replica, por lo que el repositorio publico contiene exclusivamente los pesos finales.
+La información pública es muy limitada: la model card no documenta arquitectura propia, número de parámetros, longitud de contexto, idiomas ni licencia, y remite explícitamente a un "archivo privado de réplica" que no está disponible. El repositorio ocupa 77,4 GB y contiene únicamente pesos en formato safetensors, sin estados de optimizador ni datasets. Por tanto, cualquier dato técnico debe inferirse de los modelos base citados (Qwen2.5 y Llama-3), no de la documentación del autor.
 
-La relevancia de esta ficha es limitada desde el punto de vista de uso en produccion: se trata de artefactos de investigacion sin model card tecnica detallada, sin licencia declarada y sin benchmarks publicados en la informacion disponible. Su interes es principalmente reproducibilidad de experimentos de alineamiento sobre modelos abiertos de 3B a 8B de parametros.
+Su relevancia actual es fundamentalmente metodológica: sirve como referencia para reproducir comparativas entre SFT, DPO y SimPO a distintas escalas (3B, 7B, 8B) y para estudiar el efecto del orden de entrenamiento. No obstante, la ausencia de métricas, configuraciones y licencia lo hace inadecuado como modelo de producción sin una evaluación propia previa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de los modelos base: Qwen2.5 y Llama-3) |
-| Parametros totales | 3B, 7B y 8B segun la variante (qwen25-3b-*, qwen25-7b-*, llama3-8b-*) |
-| Parametros activos | no disponible (no se indica que sean modelos MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors) |
+| Arquitectura | Transformer decoder-only (heredada de los modelos base Qwen2.5 y Llama-3; no documentada en la model card) |
+| Parametros totales | 3B (cuatro variantes Qwen2.5-3B), 7B (Qwen2.5-7B) y 8B (Llama-3-8B); no disponible desglose por checkpoint |
+| Parametros activos | no disponible (no se indica que sean MoE) |
+| Longitud de contexto | no disponible en la model card; depende del modelo base (Qwen2.5 soporta hasta 128K en sus versiones estándar, Llama-3 hasta 8K, pero no se confirma para estos checkpoints) |
+| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors; no hay GGUF ni AWQ en el repo) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
 
-Variantes incluidas en el repositorio:
-
-| Directorio | Modelo base | Metodo de ajuste |
-|---|---|---|
-| `qwen25-3b-dolly-human-sft` | Qwen2.5-3B | SFT sobre respuestas humanas (Dolly) |
-| `qwen25-3b-shp-dpo` | Qwen2.5-3B | DPO sobre SHP |
-| `qwen25-3b-shp-simpo` | Qwen2.5-3B | SimPO sobre SHP |
-| `qwen25-3b-training-order-sft` | Qwen2.5-3B | SFT, experimento de orden de entrenamiento |
-| `qwen25-7b-shp-sft` | Qwen2.5-7B | SFT sobre SHP |
-| `llama3-8b-shp-sft` | Llama-3-8B | SFT sobre SHP |
-
 ## Arquitectura y entrenamiento
 
-Cada checkpoint hereda la arquitectura del modelo base correspondiente. Qwen2.5-3B y Qwen2.5-7B son transformers decoder-only de la familia Qwen2.5; Llama-3-8B es un transformer decoder-only de Meta. No se aportan en la informacion disponible detalles sobre numero de capas, dimensiones ocultas, atencion (GQA/MHA) ni vocabulario, mas alla de lo que implican los propios modelos base.
+Cada checkpoint parte de un modelo base distinto: Qwen2.5-3B (cuatro variantes), Qwen2.5-7B (una variante) y Llama-3-8B (una variante). Sobre ellos se aplican tres tipos de ajuste: supervised fine-tuning (SFT) con respuestas humanas del dataset Dolly, SFT con el dataset SHP (Stanford Human Preferences), y optimización de preferencias mediante DPO y SimPO sobre SHP. Adicionalmente, el checkpoint `qwen25-3b-training-order-sft` explora el efecto del orden de entrenamiento a escala 3B.
 
-Respecto al entrenamiento, la model card unicamente enumera los metodos aplicados: supervised fine-tuning (SFT) sobre respuestas humanas de Dolly y sobre el dataset SHP, direct preference optimization (DPO) y SimPO como alternativas de optimizacion de preferencias, ademas de un experimento de orden de entrenamiento y dos experimentos de escala (7B y 8B). No se especifican hiperparametros, numero de tokens de entrenamiento, composicion exacta de los datasets, ni si hubo etapas adicionales de RLHF. Tampoco se documentan innovaciones tecnicas propias; el valor del repositorio es la comparacion controlada entre metodos sobre bases equivalentes.
+La model card no proporciona número de tokens de entrenamiento, composición detallada del dataset, hiperparámetros, ni si hubo fases adicionales de RLHF o alignment. Tampoco se documentan innovaciones técnicas como decodificación especulativa, atención lineal o modos de razonamiento. Toda la información de configuración, métricas y resultados se declara preservada en un archivo privado de réplica no accesible, lo que impide verificar el procedimiento experimental.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva, heredada de los modelos base Qwen2.5 y Llama-3.
-- Razonamiento y respuesta a instrucciones en la medida en que lo permitan los ajustes SFT/DPO/SimPO aplicados.
-- Capacidades multilingues: no documentadas en este repositorio; dependen del modelo base y no se detallan.
-- Soporte de tool calling / function calling: no documentado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades especiales (vision, audio, thinking mode): no documentadas.
-- Uso previsto: evaluacion comparativa de metodos de alineamiento en entornos de investigacion.
+- Generación de texto autoregresiva, heredada de Qwen2.5 y Llama-3.
+- Ajuste orientado a respuestas estilo humano (checkpoint `qwen25-3b-dolly-human-sft`).
+- Alineación con preferencias humanas mediante DPO y SimPO (checkpoints `shp-dpo` y `shp-simpo`).
+- Razonamiento y conocimiento general en la medida en que lo aporten los modelos base; no se documentan capacidades específicas adicionales.
+- Soporte de tool calling / function calling: no disponible en la documentación (depende del modelo base, no confirmado).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (thinking mode, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Replicacion de experimentos de alineamiento: comparar en igualdad de condiciones SFT, DPO y SimPO sobre Qwen2.5-3B usando los tres checkpoints `qwen25-3b-*` para medir diferencias de comportamiento en preferencias.
-- Estudio de escalado de parametros: contrastar `qwen25-3b-shp-sft`, `qwen25-7b-shp-sft` y `llama3-8b-shp-sft` para analizar como varia la calidad del ajuste SFT con el tamano del modelo base.
-- Analisis de orden de entrenamiento: emplear `qwen25-3b-training-order-sft` frente a otros checkpoints SFT de 3B para estudiar el efecto del orden de los datos en el resultado final.
-- Investigacion sobre datos de preferencias: usar los checkpoints SHP-DPO y SHP-SimPO para comparar curvas de recompensa o tasas de victoria en evaluaciones tipo arena con jueces automaticos.
-- Docencia y formacion: servir como material practico para cursos sobre post-entrenamiento, mostrando artefactos reales de SFT, DPO y SimPO sobre modelos abiertos.
-- Auditoria de reproducibilidad: verificar afirmaciones de un paper en revision cargando los pesos publicados y comparando salidas con las metricas descritas en el archivo privado del autor.
+- Reproducción de experimentos de alineación: comparar SFT, DPO y SimPO sobre el mismo dataset (SHP) y misma escala (3B) para medir el impacto de cada método en la calidad de las respuestas.
+- Estudio del orden de entrenamiento: el checkpoint `qwen25-3b-training-order-sft` permite analizar cómo varía el rendimiento según la secuencia de datos, útil para investigadores que diseñan curricula de entrenamiento.
+- Evaluación de escalado: comparar `qwen25-3b-shp-sft`, `qwen25-7b-shp-sft` y `llama3-8b-shp-sft` para estudiar el efecto del tamaño del modelo y de la familia base con el mismo pipeline de SFT.
+- Generación de respuestas con estilo humano: el checkpoint entrenado con Dolly puede emplearse en prototipos de asistentes conversacionales donde se priorice un tono natural, siempre tras evaluación propia.
+- Baseline para investigación en preferencias: los checkpoints DPO y SimPO sirven como referencia para nuevos métodos de optimización de preferencias sobre SHP.
+- Docencia y formación: material práctico para cursos sobre fine-tuning, DPO y evaluación de modelos, dado que cubre varias escalas y métodos en un solo repositorio.
 
 ## Benchmarks y rendimiento
 
@@ -63,36 +53,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 6-7 GB para las variantes de 3B, 14-16 GB para la de 7B y 16-18 GB para la de 8B, sin contar overhead de cache KV.
-- VRAM estimada con cuantizacion a 8 bits: del orden de 3-4 GB (3B), 8 GB (7B) y 9 GB (8B); a 4 bits, aproximadamente 2 GB (3B), 4-5 GB (7B) y 5-6 GB (8B). Estas cifras son estimaciones a partir del numero de parametros, no datos publicados por el autor.
-- GPU recomendadas: A100 40/80 GB o H100 para servir varias variantes en paralelo; RTX 4090 (24 GB) suficiente para cualquiera de las variantes individuales en bf16.
-- Cabe en GPU de consumo: si, las variantes de 3B en GPUs de 8-12 GB y las de 7B/8B en GPUs de 16-24 GB.
-- Opciones de despliegue: vLLM, TGI, llama.cpp u Ollama tras conversion a GGUF, y transformers con PyTorch para carga directa de safetensors.
+- VRAM estimada para inferencia en fp16: aproximadamente 6-7 GB para los checkpoints de 3B, 14-16 GB para el de 7B y 16-18 GB para el de 8B (estimación basada en el tamaño de parámetros, no confirmada por el autor).
+- En cuantización de 8 bits: alrededor de 3-4 GB (3B), 7-8 GB (7B) y 8-9 GB (8B).
+- En cuantización de 4 bits: alrededor de 2-3 GB (3B), 4-5 GB (7B) y 5-6 GB (8B).
+- GPU recomendadas: A100 40/80 GB o H100 para servir varios checkpoints en paralelo; RTX 4090 (24 GB) suficiente para cualquiera de los checkpoints individuales en fp16.
+- Consumer GPU: los checkpoints de 3B caben en GPUs de 8-12 GB; los de 7B y 8B requieren al menos 16 GB en fp16 o cuantización para GPUs de 8-12 GB.
+- Opciones de despliegue: vLLM, TGI, llama.cpp u Ollama, aunque el repositorio solo incluye safetensors y habría que convertir a GGUF para llama.cpp/Ollama.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Metodo de ajuste | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `qwen25-3b-shp-sft` (este repo) | 3B | no disponible | no disponible | Pesos safetensors publicos | Checkpoint de investigacion |
-| Qwen2.5-3B (base) | 3B | 32K (segun documentacion publica de Qwen) | Apache 2.0 (segun Qwen) | Hugging Face oficial | Referencia base del ajuste |
-| Llama-3-8B (base) | 8B | 8K (segun Meta) | Llama 3 Community License | Hugging Face oficial | Referencia base del ajuste |
-| `qwen25-7b-shp-sft` (este repo) | 7B | no disponible | no disponible | Pesos safetensors publicos | Checkpoint de investigacion |
+| qwen25-3b-* (este repo) | 3B | no disponible | SFT (Dolly/SHP), DPO, SimPO | no disponible | safetensors en HF |
+| qwen25-7b-shp-sft (este repo) | 7B | no disponible | SFT (SHP) | no disponible | safetensors en HF |
+| llama3-8b-shp-sft (este repo) | 8B | no disponible | SFT (SHP) | no disponible | safetensors en HF |
+| Qwen2.5-3B-Instruct (base) | 3B | 32K-128K según variante | SFT + RLHF | Apache 2.0 (según versión) | amplia |
+| Llama-3-8B-Instruct (base) | 8B | 8K | SFT + RLHF | Llama 3 Community License | amplia |
 
-Las cifras de contexto y licencia de los modelos base se citan a titulo orientativo a partir de la documentacion publica de sus desarrolladores; el repositorio analizado no las declara.
+No se dispone de datos de rendimiento comparativo entre estos checkpoints y sus bases, por lo que la comparativa se limita a parámetros, método y licencia.
 
 ## Limitaciones y advertencias
 
-- Ausencia de licencia declarada: no se puede asumir uso comercial permitido; los pesos heredan potencialmente las restricciones de los modelos base (Apache 2.0 para Qwen2.5, Llama 3 Community License para Llama-3), pero el autor no lo especifica.
-- Sin model card tecnica: no hay informacion sobre datos de entrenamiento, hiperparametros ni evaluacion, lo que impide validar calidad o sesgos.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje de esta escala; no hay evaluaciones publicadas que lo cuantifiquen.
-- Sesgos conocidos: no documentados en este repositorio; dependen de los datasets Dolly y SHP y de los modelos base.
-- Limitaciones de contexto e idioma: no declaradas; deben asumirse las de los modelos base.
-- Artefacto de investigacion: pensado para replicacion de un paper en revision, no para despliegue en produccion.
-- Repositorio de 56 GB con multiples variantes: requiere descarga selectiva por directorio.
-- Fecha de creacion futura en los metadatos (2026-11-05): conviene verificar la integridad y procedencia de los pesos antes de usarlos.
+- Ausencia total de licencia documentada: no se puede asumir uso comercial permitido; hay que contactar con el autor o tratar el repo como no licenciado.
+- Sin métricas ni benchmarks publicados: imposible verificar la calidad de los checkpoints frente a sus modelos base.
+- Sin información sobre datasets, hiperparámetros ni procedimiento: la reproducibilidad es nula con la documentación pública.
+- Riesgo de alucinación y sesgos heredado de Qwen2.5 y Llama-3, agravado por el ajuste sobre Dolly y SHP, que pueden introducir sesgos de estilo y de preferencia.
+- Idiomas no declarados: no se garantiza un comportamiento multilingüe correcto más allá de lo que ofrezcan los modelos base.
+- Contexto no confirmado: no se debe asumir la ventana larga de Qwen2.5 sin verificación empírica en estos checkpoints.
+- Repositorio de investigación sin mantenimiento declarado ni pipeline definido; no apto para producción sin evaluación y conversión propias.
+- El nombre del repositorio sugiere una submission a ICLR 2027; los resultados citados en la model card no son verificables públicamente.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Suqin-Test/turingtest-iclr2027-key-models-20261105
-- Paper, blog, repositorio de codigo y demos: no disponibles en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/Suqin-Test/turingtest-iclr2027-key-models-20261105
+- Modelo base Qwen2.5: https://huggingface.co/Qwen/Qwen2.5-3B
+- Modelo base Llama-3: https://huggingface.co/meta-llama/Meta-Llama-3-8B
+- Dataset Dolly: https://huggingface.co/datasets/databricks/databricks-dolly-15k
+- Dataset SHP: https://huggingface.co/datasets/stanfordnlp/SHP
+- Paper SimPO: https://arxiv.org/abs/2405.14734
+- Paper DPO: https://arxiv.org/abs/2305.18290

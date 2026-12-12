@@ -51,5 +51,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "[2604.17794] Bridging the Reasoning Gap in Vietnamese with Small ...",
+      "url": "http://go/v1/AUsnxFSgaInPaxyczAHseKxjwqM2Duqm02pHvvJSgZAbIVfwDrU-zumrlGddf2TLs-kq86IbCMRsvudriMdXnMUUmdm_KWIPwW1XlNkvMz1qKeE0eVOb-ENIP9ITPWl1VFsaLSG9g_zdjVVzmRWH-G8-Qko8Xg7kwFiTGFSyE6G_DydCW5ifQi56yzzHqicXP_MD",
+      "snippet": "…paper investigates Test-Time Scaling strategies for the Qwen3-1.7B architecture within the context of Vietnamese Elementary Mathematics."
+    }
+  ]
 }

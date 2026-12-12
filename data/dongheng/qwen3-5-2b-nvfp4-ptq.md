@@ -2,101 +2,100 @@
 
 ## Resumen
 
-Qwen3.5-2B-NVFP4-PTQ es una cuantizacion post-entrenamiento (PTQ) del modelo multimodal Qwen/Qwen3.5-2B, publicada por el usuario dongheng. El checkpoint reduce el peso del modelo original mediante una combinacion de NVFP4 (W4A16) en las capas MLP y en el `lm_head`, y FP8 (W8A8) en las proyecciones de atencion completa y de atencion lineal, manteniendo en BF16 las partes sensibles (embeddings, normas, torre de vision y cabeza MTP). El resultado es un modelo de 2.782.629.184 parametros con un repositorio de 3,1 GB, pensado para servirse con vLLM sobre GPUs NVIDIA.
+Qwen3.5-2B-NVFP4-PTQ es una cuantizacion post-entrenamiento (PTQ) del modelo multimodal Qwen/Qwen3.5-2B, desarrollada por el usuario dongheng. El checkpoint reduce el coste de memoria del modelo original mediante una combinacion de NVFP4 (pesos de 4 bits en formato E2M1 con escalas E4M3 por bloque de 16 pesos) en las capas MLP y el `lm_head`, y FP8 (W8A8) en las capas de atencion. El objetivo es servir el modelo con un footprint notablemente menor manteniendo un comportamiento razonablemente cercano al original en BF16.
 
-La relevancia de esta ficha es doble. Por un lado, demuestra el flujo de cuantizacion de NVIDIA Model Optimizer 0.48.0 aplicado a una arquitectura hibrida con atencion completa y atencion lineal (Gated DeltaNet), algo poco habitual en el ecosistema. Por otro, hace publicos los costes de calidad de la cuantizacion: la model card reporta caidas medibles frente al modelo BF16 original en MATH-500, AIME25 y GPQA-Diamond, lo que permite evaluar con datos si la compresion es aceptable para un caso de uso concreto.
+El modelo base Qwen3.5-2B es un transformer multimodal (image-text-to-text) de aproximadamente 2.780 millones de parametros con arquitectura hibrida: combina atencion completa con atencion lineal Gated DeltaNet en la mayoria de capas, e incorpora una torre de vision y una cabeza MTP (multi-token prediction). Esta cuantizacion conserva las partes sensibles en BF16 (embeddings, normas, proyecciones de la atencion lineal como `in_proj_a/b`, `conv1d`, `A_log`, `dt_bias`, torre de vision y cabeza MTP) y solo cuantiza las partes de mayor peso parametrico.
 
-El modelo hereda la licencia Apache-2.0 del modelo base y esta etiquetado como `image-text-to-text`, por lo que conserva la torre de vision en BF16. No se han publicado datos sobre idiomas soportados ni sobre el proceso de entrenamiento original del modelo base.
+La relevancia de este checkpoint es practica: permite desplegar un modelo de 2B con vision en GPUs con tensor cores FP4 (o mediante el kernel Marlin W4A16 en GPUs sin soporte nativo FP4) reduciendo el uso de VRAM, a costa de una perdida de calidad medible y documentada por el autor (por ejemplo, −14,5 puntos en MATH-500 y −15,4 en AIME25 frente al BF16). Es una pieza util para experimentacion con cuantizacion NVFP4 en vLLM, no un sustituto sin reservas del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido: atencion completa en 6 capas y atencion lineal Gated DeltaNet en 18 capas, con torre de vision y cabeza MTP |
-| Parametros totales | 2.782.629.184 |
+| Arquitectura | Transformer hibrido multimodal (atencion completa + atencion lineal Gated DeltaNet), con torre de vision y cabeza MTP; cuantizacion NVFP4/FP8 |
+| Parametros totales | 2.782.629.184 (~2,78 B) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | NVFP4 W4A16 (E2M1, escala E4M3 por bloque de 16 pesos, escala FP32 por tensor) en MLP y `lm_head`; FP8 W8A8 estatico en atencion completa y lineal; KV cache FP8 E4M3; BF16 en embeddings, normas, torre de vision y MTP |
+| Tipos de cuantizacion | NVFP4 W4A16 (MLP y `lm_head`), FP8 W8A8 (atencion completa y atencion lineal), KV cache FP8 E4M3; resto en BF16 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 (heredada de Qwen3.5-2B) |
-| Formato de pesos | Safetensors (compatible con transformers y vLLM) |
+| Formato de pesos | safetensors (compatible con transformers y vLLM) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una cuantizacion PTQ, sin entrenamiento adicional ni calibracion tipo GPTQ/AWQ. Se genero con NVIDIA Model Optimizer 0.48.0 usando la receta `model_type/qwen3_5/ptq/w4a16_nvfp4_mse-fp8_attn-kv_fp8_cast`, la misma empleada en `nvidia/Qwen3.6-27B-NVFP4`. La calibracion consistio en 512 secuencias de 512 tokens de WikiText-2 (train raw), y solo se uso para fijar las escalas de activacion FP8; las escalas de bloque NVFP4 se seleccionan por busqueda MSE sobre valores E4M3 a partir de los pesos.
+El modelo base es un transformer hibrido: 6 capas de atencion completa y 18 capas de atencion lineal Gated DeltaNet, segun el desglose de modulos cuantizados de la model card (24 capas MLP en total). Incorpora una torre de vision (pipeline image-text-to-text) y una cabeza MTP para prediccion multi-token. Esta cuantizacion no entrena ni recalibra pesos con GPTQ/AWQ: usa NVIDIA Model Optimizer 0.48.0 con la receta `model_type/qwen3_5/ptq/w4a16_nvfp4_mse-fp8_attn-kv_fp8_cast`, el mismo esquema que `nvidia/Qwen3.6-27B-NVFP4`.
 
-El reparto de precision es el siguiente: las proyecciones `gate_proj`, `up_proj` y `down_proj` de las 24 capas MLP (906M parametros) y el `lm_head` (509M) van en NVFP4 W4A16; las proyecciones `q/k/v/o` de las 6 capas de atencion completa (88M) y las `in_proj_qkv`, `in_proj_z` y `out_proj` de las 18 capas de atencion lineal (377M) van en FP8 W8A8 con escalas estaticas por tensor. Los grupos que vLLM fusiona (`q/k/v_proj` y `in_proj_qkv` + `in_proj_z`) comparten una unica escala FP8 por grupo, de modo que el servidor ejecuta exactamente el modelo cuantizado. Permanecen en BF16 el embedding de tokens, `in_proj_a/b`, `conv1d`, normas, `A_log`, `dt_bias` (510M) y la torre de vision junto con la cabeza MTP (~390M). La KV cache de las 6 capas de atencion completa se almacena en FP8 E4M3 con escala fija a 1. El detalle completo de modulos, seleccion de escalas y pasos posteriores al PTQ esta en el repositorio de especificacion del autor.
+La calibracion se realizo con 512 secuencias de 512 tokens de WikiText-2 (raw train), que solo fijan las escalas de activacion FP8; las escalas de bloque NVFP4 se eligen por busqueda MSE sobre valores E4M3 a partir de los pesos. Los grupos FP8 que vLLM fusiona (`q/k/v_proj`; `in_proj_qkv` + `in_proj_z`) comparten una unica escala de peso FP8 por grupo para que vLLM sirva exactamente el modelo cuantizado. Los modulos cuantizados suman: 906M en MLP, 509M en `lm_head`, 88M en atencion completa y 377M en atencion lineal; quedan en BF16 510M (embeddings, `in_proj_a/b`, `conv1d`, normas, `A_log`, `dt_bias`) y ~390M (torre de vision y cabeza MTP).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo thinking, con etiquetas think segun la configuracion de muestreo reportada (T 1.0, top_p 0.95, top_k 20, presence penalty 1.5).
-- Razonamiento matematico y resolucion de problemas de competicion (MATH-500, AIME25) y preguntas cientificas de nivel avanzado (GPQA-Diamond), con la degradacion descrita en la seccion de benchmarks.
-- Procesamiento de imagen y texto (`image-text-to-text`), ya que la torre de vision se conserva en BF16.
-- Seguimiento de instrucciones con formato estricto (IFEval prompt strict).
-- Atencion lineal Gated DeltaNet en 18 de las 24 capas, orientada a eficiencia en contextos largos.
-- Cabeza MTP (multi-token prediction) conservada en BF16, util para decodificacion especulativa en vLLM.
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional y razonamiento en modo thinking (la model card evalua con thinking mode).
+- Procesamiento de imagen y texto (pipeline image-text-to-text), gracias a la torre de vision conservada en BF16.
+- Razonamiento matematico (evaluado en MATH-500 y AIME25) y respuesta a preguntas de conocimiento cientifico (GPQA-Diamond).
+- Seguimiento de instrucciones con formato estricto (evaluado en IFEval prompt strict).
+- Prediccion multi-token mediante la cabeza MTP del modelo base.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
 - Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluacion de cuantizacion en produccion: el checkpoint sirve para medir in situ la perdida de calidad frente al BF16 original con las mismas preguntas y el mismo sampler, usando las cifras de la model card como referencia. Es adecuado porque el autor publica diferencias pareadas con intervalos de confianza al 95%.
-- Despliegue multimodal con presupuesto de VRAM ajustado: al ocupar 3,1 GB en repositorio y mantener la torre de vision en BF16, permite servir tareas de imagen-texto en GPUs de gama media donde el modelo BF16 no cabria con holgura.
-- Razonamiento matematico de baja exigencia: para tareas tipo GSM8K o problemas de varios pasos donde la caida de MATH-500 (−14,5 puntos) sea tolerable, el modelo ofrece un coste por token muy inferior al BF16.
-- Servicio de instrucciones con formato estricto: con IFEval prompt strict en 76,4 frente a 79,7 del original, es viable para generacion de JSON, plantillas y respuestas estructuradas donde el margen de error sea aceptable.
-- Investigacion sobre atencion lineal: al conservar Gated DeltaNet en 18 capas y FP8 en sus proyecciones, sirve para estudiar el comportamiento de la atencion lineal cuantizada en cargas reales con vLLM.
-- Pruebas de integracion con vLLM 0.32: el autor documenta la configuracion exacta (`kv_cache_dtype="fp8"`, backend `TRITON_ATTN`, `language_model_only=True`), lo que lo convierte en un banco de pruebas reproducible para pipelines de serving.
-- Desarrollo de kernels: en GPUs sin tensor cores FP4, vLLM ejecuta las capas NVFP4 con el kernel Marlin W4A16 y las FP8 con CUTLASS FP8, lo que permite validar ambos caminos con un unico checkpoint.
+- Experimentacion con cuantizacion NVFP4 en vLLM: sirve como referencia para medir el impacto de NVFP4 W4A16 + FP8 en un modelo de 2B, comparando contra el BF16 original con las metricas ya publicadas (MATH-500, AIME25, GPQA-Diamond, IFEval).
+- Despliegue en GPUs con tensor cores FP4: al reducir el peso de MLP y `lm_head` a 4 bits, permite servir el modelo en GPUs de gama media con menos VRAM que la version BF16, manteniendo la torre de vision en BF16.
+- Prototipado de asistentes multimodales de bajo coste: el pipeline image-text-to-text permite procesar imagenes y texto en un solo modelo de ~2,8B, adecuado para demos y entornos de desarrollo.
+- Evaluacion de pipelines de cuantizacion con Model Optimizer: el repositorio de especificacion (github.com/UAACC/qwen3.5-2b-nvfp4-ptq-spec) documenta cada modulo y escala, lo que facilita reproducir o adaptar la receta a otros modelos.
+- Base para QAD/QAT: los checkpoints `Qwen3.5-2B-NVFP4-QAD` y `Qwen3.5-2B-NVFP4-QAT` parten de este layout y escalas, por lo que este checkpoint sirve como punto de partida para experimentos de destilacion o entrenamiento consciente de cuantizacion.
+- Razonamiento y matematicas en entornos con restricciones de memoria: aunque la calidad cae frente al BF16 (MATH-500 de 64,0 a 49,5), sigue siendo util para tareas de razonamiento no criticas donde el ahorro de VRAM prima sobre la precision.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card, en modo thinking, con T 1.0, top_p 0.95, top_k 20, presence penalty 1.5 y limite de 32.768 tokens (65.536 en AIME25). Las diferencias estan pareadas por pregunta con intervalo de confianza al 95%.
+Resultados medidos por el autor en modo thinking (T 1.0, top_p 0.95, top_k 20, presence penalty 1.5; limite de 32.768 tokens, 65.536 en AIME25), diferencias emparejadas por pregunta con IC del 95%:
 
-| Metrica | BF16 original | Este checkpoint | Diferencia |
+| Benchmark | BF16 original | Este checkpoint | Diferencia |
 |---|---|---|---|
 | MATH-500 | 64,0 | 49,5 | −14,5 ± 2,3 |
 | AIME25 | 26,9 | 11,5 | −15,4 ± 8,5 |
 | GPQA-Diamond | 60,5 | 53,7 | −6,8 ± 3,0 |
 | IFEval (prompt strict) | 79,7 | 76,4 | −3,3 ± 2,0 |
 
-Ademas, la divergencia KL frente al modelo BF16 sobre 128 respuestas propias de GSM8K es de 0,0223, con ambos modelos servidos en vLLM.
+Divergencia KL respecto al modelo BF16 sobre 128 respuestas GSM8K generadas por el propio modelo: 0,0223 (ambos servidos en vLLM).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 3,1 GB en safetensors; a ello hay que sumar la KV cache FP8 de las 6 capas de atencion completa y los buffers de activacion. No se ha publicado una cifra exacta de VRAM en produccion.
-- GPU recomendadas: el autor valido el checkpoint en una NVIDIA L40S con vLLM 0.32. Por arquitectura, las capas NVFP4 requieren tensor cores FP4 para ejecutarse de forma nativa; en su ausencia, vLLM usa el kernel Marlin W4A16.
-- GPU de consumo: no se ha confirmado el funcionamiento en GPUs consumer en la informacion disponible. El uso del kernel Marlin W4A16 en GPUs sin tensor cores FP4 sugiere viabilidad en tarjetas Ampere y Ada, pero no hay cifras publicadas.
-- Opciones de despliegue: vLLM 0.32 es el unico runtime documentado, con `kv_cache_dtype="fp8"`, backend `TRITON_ATTN` y `language_model_only=True`. No se menciona soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 3,1 GB en safetensors, lo que da una cota inferior del peso en disco. La VRAM real dependera de la longitud de contexto y del KV cache (FP8 E4M3 en las 6 capas de atencion completa).
+- GPU recomendadas: el autor probo con vLLM 0.32 en una NVIDIA L40S. En GPUs sin tensor cores FP4, vLLM ejecuta las capas NVFP4 con el kernel Marlin W4A16 y las FP8 con CUTLASS FP8.
+- Cabe en GPU de consumo: no confirmado en la informacion proporcionada; el tamano del checkpoint (3,1 GB) sugiere que podria caber en GPUs de consumo con suficiente VRAM, pero no hay datos de prueba publicados.
+- Opciones de despliegue: vLLM (probado), con `kv_cache_dtype="fp8"`, `attention_backend=TRITON_ATTN` y `language_model_only=True`. Soporte en llama.cpp, Ollama o TGI: no disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Calidad de referencia |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Calidad (MATH-500) |
 |---|---|---|---|---|---|
-| Qwen3.5-2B-NVFP4-PTQ | 2,78B | No disponible | NVFP4 W4A16 + FP8 W8A8 | Apache-2.0 | MATH-500 49,5; IFEval 76,4 |
-| Qwen/Qwen3.5-2B (BF16) | 2,78B | No disponible | BF16 | Apache-2.0 | MATH-500 64,0; IFEval 79,7 |
-| nvidia/Qwen3.6-27B-NVFP4 | 27B (aproximado) | No disponible | NVFP4, misma receta | No disponible | No disponible |
+| Qwen3.5-2B-NVFP4-PTQ | ~2,78 B | no disponible | NVFP4 + FP8 | Apache-2.0 | 49,5 |
+| Qwen3.5-2B (BF16 original) | ~2,78 B | no disponible | BF16 | Apache-2.0 | 64,0 |
+| Qwen3.5-2B-NVFP4-QAD | ~2,78 B | no disponible | NVFP4 + FP8 | Apache-2.0 | no disponible |
+| Qwen3.5-2B-NVFP4-QAT | ~2,78 B | no disponible | NVFP4 + FP8 | Apache-2.0 | no disponible |
 
-La comparativa con otras alternativas de cuantizacion del mismo modelo base (GPTQ, AWQ, GGUF) no esta disponible en la informacion proporcionada. La referencia mas directa es el propio modelo BF16, cuyas cifras se incluyen arriba.
+Los checkpoints QAD y QAT, entrenados desde este mismo, conservan el layout y las escalas y solo modifican pesos; no se han publicado sus metricas en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Perdida de calidad medible y no trivial: −14,5 puntos en MATH-500 y −15,4 en AIME25 frente al BF16. Para tareas de razonamiento matematico exigente, el checkpoint no es equivalente al original.
-- El intervalo de confianza de AIME25 es amplio (±8,5), por lo que la magnitud exacta de la caida en esa prueba es incierta.
-- La calibracion se hizo solo con WikiText-2 en ingles; no hay garantia de que las escalas FP8 sean optimas para otros dominios o idiomas.
-- La cuantizacion no incluye entrenamiento ni QAD (quantization-aware distillation); el autor remite a la comparacion con el paper QAD en su repositorio de especificacion.
-- La KV cache FP8 con escala fija a 1 puede introducir error adicional en contextos muy largos; no se han publicado mediciones en esa regimen.
-- El checkpoint tiene 0 descargas y 0 likes en el momento de la ficha, sin validacion independiente de terceros.
-- Soporte de tool calling, agentes, idiomas y longitud de contexto no documentados: no se deben asumir capacidades del modelo base sin verificar.
-- Aunque la licencia es Apache-2.0, conviene revisar el fichero LICENSE incluido y las condiciones del modelo base para uso comercial.
-- El despliegue esta atado a vLLM 0.32 y a la configuracion exacta documentada; otras versiones o backends pueden no reproducir las cifras reportadas.
+- Perdida de calidad significativa frente al BF16: −14,5 puntos en MATH-500, −15,4 en AIME25, −6,8 en GPQA-Diamond y −3,3 en IFEval. En tareas de razonamiento matematico la degradacion es sustancial.
+- La calibracion se hizo solo con WikiText-2 (512 × 512 tokens), lo que puede no representar bien dominios especializados (codigo, matematicas, multimodal).
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Riesgo de alucinacion: no documentado de forma especifica; aplican los riesgos generales del modelo base.
+- Limitaciones de contexto e idioma: no disponibles.
+- Licencia Apache-2.0, heredada del modelo base; el uso comercial esta permitido bajo los terminos de dicha licencia, que se incluye en el repositorio.
+- Requiere vLLM 0.32 o compatible con soporte de NVFP4 y FP8; en GPUs sin tensor cores FP4 se usa el kernel Marlin, con posibles diferencias de rendimiento no documentadas.
+- El modelo tiene solo 46 descargas y 0 likes, por lo que su validacion por la comunidad es practicamente nula.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dongheng/Qwen3.5-2B-NVFP4-PTQ
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Especificacion y script de cuantizacion: https://github.com/UAACC/qwen3.5-2b-nvfp4-ptq-spec
+- Checkpoint QAD: https://huggingface.co/dongheng/Qwen3.5-2B-NVFP4-QAD
+- Checkpoint QAT: https://huggingface.co/dongheng/Qwen3.5-2B-NVFP4-QAT
+- Esquema de referencia: https://huggingface.co/nvidia/Qwen3.6-27B-NVFP4
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-2B/blob/main/LICENSE
-- Especificacion completa y script de cuantizacion: https://github.com/UAACC/qwen3.5-2b-nvfp4-ptq-spec
-- Checkpoint de referencia de la receta: https://huggingface.co/nvidia/Qwen3.6-27B-NVFP4
-- NVIDIA Model Optimizer: no disponible en la informacion proporcionada
-- vLLM: no disponible en la informacion proporcionada

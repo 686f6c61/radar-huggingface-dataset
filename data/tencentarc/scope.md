@@ -2,74 +2,94 @@
 
 ## Resumen
 
-SCoPE (Sightline-Coordinate Positional Encoding) es un modelo de generación de vídeo de imagen a vídeo desarrollado por TencentARC que añade control de cámara a un transformer de difusión de vídeo preentrenado. Partiendo de un primer fotograma, un prompt de texto y una trayectoria de cámara, genera un vídeo que sigue el movimiento de cámara solicitado mientras preserva el prior de image-to-video del modelo base Wan2.2-I2V-A14B. El modelo se publica como un release autocontenido: incluye todos los pesos necesarios para inferencia, sin requerir una descarga separada del checkpoint de Wan2.2.
+SCoPE (Sightline-Coordinate Positional Encoding) es un modelo de difusión para generación de vídeo a partir de una imagen (image-to-video) desarrollado por Tencent ARC Lab, con la colaboración de investigadores de la Universidad de Hong Kong y Tencent. Su aportación principal es el control explícito de la trayectoria de cámara: el modelo incorpora las líneas de visión de la cámara como coordenadas posicionales dentro de un transformer de difusión de vídeo preentrenado, de modo que, dada una primera imagen, un prompt de texto y una secuencia de poses de cámara, genera un vídeo que respeta el movimiento de cámara solicitado sin perder el prior original de image-to-video.
 
-La relevancia de SCoPE radica en que permite controlar explícitamente el movimiento de cámara en la generación de vídeo, una capacidad que los modelos de difusión de vídeo estándar no ofrecen de forma directa. Está pensado para investigación en generación de vídeo y control de cámara, y se distribuye bajo licencia Apache-2.0. El checkpoint ocupa aproximadamente 67 GB, lo que sugiere una arquitectura de gran tamaño, coherente con su base de 14 mil millones de parámetros (no confirmado en la documentación).
+Técnicamente es un fine-tuning del modelo Wan2.2-I2V-A14B, un transformer de difusión de vídeo de tipo Mixture-of-Experts con 14 000 millones de parámetros activos. La liberación es autocontenida: el repositorio incluye todo lo necesario para inferencia (unos 67 GB de checkpoint, sobre un repo de 100,5 GB) y no requiere descargar por separado el checkpoint de Wan2.2. Las poses de cámara se expresan en coordenadas OpenCV camera-to-world con forma `[81, 3, 4]` o `[81, 4, 4]`, lo que implica una ventana de 81 fotogramas por generación.
 
-## Especificaciones técnicas
+Es relevante porque resuelve un problema clásico de la generación de vídeo: la falta de control geométrico preciso sobre el movimiento de cámara. Frente a enfoques que condicionan la cámara mediante texto o mediante adaptadores adicionales, SCoPE integra la información de sightline directamente en el encoding posicional, lo que permite trayectorias arbitrarias (truck, órbita, dolly, etc.) manteniendo la coherencia temporal y la fidelidad al primer fotograma. Se publica bajo licencia Apache-2.0 y con fecha de creación de agosto de 2026.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Video diffusion transformer con sightline-coordinate positional encoding, basado en Wan2.2-I2V-A14B |
-| Parametros totales | No disponible (el checkpoint pesa ~67 GB) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors, sin cuantización publicada) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer de difusion de video (DiT) con MoE, basado en Wan2.2-I2V-A14B; encoding posicional de sightline (SCoPE) |
+| Parametros totales | no disponible (el modelo base Wan2.2-I2V-A14B declara 14B activos; el total del repo no se especifica en la informacion disponible) |
+| Parametros activos | 14B (heredados del modelo base Wan2.2-I2V-A14B) |
+| Longitud de contexto | 81 fotogramas por generacion (forma de las poses `[81, 3, 4]` / `[81, 4, 4]`); longitud de prompt no especificada |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/FP8) |
+| Idiomas soportados | no disponible (el prompt de texto se procesa con el codificador de texto de Wan2.2; no se detalla cobertura linguistica) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (PyTorch, libreria diffusers) |
 
 ## Arquitectura y entrenamiento
 
-SCoPE se construye sobre Wan2.2-I2V-A14B, un modelo de difusión de vídeo basado en transformer. La innovación principal es la incorporación de las líneas de visión (sightlines) de la cámara como coordenadas posicionales adicionales en el transformer. Esto permite que el modelo condicione la generación de vídeo en la trayectoria de cámara deseada, expresada en coordenadas OpenCV camera-to-world, sin modificar el prior de image-to-video del modelo base. Un mecanismo de escala aprendido (learned scale gate) maneja la escala absoluta de la escena.
+SCoPE parte de Wan2.2-I2V-A14B, un transformer de difusion para video con arquitectura Mixture-of-Experts y 14 000 millones de parametros activos. La innovacion del trabajo es el Sightline-Coordinate Positional Encoding: en lugar de inyectar la camara como un condicionamiento adicional (por ejemplo, mediante cross-attention o adaptadores), el modelo anade las lineas de vision de la camara como coordenadas posicionales dentro del propio transformer. Esto permite que el mecanismo de atencion razone sobre la geometria de la escena y la trayectoria de la camara de forma nativa, preservando el prior de image-to-video aprendido por Wan2.2.
 
-El entrenamiento se realizó con los datasets RealEstate10K, DL3DV, PanShot y OmniWorld, que comparten un protocolo de cámara común: las poses se expresan relativas a la primera cámara y la traducción se normaliza con la profundidad cercana por clip. No se menciona el uso de RLHF, DPO u otras técnicas de alineación. El modelo se publica con pesos preentrenados y no se detalla el número de tokens de entrenamiento ni la composición exacta del dataset.
+El entrenamiento utiliza cuatro conjuntos de datos con un protocolo de camara comun: RealEstate10K, DL3DV, PanShot y OmniWorld. Las poses se expresan relativas a la primera camara y la traslacion se normaliza con la profundidad cercana de cada clip, mientras que la escala absoluta se gestiona internamente mediante una compuerta de escala aprendida (learned scale gate). No se especifican en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO (poco habituales en modelos de difusion de video). Los pesos se entrenaron y evaluaron con PyTorch 2.9.1 y CUDA 12.8, y el autor advierte que cambiar la version de PyTorch puede alterar la salida numerica.
 
 ## Capacidades
 
-- Generación de vídeo a partir de una imagen inicial (image-to-video) con control de cámara explícito.
-- Acepta una trayectoria de cámara definida por poses (formato `[81, 3, 4]` o `[81, 4, 4]`) y un campo de visión horizontal (`x_fov`).
-- Soporta prompts de texto para guiar el contenido del vídeo.
-- Preserva el prior de image-to-video del modelo base Wan2.2, manteniendo la calidad visual y la coherencia temporal.
-- Compatible con cámaras pinhole (xi=0) y otros tipos de cámara mediante la especificación de `x_fov`.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni soporte multimodal más allá de imagen y texto.
+- Generacion de video image-to-video: dada una primera imagen y un prompt de texto, produce una secuencia de 81 fotogramas.
+- Control explicito de trayectoria de camara: acepta poses en coordenadas OpenCV camera-to-world con forma `[81, 3, 4]` o `[81, 4, 4]`, y un campo de vision horizontal (`x_fov`) en radianes para camaras pinhole (`xi=0`).
+- Movimientos de camara predefinidos: el repositorio incluye casos y trayectorias de ejemplo (por ejemplo, `truck_right`).
+- Preservacion del primer fotograma: mantiene la identidad visual de la imagen de entrada a lo largo de la generacion.
+- Coherencia temporal: el modelo esta disenado para mantener consistencia entre fotogramas bajo movimiento de camara.
+- Integracion con el ecosistema diffusers y DiffSynth-Studio.
+- Soporte de prompts de texto en lenguaje natural para describir la escena y la accion.
+- No se documentan en la informacion disponible capacidades de tool calling, function calling, razonamiento multi-paso, vision adicional, audio ni modo thinking; es un modelo generativo de video, no un LLM.
 
 ## Casos de uso
 
-- Producción cinematográfica y publicitaria: generar planos con movimiento de cámara específico (travelling, paneo, etc.) a partir de una imagen fija, para previsualizar escenas o crear metraje de relleno.
-- Recorridos virtuales inmobiliarios: a partir de una fotografía de un interior, generar un vídeo que simule un recorrido con una trayectoria de cámara definida, útil para anuncios o visitas virtuales.
-- Simulación de escenas para videojuegos: crear cinemáticas con movimiento de cámara controlado desde una imagen conceptual, acelerando el prototipado de escenas.
-- Investigación en visión por computador: estudiar el efecto del control de cámara en la generación de vídeo, comparando trayectorias y campos de visión.
-- Generación de contenido para realidad virtual y aumentada: producir vídeos 360 o con movimiento de cámara que se integren en experiencias inmersivas.
-- Creación de material educativo: generar vídeos explicativos con movimientos de cámara suaves a partir de imágenes de diagramas o ilustraciones.
+- Previsualizacion cinematografica y storyboards: a partir de un frame conceptual y una trayectoria de camara definida en un software de animatica, generar un clip de 81 fotogramas que valide el movimiento antes de rodar. La precision geometrica del encoding de sightline lo hace adecuado para planes con dolly, truck u orbitas.
+- Efectos visuales y postproduccion: generar plates de camara en movimiento sobre una imagen fija (por ejemplo, un matte painting) para integrarlos en composiciones, controlando exactamente la trayectoria para que coincida con la camara del plano real.
+- Publicidad y contenido para redes: crear videos cortos a partir de una fotografia de producto con un movimiento de camara atractivo (acercamiento, orbita), manteniendo el producto consistente gracias al anclaje al primer fotograma.
+- Visualizacion arquitectonica e inmobiliaria: dado un render o una fotografia de un espacio, generar un recorrido de camara virtual. El entrenamiento con RealEstate10K esta alineado con este dominio.
+- Investigacion en generacion de video controlable: servir como baseline reproducible para estudiar condicionamiento geometrico en DiT de video, con pesos y codigo abiertos bajo Apache-2.0.
+- Prototipado de videojuegos y entornos virtuales: generar cinemáticas o transiciones de camara sobre arte conceptual para comunicar direccion artistica antes de implementar en motor.
+- Datos sinteticos para percepcion: producir secuencias con poses de camara conocidas y ground truth geometrico para entrenar o evaluar modelos de odometria visual y SLAM, siempre que la calidad visual sea suficiente para el dominio objetivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No se especifican requisitos oficiales de VRAM ni GPUs recomendadas en la documentación proporcionada.
-- Dado el tamaño del checkpoint (~67 GB) y la naturaleza del modelo (difusión de vídeo con 14B parámetros base), se requiere una GPU de alta gama con al menos 24 GB de VRAM para inferencia, probablemente más para secuencias largas.
-- El entorno de ejecución recomendado es PyTorch 2.9.1 con CUDA 12.8; se advierte que cambiar la versión de PyTorch puede alterar los resultados numéricos.
-- Para despliegue, se proporciona un script de inferencia (`inference.py`) en el repositorio de GitHub; no se mencionan integraciones con vLLM, llama.cpp, Ollama u otros frameworks de inferencia.
+- VRAM estimada para inferencia: no disponible de forma explicita. El checkpoint ocupa aproximadamente 67 GB y el repositorio 100,5 GB; con precision de 16 bits el modelo base de 14B activos requiere del orden de 28 GB solo en pesos, mas activaciones y cache de atencion para 81 fotogramas, por lo que se recomienda un margen amplio por encima de esa cifra.
+- GPU recomendadas: no se especifican en la model card. Por el tamano del modelo y la tarea, son razonables A100 80 GB, H100 80 GB o GPUs profesionales con 48-80 GB de VRAM; la viabilidad en GPUs de consumo (RTX 4090 de 24 GB) no esta documentada y requeriria cuantizacion u offloading no incluidos en la liberacion.
+- Cabe en GPU de consumo: no confirmado; no se publican variantes cuantizadas ni instrucciones de offloading.
+- Opciones de despliegue: inferencia mediante el script `inference.py` del repositorio oficial, sobre PyTorch 2.9.1 y CUDA 12.8, con gestion de entorno mediante `uv`. Integracion con DiffSynth-Studio y ecosistema diffusers. No se documentan soportes de vLLM, llama.cpp, Ollama o TGI (no aplicables a difusion de video en esta liberacion).
+- Latencia y throughput: no disponibles.
+- Almacenamiento: se recomienda mantener el checkpoint y la cache de Hugging Face en almacenamiento local.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. SCoPE se posiciona como una extensión de Wan2.2-I2V-A14B, por lo que su comparativa natural sería con otros modelos de image-to-video con control de cámara, pero no se han publicado datos al respecto.
+| Modelo | Parametros | Contexto / fotogramas | Control de camara | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SCoPE (TencentARC) | 14B activos (MoE, base Wan2.2) | 81 fotogramas | Explicito, poses `[81,3,4]` + FOV | Apache-2.0 | Pesos abiertos en HF, demo en Space |
+| Wan2.2-I2V-A14B (Wan-AI) | 14B activos (MoE) | no disponible en esta ficha | No nativo | no disponible en esta ficha | Pesos abiertos en HF |
+| Otros modelos de image-to-video con control de camara | no disponible | no disponible | Variable (texto o adaptadores) | no disponible | no disponible |
+
+La comparacion cuantitativa de rendimiento con alternativas no esta disponible en la informacion proporcionada; no se han publicado metricas en la model card.
 
 ## Limitaciones y advertencias
 
-- El modelo hereda las capacidades visuales, sesgos, limitaciones de seguridad y requisitos computacionales de Wan2.2.
-- Los resultados pueden degradarse con poses de cámara inexactas, intrínsecos incorrectos, trayectorias muy alejadas de la distribución de entrenamiento, oclusiones grandes o movimientos de cámara inusualmente rápidos.
-- Se requiere especificar correctamente el campo de visión horizontal (`x_fov`) y las poses de cámara en el formato esperado; errores en estos parámetros afectan directamente a la calidad del vídeo.
-- La licencia Apache-2.0 permite uso comercial, pero los datasets de entrenamiento (RealEstate10K, DL3DV, PanShot, OmniWorld) pueden tener sus propias restricciones; el usuario es responsable de cumplir sus términos.
-- No se documentan sesgos específicos del modelo, pero al estar basado en Wan2.2, puede reflejar los sesgos presentes en los datos de entrenamiento de ese modelo base.
+- Hereda los sesgos visuales, las limitaciones de seguridad y los requisitos computacionales de Wan2.2; no se detallan sesgos especificos en la informacion disponible.
+- Riesgo de degradacion con poses de camara o intrinsecos inexactos: la calidad depende de la precision de `camera_path` y de `x_fov`.
+- Degradacion con trayectorias fuera de la distribucion de entrenamiento, oclusiones grandes o movimientos de camara inusualmente rapidos.
+- Ventana fija de 81 fotogramas; no se documenta extension a videos mas largos.
+- Cobertura linguistica de los prompts no especificada; puede haber sesgo hacia el ingles por el codificador de texto del modelo base.
+- Uso previsto declarado como investigacion en generacion image-to-video y movimiento de camara controlable; para produccion comercial conviene validar resultados y cumplimiento de las licencias de los datasets de entrenamiento (RealEstate10K, DL3DV, PanShot, OmniWorld), cuya responsabilidad recae en el usuario.
+- Licencia Apache-2.0 para el modelo, pero las condiciones de los datos de entrenamiento y del modelo base deben verificarse por separado.
+- Sensibilidad a la version de PyTorch: cambiar de 2.9.1 puede alterar la salida numerica, lo que complica la reproducibilidad exacta.
+- Sin resultados de benchmarks publicados, la evaluacion comparativa debe hacerse de forma empirica por el usuario.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/TencentARC/SCoPE
-- Página del proyecto: https://visual-ai.github.io/scope/
-- arXiv: https://arxiv.org/abs/2606.27345
+- Modelo en Hugging Face: https://huggingface.co/TencentARC/SCoPE
+- Pagina del proyecto: https://visual-ai.github.io/scope/
+- Paper (arXiv): https://arxiv.org/abs/2606.27345
 - Repositorio GitHub: https://github.com/TencentARC/SCoPE
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/TencentARC/scope-camera-video-generation
 - Licencia: https://github.com/TencentARC/SCoPE/blob/main/LICENSE.txt
+- Modelo base Wan2.2: https://github.com/Wan-Video/Wan2.2
+- DiffSynth-Studio: https://github.com/modelscope/DiffSynth-Studio

@@ -2,82 +2,91 @@
 
 ## Resumen
 
-Mira-Scene es un modelo de reconstrucción de escenas 3D editables a partir de una única imagen. Lo publica el usuario Yang-Tian en Hugging Face y forma parte de un proyecto mayor con código disponible en GitHub (organizaciones vast-enterprise y VAST-AI-Research). El repositorio alberga un único componente del pipeline completo: el checkpoint de difusión que predice un canonical coordinate map (CCM) y una representación de vóxeles dispersos para cada objeto segmentado de la imagen.
+Mira-Scene es un modelo de reconstruccion de escenas 3D a partir de una unica imagen, desarrollado por Yang-Tian (con codigo alojado en el repositorio de VAST-AI-Research / vast-enterprise). El modelo no genera directamente una malla GLB: predice un mapa de coordenadas canonicas (CCM, canonical coordinate map) alineado por pixel y una representacion de voxeles dispersos para cada objeto segmentado de la escena. Estos resultados alimentan las etapas posteriores de generacion de malla por objeto y ensamblaje de la escena con soporte de relaciones espaciales.
 
-El pipeline completo encadena segmentación de instancias, estimación de profundidad monocular, predicción de CCM y ocupación, generación de malla por objeto, ensamblaje de escena consciente de relaciones de soporte (support-aware) y generación de environment map. El checkpoint liberado aquí se empaqueta como `CCMVoxelPipeline` e integra un codificador de imagen DINOv2-with-registers, un scheduler de flow matching, un transformer de difusión CCM/vóxel, un VAE de estructura dispersa y la configuración del preprocesador de imagen.
+El repositorio contiene dos checkpoints compatibles con Diffusers dentro de la clase `CCMVoxelPipeline`: `pipeline/` (el checkpoint de inferencia publicado) y `pretrain_pipeline/` (el checkpoint de la etapa 1 de preentrenamiento, pensado para inicializar el entrenamiento de la segunda etapa). El pipeline completo combina segmentacion de instancias, estimacion de profundidad monoculo, prediccion de CCM y ocupacion, generacion de malla por objeto, ensamblaje de escena y generacion de mapas de entorno.
 
-Su relevancia es acotada pero concreta: no es un modelo autónomo de image-to-GLB, sino una etapa intermedia pensada para integrarse en sistemas de reconstrucción de escenas y en flujos de trabajo de robótica, contenido 3D o realidad aumentada. El repositorio ocupa 6,4 GB y se distribuye bajo la librería `diffusers`, sin licencia ni idiomas declarados y sin métricas de uso publicadas (0 descargas, 0 likes en el momento de la consulta).
+Es relevante porque aborda la reconstruccion de escenas editables desde una sola vista, un problema donde los enfoques anteriores solian limitarse a objetos aislados o requerian multiples vistas. La liberacion incluye tanto el checkpoint de inferencia como el de preentrenamiento, lo que permite reentrenar o ajustar la etapa CCM. El repositorio ocupa 11,1 GB y la licencia del codigo y artefactos propios es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion (CCM/voxel diffusion transformer) con flow matching; encoder de imagen DINOv2-with-registers; VAE de estructura dispersa (sparse-structure VAE); empaquetado como `CCMVoxelPipeline` |
+| Arquitectura | Transformer de difusion (flow matching) para CCM/voxeles, con encoder de imagen y VAE de estructura dispersa |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no aplica: la entrada es una imagen mas mascaras por instancia, no una secuencia de texto) |
-| Tipos de cuantizacion | no disponible (no se publican variantes GGUF, AWQ, GPTQ ni FP8) |
-| Idiomas soportados | no disponible (modelo no linguistico) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (libreria `diffusers`; repositorio de 6,4 GB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo linguistico) |
+| Licencia | MIT (codigo, configuraciones y artefactos propios); componentes de terceros conservan sus licencias |
+| Formato de pesos | safetensors (directorios compatibles con Diffusers `CCMVoxelPipeline`) |
 
 ## Arquitectura y entrenamiento
 
-La etapa liberada es un modelo de difusion que opera sobre una imagen y las mascaras de instancia preparadas por la etapa de segmentacion. Su salida combina un canonical coordinate map alineado a pixel y una representacion de voxeles dispersos por objeto. La arquitectura interna declarada por el autor incluye cuatro piezas: un encoder de imagen DINOv2 con registros, un scheduler de flow matching, un transformer de difusion especifico para CCM/voxel y un VAE que codifica estructura dispersa. El conjunto se expone mediante la clase `CCMVoxelPipeline` y se ejecuta con la libreria `diffusers`.
+Mira-Scene se organiza como un pipeline por etapas. La etapa central, contenida en este repositorio, es un transformer de difusion con scheduler de flow matching que predice un mapa de coordenadas canonicas alineado por pixel y una representacion de voxeles dispersos para cada objeto segmentado. El checkpoint incluye el encoder de imagen, el scheduler de flow matching, el transformer de difusion CCM/voxel, un VAE de estructura dispersa y la configuracion del preprocesador de imagen. Las etapas de segmentacion de instancias, estimacion de profundidad monoculo y generacion de malla consumen checkpoints de terceros que no forman parte de este repositorio.
 
-No se especifican en la informacion disponible el numero de parametros, el volumen de tokens o imagenes de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco se documentan innovaciones de decodificacion (por ejemplo, decodificacion especulativa) ni detalles sobre el coste de inferencia. El diseno destacable es conceptual: separar la prediccion de estructura geometrica (CCM mas voxeles) de la generacion de malla, de modo que el ensamblaje posterior pueda ser consciente de las relaciones de soporte entre objetos y la escena resulte editable.
+El entrenamiento se divide en dos fases: una etapa 1 de preentrenamiento, cuyo checkpoint se publica en `pretrain_pipeline/`, y una etapa 2 de ajuste fino que se inicializa desde esa etapa 1 y produce el checkpoint de inferencia en `pipeline/`. El repositorio de GitHub incluye un ejemplo de configuracion de ajuste fino (`example_train/configs/finetune.yaml`) que apunta al checkpoint de preentrenamiento. No se detallan en la informacion disponible el numero de tokens, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO, algo esperable en un modelo de vision 3D.
 
 ## Capacidades
 
-- Prediccion de canonical coordinate map (CCM) alineado al pixel a partir de una imagen y mascaras por instancia.
-- Prediccion de una representacion de voxeles dispersos por objeto, apta para alimentar un backend de malla.
-- Integracion en un pipeline de reconstruccion de escena completa: segmentacion, profundidad monocular, CCM/ocupacion, malla por objeto, ensamblaje support-aware y environment map.
-- Generacion de escenas 3D editables por objetos, al mantener cada instancia separada hasta el ensamblaje.
-- Ejecucion de la etapa CCM de forma aislada sobre casos ya preparados (`2_inference_CCM.py`), util para depuracion e investigacion de la etapa de difusion.
-- Inferencia por lotes sobre un directorio de imagenes mediante `infer_scripts/pipeline.py`.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision general, audio ni modos de pensamiento.
+- Reconstruccion de escena 3D editable a partir de una sola imagen RGB.
+- Prediccion de mapa de coordenadas canonicas (CCM) alineado por pixel para cada instancia segmentada.
+- Prediccion de representacion de voxeles dispersos por objeto.
+- Integracion en un pipeline con segmentacion de instancias, profundidad monoculo, generacion de malla por objeto, ensamblaje de escena con soporte de relaciones espaciales y generacion de mapas de entorno.
+- Compatibilidad con Diffusers mediante la clase `CCMVoxelPipeline`.
+- Disponibilidad de checkpoint de preentrenamiento para inicializar ajuste fino de la etapa 2.
+- No soporta tool calling, function calling, agentes ni capacidades linguisticas o multilingues: es un modelo de vision 3D.
+- No dispone de modo thinking ni de etiquetas think.
 
 ## Casos de uso
 
-- Robotica de manipulacion: el modelo reconstruye la geometria de los objetos de la escena y sus relaciones de soporte, informacion necesaria para planificar agarres y apilamientos sobre superficies reales en lugar de trabajar con nubes de puntos sin semantica de contacto.
-- Generacion de assets para videojuegos y simuladores: a partir de una captura de una habitacion se obtienen mallas por objeto que pueden importarse a un motor y recolocarse o editarse individualmente, en lugar de recibir una malla unica no desglosada.
-- Digitalizacion para gemelos digitales en arquitectura e interiorismo: la escena reconstruida conserva objetos separados, lo que permite sustituir mobiliario o medir distancias sin volver a capturar el espacio.
-- Realidad aumentada y VR: el environment map y la geometria por objeto permiten colocar contenido sintetico con oclusiones coherentes respecto a los objetos reales de la imagen.
-- Datos sinteticos para percepcion: la reconstruccion editable sirve para generar variaciones de escena (mover, eliminar o reemplazar objetos) y aumentar datasets de entrenamiento con pares imagen-3D etiquetados.
-- Edicion de escena para VFX y previsualizacion: el desglose por instancias y el CCM facilitan reapuntar la geometria antes de pasar a un pipeline de renderizado profesional.
-- Catalogos de producto en 3D: a partir de una fotografia de catalogo se puede obtener una malla por objeto, siempre que la etapa de segmentacion aísle correctamente el producto y las oclusiones sean moderadas.
+- Reconstruccion de interiores para visualizacion inmobiliaria: a partir de una foto de una habitacion, el pipeline segmenta los objetos, predice CCM y voxeles, genera mallas por objeto y ensambla una escena 3D editable que puede revisarse en un motor de render.
+- Prototipado rapido en videojuegos y realidad aumentada: convertir una captura de un entorno en una escena 3D con objetos separados para su uso como bloque de nivel o asset de AR, aprovechando la separacion por instancias del pipeline.
+- Digitalizacion de escaparates y productos: con una sola imagen de un catalogo, generar mallas individuales de cada objeto para inspeccion 3D en comercio electronico, apoyandose en la etapa de segmentacion y en el CCM por instancia.
+- Robotica y planificacion de manipulacion: obtener una representacion volumetrica dispersa y mallas de objetos con soporte espacial para alimentar modulos de planificacion de agarre o navegacion en entornos desconocidos.
+- Edicion de escenas y sustitucion de objetos: al disponer de mallas por objeto y de un mapa de entorno, es posible reemplazar o reubicar objetos en la escena reconstruida sin rehacer la captura.
+- Investigacion en reconstruccion 3D desde vista unica: el checkpoint de preentrenamiento y la configuracion de ajuste fino permiten reentrenar la etapa CCM con nuevos datasets y comparar variantes de la etapa 1 frente a la etapa 2.
+- Generacion de activos para simulacion: reconstruir escenas de entrenamiento sintetico a partir de fotografias y exportar mallas y mapas de entorno para simuladores de conduccion o robotica.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-No se proporcionan metricas de reconstruccion (Chamfer distance, F-score, IoU de voxeles, PSNR de vistas noveles), ni comparaciones con otros metodos, ni datos de latencia o throughput.
-
 ## Requisitos de hardware
 
-- El repositorio de pesos ocupa 6,4 GB, por lo que el checkpoint nativo requiere del orden de esa cifra de memoria solo para los pesos, a la que hay que sumar el encoder DINOv2, el VAE disperso, el preprocesador y el estado intermedio del proceso de difusion. Es una estimacion derivada del tamano del repositorio, no un dato publicado.
-- El pipeline completo consume ademas los checkpoints de terceros de segmentacion, profundidad y malla, y cada etapa puede tener su propio entorno de ejecucion, tal como indica el autor. El coste agregado de VRAM no esta cuantificado en la informacion disponible.
-- GPU recomendadas: no disponible. Con 6,4 GB de pesos, un unico modelo de este tamano cabria con holgura en GPU de consumo con 16 GB o mas (por ejemplo, RTX 4080 o RTX 4090), pero la viabilidad depende de las etapas adicionales, no cuantificadas.
-- Opciones de despliegue: `diffusers` con PyTorch (formato soportado de forma nativa). No se documentan recetas para vLLM, TGI, llama.cpp u Ollama, que no son aplicables a este tipo de modelo.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita. El repositorio pesa 11,1 GB y contiene dos checkpoints completos (`pipeline/` y `pretrain_pipeline/`), por lo que el checkpoint de inferencia individual es presumiblemente de varios GB; se recomienda GPU con al menos 16-24 GB de VRAM para ejecutar la etapa CCM con comodidad, aunque el dato exacto no esta confirmado.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por el tamano del pipeline y el uso de difusion, son razonables GPUs de datacenter tipo A100 o H100 para produccion, si bien no se especifica.
+- Compatibilidad con GPU de consumo: no confirmada. Una RTX 4090 (24 GB) es el candidato mas plausible, pero no hay dato oficial.
+- Opciones de despliegue: el modelo se ejecuta mediante scripts de Python del repositorio de GitHub (`infer_scripts/pipeline.py` y `infer_scripts/2_inference_CCM.py`) y es compatible con Diffusers. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
+- Requiere instalar entornos especificos por etapa y configurar backends de terceros (segmentacion, profundidad, malla) segun la guia de entorno del repositorio.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni resultados que permitan situar Mira-Scene frente a otras propuestas de reconstruccion de escena 3D a partir de una imagen. Cabe senalar que la model card menciona el uso de checkpoints de terceros para segmentacion, profundidad y malla, pero no detalla sus identificadores, por lo que no es posible construir una comparativa fiable.
+| Modelo | Tipo | Entrada | Salida | Licencia | Contexto / escala |
+|---|---|---|---|---|---|
+| Mira-Scene | Difusion CCM + voxeles, pipeline multi-etapa | Imagen unica + mascaras por instancia | CCM, voxeles, mallas por objeto y escena | MIT (propio) | no disponible |
+| Alternativas de image-to-3D | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone en la informacion proporcionada de datos verificables de modelos comparables (parametros, contexto, benchmarks o disponibilidad), por lo que no se incluye una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo de image-to-GLB: es una unica etapa del pipeline. Necesita imagenes con mascaras por instancia ya preparadas por la etapa de segmentacion, y sus salidas requieren un backend de malla y las etapas de construccion de escena.
-- Requiere descargar y configurar checkpoints de terceros para segmentacion, profundidad y generacion de malla, con entornos especificos por etapa, lo que aumenta la complejidad de despliegue y el consumo de recursos.
-- La licencia no esta declarada en el repositorio. Sin licencia explicita no hay autorizacion clara para uso comercial, por lo que cualquier integracion en producto deberia aclararse antes con los autores.
-- No se publican benchmarks ni evaluaciones cuantitativas, de modo que la calidad de reconstruccion no puede verificarse a partir de la informacion disponible.
-- El repositorio no presenta descargas ni likes, y su fecha de creacion declarada es futura respecto a la fecha habitual de consulta, lo que sugiere escasa o nula validacion por parte de la comunidad.
-- La reconstruccion depende de la profundidad monocular y de la segmentacion: errores u oclusiones severas en esas etapas se propagan a la geometria final, y objetos muy delgados, transparentes o reflectantes son casos tipicamente problematicos en este tipo de metodos.
-- Se observan dos organizaciones distintas en los enlaces de GitHub del autor (`vast-enterprise` y `VAST-AI-Research`), lo que puede indicar una migracion del proyecto; conviene verificar cual es el repositorio canonico y si el codigo y los identificadores de checkpoints de terceros siguen vigentes.
-- No se declaran idiomas soportados porque el modelo no procesa lenguaje natural; no debe esperarse ninguna capacidad textual, de tool calling ni de agentes.
+- El checkpoint no es un modelo autonomo de imagen a GLB: requiere una imagen de escena y mascaras por instancia generadas por la etapa de segmentacion, ademas de checkpoints de terceros para profundidad y malla.
+- Depende de varios componentes externos (segmentacion, profundidad, malla) cuyas licencias y terminos de uso son independientes de la licencia MIT del proyecto.
+- Al ser un modelo de reconstruccion desde vista unica, la geometria de las partes ocluidas es inferida y puede ser incorrecta o inconsistente.
+- Riesgo de artefactos en objetos con geometria compleja, materiales reflectantes o iluminacion ambigua, aunque no se documentan tasas de error en la informacion disponible.
+- No se documentan sesgos conocidos ni evaluaciones de robustez por dominio.
+- No se especifican limitaciones de idioma porque el modelo no procesa texto.
+- La licencia MIT cubre el codigo y artefactos originales, pero el uso comercial del pipeline completo debe revisar las licencias de los modelos de terceros integrados.
+- El repositorio incluye dos checkpoints; usar el de preentrenamiento para inferencia en lugar del de la etapa 2 puede dar resultados de menor calidad.
+- No hay datos publicados de latencia, throughput ni consumo de VRAM, lo que dificulta el dimensionamiento en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Yang-Tian/Mira-Scene
-- Repositorio GitHub citado en la model card: https://github.com/vast-enterprise/Mira-Scene
+- Repositorio GitHub (vast-enterprise): https://github.com/vast-enterprise/Mira-Scene
+- Repositorio GitHub (VAST-AI-Research): https://github.com/VAST-AI-Research/Mira-Scene
 - Guia de entorno y checkpoints: https://github.com/VAST-AI-Research/Mira-Scene/blob/main/infer_scripts/docs/environment.md#checkpoint-download-and-configuration
+- Ejemplo de ajuste fino: https://github.com/vast-enterprise/Mira-Scene/blob/main/example_train/README.md
+- Licencia MIT: https://github.com/VAST-AI-Research/Mira-Scene/blob/main/LICENSE

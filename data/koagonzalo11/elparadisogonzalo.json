@@ -5,8 +5,8 @@
   "author": "Koagonzalo11",
   "url": "https://huggingface.co/Koagonzalo11/Elparadisogonzalo",
   "created_at": "2025-08-20T12:10:23.000Z",
-  "updated_at": "2026-09-15T19:15:46.000Z",
-  "license": "apache-2.0",
+  "updated_at": "2026-12-06T15:41:00.000Z",
+  "license": "other",
   "license_family": "oss",
   "pipeline_tag": null,
   "library": "espnet",
@@ -14,7 +14,8 @@
     "en"
   ],
   "tags": [
-    "doi:10.57967/hf/10368",
+    "doi:10.57967/hf/12192",
+    "license:other",
     "region:us"
   ],
   "likes": 1,
@@ -28,7 +29,7 @@
   "base_model": "deepseek-ai/DeepSeek-V4.1-Flash",
   "formats": [],
   "is_conversational": false,
-  "gated": true,
+  "gated": false,
   "disabled": false,
   "removed": false,
   "removed_at": null,

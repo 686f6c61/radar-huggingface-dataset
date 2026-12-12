@@ -2,100 +2,110 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-EQ3DHB es una cuantización del checkpoint BF16 Qwen/Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de la familia Qwen4, publicada por el usuario Franjarjar. No se trata de un modelo nuevo entrenado desde cero, sino de una conversión de pesos al formato EQ (LaneQuant), propietario del motor de inferencia Espetero, diseñado específicamente para Apple silicon y Metal. Su relevancia radica en que comprime un modelo MoE de gran tamaño hasta 42,8 GB en disco (19,8 GB residentes en memoria de GPU) manteniendo una divergencia KL media de 0,0509 frente al modelo BF16 de referencia.
+Qwen4-35B-A3B-EQ3DHB es una cuantización del modelo Qwen4-35B-A3B (desarrollado por Alibaba Qwen) publicada por el usuario Franjarjar. Se trata de una versión comprimida en el formato propietario EQ (LaneQuant), nativo del motor de inferencia Espetero, diseñado específicamente para Apple Silicon y Metal. El objetivo es ejecutar un modelo de mezcla de expertos de gran tamaño en hardware de consumo de Apple con un equilibrio razonable entre calidad y uso de memoria.
 
-El modelo base conserva una arquitectura MoE con 27.885.803.683 parámetros totales según los pesos safetensors del repositorio, aunque la nomenclatura del autor indica 35B y 3B activos. La cuantización aplica 3 bits a las proyecciones gate/up de los expertos enrutados (con codebook de 8 entradas por experto, y de 16 entradas en las capas 0-3 y 36-39), 4 bits a las proyecciones down, y 8 bits al resto de matrices (atención, atención lineal, experto compartido, hiperconexiones). Incluye la cabeza MTP pero no la torre de visión, por lo que es un modelo exclusivamente de texto.
+El modelo base es un transformer de mezcla de expertos (MoE) con 27.885.803.683 parámetros reales en los pesos safetensors, aunque el nombre comercial indica 35B totales y 3B activos. La cuantización EQ3DHB emplea códigos de 3 a 8 bits con codebooks ajustados por experto, escalas de 8 bits con signo por cada 16 entradas y escalas fp16 por cada 256, una disposición pensada para que cada lane de los kernels matriciales de la GPU de Apple necesite una sola escala por paso.
 
-El interés práctico está en que permite ejecutar un MoE de esta escala en un Mac con 36 GB de memoria unificada, algo imposible con los pesos BF16 originales. La contrapartida es que el formato EQ solo lo carga Espetero: ni llama.cpp, ni MLX, ni transformers pueden leer estos pesos, lo que limita su portabilidad fuera del ecosistema Apple.
+La relevancia de esta ficha radica en que permite evaluar un modelo MoE grande en un Mac Studio sin depender de CUDA ni de servidores con GPUs dedicadas. El repositorio ocupa 42,8 GB en disco, de los cuales solo 19,8 GB residen en memoria de GPU, y la tabla n-gram de 23,0 GB permanece en disco leída mediante mmap. La licencia es Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture-of-experts) con atención lineal y experto compartido |
-| Parametros totales | 27.885.803.683 (según safetensors); el autor lo denomina 35B |
-| Parametros activos | 3B (según nomenclatura A3B del modelo base) |
-| Longitud de contexto | no disponible (el modelo base se sirve con prompts de hasta 32K en las pruebas del autor) |
-| Tipos de cuantizacion | EQ (LaneQuant): 3-bit con codebook de 8 entradas por experto en gate/up; 4-bit con codebook de 16 en down; 8-bit en atención, atención lineal, experto compartido e hiperconexiones; routers y norms en BF16; embedding y LM head MLX affine 8-bit; tabla n-gram MLX affine 8-bit; cabeza MTP con expertos 4-bit EQ y resto 8-bit EQ |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer de mezcla de expertos (MoE), según tag `qwen4_moe`; incluye atención lineal, expertos compartidos, hyper-connections y cabecera MTP |
+| Parámetros totales | 27.885.803.683 (dato real de safetensors); el nombre comercial indica 35B |
+| Parámetros activos | 3B (según el nombre del modelo base, no verificado en la información disponible) |
+| Longitud de contexto | No disponible de forma explícita; se documenta prefill de 32K tokens y decodificación a 128 tokens de contexto en benchmarks |
+| Tipos de cuantización | EQ3DHB: expertos enrutados gate/up a 3 bits con codebook de 8 entradas por experto (4 bits en capas 0-3 y 36-39), down projections a 4 bits con codebook de 16 entradas, resto de matrices a 8 bits EQ, embeddings y LM head MLX affine 8 bits, routers y norms BF16, tabla n-gram MLX affine 8 bits, cabecera MTP con expertos a 4 bits |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato EQ nativo de Espetero) |
+| Formato de pesos | safetensors (formato EQ nativo de Espetero, no compatible con llama.cpp ni MLX estándar) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con atención lineal y experto compartido, según se deduce de las matrices mencionadas en la model card (atención, atención lineal, experto compartido, hiperconexiones). La cuantización no altera la arquitectura: redistribuye la precisión numérica de cada matriz según su sensibilidad. Los expertos enrutados se codifican individualmente con su propio pase de GPTQ, usando la matriz E[x x^T] de cada experto para las proyecciones down (encogida hacia su diagonal en expertos con pocas filas) y la E[x x^T] de la entrada del router escalada por experto para gate/up. Este GPTQ por experto reduce la KLD del archivo un 6,8 % (intervalo del 95 %: -7,9 % a -5,7 %) frente al mismo layout sin él.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con atención lineal, expertos compartidos, hyper-connections y una cabecera MTP (multi-token prediction) para decodificación especulativa. La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo original. Esta ficha se centra en la cuantización, no en el entrenamiento del base.
 
-La calibración se realizó con el forward propio de Espetero sobre `calibration_v5.txt` de mlx-lm: 112.860 tokens en 55 ventanas de 2048. Las estadísticas capturadas incluyen E[x x^T] por entrada, E[x x^T] por experto para su proyección down y el recuento de filas enrutadas a cada experto. La innovación técnica destacable es el formato EQ: códigos de 3 a 8 bits con escala de 8 bits con signo por cada 16 entradas y escala fp16 por cada 256, con los 16 inputs de una escala elegidos para que cada lane de los kernels matriciales de la GPU de Apple necesite una escala por paso. La tabla n-gram de embedding por capa (23,0 GB) permanece en disco y se lee por mmap.
+La innovación técnica principal de esta versión es el formato EQ (LaneQuant), que organiza los códigos de cuantización para alinear las escalas con los lanes de los kernels matriciales de Metal. Cada experto enrutado se codifica con su propia pasada GPTQ, y los expertos de gate/up usan codebooks ajustados por experto (8 entradas, o 4 bits en las capas 0-3 y 36-39). El resultado es un archivo que ocupa 42,8 GB en disco pero solo 19,8 GB en memoria de GPU, con la tabla n-gram de 23,0 GB leída desde disco por mmap. La torre de visión no está incluida, por lo que este archivo es solo de texto.
 
 ## Capacidades
 
-- Generación de texto: modelo de pipeline text-generation, sin torre de visión incluida.
-- Razonamiento y matemáticas: capacidades heredadas del modelo base, no verificadas de forma independiente en esta cuantización.
-- Generación de código: el conjunto de evaluación de la cuantización incluye dos sets de código, lo que sugiere competencia en este dominio.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; la evaluación de calidad usa WikiText-2, prosa en inglés y sets de código.
-- Cabeza MTP (multi-token prediction) incluida, usada para decodificación especulativa con una tasa de aceptación de borradores de 0,45 en este archivo.
-- Servicio compatible con clientes OpenAI, Anthropic y Ollama a través de `espetero serve`.
+- Generación de texto y razonamiento de propósito general, heredados del modelo base Qwen4-35B-A3B.
+- Capacidad de mezcla de expertos con 3B parámetros activos, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamaño total.
+- Cabecera MTP incluida, que permite decodificación especulativa y aumenta el throughput servido (de 93 a 117 tok/s en el benchmark del autor).
+- Soporte de contexto largo: el autor documenta prefill de 32K tokens en 22,0 s y decodificación a 83 tok/s en ese contexto.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Tool calling, function calling y comportamiento agéntico: no documentados en la información disponible.
+- Modo thinking, visión o audio: no disponibles; la torre de visión está explícitamente excluida.
 
 ## Casos de uso
 
-- Inferencia local en Mac de 36 GB o más: el modelo cabe con 19,8 GB en memoria de GPU y 23,0 GB de tabla n-gram leída por mmap desde disco, lo que permite ejecutar un MoE de 27,9B parámetros en hardware de consumo Apple.
-- Asistente de código en estación de trabajo: con 93 tok/s de decodificación y 1.849 tok/s de prefill en un M4 Max, es viable para autocompletado y revisión de código en local sin conexión a la nube.
-- Procesamiento de documentos largos: el autor reporta 22,0 s para un prompt de 32K tokens y 83 tok/s de decodificación a esa longitud, adecuado para resumir o consultar documentos extensos.
-- Servicio multi-cliente ligero: `espetero batch` con 16 prompts de chat alcanza 117 tok/s servidos con MTP, suficiente para un equipo pequeño o uso personal con interfaz web en `127.0.0.1:8080`.
-- Prototipado de agentes conversacionales: la compatibilidad con clientes OpenAI, Anthropic y Ollama permite conectar frameworks existentes sin adaptadores propios.
-- Evaluación de cuantizaciones: sirve como referencia práctica para comparar el equilibrio calidad/velocidad entre los cuatro archivos EQ publicados (EQ6H, EQ5DH, EQ4DHB y este EQ3DHB).
+- Inferencia local en Apple Silicon: el modelo cabe en 19,8 GB de memoria de GPU en un Mac Studio M4 Max de 128 GB, lo que permite ejecutar un MoE de 27,9B parámetros reales en hardware de consumo sin GPUs NVIDIA.
+- Asistentes de texto de contexto largo: con prefill de 32K tokens en 22 s y decodificación a 83 tok/s en ese contexto, es adecuado para resumir documentos extensos o mantener conversaciones multi-turno con historial amplio.
+- Servicio por lotes en local: el modo `espetero batch` con 16 prompts de chat alcanza 117 tok/s servidos con MTP, útil para procesar colas de peticiones en un equipo de escritorio.
+- Prototipado de aplicaciones de razonamiento: la calidad medida (KLD media 0,0509 y Top-1 del 93,0 % frente al BF16) es suficiente para tareas de generación donde no se exige fidelidad bit a bit al modelo original.
+- Evaluación comparativa de cuantizaciones: el autor publica métricas KLD y Top-1 frente a GGUF y MLX, lo que permite usar este archivo como referencia en estudios de compresión.
+- Desarrollo y pruebas de motores de inferencia: al ser un formato nativo de Espetero, sirve para validar el motor en Metal y comparar rendimiento entre variantes EQ3, EQ4, EQ5 y EQ6.
+- Despliegue en entornos sin CUDA: equipos de investigación con Mac pueden ejecutar el modelo sin depender de infraestructura cloud con GPUs dedicadas.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card, medidos sobre un Mac Studio M4 Max de 128 GB con Espetero `f8409b4`. La KLD se calcula frente al modelo BF16 con activaciones fp32 sobre 258.048 tokens (64 ventanas de 4096: WikiText-2 test, prosa en inglés y dos sets de código).
+Datos publicados por el autor de la cuantización, medidos contra el modelo BF16 con activaciones fp32 sobre 64 ventanas. La tabla compara las cuatro variantes EQ del mismo autor.
 
-| Metrica | EQ6H | EQ5DH | EQ4DHB | EQ3DHB (este) |
-|---|---:|---:|---:|---:|
-| Tamano en disco | 53,2 GB | 50,5 GB | 46,5 GB | 42,8 GB |
-| Memoria de GPU | 30,2 GB | 27,4 GB | 23,5 GB | 19,8 GB |
-| KLD media | 0,0135 | 0,0161 | 0,0253 | 0,0509 |
-| KLD mediana | 0,0020 | 0,0024 | 0,0039 | 0,0078 |
-| KLD p99 | 0,170 | 0,208 | 0,332 | 0,693 |
-| Top-1 | 96,2 % | 95,9 % | 94,9 % | 93,0 % |
-| Decodificacion (tok/s) | 90 | 90 | 92 | 93 |
-| Servido con MTP (tok/s) | 117 | 119 | 120 | 117 |
+| Archivo | En disco | En memoria GPU | KLD media | KLD mediana | KLD p99 | Top-1 | Decode (tok/s) | Servido con MTP (tok/s) |
+|:--|--:|--:|--:|--:|--:|--:|--:|--:|
+| EQ6H | 53,2 GB | 30,2 GB | 0,0135 | 0,0020 | 0,170 | 96,2 % | 90 | 117 |
+| EQ5DH | 50,5 GB | 27,4 GB | 0,0161 | 0,0024 | 0,208 | 95,9 % | 90 | 119 |
+| EQ4DHB | 46,5 GB | 23,5 GB | 0,0253 | 0,0039 | 0,332 | 94,9 % | 92 | 120 |
+| EQ3DHB (este archivo) | 42,8 GB | 19,8 GB | 0,0509 | 0,0078 | 0,693 | 93,0 % | 93 | 117 |
 
-Rendimiento adicional de este archivo: prefill de 1.849 tok/s con prompt de 2048 tokens, 22,0 s para un prompt de 32K y 83 tok/s de decodificación a 32K de contexto. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Comparación con cuantizaciones GGUF de unsloth y MLX de mlx-community, ordenadas de menor a mayor tamaño sin la tabla n-gram:
+
+| Archivo | En disco | Sin tabla n-gram | KLD media | KLD mediana | KLD p99 | Top-1 |
+|:--|--:|--:|--:|--:|--:|--:|
+| unsloth UD-Q3_K_XL (GGUF) | 30,9 GB | 19,4 GB | 0,0410 | 0,0076 | 0,509 | 93,2 % |
+| mlx-community 4bit (MLX) | 31,3 GB | 19,7 GB | 0,3174 | 0,0729 | 3,329 | 81,8 % |
+| EQ3DHB (este archivo) | 42,8 GB | 19,8 GB | 0,0509 | 0,0078 | 0,693 | 93,0 % |
+| mlx-community oQ4e-mtp (MLX) | 34,3 GB | 21,5 GB | 0,0406 | 0,0067 | 0,532 | 93,4 % |
+| EQ4DHB | 46,5 GB | 23,5 GB | 0,0253 | 0,0039 | 0,332 | 94,9 % |
+| unsloth UD-Q4_K_XL (GGUF) | 36,2 GB | 24,7 GB | 0,0262 | 0,0043 | 0,325 | 94,6 % |
+| EQ5DH | 50,5 GB | 27,4 GB | 0,0161 | 0,0024 | 0,208 | 95,9 % |
+| unsloth UD-Q5_K_XL (GGUF) | 43,2 GB | 27,8 GB | 0,0179 | 0,0027 | 0,226 | 95,7 % |
+| mlx-community 6bit (MLX) | 45,1 GB | 28,5 GB | 0,0289 | 0,0053 | 0,342 | 94,3 % |
+| unsloth UD-Q6_K (GGUF) | 50,9 GB | 29,2 GB | 0,0158 | 0,0024 | 0,197 | 95,9 % |
+| mlx-community oQ6e-mtp (MLX) | 47,8 GB | 29,9 GB | 0,0147 | 0,0022 | 0,186 | 96,1 % |
+| EQ6H | 53,2 GB | 30,2 GB | 0,0135 | 0,0020 | 0,170 | 96,2 % |
+
+Velocidad medida en un Mac Studio M4 Max de 128 GB con Espetero en el commit `f8409b4`, una ejecución exclusiva por archivo. La decodificación se mide con una secuencia y contexto de 128 tokens; el modo servido con MTP usa 16 prompts de chat enviados de uno en uno con aceptación de borradores de 0,45 para este archivo. El prefill de 2048 tokens se realiza a 1.849 tok/s.
 
 ## Requisitos de hardware
 
-- Memoria: mínimo 36 GB de memoria unificada en Mac; el autor recomienda EQ4DHB a partir de 48 GB.
-- VRAM efectiva: 19,8 GB en memoria de GPU, más 23,0 GB de tabla n-gram leída por mmap desde disco.
-- GPU: exclusivamente Apple silicon con Metal; no hay soporte para A100, H100 ni RTX.
-- Consumer GPU: no compatible con GPUs discretas NVIDIA o AMD.
-- Despliegue: Espetero 0.3.1 o superior (`brew install JarJarFran/espetero/espetero`); no es compatible con llama.cpp, MLX ni transformers.
-- Throughput: 93 tok/s de decodificación a contexto de 128 tokens; 117 tok/s servido con MTP; 83 tok/s a 32K de contexto.
-- Latencia de prefill: 1.849 tok/s a 2048 tokens; 22,0 s para 32K tokens.
+- VRAM estimada: 19,8 GB de memoria de GPU para este archivo, más 23,0 GB de tabla n-gram en disco accedida por mmap. El total en disco es de 42,8 GB.
+- GPU recomendadas: Apple Silicon con memoria unificada suficiente; el autor mide en un Mac Studio M4 Max de 128 GB. No está pensado para GPUs NVIDIA ni CUDA.
+- Cabe en hardware de consumo de Apple: sí, en equipos con al menos 32 GB de memoria unificada, aunque el autor no documenta el mínimo exacto.
+- Opciones de despliegue: exclusivamente el motor Espetero (https://github.com/JarJarFran/espetero), que implementa el formato EQ y la lectura por mmap. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: prefill de 1.849 tok/s a 2048 tokens, 22,0 s para un prompt de 32K tokens, decodificación de 93 tok/s a 128 tokens de contexto y 83 tok/s a 32K. Servido con MTP: 117 tok/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-EQ3DHB | 27,9B (3B activos) | no disponible | KLD 0,0509 vs BF16 | Apache 2.0 | Solo Espetero / Apple silicon |
-| Qwen4-35B-A3B-EQ4DHB | 27,9B (3B activos) | no disponible | KLD 0,0253 vs BF16 | Apache 2.0 | Solo Espetero / Apple silicon |
-| Qwen4-35B-A3B (BF16) | 27,9B (3B activos) | no disponible | Referencia | Apache 2.0 | transformers, MLX, vLLM |
-| Qwen4-35B-A3B-EQ6H | 27,9B (3B activos) | no disponible | KLD 0,0135 vs BF16 | Apache 2.0 | Solo Espetero / Apple silicon |
+| Modelo | Parámetros | Contexto | KLD media | Top-1 | Licencia | Formato / motor |
+|:--|:--|:--|--:|--:|:--|:--|
+| EQ3DHB (este archivo) | 27,9B reales (3B activos) | 32K documentado en benchmarks | 0,0509 | 93,0 % | Apache 2.0 | safetensors EQ / Espetero |
+| unsloth UD-Q3_K_XL | mismo base | no disponible | 0,0410 | 93,2 % | Apache 2.0 | GGUF / llama.cpp |
+| mlx-community oQ4e-mtp | mismo base | no disponible | 0,0406 | 93,4 % | Apache 2.0 | MLX / mlx-lm |
+| mlx-community 4bit | mismo base | no disponible | 0,3174 | 81,8 % | Apache 2.0 | MLX / mlx-lm |
 
-La comparación con alternativas de otros fabricantes no está disponible en la información proporcionada.
+La comparación se limita a cuantizaciones del mismo modelo base porque la información proporcionada no incluye modelos de otras familias con los que contrastar. EQ3DHB ocupa menos memoria de GPU (19,8 GB) que EQ4DHB (23,5 GB) y EQ5DH (27,4 GB), con una degradación de calidad mayor (KLD media 0,0509 frente a 0,0253 y 0,0161). Frente a la cuantización MLX de 4 bits, EQ3DHB ofrece una calidad muy superior (Top-1 93,0 % frente a 81,8 %) con un tamaño en memoria similar.
 
 ## Limitaciones y advertencias
 
-- Portabilidad nula: el formato EQ solo lo carga Espetero; llama.cpp, MLX y transformers no pueden leer estos pesos.
-- Solo Apple silicon: requiere Metal y un Mac con 36 GB o más de memoria unificada.
-- Pérdida de calidad medible: KLD media de 0,0509 y p99 de 0,693, con un Top-1 del 93,0 % frente al BF16; la cola de divergencia es notablemente peor que en EQ4DHB (p99 de 0,332).
-- Sin visión: la torre de visión no está incluida, por lo que es un modelo exclusivamente de texto.
-- Idiomas no declarados: la model card no especifica idiomas soportados y la evaluación se limita a inglés y código.
-- Riesgo de alucinación: inherente al modelo base; no se han publicado evaluaciones específicas de factualidad para esta cuantización.
-- Sesgos: no documentados en la información disponible; hereda los del checkpoint Qwen4-35B-A3B.
-- Licencia Apache 2.0 permite uso comercial, pero la práctica está condicionada por la dependencia del motor Espetero y del hardware Apple.
-- Madurez: repositorio con 0 descargas y 0 likes en el momento de la consulta; creado y actualizado el 8 de diciembre de 2026.
+- La cuantización a 3 bits introduce una degradación medible: KLD media de 0,0509 y p99 de 0,693, frente a 0,0135 y 0,170 de EQ6H. Para tareas que exijan alta fidelidad al BF16, conviene usar EQ4DHB o EQ5DH.
+- El archivo es solo de texto: la torre de visión no está incluida, por lo que no admite entradas de imagen.
+- Compatibilidad restringida: el formato EQ solo funciona con el motor Espetero en Apple Silicon. No se puede cargar en llama.cpp, Ollama, vLLM, TGI ni mlx-lm.
+- La tabla n-gram de 23,0 GB permanece en disco y se lee por mmap; el rendimiento depende de la velocidad del almacenamiento y puede degradarse en discos lentos.
+- No hay información sobre sesgos, alucinación ni comportamiento multilingüe específico de esta cuantización; estos riesgos se heredan del modelo base y no están documentados en la información disponible.
+- El autor no documenta el mínimo de memoria unificada necesario; 19,8 GB en GPU más el sistema operativo y el resto de procesos sugieren al menos 32 GB, pero no está confirmado.
+- El repositorio tiene 56 descargas y 0 likes en el momento de la consulta, por lo que la validación por parte de la comunidad es muy limitada.
+- La licencia Apache 2.0 permite uso comercial, pero el formato y el motor Espetero son proyectos del mismo autor; conviene revisar su licencia y madurez antes de usarlo en producción.
 
 ## Enlaces
 
@@ -103,6 +113,11 @@ La comparación con alternativas de otros fabricantes no está disponible en la 
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Motor Espetero: https://github.com/JarJarFran/espetero
 - Documentación del formato EQ: https://github.com/JarJarFran/espetero/blob/main/docs/eq.md
-- Cuantización EQ6H: https://huggingface.co/Franjarjar/Qwen4-35B-A3B-EQ6H
-- Cuantización EQ5DH: https://huggingface.co/Franjarjar/Qwen4-35B-A3B-EQ5DH
-- Cuantización EQ4DHB: https://huggingface.co/Franjarjar/Qwen4-35B-A3B-EQ4DHB
+- Variante EQ6H: https://huggingface.co/Franjarjar/Qwen4-35B-A3B-EQ6H
+- Variante EQ5DH: https://huggingface.co/Franjarjar/Qwen4-35B-A3B-EQ5DH
+- Variante EQ4DHB: https://huggingface.co/Franjarjar/Qwen4-35B-A3B-EQ4DHB
+- GGUF de unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- MLX 4bit: https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit
+- MLX 6bit: https://huggingface.co/mlx-community/Qwen4-35B-A3B-6bit
+- MLX oQ4e-mtp: https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ4e-mtp
+- MLX oQ6e-mtp: https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ6e-mtp

@@ -2,51 +2,50 @@
 
 ## Resumen
 
-saif-9b-r2 es un modelo de lenguaje conversacional de aproximadamente 8.950 millones de parametros (8,95 B), publicado por el usuario GyrTech y cuantizado en formato GGUF por mradermacher. El repositorio que nos ocupa no contiene los pesos originales, sino una coleccion de cuantizaciones estaticas generadas a partir del modelo base, pensadas para su uso con llama.cpp y herramientas compatibles como Ollama o LM Studio. La model card del repositorio cuantizado es practicamente inexistente: solo incluye metadatos de la herramienta de conversion y un enlace al modelo original.
+saif-9b-r2-GGUF es la version cuantizada en formato GGUF del modelo GyrTech/saif-9b-r2, un modelo de lenguaje de aproximadamente 8.950 millones de parametros (8,95 B) publicado bajo licencia Apache 2.0 y orientado a tareas de toma de decisiones (decision-making). La cuantizacion la mantiene mradermacher, un autor habitual de repositorios GGUF en Hugging Face que distribuye versiones estaticas de modelos para su uso con llama.cpp y herramientas compatibles. El modelo base esta etiquetado como conversational y en ingles, y el repositorio declara compatibilidad con endpoints.
 
-La relevancia de esta ficha es limitada y debe interpretarse con cautela. No hay informacion publicada sobre arquitectura interna, datos de entrenamiento, licencia, idiomas o rendimiento. Los unicos datos verificables son el numero de parametros (8.953.803.264, extraido de los safetensors del modelo original), el tamano del repositorio (81,9 GB, coherente con la suma de todas las cuantizaciones) y la lista de variantes GGUF disponibles.
+El interes practico de este repositorio es que ofrece el modelo original en una bateria de cuantizaciones que van desde Q2_K (4,0 GB) hasta f16 (18,0 GB), lo que permite desplegarlo en hardware muy diverso, desde GPUs de consumo modestas hasta estaciones de trabajo. Al tratarse de una cuantizacion estatica y no de una version con imatrix o pesos ponderados, la calidad relativa de cada nivel sigue el comportamiento estandar de las cuantizaciones K-quant de llama.cpp.
 
-Se trata, por tanto, de un modelo conversacional de gama media (entorno a 9 B) sin documentacion tecnica publica. Cualquier evaluacion de su calidad debe hacerse mediante pruebas empiricas directas, no a partir de la informacion del repositorio.
+No se dispone de informacion publica detallada sobre la arquitectura interna, los datos de entrenamiento ni los resultados de benchmarks del modelo base en la informacion proporcionada, por lo que esta ficha se limita a los datos verificables del repositorio y marca explicitamente como "no disponible" todo aquello que no consta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (modelo base GyrTech/saif-9b-r2; probablemente transformer decoder-only, sin confirmar) |
 | Parametros totales | 8.953.803.264 (8,95 B) |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Parametros activos | no aplica (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas) |
-| Tamano del repositorio | 81,9 GB |
-| Modelo base | GyrTech/saif-9b-r2 |
-| Herramienta de cuantizacion | llama.cpp (quantize_version 2, convert_type hf) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | en (segun model card); resto no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (repo de cuantizaciones); el modelo base en transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo base. El unico indicio tecnico es el recuento de parametros (8,95 B), que situa al modelo en la categoria de transformers densos de gama media, aunque no puede confirmarse que sea un transformer denso convencional ni descartarse variantes como MoE o arquitecturas hibridas.
+No se ha publicado en la informacion disponible la arquitectura concreta del modelo base GyrTech/saif-9b-r2 mas alla de su integracion con la libreria transformers y su etiqueta "decision-making". El recuento real de parametros (8.953.803.264) procede de los pesos en safetensors del modelo base, lo que confirma un tamano cercano a 9 B. No constan detalles sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF/DPO ni innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, etc.).
 
-Tampoco hay datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Los metadatos del repositorio cuantizado solo confirman que la conversion se realizo desde pesos en formato Hugging Face (convert_type: hf) mediante la version 2 del pipeline de cuantizacion de llama.cpp, sin tensor de salida cuantizado de forma parcial (output_tensor_quantised: 1).
+El repositorio que nos ocupa es una conversion a GGUF realizada por mradermacher con `convert_type: hf` y cuantizacion de tensores de salida (`output_tensor_quantised: 1`, `quantize_version: 2`). Se trata de cuantizaciones estaticas: el autor indica que las versiones ponderadas/imatrix no estan disponibles por el momento. La calidad de cada nivel sigue los graficos de perplejidad habituales de las K-quants de llama.cpp; el propio autor recomienda Q4_K_S y Q4_K_M como opciones rapidas y Q8_0 como mejor calidad.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la unica capacidad confirmada por la etiqueta "conversational" del repositorio.
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" sugiere que puede servirse mediante la infraestructura de Inference Endpoints de Hugging Face o APIs compatibles.
-- Soporte de tool calling: no disponible.
+- Generacion de texto conversacional: el modelo esta etiquetado como "conversational" y "decision-making", orientado a dialogos y a la resolucion de decisiones.
+- Razonamiento y toma de decisiones: la etiqueta principal del modelo sugiere un ajuste especifico para tareas de decision, aunque no se detallan los metodos de entrenamiento.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Capacidades multilingues: la model card declara unicamente ingles (`en`); no consta soporte de otros idiomas.
+- Capacidades especiales (vision, audio, modo thinking): no disponible.
+- Compatibilidad con endpoints: el repositorio incluye la etiqueta `endpoints_compatible`.
 
 ## Casos de uso
 
-- Prototipado local de asistentes conversacionales: gracias a las cuantizaciones Q4_K_M y Q5_K_M, el modelo puede ejecutarse en equipos de consumo con llama.cpp u Ollama, lo que permite validar flujos de chat multi-turno antes de invertir en infraestructura mayor.
-- Despliegue en entornos con GPU de gama media: la variante Q4_K_M ocupa aproximadamente 5,4 GB, lo que permite servir el modelo en GPUs de 8 GB de VRAM con contexto moderado, adecuado para aplicaciones de chat internas.
-- Evaluacion comparativa de modelos de 9 B: al disponer de una escalera completa de cuantizaciones (de Q2_K a f16), el repositorio sirve para medir el impacto de la cuantizacion en la calidad de las respuestas sobre un mismo modelo base.
-- Generacion de texto offline en estaciones de trabajo sin conectividad: el formato GGUF permite distribuir el modelo como un unico fichero y ejecutarlo sin dependencias de red, util en entornos aislados.
-- Integracion en pipelines de inferencia con llama.cpp: la API compatible con OpenAI de llama-server permite sustituir un backend en la nube por este modelo local sin reescribir el codigo de la aplicacion.
-- Experimentacion docente y de investigacion: el tamano manejable y la disponibilidad de cuantizaciones ligeras (Q2_K, Q3_K_S) facilitan su uso en aulas o laboratorios con hardware modesto, siempre que se acepte la ausencia de garantias documentales sobre licencia y calidad.
+- Asistentes conversacionales en ingles: el modelo puede gestionar dialogos multi-turno en ingles gracias a su naturaleza conversacional; su tamano de 9 B permite desplegarlo en una sola GPU con cuantizaciones Q4 o Q5.
+- Sistemas de apoyo a la decision: dado el etiquetado "decision-making", encaja en flujos donde se pide al modelo comparar opciones, priorizar alternativas o justificar una eleccion, siempre con validacion humana.
+- Despliegue en hardware de consumo: con Q4_K_M (5,8 GB) o Q4_K_S (5,5 GB) cabe en GPUs de 8 GB de VRAM, lo que permite prototipado local con llama.cpp u Ollama.
+- Clasificacion y triaje de texto: por su tamano contenido y licencia permisiva, puede usarse para categorizar tickets, correos o incidencias en ingles dentro de un pipeline propio.
+- Generacion de borradores y resumenes: util para redactar respuestas o condensar documentos en ingles en entornos donde no se requiere un modelo de frontera.
+- Experimentacion e investigacion: la licencia Apache 2.0 y la disponibilidad de cuantizaciones desde Q2_K hasta f16 facilitan estudios comparativos de calidad frente a tamano en entornos academicos.
+- Integracion en aplicaciones locales/edge: el formato GGUF y el rango de cuantizaciones permiten ejecutarlo en portatiles o mini-PC sin GPU dedicada usando Q2_K o Q3_K_S.
 
 ## Benchmarks y rendimiento
 
@@ -54,35 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun cuantizacion y contexto):
-  - f16: ~18 GB
-  - Q8_0: ~9,5 GB
-  - Q6_K: ~7,4 GB
-  - Q5_K_M: ~6,4 GB
-  - Q4_K_M: ~5,4 GB
-  - Q3_K_M: ~4,4 GB
-  - Q2_K: ~3,4 GB
-- GPU recomendadas: para f16, A100 40 GB o H100; para Q8_0, RTX 4090 (24 GB) o A10G (24 GB); para Q4_K_M, RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4070.
-- Cabe en GPU de consumo: si, desde Q4_K_M en adelante en GPUs de 8-12 GB, y las variantes Q2_K y Q3_K_S en GPUs de 6 GB con contexto reducido.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama, LM Studio, text-generation-webui; vLLM y TGI requieren los pesos originales en safetensors, no las cuantizaciones GGUF.
-- Latencia y throughput: no disponible.
+- VRAM estimada segun cuantizacion: Q2_K ~4,0 GB; Q3_K_S ~4,4 GB; Q3_K_M ~4,8 GB; Q3_K_L ~5,1 GB; IQ4_XS ~5,4 GB; Q4_K_S ~5,5 GB; Q4_K_M ~5,8 GB; Q5_K_S ~6,4 GB; Q5_K_M ~6,6 GB; Q6_K ~7,5 GB; Q8_0 ~9,6 GB; f16 ~18,0 GB. Hay que anadir el espacio para el contexto KV cache.
+- GPU recomendadas: para Q4_K_M basta una RTX 3060/4060 de 8 GB o superior; Q8_0 requiere 12 GB o mas (RTX 4070 Ti, RTX 4080, RTX 4090); f16 requiere 24 GB (RTX 3090/4090, A100, H100).
+- Cabe en GPU de consumo: si, en todas las cuantizaciones hasta Q8_0 en GPUs de 12 GB o mas; Q4_K_M en GPUs de 8 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el modelo base puede servirse con vLLM o TGI en formato safetensors.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion sobre arquitectura, contexto, licencia ni rendimiento del modelo base, por lo que cualquier comparacion con alternativas de la misma categoria (por ejemplo, Llama 3.1 8B, Mistral 7B o Qwen2.5 7B) careceria de base verificable.
+No se dispone de datos de benchmarks ni de especificaciones del modelo base que permitan una comparacion rigurosa con alternativas de la misma categoria. Se indica "no disponible".
+
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| saif-9b-r2-GGUF (este) | 8,95 B | no disponible | Apache 2.0 | GGUF |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card tecnica, ni informacion sobre datos de entrenamiento, sesgos o mitigaciones.
-- Licencia desconocida: no se puede confirmar si el uso comercial esta permitido. Antes de cualquier despliegue en produccion es imprescindible contactar con el autor del modelo base (GyrTech) o consultar el repositorio original.
-- Idiomas no declarados: se desconoce la cobertura linguistica real, por lo que el rendimiento en castellano no esta garantizado.
-- Riesgo de alucinacion: sin benchmarks ni evaluaciones publicas, no es posible estimar la fiabilidad factual del modelo.
-- Contexto desconocido: la ventana de contexto no esta documentada; las estimaciones de VRAM asumen contextos moderados y pueden quedarse cortas con contextos largos.
-- Repositorio con cero descargas y cero likes: no hay evidencia de uso comunitario ni de validacion independiente de las cuantizaciones.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) degradan notablemente la calidad en modelos de este tamano; se recomienda Q4_K_M o superior para uso serio.
-- Fecha de creacion futura en los metadatos (2026-12-09): inconsistencia que conviene verificar antes de confiar en el repositorio.
+- Sesgos conocidos: no disponibles; al no documentarse el dataset de entrenamiento no puede evaluarse el sesgo.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; no hay evaluaciones publicadas que lo cuantifiquen.
+- Limitaciones de idioma: la model card declara solo ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Limitaciones de contexto: se desconoce la longitud de contexto soportada, lo que impide planificar casos de uso con documentos largos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion, pero conviene verificar la licencia del modelo base GyrTech/saif-9b-r2 por si impone condiciones adicionales.
+- Calidad de las cuantizaciones: las versiones Q2_K y Q3_K_M degradan la calidad de forma notable; el autor marca Q3_K_M como "lower quality" y recomienda Q4_K_S/Q4_K_M para uso general.
+- Ausencia de cuantizaciones imatrix: no hay versiones ponderadas que suelen mejorar la relacion calidad/tamano en niveles bajos.
+- Falta de documentacion: la escasez de informacion sobre entrenamiento, contexto y benchmarks limita la confianza para produccion sin una evaluacion propia previa.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/saif-9b-r2-GGUF
 - Modelo base: https://huggingface.co/GyrTech/saif-9b-r2
+- Pagina de descargas del autor: https://hf.tst.eu/model#saif-9b-r2-GGUF
+- Solicitudes de modelos del autor: https://huggingface.co/mradermacher/model_requests
+- Perfil GitHub del autor: https://github.com/mradermacher
+- README de referencia de TheBloke sobre GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de perplejidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

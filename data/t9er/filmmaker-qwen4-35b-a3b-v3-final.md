@@ -2,95 +2,104 @@
 
 ## Resumen
 
-filmmaker-qwen4-35b-a3b-v3-final es un ajuste fino (fine-tuning) del modelo base Qwen/Qwen4-35B-A3B, desarrollado por el usuario t9er y publicado en Hugging Face. El modelo se ha entrenado mediante GRPO (Group Relative Policy Optimization), la técnica de aprendizaje por refuerzo introducida en DeepSeekMath, utilizando las librerías TRL y Unsloth. El nombre sugiere una especialización en tareas relacionadas con la creación cinematográfica o audiovisual, aunque la model card no documenta explícitamente el conjunto de datos de entrenamiento ni el objetivo concreto del ajuste.
+Filmmaker-v3-Ultra es un adaptador LoRA sobre el modelo base Qwen4-35B-A3B, desarrollado por el usuario t9er, especializado en la dirección de cortometrajes y series cortas (short-drama). No es un modelo de propósito general, sino un ajuste fino vertical orientado a la generación de paquetes de dirección cinematográfica completos: guion, ganchos narrativos, storyboard, diseño de óptica y sonido, y prompts nativos para motores de vídeo como Seedance 2.0, Kling, Google Veo y Wan. El adaptador entrena 931M de parámetros sobre un modelo MoE de 36.4B totales con solo 3B activos por token.
 
-El modelo hereda la arquitectura del base Qwen4-35B-A3B, que por su nomenclatura corresponde a un transformer con mezcla de expertos (MoE) de 35 mil millones de parámetros totales y aproximadamente 3 mil millones de parámetros activos por token. El repositorio ocupa 18,6 GB en formato safetensors, lo que es coherente con un modelo de ese tamaño en precisión de 16 bits o cuantización parcial.
+El modelo resuelve un problema concreto: los modelos generalistas, incluso con prompts de sistema extensos, producen salidas cinematográficas inconsistentes, con clichés y JSON inválido. Filmmaker-v3-Ultra se entrena con un corpus remasterizado de 193 episodios y técnicas de RL (GSPO, DAPO, Dr.GRPO, RLVR) para producir JSON estrictamente válido con vocabulario técnico de cine. Según la model card, alcanza 96.0/100 en Cinema Craft en Pass@1 single-shot y 12/12 en strict pass con test-time scaling guiado por verificador.
 
-La relevancia de esta ficha es limitada: se trata de un modelo con cero descargas y cero likes en el momento de la consulta, sin licencia declarada, sin idiomas especificados y sin resultados de benchmarks publicados. Es un artefacto de investigación personal más que un modelo listo para producción, y debe evaluarse con cautela antes de cualquier uso comercial.
+La relevancia actual radica en su enfoque de "director vertical": un modelo pequeño en parámetros activos que compite con modelos frontera equipados con paquetes de habilidades de 5.500 tokens, y que se distribuye con licencia Apache 2.0. El repo ocupa 18.6 GB y acumula 108 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), inferida del nombre del modelo base Qwen4-35B-A3B |
-| Parametros totales | 35 mil millones (según nomenclatura del base) |
-| Parametros activos | aproximadamente 3 mil millones (según nomenclatura del base) |
+| Arquitectura | LoRA (r=64, alpha=128) sobre transformer MoE Qwen4-35B-A3B |
+| Parametros totales | 36.4B (modelo base); 931M entrenables en el adaptador |
+| Parametros activos | 3B por token |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo contiene safetensors; no se documentan GGUF ni otras variantes) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card indica "licence: license" sin concretar) |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 18,6 GB |
-| Libreria | transformers |
-| Fecha de creacion | 2026-12-08 |
-| Fecha de actualizacion | 2026-12-08 |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | chino (zh) e ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B, un transformer con mezcla de expertos de 35 mil millones de parámetros totales y unos 3 mil millones activos por token, según la convención de nombres del base. No se dispone de información detallada sobre el número de capas, dimensión oculta, número de expertos ni mecanismo de atención del modelo base en la información proporcionada.
-
-El ajuste fino se realizó con GRPO (Group Relative Policy Optimization), un algoritmo de aprendizaje por refuerzo sin modelo crítico (critic-free) que estima la ventaja relativa de un grupo de respuestas muestreadas para la misma pregunta. El entrenamiento se llevó a cabo con TRL 1.15.0, Transformers 5.27.0, PyTorch 2.14.1+cu130, Datasets 4.8.5 y Tokenizers 0.23.3, y se menciona Unsloth en las etiquetas, lo que sugiere el uso de técnicas de entrenamiento eficiente en memoria. No se documentan el número de tokens de entrenamiento, la composición del dataset, la existencia de una fase previa de SFT ni los hiperparámetros del RL.
+El adaptador se aplica sobre Qwen4-35B-A3B, un transformer con arquitectura Mixture-of-Experts de 256 expertos y 3B de parámetros activos por token. El LoRA tiene rango 64 y alpha 128, con 931M de parámetros entrenables sobre los 36.4B totales. El entrenamiento combina destilación de dominio sobre corpus cinematográficos reales (MovieSum, Shot2Story, MovieBench, Storyboard20K, Movie101-ZH) con un pipeline de RL en tres fases: DPO+RPO de tres fuentes (loss=0.2775, accuracy=100%, márgenes=+4.469), RLVR con GSPO, DAPO con Clip-Higher (epsilon=0.2, epsilon_high=0.28), Dr.GRPO (scale_rewards=False) y SH-PRM para supervisión a nivel de plano. La innovación destacable es el uso de `reasoning_content` nativo de Qwen4 para auditorías de director dentro de etiquetas think, junto con test-time scaling determinista guiado por un verificador exacto (`validate_director_output` y `reward_director_master_cinema`).
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, heredados del modelo base Qwen4-35B-A3B.
-- Especialización presumible en tareas de creación cinematográfica o audiovisual, deducida únicamente del nombre del modelo; no está documentada en la model card.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo de razonamiento extendido (etiquetas think): no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponible en la información proporcionada.
+- Generación de guiones cinematográficos completos con estructura de episodio y ganchos de "Golden-3s".
+- Subtexto anti-cliché y eliminación de fórmulas narrativas manidas.
+- Biblia de consistencia visual de personajes.
+- Storyboard plano a plano con cobertura de anclas visuales.
+- Diseño de óptica, cámara y Foley por capas (51.9 términos de lente y 63.7 términos de audio de media en el corpus de entrenamiento).
+- Generación de prompts nativos para motores de vídeo: Seedance 2.0, Kling, Google Veo y Wan.
+- Salida JSON estricta conforme a `DirectorPackage v1.0`.
+- Razonamiento multi-paso dentro de etiquetas think con auditoría de cinco dimensiones (director vs. director de fotografía).
+- Soporte de tool calling: no disponible en la información proporcionada.
+- Capacidades de agente: no disponible explícitamente; el flujo es de generación estructurada, no de agencia autónoma.
+- Multilingüe limitado a chino e inglés.
 
 ## Casos de uso
 
-- Asistencia en guiones cinematográficos: el modelo podría emplearse para generar o completar escenas, diálogos y descripciones de planos, dado el nombre del ajuste y su base conversacional. No obstante, al no documentarse el dataset de entrenamiento, la idoneidad real para esta tarea no está verificada.
-- Exploración de ideas y tratamientos: generación de sinopsis, arcos narrativos y fichas de personajes en fases de preproducción, aprovechando la ventana de contexto del modelo base (longitud no confirmada).
-- Reescritura y edición de diálogos: el ajuste por RL podría haber optimizado la calidad estilística de las respuestas, aunque no hay evidencia publicada al respecto.
-- Prototipado de asistentes conversacionales especializados en cine: el modelo puede servir como base para experimentos de ajuste adicional con datos propios del dominio audiovisual.
-- Investigación en RL aplicado a dominios creativos: el modelo es un ejemplo reproducible de GRPO con TRL y Unsloth sobre un MoE de 35B, útil para estudiar la dinámica de este algoritmo en tareas generativas.
-- Evaluación comparativa de ajustes finos: sirve como punto de referencia para medir el efecto de GRPO frente al modelo base en tareas de escritura creativa, siempre que se realicen evaluaciones propias.
-- Despliegue en entornos de investigación con GPU de gama alta: al ser un MoE de 35B con 3B activos, la inferencia es más económica que la de un denso de 35B, lo que facilita su uso en laboratorios con hardware limitado.
+- Producción de series cortas verticales: el modelo genera un paquete de dirección completo (guion, storyboard, prompts de motor) para un episodio de short-drama en una sola pasada, reduciendo el trabajo manual de preproducción.
+- Previsualización de storyboard para anuncios: a partir de un brief, produce planos con escala, movimiento de cámara y transiciones J-cut/L-cut/match-cut, listos para alimentar un motor de vídeo generativo.
+- Generación de prompts para Seedance 2.0, Kling, Veo o Wan: el modelo emite prompts nativos por motor, evitando la traducción manual entre plataformas y manteniendo consistencia visual entre planos.
+- Rescate de guiones "cringe": la tarea T3 del benchmark está diseñada para reescribir guiones con clichés y subtexto débil en versiones con oficio cinematográfico, útil en reescritura editorial asistida.
+- Consistencia de secuelas: la tarea T2 evalúa la coherencia de personajes y mundo entre episodios, aplicable a series con continuidad narrativa y biblia de personajes.
+- Revisión de dirección: la tarea T5 (Director Revision) permite iterar sobre un paquete existente con correcciones de óptica, sonido o ritmo, útil en flujos de revisión con equipos de producción.
+- Transferencia de estilo de desglose de planos: la tarea T6 permite aplicar el estilo de desglose de una referencia a un guion nuevo, útil para adaptar formatos entre productoras.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados declarados en la model card sobre 12 episodios no vistos (T1–T6, sin fuga de entrenamiento):
+
+| Sistema | Strict pass | Cinema Craft (/100) | Notas |
+|---|---:|---:|---|
+| Qwen4-35B-A3B base (raw) | 0/12 | 46.3 | 16 clichés, 0% JSON válido |
+| Filmmaker-v1 | 0/12 | 77.0 | 66.7% truncamiento por etiquetas think en texto plano |
+| Filmmaker-v2 | 7/12 | 92.1 | 100% cierre JSON, strict mean 83.9% |
+| Neon-ZeroShot (frontera) | no disponible | 84.6 | Referencia externa |
+| Neon + Skill Pack 5.500 tokens | no disponible | 95.6 | Referencia externa |
+| **Filmmaker-v3-Ultra (Pass@1)** | no disponible | **96.0** | Single-shot puro |
+| **Filmmaker-v3-Ultra + Verifier TTS** | **12/12 (100%)** | **99.2** | Best-of-N determinista, 5W-1T-0L |
+
+La model card no desglosa MMLU, HumanEval ni GSM8K; los benchmarks son específicos de dominio cinematográfico.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 70 GB para los 35B parámetros totales, más overhead de activaciones y caché KV. El repositorio de 18,6 GB sugiere pesos en un formato comprimido o cuantizado parcialmente, pero no se especifica.
-- VRAM estimada en cuantización de 8 bits: en torno a 35-40 GB, dependiendo de la implementación.
-- VRAM estimada en cuantización de 4 bits: en torno a 18-22 GB, lo que permitiría su ejecución en una RTX 4090 de 24 GB, aunque no se han publicado pesos GGUF ni cuantizaciones oficiales.
-- GPU recomendadas: A100 80 GB, H100 80 GB o varias RTX 4090 para FP16. Para cuantización 4 bits, una única RTX 4090 o RTX 3090 de 24 GB podría ser suficiente.
-- Cabe en GPU de consumo: probablemente en RTX 4090/3090 con cuantización 4 bits, no confirmado por el autor.
-- Opciones de despliegue: transformers con device_map="auto" (documentado en la model card). vLLM, llama.cpp, Ollama y TGI no están confirmados para este modelo; llama.cpp requeriría pesos GGUF no publicados.
-- Latencia y throughput estimados: no disponibles. Al tratarse de un MoE con 3B activos, el throughput esperado es superior al de un denso de 35B, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa, un MoE de 36.4B totales con 3B activos requiere cargar todos los pesos del modelo base (no solo el adaptador), lo que en fp16 supone aproximadamente 73 GB y en cuantización de 4 bits unos 18-20 GB.
+- GPU recomendadas: la model card menciona entrenamiento en G4 96GB Blackwell; para inferencia se requiere al menos una GPU con memoria suficiente para el modelo base completo.
+- Cabe en consumer GPU: no disponible con certeza; un MoE de 36.4B en 4 bits podría caber en GPUs de 24 GB, pero no se confirma en la información.
+- Opciones de despliegue: PEFT (librería declarada); vLLM, llama.cpp, Ollama o TGI no se mencionan en la información.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| filmmaker-qwen4-35b-a3b-v3-final | 35B (según base) | ~3B (según base) | no disponible | no disponible | Hugging Face, 0 descargas |
-| Qwen/Qwen4-35B-A3B (base) | 35B | ~3B | no disponible | no disponible en esta ficha | Hugging Face |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Cinema Craft | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| Filmmaker-v3-Ultra | 36.4B totales / 3B activos (LoRA 931M) | no disponible | 96.0 (Pass@1) / 99.2 (TTS) | Apache 2.0 | Hugging Face |
+| Filmmaker-v2 | 36.4B totales / 3B activos | no disponible | 92.1 | Apache 2.0 | Hugging Face |
+| Neon-ZeroShot | no disponible | no disponible | 84.6 | no disponible | no disponible |
+| Neon + Skill Pack 5.500 tokens | no disponible | no disponible | 95.6 | no disponible | no disponible |
 
-No se dispone de información suficiente para comparar con alternativas concretas de la misma categoría (ajustes finos de Qwen4-35B-A3B con GRPO) ni con modelos densos o MoE equivalentes en rendimiento. La comparativa queda limitada al modelo base.
+No se dispone de datos de modelos comparables de propósito general en la información proporcionada; la comparativa se limita a las generaciones previas del mismo autor y a las referencias externas citadas en la model card.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada de forma concreta: la model card indica "licence: license" sin especificar términos, lo que impide determinar si el uso comercial está permitido. Es imprescindible contactar con el autor antes de cualquier despliegue en producción.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso ni validación por parte de la comunidad.
-- Ausencia total de benchmarks: no se puede verificar la calidad del ajuste ni compararlo con el modelo base.
-- Dataset de entrenamiento no documentado: se desconoce la composición, el volumen y la procedencia de los datos, lo que impide evaluar sesgos y riesgos de contaminación.
-- Riesgo de alucinación: inherente a los modelos generativos; sin evaluaciones publicadas, no puede acotarse su magnitud en este ajuste.
-- Idiomas no especificados: se desconoce si el ajuste conserva las capacidades multilingües del base o las ha degradado.
-- Longitud de contexto no confirmada: no se documenta la ventana efectiva del modelo ajustado, que podría diferir de la del base.
-- Especialización no verificada: el nombre "filmmaker" sugiere un dominio concreto, pero no hay evidencia en la model card de que el ajuste mejore tareas cinematográficas frente al base.
-- Fechas de creación y actualización en 2026: el modelo es reciente y no ha pasado por un ciclo de validación comunitario.
-- Uso en producción desaconsejado sin una evaluación propia exhaustiva de calidad, sesgos y seguridad.
+- Modelo vertical: no es un asistente generalista; su rendimiento fuera del dominio cinematográfico no está evaluado y probablemente sea inferior al del modelo base.
+- Idiomas limitados a chino e inglés; no hay soporte declarado de castellano.
+- Riesgo de alucinación en detalles técnicos de motores de vídeo (parámetros de Seedance, Kling, Veo, Wan) que pueden quedar obsoletos si los motores cambian sus APIs.
+- Los benchmarks son autoinformados por el autor sobre un hold-out de 12 episodios; no hay validación independiente.
+- El adaptador requiere cargar el modelo base Qwen4-35B-A3B completo, con el coste de memoria asociado.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen4-35B-A3B, que puede imponer condiciones adicionales.
+- El uso de test-time scaling con verificador requiere implementar `validate_director_output` y `reward_director_master_cinema`, no incluidos como artefactos independientes en la información disponible.
+- Sin datos de sesgos; al entrenarse sobre corpus cinematográficos, puede reproducir sesgos de representación de esos datasets.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/t9er/filmmaker-qwen4-35b-a3b-v3-final
+- Generación v1: https://huggingface.co/t9er/filmmaker-qwen4-35b-a3b-final
+- Generación v2: https://huggingface.co/t9er/filmmaker-qwen4-35b-a3b-v2-final
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Paper de GRPO (DeepSeekMath): https://huggingface.co/papers/2402.03300
-- Repositorio de TRL: https://github.com/huggingface/trl
+- Papers citados en la model card (sin enlace directo en la información): GSPO (Qwen Team, jul. 2025), DAPO (mar. 2025), Dr.GRPO (mar. 2025), SH-PRM (nov. 2026), CriPO (2026), STAGE (dic. 2025 / mar. 2026), ShotDirector (dic. 2025), Mind-of-Director (mar. 2026), Verifier-Guided TTS (ago. 2026).
+- Repositorios y demos adicionales: no disponibles en la información proporcionada.

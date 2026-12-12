@@ -1,98 +1,84 @@
 # SupraLabs/train_progress
 
 ## Resumen
+`SupraLabs/train_progress` es un repositorio de Hugging Face publicado por SupraLabs que contiene pesos en formato safetensors asociados a la familia Qwen3. El dato real de parametros declarado en los safetensors es de 12.866.368 (aproximadamente 12,9 millones), un tamano muy reducido que no se corresponde con el tamano del repositorio (203,5 GB), lo que sugiere que el repositorio aloja multiples checkpoints o estados intermedios de entrenamiento mas que un unico modelo final. El nombre "train_progress" refuerza esta interpretacion: se trata de un artefacto de seguimiento de entrenamiento, no de un modelo listo para produccion.
 
-SupraLabs/train_progress es un repositorio de modelo publicado en Hugging Face por el usuario u organizacion SupraLabs. La informacion publica disponible es muy limitada: se trata de un repositorio con acceso restringido (gated), lo que obliga a aceptar condiciones en Hugging Face antes de poder descargar su contenido. El tamano del repositorio es de 6,0 GB y la licencia declarada es Apache 2.0. No se especifica la tarea (pipeline), los idiomas soportados ni la arquitectura.
+La relevancia de esta ficha es limitada desde el punto de vista de evaluacion de capacidades, ya que no se dispone de model card, pipeline declarado, idiomas soportados ni resultados de benchmarks. La licencia es Apache 2.0 y el acceso esta restringido (gated), por lo que cualquier uso requiere aceptar las condiciones en Hugging Face. La informacion disponible no permite confirmar la arquitectura exacta, el contexto maximo ni el proceso de entrenamiento.
 
-El nombre del repositorio, "train_progress", junto con el tamano de 6,0 GB, sugiere que podria tratarse de un artefacto de entrenamiento (por ejemplo, un checkpoint intermedio o un volcado de pesos parciales) mas que de un modelo final listo para inferencia. Esta es una inferencia a partir del nombre y del tamano, no un dato confirmado por la informacion disponible, por lo que debe tratarse con cautela.
-
-La relevancia de esta ficha es principalmente descriptiva: dado que no se han publicado especificaciones tecnicas, benchmarks ni documentacion asociada, la mayoria de parametros quedan marcados como "no disponible". Cualquier evaluacion practica requerira solicitar acceso al repositorio y examinar directamente su contenido (config.json, tokenizer, safetensors, etc.).
+Por tanto, esta ficha documenta lo que se puede verificar (tags, licencia, recuento de parametros, formato y estado del repositorio) y marca explicitamente como "no disponible" todo aquello que la informacion proporcionada no cubre. Se recomienda tratar este repositorio como un artefacto de investigacion o checkpoint intermedio y no como un modelo desplegable sin validacion adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (tag `qwen3` sugiere familia Qwen3, sin confirmar) |
+| Parametros totales | 12.866.368 (segun safetensors) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repo de 6,0 GB; contenido no verificable sin acceso) |
+| Formato de pesos | safetensors |
+| Pipeline | no disponible |
+| Acceso | restringido (gated) |
+| Tamano del repositorio | 203,5 GB |
+| Descargas | 0 |
+| Likes | 9 |
+| Fecha de creacion | 2026-10-05 |
+| Ultima actualizacion | 2026-10-13 |
 
 ## Arquitectura y entrenamiento
+La informacion proporcionada no incluye model card ni documentacion tecnica, por lo que no se puede confirmar la arquitectura concreta. El tag `qwen3` indica vinculacion con la familia Qwen3 de Alibaba, habitualmente basada en transformers decoder-only, pero no se especifica si se trata de un modelo denso, MoE o una variante derivada. El recuento de parametros de los safetensors (12,9 millones) es incompatible con un modelo Qwen3 completo, lo que apunta a que el repositorio contiene pesos parciales, cabeceras auxiliares o checkpoints de progreso de entrenamiento.
 
-No se ha publicado informacion sobre la arquitectura del modelo en la informacion disponible. No se especifica si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura de espacio de estados (SSM) o un modelo hibrido. Tampoco se detalla el numero de parametros, la ventana de contexto ni las dimensiones de las capas.
-
-En cuanto al entrenamiento, no hay datos sobre el numero de tokens utilizados, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o similares. El nombre del repositorio ("train_progress") apunta, como ya se ha indicado, a un posible artefacto de seguimiento de entrenamiento, pero no existe confirmacion oficial de ello en la informacion proporcionada.
+No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF/DPO ni innovaciones tecnicas (atencion lineal, decodificacion especulativa, etc.). El nombre del repositorio y el tamano de 203,5 GB sugieren el almacenamiento de multiples estados de entrenamiento, pero esto es una inferencia y no un dato confirmado.
 
 ## Capacidades
-
-No se ha publicado informacion sobre las capacidades del modelo en la informacion disponible. No es posible confirmar:
-
-- Generacion de texto, razonamiento, codigo o matematicas.
-- Soporte de tool calling o function calling.
-- Soporte de agentes o razonamiento multi-paso.
-- Capacidades multilingues.
-- Capacidades especiales (modo de razonamiento, vision, audio, etc.).
-
-Se recomienda consultar la model card del repositorio tras obtener acceso para determinar las capacidades reales.
+- No se han documentado capacidades especificas en la informacion disponible.
+- No se confirma soporte de generacion de texto, razonamiento, codigo o matematicas.
+- No se confirma soporte de tool calling ni function calling.
+- No se confirma soporte de agentes ni razonamiento multi-paso.
+- No se confirman capacidades multilingues.
+- No se confirman capacidades especiales (modo thinking, vision, audio).
+- El tag `qwen3` sugiere, sin garantia, que el modelo base subyacente podria heredar capacidades de la familia Qwen3, pero no es verificable con los datos aportados.
 
 ## Casos de uso
-
-No es posible proponer casos de uso concretos y realistas sin conocer la tarea, las capacidades y las especificaciones del modelo. Cualquier caso de uso sugerido seria especulativo y contravendria el principio de no inventar datos.
-
-Como orientacion general, si el repositorio resulta ser un checkpoint de entrenamiento y no un modelo final, sus usos tipicos serian:
-
-- Reanudacion de un proceso de entrenamiento interrumpido.
-- Fine-tuning adicional a partir del checkpoint.
-- Evaluacion intermedia del estado del entrenamiento.
-- Conversion a formatos de despliegue (safetensors, GGUF) previa validacion.
-- Auditoria de pesos y capas durante el desarrollo.
-- Reproducibilidad de experimentos de entrenamiento.
-
-Estos puntos son hipotesis basadas en el nombre del repositorio, no en informacion confirmada.
+- Investigacion de entrenamiento: el repositorio puede servir para inspeccionar la evolucion de checkpoints intermedios de un entrenamiento, comparando estados en distintos pasos.
+- Reproducibilidad experimental: util para equipos que necesiten auditar el progreso de un entrenamiento propio o de terceros, siempre que se acepten las condiciones de acceso.
+- Analisis de pesos parciales: permite estudiar la estructura de tensores safetensors de un modelo en desarrollo.
+- Base para fine-tuning controlado: solo si se confirma que los pesos son funcionales y completos, algo que la informacion actual no garantiza.
+- Docencia y formacion: como ejemplo de artefacto de seguimiento de entrenamiento en cursos de MLOps.
+- No se recomienda su uso en produccion, atencion al cliente, generacion de codigo ni pipelines de agentes sin validacion previa, dado que no hay evidencia de que sea un modelo desplegable.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-Dado que no se conocen la arquitectura ni el numero de parametros, no es posible ofrecer estimaciones fiables de VRAM, GPU recomendadas, latencia o throughput.
-
-- VRAM estimada para inferencia: no disponible.
+- VRAM estimada para inferencia: no disponible. El recuento de parametros (12,9 millones) seria compatible con inferencia en CPU o GPU de gama baja, pero el tamano del repositorio (203,5 GB) impide confirmar que se trate de un unico modelo cargable.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
+- Compatibilidad con GPU de consumo: no confirmada.
+- Opciones de despliegue: no disponible (no se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI).
 - Latencia y throughput estimados: no disponible.
-
-El unico dato objetivo de hardware relevante es el tamano del repositorio, 6,0 GB, que no equivale necesariamente al peso del modelo en memoria durante la inferencia (puede incluir optimizadores, checkpoints multiples u otros artefactos).
+- Nota: el acceso gated y la ausencia de pipeline declarado impiden estimar requisitos reales de despliegue.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible identificar modelos comparables sin conocer la categoria, el tamano ni la tarea del modelo.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| SupraLabs/train_progress | no disponible | no disponible | no disponible | Apache 2.0 | Gated |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| SupraLabs/train_progress | 12.866.368 (safetensors) | no disponible | Apache 2.0 | gated | Artefacto de entrenamiento, sin benchmarks |
+| Qwen3 (familia) | variable | no disponible en esta ficha | variable segun variante | publica | Modelo base de referencia, sin datos confirmados aqui |
+| Alternativas de mismo tamano | no disponible | no disponible | no disponible | no disponible | No se han identificado comparables verificables |
+
+No se dispone de informacion suficiente para establecer una comparativa tecnica rigurosa con modelos alternativos.
 
 ## Limitaciones y advertencias
-
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el repositorio.
-- Ausencia total de documentacion tecnica publica: no hay model card con especificaciones, lo que impide evaluar el modelo de forma rigurosa.
-- Incertidumbre sobre la naturaleza del artefacto: el nombre "train_progress" y el tamano de 6,0 GB sugieren que podria no ser un modelo final listo para produccion.
-- Riesgo de alucinacion: no evaluable, al no conocerse las capacidades del modelo.
-- Sesgos conocidos: no disponible.
-- Limitaciones de contexto o idioma: no disponible.
-- Restricciones de licencia: la licencia declarada es Apache 2.0, que en principio permite uso comercial, pero conviene verificar los terminos exactos del repositorio y de las condiciones de acceso gated.
-- Advertencia para produccion: no se recomienda integrar este repositorio en un sistema de produccion sin antes inspeccionar su contenido y validar arquitectura, pesos y tokenizer.
-- Fechas del repositorio: creado el 2026-10-05 y actualizado el 2026-10-06, segun los metadatos de Hugging Face.
+- Ausencia de model card: no hay documentacion sobre sesgos, alucinacion ni limitaciones de idioma.
+- Riesgo de alucinacion: no evaluable sin benchmarks ni pruebas.
+- Restriccion de acceso: el repositorio es gated; el uso comercial requiere aceptar las condiciones en Hugging Face y verificar que la licencia Apache 2.0 se aplique efectivamente a los pesos distribuidos.
+- Ambiguedad de contenido: el desajuste entre parametros declarados (12,9 M) y tamano del repositorio (203,5 GB) sugiere que no es un modelo unico listo para inferencia.
+- Sin garantia de produccion: no se recomienda su integracion en sistemas en produccion sin validacion previa de pesos, tokenizer y configuracion.
+- Idiomas y contexto: no confirmados, lo que impide garantizar cobertura multilingue o ventanas largas.
+- Fecha de creacion futura (2026-10-05) en los metadatos: conviene verificar la coherencia de los metadatos antes de confiar en ellos.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/SupraLabs/train_progress
-
-No se han encontrado en la busqueda web papers, blogs, repositorios de codigo ni demos adicionales asociados a este modelo.
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

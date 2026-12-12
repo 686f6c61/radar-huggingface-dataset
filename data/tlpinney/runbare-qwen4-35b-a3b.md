@@ -2,122 +2,122 @@
 
 ## Resumen
 
-runbare-qwen4-35b-a3b es un empaquetado optimizado del modelo Qwen4-35B-A3B de Alibaba Qwen, distribuido por el desarrollador independiente tlpinney bajo el formato propietario "runbare" (motor `bare`/`bared`) en lugar de los habituales GGUF o safetensors. El paquete incluye una cuantizacion EXL3 de 2,65 bits por peso (`2.65bpw_h4_ng8`) con un binario unico alineado a paginas de 16 KB, pensado para ejecucion bare-metal sobre Apple Silicon (Metal) y GPUs NVIDIA (CUDA sm_89 y sm_121).
+runbare-qwen4-35b-a3b es un empaquetado "bare-metal" del modelo Qwen4-35B-A3B de Qwen, distribuido por el usuario tlpinney bajo el formato propietario runbare (EXL3 a 2,65 bpw con variante `h4_ng8`). El modelo base es un MoE híbrido con 35B parámetros en el tronco, una tabla PLE de n-gramas de 20,5B parámetros en la capa 1 y un drafter MTP nativo de 2B, lo que suma 57B parámetros totales con aproximadamente 3B activos por token. La contribución principal de este paquete no es el modelo en sí, sino el motor de inferencia y el formato de pesos optimizados para ejecución en hardware de consumo y estaciones compactas.
 
-El modelo base es un MoE hibrido de 57B parametros totales: 35B en el cuerpo transformer (30 capas Gated DeltaNet y 10 capas QSA de atencion dispersa), 20,5B en una tabla n-gram PLE de capa 1 y 2B en un drafter MTP nativo, con unos 3B parametros activos por token. La arquitectura declara soporte de contexto de hasta 1M tokens mediante atencion dispersa QSA con indice comprimido por bloques de 4.
+El objetivo declarado es permitir inferencia de un modelo de 57B parámetros en Macs Apple Silicon de 24 GB de RAM mediante una arena `MAP_SHARED` de 11,76 GiB y streaming directo por NVMe de la tabla PLE (19,4 GiB), con 0 GiB de RAM dedicada a esta última. También se ofrecen binarios CUDA para NVIDIA L4 (sm_89) y DGX Spark GB10 (sm_121), con soporte de CUDA Graphs, decodificación especulativa MTP y atención dispersa QSA para contextos de hasta 1M de tokens.
 
-Su relevancia practica esta en la ingenieria de despliegue: consigue ejecutar un modelo de 57B en Macs de 24 GB de RAM unificada mapeando solo 11,76 GiB en memoria y transmitiendo la tabla PLE de 19,4 GiB directamente desde NVMe, ademas de ofrecer decodificacion especulativa MTP con tasas de aceptacion del 64-97% segun plataforma. El repositorio ocupa 33,4 GB y se publica con licencia Apache 2.0.
+La relevancia actual reside en la combinación de tres elementos: cuantización EXL3 de bajo bit-width con routers y Hyper-Connections en Q8_0 simétrico, un esquema de atención híbrido 3:1 (Gated DeltaNet + QSA) que reduce el coste del contexto largo, y un speculator MTP de una capa que eleva el throughput entre un 35% y un 110% según plataforma. El paquete tiene 20 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido MoE: 30 capas Gated DeltaNet (GDN) con compuerta sigmoide + 10 capas QSA de atencion completa dispersa; tabla PLE n-gram de capa 1; drafter MTP de 1 capa |
-| Parametros totales | 57B (35B cuerpo MoE + 20,5B tabla PLE + 2B drafter MTP) |
+| Arquitectura | Transformer MoE híbrido con 30 capas Gated DeltaNet (sigmoid-gated) y 10 capas QSA full-attention (ratio 3:1), más tabla PLE de n-gramas en capa 1 y drafter MTP de 1 capa |
+| Parametros totales | 57B (35B tronco MoE + 20,5B tabla PLE + 2B drafter MTP) |
 | Parametros activos | ~3B por token |
-| Longitud de contexto | Arquitectura de 1M tokens; verificado con recuperacion exacta de aguja (needle) a 4.392 tokens y prefill QSA disperso a 8.192 tokens |
-| Tipos de cuantizacion | EXL3 `2.65bpw_h4_ng8` (trellis `mul1`, rango 2,0-6,0 bpw); routers MoE y Hyper-Connections en Q8_0 simetrico; variante `2.17bpw` (9,82 GiB) para Macs de 16 GB |
+| Longitud de contexto | 1M tokens (arquitectura); verificado con needle exacto a 4.392 tokens y ventana QSA dispersa de 2.048 tokens con top-512 bloques |
+| Tipos de cuantizacion | EXL3 `2.65bpw_h4_ng8` (trellis `mul1` 2,0-6,0 bpw); routers MoE y Hyper-Connections en Q8_0 simétrico; existe build alternativo `2.17bpw` de 9,82 GiB para Macs de 16 GB |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Binario propietario `QW4M3V1` (zero-copy, `MAP_SHARED`, sin GGUF); libreria `runbare` |
+| Formato de pesos | Binario único `QW4M3V1` alineado a páginas de 16 KB (EXL3), con sidecar PLE de 19,4 GiB en NVMe |
 
 ## Arquitectura y entrenamiento
 
-El cuerpo del modelo combina atencion lineal y atencion completa: 30 capas de Gated DeltaNet con compuerta sigmoide, que mantienen estado recurrente y evitan el coste cuadratico, alternadas en proporcion 3:1 con 10 capas QSA (Qwen Sparse Attention) con indexador disperso de K comprimido por bloques de 4 y presupuesto de 2.048 tokens, con seleccion top-512 mediante radix sort IEEE-754 de tres pasadas. Esta hibridacion es la que sostiene la ventana de 1M tokens declarada. Ademas del cuerpo, el modelo incorpora una tabla PLE (probablemente "Parallel Lookup Embedding") de capa 1 con 20,5B parametros que actua como memoria n-gram, y un drafter MTP nativo de una capa que comparte arquitectura QSA+MoE con el modelo principal.
+El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida que alterna capas de Gated DeltaNet con compuerta sigmoide (30 capas) y capas de atención completa QSA (10 capas), en proporción 3:1. La atención QSA incorpora un indexador disperso de K comprimido en bloques de 4, con presupuesto de 2.048 tokens y selección de top-512 bloques mediante radix sort IEEE-754 de tres pasadas. El tronco MoE activa aproximadamente 3B parámetros por token. La capa 1 incluye una tabla PLE (n-gramas) de 20,5B parámetros que actúa como memoria léxica y se sirve por separado desde NVMe. Se añade un drafter MTP de una capa QSA+MoE con `stream_tap` de 4 flujos pre-colapso y commit de estado sin matmul, que permite rejection sampling sin pérdida tanto en modo greedy como estocástico.
 
-El empaquetado de tlpinney no reentrena el modelo: parte de la cuantizacion EXL3 de turboderp (`turboderp/Qwen4-35B-A3B-exl3`) y la reorganiza en un unico binario `QW4M3V1` alineado a paginas de 16 KB, con mapeo `MAP_SHARED` zero-copy y lectura paralela con `pread()` de la tabla PLE desde NVMe. La innovacion tecnica principal es el motor `runbare`: decodificacion con CUDA Graph y Split-K determinista, MoE con deduplicacion de expertos WS4 (dispatch fusionado gate+up a B=1), prefill MoE con CSR agrupado por experto y WMMA 16x128 en Tensor Cores, decodificacion especulativa MTP con rejection sampling sin perdida tanto en greedy como estocastica, y servidor HTTP/SSE compatible con OpenAI. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens ni las fases de RLHF/DPO del modelo base.
+El paquete runbare no documenta el proceso de entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO). La innovación técnica del empaquetado es el motor de inferencia: arena zero-copy `MAP_SHARED` de 11,76 GiB, streaming paralelo `pread()` de la tabla PLE desde NVMe interno (~0,08 ms/token en M3), decodificación especulativa MTP con `--draft-k` configurable, deduplicación de expertos en WS4 durante la verificación MTP, y kernels CUDA específicos (Split-K EXL3 GEMV/WS4 determinista, WMMA 16x128 CSR expert-grouped para prefill, FlashDecoding Split-K QSA en sm_121). El motor incluye servidor HTTP/SSE compatible con OpenAI y traducción de etiquetas think a `reasoning_content` y de XML `<tool_call>` a JSON `tool_calls`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo "thinking" separado: las etiquetas think se extraen a `reasoning_content` en la API.
-- Generacion de codigo verificada en pruebas unitarias (3/3 en el shootout de `mst`, `lru` y `expr`).
-- Tool calling nativo: traduccion de XML `<tool_call>` interno a JSON `tool_calls` en formato OpenAI.
-- Decodificacion especulativa MTP integrada (greedy y estocastica con `temp`, `top_p`, `top_k`, `presence_penalty`).
-- Recuperacion en contexto largo mediante atencion dispersa QSA con presupuesto configurable (`--force-sparse` verificado bit-exacto).
-- Servidor HTTP/SSE compatible con OpenAI integrado en el binario, sin dependencias externas.
-- Capacidades multilingues: no disponible (la model card no detalla idiomas).
-- Vision y audio: no disponible; no se mencionan en la informacion.
+- Generación de texto y razonamiento con modo thinking nativo (etiquetas think separadas a `reasoning_content`).
+- Tool calling / function calling nativo en XML con traducción a JSON compatible con OpenAI.
+- Razonamiento multi-paso y uso como agente gracias al speculator MTP y al contexto largo.
+- Codificación en Python verificada: 3/3 tests unitarios superados en el shootout `mst`, `lru`, `expr` en modo greedy sin thinking.
+- Recuperación exacta de needles en contexto largo (passcode `COBALT-7391-QUARTZ` a 4.375 tokens con presupuesto QSA >2K).
+- Decodificación estocástica con `temp`, `top_p`, `top_k` y `presence_penalty` bajo rejection sampling sin pérdida.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Visión y audio: no disponible.
 
 ## Casos de uso
 
-- Asistente de codigo en Mac de 24 GB: el modelo cabe en 11,76 GiB de RAM mapeada y genera codigo con tool calling y modo thinking a 25-28 tok/s, suficiente para autocompletado interactivo y generacion de funciones completas en un portatil Apple M3.
-- Agente con contexto largo en estacion de trabajo NVIDIA L4: con 11,85 GiB de VRAM, prefill de 900 tok/s a 512 tokens y recuperacion exacta de agujas a 4.375 tokens, sirve para analisis de documentos extensos y RAG con ventanas de varios miles de tokens.
-- Servidor de inferencia en DGX Spark GB10: a 120,86 tok/s con `--draft-k 3` y 87-97% de aceptacion MTP, es viable como backend OpenAI para equipos pequenos que necesiten baja latencia sin GPUs de centro de datos.
-- Extraccion estructurada y function calling: la traduccion nativa de `<tool_call>` a JSON de OpenAI permite integrarlo en pipelines existentes de agentes sin adaptadores.
-- Procesamiento por lotes con contexto de 8K tokens: prefill de 827,6 tok/s en GB10 y 743,4 tok/s en L4 con QSA disperso permiten clasificar o resumir documentos largos en produccion.
-- Analisis de repositorios y recuperacion de passcodes: la recuperacion exacta verificada a 4.392 tokens lo hace apto para tareas de localizacion de informacion en logs, codigo o documentacion tecnica.
-- Despliegue en Macs de 16 GB: la variante `2.17bpw` de 9,82 GiB permite ejecutar el modelo en portatiles de gama de entrada con memoria unificada limitada.
+- Asistente de código en Mac de 24 GB: el paquete permite ejecutar un modelo de 57B con 3B activos en un MacBook Air M3 con 24 GB, obteniendo 25,9 tok/s con MTP y 3/3 tests unitarios en generación de funciones Python. Adecuado para autocompletado y generación de tests en local sin GPU dedicada.
+- Servidor de inferencia en NVIDIA L4: con 11,85 GiB de VRAM y prefill de 900 tok/s a 512 tokens, encaja en instancias cloud con L4 para servir una API compatible con OpenAI con tool calling y modo thinking.
+- Procesamiento de documentos largos: la ventana de 1M tokens con atención QSA dispersa y presupuesto de 2.048 tokens permite resumir o extraer información de contratos, informes o codebases extensos, con recuperación exacta verificada a 4.375 tokens.
+- Agentes autónomos con tool calling: la traducción nativa de XML `<tool_call>` a JSON OpenAI y el modo thinking permiten integrar el modelo en frameworks de agentes (LangChain, LlamaIndex) sin adaptadores adicionales.
+- Despliegue en DGX Spark GB10: con 128 GiB unificados y streaming PLE por NVMe, alcanza 120,86 tok/s en greedy con `--draft-k 3` y 87,1% de aceptación MTP, adecuado para prototipado de agentes y evaluación de modelos en estación compacta.
+- Generación de código en CI/CD: el binario único con servidor HTTP/SSE integrado y salida determinista (Split-K EXL3 GEMV) permite incorporar el modelo como paso de generación en pipelines, con latencia controlada y sin dependencias de Python.
+- Experimentación con decodificación especulativa: los parámetros `--draft-k`, `--force-sparse` y `--no-think` permiten medir el impacto del MTP y de la atención dispersa en distintas plataformas (M3, L4, GB10) con datos publicados de referencia.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Los benchmarks publicados por el autor son de inferencia (throughput y aceptación MTP), no de calidad del modelo (MMLU, HumanEval, GSM8K). No se han publicado resultados de benchmarks de calidad en la información disponible.
 
-Rendimiento en Apple M3 MacBook Air 24 GB (EXL3 2.65bpw):
+Apple M3 MacBook Air 24 GB, NVMe interno, EXL3 2,65bpw:
 
-| Modo | RAM mapeada | Decode (tok/s) | Aceptacion MTP | tau (tok/paso) | PLE NVMe (ms/tok) |
+| Modo | RAM mapeada | Decode (tok/s) | Aceptación MTP | tau (tok/paso) | PLE NVMe (ms/tok) |
 |---|---:|---:|---:|---:|---:|
-| Greedy simple (`--draft-k 0`) | 11,76 GiB | 19,05 | - | 1,00 | 0,08 |
+| Greedy plano (`--draft-k 0`) | 11,76 GiB | 19,05 | - | 1,00 | 0,08 |
 | MTP greedy (`--draft-k 2`, temp=0) | 11,76 GiB | 25,84 | 64,0% | 2,27 | 0,08 |
-| MTP estocastico (`--draft-k 2`, temp=0,6) | 11,76 GiB | 28,54 | 78,4% | 2,57 | 0,08 |
+| MTP estocástico (`--draft-k 2`, temp=0,6) | 11,76 GiB | 28,54 | 78,4% | 2,57 | 0,08 |
 
-Shootout de codigo Python en M3 24 GB (greedy, sin thinking):
+NVIDIA L4 24 GiB (sm_89, 300 GB/s), 11,85 GiB VRAM:
 
-| Modelo | Tests pasados | Decode medio (tok/s) | Tiempo total |
-|---|---:|---:|---:|
-| Qwen4-35B-A3B EXL3 2.65bpw (`--draft-k 2`) | 3/3 | 25,9 | 90,6 s |
-| Qwen3.8-27B EXL3 2.50bpw (`--draft-k 3`) | 3/3 | 8,8 | 184,3 s |
-
-Rendimiento en NVIDIA L4 24 GiB (sm_89, 300 GB/s, 11,85 GiB VRAM):
-
-| Modo | Decode (tok/s) | Aceptacion MTP | tau | Prefill (tok/s) |
+| Modo | Decode (tok/s) | Aceptación MTP | tau | Prefill (tok/s) |
 |---|---:|---:|---:|---:|
-| Greedy simple (CUDA Graph + Split-K) | 57,17 (16,90 ms GPU) | - | 1,00 | 900,4 (512 tok) / 799,8 (2048 tok) |
-| MTP greedy (`--draft-k 2`, temp=0) | 71,66 | 66,9% | 2,33 | 743,4 (4096 tok, QSA) |
-| MTP estocastico (`--draft-k 2`, temp=0,6) | 69,44 | 65,2% | 2,29 | 341,2 (26 tok) |
-| Aguja QSA dispersa 4.375 tok | 32,92 | 25,0% | 1,38 | Passcode exacto |
+| Greedy plano (CUDA Graph + Split-K) | 57,17 (16,90 ms GPU) | - | 1,00 | 900,4 (512 tok) / 799,8 (2048 tok) |
+| MTP greedy (`--draft-k 2`) | 71,66 | 66,9% | 2,33 | 743,4 (4096 tok, QSA sparse) |
+| MTP estocástico (`--draft-k 2`, temp=0,6) | 69,44 | 65,2% | 2,29 | 341,2 (26 tok) |
+| Needle QSA 4.375 tok (>2K) | 32,92 | 25,0% | 1,38 | passcode exacto |
 
-Rendimiento en NVIDIA DGX Spark GB10 128 GiB (sm_121, 273 GB/s):
+NVIDIA DGX Spark GB10 128 GiB (sm_121, 273 GB/s), 11,40 GiB en memoria unificada:
 
-| Modo | Decode (tok/s) | Aceptacion MTP | Prefill (tok/s) |
+| Modo | Decode (tok/s) | Aceptación MTP | Prefill (tok/s) |
 |---|---:|---:|---:|
-| Greedy simple (`--draft-k 0`) | 57,86 (65,10 sin PLE) | - | 1.033,1 (512 tok) / 883,3 (2048 tok) |
-| MTP greedy (`--draft-k 2`, temp=0) | 109,67 | 87,1% | 827,6 (8192 tok, QSA) |
-| MTP greedy (`--draft-k 3`, temp=0) | 120,86 | 76,7% | - |
-| Contexto 2,5K con MTP (`--draft-k 2` / `3`) | 105,12 / 125,34 | 97,7% / 96,0% | 851,9 (2500 tok) |
+| Greedy plano | 57,86 (65,10 sin PLE) | - | 1.033,1 (512 tok) / 883,3 (2048 tok) |
+| MTP greedy `--draft-k 2` | 109,67 | 87,1% | 827,6 (8192 tok) |
+| MTP greedy `--draft-k 3` | 120,86 | 76,7% | - |
+| Contexto 2,5K MTP `--draft-k 2` / `3` | 105,12 / 125,34 | 97,7% / 96,0% | 851,9 (2500 tok) |
+
+Shootout de codificación Python (`mst`, `lru`, `expr`, greedy, `--no-think`) en M3 24 GB:
+
+| Modelo | Tests superados | Decode medio (tok/s) | Tiempo total |
+|---|---:|---:|---:|
+| Qwen4-35B-A3B EXL3 2,65bpw (`--draft-k 2`) | 3/3 | 25,9 | 90,6 s |
+| Qwen3.8-27B EXL3 2,50bpw (`--draft-k 3`) | 3/3 | 8,8 | 184,3 s |
 
 ## Requisitos de hardware
 
-- VRAM/RAM para inferencia: 11,76 GiB en Apple Silicon (mas 19,4 GiB de tabla PLE en NVMe), 11,85 GiB de VRAM en NVIDIA L4, 11,40 GiB en memoria unificada en DGX Spark GB10. La variante de 16 GB requiere 9,82 GiB.
-- GPU recomendadas: NVIDIA L4 24 GiB (sm_89), NVIDIA DGX Spark GB10 128 GiB (sm_121 Grace Blackwell); Apple Silicon M-series con 24 GB o mas de memoria unificada (M3 verificado).
-- Cabe en GPU consumer: no hay datos de RTX 4090 u otras consumer; el soporte documentado cubre L4, GB10 y Apple Silicon. Cabe en Macs de 24 GB y, con la variante de 2,17 bpw, en Macs de 16 GB.
-- Opciones de despliegue: exclusivamente el motor propietario `runbare` (`bare`/`bared`) con binario unico para Metal y CUDA; no hay soporte GGUF, por lo que no es compatible con llama.cpp, Ollama, vLLM ni TGI.
-- Latencia y throughput: 19-28 tok/s en M3, 57-72 tok/s en L4, 58-126 tok/s en GB10; prefill de 800-1.033 tok/s a 512-2.048 tokens; carga en caliente de 2,45-3,67 s; coste de PLE en NVMe de 0,08 ms/token en M3.
+- VRAM/RAM estimada para inferencia: 11,76 GiB mapeados en Apple Silicon (más 19,4 GiB de PLE en NVMe); 11,85 GiB de VRAM en NVIDIA L4; 11,40 GiB en memoria unificada en DGX Spark GB10. Build alternativo de 9,82 GiB (`2.17bpw`) para Macs de 16 GB.
+- GPU recomendadas: NVIDIA L4 24 GiB (sm_89), DGX Spark GB10 128 GiB (sm_121). Apple Silicon M3 con 24 GB verificado; se mencionan Macs de 16 GB con el build reducido.
+- ¿Cabe en GPU de consumo? No hay datos publicados para RTX 4090 u otras GPUs consumer; el paquete se distribuye para Apple Silicon, L4 y GB10. El tamaño de 11,76 GiB sí cabría en GPUs con 16 GB o más, pero no se documenta soporte.
+- Opciones de despliegue: motor runbare (`bare` / `bared`) como binario único con servidor HTTP/SSE compatible con OpenAI; soporte CUDA sm_89 y sm_121; soporte Metal en Apple Silicon. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks. Carga en caliente de 3,67 s en L4 y 2,45 s en GB10. PLE a 0,08 ms/token en M3.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Decode (M3 24 GB) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| runbare-qwen4-35b-a3b (este) | 57B totales, ~3B activos | 1M (arquitectura) | 25,9 tok/s (MTP) | Apache 2.0 | Hugging Face, motor runbare |
-| Qwen3.8-27B EXL3 2.50bpw | 27B | no disponible | 8,8 tok/s | no disponible en la informacion | Hugging Face (via runbare) |
-| Qwen/Qwen4-35B-A3B (base) | 57B totales, ~3B activos | 1M (arquitectura) | no disponible | Apache 2.0 | Hugging Face |
-
-La comparativa se limita a los datos aportados por el autor; no se dispone de resultados de modelos de otros fabricantes en la misma categoria para esta ficha.
+| Modelo | Parámetros | Contexto | Decode (M3 24 GB) | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| runbare-qwen4-35b-a3b (este) | 57B totales, ~3B activos | 1M | 25,9 tok/s (MTP) | Apache 2.0 | Hugging Face, motor runbare |
+| Qwen3.8-27B EXL3 2,50bpw | 27B (no MoE según datos) | no disponible | 8,8 tok/s | no disponible | Hugging Face |
+| Qwen/Qwen4-35B-A3B (base) | 57B totales, ~3B activos | 1M | no disponible | Apache 2.0 | Hugging Face |
+| turboderp/Qwen4-35B-A3B-exl3 | 57B totales, ~3B activos | 1M | no disponible | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El formato de pesos es propietario (`QW4M3V1`) y solo funciona con el motor `runbare`; no es portable a llama.cpp, Ollama, vLLM, TGI ni transformers.
-- La tabla PLE de 19,4 GiB se transmite desde NVMe en cada token: en discos lentos o en contenedores sin acceso directo al dispositivo el rendimiento caera drasticamente.
-- La cuantizacion a 2,65 bpw (y mas aun la de 2,17 bpw) degrada la calidad frente a los pesos originales; no se han publicado evaluaciones de calidad (perplejidad, MMLU) que cuantifiquen esa perdida.
-- El modelo base es una version Qwen4 de fecha posterior a diciembre de 2026; no hay informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad.
-- Riesgo de alucinacion no evaluado: no se han publicado tasas de fidelidad ni pruebas de robustez.
-- Idiomas soportados no documentados; no se puede asumir un rendimiento multilingue equivalente al del modelo base.
-- El autor reporta 0 descargas y 0 likes, y el repositorio se creo el 8 de diciembre de 2026: no hay validacion independiente de los benchmarks, que son mediciones locales del propio autor.
-- La licencia Apache 2.0 se hereda del modelo base y de la cuantizacion EXL3, pero el binario y el motor `runbare` pueden tener condiciones propias no detalladas en la model card.
-- El soporte de hardware esta limitado a Metal en Apple Silicon y CUDA sm_89/sm_121; no hay soporte documentado para GPUs consumer, ROCm ni CPU.
+- El paquete depende del motor runbare (`bare` / `bared`), propietario y no compatible con ecosistemas estándar (vLLM, llama.cpp, Ollama, TGI). La portabilidad es limitada.
+- El formato `QW4M3V1` es específico del autor; no es un GGUF ni un safetensors estándar.
+- La tabla PLE de 19,4 GiB requiere NVMe interno; el rendimiento en almacenamiento externo o en red no está documentado.
+- Los benchmarks de calidad (MMLU, HumanEval, GSM8K) no están publicados; solo hay un shootout de tres funciones Python, insuficiente para evaluar capacidad general.
+- El modelo base Qwen4-35B-A3B tiene licencia Apache 2.0, pero la model card del paquete no detalla restricciones adicionales del motor runbare para uso comercial. Verificar antes de producción.
+- Riesgo de alucinación no cuantificado en la información disponible.
+- Idiomas soportados no documentados; no hay evidencia de capacidades multilingües más allá del inglés inferido del contenido.
+- La atención QSA dispersa con presupuesto de 2.048 tokens puede degradar la recuperación en contextos muy largos si el needle queda fuera del top-512 de bloques; el autor solo verifica needles puntuales.
+- El paquete tiene 20 descargas y 0 likes; es un artefacto reciente (creado el 8 de diciembre de 2026) sin validación comunitaria amplia.
+- No se documenta soporte para GPUs consumer NVIDIA (RTX 4090, etc.) ni para ROCm/AMD.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/tlpinney/runbare-qwen4-35b-a3b
+- Hugging Face del paquete: https://huggingface.co/tlpinney/runbare-qwen4-35b-a3b
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizacion EXL3 de referencia: https://huggingface.co/turboderp/Qwen4-35B-A3B-exl3
+- Cuantización EXL3 de referencia: https://huggingface.co/turboderp/Qwen4-35B-A3B-exl3
 - Motor runbare: https://runbare.dev

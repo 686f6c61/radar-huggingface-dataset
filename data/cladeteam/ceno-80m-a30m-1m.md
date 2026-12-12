@@ -2,11 +2,11 @@
 
 ## Resumen
 
-CENO-80M-A30M-1m es el checkpoint de contexto largo (hasta 1.048.576 tokens de entrenamiento) del modelo fundacional de ADN CENO, desarrollado por CladeTeam. Se trata de un modelo de lenguaje causal sobre secuencia genomica construido sobre una columna vertebral hibrida Mamba / Attention / Mixture-of-Experts inspirada en la arquitectura Nemotron-H de NVIDIA, sin necesidad de alineamientos multiples de secuencia (MSA) como entrada. Con 79,3 millones de parametros totales y 29,0 millones activos por token (8 expertos, top-2), esta pensado como modelo base para generacion de secuencias genomicas y extraccion de embeddings, no como asistente conversacional.
+CENO-80M-A30M-1m es el checkpoint de contexto largo (1M) de CENO, un modelo fundacional de ADN de 80M de parametros desarrollado por CladeTeam. Se trata de un modelo de lenguaje causal sobre secuencia genomica construido sobre una columna vertebral hibrida Mamba / Attention / Mixture-of-Experts inspirada en Nemotron-H, sin necesidad de alineamientos multiples de secuencia (MSA) como entrada. El modelo opera a nivel de caracter (bases de ADN mapeadas a sus codigos ASCII), con un vocabulario de solo 512 tokens.
 
-El modelo forma parte de la familia CENO de modelos fundacionales de ADN. Este checkpoint corresponde a la etapa 4 de entrenamiento (extension de contexto largo), y acumula 500.000 millones de tokens a lo largo de las cuatro etapas, de los cuales 100.000 millones corresponden solo a esta etapa final con contexto de 1.048.576 tokens. La tokenizacion es a nivel de caracter (mapeo de bases de ADN a sus codigos ASCII), con un vocabulario de 512 entradas.
+Este checkpoint corresponde a la etapa 4 del entrenamiento (extension de contexto largo), completada en la iteracion final 11.920, con un contexto de entrenamiento de 1.048.576 tokens. Acumula 500.000 millones de tokens en las cuatro etapas y 79,3M de parametros totales con 29,0M activos gracias al enrutamiento top-2 sobre 8 expertos. Es relevante porque demuestra que un modelo de apenas 80M de parametros puede alcanzar ventanas de contexto de un millon de tokens sobre secuencias genomicas, un regimen donde los transformers densos resultan prohibitivos en coste.
 
-Su relevancia actual radica en que ofrece contexto genomico extremadamente largo en un modelo muy compacto (0,3 GB de repositorio), lo que permite modelar regiones regulatorias distantes y variantes estructurales que los modelos de contexto corto no capturan. Requiere GPU con nucleos CUDA para las capas Mamba, lo que condiciona su despliegue.
+La familia CENO se orienta a generacion de secuencia genomica, extraccion de embeddings y adaptacion posterior (fine-tuning, probing) para tareas de genomica. La licencia Apache-2.0 y el codigo empaquetado en el repositorio facilitan su uso en investigacion y en productos derivados.
 
 ## Especificaciones tecnicas
 
@@ -14,73 +14,85 @@ Su relevancia actual radica en que ofrece contexto genomico extremadamente largo
 |---|---|
 | Arquitectura | Hibrida Mamba / Attention / Mixture-of-Experts (Nemotron-H) |
 | Parametros totales | 79.290.560 (79,3M) |
-| Parametros activos | 28.958.912 (29,0M), MoE con 8 expertos y top-2 por token |
-| Longitud de contexto | 1.048.576 tokens de entrenamiento (sin ventana fija por la arquitectura Mamba) |
-| Tipos de cuantizacion | no disponible (entrenado en bfloat16) |
-| Idiomas soportados | no disponible (modelo de secuencia genomica, no de lenguaje natural) |
+| Parametros activos | 28.958.912 (29,0M) |
+| Longitud de contexto | 1.048.576 tokens de entrenamiento; sin ventana fija (Mamba) |
+| Tipos de cuantizacion | no disponible (pesos en bfloat16) |
+| Idiomas soportados | no aplica; secuencia genomica (ADN) a nivel de caracter |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
+| Capas ocultas | 9 |
+| Tamano oculto | 512 |
+| Cabezas de atencion | 8 |
+| Tamano intermedio | 2048 |
+| Expertos (MoE) | 8, top-2 por token |
+| Vocabulario | 512 (byte / caracter) |
+| Precision | bfloat16 |
+| `model_type` | `ceno` |
+| Clase de arquitectura | `CENOForCausalLM` |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una columna vertebral hibrida que combina capas Mamba (modelo de espacio de estados), atencion y mezcla de expertos, siguiendo el diseno Nemotron-H. Cuenta con 9 capas ocultas, tamano oculto de 512, 8 cabezas de atencion, tamano intermedio de 2048 y 8 expertos con enrutamiento top-2. La tokenizacion es a nivel de caracter, mapeando cada base de ADN a su codigo de byte ASCII, con un vocabulario de 512 entradas. El modelo no requiere MSA como entrada.
+El modelo combina capas Mamba (modelo de espacio de estados), capas de atencion y capas de mezcla de expertos en una columna vertebral de 9 capas ocultas y 512 dimensiones, con 8 expertos y enrutamiento top-2 por token. Esta hibridacion reduce el coste computacional frente a un transformer denso equivalente y, gracias a Mamba, no impone una ventana de contexto fija: la longitud de 1.048.576 tokens es la secuencia de entrenamiento, no un limite duro. El tokenizador es de nivel de caracter, derivado del `CharLevelTokenizer` de Evo2 (Arc Institute), que mapea cada base de ADN a su codigo ASCII.
 
-El entrenamiento se organizo en cuatro etapas: las etapas 1 y 2 con contexto de 8192 y lote global de 1024 (23.841 y 11.920 iteraciones, 200.000 y 100.000 millones de tokens respectivamente); la etapa 3 con contexto de 131.072 y lote global de 16 (47.683 iteraciones, 100.000 millones de tokens); y la etapa 4, este checkpoint, con contexto de 1.048.576 y lote global de 8 (11.920 iteraciones, 100.000 millones de tokens). El computo acumulado segun la convencion 6ND es de 8,69e+19 FLOPs (evaluado sobre parametros activos), y de 1,74e+19 FLOPs para la etapa 4. El checkpoint corresponde a la iteracion final 11.920, que completa 95.360 de las 95.367 muestras planificadas; los pesos anteriores de la iteracion 9.500 siguen disponibles en la revision `i9500`.
+El entrenamiento se estructuro en cuatro etapas. Las etapas 1 y 2 usaron contexto de 8.192 y batch global de 1.024 durante 23.841 y 11.920 iteraciones (200.000M + 100.000M tokens). La etapa 3 empleo contexto de 131.072 y batch global de 16 durante 47.683 iteraciones (100.000M tokens). La etapa 4, la de este checkpoint, uso contexto de 1.048.576, batch global de 8 y 11.920 iteraciones (100.000M tokens), hasta completar 95.360 de las 95.367 muestras planificadas. El total acumulado asciende a 500.000M de tokens. El coste 6ND reportado es de 8,69e+19 FLOPs acumulados y 1,74e+19 FLOPs en la etapa 4, calculado sobre los 29,0M de parametros activos (convencion, no medicion real). No se documenta RLHF ni DPO en la informacion disponible. El repositorio actualiza los pesos desde la iteracion 9.500 a la 11.920; los pesos antiguos siguen accesibles en la revision `i9500`.
 
 ## Capacidades
 
-- Generacion de secuencias genomicas de ADN a nivel de caracter.
-- Extraccion de embeddings de secuencias de ADN para tareas posteriores (probing, clasificacion).
-- Modelado de dependencias de muy largo alcance gracias al contexto de 1.048.576 tokens y a la ausencia de ventana fija en la arquitectura Mamba.
-- Adaptacion posterior mediante fine-tuning para tareas genomicas especificas.
-- Puntuacion de secuencias mediante log-verosimilitud (base para evaluacion de efecto de variantes en los checkpoints MSA de la familia).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso en el sentido de los LLM de proposito general.
-- No dispone de capacidades multilingues de lenguaje natural ni de vision o audio.
+- Generacion de secuencia genomica autoregresiva a nivel de base (ADN).
+- Extraccion de embeddings para tareas posteriores de genomica (probing, clasificacion).
+- Modelado de dependencias de muy largo alcance gracias a la ventana de 1M tokens y a las capas Mamba.
+- Adaptacion mediante fine-tuning para tareas especificas de genomica.
+- La variante MSA de la familia (`CENO-P-*`) habilita prediccion de efecto de variante (VEP) mediante delta de log-verosimilitud entre secuencia silvestre y variante.
+- No dispone de tool calling, function calling, capacidades de agente, vision, audio ni modo thinking segun la informacion disponible.
+- El soporte multilingue no aplica: la entrada es secuencia de ADN, no lenguaje natural.
 
 ## Casos de uso
 
-- Modelado de regiones regulatorias distantes: el contexto de 1.048.576 tokens permite capturar interacciones entre elementos reguladores separados por cientos de kilobases, algo inviable con modelos de contexto corto.
-- Extraccion de embeddings para clasificacion genomica: se usan las representaciones internas del modelo como caracteristicas para tareas downstream como prediccion de elementos funcionales.
-- Fine-tuning para tareas especificas de genomica: partiendo del checkpoint base, se adapta a tareas como prediccion de senales de splicing o regiones de union de proteinas.
-- Puntuacion de secuencias de referencia frente a variantes: aunque la evaluacion de efecto de variantes (VEP) se asocia a los checkpoints MSA (CENO-P-*), el modelo base permite calcular diferencias de log-verosimilitud entre secuencias.
-- Investigacion en modelos de lenguaje de ADN: su tamano compacto (0,3 GB) y licencia Apache-2.0 lo hacen adecuado para experimentacion academica y reproduccion de resultados.
-- Analisis de variantes estructurales de gran escala: la ventana efectiva larga permite procesar reordenamientos que abarcan multiples genes en una sola pasada.
+- Modelado de genomas completos: procesar regiones de hasta un millon de bases en una sola pasada para capturar interacciones regulatorias de largo alcance, aprovechando que Mamba no impone ventana fija.
+- Extraccion de embeddings genomicos: generar representaciones de secuencia para alimentar clasificadores o modelos de regresion en tareas como prediccion de elementos regulatorios.
+- Fine-tuning para tareas de genomica supervisadas: adaptar el checkpoint base a tareas concretas (por ejemplo, prediccion de senales de splicing) con conjuntos etiquetados.
+- Prediccion de efecto de variante (via la variante MSA de la familia): puntuar secuencias silvestres frente a variantes con delta de log-verosimilitud para priorizar variantes candidatas.
+- Generacion de secuencias sinteticas de ADN: muestrear secuencias plausibles bajo el modelo para experimentos de diseno o aumento de datos.
+- Investigacion sobre arquitecturas hibridas eficientes: servir como banco de pruebas de bajo coste (80M de parametros) para estudiar el comportamiento Mamba/MoE en contexto de un millon de tokens.
+- Preentrenamiento base para modelos genomicos mayores: usar los pesos como inicializacion en pipelines de escalado dentro de la familia CENO.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que las cifras publicadas para CENO-80M antes de la revision se midieron sobre la iteracion 9.500 y que el informe tecnico se esta actualizando a este checkpoint.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que las cifras publicadas para CENO-80M antes de la revision se midieron sobre la iteracion 9.500 y siguen siendo reproducibles cargando la revision `i9500`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 79,3M parametros en bfloat16 el peso ronda los 0,16 GB, aunque el contexto de 1.048.576 tokens domina el consumo de memoria.
-- GPU recomendadas: se requiere GPU con soporte de nucleos CUDA para las capas Mamba; el stack probado es PyTorch 2.7.0a0 (NVIDIA 25.03), Transformers 4.48.3, mamba-ssm 2.2.4, causal-conv1d 1.2.2.post1 y FlashAttention 2.7.3.
-- Cabe en GPU de consumo (por ejemplo, RTX 4090) para contextos moderados, aunque el prefill de contexto completo exige mas memoria.
-- La ruta de precision de Hugging Face es de una sola GPU, sin padding, y admite como maximo 131.072 tokens por prefill; para prefills mayores debe usarse la entrada vLLM del repositorio.
-- Opciones de despliegue: Transformers con `trust_remote_code=True` y vLLM (entornos separados). La carga de configuracion, tokenizer y pesos es segura en CPU, pero el forward y la generacion requieren GPU.
-- Latencia y throughput estimados: no disponibles.
+- Inferencia en GPU obligatoria: las capas Mamba requieren kernels CUDA, por lo que las pasadas forward y la generacion necesitan GPU. La carga de configuracion, tokenizador y pesos es segura en CPU.
+- VRAM estimada: con 79,3M de parametros en bfloat16, los pesos ocupan aproximadamente 0,16 GB; el consumo real dependera de la longitud de secuencia y de las activaciones, especialmente en prefills largos.
+- GPU recomendadas: cualquier GPU CUDA moderna; una RTX 4090 o superior es adecuada. Para prefills de mas de 131.072 tokens se recomienda la entrada vLLM del repositorio, ya que la ruta HF esta limitada a 131.072 tokens por prefill en una sola GPU.
+- Cabe holgadamente en GPU de consumo (por ejemplo, RTX 3060 en adelante) para secuencias moderadas.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (pila probada: PyTorch 2.7.0a0, Transformers 4.48.3, mamba-ssm 2.2.4, causal-conv1d 1.2.2.post1, FlashAttention 2.7.3); vLLM mediante la entrada del repositorio de codigo para prefills grandes. HF y vLLM usan entornos separados.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Notas |
-|---|---|---|---|---|---|
-| CENO-80M-A30M-1m | 79,3M totales / 29,0M activos | 1.048.576 tokens de entrenamiento | Mamba/Attention/MoE | Apache-2.0 | Modelo de ADN, sin MSA, requiere GPU |
-| CENO-P-* (familia CENO) | no disponible | no disponible | no disponible | Apache-2.0 | Checkpoints MSA orientados a VEP |
-| Evo2 (Arc Institute) | no disponible | no disponible | no disponible | Apache-2.0 (tokenizer derivado) | Referencia de tokenizer de nivel de caracter |
+| Modelo | Parametros | Contexto | Arquitectura | Licencia |
+|---|---|---|---|---|
+| CENO-80M-A30M-1m | 79,3M totales / 29,0M activos | 1.048.576 (entrenamiento) | Mamba/Attention/MoE hibrida | Apache-2.0 |
+| Evo2 (Arc Institute) | no disponible en la informacion | no disponible | transformer genomico | no disponible en la informacion |
+| Nemotron-H (NVIDIA) | familia de mayor tamano | variable | Mamba/Attention/MoE | Apache-2.0 (base del codigo) |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada. La comparacion con Evo2 se limita a la reutilizacion de su tokenizador de nivel de caracter; no se aportan cifras de parametros ni contexto para ese modelo.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base de ADN, no un asistente de lenguaje natural; no debe esperarse conversacion ni capacidades de razonamiento general.
-- La correccion numerica no garantiza generaciones libres de repeticiones ni biologicamente funcionales, segun advierte la model card.
-- Requiere GPU con nucleos CUDA para forward y generacion; no es desplegable en CPU para inferencia.
-- La ruta de precision de Hugging Face limita el prefill a 131.072 tokens; contextos mayores exigen vLLM.
-- No se han facilitado datos sobre sesgos, tasas de alucinacion ni cobertura de idiomas.
-- Las cifras de benchmarks previas corresponden a la iteracion 9.500, no a este checkpoint final.
-- Licencia Apache-2.0 permite uso comercial, pero el codigo del modelo deriva de la implementacion Nemotron-H de NVIDIA y el tokenizer del `CharLevelTokenizer` de Evo2, ambos Apache-2.0; deben respetarse los archivos LICENSE y NOTICE.
+- El modelo es un checkpoint base: no esta afinado para instrucciones ni para tareas concretas; requiere adaptacion para uso productivo.
+- La correccion numerica no garantiza generacion libre de repeticiones ni biologicamente funcional; las secuencias generadas deben validarse experimentalmente.
+- Requiere GPU con kernels CUDA para inferencia; no funciona en CPU para forward ni generacion.
+- La ruta HF de precision esta limitada a 131.072 tokens por prefill en una sola GPU; para contextos mayores hay que usar vLLM.
+- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse sobre secuencias genomicas, puede reflejar los sesgos de composicion de los genomas presentes en el corpus.
+- Riesgo de alucinacion: aplicable en el sentido de generar secuencias plausibles pero no funcionales; no hay metricas de calibracion publicadas.
+- Limitaciones de idioma: no aplica lenguaje natural; el modelo no procesa texto convencional.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el codigo empaquetado deriva de Nemotron-H (NVIDIA) y el tokenizador de Evo2 (Arc Institute), ambos Apache-2.0; deben conservarse los avisos de atribucion en `LICENSE` y `NOTICE`.
+- Las cifras de benchmarks previas a la revision corresponden a la iteracion 9.500; para reproducirlas hay que cargar la revision `i9500`.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/CladeTeam/CENO-80M-A30M-1m
+- Hugging Face: https://huggingface.co/CladeTeam/CENO-80M-A30M-1m
 - Repositorio de codigo CENO: https://github.com/CladeTeam/CENO
 - Revision de pesos i9.500: https://huggingface.co/CladeTeam/CENO-80M-A30M-1m/tree/i9500

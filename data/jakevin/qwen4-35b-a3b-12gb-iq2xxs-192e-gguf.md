@@ -2,104 +2,98 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-12GB-IQ2XXS-192E-GGUF es una cuantizacion extrema del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario Jakevin bajo licencia Apache-2.0. El objetivo declarado es empaquetar un modelo MoE de gran tamano (47,46 mil millones de parametros reales segun safetensors, aunque el autor cita 56,38B en la model card) en menos de 12 GB de VRAM, sin offload a CPU y manteniendo un rendimiento aceptable en ingles, chino y codigo Python.
+Qwen4-35B-A3B-12GB-IQ2XXS-192E-GGUF es una cuantización extrema del modelo Qwen4-35B-A3B de Qwen, publicada por el usuario Jakevin. El objetivo es empaquetar un modelo de arquitectura MoE con 47.459.759.232 parámetros totales en un único fichero GGUF de 11,03 GB (10,27 GiB), de forma que todos los pesos —incluida la tabla PLE de n-gramas de 20B en Q1_0— quepan en una GPU de 12 GB de VRAM sin offload a CPU.
 
-Para lograrlo, el autor combina tres tecnicas: poda de expertos de 256 a 192 por capa (un 25% menos) guiada por una matriz de importancia multi-dominio (ingles, chino y codigo), cuantizacion mixta con expertos enrutados en IQ2_XXS (2,06 bpw), backbone sensible en Q8_0, DeltaNet/QSA/Shared Expert en Q4_K y lm_head en Q5_K, y una tabla PLE de embeddings por capa de 20B comprimida a Q1_0 (1,125 bpw) que ocupa 2,88 GB del total.
+Para lograrlo, el autor aplica una poda de expertos del 25 % (de 256 a 192 expertos por capa) guiada por una matriz de importancia multidominio (inglés, chino y código Python), combinada con cuantización mixta: IQ2_XXS para expertos enrutados, Q4_K para DeltaNet/QSA/shared expert/token_embd, Q5_K para lm_head y Q8_0 para las conexiones Hyper-Connections y ssm_beta_alpha. El resultado es un modelo solo texto, con 40 capas (se elimina la capa MTP blk.40) y sin proyector de visión.
 
-El resultado es un GGUF de 11,03 GB (10,27 GiB) que cabe en tarjetas de 12 GB con margen para cache KV. Es una build de nicho, orientada a hardware consumer modesto, que prioriza el encaje en VRAM sobre la fidelidad absoluta al modelo base: la perplejidad en WikiText-2 sube de 7,81 (referencia SpeedD3) a 9,89, y la retencion de energia de activacion ronda el 96-97% por dominio.
+Es relevante porque demuestra que es posible ejecutar un MoE de casi 50B parámetros en hardware de consumo de gama alta (RTX 4090, 4080 Super, etc.) manteniendo un rendimiento razonable en inglés y chino, a costa de una degradación notable en tareas de razonamiento complejo y recuperación factual. El repositorio incluye además un filtro de caracteres simplificados para forzar la salida en chino tradicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer hibrida (DeltaNet, QSA, Hyper-Connections, Shared Expert, MTP) segun model card |
-| Parametros totales | 47.459.759.232 (safetensors); el autor cita 56,38B en la model card |
-| Parametros activos | A3B (~3B activos, segun nombre del modelo base) |
-| Longitud de contexto | no disponible (el ejemplo de despliegue usa `-c 4096`) |
-| Tipos de cuantizacion | IQ2_XXS (expertos enrutados), Q8_0 (Hyper-Connections, ssm_beta_alpha), Q4_K (DeltaNet, QSA, Shared Expert, token_embd), Q5_K (lm_head), Q1_0 (per_layer_token_embd PLE) |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (2 shards) |
+| Arquitectura | Transformer MoE con capas DeltaNet/QSA, Hyper-Connections y tabla PLE de n-gramas |
+| Parametros totales | 47.459.759.232 (modelo base); 56,38B según model card; empaquetado final 11,032 GB |
+| Parametros activos | A3B (aproximadamente 3B activos, según nomenclatura del modelo base) |
+| Longitud de contexto | No disponible (el ejemplo de uso emplea `-c 4096`) |
+| Tipos de cuantizacion | IQ2_XXS (expertos enrutados), Q4_K (DeltaNet/QSA/shared expert/token_embd), Q5_K (lm_head), Q8_0 (Hyper-Connections, ssm_beta_alpha), Q1_0 (tabla PLE) |
+| Idiomas soportados | Inglés, chino (tradicional y simplificado) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (dos ficheros shard) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un MoE con aproximadamente 3B parametros activos por token y 256 expertos por capa. La model card menciona componentes DeltaNet, QSA (atención con compuertas), Hyper-Connections (`hc_*`), Shared Expert y una capa MTP (Multi-Token Prediction) que en esta build se elimina (`block_count=40`, sin `blk.40`). Tambien incorpora una tabla PLE (per-layer token embedding) de tipo n-gram de 20B parametros, que en el original ocupa 2,88 GB y aqui se comprime a Q1_0.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 256 expertos por capa, capas de atención DeltaNet y QSA, conexiones Hyper-Connections y una tabla PLE (per-layer token embedding) de n-gramas de 20B parámetros. Esta cuantización reduce los expertos a 192 por capa mediante una selección top-192 guiada por una matriz de importancia combinada de tres dominios (inglés, Wikipedia en chino tradicional/simplificado y código Python), con la fórmula `max(p_en, p_zh, p_code) + 0.25 * mean`. Se reemplazan 1.616 slots de expertos respecto a una selección solo en inglés y se retiene el 97,23 % (EN), 96,11 % (ZH) y 97,28 % (CODE) de la energía de activación.
 
-El proceso de cuantizacion lo documenta el autor: tres pasadas de `llama-imatrix` (ingles 230 KB, chino tradicional/simplificado 495 KB, codigo Python 261 KB, 40 chunks cada una) se fusionan en `imatrix_multi.gguf`, y se seleccionan los 192 mejores expertos por capa mediante un criterio "Max-over-Domains" (`max(p_en, p_zh, p_code) + 0.25 * mean`). Esto sustituye 1.616 slots de experto respecto a una seleccion solo-ingles y retiene el 97,23% de energia de activacion en ingles, 96,11% en chino y 97,28% en codigo. El campo `qwen4exp.expert_count` se actualiza nativamente en los metadatos GGUF, de modo que no requiere un fork de llama.cpp; basta con `llama.cpp b12973` o posterior.
-
-No se detalla en la informacion disponible el dataset de entrenamiento del modelo base ni si hubo RLHF/DPO. La model card no aporta informacion sobre el proceso de entrenamiento original de Qwen4-35B-A3B.
+El proceso de cuantización usa `llama-imatrix` con tres pasadas de calibración (inglés 230 KB, chino 495 KB, Python 261 KB) fusionadas en `imatrix_multi.gguf`. Los pesos sensibles (Hyper-Connections, ssm_beta_alpha) se mantienen en Q8_0; los expertos enrutados usan IQ2_XXS (2,06 bpw); DeltaNet, QSA, shared expert y token_embd usan Q4_K; lm_head usa Q5_K; y la tabla PLE de 20B se comprime a Q1_0 (1,125 bpw). Se elimina la capa MTP (blk.40) y el proyector de visión, resultando en un modelo solo texto con `block_count=40`. No se dispone de información sobre el entrenamiento original del modelo base (número de tokens, composición del dataset, RLHF/DPO) en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino (tradicional y simplificado).
-- Razonamiento basico y resolucion de problemas aritmeticos: la model card reporta exito en un problema de palabras (`7 apples + 7 oranges = $35`).
-- Generacion de codigo Python: pasa pruebas unitarias con `exec()` sobre `is_prime` (8/8 aserciones) y un `two_sum` con hash-map O(n) (2/2 aserciones).
-- Generacion de explicaciones tecnicas fluidas en chino tradicional.
-- Soporte de modo "thinking" desactivable (`enable_thinking=false` en los ejemplos de la model card), aunque no se detalla su comportamiento con la etiqueta activa.
-- No incluye vision: el proyector `mmproj` se omite deliberadamente en esta build.
-- No se documenta soporte de tool calling ni function calling en la informacion disponible.
-- No se documenta soporte de agentes multi-paso en la informacion disponible.
+- Generación de texto conversacional en inglés y chino (tradicional y simplificado).
+- Razonamiento matemático básico: resuelve problemas verbales sencillos (p. ej., "7 manzanas + 7 naranjas = 35 $").
+- Generación de código Python: supera pruebas unitarias vía `exec()` en funciones como `is_prime` (8/8 aserciones) y `two_sum` con hash-map O(n) (2/2 aserciones).
+- Explicaciones técnicas fluidas en chino tradicional.
+- Soporte de modo thinking (etiquetas think) en el modelo base; en las pruebas se usa `enable_thinking=false`.
+- Filtro opcional `tw_filter/` que enmascara 2.492 caracteres estrictamente simplificados para forzar salida en chino tradicional, con una tasa de simplificados del 0,00 % en 16 prompts en chino y sin penalización de velocidad (-0,07 %).
+- No incluye capacidades de visión (proyector mmproj omitido).
+- No se dispone de información sobre tool calling o function calling en la model card.
 
 ## Casos de uso
 
-- Prototipado en GPU consumer de 12 GB: permite ejecutar un MoE de ~47B parametros totales en tarjetas como RTX 3060 12 GB, RTX 4070 Ti o RTX 4080 sin offload, gracias a los 10,27 GiB de pesos y ~1,5 GiB de margen para cache KV.
-- Asistente de codigo Python en local: la build retiene el 97,28% de energia de activacion en codigo y pasa pruebas unitarias basicas, por lo que sirve para autocompletado, generacion de funciones y explicaciones en un entorno sin conexion.
-- Chat bilingue ingles/chino: la proteccion multi-dominio mantiene la perplejidad en chino tradicional en 12,76 frente a 21,41 de una poda solo-ingles, lo que la hace util para atencion al cliente o traduccion asistida en ambos idiomas.
-- Educacion y demostraciones: permite mostrar el comportamiento de un MoE grande en hardware asequible, con velocidad de ~53 tok/s en generacion (M4 Pro) y ~618 tok/s en prefill de 512 tokens.
-- Procesamiento por lotes de documentos cortos: con contexto de 4096 tokens y velocidad de decodificacion decente en Apple Silicon, es viable para resumir, clasificar o extraer informacion de textos breves.
-- Experimentacion con tecnicas de compresion: el repo incluye `keep192_multidomain.json` y `tensor_types.txt`, utiles para reproducir o auditar la seleccion de expertos y las reglas de cuantizacion por tensor.
-- Evaluacion de degradacion a 2 bits: sirve como caso de estudio de hasta donde se puede comprimir un MoE antes de que el recall factual y el codigo algoritmico se resientan.
+- Asistente conversacional local en GPU de 12 GB: el modelo cabe íntegramente en VRAM (10,27 GiB de pesos + ~1,5 GiB de margen para KV cache), lo que permite desplegar un chatbot multi-turno sin offload a CPU en tarjetas como RTX 4090 o RTX 4080 Super.
+- Generación de código Python en entornos con recursos limitados: las pruebas de humo con `exec()` muestran que produce funciones correctas para tareas algorítmicas comunes, adecuado para autocompletado o generación de scripts en un IDE local.
+- Soporte bilingüe inglés-chino en atención al cliente: el modelo mantiene capacidades en chino tradicional y simplificado gracias a la poda multidominio, con el filtro `tw_filter/` para garantizar variante tradicional en respuestas a usuarios de Taiwán.
+- Prototipado rápido de aplicaciones LLM en estaciones de trabajo con una sola GPU consumer: al requerir solo llama.cpp b12973 o superior y un fichero GGUF de 11 GB, se puede iterar sin infraestructura cloud.
+- Evaluación de técnicas de compresión extrema: el repositorio incluye `keep192_multidomain.json` y `tensor_types.txt`, útiles para investigadores que quieran reproducir o extender la metodología de poda multidominio.
+- Educación y experimentación con modelos MoE: permite estudiar el comportamiento de un MoE de ~47B parámetros en hardware asequible, comparando PPL en WikiText-2 y chino tradicional frente a variantes de mayor precisión.
+- Generación de documentación técnica en chino tradicional: las pruebas muestran explicaciones técnicas fluidas, adecuado para redacción de manuales o artículos con el filtro de simplificados activado.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor en Apple M4 Pro con `llama.cpp b12973`, WikiText-2 chunks 0-19 (`-c 512`, referencia Q8_0 PPL 7,2608) y un conjunto held-out de 10 chunks de Wikipedia en chino tradicional:
+Evaluado en Apple M4 Pro con llama.cpp b12973, WikiText-2 test chunks 0–19 (`-c 512`, referencia Q8_0 PPL 7,2608) y un conjunto disjunto de 10 chunks de Wikipedia en chino tradicional:
 
-| Variante | Tamano (GB / GiB) | WT-2 PPL (EN) | KL medio | Top-1 igual | ZH held-out PPL (10c) | pp512 / tg128 |
+| Variante | Tamano (GB / GiB) | WT-2 PPL (EN) | Mean KL | Same Top-1 | ZH held-out PPL (10c) | pp512 / tg128 |
 |---|---|---|---|---|---|---|
-| SpeedD3-Q1PLE (256E + MTP, ref) | 19,52 / 18,18 | 7,8069 | 0,2433 | 82,43% | no disponible | 587,26 / 48,23 tok/s |
-| IQ1_S puro (256E, sin poda) | 11,12 / 10,35 | 13,1275 | 0,9540 | 62,33% | 23,8766 | 611,56 / 52,12 tok/s |
-| IQ2_XXS + poda 192E solo-ingles | 11,03 / 10,27 | 9,1834 | 0,5390 | 72,59% | 21,4112 | 623,44 / 53,22 tok/s |
-| Este modelo (2B-Multi, IQ2_XXS + 192E 3 dominios) | 11,03 / 10,27 | 9,8891 | 0,6197 | 70,18% | 12,7581 (-40,4%) | 617,86 / 53,22 tok/s |
+| SpeedD3-Q1PLE (256E + MTP, ref) | 19,52 / 18,18 | 7,8069 | 0,2433 | 82,43 % | — | 587,26 / 48,23 tok/s |
+| Pure IQ1_S (256E, sin poda) | 11,12 / 10,35 | 13,1275 | 0,9540 | 62,33 % | 23,8766 | 611,56 / 52,12 tok/s |
+| IQ2_XXS + poda 192E solo EN | 11,03 / 10,27 | 9,1834 | 0,5390 | 72,59 % | 21,4112 | 623,44 / 53,22 tok/s |
+| Este modelo (2B-Multi, IQ2_XXS + 192E 3 dominios) | 11,03 / 10,27 | 9,8891 | 0,6197 | 70,18 % | 12,7581 (-40,4 %) | 617,86 / 53,22 tok/s |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Pruebas de humo ejecutables (temp=0, `enable_thinking=false`, max_tokens=384): supera pruebas unitarias de `is_prime` (8/8) y `two_sum` (2/2), resuelve un problema verbal matemático y genera explicaciones técnicas fluidas en chino tradicional.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 10,27 GiB de pesos mas ~1,5 GiB de margen para cache KV; el autor reporta un RSS maximo medido de 11,773 GiB durante la evaluacion de 20 chunks.
-- GPU recomendadas: cualquier GPU con 12 GB o mas de VRAM (RTX 3060 12 GB, RTX 4070 Ti, RTX 4080, RTX 4090, A100, H100). El autor lo valido en Apple M4 Pro mediante Metal.
-- Cabe en GPU consumer de 12 GB sin offload a CPU; en tarjetas de 8 GB no cabe.
-- Despliegue: `llama.cpp` version b12973 o superior (soporte `qwen4exp`), con `llama-server -m ... -ngl 99 -c 4096`. No se menciona compatibilidad con vLLM, TGI, Ollama ni LM Studio en la informacion disponible.
-- Latencia y throughput medidos en M4 Pro: ~618 tok/s en prefill de 512 tokens y ~53 tok/s en generacion de 128 tokens. En GPU dedicada no se aportan cifras.
+- VRAM estimada: 10,27 GiB de pesos + ~1,5 GiB de margen para KV cache; máximo RSS medido de 11,773 GiB durante evaluación WT-2 de 20 chunks.
+- GPU recomendadas: RTX 4090 (24 GB), RTX 4080 Super (16 GB), RTX 4070 Ti Super (16 GB); cualquier GPU con ≥12 GB de VRAM.
+- Cabe en GPU consumer de 12 GB (RTX 4070, RTX 3060 12 GB) con contexto reducido (`-c 4096` en el ejemplo).
+- Despliegue: llama.cpp b12973 o superior (soporte `qwen4exp`); ejemplo: `llama-server -m Qwen4-35B-A3B-12GB-IQ2XXS-192E-Multi-00001-of-00002.gguf -ngl 99 -c 4096`.
+- Throughput medido en Apple M4 Pro: 617,86 tok/s en pp512 y 53,22 tok/s en tg128.
+- Alternativa de mayor precisión: Jakevin/Qwen4-35B-A3B-SpeedD3-GGUF (19,52 GB, 256 expertos + MTP nativo + mmproj-BF16) para ≥20 GB de VRAM o 16+ GB de RAM con offload de CPU para PLE.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | PPL WT-2 (EN) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | WT-2 PPL (EN) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (Qwen4-35B-A3B 12GB IQ2XXS 192E) | 47,46B reales (MoE ~3B activos) | no disponible | 9,8891 | Apache-2.0 | GGUF, 11,03 GB |
-| Jakevin/Qwen4-35B-A3B-SpeedD3-GGUF | 56,38B (MoE, 256E + MTP) | no disponible | 7,8069 | Apache-2.0 | GGUF, 19,52 GB (+0,90 GB mmproj) |
-| Jakevin/Qwen4-35B-A3B-uncensored-SpeedD3-GGUF | 56,38B (MoE, 256E + MTP) | no disponible | 7,79 | Apache-2.0 | GGUF, 19,52 GB (+0,90 GB mmproj) |
-| IQ1_S puro (256E, sin poda) | 56,38B (MoE) | no disponible | 13,1275 | Apache-2.0 | GGUF, 11,12 GB |
-
-No se dispone de datos de modelos de otros autores comparables en la informacion proporcionada.
+| Este modelo (192E, IQ2_XXS, 12 GB) | 47,46B totales (3B activos) | No disponible | 9,8891 | Apache-2.0 | GGUF, 11,03 GB |
+| Jakevin/Qwen4-35B-A3B-SpeedD3-GGUF | 56,38B (256E + MTP) | No disponible | 7,8069 | Apache-2.0 | GGUF, 19,52 GB |
+| Pure IQ1_S (256E, sin poda) | 56,38B | No disponible | 13,1275 | Apache-2.0 | GGUF, 11,12 GB |
+| IQ2_XXS + poda 192E solo EN | 47,46B (192E) | No disponible | 9,1834 | Apache-2.0 | GGUF, 11,03 GB |
 
 ## Limitaciones y advertencias
 
-- Compresion agresiva: la combinacion de poda del 25% de expertos con IQ2_XXS (2,06 bpw) degrada el recall factual de nicho y el codigo algoritmico complejo; el propio autor lo advierte.
-- Perplejidad superior al modelo base: 9,89 frente a 7,81 de la referencia SpeedD3, y peor KL (0,62 vs 0,24) y Top-1 (70,18% vs 82,43%).
-- La poda multi-dominio mejora el chino a costa de empeorar ligeramente el ingles (9,18 en la variante solo-ingles frente a 9,89 en esta).
-- Solo ingles y chino: no se documenta soporte de otros idiomas, incluido el castellano.
-- Sin vision: el proyector `mmproj` se elimina, por lo que no procesa imagenes.
-- Sin capa MTP: `blk.40` se elimina, lo que desactiva la decodificacion especulativa nativa del modelo base y reduce el throughput potencial.
-- Requiere `llama.cpp` b12973 o superior; versiones anteriores no reconocen `qwen4exp.expert_count=192`.
-- Riesgo de alucinacion inherente al modelo base, agravado por la cuantizacion a 2 bits en los expertos enrutados.
-- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias sobre la calidad en produccion de esta build extrema.
-- Sin datos publicos de benchmarks estandar (MMLU, HumanEval, GSM8K) que permitan validar el rendimiento mas alla de las pruebas de humo del autor.
+- La combinación de poda del 25 % de expertos con IQ2_XXS (2,06 bpw) es una compresión extrema: el chat general, el chino tradicional y tareas comunes de Python funcionan bien, pero el código algorítmico complejo y la recuperación factual de nicho pueden sufrir degradación por los 2 bits.
+- El modelo base tiende a derivar hacia chino simplificado en prompts técnicos o en chino, especialmente a bajos bit-widths; se mitiga con el filtro `tw_filter/` (2.492 caracteres simplificados enmascarados), pero no se elimina por completo sin él.
+- Solo texto: el proyector de visión (mmproj) se ha omitido, por lo que no hay capacidades multimodales.
+- Se elimina la capa MTP (blk.40), lo que puede afectar a la decodificación especulativa nativa del modelo base.
+- Requiere llama.cpp b12973 o superior con soporte `qwen4exp`; versiones anteriores no cargarán el modelo.
+- El contexto de ejemplo es 4096 tokens; no se especifica la longitud máxima soportada, y aumentarla reduce el margen de VRAM disponible.
+- Riesgo de alucinación inherente a los modelos de lenguaje, agravado por la cuantización de 2 bits en los expertos.
+- Licencia Apache-2.0 permite uso comercial, pero se recomienda validar el comportamiento en el dominio concreto antes de producción.
+- No se han publicado datos sobre sesgos específicos del modelo base en la información disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Jakevin/Qwen4-35B-A3B-12GB-IQ2XXS-192E-GGUF
+- Hugging Face: https://huggingface.co/Jakevin/Qwen4-35B-A3B-12GB-IQ2XXS-192E-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante SpeedD3 de referencia (256E + MTP + vision): https://huggingface.co/Jakevin/Qwen4-35B-A3B-SpeedD3-GGUF
-- Variante uncensored SpeedD3: https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-SpeedD3-GGUF
-- Coleccion Speed-D3 & Uncensored: https://huggingface.co/collections/Jakevin/qwen4-35b-a3b-speed-d3-and-uncensored-6b1524ee55c6efc2c736e346
-- llama.cpp (requerido b12973 o superior): https://github.com/ggml-org/llama.cpp
+- Variante de mayor precisión: https://huggingface.co/Jakevin/Qwen4-35B-A3B-SpeedD3-GGUF
+- Colección Speed-D3 & Uncensored: https://huggingface.co/collections/Jakevin/qwen4-35b-a3b-speed-d3-and-uncensored-6b1524ee55c6efc2c736e346

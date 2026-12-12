@@ -2,54 +2,55 @@
 
 ## Resumen
 
-ABINet-STR es un modelo de reconocimiento de texto en escena (scene text recognition, STR) publicado en Hugging Face por el usuario tysirai bajo el identificador `tysirai/ABINet-STR`. Se trata de un modelo de vision especializado en la tarea image-to-text: recibe una imagen recortada que contiene una palabra o linea de texto y devuelve la cadena de caracteres correspondiente. Con 37.049.405 parametros, es un modelo compacto disenado para integrarse en pipelines de OCR donde la deteccion de texto ya se ha resuelto y solo queda la fase de reconocimiento.
+ABINet-STR es un modelo de reconocimiento de texto en escena (scene text recognition, STR) publicado en Hugging Face por el usuario tysirai bajo el identificador `tysirai/ABINet-STR`. Se trata de un modelo de vision especializado en la tarea image-to-text: recibe una imagen recortada que contiene una palabra o linea de texto y devuelve la cadena de caracteres correspondiente. Su nombre remite a la arquitectura ABINet (Autonomous, Bidirectional and Iterative Language Modeling for Scene Text Recognition), descrita en el paper arXiv 2103.06495, que combina un modelo visual con un modelo de lenguaje bidireccional para corregir y refinar la prediccion.
 
-El modelo se distribuye con pesos en formato safetensors y licencia Apache-2.0, lo que facilita su uso comercial. La model card lo etiqueta como `hosted` dentro de la libreria `tysirai` y declara entrenamiento sobre un conjunto amplio de datasets de texto en escena (COCO-Text, RCTW17, Uber-Text, ArT, LSVT, MLT19, ReCTS, TextOCR y OpenVINO), lo que sugiere cobertura multilingue y de escenas no controladas.
+El modelo es compacto: 37.049.405 parametros totales (unos 37 millones) en pesos safetensors, con un repositorio de apenas 0,1 GB. Esto lo situa en la categoria de modelos ligeros que pueden ejecutarse en CPU o en GPUs de consumo sin dificultad. La model card lo declara como un modelo "hosted" dentro del ecosistema del autor, con licencia Apache-2.0 tanto para codigo como para pesos, lo que facilita su uso comercial.
 
-Su relevancia actual radica en que ofrece una alternativa ligera y de licencia permisiva para la fase de reconocimiento dentro de pipelines OCR, con resultados declarados por el autor que superan el 97% de word accuracy en varios benchmarks clasicos (IIIT5K, SVT, IC03, IC13, CUTE80). La informacion disponible sobre arquitectura interna, datos exactos de entrenamiento y proceso de alineamiento es limitada; los apartados correspondientes lo indican explicitamente.
+La relevancia actual de este modelo radica en su rendimiento en benchmarks clasicos de STR: declara una precision por palabra del 98,07 % en IIIT5K, 97,37 % en SVT y 97,72 % en IC13, con un tamano muy reducido. Sin embargo, conviene senalar que los resultados no estan verificados de forma independiente y que el modelo esta entrenado sobre un conjunto de datasets que incluye COCO-Text, RCTW17, Uber-Text, ArT, LSVT, MLT19, ReCTS, TextOCR y OpenVINO, lo que sugiere un enfoque multilingue y multi-dominio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de reconocimiento de texto en escena, image-to-text) |
+| Arquitectura | ABINet (vision + language modeling bidireccional), transformer para reconocimiento de texto en escena |
 | Parametros totales | 37.049.405 |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (datasets de entrenamiento multilingues: ArT, MLT19, ReCTS, LSVT) |
-| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento: desconocido |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; se desconoce si existen versiones GGUF/ONNX) |
+| Idiomas soportados | no disponible (los datasets de entrenamiento incluyen texto multilingue: ArT, MLT19, ReCTS) |
+| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento: unknown |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no detalla la arquitectura interna del modelo. El nombre `ABINet` remite al trabajo academico "Read Like Humans: Autonomous, Bidirectional and Iterative Language Modeling for Scene Text Recognition" (arXiv:2103.06495), citado en los tags del repositorio, que propone un reconocimiento de texto en escena con modelado linguistico bidireccional e iterativo. No obstante, la model card no confirma explicitamente que esta implementacion reproduzca dicha arquitectura, por lo que el detalle de capas, mecanismos de atencion y modulo de lenguaje debe considerarse no disponible.
+ABINet es una arquitectura disenada especificamente para el reconocimiento de texto en escena. Combina un modulo visual (un backbone convolucional que extrae caracteristicas de la imagen) con un modelo de lenguaje bidireccional que actua como corrector: el modelo visual propone una secuencia de caracteres y el modulo de lenguaje la refina de forma iterativa, permitiendo corregir caracteres ambiguos o mal segmentados. Esta innovacion, descrita en el paper arXiv 2103.06495, es la que da nombre al modelo (Autonomous, Bidirectional and Iterative Language Modeling).
 
-En cuanto a entrenamiento, la model card lista los datasets COCO-Text, RCTW17, Uber-Text, ArT, LSVT, MLT19, ReCTS, TextOCR y OpenVINO, pero no especifica el numero de tokens, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF, DPO o aumentacion de datos. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. El tamano del repositorio (0,1 GB) es coherente con un modelo de 37 millones de parametros en safetensors.
+En cuanto a los datos de entrenamiento, la model card lista los datasets COCO-Text, RCTW17, Uber-Text, ArT, LSVT, MLT19, ReCTS, TextOCR y OpenVINO, lo que indica un entrenamiento sobre una mezcla amplia de escenas naturales, texto artistico, texto curvo y texto multilingue. No se especifica el numero de tokens ni el numero de imagenes de entrenamiento, ni si se aplicaron tecnicas de RLHF o DPO (no aplicables en este tipo de modelo). Tampoco se detalla si el modelo fue entrenado desde cero o es un fine-tuning de un ABINet preentrenado; el autor no proporciona esa informacion en la model card.
 
 ## Capacidades
 
-- Reconocimiento de texto en escena (STR) a partir de imagenes recortadas de palabras o lineas de texto.
-- Tarea image-to-text: entrada de imagen, salida de cadena de caracteres.
-- Cobertura de escenas no controladas segun los datasets de entrenamiento declarados (ArT, LSVT, RCTW17, ReCTS, TextOCR).
-- Posible soporte multilingue derivado de datasets como MLT19, ArT y ReCTS, aunque la model card no detalla los idiomas concretos.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta modo thinking, vision general, audio ni otras capacidades mas alla del reconocimiento de texto.
+- Reconocimiento de texto en escena (STR): convierte una imagen recortada de una palabra o linea de texto en la cadena de caracteres correspondiente.
+- Manejo de texto curvo, multi-orientado y artistico, segun los benchmarks declarados en Union14M-L (curve, multi-oriented, artistic).
+- Soporte de texto multilingue, derivado de los datasets de entrenamiento (ArT, MLT19, ReCTS incluyen texto en varios idiomas, incluido chino).
+- Capacidad de correccion mediante modelo de lenguaje bidireccional, que ayuda en casos de caracteres ambiguos.
+- No soporta tool calling ni function calling (no es un modelo de lenguaje generativo).
+- No soporta agentes ni razonamiento multi-paso.
+- No dispone de modo thinking, vision general, audio ni otras capacidades multimodales mas alla del reconocimiento de texto.
+- No es un modelo conversacional: no genera texto libre, solo transcribe el contenido de la imagen.
 
 ## Casos de uso
 
-- Digitalizacion de documentos escaneados: el modelo reconoce lineas de texto recortadas por un detector previo y devuelve la transcripcion, adecuado por su tamano reducido y su entrenamiento en datasets de documentos como RCTW17 y ReCTS.
-- Lectura de matriculas y senalizacion en imagenes de trafico: su rendimiento declarado en SVT, SVTP e IC15 (entornos no controlados) lo hace util para reconocimiento de texto en escenas reales tras la fase de deteccion.
-- Extraccion de texto en capturas de pantalla y aplicaciones moviles: con 37 millones de parametros puede ejecutarse en entornos con recursos limitados, integrado en apps de accesibilidad o traduccion.
-- Procesamiento de carteles y rotulos comerciales: los datasets ArT y LSVT cubren texto artistico y de escena; el modelo puede emplearse para inventariar texto en imagenes de retail o carteleria.
-- Enriquecimiento de catalogos de imagenes: transcripcion automatica del texto presente en fotos para indexacion y busqueda, aprovechando la licencia Apache-2.0 para uso comercial.
-- Pipelines OCR en produccion: al ser un modelo especializado en la fase de reconocimiento, se encadena tras un detector de texto (por ejemplo, DBNet) para construir un OCR completo con componentes de licencia permisiva.
-- Analisis de documentos historicos o formularios: reconocimiento de campos de texto recortados, con la salvedad de que la calidad dependera del dominio y del idioma, no documentados en detalle.
+- Digitalizacion de documentos escaneados: el modelo puede procesar recortes de palabras o lineas de documentos para extraer el texto, siendo adecuado por su alta precision en benchmarks como IIIT5K (98,07 %) y su bajo coste computacional.
+- Lectura de matriculas y senales en imagenes de trafico: su rendimiento en SVT (97,37 %) y su capacidad para texto multi-orientado lo hacen util para sistemas de vision en vehiculos o control de accesos.
+- Extraccion de texto en capturas de pantalla y fotos de movil: con 37 millones de parametros puede ejecutarse en dispositivos de gama media o en el navegador, lo que permite integraciones en apps de escaneo.
+- Procesamiento de texto artistico o curvo en imagenes de redes sociales: los benchmarks de Union14M-L (artistic 77,22 %, curve 88,21 %) indican que puede manejar estilos no estandar, aunque con menor precision que en texto limpio.
+- Reconocimiento de texto en entornos multilingues: al haberse entrenado con ArT, MLT19 y ReCTS, puede emplearse en aplicaciones de traduccion o indexacion de imagenes con texto en varios idiomas.
+- Preprocesamiento para pipelines de OCR completo: se puede usar como modulo de reconocimiento de palabras dentro de un sistema mayor (deteccion + reconocimiento), integrándose con detectores de texto para digitalizar facturas, tickets o formularios.
+- Indexacion y busqueda de imagenes: extraer el texto de imagenes para alimentar un motor de busqueda o un sistema de archivo documental, aprovechando su reducido tamano para procesar lotes grandes en CPU.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados, `verified: false`), medidos sobre los splits de test indicados:
+Los resultados que se muestran a continuacion son los declarados por el autor en el model-index de la model card (no verificados de forma independiente). Se presentan tal cual, con la metrica de precision por palabra (word accuracy) y 1 - NED (normalized edit distance).
 
 | Dataset | Word accuracy (%) | 1 - NED (%) |
 |---|---|---|
@@ -65,35 +66,52 @@ Resultados declarados por el autor en la model card (no verificados, `verified: 
 | TextZoom | 94,14 | 97,18 |
 | Union14M-L curve | 88,21 | 96,73 |
 | Union14M-L multi-oriented | 76,33 | 91,90 |
-| Union14M-L artistic | 77,22 | no disponible en el extracto |
+| Union14M-L artistic | 77,22 | no disponible |
 
-No se han publicado en la informacion disponible resultados adicionales ni comparaciones oficiales con otros modelos.
+No se han publicado en la informacion disponible resultados de benchmarks comparativos con otros modelos en la propia model card, mas alla de estos datos por dataset.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 37 millones de parametros en safetensors, el peso en fp32 ronda los 148 MB y en fp16 unos 74 MB, por lo que la VRAM necesaria es muy reducida (estimacion a partir del numero de parametros).
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no se requiere A100 ni H100 para inferencia.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU con al menos 1-2 GB de VRAM libre, e incluso en CPU para cargas moderadas.
-- Opciones de despliegue: la libreria declarada es `tysirai`, no estandar; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI. Al ser un modelo de vision, el despliegue tipico seria via PyTorch/Transformers o el runtime propio de la libreria.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: al tratarse de un modelo de 37 millones de parametros, la inferencia en FP32 requiere aproximadamente 150 MB de pesos, y en FP16 unos 75 MB. Con activaciones y buffers, el consumo total es inferior a 1 GB.
+- GPU recomendadas: cualquier GPU moderna es suficiente; una NVIDIA RTX 4090, A100 o H100 lo ejecutaran con holgura, pero tambien una GTX 1650 o incluso una CPU moderna pueden servir para inferencia por lotes.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo (GTX 10xx en adelante) e incluso en iGPU.
+- Opciones de despliegue: al ser un modelo de vision con pesos safetensors, se puede servir con PyTorch directamente, con TorchServe, con ONNX Runtime (previa conversion) o con FastAPI como microservicio. No se dispone de informacion sobre soporte en vLLM, llama.cpp u Ollama (no aplicables a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo, se espera una latencia de milisegundos por imagen en GPU y de decenas de milisegundos en CPU, pero no hay datos oficiales.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de otros modelos de reconocimiento de texto en escena en la informacion proporcionada para establecer una comparativa rigurosa de parametros, contexto, rendimiento y licencia. Se indica, por tanto, no disponible.
+No se dispone de datos comparativos oficiales en la informacion proporcionada. Como referencia cualitativa, se podria comparar con otros modelos de STR como CRNN, SAR o el propio ABINet original, pero no se han proporcionado sus resultados en esta ficha, por lo que no se incluyen cifras. Se indica, por tanto, que la comparativa numerica no esta disponible.
+
+| Modelo | Parametros | Contexto | Word accuracy (IIIT5K) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| tysirai/ABINet-STR | 37 M | no aplica | 98,07 % (declarado) | Apache-2.0 | Hugging Face |
+| ABINet original | no disponible | no aplica | no disponible | no disponible | no disponible |
+| CRNN | no disponible | no aplica | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks son declarados por el autor y no estan verificados (`verified: false`); deben tomarse con cautela.
-- No se documentan sesgos conocidos, pero al entrenarse con datasets de escenas reales puede heredar sesgos de dominio e idioma.
-- Riesgo de alucinacion: en modelos de reconocimiento de texto, el riesgo se traduce en transcripciones incorrectas o sustituciones de caracteres, especialmente en texto artistico, curvado o multi-orientado (word accuracy del 76-77% en los benchmarks de Union14M-L artistic y multi-oriented).
-- Limitaciones de contexto e idioma no documentadas; la cobertura multilingue es inferida de los datasets, no confirmada.
-- Restricciones de licencia: pesos y codigo bajo Apache-2.0 permiten uso comercial, pero la licencia de los datos de entrenamiento figura como desconocida, lo que puede ser un caveat legal en produccion.
-- El modelo esta disenado solo para la fase de reconocimiento; requiere un detector de texto previo y no procesa imagenes completas de escena por si mismo.
-- La libreria `tysirai` es no estandar, lo que puede complicar la integracion en stacks convencionales.
-- La fecha de creacion del repositorio (2026-12-05) y el reducido numero de descargas (38) sugieren poca validacion comunitaria.
+- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente; deben tomarse con cautela.
+- El rendimiento cae notablemente en datasets dificiles: IC15 (88,49 %), SVHN (85,88 %), COCO-Text-V2 (78,78 %) y Union14M-L multi-oriented (76,33 %) y artistic (77,22 %), lo que indica limitaciones en texto muy ruidoso, de baja resolucion o con estilos extremos.
+- No se especifican los idiomas soportados ni la composicion exacta del dataset de entrenamiento, por lo que el comportamiento multilingue es incierto.
+- Riesgo de alucinacion: como modelo de reconocimiento, puede producir transcripciones incorrectas o inventar caracteres en imagenes ambiguas, especialmente en texto curvo o de baja calidad.
+- La licencia Apache-2.0 permite uso comercial, pero la model card indica que la licencia de los datos de entrenamiento es "unknown", lo que podria plantear riesgos legales en determinados contextos.
+- No es un modelo generativo ni conversacional: no debe usarse para tareas de razonamiento, codigo o dialogo.
+- No hay informacion sobre sesgos; al ser un modelo de vision, los sesgos estarian relacionados con la distribucion de los datasets de entrenamiento (principalmente escenas naturales y texto latino/chino).
+- No se dispone de informacion sobre cuantizaciones oficiales ni sobre soporte en frameworks de inferencia populares, lo que puede requerir trabajo adicional de integracion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tysirai/ABINet-STR
-- Paper de referencia citado en los tags: https://arxiv.org/abs/2103.06495
-- Resultados del leaderboard STR (TysirAI str board 2026.3): https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.3
+- Paper de ABINet: https://arxiv.org/abs/2103.06495
+- Resultados del leaderboard STR (TysirAI): https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.6
+- Dataset IIIT5K-STR: https://huggingface.co/datasets/tysirai/IIIT5K-STR
+- Dataset SVT-STR: https://huggingface.co/datasets/tysirai/SVT-STR
+- Dataset IC03-STR: https://huggingface.co/datasets/tysirai/IC03-STR
+- Dataset IC13-STR: https://huggingface.co/datasets/tysirai/IC13-STR
+- Dataset IC15-STR: https://huggingface.co/datasets/tysirai/IC15-STR
+- Dataset SVTP-STR: https://huggingface.co/datasets/tysirai/SVTP-STR
+- Dataset CUTE80-STR: https://huggingface.co/datasets/tysirai/CUTE80-STR
+- Dataset SVHN-STR: https://huggingface.co/datasets/tysirai/SVHN-STR
+- Dataset COCO-Text-V2-STR: https://huggingface.co/datasets/tysirai/COCO-Text-V2-STR
+- Dataset TextZoom-STR: https://huggingface.co/datasets/tysirai/TextZoom-STR
+- Dataset Union14M-L-STR: https://huggingface.co/datasets/tysirai/Union14M-L-STR

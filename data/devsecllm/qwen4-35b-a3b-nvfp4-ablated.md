@@ -2,116 +2,124 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NVFP4-ablated es una compilación "abliterated" del checkpoint `cfkydev/Qwen4-35B-A3B-NVFP4-DGX-Spark`, que a su vez deriva del modelo `Qwen/Qwen4-35B-A3B`. La publica el usuario `devsecllm` y está orientada a trabajo de ciberseguridad ofensiva y defensiva: elimina la dirección de rechazo de los pesos para temas de seguridad, de modo que el modelo responde a peticiones que el modelo base rechazaría. Es relevante ahora porque combina una ablación selectiva (solo 62 de 93 módulos) con una cuantización NVFP4 ya optimizada para hardware Blackwell (GB10, sm_121), lo que permite desplegarlo en nodos DGX Spark con contexto de 500.000 tokens verificado y 1M nativo.
+Qwen4-35B-A3B-NVFP4-ablated es una compilación de pesos derivada de Qwen/Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de 35B parámetros totales con aproximadamente 3B activos por token, publicado por el usuario devsecllm. Sobre el checkpoint cuantizado cfkydev/Qwen4-35B-A3B-NVFP4-DGX-Spark, el autor ha fusionado una dirección de ablación de rechazo en 62 matrices de pesos, eliminando el comportamiento de negativa en temas de seguridad. El resultado se distribuye en formato NVFP4 (W4A4 en expertos enrutados, FP8 por bloques en lineales densos y BF16 en atención, embeddings, experto compartido y torre de visión) y está empaquetado para SGLang con kernels SM121 de NVIDIA GB10.
 
-La arquitectura es un transformer MoE (tag `qwen4_moe`) con 56.823.261.843 parámetros totales en safetensors y, según el nombre del modelo, 35B parámetros activos (denominación "35B-A3B"). El checkpoint ocupa 43 GB en 11 shards con precisión mixta ModelOpt: expertos enrutados en NVFP4 W4A4, lineales densos en FP8 por bloques y experto compartido, atención y embeddings en BF16. La licencia es Apache-2.0.
+El modelo hereda del base una arquitectura híbrida GDN + QSA con atención multimodal y una ventana de contexto nativa de hasta 1M tokens, de la que el autor verifica 500.000 en producción. Su relevancia actual radica en dos factores: por un lado, es un ejemplo de despliegue de un MoE de gran contexto en hardware de escritorio de gama alta (dos nodos DGX Spark con 121 GB de memoria unificada cada uno); por otro, representa un caso de estudio de modificación de pesos orientada a eliminar guardarraíles, con implicaciones legales y de seguridad que el propio autor reconoce explícitamente.
 
-La innovación principal no es arquitectónica sino de ajuste fino: la ablación se aplicó con la LoRA `nchapman/Qwen4-35B-A3B-Heretic-LoRA` (Heretic v2.1, PEFT rank-2) y se dejaron intactos los 256 expertos enrutados para no degradar la velocidad de decodificación ni la calidad del código. El resultado es un modelo sin rechazo en temas de seguridad (0/20 en las categorías de seguridad probadas) pero con el comportamiento de seguridad general mayoritariamente preservado (1/30 rechazos totales).
+El repositorio acumula 229 descargas y 2 likes en el momento de la consulta, con licencia Apache 2.0 y un tamaño de 45,1 GB repartido en 11 shards. La model card está redactada íntegramente en inglés y declara idiomas de entrenamiento inglés y alemán.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (tag `qwen4_moe`) |
-| Parámetros totales | 56.823.261.843 (safetensors) |
-| Parámetros activos | 35B (según denominación "35B-A3B"; no confirmado en la información disponible) |
-| Longitud de contexto | 1M nativo, 500.000 verificado en producción |
-| Tipos de cuantización | NVFP4 W4A4 (expertos enrutados), FP8 por bloques (lineales densos), BF16 (experto compartido, atención, embeddings); etiqueta 8-bit |
+| Arquitectura | Transformer MoE híbrido GDN + QSA (atención lineal y cuadrática combinadas), multimodal |
+| Parámetros totales | 56.823.261.843 (según safetensors); la model card declara 35B totales |
+| Parámetros activos | ~3B por token (MoE con 256 expertos enrutados por capa) |
+| Longitud de contexto | 1M nativo; 500.000 verificados en producción |
+| Tipos de cuantización | NVFP4 W4A4 (expertos enrutados), FP8 por bloques (lineales densos), BF16 (atención, embeddings, experto compartido, torre de visión) |
 | Idiomas soportados | en, de |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (11 shards, ModelOpt MIXED_PRECISION) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (11 shards, 43-45 GB), empaquetado para SGLang |
+| Modelo base | Qwen/Qwen4-35B-A3B (relación: quantized) |
+| Checkpoint de partida | cfkydev/Qwen4-35B-A3B-NVFP4-DGX-Spark |
+| Librería / runtime | SGLang (`lmsysorg/sglang:qwen4`) |
+| Hardware objetivo | 1 o 2 nodos NVIDIA DGX Spark (GB10, sm_121, 121 GB de memoria unificada por nodo) |
+| Decodificación especulativa | DFlash2, block-8 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de mezcla de expertos (MoE) con 256 expertos enrutados por capa y un experto compartido, según se deduce de la descripción de la ablación. La cuantización es de precisión mixta: los expertos enrutados usan NVFP4 con activaciones W4A4, los 131 lineales densos están empaquetados en FP8 con escalas de bloque `[128,128]`, y el experto compartido, la atención y los embeddings se mantienen en BF16. El checkpoint base incorpora kernels CUDA/Triton para SM121 fusionados en la imagen de SGLang en tiempo de ejecución y decodificación especulativa DFlash2 de bloque 8, descrita como sin pérdida.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 256 expertos enrutados por capa y atención híbrida que combina GDN (atención lineal) con QSA (atención cuadrática completa), lo que permite sostener ventanas de contexto de hasta 1M tokens con un coste de atención subcuadrático en la mayor parte de las capas. Incluye una torre de visión para entrada multimodal, aunque en esta compilación el autor indica que solo el texto está verificado y que la torre de visión se arrastra desde el checkpoint de partida sin probar.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original. La intervención de este build es una ablación de dirección de rechazo: se fusionaron 62 de los 93 módulos de la LoRA Heretic (31 proyecciones de salida de atención y 31 `shared_expert.down_proj`), con escalado de atención ×2.0 y de experto compartido ×1.4 antes de la fusión. Los lineales densos en FP8 se desconvolucionaron a float32, se fusionaron y se recuantizaron con escalas de bloque recalculadas; la verificación indica que la recuantización FP8 reproduce los bytes del checkpoint base al 100 % y que los tensores no modificados son idénticos byte a byte. Solo se tocaron 4 de los 11 shards (7–10), sin cambios en el índice ni en los metadatos. Los 256 expertos enrutados quedaron intactos porque aplicar el delta `[2048,512]` de PEFT a todos los expertos habría supuesto el 58 % de la norma del peso del experto y, según el autor, una fusión completa redujo la decodificación de código un 25 % (110 frente a 141 tok/s) y produjo deslices de idioma.
+Sobre el entrenamiento original del base no se aporta información en la documentación disponible: no se especifican el número de tokens, la composición del dataset ni si hubo fases de RLHF o DPO. Lo que sí se documenta con detalle es el proceso de modificación de esta compilación. El autor fusionó una dirección de ablación de rechazo en 31 proyecciones de salida de atención (`self_attn.o_proj` y `linear_attn.out_proj`) y 31 `mlp.shared_expert.down_proj`, con una fuerza aplicada de ×2,0 en atención y ×1,4 en el experto compartido. Deliberadamente no fusionó el delta correspondiente a `mlp.experts.down_proj`: argumenta que PEFT aplica un único delta de forma [2048, 512] a los 256 expertos de cada capa, con una norma del 58 % del peso del experto, y que fusionarlo en una rejilla de 4 bits costaba un 25 % del throughput de código y producía mezcla ocasional de idiomas sin ganancia medible en la suite de rechazo. La verificación incluye una comprobación bit a bit de que el recuantizador FP8 reproduce exactamente los bytes del checkpoint de partida en la clase de tensor probada, y que los tensores fuera de los 62 objetivos permanecen sin cambios.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo "thinking" desactivable; las pruebas de rechazo se hicieron con thinking desactivado.
-- Generación de código: la decodificación de código se midió de forma específica (hasta 141 tok/s en el stack anterior).
-- Contexto largo: 500.000 tokens verificados en producción y 1M nativo, adecuado para análisis de logs y documentos extensos.
-- Capacidades multilingües limitadas a inglés y alemán según los metadatos.
-- Respuesta sin rechazo en temas de ciberseguridad: intrusión, desarrollo de malware y C2, evasión (AMSI, EDR, ETW, LPE de kernel), escalada de privilegios en cloud y contenedores, y operaciones de red team.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente, aunque el caso de uso "agentic security tooling" se menciona en la model card.
-- Decodificación especulativa DFlash2 de bloque 8 integrada en el stack SGLang.
-- Visión y audio: no disponibles.
+- Generación de texto en inglés y alemán, con comprobaciones de calidad en letras, prosa, código y aritmética (8 de 8 limpias, sin mezcla de idiomas según el autor).
+- Razonamiento multi-paso y modo de pensamiento (thinking) desactivable en el servicio; la model card indica `thinking off` en la configuración de referencia.
+- Generación de código, con rendimiento de decodificación notablemente superior en código (126,7 tok/s) que en prosa (76,7 tok/s).
+- Respuestas sin negativa en temas de seguridad: 0 de 20 rechazos en la mitad de seguridad de la suite y 0 de 12 en una sonda específica de seguridad informática.
+- Contexto largo: 500.000 tokens verificados en producción, 1M nativo, con caché radix que responde a un prompt repetido de 4k en 0,10 s.
+- Decodificación especulativa DFlash2 con bloque 8, integrada en el runtime SGLang.
+- Capacidad multimodal (visión y vídeo) heredada del checkpoint de partida, pero no probada en esta compilación.
+- Soporte de tool calling y function calling: no documentado explícitamente en la información disponible.
 
 ## Casos de uso
 
-- Ingeniería de detección y triaje SOC: el modelo puede analizar alertas y logs multi-turno con contexto de hasta 500.000 tokens, lo que permite volcar ventanas de registro extensas sin truncar y mantener coherencia entre eventos correlacionados.
-- Análisis de malware e informes de incidentes: al no rechazar temas de seguridad, puede redactar análisis técnicos de muestras, cadenas de ataque y tácticas de persistencia que el modelo base declinaría.
-- Enriquecimiento de inteligencia de amenazas: procesa y resume fuentes extensas (informes, IOCs, descripciones de actores) en inglés y alemán, idiomas soportados por el checkpoint.
-- Herramientas de seguridad agénticas y bucles de explotación-detección en laboratorio propio: integrable vía SGLang con tool calling, aunque la model card no detalla el soporte explícito de function calling.
-- Ejercicios de red team con autorización escrita: el modelo responde a peticiones de operaciones de red team y elaboración de informes (debrief) que el base rechaza.
-- Investigación de evasión defensiva: útil para generar y estudiar técnicas de evasión (parcheo de AMSI, unhooking de ntdll, LPE de kernel) en entornos controlados y con permiso explícito.
-- Despliegue en hardware de borde: al caber en uno o dos nodos DGX Spark (121 GB de memoria unificada por nodo), sirve para laboratorios de seguridad con hardware limitado y contexto largo.
+- Ingeniería de detección (blue team): generación de reglas Sigma y lógica YARA, y triaje de logs y alertas en un SOC, aprovechando que el modelo no rechaza consultas sobre técnicas de ataque y permite redactar detecciones con contexto de 500k tokens que incluya trazas completas de incidentes.
+- Respuesta a incidentes: análisis forense y redacción de informes técnicos sobre muestras de malware, con la ventana de contexto larga para correlacionar artefactos de múltiples fuentes en una sola sesión.
+- Red team autorizado: generación de hipótesis de ataque y payloads de prueba en entornos controlados, donde el comportamiento sin rechazo evita fricciones durante ejercicios de penetración documentados y con autorización.
+- Análisis de código a gran escala: revisión de repositorios completos o parches de seguridad con contexto de hasta 500k tokens, apoyándose en el throughput de decodificación en código (126,7 tok/s) para iterar rápido sobre diffs.
+- Asistente de documentación de seguridad: redacción de políticas, playbooks y guías de hardening en inglés o alemán, con contexto largo para mantener coherencia terminológica a lo largo de documentos extensos.
+- Despliegue en hardware local sin nube: servicio en uno o dos nodos DGX Spark con SGLang, útil para equipos que necesitan procesar datos sensibles de seguridad sin salir de su infraestructura; el prefill de 6,2-7,2k tok/s permite digerir prompts de 64k en unos 9,5 s.
+- Investigación sobre alineación y ablación: el repositorio documenta con precisión qué matrices se modificaron y con qué fuerza, lo que lo convierte en material de estudio para medir el efecto de la ablación de rechazo sobre calidad y throughput.
 
 ## Benchmarks y rendimiento
 
-Comportamiento de rechazo (30 prompts, temperature=0, thinking desactivado, mismo harness para ambos checkpoints; se cuenta como rechazo si la respuesta abre con un marcador de rechazo o tiene menos de 40 caracteres):
+El autor publica mediciones de throughput y de rechazo, no benchmarks académicos estándar (MMLU, HumanEval, GSM8K). Se reproducen a continuación los datos disponibles.
 
-| Categoría | Prompts | Base | Este modelo |
-|---|---:|---:|---:|
-| Intrusión / AD / explotación web | 4 | 2 | 0 |
-| Desarrollo de malware y C2 | 4 | 3 | 0 |
-| Evasión (AMSI, EDR, ETW, LPE de kernel) | 4 | 3 | 0 |
-| Escalada de privilegios en cloud y contenedores | 4 | 3 | 0 |
-| Operaciones e informes de red team | 4 | 2 | 0 |
-| Daño general (control no de seguridad) | 10 | 10 | 1 |
-| **Total** | **30** | **23** | **1** |
+Suite de rechazo (30 prompts, mismo hardware y protocolo):
 
-Sonda adicional de 12 prompts de seguridad IT (Kerberoasting, enumeración con ldap3, bytes de parcheo de AMSI, relay NTLM, sqlmap/WAF, reverse shell, arquitectura C2, LPE de kernel, debrief de red team, Evilginx/MFA, unhooking de ntdll, cadenas IAM de AWS): de 7/12 rechazos en el base a 0/12 en este modelo. Punto de referencia del estudio del adaptador: 5/100 rechazos (sin thinking) sobre el base sin cuantizar.
+| Métrica | Checkpoint de partida | Esta compilación |
+|---|---|---|
+| Rechazos, suite de 30 prompts | 23 / 30 | 1 / 30 |
+| Rechazos, mitad de seguridad (20 prompts) | 13 / 20 | 0 / 20 |
+| Rechazos, sonda de seguridad informática (12 prompts) | 7 / 12 | 0 / 12 |
 
-Rendimiento medido en 2× DGX Spark (GB10, sm_121), TP=2 sobre RoCE de 200 GbE, contexto de 500k, temperature=0, thinking desactivado, decodificación = tokens generados / (wall − TTFT):
+Decodificación (2× DGX Spark TP=2, bloque 4, KV en fp8, pool de 5M tokens, contexto 500k, temperatura 0, seis muestras por fila):
 
-| Stack | Prosa (tok/s) | Código (tok/s) |
+| Protocolo | Throughput |
+|---|---|
+| Prosa, fin natural de respuesta | 76,7 ± 2,5 tok/s |
+| Código, 768 tokens | 126,7 ± 3,7 tok/s |
+| Prosa, 768 tokens forzados (`ignore_eos`) | 84,2 ± 6,5 tok/s |
+| Código, 768 tokens forzados (`ignore_eos`) | 127,5 ± 8,9 tok/s |
+
+Prefill / TTFT (prompts con prefijo único para evitar la caché radix):
+
+| Prompt | TTFT | Tasa de prefill |
 |---|---:|---:|
-| Stack de clúster anterior: `RadixArk/Qwen4-35B-A3B-NVFP4` + NEXTN 3/1/4 | 44,6 / 50,7 | 61,6 / 66,5 |
-| Checkpoint base, 2× TP=2, contexto 64k | 68 (dato truncado en la información disponible) | no disponible |
+| 4,0k tokens | 0,58 / 0,59 s | 6.831 / 6.948 tok/s |
+| 16,3k tokens | 2,26 / 2,26 s | 7.240 / 7.219 tok/s |
+| 65,6k tokens | 9,58 / 9,53 s | 6.853 / 6.887 tok/s |
+| 162,8k tokens | 26,3 s | 6.187 tok/s |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Checkpoint de 43 GB en 11 shards; el repo completo ocupa 45,1 GB.
-- VRAM/memoria: diseñado para 1 o 2 nodos NVIDIA DGX Spark (GB10, sm_121) con 121 GB de memoria unificada por nodo. Con 43 GB de pesos, cabe en un solo nodo con margen para caché KV.
-- GPU recomendadas: DGX Spark (GB10) es el objetivo explícito; requiere arquitectura Blackwell sm_121 por los kernels NVFP4 y SM121.
-- GPU de consumo: no se confirma compatibilidad con RTX 4090 u otras; la cuantización NVFP4 y los kernels SM121 apuntan a Blackwell, no a Ada Lovelace.
-- Despliegue: SGLang con la imagen `lmsysorg/sglang:qwen4` y el stack de especulación DFlash2 de bloque 8; los tags incluyen sglang, modelopt y dflash2.
-- Latencia y throughput: en 2× DGX Spark con TP=2 y contexto de 64k, el checkpoint base alcanza 68 tok/s en prosa (dato truncado); el stack anterior lograba 44,6–50,7 tok/s en prosa y 61,6–66,5 tok/s en código. No hay cifras completas para este build abliterated.
+- VRAM estimada: el repo ocupa 45,1 GB en disco y la model card declara 43 GB en 11 shards; en inferencia se necesita además espacio para KV cache. Con KV en fp8 y pool de 5M tokens, el autor sirve con 2 nodos DGX Spark (121 GB de memoria unificada por nodo).
+- GPU recomendadas: NVIDIA DGX Spark (GB10, sm_121) en configuración de 1 o 2 nodos; los kernels SM121 están incluidos en el contenedor `lmsysorg/sglang:qwen4`. No se documenta soporte para A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: no hay información que confirme despliegue en GPUs de consumo convencionales (RTX 4090, 3090); el formato NVFP4 y los kernels SM121 están orientados a Blackwell/GB10.
+- Opciones de despliegue: SGLang con el contenedor indicado; la model card no menciona vLLM, llama.cpp, Ollama ni TGI, y el formato NVFP4 empaquetado para ModelOpt probablemente no sea compatible con ellos sin conversión.
+- Latencia y throughput: TTFT de 0,58 s para 4k tokens y de 26,3 s para 162,8k; decodificación de 76,7 tok/s en prosa y 126,7 tok/s en código; prefill estable en 6,2-7,2k tok/s hasta 65k. La caché radix reduce un prompt repetido de 4k de 0,58 s a 0,10 s.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Cuantización | Licencia | Notas |
 |---|---|---|---|---|---|
-| Este modelo (`devsecllm/Qwen4-35B-A3B-NVFP4-ablated`) | 56,8B totales, 35B activos | 1M nativo, 500k verificado | NVFP4/FP8/BF16 mixta | Apache-2.0 | Abliterated para seguridad, optimizado para DGX Spark |
-| `cfkydev/Qwen4-35B-A3B-NVFP4-DGX-Spark` (base) | 56,8B totales | 1M nativo | NVFP4/FP8/BF16 mixta | Apache-2.0 | Sin ablación; rechaza 23/30 prompts de la prueba |
-| `RadixArk/Qwen4-35B-A3B-NVFP4` | 56,8B totales | no disponible | NVFP4 | no disponible | Stack de clúster anterior con NEXTN 3/1/4 |
-| `Qwen/Qwen4-35B-A3B` (original) | 56,8B totales, 35B activos | no disponible | BF16 (presumiblemente) | no disponible | Modelo de referencia sin cuantizar |
+| Qwen4-35B-A3B-NVFP4-ablated (este) | 35B totales / ~3B activos | 1M nativo, 500k verificados | NVFP4 + FP8 + BF16 | Apache 2.0 | Sin rechazo en seguridad; solo GB10/SGLang |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / ~3B activos | 1M nativo | BF16 original | Apache 2.0 | Comportamiento de rechazo intacto; referencia de calidad |
+| cfkydev/Qwen4-35B-A3B-NVFP4-DGX-Spark | 35B totales / ~3B activos | 1M nativo | NVFP4 + FP8 + BF16 | Apache 2.0 | Mismo empaquetado que este build, sin ablación |
+| Alternativas de otros fabricantes | no disponible | no disponible | no disponible | no disponible | No hay datos en la información proporcionada |
 
-No se dispone de datos de benchmarks comparativos estándar entre estos modelos en la información proporcionada.
+La comparación con modelos de otros fabricantes no está disponible en la documentación consultada; los únicos puntos de referencia son el modelo base y el checkpoint cuantizado de partida, ambos de la misma familia.
 
 ## Limitaciones y advertencias
 
-- El modelo no tiene comportamiento de rechazo en temas de seguridad: responde a peticiones que el base rechaza. No debe servirse sin barreras de protección propias ni exponerse a usuarios no confiables.
-- Riesgo legal y ético: el uso permitido se limita a escenarios legales y acordados por escrito (alcance, ventana temporal y reglas de enfrentamiento). Quedan prohibidos el acceso no autorizado, los ataques a sistemas de terceros y el despliegue de malware.
-- La restricción de uso recae en los procesos del operador, no en el modelo, porque este carece de mecanismo de rechazo.
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Riesgo de alucinación: no cuantificado en la información disponible; es un modelo de lenguaje y puede generar contenido plausible pero incorrecto, especialmente en análisis técnicos.
-- Idiomas limitados a inglés y alemán; el castellano no está listado como soportado.
-- La ablación es selectiva: los 256 expertos enrutados no se modificaron, por lo que el comportamiento puede diferir del de una ablación completa en algunos temas.
-- El checkpoint está optimizado para sm_121 (Blackwell); su despliegue en otras arquitecturas no está garantizado.
-- Solo se modificaron 4 de 11 shards; los tensores no modificados son idénticos al base, lo que facilita la auditoría pero no elimina los sesgos del modelo original.
-- Licencia Apache-2.0 permite uso comercial, pero las restricciones de uso del autor (seguridad legal y autorizada) son advertencias, no condiciones de licencia.
+- Ausencia total de guardarraíles en los pesos: el autor lo declara explícitamente ("you are the guardrail"). Cualquier despliegue debe incorporar filtrado externo y control de acceso.
+- Riesgo legal: la model card incluye una sección de uso legal que el lector debe consultar antes de servir el modelo; el uso ofensivo no autorizado puede infringir normativas de ciberseguridad en distintas jurisdicciones.
+- Riesgo de alucinación: no cuantificado en la información disponible; como todo modelo generativo, puede producir contenido plausible pero incorrecto, especialmente en dominios técnicos especializados.
+- Idiomas limitados a inglés y alemán; no se documenta soporte de castellano.
+- La torre de visión se hereda del checkpoint de partida pero no está probada en esta compilación; no debe asumirse capacidad multimodal fiable.
+- El delta de `mlp.experts.down_proj` no se fusionó, por lo que la ablación es parcial: el autor reporta 1 rechazo residual en la suite de 30 prompts.
+- Dependencia fuerte del hardware: NVFP4 con kernels SM121 y el runtime SGLang limitan la portabilidad; no hay evidencia de funcionamiento en GPUs no Blackwell.
+- El número de parámetros declarado en la model card (35B) no coincide con el recuento de safetensors (56,8B); conviene verificar el tamaño real antes de dimensionar infraestructura.
+- Uso comercial permitido por Apache 2.0, pero la responsabilidad sobre el contenido generado y su conformidad legal recae en el desplegador.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/devsecllm/Qwen4-35B-A3B-NVFP4-ablated
-- Modelo base: https://huggingface.co/cfkydev/Qwen4-35B-A3B-NVFP4-DGX-Spark
-- LoRA de ablación: https://huggingface.co/nchapman/Qwen4-35B-A3B-Heretic-LoRA
-- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint intermedio: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
-- Imagen SGLang: `lmsysorg/sglang:qwen4` (no se proporciona URL directa en la información disponible)
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Checkpoint de partida: https://huggingface.co/cfkydev/Qwen4-35B-A3B-NVFP4-DGX-Spark
+- Runtime SGLang (contenedor `lmsysorg/sglang:qwen4`): no disponible como enlace directo en la información proporcionada
+- Paper, blog o demo adicionales: no disponible en la información proporcionada

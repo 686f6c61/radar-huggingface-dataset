@@ -2,109 +2,114 @@
 
 ## Resumen
 
-FastFrames-L es un modelo de generación de vídeo texto-a-vídeo (text-to-video) desarrollado por Apple, presentado como la variante grande (14B parámetros) de la familia FastFrames. Se construye mediante destilación a partir de Wan2.1-T2V-14B y se plantea como un modelo autorregresivo de difusión de vídeo en dos pasos, capaz de generar vídeo a 480p con latencia interactiva. El objetivo declarado es reducir drásticamente el coste computacional de la generación de vídeo manteniendo calidad, un cuello de botella habitual en pipelines de difusión tradicionales que requieren decenas de pasos de muestreo.
+FastFrames-L es un modelo de generacion de video texto-a-video desarrollado por Apple, presentado en el articulo *FastFrames: Video Generation at Interactive Latency* (arXiv:2611.23226). Se trata de un modelo de difusion de video autorregresivo y de dos pasos que genera video a 480p con latencia interactiva, es decir, con tiempos de inferencia del orden de decenas de milisegundos por fotograma en lugar de los segundos o minutos habituales en los modelos de difusion de video convencionales.
 
-La relevancia del modelo reside en su enfoque de destilación en dos etapas (consistency distillation y DMD) combinado con un generador causal por fotogramas, lo que permite pasar de un modelo de difusión completo a un generador de dos pasos con decodificador de píxeles y red de refinamiento de KV. Apple publica además los checkpoints intermedios del proceso (profesor causal, modelo destilado por consistencia, modelo destilado por DMD y generador final), lo que facilita la reproducibilidad y el estudio del pipeline.
+La version L parte del modelo Wan2.1-14B, con 14.000 millones de parametros, que se destila primero en un modelo causal de dos pasos siguiendo la receta Causal Forcing++, y despues se le anaden un decodificador de pixeles y una red de refinamiento de KV cache. Apple libera tambien una version menor, FastFrames-S (1,3B), basada en Causal Forcing++, y una version optimizada de LingBot 1,3B para control de camara condicionado.
 
-La información disponible sobre el modelo es la model card oficial en Hugging Face y el repositorio de GitHub asociado; no se han publicado aún resultados detallados de benchmarks ni el paper (marcado como "coming soon"). El modelo se distribuye bajo la licencia Apple AMLR, con componentes de terceros (LingBot) bajo CC BY-NC-SA 4.0.
+El modelo es relevante porque ataca uno de los cuellos de botella practicos de la generacion de video: la latencia. Al reducir la generacion a dos evaluaciones del DiT por fotograma y mantener una cache KV autoregresiva, permite casos de uso interactivos (control de camara, previsualizacion en tiempo real) que los modelos de difusion tradicionales no pueden ofrecer. La licencia es Apple AMLR, con componentes de LingBot bajo CC BY-NC-SA 4.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión de vídeo autorregresivo en dos pasos, derivado de Wan2.1-T2V-14B mediante destilación causal (Causal Forcing++) |
-| Parametros totales | 14B (según la model card y el nombre del modelo) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (genera 81 fotogramas a 16 fps) |
+| Arquitectura | Difusion de video autorregresiva causal con DiT de dos pasos, decodificador de pixeles y red de refinamiento de KV |
+| Parametros totales | 14B (heredados de Wan2.1-14B, con cabezas adicionales) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (genera 81 fotogramas por secuencia) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apple-amlr (Apple AMLR); componentes LingBot bajo CC BY-NC-SA 4.0 |
+| Idiomas soportados | no disponible (las prompts de ejemplo estan en ingles) |
+| Licencia | apple-amlr (componentes LingBot bajo CC BY-NC-SA 4.0) |
 | Formato de pesos | safetensors |
+| Resolucion de salida | 832 × 480, 81 fotogramas a 16 fps |
+| Modelo base | Wan-AI/Wan2.1-T2V-14B |
+| Tamano del repositorio | 173,5 GB |
 
 ## Arquitectura y entrenamiento
 
-FastFrames-L es un modelo de difusión de vídeo autorregresivo que genera fotogramas de forma causal. Parte de Wan2.1-T2V-14B, que se destila primero en un modelo causal de dos pasos siguiendo la receta Causal Forcing++, y posteriormente se entrenan el decodificador de píxeles y la red de refinamiento de KV, de forma análoga a FastFrames-S. El pipeline incluye evaluación del DiT en dos pasos temporales (t=1000 y t=833), refinamiento de KV y decodificación de píxeles, lo que constituye la base de su baja latencia.
+FastFrames-L es un modelo de difusion de video autorregresivo que genera fotogramas de forma causal, manteniendo una cache KV entre fotogramas. La innovacion central es la reduccion a dos pasos de difusion por fotograma (evaluaciones del DiT en t=1000 y t=833), lo que rebaja drasticamente el coste computacional frente a los 20-50 pasos tipicos de los modelos de difusion de video. A esto se suman un decodificador de pixeles rapido (0,9 ms por llamada en FastFrames-S) y una red de refinamiento de KV (2,2 ms) que mantiene la coherencia temporal.
 
-El repositorio publica todos los checkpoints intermedios: (1) un profesor causal entrenado sobre latentes generados por Wan2.1-T2V-14B, (2) el modelo destilado por consistencia, (3) el modelo destilado por DMD y (4) el generador final junto con el decodificador de píxeles y la red de refinamiento de KV. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO; esa información figura como no disponible. La innovación técnica principal es la reducción a dos pasos de difusión con generación causal por fotogramas y latencia interactiva (se reportan 36 ms por fotograma para la variante S de 1.3B en una GPU).
+El entrenamiento parte de Wan2.1-14B. Primero se destila en un modelo causal de dos pasos siguiendo la receta Causal Forcing++, que produce un profesor causal entrenado sobre latentes generados por Wan2.1-14B. Despues se aplica destilacion por consistencia y destilacion DMD, y finalmente se entrenan el decodificador de pixeles y la red de refinamiento de KV. Apple libera todos los checkpoints intermedios: profesor causal, modelo destilado por consistencia, modelo destilado por DMD y generador final con sus modulos auxiliares. No se detalla en la informacion disponible el numero de tokens de entrenamiento ni la composicion del dataset.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto (text-to-video) a resolución 832 × 480, 81 fotogramas a 16 fps.
-- Generación autorregresiva causal por fotogramas, adecuada para streaming o generación incremental.
-- Generación en dos pasos de difusión, con latencia interactiva.
-- Control de cámara condicionado (a través de la integración con LingBot 1.3B optimizado, según la model card).
-- Integración con el pipeline de evaluación VBench para medir calidad, semántica y puntuación total.
-- Reproducibilidad mediante checkpoints intermedios de destilación.
-- No se documentan capacidades de tool calling, agentes, razonamiento multilingüe ni visión más allá de la generación de vídeo.
+- Generacion de video texto-a-video a 832 × 480 y 81 fotogramas a 16 fps.
+- Generacion autorregresiva con cache KV, lo que permite coherencia temporal entre fotogramas.
+- Generacion en dos pasos de difusion, con latencia interactiva (del orden de decenas de milisegundos por fotograma en la version S).
+- Integracion con LingBot 1,3B optimizado para control de camara condicionado y demo interactiva.
+- Soporte de semilla fija para reproducibilidad (`--seed`).
+- Generacion por lotes de conjuntos de videos (script `generate_project_page.py`).
+- Evaluacion reproducible en VBench (Quality / Semantic / Total).
+- No se documentan capacidades de tool calling, agentes, vision de entrada, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Generación de vídeo publicitaria y de marketing: el modelo puede producir clips de 480p a partir de descripciones textuales con latencia baja, lo que permite iterar prompts en tiempo casi real durante sesiones creativas.
-- Prototipado rápido de storyboards: equipos de preproducción pueden generar secuencias de 81 fotogramas a 16 fps para validar ideas visuales antes de rodar.
-- Creación de contenido para redes sociales: clips cortos en 480p generados con dos pasos de difusión reducen el coste frente a pipelines de difusión completos.
-- Investigación en destilación de modelos de difusión: la publicación de checkpoints intermedios permite estudiar consistency distillation, DMD y Causal Forcing++ sobre un modelo base de 14B.
-- Evaluación comparativa de generación de vídeo: el pipeline VBench incluido facilita reproducir métricas de calidad y semántica frente a otros modelos.
-- Control de cámara interactivo: combinado con LingBot 1.3B optimizado, permite demos interactivas con control de cámara condicionado en tiempo real.
-- Generación de vídeo en entornos con recursos limitados: la variante S de 1.3B y la arquitectura de dos pasos permiten desplegar generación de vídeo en GPUs de gama alta consumer, aunque la variante L de 14B requiere hardware más potente.
+- Previsualizacion interactiva de video: gracias a la generacion en dos pasos y a la cache KV, el modelo permite iterar sobre prompts y semillas con una latencia compatible con flujos de trabajo interactivos, algo inviable con difusion de 20-50 pasos.
+- Control de camara en tiempo real: la integracion con LingBot 1,3B optimizado (16x mas rapido que el oficial) permite demos de camara condicionada fluidas, utiles para prototipado de planos en preproduccion audiovisual.
+- Generacion de clips de storyboard: con salidas de 81 fotogramas a 16 fps (unos 5 segundos), el modelo sirve para producir borradores de escenas a partir de descripciones textuales en pipelines de previsualizacion.
+- Investigacion en destilacion de modelos de difusion: al liberar los checkpoints intermedios (profesor causal, consistencia, DMD), el modelo es una base para estudiar tecnicas de aceleracion y destilacion en video.
+- Evaluacion comparativa en VBench: los scripts de evaluacion permiten reproducir las puntuaciones Quality/Semantic/Total y comparar con otros generadores de video.
+- Generacion por lotes de material de demostracion: el script `generate_project_page.py` permite producir conjuntos de mas de 20 videos de forma automatizada para catalogos o paginas de proyecto.
+- Prototipado de efectos visuales: la baja latencia facilita la exploracion de variaciones de un plano antes de renderizar la version final con un modelo de mayor calidad.
 
 ## Benchmarks y rendimiento
 
-La model card menciona la reproducción de la Tabla 1 con puntuaciones Quality / Semantic / Total de VBench, pero no incluye los valores numéricos en la información proporcionada. Se incluye únicamente el perfilado de latencia de FastFrames-S (1.3B, 1 GPU, 480p, KV cache completo):
+La model card no incluye una tabla de resultados numericos de benchmarks en la informacion proporcionada, aunque remite a la Tabla 1 del articulo para las puntuaciones de VBench (Quality / Semantic / Total) y ofrece un perfilado de latencia para FastFrames-S:
 
-| Componente | Llamadas | Latencia por llamada | Latencia total |
+| Componente (FastFrames-S, 1 GPU, 480p) | Llamadas | Latencia por llamada | Latencia total |
 |---|---:|---:|---:|
-| Evaluación DiT, t=1000 | 1 | 16,1 ms | 16,1 ms |
-| Evaluación DiT, t=833 | 1 | 16,2 ms | 16,2 ms |
+| Evaluacion DiT, t=1000 | 1 | 16,1 ms | 16,1 ms |
+| Evaluacion DiT, t=833 | 1 | 16,2 ms | 16,2 ms |
 | Refinamiento KV | 1 | 2,2 ms | 2,2 ms |
-| Decodificador de píxeles | 1 | 0,9 ms | 0,9 ms |
-| **Total** | | | **35,4 ms** (paper: 36 ms) |
+| Decodificador de pixeles | 1 | 0,9 ms | 0,9 ms |
+| **Total** | | | **35,4 ms** (articulo: 36 ms) |
 
-No se han publicado resultados de benchmarks de calidad (VBench, MMLU, HumanEval, GSM8K u otros) en la información disponible para FastFrames-L.
+No se han publicado en la informacion disponible resultados numericos de VBench ni de otros benchmarks para FastFrames-L.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repo ocupa 173,5 GB en safetensors, lo que sugiere pesos en precisión alta (probablemente bf16/fp16) y requiere múltiples GPUs para la variante L.
-- GPU recomendadas: la model card menciona Linux x86-64 con GPU NVIDIA y driver compatible con CUDA 12.8; el benchmark de latencia para FastFrames-L se ejecuta con `--gpus 8`, lo que indica despliegue multi-GPU.
-- Cabe en GPU consumer: no disponible para la variante L; la variante S (1.3B) se perfila en 1 GPU a 480p.
-- Opciones de despliegue: el repositorio oficial usa `uv` y scripts propios (`scripts/generate.py`, `evaluation/latency/benchmark.py`, `apps/lingbot/demo.py`); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: para FastFrames-S se reportan 35,4 ms por fotograma en 1 GPU a 480p; para FastFrames-L no se proporcionan cifras concretas en la información disponible.
+- Entorno: Linux x86-64 con GPU NVIDIA y driver compatible con CUDA 12.8.
+- El repositorio ocupa 173,5 GB, por lo que se necesita espacio en disco suficiente para los pesos y los checkpoints intermedios.
+- Para FastFrames-S el perfilado se hace con 1 GPU; para FastFrames-L el script de benchmark usa `--gpus 8`, lo que sugiere que la version de 14B requiere multiples GPU para inferencia comoda.
+- No se especifica la VRAM exacta necesaria para FastFrames-L; dado el tamano (14B) y el formato safetensors, es previsible que no quepa en GPU de consumo en precision completa.
+- Opciones de despliegue: el repositorio oficial usa `uv sync` y scripts propios (`scripts/generate.py`, `evaluation/latency/benchmark.py`, `apps/lingbot/demo.py`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: para FastFrames-S se reportan 35,4 ms totales por fotograma con cache KV completa en 1 GPU; no se proporcionan cifras de throughput para FastFrames-L.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / salida | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| FastFrames-L | 14B | 81 fotogramas, 832×480, 16 fps | Difusión autorregresiva en dos pasos, destilada de Wan2.1-14B | apple-amlr | Hugging Face (apple/FastFrames-L) |
-| FastFrames-S | 1,3B | 81 fotogramas, 832×480, 16 fps | Difusión autorregresiva en dos pasos, basada en Causal Forcing++ | apple-amlr | Hugging Face (apple/FastFrames-S) |
-| Wan2.1-T2V-14B | 14B | no disponible en la información | Difusión texto-a-vídeo completa (modelo base) | no disponible en la información | Hugging Face (Wan-AI/Wan2.1-T2V-14B) |
-| LingBot 1.3B (optimizado) | 1,3B | no disponible | Modelo de control de cámara, 16× más rápido que el oficial | CC BY-NC-SA 4.0 | Incluido en el repo de FastFrames |
+| Modelo | Parametros | Resolucion / salida | Enfoque | Licencia |
+|---|---|---|---|---|
+| FastFrames-L | 14B | 832 × 480, 81 frames, 16 fps | Difusion causal de dos pasos, autorregresiva | apple-amlr |
+| FastFrames-S | 1,3B | 480p | Difusion causal de dos pasos sobre Causal Forcing++ | apple-amlr |
+| Wan2.1-T2V-14B | 14B | no disponible en la informacion | Difusion texto-a-video (modelo base) | no disponible en la informacion |
 
-No se dispone de datos de rendimiento comparativo (VBench u otras métricas) entre estos modelos en la información proporcionada.
+La informacion disponible no permite comparar rendimiento numerico con alternativas como Wan2.1 original u otros generadores de video; solo se indica que FastFrames-L se destila a partir de Wan2.1-14B y que la version S alcanza 36 ms por fotograma.
 
 ## Limitaciones y advertencias
 
-- La información pública es limitada: no hay paper publicado (arXiv "coming soon") ni resultados numéricos de benchmarks de calidad.
-- No se documentan sesgos conocidos, pero al derivar de Wan2.1-14B y entrenarse sobre datasets no especificados, puede heredar sesgos del modelo base y de los datos de entrenamiento.
-- Riesgo de alucinación visual: como todo modelo generativo de vídeo, puede producir contenido incoherente o no fiel al prompt.
-- Resolución limitada a 480p (832 × 480) y clips cortos de 81 fotogramas a 16 fps; no apto para producción de vídeo en alta resolución sin postprocesado.
-- Idiomas soportados no documentados; la generación es texto-a-vídeo, por lo que el soporte multilingüe de prompts no está especificado.
-- Licencia Apple AMLR: es necesario revisar los términos para uso comercial; los componentes LingBot están bajo CC BY-NC-SA 4.0, que restringe el uso comercial.
-- Requiere hardware NVIDIA con CUDA 12.8 y, para la variante L, despliegue multi-GPU (8 GPUs en el benchmark oficial), lo que limita su uso en entornos pequeños.
-- El repositorio ocupa 173,5 GB, con implicaciones de almacenamiento y transferencia.
-- No se documentan integraciones con frameworks de serving estándar (vLLM, TGI, Ollama), lo que puede complicar el despliegue en producción.
+- La licencia apple-amlr no es una licencia open source estandar; es necesario revisar sus terminos antes de cualquier uso comercial.
+- Los componentes derivados de LingBot-World v2 (codigo y pesos) estan bajo CC BY-NC-SA 4.0, lo que restringe el uso comercial de esas partes.
+- No se documentan los idiomas soportados; los ejemplos de la model card estan en ingles, por lo que el rendimiento en castellano no esta verificado.
+- No se publican datos sobre sesgos del modelo ni sobre la composicion del dataset de entrenamiento.
+- Como todo modelo generativo, existe riesgo de alucinacion visual y de artefactos en escenas complejas; la generacion en solo dos pasos de difusion puede reducir la calidad frente a modelos con mas pasos.
+- La ventana de generacion es fija (81 fotogramas a 16 fps, unos 5 segundos); no se documenta soporte para videos mas largos.
+- El requisito de CUDA 12.8 y de multiples GPU para la version L limita su despliegue en entornos sin hardware NVIDIA reciente.
+- No se documentan cuantizaciones oficiales, lo que dificulta el despliegue en GPU de consumo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/apple/FastFrames-L
-- FastFrames-S en Hugging Face: https://huggingface.co/apple/FastFrames-S
-- Página del proyecto: https://apple-aiml-research.github.io/ml-fastframes/
-- Repositorio GitHub: https://github.com/apple-aiml-research/ml-fastframes
-- Guía de instalación y checkpoints: https://github.com/apple-aiml-research/ml-fastframes/blob/main/docs/installation.md#checkpoints
-- Guía de inferencia y perfilado: https://github.com/apple-aiml-research/ml-fastframes/blob/main/docs/inference.md
-- Guía de entrenamiento: https://github.com/apple-aiml-research/ml-fastframes/blob/main/docs/training.md
-- Demo interactiva con LingBot: https://github.com/apple-aiml-research/ml-fastframes/blob/main/docs/lingbot.md
+- Modelo en Hugging Face: https://huggingface.co/apple/FastFrames-L
+- Modelo FastFrames-S: https://huggingface.co/apple/FastFrames-S
+- Pagina del proyecto: https://apple-aiml-research.github.io/ml-fastframes/
+- Articulo arXiv: https://arxiv.org/abs/2611.23226
+- Demo comunitaria en Hugging Face Spaces: https://huggingface.co/spaces/akhaliq/FastFrames-L
+- Repositorio de codigo: https://github.com/apple-aiml-research/ml-fastframes
+- Guia de instalacion y checkpoints: https://github.com/apple-aiml-research/ml-fastframes/blob/main/docs/installation.md#checkpoints
+- Guia de inferencia y perfilado: https://github.com/apple-aiml-research/ml-fastframes/blob/main/docs/inference.md
+- Guia de LingBot: https://github.com/apple-aiml-research/ml-fastframes/blob/main/docs/lingbot.md
+- Guia de entrenamiento: https://github.com/apple-aiml-research/ml-fastframes/blob/main/docs/training.md
 - Licencia Apple Sample Code: https://github.com/apple-aiml-research/ml-fastframes/blob/main/LICENSE
-- Licencia LingBot (CC BY-NC-SA 4.0): https://github.com/apple-aiml-research/ml-fastframes/blob/main/LICENSE_LINGBOT
-- Agradecimientos y código de terceros: https://github.com/apple-aiml-research/ml-fastframes/blob/main/ACKNOWLEDGEMENTS
+- Licencia LingBot: https://github.com/apple-aiml-research/ml-fastframes/blob/main/LICENSE_LINGBOT
+- Agradecimientos: https://github.com/apple-aiml-research/ml-fastframes/blob/main/ACKNOWLEDGEMENTS
 - Wan2.1: https://github.com/Wan-Video/Wan2.1
 - Self-Forcing: https://github.com/guandeh17/Self-Forcing
 - Causal Forcing++: https://github.com/thu-ml/Causal-Forcing

@@ -2,47 +2,49 @@
 
 ## Resumen
 
-ARAZmixKREA es un modelo de difusion texto-a-imagen publicado por el usuario ariaze (ARIAZE, EREZ Studio) en Hugging Face. Se trata de un merge personalizado de modelos existentes, construido sin entrenamiento adicional, orientado a la generacion de imagenes fotorrealistas y semirrealistas. El modelo se distribuye en formato safetensors y esta pensado para su uso en ComfyUI, segun las etiquetas de la model card.
+ARAZmixKREA es un modelo de generación de imágenes texto-a-imagen publicado por el usuario ariaze (ARIAZE, EREZ Studio), vinculado a los canales de arte de Arca.live. Se trata de un merge personalizado construido a partir de modelos existentes —etiquetado como `custom-merge` y asociado a la familia Krea 2— sin entrenamiento adicional por parte del autor, según declara la propia model card. Su propósito es producir imágenes de estilo semirrealista y fotorrealista orientadas a la comunidad de creadores de esos canales.
 
-El modelo deriva de la familia Krea 2, tal como indica su nombre y la referencia a la licencia KREA2 incluida en el repositorio. La model card esta redactada en coreano e ingles, y los idiomas declarados son ko y en. No se especifican en la informacion disponible la arquitectura interna, el numero de parametros ni la longitud de contexto, mas alla de lo implicito en un modelo de difusion para generacion de imagenes.
+El repositorio ocupa 366,3 GB y se distribuye en formato safetensors, pensado para su uso en ComfyUI. La model card no detalla la arquitectura interna, el número de parámetros, la longitud de contexto ni los datos de entrenamiento, por lo que esos datos figuran como no disponibles en esta ficha. El modelo se publicó en octubre de 2026 y se actualizó en noviembre de 2026, con 16 likes y cero descargas registradas en el momento de la consulta.
 
-Su relevancia es limitada y muy especifica: se trata de un merge de autor individual, con cero descargas en el momento de la consulta y cuatro likes, distribuido bajo una licencia personalizada restrictiva que prohibe la redistribucion de los archivos sin permiso previo del autor. El repositorio ocupa 299,5 GB, lo que sugiere la presencia de multiples variantes de pesos o checkpoints completos en precision alta.
+Su relevancia es limitada fuera de su nicho: es un merge comunitario con una licencia de distribución restrictiva que prohíbe compartir o revender los pesos sin permiso previo del autor, lo que condiciona seriamente su uso en producción y su redistribución. Resulta adecuado para experimentación local en ComfyUI dentro de la comunidad hispanohablante de habla coreana e inglesa a la que se dirige.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de difusion texto-a-imagen, derivado de Krea 2) |
+| Arquitectura | no disponible (merge de modelos de difusión de la familia Krea 2; detalles no publicados) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (la licencia menciona conversion de formato y cuantizacion como casos cubiertos por la restriccion) |
-| Idiomas soportados | coreano (ko), ingles (en) |
-| Licencia | ariaze-distribution-notice (licencia personalizada, categoria "other") |
+| Longitud de contexto | no aplica (modelo texto-a-imagen; resolución y tokens de prompt no disponibles) |
+| Tipos de cuantizacion | no disponible (el autor advierte que las conversiones de formato no eluden la licencia) |
+| Idiomas soportados | coreano (ko), inglés (en) |
+| Licencia | ariaze-distribution-notice (licencia personalizada, `license: other`) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo en la documentacion proporcionada. Por la naturaleza del proyecto (pipeline text-to-image, derivado de Krea 2, uso en ComfyUI), se trata de un modelo de difusion para generacion de imagenes, pero no se detallan el tipo de backbone, el scheduler, el VAE ni el text encoder empleados.
+No se dispone de información sobre la arquitectura interna del modelo. La model card indica explícitamente que se trata de un merge de modelos existentes realizado sin entrenamiento adicional, etiquetado como `custom-merge` y asociado a «Krea 2». No se publican detalles sobre el pipeline de difusión, el número de pasos de muestreo recomendados, el text encoder empleado ni la resolución nativa de generación.
 
-El autor indica explicitamente que el modelo se creo "a partir de modelos existentes sin entrenamiento adicional", es decir, es un merge de pesos. No se especifican las tecnicas de merge aplicadas (por ejemplo, weighted sum, block merge o similares), ni los modelos de origen concretos mas alla de la referencia a Krea 2. Tampoco se documentan datos de entrenamiento, tokens, composicion del dataset ni fases de RLHF o DPO, ya que no hubo entrenamiento.
+Tampoco se documentan los datos de entrenamiento, el número de tokens, la composición del dataset ni si hubo ajuste por preferencias (RLHF/DPO), ya que el autor no entrenó el modelo desde cero. La única información técnica relevante es el formato de distribución (safetensors) y la integración prevista con ComfyUI, lo que sugiere un flujo de trabajo basado en nodos con cargadores de checkpoints y samplers estándar de difusión.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de prompts de texto (text-to-image).
-- Orientacion a estetica fotorrealista y semirrealista, segun el contexto de los canales de arte de Arca.live citados por el autor.
-- Integracion con ComfyUI como entorno de inferencia previsto.
-- Soporte de prompts en coreano e ingles (idiomas declarados).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision de entrada, audio ni modo "thinking".
+- Generación de imágenes texto-a-imagen con orientación semirrealista y fotorrealista, según la descripción del autor.
+- Integración con ComfyUI mediante pesos en formato safetensors.
+- Soporte de prompts en coreano e inglés (idiomas declarados en la model card).
+- Capacidad de mezcla y derivación: el autor permite fusionar el modelo con otros y distribuir los derivados con atribución.
+- No se documentan capacidades de edición de imagen, inpainting, controlnet, visión, audio, tool calling ni razonamiento multi-paso.
+- No se declara soporte de agentes ni de function calling (no aplica a un modelo texto-a-imagen).
 
 ## Casos de uso
 
-- Generacion de retratos y figuras semirrealistas: el modelo esta orientado, por el contexto del autor, a la produccion de imagenes de estilo semirrealista y fotorrealista, adecuado para ilustracion de personajes con acabado fotografico.
-- Creacion de arte conceptual para proyectos personales: al ser un merge sin entrenamiento adicional, sirve para explorar variaciones estilisticas rapidas dentro de un flujo ComfyUI.
-- Prototipado visual en estudios pequenos: el formato safetensors y la compatibilidad con ComfyUI permiten cargarlo en pipelines de nodos existentes sin conversion adicional.
-- Experimentacion con merges comunitarios: util para quienes investigan el efecto de combinar pesos de la familia Krea 2 y comparar resultados estilisticos.
-- Generacion de material grafico para comunidades de arte: el autor proviene de canales de arte de Arca.live, por lo que el modelo esta pensado para ese tipo de flujos creativos.
-- Uso educativo en difusion: sirve como ejemplo practico de merge de modelos y de licencias personalizadas restrictivas en el ecosistema Hugging Face.
+- Generación de retratos y figuras semirrealistas para comunidades de arte digital: el modelo está afinado por merge hacia el estilo semirrealista que demanda la comunidad de Arca.live, por lo que encaja en flujos de creación de ilustraciones para publicaciones en foros.
+- Prototipado visual en ComfyUI: al distribuirse en safetensors y estar pensado para ComfyUI, permite montar grafos de nodos con samplers, upscalers y LoRAs para iterar rápidamente sobre conceptos visuales.
+- Creación de bases para merges derivados: la licencia permite fusionar el modelo con otros y distribuir el resultado con atribución, lo que lo convierte en material de partida para artistas que construyan sus propios mixes.
+- Exploración de estilos fotorrealistas en local: útil para investigadores que quieran comparar la estética de un merge comunitario frente a checkpoints base, sin depender de servicios en la nube.
+- Generación de material de referencia para ilustración: artistas pueden producir composiciones de referencia (poses, iluminación, paletas) que luego refinan manualmente.
+- Pruebas de pipelines de inferencia en GPU de consumo: al no requerir infraestructura propietaria, sirve para validar configuraciones de ComfyUI y medir tiempos de generación en hardware local.
+- Contenido para comunidades coreanas e inglesas: los prompts en coreano e inglés están soportados de forma declarada, lo que facilita la creación de material para audiencias de ambos idiomas.
 
 ## Benchmarks y rendimiento
 
@@ -50,31 +52,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano del repositorio (299,5 GB) sugiere multiples checkpoints o variantes en precision alta; cada checkpoint individual podria requerir bastante VRAM, pero no se especifica.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI es el entorno indicado por las etiquetas del modelo. No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no aplicables directamente a este tipo de modelo).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (366,3 GB) sugiere múltiples variantes o checkpoints en precisión completa, pero no se detalla el tamaño de un checkpoint individual.
+- GPU recomendadas: no disponible. Al tratarse de un modelo de difusión para ComfyUI, es habitual el uso de GPU consumer (RTX 3060, 4070, 4090) o profesional (A100, H100), pero el autor no publica requisitos.
+- Compatibilidad con GPU de consumo: no confirmada por el autor; depende del tamaño real del checkpoint y de la cuantización aplicada.
+- Opciones de despliegue: ComfyUI es el entorno declarado. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusión de imagen en este formato).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparacion rigurosa con otras alternativas de la misma categoria.
+No disponible. La información proporcionada no incluye modelos comparables de la misma familia ni datos de rendimiento que permitan una comparación rigurosa. Como referencia cualitativa, se trata de un merge comunitario de la familia Krea 2, pero no se dispone de parámetros, contexto ni métricas de los modelos base para construir una tabla fiable.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: la licencia ariaze-distribution-notice prohibe compartir, resubir o vender los archivos del modelo sin permiso previo del creador, incluidos Civitai (civitai.red), LiblibAI y otras plataformas de intercambio de modelos.
-- La restriccion se aplica tambien a copias que solo cambien el nombre, los metadatos, la cuantizacion o el formato.
-- El merge con otros modelos y la distribucion de derivados esta permitido solo con atribucion.
-- El autor declina responsabilidad sobre el uso del modelo y el contenido generado: la responsabilidad recae en el usuario.
-- Las condiciones solo aplican en la medida en que sean compatibles con las licencias upstream y permisos existentes; la licencia Krea 2 subyacente debe respetarse.
-- No hay informacion sobre sesgos, tasa de alucinacion visual, limitaciones de contexto o calidad en idiomas distintos del coreano y el ingles.
-- Cero descargas y solo cuatro likes en el momento de la consulta: no hay evidencia de validacion por parte de la comunidad.
-- No se documentan los modelos de origen del merge, lo que dificulta evaluar su procedencia y reproducibilidad.
+- Licencia restrictiva: prohíbe compartir, re-subir o vender los archivos del modelo sin permiso previo del autor, incluidos Civitai y LiblibAI; la prohibición se extiende a copias renombradas, con metadatos modificados, cuantizadas o convertidas de formato.
+- La fusión con otros modelos y la distribución de derivados solo se permiten con atribución explícita.
+- El uso comercial directo de los pesos no está autorizado por la licencia del autor; cualquier explotación comercial requiere permiso.
+- No hay información sobre sesgos demográficos, culturales o de estilo; al ser un merge sin documentación de datos, los sesgos heredados de los modelos base son desconocidos.
+- Riesgo de alucinación visual (artefactos, anatomía incorrecta, texto ilegible en imágenes) inherente a los modelos de difusión, sin métricas publicadas que lo cuantifiquen.
+- Idiomas limitados a coreano e inglés; el rendimiento con prompts en castellano no está documentado.
+- El autor declina responsabilidad sobre el uso y el contenido generado, que recae en el usuario.
+- Las condiciones de la licencia solo se aplican en la medida en que sean compatibles con las licencias upstream y los derechos existentes, lo que introduce ambigüedad jurídica para uso en producción.
+- Repositorio de 366,3 GB: el almacenamiento y la transferencia pueden ser un cuello de botella importante.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ariaze/ARAZmixKREA
+- Modelo en Hugging Face: https://huggingface.co/ariaze/ARAZmixKREA
 - Licencia Krea 2 (PDF): https://huggingface.co/ariaze/ARAZmixKREA/resolve/main/LICENSE.KREA2.pdf
-- Notice: https://huggingface.co/ariaze/ARAZmixKREA/blob/main/Notice.txt
-- Canal AI semirrealista de Arca.live: https://arca.live/b/aiartreal
-- Canal AI realista de Arca.live: https://arca.live/b/aireal
+- Aviso legal (Notice): https://huggingface.co/ariaze/ARAZmixKREA/blob/main/Notice.txt
+- Sección de licencia y redistribución: https://huggingface.co/ariaze/ARAZmixKREA#license-and-redistribution
+- Canal AI 반실사 그림 de Arca.live: https://arca.live/b/aiartreal
+- Canal Ai 실사 de Arca.live: https://arca.live/b/aireal

@@ -56,7 +56,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 66,
+  "downloads_30d": 85,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -74,5 +74,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Generate YouTube Chapters Automatically | AI Chapter Generator",
+      "url": "https://calmclip.video/generate-video-chapters",
+      "snippet": "Generate video chapters automatically Transcribe once, get a chapter list. CalmClip finds the topic breaks, writes the titles, and …Read more"
+    }
+  ]
 }

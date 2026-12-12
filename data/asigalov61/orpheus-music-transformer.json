@@ -56,31 +56,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "From Seed to Symphony: Orpheus Music Transformer",
-      "url": "https://asigalov61.github.io/Orpheus-Music-Transformer/",
-      "snippet": "The Orpheus model may employ a token‑type‑aware positional encoding or one that integrates metrical and harmonic information, similar to the beat‑based modeling used in the Pop Music Transformer [10]."
-    },
-    {
-      "title": "GitHub - asigalov61/Orpheus-Music-Transformer: A repo for Orpheus Music ...",
-      "url": "https://github.com/asigalov61/Orpheus-Music-Transformer",
-      "snippet": "A repo for Orpheus Music Transformer paper. Contribute to asigalov61/Orpheus-Music-Transformer development by creating an account on GitHub."
-    },
-    {
-      "title": "README.md · asigalov61/Orpheus-Music-Transformer at main",
-      "url": "https://huggingface.co/asigalov61/Orpheus-Music-Transformer/blob/main/README.md",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Orpheus Music Transformer - asigalov61.github.io",
-      "url": "https://asigalov61.github.io/Orpheus-Music-Transformer-Web-App/",
-      "snippet": "SOTA 8k multi-instrumental music transformer trained on 2.31M+ high-quality MIDIs Now featuring large optimized model User Guide Duplicate Models Spaces Dataset Connection HF_AUTH Token (optional, for private/gated spaces) Connect Not connected"
-    },
-    {
-      "title": "asigalov61/Orpheus-Music-Transformer at main - Hugging Face",
-      "url": "https://huggingface.co/asigalov61/Orpheus-Music-Transformer/tree/main",
-      "snippet": "License: apache-2.0 Model card Files Files and versions Community main Orpheus-Music-Transformer Ctrl+K Ctrl+K 1 contributor History: 3 commits"
-    }
-  ]
+  "sources": []
 }

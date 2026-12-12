@@ -2,84 +2,83 @@
 
 ## Resumen
 
-moore-tts-pocket es un modelo de texto a voz (TTS) desarrollado por el usuario anyantudre a partir de un ajuste fino (finetune) de kyutai/pocket-tts, el modelo ligero de síntesis de voz de Kyutai. Su propósito es llevar la síntesis de voz al mooré (mos), lengua hablada en Burkina Faso y clasificada como de recursos escasos (low-resource), un ámbito donde las soluciones TTS comerciales y de código abierto son prácticamente inexistentes.
+Moore TTS Pocket es un modelo de síntesis de voz (text-to-speech) especializado en el idioma moore (mos), una lengua minoritaria hablada principalmente en Burkina Faso. Lo desarrolla el usuario anyantudre como un ajuste fino (fine-tune) del modelo base kyutai/pocket-tts, orientado a escenarios de bajos recursos lingüísticos donde los sistemas TTS comerciales no ofrecen cobertura.
 
-El modelo conserva la arquitectura compacta del modelo base, con aproximadamente 109,5 millones de parámetros distribuidos en pesos safetensors (unos 0,4 GB de repositorio), lo que lo hace especialmente adecuado para ejecutarse en hardware modesto o incluso en dispositivos de bolsillo, de ahí el sufijo "pocket". Incluye además capacidades de clonación de voz heredadas de la familia pocket-tts.
+El modelo resuelve un problema concreto: la ausencia de voces sintéticas de calidad para el moore en herramientas de accesibilidad, educación o divulgación. Al partir de un modelo compacto de aproximadamente 109,5 millones de parámetros, está pensado para un despliegue ligero ("pocket") que no requiera infraestructura de GPU de gran escala.
 
-Su relevancia radica en la escasez de modelos de voz para lenguas africanas de bajos recursos: fichas como esta amplían la cobertura de tecnologías de habla para comunidades que históricamente han quedado fuera de los grandes modelos multilingües. Nótese que se trata de un modelo con acceso restringido (gated) en Hugging Face, con muy poca adopción registrada hasta la fecha (0 descargas, 1 like).
+Es relevante ahora porque demuestra cómo el ajuste fino de modelos base abiertos puede extender la cobertura de tecnologías del habla a lenguas de bajos recursos. Su licencia CC BY-NC 4.0 restringe el uso comercial, y el acceso está restringido (gated) en Hugging Face, lo que condiciona su adopción en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (finetune de kyutai/pocket-tts, arquitectura TTS compacta tipo pocket) |
-| Parametros totales | 109.502.146 (~109,5 M) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo base kyutai/pocket-tts) |
+| Parametros totales | 109.502.146 |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | mooré (mos) |
-| Licencia | CC-BY-4.0 |
+| Idiomas soportados | moore (mos) |
+| Licencia | cc-by-nc-4.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de kyutai/pocket-tts, la familia de modelos TTS ultraligeros de Kyutai diseñada para síntesis de voz de baja latencia en entornos con recursos limitados. Con unos 109,5 millones de parámetros y 0,4 GB de pesos, está pensado para inferencia eficiente, heredando del modelo base las capacidades de generación de voz natural y clonación de voz (voice cloning) a partir de muestras de audio de referencia.
+No se dispone de información detallada sobre la arquitectura interna en la información proporcionada. El modelo es un ajuste fino de kyutai/pocket-tts, un modelo base orientado a síntesis de voz de despliegue ligero. El número real de parámetros registrado en los pesos safetensors es de 109.502.146, lo que sitúa al modelo en el rango de los ~110 millones de parámetros.
 
-No se ha publicado información sobre el dataset de entrenamiento empleado para la adaptación al mooré, el número de horas de audio, ni el procedimiento de ajuste (por ejemplo, si se uso fine-tuning del decodificador acústico, adaptadores o entrenamiento completo). Tampoco hay detalles sobre innovaciones técnicas específicas de esta variante más allá de la herencia del modelo base. La etiqueta "mos" en el repositorio indica que el modelo está especializado en mooré, lengua voltaica hablada por varios millones de personas en Burkina Faso.
+Tampoco se detallan los datos de entrenamiento: no consta el volumen de horas de audio en moore utilizadas, la composición del corpus, ni si se aplicaron técnicas de alineación o evaluación perceptual específicas. La model card no documenta innovaciones técnicas adicionales más allá de la propia adaptación lingüística mediante fine-tune. Cualquier afirmación sobre decodificación especulativa, atención lineal o mecanismos híbridos sería especulativa y no se incluye.
 
 ## Capacidades
 
-- Sintesis de texto a voz en mooré (mos), una de las pocas opciones TTS disponibles para esta lengua.
-- Clonación de voz (voice cloning), capacidad heredada de la familia pocket-tts, que permite generar voz a partir de una muestra de audio de referencia.
-- Ejecución en hardware ligero gracias a su tamaño reducido (~110 M de parametros, 0,4 GB de pesos).
-- Salida en formato de audio para integración en aplicaciones de lectura de texto, asistentes o radiodifusión comunitaria.
-- No hay información disponible sobre soporte de tool calling, capacidades de agentes, ni modos de razonamiento: se trata de un modelo TTS puro, no de un modelo de lenguaje.
+- Síntesis de voz a partir de texto en idioma moore (mos).
+- Adaptación específica al moore mediante ajuste fino sobre kyutai/pocket-tts.
+- Etiqueta de voice cloning en Hugging Face, lo que sugiere capacidad de clonación de voz, aunque no se documenta el procedimiento ni las condiciones de uso.
+- Orientación a despliegue ligero ("pocket"), adecuado para entornos con recursos limitados.
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni procesamiento multimodal.
+- No se documentan capacidades multilingües más allá del moore.
 
 ## Casos de uso
 
-- Lectura de contenidos en mooré: integración en aplicaciones móviles o webs para leer noticias, textos educativos o mensajes de salud pública a hablantes de mooré con dificultades de lectura.
-- Radiodifusión comunitaria: generación de locuciones para emisoras rurales de Burkina Faso que emiten en lenguas locales, reduciendo costes de producción de audio.
-- Accesibilidad: soporte de voz para personas con discapacidad visual en servicios digitales locales que operan en mooré.
-- Educación y alfabetización: materiales de aprendizaje de lectura con audio generado, útiles en programas de alfabetización de adultos en lenguas nacionales burkinesas.
-- Sistemas de respuesta de voz interactiva (IVR): menús y avisos telefónicos en mooré para servicios bancarios móviles, agrícolas o de salud.
-- Clonación de voz para producción de contenido: creación de narraciones consistentes con una voz de referencia para audiolibros o podcasts en mooré sin necesidad de sesiones de grabación prolongadas.
-- Recolección y validación de datos de habla: uso como componente TTS en pipelines de investigación sobre lenguas de bajos recursos.
+- Accesibilidad para personas con discapacidad visual: lectura en voz alta de textos en moore en aplicaciones móviles o de escritorio, aprovechando el tamaño reducido del modelo para ejecución local.
+- Contenido educativo en zonas rurales de Burkina Faso: generación de locuciones en moore para materiales didácticos, donde la disponibilidad de voces sintéticas es prácticamente nula.
+- Servicios de información pública: anuncios y avisos institucionales en moore sintetizados de forma automatizada, reduciendo la dependencia de grabaciones con locutores.
+- Preservación lingüística: creación de corpus de audio sintético en moore para documentación, investigación o entrenamiento de otros sistemas del habla.
+- Investigación en TTS de bajos recursos: como referencia reproducible de fine-tune sobre un modelo base abierto para lenguas minoritarias.
+- Prototipado de asistentes conversacionales en moore: integración en pipelines de voz para experimentación académica, siempre que se respete la licencia no comercial.
+- Evaluación comparativa de técnicas de adaptación: servir de base para medir la calidad de síntesis en lenguas de bajos recursos frente a otros enfoques.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Para el modelo base kyutai/pocket-tts se han reportado evaluaciones tipo MOS (mean opinion score) en la literatura de Kyutai, pero no existen mediciones publicadas específicas de esta variante en mooré ni comparativas con otros sistemas TTS para lenguas de bajos recursos.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con ~110 M de parámetros en fp16, el modelo ocupa aproximadamente 0,2-0,3 GB de VRAM solo para pesos; en la práctica, unos 1-2 GB de VRAM deberian bastar con margen para buffers de audio (estimación, no dato publicado).
-- GPU recomendadas: cualquier GPU moderna es suficiente; el tamaño reducido hace viable la ejecución en GPUs de consumo como una RTX 3060 o incluso integradas. Es plausible la ejecución en CPU dado el tamaño, aunque no hay datos publicados de latencia.
-- Consumer GPU: sí, cabe con holgura en prácticamente cualquier GPU de consumo actual.
-- Opciones de despliegue: no disponible de forma específica; al ser un modelo TTS compacto, opciones típicas serian inferencia directa con PyTorch/safetensors o via Spaces de Hugging Face. No hay evidencia de soporte verificado en vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible; la familia pocket-tts está diseñada para baja latencia, pero no hay cifras publicadas para esta variante.
+- VRAM estimada para inferencia: con ~109,5 millones de parámetros en precisión completa (fp32) el peso ronda los 0,44 GB; en fp16 aproximadamente 0,22 GB. Estas cifras son estimaciones a partir del recuento de parámetros, no datos publicados.
+- GPU recomendadas: cualquier GPU consumer moderna (por ejemplo, RTX 3060, RTX 4090) es suficiente por capacidad de memoria; también es viable la ejecución en CPU para inferencia no interactiva.
+- Cabe holgadamente en GPU consumer y en sistemas integrados con memoria compartida, dado el tamaño del repositorio (0,4 GB).
+- Opciones de despliegue: no se documentan integraciones específicas con vLLM, llama.cpp, Ollama o TGI; al ser un modelo TTS, requeriría el runtime compatible con kyutai/pocket-tts.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idioma | Licencia | Notas |
-|---|---|---|---|---|
-| anyantudre/moore-tts-pocket | ~109,5 M | mooré (mos) | CC-BY-4.0 | Finetune de pocket-tts, acceso gated |
-| kyutai/pocket-tts (base) | no disponible | multilingüe (principalmente inglés) | no disponible | Modelo base, TTS ultraligero de Kyutai |
-| MMS-TTS (Meta) | no disponible | +1.100 lenguas, incluye mooré (mos) | CC-BY-NC-4.0 | Cobertura amplia de lenguas de bajos recursos, licencia no comercial |
-| Suno/bark | ~900 M | multilingüe | MIT | TTS generativo, mayor consumo de recursos |
+No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la información proporcionada. Como referencia estructural, el propio modelo base kyutai/pocket-tts comparte arquitectura y tamaño, pero no se documentan aquí sus métricas ni su licencia.
 
-La principal ventaja diferencial de moore-tts-pocket frente a alternativas multilingües genéricas es su especialización en mooré con una licencia permisiva (CC-BY-4.0, apta para uso comercial con atribución), frente a la restricción no comercial de MMS-TTS.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| anyantudre/moore-tts-pocket | 109.502.146 | no disponible | cc-by-nc-4.0 | gated en Hugging Face |
+| kyutai/pocket-tts | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar las condiciones del repositorio en Hugging Face antes de descargar los pesos.
-- Adopcion minima: 0 descargas y 1 like registrados, sin comunidad de uso ni reportes de calidad; conviene validar la inteligibilidad del audio generado antes de cualquier despliegue.
-- Calidad no evaluada publicamente: no hay benchmarks MOS ni evaluaciones de inteligibilidad para mooré, por lo que el riesgo de artefactos de audio o pronunciación incorrecta es desconocido.
-- Riesgo de clonación de voz indebida: al heredar capacidades de voice cloning, el uso para suplantación de identidad o desinformación es un riesgo etico y legal; se recomienda consentimiento explicito de las voces clonadas.
-- Cobertura lingüística limitada: el modelo está especializado en mooré; no hay informacion sobre soporte de otras variantes dialectales o lenguas vecinas.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero requiere acreditar al autor y puede heredar restricciones del modelo base kyutai/pocket-tts que conviene verificar.
-- Documentacion escasa: no hay detalles publicados sobre datos de entrenamiento, lo que dificulta evaluar sesgos de género, acento o registro en la voz generada.
+- Licencia CC BY-NC 4.0: prohíbe el uso comercial. Cualquier producto o servicio de pago que lo integre incumpliría los términos.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que añade fricción a la reproducibilidad.
+- Cobertura lingüística limitada exclusivamente al moore (mos); no se documentan otros idiomas.
+- Riesgo de alucinación acústica y de pronunciación incorrecta en palabras, nombres propios o términos técnicos poco representados en los datos de entrenamiento, un problema habitual en TTS de bajos recursos.
+- Sesgos potenciales derivados de la voz o voces utilizadas en el ajuste fino: puede reproducir características de género, edad o acento de los locutores del corpus.
+- La etiqueta de voice cloning plantea riesgos de suplantación de identidad y uso indebido; no se documentan salvaguardas.
+- No se han publicado evaluaciones objetivas (MOS, WER, similitud de hablante) en la información disponible, por lo que la calidad real es desconocida.
+- No se documentan requisitos de atribución adicionales más allá de la licencia, pero conviene revisar los términos del modelo base kyutai/pocket-tts.
 
 ## Enlaces
 
-- Ficha del modelo en Hugging Face: https://huggingface.co/anyantudre/moore-tts-pocket
-- Modelo base (kyutai/pocket-tts): https://huggingface.co/kyutai/pocket-tts
-- Paper, blog o demo del modelo base: no disponible en la informacion proporcionada
+- Modelo en Hugging Face: https://huggingface.co/anyantudre/moore-tts-pocket
+- Modelo base: https://huggingface.co/kyutai/pocket-tts

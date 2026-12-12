@@ -5,7 +5,7 @@
   "author": "AtomicChat",
   "url": "https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-Abliterated-GSQ-RCO-Strata",
   "created_at": "2026-12-11T11:11:17.000Z",
-  "updated_at": "2026-12-11T17:56:58.000Z",
+  "updated_at": "2026-12-11T23:29:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -24,7 +24,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 41,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 20480458752,
@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "AtomicChat/Qwen4-35B-A3B-Uncensored-Strata-GSQ-RCO",
+  "renamed_at": "2026-12-12T02:33:50.438Z",
   "benchmarks": [],
   "sources": [
     {

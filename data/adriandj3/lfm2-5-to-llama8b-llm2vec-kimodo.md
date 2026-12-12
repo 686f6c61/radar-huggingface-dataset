@@ -2,85 +2,112 @@
 
 ## Resumen
 
-El modelo `adriandj3/LFM2.5-to-Llama8B-LLM2Vec-Kimodo` es un puente lineal que convierte los embeddings generados por el codificador de frases `LiquidAI/LFM2.5-Embedding-350M` (350M de parámetros, multilingüe) al espacio de representación de `LLM2Vec-Meta-Llama-3-8B-Instruct`, el codificador de texto utilizado por los modelos de generación de movimiento 3D de NVIDIA Kimodo. Desarrollado por adriandj3, este adaptador resuelve el problema del elevado coste computacional del encoder original (16 GB de pesos y decenas de segundos por frase en CPU) permitiendo usar un modelo mucho más ligero y rápido.
+LFM2.5-to-Llama8B-LLM2Vec-Kimodo es un puente de embeddings, no un modelo generativo. Lo publica Adrian Ciprian Iancu (usuario adriandj3) y su funcion es sustituir el codificador de texto que utiliza NVIDIA Kimodo, un sistema de text-to-motion 3D. Kimodo condiciona la generacion de movimiento sobre embeddings LLM2Vec de Llama-3-8B, lo que implica cargar aproximadamente 16 GB de pesos solo para producir un vector de 4096 dimensiones por prompt. Este repositorio propone codificar con LiquidAI/LFM2.5-Embedding-350M (1024 dimensiones, unos 0,7 GB) y proyectar el resultado al espacio de Llama-3-8B mediante un mapeador NumPy de 59 MB.
 
-El puente se implementa como una regresión ridge lineal (matriz 1024×4096) entrenada sobre pares de vectores generados por ambos codificadores a partir de 14.000 frases de descripción de movimiento (11.600 de entrenamiento, 1.000 de validación y 1.000 de test, más un subconjunto en italiano). Tras el mapeo, los vectores resultantes pueden alimentar directamente a Kimodo, manteniendo el tipo de movimiento generado y añadiendo soporte para prompts en italiano gracias a la naturaleza multilingüe del encoder fuente. Se distribuye bajo licencia Apache-2.0 y está pensado como una solución beta que será mejorada en una versión 2.
+El mapeador combina una regresion ridge con un residuo RBF sobre 2048 anclas, y se distribuye como ficheros NPZ junto a un modulo Python que solo depende de NumPy. Segun las mediciones del autor, el coseno centrado entre el vector puenteado y el vector real de Llama alcanza 0,853 en captions ingleses reservados y 0,730 en italianos, frente a 0,823 y 0,705 de la version lineal anterior. El resultado es un pipeline mucho mas ligero y rapido: 190,2 frases por segundo frente a 4,0 del codificador original en las pruebas del autor.
+
+La relevancia practica esta en el ahorro de memoria y en el soporte multilingue. LFM2.5 es multilingue, de modo que un prompt en italiano puede aterrizar cerca del embedding Llama de su traduccion inglesa, algo que el pipeline original centrado en ingles no permite. El repositorio esta bajo licencia Apache 2.0 y el tamano total es de 0,1 GB, aunque conviene subrayar que la calidad de movimiento no se ha vuelto a evaluar en la version v2.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresion lineal (ridge regression, forma cerrada) |
-| Parametros totales | 4.194.304 (matriz 1024×4096) + vectores de medias y escalares |
+| Arquitectura | Puente de embeddings: regresion ridge + residuo RBF (2048 anclas) sobre vectores de un transformer codificador (LFM2.5-Embedding-350M) |
+| Parametros totales | No disponible para el puente (ficheros NPZ de 59 MB); el codificador base tiene 350M |
 | Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (no es un modelo de lenguaje; opera sobre embeddings fijos) |
-| Tipos de cuantizacion | No disponible (pesos en float32, archivos .npy) |
-| Idiomas soportados | Ingles e italiano (entrenamiento); el encoder fuente LFM2.5 soporta 11 idiomas |
-| Licencia | Apache-2.0 |
-| Formato de pesos | .npy (NumPy) + configuracion JSON |
+| Longitud de contexto | No disponible; el codificador se usa con longitud maxima 512 |
+| Tipos de cuantizacion | No disponible; el puente opera en float32 |
+| Idiomas soportados | Ingles (en) e italiano (it) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | NPZ de NumPy (bridge.npz), modulo Python (bridge.py) y JSON de configuracion; el codificador base se distribuye en safetensors |
+| Dimension de entrada | 1024 (LFM2.5-Embedding-350M) |
+| Dimension de salida | 4096 (espacio LLM2Vec de Llama-3-8B) |
+| Libreria declarada | numpy |
+| Tamano del repositorio | 0,1 GB |
+| Pipeline | feature-extraction |
 
 ## Arquitectura y entrenamiento
 
-El modelo no es un transformer ni un MoE: es un mapeo lineal aprendido entre dos espacios de embeddings. El proceso de entrenamiento consistió en ejecutar ambos codificadores (LFM2.5-Embedding-350M y LLM2Vec-Meta-Llama-3-8B-Instruct) sobre las mismas frases de descripción de movimiento extraídas del corpus HumanML3D, obteniendo pares de vectores alineados. Se aplicó un preprocesado de centrado por media y normalización L2 en cada espacio, y se ajustó una regresión ridge con parámetro de regularización λ=1e-4 seleccionado por validación. Esta regresión superó a un MLP de 4 capas con activación SELU y pérdidas compuestas para el tamaño de datos disponible. La salida se desnormaliza para recuperar la escala y media nativas del espacio objetivo.
+El componente central es un mapeador en dos etapas. La primera es una proyeccion lineal ridge que alinea el espacio de 1024 dimensiones de LFM2.5 con el de 4096 dimensiones de LLM2Vec Llama-3-8B. La segunda modela el residuo no lineal con funciones de base radial sobre 2048 anclas, lo que corrige las desviaciones que la proyeccion lineal no captura. Todo el calculo se ejecuta en NumPy, sin dependencias de frameworks de deep learning, y el paquete incluye checksums SHA256 y un fichero de procedencia numerica del ajuste.
 
-El entrenamiento utilizó 11.600 pares en inglés y 1.600 pares cross-linguales (frases en italiano emparejadas con el embedding de su traducción al inglés en el espacio objetivo), más conjuntos de validación y test. El modelo final es una matriz de 1024×4096 que se aplica como producto escalar tras la normalización.
+El entrenamiento se realizo sobre 55.085 captions de movimiento en ingles procedentes de HumanML3D, con una parte traducida al italiano. El conjunto de pares efectivo es de 40.232, de los cuales 39.063 son ingleses y 1.169 italianos; en el caso italiano, cada caption se dirige al embedding Llama de su original en ingles, lo que fuerza la alineacion cross-lingue. La validacion y el test incluyen captions, sus movimientos, espejos y variantes de caption. La receta del codificador esta congelada: LFM2.5-Embedding-350M en float32, prompt de documento `document: `, pooling CLS, longitud maxima 512, sin normalizacion adicional y un comportamiento de padding documentado en `docs/ENCODER_RECIPE.json`.
 
 ## Capacidades
 
-- Mapeo de embeddings de LFM2.5-Embedding-350M al espacio de LLM2Vec-Meta-Llama-3-8B-Instruct.
-- Compatibilidad directa con NVIDIA Kimodo para generación de movimiento 3D a partir de texto.
-- Soporte cross-lingual: permite usar prompts en italiano con Kimodo, que originalmente es inglés-céntrico.
-- Reducción drástica de recursos: el encoder fuente pesa ~0.7 GB frente a ~16 GB del encoder original.
-- Inferencia casi instantánea: milisegundos por frase en GPU (frente a ~150 segundos por frase del encoder 8B en CPU de 4 núcleos).
-- Funciona como sustituto genérico del encoder LLM2Vec-Llama-8B en cualquier aplicación que consuma ese espacio de embeddings.
+- Proyeccion de embeddings de texto de 1024 a 4096 dimensiones en el espacio LLM2Vec de Llama-3-8B.
+- Sustitucion del codificador de texto de NVIDIA Kimodo para generacion de movimiento 3D a partir de descripciones textuales.
+- Soporte de prompts en ingles e italiano, con alineacion cross-lingue hacia el embedding ingles de referencia.
+- Inferencia en CPU: 1,8 ms por lote de 1 y 14,6 ms por lote de 32 con dos hilos.
+- Ejecucion sin GPU dedicada para el puente; el codificador LFM2.5 si se beneficia de aceleracion.
+- Verificacion de identidad del checkpoint y checksums para reproducibilidad.
+- No realiza generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni comportamiento agentico.
 
 ## Casos de uso
 
-- Generación de movimiento 3D para animación: usar Kimodo con prompts en italiano o inglés sin necesidad de alojar el encoder de 8B, reduciendo los requisitos de memoria de 16 GB a menos de 1 GB.
-- Prototipado rápido de sistemas de text-to-motion: permite iterar sobre descripciones de movimiento en entornos de desarrollo con GPUs modestas (p. ej. GTX 1080) o incluso CPU para el encoder.
-- Aplicaciones en tiempo real: la baja latencia del mapeo (milisegundos) posibilita sistemas interactivos de generación de gestos o animaciones controladas por voz.
-- Sustitución de encoders en pipelines existentes: cualquier flujo que consuma embeddings de LLM2Vec-Llama-8B puede intercambiar el encoder pesado por LFM2.5 + este puente, manteniendo una calidad aceptable en tareas de similitud semántica.
-- Entrenamiento de modelos downstream con embeddings baratos: investigadores pueden generar características para datasets de movimiento sin necesidad de GPUs de alto rendimiento.
-- Soporte multilingüe en herramientas de generación de movimiento: el puente habilita prompts en italiano, y por extensión en otros idiomas que LFM2.5 soporte (si se entrena con pares adicionales), ampliando el alcance de Kimodo.
+- Generacion de animacion 3D en equipos con poca VRAM: el pipeline completo pasa de unos 16 GB de codificador a unos 0,7 GB, lo que permite ejecutar Kimodo en GPUs de consumo donde antes no cabia.
+- Prototipado rapido de text-to-motion: al reducir el coste de codificacion a 190,2 frases por segundo, se pueden barrer cientos de prompts y variantes en minutos para explorar estilos de movimiento.
+- Localizacion de herramientas de animacion al italiano: el puente permite que usuarios italianos escriban descripciones en su idioma y obtengan un condicionamiento cercano al de la version inglesa, sin reentrenar Kimodo.
+- Procesamiento por lotes de guiones o descripciones de escenas: la funcion `transform` acepta arrays de forma (N, 1024) y devuelve (N, 4096), adecuada para precalcular condicionamientos de un catalogo de animaciones.
+- Despliegue en entornos sin GPU: el puente corre en CPU con latencias de milisegundos, util para servicios ligeros o pipelines de preprocesado en servidores modestos.
+- Investigacion en alineacion de espacios de embeddings: el repositorio documenta la receta, los checksums y la procedencia del ajuste, lo que facilita reproducir y comparar variantes del mapeador.
+- Integracion en herramientas de autoria de videojuegos o previsualizacion: permite generar movimientos de personaje a partir de texto en tiempo casi interactivo, siempre que la precision de detalles finos no sea critica.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el conjunto de test retenido (reportados por el autor):
+| Metrica | Ridge solo (primera etapa) | Puente v2 | Ganancia | Intervalo 95 % de la ganancia |
+|---|---:|---:|---:|---|
+| Coseno centrado, test ingles (999 captions) | 0,823 | 0,853 | +0,029 | [0,028, 0,030] |
+| Coseno centrado, test italiano (200 captions) | 0,705 | 0,730 | +0,024 | [0,021, 0,027] |
 
-| Metrica | Ingles (1000 muestras) | Italiano (200 muestras) |
-|---|---|---|
-| Similitud coseno (mapeado vs embedding Llama real) | 0.815 | 0.701 |
-| Precision top-1 vecino mas cercano | 0.978 | 0.930 |
+| Medida local | LFM2.5 + puente | LLM2Vec Llama-3-8B |
+|---|---:|---:|
+| Pesos del codificador | ~0,7 GB | ~16 GB |
+| Frases por segundo (extraccion del autor) | 190,2 | 4,0 |
+| Memoria GPU pico | 4.970 MiB | 6.197 MiB (carga capa a capa) |
+| Puente solo, CPU, 2 hilos | 1,8 ms (lote 1), 14,6 ms (lote 32) | No aplica |
 
-No se han publicado comparaciones con otros puentes o enfoques alternativos en la informacion disponible.
+El coseno mide la cercania del condicionamiento, no la calidad del movimiento. En comparaciones lado a lado de la version v1 con Kimodo, el tipo de movimiento se mantuvo de forma fiable, mientras que los detalles finos (por ejemplo, que mano se mueve) podian desviarse. Para v2 no se ejecuto una nueva prueba de movimiento.
 
 ## Requisitos de hardware
 
-- El puente en sí es una matriz de 4.19M parámetros; su ejecución requiere únicamente memoria para el producto matriz-vector (aproximadamente 16 MB en float32).
-- El encoder fuente LFM2.5-Embedding-350M puede ejecutarse en una GPU de consumo (p. ej. GTX 1080) o incluso en CPU con rendimiento aceptable para lotes pequeños.
-- Para usar Kimodo completo (generación de movimiento) se necesita una GPU con suficiente VRAM para el modelo de difusión; el autor no especifica requisitos exactos, pero Kimodo típicamente requiere al menos 8–12 GB.
-- Opciones de despliegue: integración en Python con `sentence-transformers` y `numpy`; se puede empaquetar como microservicio o usarse en pipelines de inferencia.
-- No se requieren librerías especiales más allá de las estándar; no hay soporte nativo para vLLM, llama.cpp u Ollama porque no es un LLM.
+- Codificador LFM2.5-Embedding-350M: aproximadamente 0,7 GB de pesos; en las pruebas del autor el pico de memoria GPU fue de 4.970 MiB.
+- Puente: 59 MB en disco, ejecutable en CPU con 1,8 ms por lote de 1 y 14,6 ms por lote de 32 con dos hilos.
+- GPU recomendadas: no especificadas por el autor; cualquier GPU con al menos 6 GB de VRAM deberia acomodar el codificador junto al resto del pipeline de Kimodo, aunque el requisito dominante pasa a ser el propio modelo de movimiento.
+- Cabe en GPUs de consumo: si, el objetivo declarado del proyecto es reducir el coste de 16 GB a 0,7 GB para el codificador.
+- Opciones de despliegue: script Python con NumPy y `huggingface_hub` para descargar el snapshot; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un mapeador de embeddings.
+- Throughput: 190,2 frases por segundo en la extraccion del autor con el pipeline LFM2.5 + puente, frente a 4,0 con LLM2Vec Llama-3-8B.
 
 ## Comparativa con modelos similares
 
-No hay disponibles puentes de embeddings comparables en la información proporcionada. La alternativa directa sería usar el encoder original LLM2Vec-Meta-Llama-3-8B-Instruct, que ofrece mayor fidelidad (cosine 1.0 por definición) pero con un coste de 16 GB y latencia alta. El puente actual ofrece un equilibrio entre precisión (cosine 0.815 en inglés) y eficiencia, a costa de perder detalles finos en la generación de movimiento.
+| Modelo | Tipo | Parametros | Dimension de salida | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| LFM2.5-to-Llama8B-LLM2Vec-Kimodo (v2) | Puente de embeddings | 350M (codificador) + 59 MB (mapeador) | 4096 | en, it | Apache 2.0 | Hugging Face |
+| LLM2Vec Llama-3-8B (codificador original de Kimodo) | Codificador de texto | 8B | 4096 | Predominantemente ingles | Licencia de Llama 3 | Requerido por Kimodo |
+| LiquidAI/LFM2.5-Embedding-350M | Codificador de texto | 350M | 1024 | Multilingue (no detallado) | No disponible en la informacion | Hugging Face |
+
+La comparacion directa con otros puentes de embeddings para text-to-motion no esta disponible en la informacion proporcionada. Frente al codificador original, la propuesta sacrifica fidelidad exacta (coseno de 0,853 en ingles) a cambio de una reduccion de memoria de mas de veinte veces y un aumento de throughput de casi cincuenta veces.
 
 ## Limitaciones y advertencias
 
-- Versión BETA: el autor indica que es una versión temprana y que una v2 con mejor fidelidad está en desarrollo.
-- Pérdida de precisión en detalles finos: las generaciones de Kimodo con el puente preservan el tipo de movimiento pero pueden diferir en detalles como qué mano se usa.
-- Entrenado con un subconjunto del corpus disponible (14k de 55k frases); el entrenamiento completo está planificado para v2.
-- Soporte de idiomas limitado a inglés e italiano en el entrenamiento, aunque el encoder fuente soporta más idiomas.
-- No es un modelo de lenguaje ni un generador de texto; solo realiza una transformación de vectores.
-- Depende de la calidad del encoder fuente; si LFM2.5 falla en ciertas frases, el mapeo heredará esos errores.
-- Para uso en producción, se recomienda evaluar la fidelidad del movimiento generado en el dominio específico antes de desplegarlo.
+- El coseno de 0,853 en ingles y 0,730 en italiano indica una aproximacion, no una equivalencia; el condicionamiento difiere del que recibiria Kimodo con el codificador original.
+- La calidad del movimiento no se ha reevaluado en v2; las observaciones sobre deriva de detalles finos provienen de comparaciones de v1.
+- El soporte multilingue se limita a ingles e italiano; no hay datos para otros idiomas.
+- La receta del codificador esta congelada: usar SentenceTransformers de forma generica puede producir vectores ligeramente distintos y degradar la alineacion.
+- El puente solo es valido para el codificador LFM2.5-Embedding-350M y el espacio LLM2Vec de Llama-3-8B; no es un adaptador universal.
+- No se han publicado evaluaciones independientes ni resultados de benchmarks estandar (MMLU, HumanEval, GSM8K); el modelo no es generativo y esas metricas no aplican.
+- Riesgo de alucinacion no aplicable en el sentido habitual, pero si hay riesgo de condicionamientos erroneos que produzcan movimientos incoherentes con el prompt.
+- La licencia Apache 2.0 cubre el repositorio del puente; el uso de Kimodo y de Llama-3-8B queda sujeto a sus propias licencias.
+- El repositorio tiene 0 descargas y 2 likes en el momento de la consulta, por lo que la validacion por parte de la comunidad es practicamente inexistente.
+- Para produccion se recomienda fijar un commit concreto en `snapshot_download(..., revision=...)` y verificar los checksums incluidos.
 
 ## Enlaces
 
-- [Hugging Face del modelo](https://huggingface.co/adriandj3/LFM2.5-to-Llama8B-LLM2Vec-Kimodo)
-- [LiquidAI/LFM2.5-Embedding-350M](https://huggingface.co/LiquidAI/LFM2.5-Embedding-350M)
-- [NVIDIA Kimodo (SOMA-RP-v1.1)](https://huggingface.co/nvidia/Kimodo-SOMA-RP-v1.1)
-- [McGill-NLP/LLM2Vec-Meta-Llama-3-8B-Instruct-mntp](https://huggingface.co/McGill-NLP/LLM2Vec-Meta-Llama-3-8B-Instruct-mntp)
-- [GitHub de Kimodo (implementación oficial)](https://github.com/nv-tlabs/kimodo)
-- [GitHub de Kimodo con soporte bnb](https://github.com/matbeedotcom/kimodo)
+- Modelo en Hugging Face: https://huggingface.co/adriandj3/LFM2.5-to-Llama8B-LLM2Vec-Kimodo
+- Codificador base: https://huggingface.co/LiquidAI/LFM2.5-Embedding-350M
+- NVIDIA Kimodo SOMA RP v1.1: https://huggingface.co/nvidia/Kimodo-SOMA-RP-v1.1
+- Perfil de GitHub del autor: https://github.com/ArtyomITA
+- Perfil de Hugging Face del autor: https://huggingface.co/adriandj3
+- LinkedIn del autor: https://www.linkedin.com/in/adrian-ciprian-iancu-a2a477391
+- Receta del codificador: docs/ENCODER_RECIPE.json (dentro del repositorio)
+- Script de ejemplo: examples/encode_and_map.py (dentro del repositorio)
+- Herramientas del puente v2: tools/bridge_v2/ (dentro del repositorio)

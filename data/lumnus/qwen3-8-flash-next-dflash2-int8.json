@@ -5,7 +5,7 @@
   "author": "Lumnus",
   "url": "https://huggingface.co/Lumnus/Qwen3.8-Flash-Next-DFlash2-INT8",
   "created_at": "2026-12-08T01:18:57.000Z",
-  "updated_at": "2026-12-08T01:38:43.000Z",
+  "updated_at": "2026-12-11T17:18:40.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

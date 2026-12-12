@@ -2,92 +2,91 @@
 
 ## Resumen
 
-CLIP-ViT-B-32-Text-Tensix-Components es un paquete de tensores de operadores (componentes de pesos preparados) extraidos del codificador de texto del modelo OpenAI CLIP ViT-B/32, empaquetado por Xylolabs para su uso en hardware Tenstorrent Tensix. No es un modelo entrenado de nuevo ni un fine-tune funcional por si mismo: es un artefacto de serializacion que contiene los pesos del text encoder de CLIP reorganizados en 13 ficheros de tensores (doce bloques transformer mas embedding, posicion, normalizacion, proyeccion y selectores), listos para integrarse en un runtime de inferencia sobre aceleradores Tensix.
+CLIP-ViT-B-32-Text-Tensix-Components es una redistribucion parcial de los pesos del codificador de texto del modelo CLIP ViT-B/32 de OpenAI, preparada por Xylolabs para su ejecucion en aceleradores Tenstorrent Tensix (arquitecturas Wormhole y Blackhole). No se trata de un modelo nuevo ni de un fine-tuning funcional completo: el repositorio contiene unicamente los operandos del codificador de texto (doce bloques transformer mas embeddings, posicion, normalizacion, proyeccion y selectores), empaquetados en formato safetensors y listos para un cargador por streaming. El codificador visual y la escala de logits imagen-texto estan explicitamente excluidos.
 
-El modelo base, CLIP ViT-B/32, es el conocido contraste vision-lenguaje de OpenAI, con un transformer de 12 capas y 512 dimensiones ocultas en su torre de texto. Este export cubre exclusivamente la rama de texto: entradas de hasta 77 tokens CLIP (paddadas a 96 posiciones), con un unico token final de vocabulario maximo. La codificacion visual y la escala de logits imagen-texto quedan explicitamente excluidas.
+El modelo base es openai/clip-vit-base-patch32, un transformer de ~151 millones de parametros con contexto de 77 tokens que aprende representaciones conjuntas imagen-texto mediante contraste. Esta publicacion resulta relevante para quienes despliegan CLIP en hardware Tenstorrent y necesitan los pesos del text encoder ya reorganizados y verificados para ese backend, evitando tener que convertir manualmente los tensores desde el checkpoint original de PyTorch.
 
-La relevancia del artefacto es de infraestructura: permite desplegar el encoder de texto de CLIP en hardware Tenstorrent sin necesidad de reconvertir los pesos, preservando los valores densos originales en FP32 y las dos partes del embedding en BF16. El repo ocupa unos 0,3 GB y requiere aproximadamente 0,27 GB de memoria de dispositivo solo para los pesos de componentes, mas espacio para buffers de trabajo. Necesita el tokenizer original de CLIP y una implementacion de la arquitectura de texto para funcionar.
+La ficha refleja el alcance real del artefacto: es un componente de inferencia (text embeddings), no un modelo de clasificacion zero-shot completo por si mismo, aunque la etiqueta de pipeline del repositorio sea zero-shot-image-classification. El tamano del repositorio es de 0,3 GB y la licencia es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (torre de texto de CLIP ViT-B/32), 12 bloques preparados |
-| Parametros totales | no disponible (pesos de componentes; ~0,27 GB de memoria de dispositivo) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | hasta 77 tokens CLIP, paddados a 96 posiciones |
-| Tipos de cuantizacion | FP32 (160 entradas de bloque/posicion/norm/proyeccion/mascara) y BF16 (embedding high/low y selector de end-token, 3 entradas) |
+| Arquitectura | Transformer (codificador de texto de CLIP ViT-B/32) |
+| Parametros totales | ~151 M en el modelo base completo; el codificador de texto representa una fraccion (no se desglosa en la model card) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 77 tokens (contexto estandar de CLIP) |
+| Tipos de cuantizacion | FP32 y BF16 (según la model card) |
 | Idiomas soportados | en (ingles) |
-| Licencia | MIT (modelo original OpenAI); loader de Xylolabs bajo Apache 2.0 |
-| Formato de pesos | safetensors (13 ficheros de tensores), PyTorch |
+| Licencia | MIT (modelo original OpenAI); cargador de Xylolabs bajo Apache 2.0 |
+| Formato de pesos | safetensors (FP32/BF16) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto deriva del codificador de texto de OpenAI CLIP ViT-B/32, un transformer de 12 capas con 512 dimensiones ocultas y 8 cabezas de atencion en su configuracion base. Este export contiene doce bloques transformer preparados mas tensores de embedding, posicion, normalizacion, proyeccion y selectores. Las mascaras incluidas son indicadores de atencion permitida (valores 0/1), no mascaras aditivas con 0/infinito negativo, lo que condiciona la implementacion del runtime.
+El componente corresponde al codificador de texto de CLIP ViT-B/32, un transformer de doce bloques con atencion multi-cabeza que procesa secuencias de hasta 77 tokens y produce embeddings de 512 dimensiones tras una proyeccion lineal. CLIP se entreno de forma contrastiva sobre pares imagen-texto a gran escala para alinear ambos espacios de representacion, pero en este repositorio solo se incluye la rama de texto: el codificador visual y la escala de logits que permite la clasificacion zero-shot no estan presentes. No se ha realizado ningun reentrenamiento ni fine-tuning adicional; los pesos son los originales de OpenAI reorganizados para el backend Tenstorrent.
 
-No hay entrenamiento nuevo ni ajuste fino: los valores densos originales se preservan mediante el cast a FP32, y las dos partes BF16 del embedding y las mascaras 0/1 coinciden exactamente con la preparacion existente. El puerto de referencia usa productos densos en BF16 con residuales, normalizacion, scores de atencion/softmax y pooling en FP32; la ruta de embedding suma las busquedas high y low en BF16 en FP32. La validacion reportada por el autor confirma que el artefacto JIT original coincide con el SHA256 publicado por OpenAI, que los 149 tensores de texto originales coinciden en valor y dtype, y que los 163 tensores preparados son finitos y siguen las formulas de conversion, padding, mascara y selector. No se reportan datos de velocidad.
+La innovacion tecnica de esta publicacion es de empaquetado e integracion, no de modelado: los tensores se dividen en operandos por bloque (embedding, posicion, norm, proyeccion, selectores) y se sirven mediante un cargador por streaming (`load_components.py`) que permite cargar bloque a bloque en la NPU sin reservar el modelo completo en memoria. La model card no documenta detalles del dataset de entrenamiento original ni procesos de RLHF/DPO, por lo que esos datos no estan disponibles en esta fuente.
 
 ## Capacidades
 
-- Generacion de embeddings de texto (text-embeddings) compatibles con el espacio latente de CLIP ViT-B/32.
-- Codificacion de prompts de hasta 77 tokens CLIP, con padding a 96 posiciones y un unico token final de vocabulario maximo.
-- Alineacion texto-imagen en el espacio compartido de CLIP, utilizable junto con un codificador visual compatible (no incluido).
-- Integracion en pipelines de recuperacion y similitud semantica texto-texto y texto-imagen (requiere la torre visual por separado).
-- No incluye tool calling, function calling, agentes, razonamiento multi-paso ni modo thinking.
-- No incluye vision ni audio: la codificacion visual y la escala de logits imagen-texto estan excluidas.
-- Soporte multilingue limitado al ingles.
+- Generacion de embeddings de texto en ingles (representaciones de 512 dimensiones) para tareas de recuperacion y similitud.
+- Clasificacion zero-shot imagen-texto, pero solo si se combina con un codificador visual externo y la escala de logits, ya que no se incluyen en este repositorio.
+- Busqueda semantica texto-texto y texto-imagen (con la rama visual complementaria).
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidades multilingues limitadas al ingles.
+- No dispone de modo thinking ni de procesamiento de audio.
+- Ejecucion orientada a NPUs Tenstorrent Tensix (Wormhole, Blackhole); no esta pensado para GPU convencional sin adaptacion.
 
 ## Casos de uso
 
-- Busqueda semantica de texto sobre corpus en ingles: usar el encoder para generar embeddings de documentos y consultas, y calcular similitud coseno en el espacio CLIP; adecuado por su contexto de 77 tokens y su compatibilidad con indices vectoriales estandar.
-- Clasificacion zero-shot texto-imagen en produccion: combinar este encoder de texto con la torre visual de CLIP ViT-B/32 para puntuar pares imagen-etiqueta; util para moderacion de contenido o etiquetado automatico cuando se despliega en aceleradores Tensix.
-- Filtrado y deduplicacion de datasets: generar embeddings de descripciones o captions y agrupar por similitud para eliminar duplicados semanticos antes del entrenamiento.
-- Sistemas de recomendacion basados en contenido: representar titulos y descripciones de items como vectores CLIP y recuperar candidatos por vecindad, con latencia baja en hardware Tensix.
-- Enrutamiento de consultas en pipelines RAG: usar el embedding de la consulta para decidir que indice o coleccion consultar, aprovechando la ventana de 77 tokens para prompts cortos.
-- Despliegue en edge con Tenstorrent: integrar los componentes en el runtime Tensix para inferencia del text encoder en dispositivos con memoria de dispositivo limitada (unos 0,27 GB de pesos mas buffers), reduciendo la dependencia de GPUs.
-- Evaluacion de alineacion multimodal: emplear los embeddings de texto como referencia para medir la calidad de un codificador visual propio frente a CLIP en tareas de retrieval.
+- Despliegue de CLIP en hardware Tenstorrent: permite ejecutar el text encoder en NPUs Wormhole o Blackhole usando el cargador por streaming incluido, sin convertir manualmente los pesos desde el checkpoint de PyTorch.
+- Busqueda semantica de imagenes por descripcion textual: combinando este text encoder con un codificador visual compatible, se pueden indexar catalogos de imagenes y recuperarlas mediante consultas en lenguaje natural.
+- Filtrado y moderacion de contenido: generar embeddings de descripciones o etiquetas para clasificar contenido por similitud semantica en pipelines de moderacion.
+- Sistemas de recomendacion basados en texto: calcular similitud entre descripciones de producto y preferencias del usuario para ordenar resultados.
+- Etiquetado zero-shot en pipelines de vision: usar el text encoder para construir los embeddings de clases y combinarlos con un codificador visual en tareas de clasificacion sin entrenamiento especifico.
+- Investigacion en eficiencia energetica: evaluar el rendimiento y consumo del text encoder de CLIP en aceleradores Tensix frente a GPU, como banco de pruebas para despliegues de bajo consumo.
+- Prototipado de recuperacion multimodal: construir demos de busqueda texto-imagen en entornos con NPUs Tenstorrent disponibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta verificaciones de integridad y serializacion (coincidencia SHA256 con el artefacto JIT de OpenAI, coincidencia de los 149 tensores originales en valor y dtype, y finitud de los 163 tensores preparados), sin metricas de velocidad ni de calidad de salida.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria de dispositivo: aproximadamente 0,27 GB solo para pesos de componentes, mas espacio para buffers de trabajo; el repo en disco ocupa unos 0,3 GB (0,26 GB de almacenamiento de ficheros).
-- Hardware objetivo: aceleradores Tenstorrent Tensix; el artefacto esta preparado especificamente para ese backend.
-- GPU consumer: el tamano es reducido y cabria en GPUs consumer, pero el paquete esta pensado para Tensix y no se documenta un camino de despliegue en GPU.
-- Opciones de despliegue: loader de componentes en streaming incluido (`load_components.py`, Apache 2.0) sobre PyTorch, safetensors y huggingface_hub; requiere tokenizer CLIP y una implementacion de la arquitectura de texto.
-- No se documentan opciones para vLLM, llama.cpp, Ollama ni TGI, dado que no es un modelo generativo.
-- Latencia y throughput: no disponibles; el autor indica explicitamente que no reporta velocidad.
+- VRAM estimada: el codificador de texto en FP32 ocupa aproximadamente 0,26 GB en disco; en memoria de acelerador la huella es del orden de cientos de MB, aunque depende del empaquetado por bloques.
+- GPU recomendadas: no aplica de forma nativa; el artefacto esta preparado para NPUs Tenstorrent Tensix (Wormhole, Blackhole).
+- Cabe en GPU consumer: si, en principio cualquier GPU con ~1 GB libre podria alojar el codificador de texto, pero los pesos estan reorganizados para Tensix y requeririan reempaquetado para su uso en CUDA.
+- Opciones de despliegue: cargador por streaming propio de Xylolabs (`load_components.py`) sobre PyTorch y safetensors; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Xylolabs/CLIP-ViT-B-32-Text-Tensix-Components | no disponible (~0,27 GB de pesos) | 77 tokens (pad 96) | MIT | safetensors (FP32/BF16) | Solo torre de texto, preparado para Tensix |
-| openai/clip-vit-base-patch32 | ~151 M (modelo completo) | 77 tokens | MIT | PyTorch/safetensors | Modelo base original, incluye torre visual |
-| openai/clip-vit-large-patch14 | ~428 M (modelo completo) | 77 tokens | MIT | PyTorch/safetensors | Version mayor, mejor calidad, mas coste |
-| sentence-transformers/all-MiniLM-L6-v2 | ~22 M | 256 tokens | Apache 2.0 | safetensors/ONNX | Solo texto, mas ligero, sin alineacion visual |
+| Xylolabs/CLIP-ViT-B-32-Text-Tensix-Components | ~151 M (base completo) | 77 tokens | MIT | Hugging Face | Solo text encoder, empaquetado para Tensix |
+| openai/clip-vit-base-patch32 | ~151 M | 77 tokens | MIT | Hugging Face | Modelo completo original (vision + texto) |
+| openai/clip-vit-large-patch14 | ~428 M | 77 tokens | MIT | Hugging Face | Version mayor, mayor calidad, mas coste |
+| SigLIP (google/siglip-base-patch16-224) | ~203 M | 64 tokens | Apache 2.0 | Hugging Face | Alternativa contrastiva con mejor rendimiento zero-shot en muchos benchmarks |
+
+La comparativa se limita a caracteristicas estructurales; no se dispone de datos de rendimiento comparado en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere el tokenizer original de CLIP, una implementacion de la arquitectura de texto y un adaptador de integracion; el ejemplo del quickstart solo carga tensores.
-- Excluye la codificacion visual y la escala de logits imagen-texto; no sirve por si solo para tareas imagen-texto sin la torre visual correspondiente.
-- Ventana de contexto muy corta (77 tokens CLIP), insuficiente para documentos largos o conversaciones multi-turno.
-- Solo ingles; el rendimiento en otros idiomas no esta soportado ni documentado.
-- Las mascaras son indicadores de atencion permitida (0/1), no mascaras aditivas; un runtime que espere mascaras con -infinito producira resultados incorrectos si no se adapta.
-- No se reportan benchmarks de calidad ni de velocidad; la validacion se limita a integridad de valores y serializacion.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero los embeddings pueden reflejar sesgos del corpus original de CLIP (OpenAI), no auditados en este export.
-- Licencia MIT para el modelo original y Apache 2.0 para el loader; se deben conservar los avisos `LICENSE`, `OMNIVLA_MIT_LICENSE`, `NOTICE` y `CODE_LICENSE`.
-- Se entrega "as is", sin garantia; para produccion conviene validar la salida del encoder integrado de forma independiente.
+- El repositorio no incluye el codificador visual ni la escala de logits, por lo que no puede usarse por si solo para clasificacion zero-shot imagen-texto.
+- Solo soporta ingles; el rendimiento en otros idiomas no esta garantizado.
+- Contexto limitado a 77 tokens, insuficiente para documentos largos sin troceado.
+- Los pesos estan reorganizados para Tensix; su uso en GPU requiere conversion y validacion adicionales.
+- No se documentan sesgos especificos, pero CLIP hereda los sesgos de los datos web con los que se entreno OpenAI.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero los embeddings pueden producir similitudes espurias en dominios alejados del entrenamiento.
+- La licencia MIT permite uso comercial, pero el cargador de Xylolabs usa Apache 2.0 y se debe conservar el aviso de OmniVLA incluido en el repositorio.
+- El numero de descargas y likes es cero, lo que sugiere poca validacion comunitaria; conviene verificar la integridad de los tensores antes de usarlos en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/CLIP-ViT-B-32-Text-Tensix-Components
 - Modelo base: https://huggingface.co/openai/clip-vit-base-patch32
-- Repositorio OpenAI CLIP: https://github.com/openai/CLIP
+- Repositorio CLIP de OpenAI: https://github.com/openai/CLIP
 - Integracion OmniVLA: https://github.com/NHirose/OmniVLA
-- Repositorio de herramientas Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
 - Documentacion Tenstorrent: https://docs.tenstorrent.com
-- Loader de componentes: https://huggingface.co/Xylolabs/CLIP-ViT-B-32-Text-Tensix-Components/blob/main/load_components.py
-- Licencia: https://huggingface.co/Xylolabs/CLIP-ViT-B-32-Text-Tensix-Components/blob/main/LICENSE
+- Cargador de componentes: https://huggingface.co/Xylolabs/CLIP-ViT-B-32-Tenstorrent-Tensix/blob/main/text-encoder-fp32/load_components.py

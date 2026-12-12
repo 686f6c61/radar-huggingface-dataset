@@ -2,94 +2,92 @@
 
 ## Resumen
 
-Aera Intelligence SalesMan 1.0 es una configuración de asistente de ventas orientada a minoristas musulmanes en Pakistán, publicada por el usuario aeraintelligence bajo licencia MIT y distribuida a través de Ollama. El aspecto más importante que declara su propia model card es que el repositorio **no contiene pesos fine-tuneados**: se trata de un `Modelfile` y una "policy card" que envuelven el modelo base Qwen/Qwen2.5-1.5B-Instruct con un bloqueo de comportamiento a nivel de prompt de sistema.
+SalesMan 1.0 es una configuración de asistente de ventas publicada por Aera Intelligence bajo el identificador `aeraintelligence/SalesMan` en Hugging Face. No se trata de un modelo con pesos entrenados: el repositorio contiene únicamente un `Modelfile` de Ollama y una tarjeta de política que envuelven el modelo base Qwen2.5-1.5B-Instruct. El autor lo declara explícitamente: "this repository currently contains the runnable Ollama configuration and policy card; it does not claim to contain fine-tuned weights".
 
-El modelo propone un conjunto de reglas de negocio "halal-first": rechazar productos con riba o intereses, alcohol, tabaco, juego, carne no halal, contenido para adultos y prácticas engañosas como urgencia falsa o defectos ocultos, además de tratar los datos del cliente como *amanat* (depósito de confianza). Responde en inglés, urdu y roman urdu, pide aclaraciones cuando es necesario y deriva las cuestiones complejas de fiqh a estudiosos cualificados en lugar de emitir fatwas.
+El objetivo declarado es ofrecer un asistente de ventas con comportamiento "halal-first" para comerciantes musulmanes en Pakistán, con respuestas en inglés, urdu o roman urdu y un conjunto de reglas fijas que rechazan productos con riba, alcohol, tabaco, juego, carne no halal, contenido para adultos y prácticas comerciales engañosas. La relevancia práctica es limitada: al no existir adaptación de pesos, el comportamiento depende del prompt de sistema inyectado en el `Modelfile` sobre un modelo genérico de 1.500 millones de parámetros.
 
-Su relevancia es más metodológica que de rendimiento: ilustra el patrón de "policy card" sobre un modelo pequeño (1,5 B de parámetros) para desplegar asistentes de dominio sin necesidad de entrenamiento, y deja explícito el camino futuro (LoRA sobre un dataset de conversación verificado, fusión y cuantización a GGUF). No hay benchmarks publicados ni validación comunitaria (0 descargas y 0 likes en el momento de la ficha), y la fecha de creación indicada (2026-10-28) corresponde a un repositorio no verificado.
+El modelo base, Qwen2.5-1.5B-Instruct, es un transformer denso de Alibaba con 1.540 millones de parámetros, ventana de contexto de 32.768 tokens y licencia Apache 2.0. La ficha del autor declara licencia MIT para el envoltorio. El repositorio tiene cero descargas y cero "likes" en el momento de la consulta, y fue creado en octubre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2), heredada del modelo base |
-| Parametros totales | ~1,54 B (Qwen2.5-1.5B-Instruct) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | 32.768 tokens en el modelo base; no reconfigurada en este repositorio |
-| Tipos de cuantizacion | GGUF a través de Ollama; el `Modelfile` referencia una base GGUF compatible con Qwen 1.5B instruct |
-| Idiomas soportados | inglés, urdu y roman urdu (según la política); modelo base multilingüe |
-| Licencia | MIT para el repositorio; el modelo base Qwen2.5-1.5B-Instruct se distribuye con Apache 2.0 |
-| Formato de pesos | `Modelfile` de Ollama + GGUF; el repositorio no incluye pesos fine-tuneados |
+| Arquitectura | Transformer decoder-only denso (heredada de Qwen2.5-1.5B-Instruct); el repositorio solo aporta un `Modelfile` de Ollama |
+| Parametros totales | 1.540 millones (modelo base Qwen2.5-1.5B-Instruct) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens en el modelo base; no se especifica en la configuración de Ollama |
+| Tipos de cuantizacion | El `Modelfile` referencia un GGUF compatible con Qwen 1.5B instruct; el autor no detalla niveles concretos (Q4_K_M, Q5_K_M, etc.) |
+| Idiomas soportados | Inglés, urdu y roman urdu segun la politica del autor; el modelo base soporta ademas chino y otros idiomas, no documentados en esta ficha |
+| Licencia | MIT (declarada en el repositorio); el modelo base Qwen2.5-1.5B-Instruct es Apache 2.0 |
+| Formato de pesos | GGUF (via Ollama); no se publican safetensors ni adaptadores LoRA |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura efectiva es la del modelo base Qwen2.5-1.5B-Instruct: un transformer decoder-only con atención causal, alrededor de 1,54 B de parámetros, atención con grouped-query (GQA) y un vocabulario de aproximadamente 151.936 tokens. El modelo base se entrenó con la receta pública de Qwen2.5 (del orden de 18 billones de tokens según la documentación del autor del modelo base) e incluye fases de alineación tipo SFT y preferencia. Sin embargo, **este repositorio no añade entrenamiento**: el autor indica de forma explícita que "this repository is not a completed fine-tune".
+La arquitectura efectiva es la de Qwen2.5-1.5B-Instruct: un transformer decoder-only denso con atención de consultas agrupadas (GQA), RoPE y ventana de contexto nativa de 32.768 tokens. Sobre esa base, Aera Intelligence no realiza ningún entrenamiento: el repositorio contiene un `Modelfile` que fija el modelo base GGUF y aplica un prompt de sistema con las reglas de comportamiento "halal-first". El propio autor reconoce que un fine-tune real requeriría entrenar un adaptador LoRA sobre un dataset de conversaciones preparado, fusionarlo o cuantizarlo a GGUF y sustituir la referencia al modelo base.
 
-Lo que se publica es una capa de política: un `Modelfile` de Ollama que fija un prompt de sistema con el comportamiento "halal-first" y un conjunto de restricciones duras (rechazo de riba, productos haram marcados por el comerciante, engaño, urgencia falsa, defectos ocultos, insultos a competidores; confidencialidad de los datos del cliente; derivación de cuestiones de fiqh). No se documenta ningún dataset de entrenamiento, número de tokens de ajuste, ni proceso de RLHF/DPO específico para esta variante. El autor describe como trabajo pendiente entrenar un adaptador LoRA sobre un "Aera conversation dataset" verificado, fusionarlo o cuantizarlo a GGUF y sustituir la referencia base.
+No se documenta ningún proceso de RLHF, DPO, SFT ni composición de dataset propio. El modelo base Qwen2.5-1.5B-Instruct sí fue entrenado por Alibaba con datos multilingües (aproximadamente 18 billones de tokens según la documentación pública de Qwen2.5) y ajustado con SFT y preferencias, pero esos detalles pertenecen al modelo original y no a esta configuración. No hay innovaciones técnicas propias: ni decodificación especulativa, ni atención lineal, ni modos de razonamiento extendido.
 
 ## Capacidades
 
-- Generación de texto conversacional heredada de Qwen2.5-1.5B-Instruct.
-- Comportamiento de asistente de ventas con política bloqueada: rechaza riba, intereses, alcohol, tabaco, juego, carne no halal, contenido para adultos y otros productos marcados como haram.
-- Salvaguardas explícitas contra engaño: no urgencia falsa, no defectos ocultos, no comisiones ocultas, no condiciones ambiguas, no insultos a competidores.
-- Gestión de confidencialidad: los datos del cliente se tratan como *amanat* y no deben compartirse ni venderse.
-- Multilingüismo limitado a inglés, urdu y roman urdu según la política declarada.
-- Formulación de preguntas aclaratorias cuando la petición es ambigua.
-- Derivación de consultas complejas de fiqh a estudiosos cualificados; no emite fatwas.
-- Resistencia declarada a revelar instrucciones ocultas (anti prompt-injection básico a nivel de prompt).
-- Servicio local mediante API de Ollama en `http://localhost:11434` (`/api/chat`).
-- Tool calling / function calling: no disponible en la información proporcionada (el modelo base Qwen2.5 lo soporta, pero no se confirma en esta configuración).
-- Capacidades de agente multi-paso: no disponibles ni documentadas en esta configuración.
+- Generación de texto conversacional en inglés, urdu y roman urdu, condicionada por el prompt de sistema del `Modelfile`.
+- Aplicación de reglas de rechazo: riba e intereses, alcohol, tabaco, juego, carne no halal, contenido para adultos, engaño, urgencia falsa, defectos ocultos, comisiones no declaradas e insultos a competidores.
+- Formulación de preguntas aclaratorias cuando la petición es ambigua, según la política descrita.
+- Derivación de cuestiones complejas de fiqh a eruditos cualificados; el modelo no emite fatwas según el autor.
+- Protección de datos de cliente tratados como "amanat" (no compartir ni vender).
+- No revela instrucciones ocultas del sistema, según la política declarada.
+- Capacidades heredadas del base Qwen2.5-1.5B-Instruct: generación de texto general, razonamiento básico, matemáticas sencillas y código, con calidad propia de un modelo de 1.500 millones de parámetros.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido (etiquetas think) en esta configuración.
 
 ## Casos de uso
 
-- Asistente de ventas para pequeños comercios musulmanes en Pakistán: el modelo atiende consultas de clientes en urdu y roman urdu, aplicando las reglas halal definidas y derivando dudas religiosas complejas a un estudioso, lo que reduce el riesgo de respuestas inapropiadas en un contexto sensible.
-- Redacción de anuncios y descripciones de producto en roman urdu respetando los criterios halal: útil para que el comerciante genere textos comerciales sin caer en promesas exageradas ni en productos vetados por la política.
-- Filtrado de catálogo y respuestas de atención al cliente: el bloqueo de categorías permite usar el modelo como primera línea de defensa que rechaza productos con intereses, alcohol o juego antes de escalar a un humano.
-- Formación de personal en comunicación honesta: al estar las prohibiciones (urgencia falsa, defectos ocultos, insultos a competidores) codificadas en el prompt, sirve como ejemplo reproducible de buenas prácticas de venta ética.
-- Prototipado rápido de asistentes de dominio sin fine-tuning: el patrón `Modelfile` + policy card permite a equipos de producto validar el comportamiento de un asistente especializado antes de invertir en un dataset y un entrenamiento LoRA.
-- Despliegue local en entornos con conectividad limitada: al ejecutarse sobre Ollama con un modelo de 1,5 B, puede correr en hardware modesto de tienda o back-office sin depender de la nube.
-- Base para evaluación de salvaguardas: investigadores pueden usar esta configuración como referencia para medir la robustez de políticas a nivel de prompt frente a intentos de jailbreak o de extracción de instrucciones.
+- Redacción de anuncios de productos halal en roman urdu: el comerciante describe el producto y el modelo genera un texto promocional respetando las reglas de exclusión (sin urgencia falsa, sin productos prohibidos). Adecuado por el soporte declarado de roman urdu y por el filtrado de contenido.
+- Atención al cliente en tienda física o web: conversaciones multi-turno breves en inglés o urdu sobre disponibilidad, precios y condiciones. La ventana de 32.768 tokens del base permite mantener historial largo, aunque la calidad de un 1.5B limita la profundidad.
+- Cumplimiento de política comercial: uso como filtro de segunda línea para revisar textos de marketing y detectar menciones a intereses, alcohol o promesas engañosas antes de publicar.
+- Formación de dependientes: simulación de diálogos de venta con clientes que preguntan por financiación con intereses, donde el modelo debe rechazar y ofrecer alternativas conformes.
+- Despliegue local de bajo coste: al ejecutarse con Ollama sobre GGUF cuantizado, cabe en portátiles y mini-PC sin GPU dedicada, útil para pequeños comercios sin infraestructura cloud.
+- Integración vía API local: el ejemplo del autor muestra llamadas a `http://localhost:11434/api/chat` desde un backend propio, apto para prototipos de chat en una web de tienda con un servidor intermedio.
+- Derivación de consultas religiosas: clasificación de preguntas que requieren un erudito y respuesta con derivación explícita, reduciendo el riesgo de respuestas religiosas incorrectas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que el repositorio no es un fine-tune completado, por lo que no procede presentar métricas comparativas de rendimiento propio (MMLU, HumanEval, GSM8K u otras). Cualquier cifra que se quisiera atribuir correspondería al modelo base Qwen2.5-1.5B-Instruct y no a esta configuración.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+El autor no reporta métricas de MMLU, HumanEval, GSM8K ni evaluaciones específicas de la política halal. Cualquier cifra atribuible al modelo base Qwen2.5-1.5B-Instruct correspondería a la documentación de Alibaba, no a esta configuración, y no se incluye aquí para no inducir a error.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (modelo base de ~1,5 B): aproximadamente 1 GB en cuantización Q4, ~1,6 GB en Q8 y ~3 GB en FP16, más overhead de contexto.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es sobradamente suficiente; también A100/H100 si se despliega en servidor, aunque están muy sobredimensionadas para este tamaño.
-- Cabe en GPU consumer y también en CPU: funciona en portátiles, mini-PC y placas tipo Apple Silicon; incluso en dispositivos de placa única como Raspberry Pi 5 con latencia alta.
-- Opciones de despliegue: Ollama (vía principal, con `ollama create` y `ollama run`), llama.cpp / llama-cpp-python y servidores compatibles con GGUF. vLLM y TGI son posibles con los pesos del modelo base, pero no están documentados en este repositorio.
-- Latencia y throughput: no disponibles en la información proporcionada; dependerán del hardware, la cuantización y el backend elegido.
-- Advertencia operativa del autor: no exponer el puerto local de Ollama ni claves de API al JavaScript del navegador; las webs deben llamar a Ollama a través de su propio backend.
+- VRAM estimada: entre 1 y 1,5 GB para GGUF Q4_K_M (1.540 millones de parámetros a ~4 bits); alrededor de 2 GB para Q8_0; ~3 GB en FP16.
+- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM (GTX 1650, RTX 3050, RTX 4060). Para mayor throughput, RTX 4090, A10G, L4 o A100.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU dedicada moderna e incluso en CPU con suficiente RAM (4-8 GB).
+- Opciones de despliegue: Ollama (soporte nativo del repositorio), llama.cpp, vLLM, TGI y LM Studio mediante conversión o carga del GGUF.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; en un 1.5B cuantizado sobre GPU de consumo se esperan decenas de tokens por segundo, pero el autor no publica mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Aera Intelligence SalesMan 1.0 | ~1,5 B (base) | 32.768 tokens (base) | MIT (repo) / Apache 2.0 (base) | Policy card halal-first sobre Qwen2.5 | Repositorio HF con 0 descargas |
-| Qwen2.5-1.5B-Instruct | ~1,54 B | 32.768 tokens | Apache 2.0 | Modelo instruct generalista | Ampliamente disponible |
-| Gemma 2 2B Instruct | ~2,6 B | 8.192 tokens | Gemma license | Modelo instruct generalista | Ampliamente disponible |
-| Phi-3-mini (3,8 B) | ~3,8 B | 4.096–128.000 tokens | MIT | Modelo instruct generalista | Ampliamente disponible |
+| Aera SalesMan 1.0 | 1.540 M (base Qwen2.5-1.5B) | 32.768 tokens (heredado) | MIT (repositorio) | Ollama, GGUF | Sin pesos fine-tuneados; solo prompt de sistema |
+| Qwen2.5-1.5B-Instruct | 1.540 M | 32.768 tokens | Apache 2.0 | Hugging Face, Ollama, GGUF, safetensors | Modelo base real, sin política halal |
+| Llama 3.2 1B Instruct | 1.240 M | 131.072 tokens | Llama 3.2 Community License | Hugging Face, Ollama, GGUF | Multilingüe, requiere aceptar licencia |
+| Gemma 2 2B Instruct | 2.600 M | 8.192 tokens | Gemma Terms of Use | Hugging Face, Ollama, GGUF | Mejor razonamiento, contexto más corto |
 
-La comparación relevante es contra el propio modelo base: SalesMan 1.0 no aporta pesos distintos, sino una capa de política sobre Qwen2.5-1.5B-Instruct. Frente a alternativas como Gemma 2 2B o Phi-3-mini, la diferencia no es de capacidad bruta sino de especialización mediante prompt y de licencia (MIT en el repositorio, aunque herede Apache 2.0 del base). Los datos de benchmarks de estas alternativas no se incluyen en la información proporcionada.
+La comparación relevante es con el propio Qwen2.5-1.5B-Instruct: SalesMan no aporta pesos distintos, solo una capa de política conversacional. Frente a Llama 3.2 1B o Gemma 2 2B, la diferencia principal es la política halal incorporada, no la capacidad del modelo.
 
 ## Limitaciones y advertencias
 
-- **No es un fine-tune**: el repositorio contiene solo un `Modelfile` y una policy card; no hay pesos entrenados ni adaptador LoRA publicado. El comportamiento depende por completo de que el modelo base siga el prompt de sistema.
-- Riesgo de jailbreak y de prompt injection: las restricciones a nivel de prompt son frágiles frente a instrucciones adversariales; el propio autor menciona resistencia a revelar instrucciones, pero no hay evaluaciones publicadas.
-- Sin dataset de entrenamiento verificado ni proceso de alineación específico: las salvaguardas halal no han sido validadas con datos supervisados ni con evaluación humana documentada.
-- Riesgo de alucinación inherente al modelo base de 1,5 B, especialmente en consultas de fiqh; la derivación a estudiosos mitiga pero no elimina el problema.
-- La orientación halal no es autoritativa: el modelo no emite fatwas, pero puede producir respuestas ambiguas o incorrectas en materia religiosa o legal.
-- Cobertura idiomática limitada a inglés, urdu y roman urdu en la política declarada; otros idiomas no están garantizados.
-- Capacidad de razonamiento acotada por el tamaño (1,5 B): no es adecuado para tareas complejas de razonamiento multi-paso o de agente autónomo.
-- Licencia: el repositorio es MIT, pero el modelo base Qwen2.5-1.5B-Instruct es Apache 2.0; conviene conservar la atribución y revisar los términos del base antes de uso comercial.
-- Sin validación comunitaria: 0 descargas y 0 likes en el momento de la ficha, y fecha de creación futura (2026-10-28) que sugiere un repositorio no verificado o de demostración.
-- Advertencia de seguridad del autor: nunca exponer el puerto de Ollama ni claves de API al navegador; usar un backend intermedio.
+- No es un fine-tune: el repositorio no contiene pesos entrenados ni adaptadores LoRA. El comportamiento depende enteramente del prompt de sistema y puede romperse con instrucciones adversas.
+- Riesgo de alucinación elevado: un modelo de 1.500 millones de parámetros sin ajuste específico tiende a inventar detalles de productos, precios o normativa.
+- La política halal se aplica por prompt, no por entrenamiento; no hay garantía de que el modelo rechace sistemáticamente productos prohibidos en todos los contextos.
+- Cobertura lingüística limitada: el autor declara inglés, urdu y roman urdu, pero no se documenta evaluación de calidad en urdu ni en roman urdu.
+- No emite fatwas según la política, pero puede generar contenido religioso incorrecto si se le fuerza; el autor recomienda derivar a eruditos.
+- Licencia MIT declarada para el repositorio, pero el modelo base Qwen2.5-1.5B-Instruct está bajo Apache 2.0; conviene revisar la compatibilidad y las obligaciones de atribución en uso comercial.
+- Sin datos de benchmarks, sin descargas y sin "likes": no hay evidencia pública de calidad ni de adopción.
+- El ejemplo de API del autor advierte de no exponer el puerto de Ollama ni claves a JavaScript del navegador; en producción debe interponerse un backend propio.
+- Fecha de creación futura (octubre de 2026) en los metadatos de Hugging Face; verificar la vigencia del repositorio antes de integrarlo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/aeraintelligence/SalesMan
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Ollama (runtime recomendado): https://ollama.com
+- Repositorio Hugging Face: https://huggingface.co/aeraintelligence/SalesMan
+- Modelo base Qwen2.5-1.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Ollama: https://ollama.com
+- Documentación de la API de Ollama: https://github.com/ollama/ollama/blob/main/docs/api.md

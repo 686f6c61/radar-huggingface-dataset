@@ -1,80 +1,90 @@
 # Yuletye/osint-telephone
 
 ## Resumen
-OSINT Geolocator es una aplicación Android distribuida por el usuario Yuletye a través de Hugging Face, cuyo propósito es estimar dónde y cuándo se tomó una fotografía ejecutando todo el cálculo de forma local en el teléfono, sin enviar las imágenes a ningún servidor externo. El repositorio contiene tanto el binario instalable (`osint.apk`) como el directorio `modele/`, que alberga una versión comprimida a 8 bits de GeoCLIP junto con cabezas de clasificación afinadas.
 
-El componente de aprendizaje subyacente es GeoCLIP (Vivanco et al., NeurIPS 2023), un modelo de geolocalización de imágenes construido sobre el codificador visual de CLIP ViT-L/14 (OpenAI). La propuesta resuelve el problema de la geolocalización a partir de píxeles sin depender de metadatos EXIF ni de servicios en la nube, lo que resulta relevante para escenarios de privacidad, trabajo de campo sin conectividad y análisis OSINT ligero en dispositivos móviles.
+Yuletye/osint-telephone es un repositorio de Hugging Face que distribuye una aplicación Android de geolocalización de fotografías basada en OSINT. El autor, Yuletye, publica el APK junto con los pesos del modelo que ejecuta la inferencia localmente en el teléfono, sin enviar imágenes a ningún servidor externo. No se trata de un modelo de lenguaje, sino de un modelo de visión para geolocalización de imágenes.
 
-El artefacto se publica en formato ONNX, ocupa aproximadamente 0,8 GB en el repositorio y se distribuye bajo licencia MIT. No hay información publicada sobre el conjunto de datos de entrenamiento, los idiomas de la interfaz ni métricas de rendimiento.
+El modelo subyacente es GeoCLIP (Vivanco et al., NeurIPS 2023, licencia MIT), construido sobre un CLIP ViT-L/14 de OpenAI comprimido a 8 bits con cabezas afinadas. El repositorio ocupa 1,4 GB y se distribuye en formato ONNX para su despliegue en Android.
 
-## Especificaciones tecnicas
+Su relevancia es acotada: es un proyecto personal, con cero descargas y cero likes en el momento de la consulta, orientado a un caso de uso muy específico (determinar dónde y cuándo se tomó una foto). No hay información publicada sobre datos de entrenamiento propios, idiomas soportados ni benchmarks específicos del autor.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | GeoCLIP sobre codificador visual CLIP ViT-L/14, con cabezas de clasificación afinadas; exportado a ONNX |
-| Parametros totales | no disponible (ViT-L/14 de CLIP ronda los 428 M en el codificador visual, pero el autor no publica el recuento exacto del conjunto) |
-| Parametros activos | no aplicable (no es MoE) |
-| Longitud de contexto | no aplicable (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | pesos comprimidos a 8 bits según la model card; no se detalla el esquema exacto (probablemente cuantización dinámica ONNX) |
-| Idiomas soportados | no disponible (la interfaz de la app parece en francés, pero no se documenta soporte multilingüe) |
+| Arquitectura | CLIP ViT-L/14 (GeoCLIP) con cabezas afinadas |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no de texto) |
+| Tipos de cuantización | 8 bits (compresión indicada en la model card) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | ONNX (exportación para inferencia en Android); APK distribuido en `app/osint.apk` |
+| Formato de pesos | ONNX (repositorio de 1,4 GB; APK incluido) |
 
 ## Arquitectura y entrenamiento
-GeoCLIP combina un codificador de imagen basado en CLIP ViT-L/14 con un mecanismo de alineamiento entre representaciones visuales y coordenadas geográficas, siguiendo el planteamiento de Vivanco et al. (NeurIPS 2023). En esta distribución concreta, el autor ha comprimido el modelo a 8 bits y ha añadido "cabezas afinadas" (fine-tuned heads) que se actualizan tras cada ciclo de entrenamiento, aunque no se especifica cuántos ni sobre qué datos.
 
-No hay información pública sobre el volumen de tokens o imágenes empleadas en el afinamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF/DPO (irrelevantes en un modelo de visión). La innovación práctica del artefacto es la ejecución completamente en dispositivo mediante ONNX, evitando el envío de fotografías a servidores externos.
+La arquitectura se basa en GeoCLIP, propuesto por Vivanco et al. en NeurIPS 2023. GeoCLIP combina un codificador de imagen CLIP ViT-L/14 de OpenAI con un mecanismo de búsqueda de vecinos sobre una base de datos de coordenadas GPS, lo que permite estimar la localización de una imagen a partir de representaciones visuales. En este repositorio, el codificador CLIP se comprime a 8 bits y se le añaden cabezas afinadas, presumiblemente entrenadas por el autor sobre datos propios.
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset de ajuste, ni si se aplicaron técnicas de RLHF o DPO (no aplicables en este tipo de modelo). Tampoco se detalla la innovación técnica más allá de la compresión a 8 bits y la ejecución íntegra en el dispositivo.
 
 ## Capacidades
-- Geolocalización de imágenes: estima la ubicación probable donde se tomó una fotografía a partir de su contenido visual.
-- Inferencia local en Android: todo el cómputo se ejecuta en el teléfono, sin llamadas a APIs remotas.
-- Procesamiento de metadatos temporales: la model card menciona "retrouver où et quand", por lo que la app combina la estimación visual con la información temporal disponible en la propia imagen.
-- Funcionamiento sin conectividad: al no requerir red, es utilizable en entornos aislados o con requisitos estrictos de privacidad.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión general, audio ni modo "thinking".
+
+- Geolocalización de fotografías: estima dónde y cuándo se tomó una imagen.
+- Inferencia local en Android: el cálculo se realiza en el teléfono, sin envío de imágenes a servidores externos.
+- Procesamiento de imágenes mediante CLIP ViT-L/14 cuantizado a 8 bits.
+- Ejecución mediante ONNX Runtime en dispositivo móvil.
+- No dispone de generación de texto, razonamiento, código ni matemáticas.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidades multilingües: no disponible (no es un modelo de lenguaje).
+- No dispone de modo thinking, visión general ni audio.
 
 ## Casos de uso
-- Análisis OSINT de imágenes: verificar la ubicación probable de una fotografía obtenida de fuentes abiertas sin subirla a servicios de terceros, preservando la cadena de custodia y la privacidad del analista.
-- Periodismo de verificación: comprobar la geolocalización aproximada de material gráfico recibido de corresponsales en zonas sin cobertura, ejecutando el modelo íntegramente en el dispositivo.
-- Trabajo de campo sin conectividad: investigadores que documentan hallazgos en áreas remotas pueden geolocalizar in situ las fotografías tomadas, sin depender de red ni de GPS.
-- Peritaje forense preliminar: obtener una primera estimación de localización a partir de imágenes cuyo EXIF ha sido eliminado, como paso previo a un análisis más profundo.
-- Auditoría de privacidad: comprobar qué grado de información geográfica puede extraerse de fotografías propias antes de publicarlas, usando el propio teléfono como entorno controlado.
-- Formación y divulgación en OSINT: demostrar en talleres prácticos cómo funciona la geolocalización visual por IA sin infraestructura de servidores, gracias al APK autónomo y al modelo ONNX incluido.
+
+- Verificación de metadatos fotográficos en investigación periodística: la aplicación permite estimar la ubicación de una imagen cuando los metadatos EXIF han sido eliminados, ejecutando el cálculo localmente para preservar la confidencialidad de las fuentes.
+- Análisis forense en dispositivos móviles: un investigador puede instalar el APK en un teléfono aislado de red y procesar imágenes sin riesgo de filtración de datos.
+- OSINT de campo para organizaciones de derechos humanos: permite geolocalizar imágenes de forma offline en entornos con conectividad limitada o vigilada.
+- Docencia en geolocalización y visión por computador: sirve como ejemplo práctico de despliegue de GeoCLIP cuantizado en Android con ONNX.
+- Auditoría de privacidad de imágenes propias: el usuario puede comprobar qué información de localización puede inferirse de sus fotos antes de publicarlas.
+- Prototipado de aplicaciones móviles de geolocalización: el repositorio incluye el APK y los pesos, lo que facilita partir de una base funcional para desarrollos propios bajo licencia MIT.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no aplicable en el sentido tradicional; el modelo se ejecuta en el SoC del teléfono.
-- Almacenamiento: el repositorio completo ocupa 0,8 GB, por lo que se requiere al menos ese espacio libre en el dispositivo Android (más el APK).
-- RAM: no disponible; un ViT-L/14 cuantizado a 8 bits suele requerir varios cientos de MB, pero el autor no publica cifras.
-- GPU recomendadas: no aplicable; el despliegue objetivo es un SoC Android con aceleración ONNX Runtime (NNAPI, GPU o CPU según el dispositivo).
-- ¿Cabe en GPU de consumo? El modelo es para móvil, no para escritorio; una GPU de consumo podría ejecutarlo vía ONNX Runtime, pero no es el escenario previsto ni está documentado.
-- Opciones de despliegue: ONNX Runtime en Android a través del APK; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo de visión).
-- Latencia y throughput: no disponible.
+
+- VRAM estimada para inferencia: no aplica en el sentido tradicional; el modelo se ejecuta en el propio dispositivo Android.
+- GPU recomendadas: no disponible; la inferencia se realiza en el hardware del teléfono.
+- Compatibilidad con GPU de consumo: no aplica; el despliegue es móvil.
+- Opciones de despliegue: APK para Android y pesos en formato ONNX (ejecutables con ONNX Runtime).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Tarea | Formato / despliegue | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| OSINT Geolocator (Yuletye) | GeoCLIP + CLIP ViT-L/14 8-bit | Geolocalización de imágenes en móvil | ONNX + APK Android | MIT | Hugging Face |
-| GeoCLIP (Vivanco et al.) | CLIP ViT-L/14 | Geolocalización de imágenes | Pesos PyTorch | MIT | Repositorio oficial del paper |
-| Im2GPS / Im2GPS3k (Vo et al.) | Redes CNN + recuperación | Geolocalización de imágenes | Pesos de referencia | no disponible | Repositorios académicos |
-| PIGEON (Haas et al.) | CLIP + prior geográfico | Geolocalización de imágenes | Pesos PyTorch | no disponible | Repositorio del proyecto |
+| Modelo | Arquitectura | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Yuletye/osint-telephone | CLIP ViT-L/14 (GeoCLIP) 8 bits, ONNX | no aplica | MIT | Hugging Face, 0 descargas |
+| GeoCLIP (original, Vivanco et al.) | CLIP ViT-L/14 + búsqueda de vecinos GPS | no aplica | MIT | Repositorio académico |
+| Im2GPS / Im2GPS3k | Redes de clasificación de escenas | no aplica | no disponible | Literatura académica |
+| CLIP ViT-L/14 (OpenAI) | Transformer visión-lenguaje | 77 tokens de texto | MIT | Hugging Face, ampliamente usado |
 
-Los tres comparadores son modelos de referencia en geolocalización visual; OSINT Geolocator se distingue por su empaquetado como aplicación Android autónoma y por la cuantización a 8 bits, no por mejoras arquitectónicas propias.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Sesgos geográficos: los modelos de geolocalización visual suelen rendir mejor en regiones sobrerrepresentadas en los datos de entrenamiento (Norteamérica y Europa occidental), degradándose en zonas rurales o con menor cobertura fotográfica.
-- Riesgo de alucinación geográfica: el modelo devuelve una estimación probabilística, no una certeza; puede producir localizaciones plausibles pero incorrectas, especialmente en imágenes sin señales visuales distintivas.
-- Idiomas: no se documenta soporte multilingüe; la interfaz parece estar en francés y no se especifican otros idiomas.
-- Licencia: MIT permite uso comercial, pero conviene verificar las condiciones de los componentes de terceros (GeoCLIP y CLIP, ambos MIT según la model card) y citar adecuadamente los trabajos originales.
-- Uso responsable: la herramienta puede emplearse para vigilancia o identificación de personas; su uso debe respetar la normativa de protección de datos (RGPD) y los derechos de las personas retratadas.
-- Madurez: el repositorio no tiene descargas ni valoraciones, no publica métricas de precisión y el autor lo describe como "application personnelle"; no hay garantía de mantenimiento ni de soporte.
-- Fecha de creación anómala: la model card indica 2026-11-02, lo que puede reflejar un error de metadatos; conviene contrastar la integridad del artefacto antes de usarlo en producción.
+
+- Proyecto personal con cero descargas y cero likes: no hay evidencia de validación por parte de la comunidad.
+- No se documentan sesgos conocidos ni la composición del dataset de ajuste, lo que impide evaluar su comportamiento en regiones o tipos de imagen no representados.
+- Riesgo de alucinación geográfica: el modelo puede asignar coordenadas plausibles pero incorrectas, especialmente en imágenes sin señales visuales distintivas.
+- No se especifican los idiomas soportados ni la cobertura geográfica.
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantías ni soporte.
+- El APK se distribuye sin firma verificable ni auditoría de seguridad pública; su instalación implica confiar en el binario del autor.
+- La fecha de creación indicada (2026-11-02) es posterior a la fecha actual, lo que sugiere un posible error en los metadatos del repositorio.
+- El modelo no es un LLM: no debe evaluarse con métricas de texto ni emplearse para tareas de generación.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/Yuletye/osint-telephone
-- APK Android: https://huggingface.co/Yuletye/osint-telephone/resolve/main/app/osint.apk
-- Paper de GeoCLIP (Vivanco et al., NeurIPS 2023): https://arxiv.org/abs/2309.05164 (referencia citada en la model card)
-- CLIP (OpenAI): https://github.com/openai/CLIP
-- ONNX Runtime: https://onnxruntime.ai/
+
+- Repositorio en Hugging Face: https://huggingface.co/Yuletye/osint-telephone
+- APK de la aplicación: https://huggingface.co/Yuletye/osint-telephone/resolve/main/app/osint.apk
+- Paper de GeoCLIP (Vivanco et al., NeurIPS 2023): no disponible en la información proporcionada
+- CLIP de OpenAI: no disponible en la información proporcionada

@@ -27,7 +27,7 @@
     "region:us",
     "conversational"
   ],
-  "likes": 62,
+  "likes": 91,
   "downloads_30d": 219437,
   "trending_score": 34.3,
   "parameters": 56376690560,
@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Kujirachan/Qwen4-35B-A3B-CHiPS-Abliterated-GGUF",
+  "renamed_at": "2026-12-12T04:16:30.325Z",
   "benchmarks": [],
   "sources": [
     {

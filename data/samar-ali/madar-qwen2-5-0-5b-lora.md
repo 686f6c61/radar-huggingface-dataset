@@ -2,89 +2,102 @@
 
 ## Resumen
 
-Madar Task 5 es un adaptador LoRA entrenado sobre el modelo base Qwen2.5-0.5B-Instruct, desarrollado por Samar Ali en el contexto de la tarea Madar Dispatch AI (Task 5). Su funcion es actuar como un enrutador de despacho: recibe una queja de cliente en arabe y devuelve exclusivamente un objeto JSON con las claves `queue`, `priority` y `sla`, lo que permite clasificar y encaminar incidencias de forma automatica en un sistema de atencion al cliente.
+Madar dispatch QLoRA es un adaptador LoRA publicado por el usuario samar-ali sobre el modelo base Qwen/Qwen2.5-0.5B-Instruct, un transformer decoder-only de 0,5 mil millones de parametros desarrollado por Alibaba Qwen. El adaptador esta especializado en una tarea concreta de "dispatch" en arabe: clasificar o enrutar peticiones generando una respuesta en JSON exacto, presumiblemente para un sistema de enrutamiento de tickets o peticiones.
 
-Se trata de un ajuste fino muy acotado: solo 176 ejemplos en arabe, una epoca y 10 pasos de entrenamiento con QLoRA de 4 bits. El adaptador no pretende ser un modelo generalista, sino una pieza especializada dentro de un pipeline mayor de gestion de tickets. Su relevancia practica reside en el bajo coste de despliegue: al apoyarse en un modelo base de 0,5 mil millones de parametros y ocupar 0,1 GB el repositorio, puede ejecutarse en hardware modesto.
+La relevancia del adaptador no reside en su tamano, sino en el contraste medido que reporta su model card: sobre 108 filas de test, el modelo base obtiene 0,0 de precision de cola (queue accuracy) y 0,0 de JSON exacto con 108 JSON invalidos; el modelo base con un "rulebook" en el prompt sube a 0,9; y el adaptador afinado alcanza 93,5 de precision de cola y 93,5 de JSON exacto con 0 JSON invalidos. Es decir, el fine-tuning transforma un modelo practicamente inutil para la tarea en uno que acierta en mas del 93 % de los casos, con un conjunto de entrenamiento muy pequeno (176 ejemplos).
 
-El modelo base Qwen2.5-0.5B-Instruct pertenece a la familia Qwen2.5 de Alibaba, con arquitectura transformer decoder-only y una ventana de contexto nativa de 32.768 tokens, aunque el entrenamiento del adaptador se realizo con contexto de 512 tokens. El adaptador esta publicado en formato PEFT/safetensors y etiquetado unicamente para el idioma arabe.
+El adaptador se entreno con Unsloth, 5 epocas, r=16, alpha=16, dropout 0, cuantizacion 4-bit, max_seq_length 512 y learning rate 2e-4, y sustituye a un adaptador anterior de 1 epoca. El repo ocupa 0,2 GB y solo declara soporte de arabe.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen2.5-0.5B-Instruct |
-| Parametros totales | 0,5 mil millones (modelo base); el adaptador anade un subconjunto LoRA con r=16 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens en entrenamiento; el modelo base soporta 32.768 tokens |
-| Tipos de cuantizacion | QLoRA 4-bit durante el entrenamiento; el adaptador se distribuye en safetensors (precision del adaptador no especificada) |
+| Arquitectura | LoRA (PEFT) sobre Qwen2.5-0.5B-Instruct (transformer decoder-only) |
+| Parametros totales | no disponible (adaptador LoRA; el modelo base tiene 0,5B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens de entrenamiento (max_seq_length); contexto del base no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | entrenamiento en 4-bit (QLoRA); pesos del adaptador en safetensors |
 | Idiomas soportados | arabe (ar) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Rango LoRA (r) | 16 |
+| Alpha LoRA | 16 |
+| Dropout LoRA | 0 |
+| Learning rate | 2e-4 |
+| Epocas | 5 |
+| Herramienta de entrenamiento | Unsloth |
+| Tamano del repo | 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador emplea Low-Rank Adaptation (LoRA) con rango 16, alpha 16 y dropout 0, insertado sobre las capas del modelo base Qwen2.5-0.5B-Instruct. El entrenamiento se realizo con QLoRA en 4 bits, una epoca, 10 pasos, tamano de lote efectivo de 16 (batch 2 x acumulacion de gradiente 8), tasa de aprendizaje 2e-4 con scheduler lineal y 3 pasos de warmup, contexto de 512 tokens y semilla 42. Solo se calcularon perdidas sobre las completaciones del asistente, lo que concentra el aprendizaje en el formato de salida JSON.
+El adaptador es un LoRA de rango 16 y alpha 16, sin dropout, aplicado sobre Qwen2.5-0.5B-Instruct. El entrenamiento se realizo con Unsloth en 4-bit (QLoRA) durante 5 epocas, con max_seq_length de 512 y learning rate 2e-4. El conjunto de entrenamiento se reconstruyo a partir de los mismos 176 ejemplos, con 40 filas de validacion y 108 filas de test. No se especifica en la informacion disponible la composicion exacta del dataset, el numero de tokens de entrenamiento ni si hubo RLHF o DPO (en un adaptador LoRA supervisado de este tipo, lo habitual es SFT, pero no se confirma).
 
-El conjunto de datos consta de 176 ejemplos en arabe para la tarea de enrutamiento de despacho. La perdida de entrenamiento media fue de 0,353 (de 1,347 a aproximadamente 0,20) y la perdida de evaluacion paso de 0,0715 a 0,0192, lo que indica un ajuste rapido al formato y a la distribucion de la tarea. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal; el interes esta en la especializacion y el bajo coste del ajuste.
+La innovacion practica no es arquitectonica sino de evaluacion: la model card mide con la respuesta dorada eliminada de cada prompt, evitando fugas de informacion, y compara tres brazos (base, base con rulebook y adaptador afinado). El resultado muestra que el fine-tuning supera ampliamente al prompting con reglas y elimina por completo los JSON invalidos. El adaptador reemplaza a uno anterior de 1 epoca publicado la misma noche.
 
 ## Capacidades
 
-- Generacion de JSON estructurado con las claves `queue`, `priority` y `sla` a partir de una queja de cliente en arabe.
-- Clasificacion y enrutamiento de incidencias hacia una cola de atencion concreta.
-- Asignacion de prioridad y de nivel de servicio (SLA) segun el contenido de la queja.
-- Comprension de texto en arabe dentro del dominio de atencion al cliente.
-- Generacion de texto general heredada del modelo base Qwen2.5-0.5B-Instruct (fuera del proposito del adaptador).
-- Soporte de tool calling y function calling: no documentado para el adaptador; el modelo base Qwen2.5-Instruct lo soporta de forma nativa.
-- Capacidades de agente multi-paso: no documentadas para el adaptador.
-- Capacidades multilingues: limitadas al arabe en el ajuste; el modelo base es multilingue.
-- Modo thinking, vision o audio: no disponibles.
+- Generacion de texto y respuestas estructuradas en formato JSON exacto para la tarea de dispatch.
+- Clasificacion o enrutamiento de peticiones (queue accuracy) en arabe.
+- Seguimiento de instrucciones del modelo base Qwen2.5-0.5B-Instruct.
+- Salida JSON valida en el 100 % de las 108 filas de test reportadas (0 JSON invalidos).
+- Soporte de tool calling / function calling: no disponible de forma especifica para el adaptador (heredado del base, no verificado).
+- Razonamiento multi-paso y agentes: no disponible.
+- Capacidades multilingues: limitadas al arabe segun la model card.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Enrutamiento automatico de tickets de soporte: el adaptador recibe el texto de la queja en arabe y devuelve el JSON con cola, prioridad y SLA, que un backend puede consumir directamente para asignar el ticket al equipo adecuado.
-- Triage en mesas de ayuda: integrado como primer paso de un pipeline, clasifica y prioriza las incidencias entrantes antes de que un agente humano las revise, reduciendo el tiempo de primera respuesta.
-- Clasificacion de reclamaciones en comercio electronico: permite separar quejas de envio, facturacion o producto y aplicar el SLA correspondiente de forma consistente.
-- Preprocesado para analitica: la salida JSON estructurada alimenta dashboards y metricas de volumen por cola y prioridad sin necesidad de postprocesado de lenguaje natural.
-- Prototipado rapido de asistentes de despacho: al ocupar 0,1 GB y apoyarse en un modelo de 0,5B, permite validar la logica de enrutamiento en entornos de desarrollo o en CPU antes de escalar a un modelo mayor.
-- Despliegue en entornos con recursos limitados: adecuado para servicios en el borde o contenedores pequenos donde no cabe un modelo de mayor tamano y la tarea esta bien acotada al formato JSON.
-- Filtro previo en sistemas de atencion multicanal: normaliza quejas procedentes de chat, correo o formulario web hacia una estructura comun de cola y prioridad.
+- Enrutamiento de tickets de soporte en arabe: el adaptador recibe el texto de la peticion y devuelve un JSON con la cola o categoria asignada; con 93,5 de precision de cola en test es adecuado para preclasificar antes de la revision humana.
+- Clasificacion de correos o formularios entrantes: integrado en un pipeline que valida el JSON de salida y deriva a la cola correspondiente, eliminando practicamente los errores de formato.
+- Automatizacion de dispatch en mesas de ayuda: el modelo asigna la cola y el sistema enruta; al ser un adaptador de 0,5B, se puede desplegar en CPU o GPU modestas con baja latencia.
+- Preprocesado en pipelines de datos: normalizar peticiones en arabe a un esquema JSON fijo antes de almacenarlas o analizarlas.
+- Prototipado rapido de clasificadores de intencion: con solo 176 ejemplos de entrenamiento, sirve como plantilla para reproducir el flujo QLoRA + Unsloth en otras taxonomias.
+- Filtrado y triaje en atencion al cliente: como primera capa que descarta o etiqueta peticiones, reduciendo la carga de agentes humanos.
+- Experimentacion academica: ejemplo de como un fine-tuning LoRA barato sobre un modelo de 0,5B supera al prompting con reglas en una tarea estructurada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta metricas de entrenamiento: perdida media de entrenamiento de 0,353 (de 1,347 a aproximadamente 0,20) y perdida de evaluacion de 0,0715 a 0,0192.
+Resultados reportados en la model card sobre 108 filas de test, con la respuesta dorada eliminada de cada prompt:
+
+| Brazo | Precision de cola | JSON exacto | JSON invalido |
+|---|---|---|---|
+| Base | 0,0 | 0,0 | 108 |
+| Base + rulebook | 0,9 | 0,9 | 106 |
+| Fine-tuned (este adaptador) | 93,5 | 93,5 | 0 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 0,5B en FP16 requiere aproximadamente 1 GB; en 4 bits, alrededor de 0,5 GB, mas el pequeno overhead del adaptador LoRA.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; tambien es viable en CPU para cargas moderadas.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer (GTX 1050 Ti, RTX 2060, RTX 3060, RTX 4090) e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: transformers con PEFT, vLLM (con soporte de adaptadores LoRA), llama.cpp/Ollama (requiere fusionar o convertir el adaptador), TGI.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera una latencia muy baja en GPU moderna, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: el adaptador anade un peso minimo (repo de 0,2 GB); el modelo base de 0,5B en 4-bit ocupa aproximadamente 0,4-0,5 GB, y en fp16 alrededor de 1 GB.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es mas que suficiente; tambien cabe en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con 2 GB o mas de VRAM, e incluso en CPU.
+- Opciones de despliegue: transformers + PEFT, vLLM (con soporte de adaptadores LoRA), llama.cpp/Ollama tras fusionar el adaptador con el modelo base y convertir a GGUF, TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del base (0,5B) se espera baja latencia incluso en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Madar Qwen2.5-0.5B LoRA (este) | 0,5B base + LoRA r=16 | 512 (entrenamiento) | Adaptador especializado en enrutamiento JSON en arabe | no disponible | Hugging Face |
-| Qwen2.5-0.5B-Instruct | 0,5B | 32.768 | Modelo instruct generalista | Apache 2.0 (modelo base) | Hugging Face |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 | Modelo instruct generalista | Apache 2.0 | Hugging Face |
+| Madar dispatch QLoRA (este) | 0,5B (base) + LoRA r=16 | 512 (entrenamiento) | Fine-tuning LoRA para dispatch en arabe | no disponible | Hugging Face, 39 descargas |
+| Qwen2.5-0.5B-Instruct (base) | 0,5B | no disponible en la informacion | Modelo generalista de instrucciones | no disponible en la informacion | Hugging Face |
+| Base + rulebook (prompting) | 0,5B | 512 | Prompting con reglas, sin entrenamiento | no disponible | No es un modelo publicado |
 
-El adaptador se diferencia de los modelos generalistas en que su salida esta restringida al esquema JSON de despacho y en que el ajuste se hizo solo con datos en arabe. Frente a un modelo instruct sin ajustar, ofrece un formato de salida mas predecible para esta tarea concreta, a costa de una especializacion muy estrecha y de un contexto de entrenamiento reducido.
+No se dispone de datos de benchmarks comparables con otros adaptadores de la misma tarea en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado con solo 176 ejemplos y 10 pasos: la cobertura de casos es muy limitada y puede fallar ante quejas fuera de la distribucion del conjunto de entrenamiento.
-- Contexto de entrenamiento de 512 tokens: las quejas largas pueden truncarse o degradar la calidad de la salida.
-- Idioma restringido al arabe; el rendimiento en otros idiomas no esta documentado.
-- Riesgo de alucinacion y de generar JSON malformado o con valores fuera del catalogo esperado de colas, prioridades o SLAs.
-- Licencia no disponible: no se puede confirmar el uso comercial del adaptador; conviene verificar la licencia del modelo base (Apache 2.0 para Qwen2.5) y contactar con el autor.
-- Sin datos de benchmarks ni evaluacion independiente: el rendimiento en produccion no esta validado mas alla de las perdidas de entrenamiento.
-- Sin soporte documentado de tool calling ni de razonamiento multi-paso en el adaptador; estas capacidades, si se necesitan, dependen del modelo base.
-- Posibles sesgos heredados del modelo base y de los 176 ejemplos de entrenamiento, no evaluados.
+- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse con 176 ejemplos, puede reproducir los sesgos y la distribucion de ese conjunto.
+- Riesgo de alucinacion: aunque el JSON de salida es valido en el 100 % de los casos de test, la cola asignada puede ser incorrecta en aproximadamente el 6,5 % de los casos (93,5 de precision), por lo que conviene mantener validacion o revision humana.
+- Limitaciones de contexto: max_seq_length de entrenamiento de 512 tokens; peticiones mas largas pueden degradar el rendimiento.
+- Limitaciones de idioma: solo declara arabe; el comportamiento en castellano u otros idiomas no esta verificado.
+- Restricciones de licencia: la licencia no esta disponible, lo que impide confirmar si se permite uso comercial; debe consultarse con el autor antes de produccion.
+- Caveat de produccion: el adaptador sustituye a una version anterior de 1 epoca; conviene fijar la revision concreta del repo para reproducibilidad.
+- El modelo base Qwen2.5-0.5B-Instruct es muy pequeno; tareas de razonamiento complejo quedan fuera de su alcance.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/samar-ali/madar-qwen2.5-0.5b-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Repositorio PEFT: https://github.com/huggingface/peft
-- Documentacion de Qwen2.5: https://qwen.readthedocs.io/
+- Unsloth (herramienta de entrenamiento): https://github.com/unslothai/unsloth
+- PEFT (libreria): https://github.com/huggingface/peft

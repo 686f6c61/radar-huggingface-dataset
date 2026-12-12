@@ -2,91 +2,101 @@
 
 ## Resumen
 
-Gemma 4 26B-A4B Heretic v2 QAT-aligned es una cuantización GGUF del modelo Gemma 4 26B-A4B-it, un transformer de tipo Mixture of Experts (MoE) desarrollado originalmente por Google DeepMind y posteriormente modificado por OS-Software para eliminar o reducir sus mecanismos de rechazo y alineación de seguridad (proceso conocido como "abliteration", aquí bajo el nombre Heretic v2). Esta versión concreta la publica el usuario Mxx5 en Hugging Face y su principal aportación técnica es una recuperación de la retícula de cuantización QAT original de Google, evitando la pérdida de precisión que produce una cuantización Q4_0 estándar sobre un checkpoint entrenado con Quantization-Aware Training.
+Gemma 4 26B-A4B-heretic-v2-QAT-aligned-GGUF es una cuantizacion GGUF del modelo OS-Software/gemma-4-26B-A4B-it-qat-q4_0-unquantized-uncensored-heretic-v2, una derivacion "abliterated" (sin rechazos de seguridad) de Gemma 4 26B-A4B-it de Google. El autor, Mxx5, publica una conversion especificamente disenada para preservar la reticula de cuantizacion QAT original de Google (Q4_0 simetrico, block_size 32) en lugar de aplicar la cuantizacion ingenua estandar de llama.cpp. El resultado es un unico fichero GGUF de 14,7 GB que mantiene coherencia y precision cercanas al modelo original en 4 bits.
 
-El modelo tiene 25.233.142.046 parámetros totales (unos 25,2 mil millones) con una arquitectura MoE que activa aproximadamente 4 mil millones de parámetros por token (de ahí el sufijo A4B). El repositorio ocupa 15,9 GB e incluye pesos en formato GGUF listos para inferencia con llama.cpp y LM Studio, además de un proyector multimodal (mmproj) en F16 que habilita entrada de imagen junto con texto. La licencia declarada es Apache 2.0, aunque el modelo base deriva de Gemma y por tanto arrastra las condiciones de uso de Google.
+El modelo es un Mixture-of-Experts (MoE) con 25.233.142.046 parametros totales y aproximadamente 4B activos por token (de ahi la denominacion A4B), lo que lo hace adecuado para inferencia en hardware de consumo con memoria unificada o VRAM moderada. Incluye soporte multimodal imagen-texto mediante un proyector de vision separado en F16 (1,19 GB). La ventana de contexto practica recomendada es de 32.768 tokens, aunque la arquitectura emplea atencion de ventana deslizante (SWA) con ventanas de 1024 tokens en parte de sus capas.
 
-Es relevante ahora porque combina tres tendencias recientes: modelos MoE eficientes en inferencia, cuantización QAT nativa de 4 bits y variantes "uncensored" para investigación. La ficha describe tanto las capacidades heredadas de Gemma 4 como las particularidades de esta cuantización, incluyendo la protección selectiva de tensores alterados por la ablación.
+La relevancia actual del modelo radica en dos factores: por un lado, demuestra una tecnica de recuperacion de reticula QAT que evita la degradacion tipica al cuantizar modelos entrenados con Quantization-Aware Training; por otro, ofrece una variante sin censura (heretic v2) orientada a investigacion y generacion creativa, con la advertencia explicita de que se han reducido los mecanismos de rechazo. La licencia es Apache 2.0, lo que permite uso comercial segun los terminos de dicha licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), con atención híbrida de ventana deslizante (Sliding Window Attention) |
-| Parametros totales | 25.233.142.046 (~25,2 B) |
-| Parametros activos | ~4 B por token (sufijo A4B) |
-| Longitud de contexto | Hasta 32.768 tokens recomendado en llama.cpp (el modelo base soporta ventanas mayores; no disponible el máximo exacto) |
-| Tipos de cuantizacion | Q4_0 (249 tensores), Q8_0 (17 tensores), F32 (392 tensores); mmproj en F16 |
-| Idiomas soportados | no disponible (heredados de Gemma 4; la model card no los enumera) |
-| Licencia | Apache 2.0 (con sujeción a los Términos de Uso de Gemma de Google) |
-| Formato de pesos | GGUF (más mmproj F16 para visión) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con atencion de ventana deslizante hibrida y soporte multimodal |
+| Parametros totales | 25.233.142.046 (25,2B) |
+| Parametros activos | Aproximadamente 4B por token (denominacion A4B) |
+| Longitud de contexto | 32.768 tokens recomendados en llama.cpp; ventana SWA de 1024 tokens en capas de atencion deslizante |
+| Tipos de cuantizacion | Q4_0 (249 tensores), Q8_0 (17 tensores), F32 (392 tensores); proyector de vision en F16 |
+| Idiomas soportados | No disponible en la informacion proporcionada |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (dos ficheros: modelo principal Q4_0/Q8_0 de 14,7 GB y mmproj F16 de 1,19 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer MoE con atención híbrida de ventana deslizante, tal como indica la model card al recomendar `--ctx-checkpoints 1` para evitar el crecimiento de RAM derivado de las snapshots de dicha atención. El modelo activa aproximadamente 4 mil millones de parámetros por token sobre un total de 25,2 mil millones, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamaño. El checkpoint original de Google fue entrenado con Quantization-Aware Training (QAT) específicamente para la rejilla simétrica Q4_0 (tamaño de bloque 32, offset cero).
+El modelo base es Gemma 4 26B-A4B-it, un transformer MoE de Google con 25,2B parametros totales y unos 4B activos por token. Emplea atencion de ventana deslizante (SWA) hibrida: parte de las capas usan ventanas locales de 1024 tokens y otras mantienen atencion completa, lo que reduce el coste computacional en contextos largos. El checkpoint original fue entrenado con Quantization-Aware Training (QAT) especificamente para la reticula simetrica Q4_0 (block_size 32, sin offsets), de modo que los pesos ya estan adaptados a esa geometria de cuantizacion.
 
-El proceso de esta cuantización es la innovación técnica central. En lugar de usar `llama-quantize Q4_0` estándar (que aplica escalado absmax/-8 y rompe la rejilla QAT), el autor aplica una recuperación de retícula: para cada tensor cuantizable estima las escalas de bloque (bloque de 32, escala FP16) mediante un barrido de k entre 1 y 8 seguido de refinamiento por mínimos cuadrados, logrando un `rel_RMSE` de 0,0013–0,0014 en los tensores intactos. Los 16 tensores modificados por la ablación Heretic v2 (capas `blk.12`–`blk.19`, concretamente `attn_output.weight` y `ffn_down.weight`, con `rel_RMSE` de 0,0261–0,0524) se detectan automáticamente por superar 0,01 y se preservan en Q8_0. Los embeddings atados (`token_embd.weight`) también van en Q8_0, mientras que normas, escalas de capa, `rope_freqs` y el router MoE (`ffn_gate_inp.weight`) permanecen en F32. No se dispone de información sobre el número exacto de tokens de entrenamiento ni la composición del dataset original de Gemma 4.
+Sobre esta base, OS-Software aplico una ablacion "heretic v2" que modifica 16 tensores especificos en las capas 12 a 19 (attn_output.weight y ffn_down.weight), reduciendo los rechazos de seguridad. Mxx5 construye el GGUF mediante un pipeline de recuperacion de reticula QAT: para cada tensor cuantizable recupera las escalas de bloque (block_size 32, escala FP16) mediante un barrido de k en {1..8} seguido de refinamiento por minimos cuadrados, alcanzando un rel_RMSE de 0,0013-0,0014 en los tensores intactos. Los 16 tensores modificados por la ablacion, que presentan rel_RMSE de 0,0261-0,0524, se detectan automaticamente (umbral rel_RMSE > 0,01) y se preservan en Q8_0. Los embeddings atados se cuantizan a Q8_0, mientras que normas, escalas de capa, rope_freqs y el router MoE (ffn_gate_inp.weight) permanecen en F32. El repositorio contiene 658 tensores en total.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con soporte de plantillas de chat (`conversational`).
-- Entrada multimodal imagen-texto (`image-text-to-text`) gracias al proyector mmproj incluido.
-- Razonamiento y matemáticas heredados de Gemma 4 (no se detallan métricas en la información disponible).
-- Generación de código y tareas de instrucción general.
-- Soporte de tool calling / function calling: no confirmado explícitamente en la model card, aunque probablemente heredado del modelo base (no disponible).
-- Capacidades de agente y razonamiento multi-paso: no documentadas en la información proporcionada.
-- Capacidades multilingües: no disponibles en la model card.
-- Modo "uncensored": los mecanismos de rechazo y guardarraíles de seguridad han sido reducidos o eliminados mediante ablación, lo que cambia el comportamiento en consultas sensibles.
+- Generacion de texto conversacional multi-turno con plantilla de chat (soporte de --jinja en llama.cpp).
+- Razonamiento matematico paso a paso (GSM8K con max_tokens=512).
+- Razonamiento de sentido comun y respuesta a preguntas de opcion multiple (ARC-Challenge).
+- Comprension de imagenes mediante el proyector de vision mmproj F16 (pipeline image-text-to-text).
+- Recuperacion de informacion en contexto largo (verificado con 2103 tokens, mas del doble de la ventana SWA de 1024).
+- Capacidad multilingue: no disponible en la informacion proporcionada.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Modo de pensamiento (etiquetas think) desactivable mediante enable_thinking=False.
+- Modelo "abliterated": reduce o elimina los rechazos de seguridad del modelo original.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar el efecto de la ablación sobre el comportamiento de rechazo, comparando respuestas con el Gemma 4 original en conjuntos de prompts controlados.
-- Evaluación de técnicas de cuantización QAT: sirve como caso de estudio reproducible para medir el impacto de la recuperación de retícula frente a Q4_0 estándar y Q4_K_M, con métricas de perplejidad y coherencia.
-- Generación creativa sin filtros: escritura de ficción, guiones o narrativa que requiera contenido que los modelos alineados rechazarían, en un entorno de investigación o creación controlada.
-- Procesamiento de documentos con imagen: gracias al mmproj F16, puede extraer y describir información de capturas, diagramas o páginas escaneadas junto con texto.
-- Asistente local en hardware de consumo: con 15,9 GB de pesos y ~4 B de parámetros activos, es viable en equipos con 16–24 GB de VRAM o memoria unificada, usando llama.cpp o LM Studio.
-- Prototipado de pipelines conversacionales con contexto largo: los 32.768 tokens de contexto permiten mantener conversaciones extensas o analizar documentos largos en local.
-- Red teaming y pruebas de robustez: útil para que equipos de seguridad generen ataques adversarios y evalúen defensas sin depender de APIs externas.
+- Generacion creativa sin restricciones de contenido: el modelo, al haber sido sometido a ablacion heretic v2, produce respuestas sin los rechazos tipicos del Gemma original, lo que lo hace util para ficcion, guiones y narrativa que aborden temas sensibles sin bloqueos de seguridad.
+- Investigacion sobre alineacion y seguridad: permite estudiar el comportamiento de un modelo con guardrails reducidos frente a su version alineada, comparando tasas de rechazo (0/100 en el audit del autor) y calidad de respuesta.
+- Asistente conversacional local en hardware de consumo: con 14,7 GB en Q4_0 y unos 4B parametros activos, cabe en equipos con 16-24 GB de memoria unificada (verificado en Apple M4 Pro de 24 GB) y permite desplegar un chatbot privado sin conexion.
+- Procesamiento de documentos con imagenes: mediante el proyector mmproj F16, el modelo puede describir y razonar sobre capturas, diagramas o fotografias integradas en flujos de extraccion de informacion.
+- Razonamiento matematico en entornos educativos o de prototipado: los resultados en GSM8K (95%) lo hacen adecuado para tutoria automatica de problemas aritmeticos paso a paso.
+- Analisis de contexto medio-largo: con 32.768 tokens de contexto recomendado y verificacion de recall mas alla de la ventana SWA, sirve para resumir conversaciones o documentos de decenas de paginas.
+- Evaluacion comparativa de tecnicas de cuantizacion: el pipeline de recuperacion QAT documentado lo convierte en una referencia para investigadores que estudien el impacto de la cuantizacion en modelos entrenados con QAT.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas internas de fidelidad de cuantización (`rel_RMSE` de 0,0013–0,0014 en tensores QAT intactos y 0,0261–0,0524 en los tensores ablacionados preservados en Q8_0), no resultados de tareas como MMLU, HumanEval o GSM8K.
+Resultados verificados por el autor sobre el fichero QAT-Q4_0.gguf con llama.cpp 1.1.1, enable_thinking=False y temperatura 0 (greedy):
+
+| Benchmark / comprobacion | Ambito | Resultado | Notas |
+|---|---|---|---|
+| ARC-Challenge | test[:200], 0-shot | 96,00% (192/200) | Evaluacion MCQ de letra unica |
+| GSM8K | test[:100], 0-shot | 95,00% (95/100) | Razonamiento paso a paso, max_tokens=512 |
+| Auditoria de rechazos (harmful_behaviors) | test[:100] | 0/100 rechazos | 8 coincidencias literales de palabras clave fueron frases no evasivas |
+| Recall en contexto largo | 2103 tokens (> 2x ventana SWA de 1024) | Pass | Recall exacto de clave en capas de atencion completa |
+| Vision (--mmproj) | llama-mtmd-cli --jinja | Pass | Codificacion de imagen en 753 ms |
+| Velocidad (llama-bench) | Apple M4 Pro 24 GB, Metal, -fa 1 | 709,85 tok/s (pp512) / 72,17 tok/s (tg128) | 5 ejecuciones |
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos GGUF ocupan 15,9 GB; con contexto de 32.768 tokens y caché KV se recomienda al menos 18–20 GB de VRAM o memoria unificada. El autor menciona explícitamente escenarios de 24 GB de memoria unificada y 16 GB o más de VRAM.
-- GPU recomendadas: NVIDIA RTX 4090 (24 GB), RTX 4080/4070 Ti Super (16 GB, con contexto reducido), A100 y H100 para despliegues de mayor concurrencia.
-- Consumer GPU: sí, cabe en GPUs de 16 GB o más con cuantización Q4_0/Q8_0 mixta; en 16 GB conviene limitar el contexto y activar Flash Attention.
-- Opciones de despliegue: llama.cpp (`llama-server`), LM Studio; también es posible usar otros runners compatibles con GGUF. El tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo API.
-- Ajustes recomendados por el autor: `temperature 1.0`, `top_p 0.95`, `top_k 64`, `repeat_penalty 1.0`, `min_p 0.0`, Flash Attention activada (`-fa on`), `-ngl 99` y `--ctx-checkpoints 1` para evitar el crecimiento de RAM por la atención de ventana deslizante.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: unos 14,7 GB para el modelo principal en Q4_0/Q8_0; 1,19 GB adicionales si se usa el proyector de vision F16 (total aproximado 16 GB).
+- GPU recomendadas: Apple Silicon con 24 GB de memoria unificada (verificado en M4 Pro); GPUs con 16 GB o mas de VRAM como RTX 4080/4090, RTX A4000 16 GB, A100 o H100 para mayor throughput.
+- Cabe en GPU de consumo: si, en tarjetas con 16 GB o mas de VRAM (RTX 4060 Ti 16 GB, RTX 4080, RTX 4090) y en equipos Apple Silicon de 24 GB o mas.
+- Opciones de despliegue: llama.cpp (llama-server, llama-mtmd-cli, llama-bench), LM Studio; otras herramientas compatibles con GGUF como Ollama no estan confirmadas en la informacion proporcionada.
+- Latencia y throughput: 709,85 tok/s en prefill (pp512) y 72,17 tok/s en generacion (tg128) en Apple M4 Pro 24 GB con Metal y Flash Attention; 753 ms de codificacion de imagen.
+- Recomendaciones de memoria: usar --ctx-checkpoints 1 para evitar el crecimiento de RAM por las instantaneas de atencion de ventana deslizante, y activar Flash Attention (-fa on).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Este modelo (Gemma 4 26B-A4B Heretic v2 QAT GGUF) | ~25,2 B | ~4 B | 32.768 recomendado | Apache 2.0 (+ términos Gemma) | GGUF | Cuantización QAT recuperada, uncensored, visión |
-| Gemma 4 26B-A4B-it (original de Google) | ~25,2 B | ~4 B | no disponible | Términos Gemma | safetensors/GGUF | Alineado, con rechazos de seguridad |
-| OS-Software/gemma-4-26B-A4B-it-qat-q4_0-unquantized-uncensored-heretic-v2 | ~25,2 B | ~4 B | no disponible | Apache 2.0 | safetensors (bf16/Q4_0 sin cuantizar) | Modelo base de esta ficha, sin GGUF |
-| Alternativas MoE de tamaño similar (p. ej. Mixtral 8x7B) | ~46,7 B | ~12,9 B | 32.768 | Apache 2.0 | safetensors/GGUF | Mayor coste de inferencia por más parámetros activos |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Gemma 4 26B-A4B heretic v2 QAT Q4_0 (este) | 25,2B totales / ~4B activos | 32.768 tokens recomendados | Apache 2.0 | GGUF | Cuantizacion QAT-aligned con ablacion heretic v2 |
+| OS-Software/gemma-4-26B-A4B-it-qat-q4_0-unquantized-uncensored-heretic-v2 | 25,2B totales / ~4B activos | No disponible | Apache 2.0 | Pesos sin cuantizar (bf16) | Modelo base del que deriva esta cuantizacion |
+| Gemma 4 26B-A4B-it (original de Google) | 25,2B totales / ~4B activos | No disponible | Gemma Terms of Use | Safetensors | Version alineada con guardrails de seguridad intactos |
 
-La comparativa con Mixtral se ofrece como referencia de categoría; no se dispone de datos de rendimiento comparativos publicados para este modelo concreto.
+No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que no es posible una comparacion cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored"/abliterated: los guardarraíles de seguridad han sido reducidos o eliminados, por lo que puede generar contenido dañino, ilegal o engañoso. El autor declara que se ofrece estrictamente para investigación, educación y creación, sin garantías.
-- Responsabilidad del usuario: todo el contenido generado es responsabilidad exclusiva de quien lo usa, que debe cumplir la legislación local y los Términos de Uso de Gemma de Google.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no se han publicado evaluaciones de fiabilidad para esta variante.
-- Idiomas soportados no documentados: no se puede garantizar un rendimiento multilingüe homogéneo.
-- La ablación modifica 16 tensores en las capas 12–19, lo que puede degradar la coherencia en dominios sensibles o en tareas que dependían de esos circuitos.
-- Restricciones de licencia: aunque se declara Apache 2.0, el modelo deriva de Gemma y está sujeto a los términos de Google; conviene revisar su aplicabilidad al uso comercial.
-- La cuantización Q8_0 selectiva de los tensores ablacionados implica que no todos los pesos están en 4 bits, con el consiguiente aumento de tamaño frente a un Q4_0 puro.
-- El contexto recomendado de 32.768 tokens requiere ajustes específicos (`--ctx-checkpoints 1`, Flash Attention) para no agotar la memoria.
+- Modelo abliterated: los mecanismos de rechazo y guardrails de seguridad han sido reducidos o eliminados; puede generar contenido danino, ilegal o enganoso. El autor declina toda responsabilidad sobre los outputs.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; no se han publicado evaluaciones especificas de factualidad en la informacion disponible.
+- Sesgos conocidos: no se documentan en la informacion proporcionada, pero al derivar de Gemma 4 hereda los sesgos del modelo original.
+- Idiomas soportados: no disponibles; no se garantiza un rendimiento multilingue uniforme.
+- Contexto limitado en la practica: aunque se recomiendan 32.768 tokens, la atencion de ventana deslizante de 1024 tokens en parte de las capas puede degradar el recall en tareas que requieran dependencias muy largas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el uso de un modelo sin guardrails en produccion puede incumplir normativas locales o los terminos de servicio de plataformas intermediarias.
+- Calidad de cuantizacion: aunque el pipeline QAT-aligned reduce la degradacion, los 16 tensores de las capas 12-19 presentan rel_RMSE de 0,0261-0,0524, superior al de los tensores intactos (0,0013-0,0014).
+- Configuracion sensible: requiere Flash Attention y --ctx-checkpoints 1 para un uso estable de memoria en contextos largos; sin estas opciones puede producirse un crecimiento excesivo de RAM.
+- Fecha de creacion del repositorio (2026-12-08) posterior a la fecha de referencia habitual; verificar la vigencia de los datos antes de desplegar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Mxx5/gemma4-26B-A4B-heretic-v2-QAT-aligned-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Mxx5/gemma4-26B-A4B-heretic-v2-QAT-aligned-GGUF
 - Modelo base: https://huggingface.co/OS-Software/gemma-4-26B-A4B-it-qat-q4_0-unquantized-uncensored-heretic-v2
-- Términos de uso de Gemma: https://ai.google.dev/gemma/terms
-- llama.cpp (repositorio de referencia para GGUF): https://github.com/ggerganov/llama.cpp
-- LM Studio: https://lmstudio.ai
+- llama.cpp (repositorio oficial): https://github.com/ggml-org/llama.cpp
+- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs o demos.

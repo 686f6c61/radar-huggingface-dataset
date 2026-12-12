@@ -43,9 +43,29 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Wikipedia",
-      "url": "https://www.wikipedia.org/",
-      "snippet": "Wikipedia is a free online encyclopedia, created and edited by volunteers around the world and hosted by the Wikimedia Foundation."
+      "title": "Arbora Paysages - Aménagement et entretien d'espaces paysagers",
+      "url": "https://www.arbora.fr/",
+      "snippet": "58 Social networks can improve the usability of the site and help to promote it via the shares."
+    },
+    {
+      "title": "Arbora Lumina : infos pratiques, horaires et accès · Harcourt",
+      "url": "https://www.harcourt-normandie.fr/les-incontournables/arbora-lumina/",
+      "snippet": "Nov 13, 2026 · Dès que la nuit tombe sur les forêts de Normandie, le Domaine d'Harcourt s'éveille. Arbora Lumina vous invite à un …"
+    },
+    {
+      "title": "Arbora Lumina — Domaine d'Harcourt · Billetterie ouverte",
+      "url": "https://arboralumina.harcourt-normandie.fr/",
+      "snippet": "Arbora Lumina vous invite à un parcours enchanté d'environ 1,2 km. Explorez cette terre ancestrale, où la nature vivante continue de …"
+    },
+    {
+      "title": "Arbora | Transplantation d’arbres, biochar et résilience urbaine",
+      "url": "https://www.arbora.eco/fr/",
+      "snippet": "Arbora développe un modèle qui relie la régénération des sols, les systèmes racinaires fonctionnels, la transplantation de grands …"
+    },
+    {
+      "title": "Arbora Lumina",
+      "url": "https://www.harcourt-normandie.fr/",
+      "snippet": "Qu'est-ce que le parcours nocturne Arbora Lumina ? Arbora Lumina est une expérience multimédia nocturne qui transporte les …"
     }
   ]
 }

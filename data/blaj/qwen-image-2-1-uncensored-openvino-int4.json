@@ -44,31 +44,5 @@
   "renamed_to": "blaj/Qwen-Image-2.1-Uncensored-int4-ov",
   "renamed_at": "2026-12-07T07:06:42.128Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Gmail - Google Accounts",
-      "url": "https://accounts.google.com/login?service=mail",
-      "snippet": "Not your computer? Use a private browsing window to sign in. Learn more about using Guest mode. Gmail is email that’s intuitive, …"
-    },
-    {
-      "title": "Sign in - Google Accounts",
-      "url": "https://accounts.google.com/Login",
-      "snippet": "Forgot email? Not your computer? Use a private browsing window to sign in. Learn more about using Guest mode."
-    },
-    {
-      "title": "Sign in - Google Accounts",
-      "url": "https://accounts.google.com/?authuser=1",
-      "snippet": "Forgot email? Not your computer? Use a private browsing window to sign in. Learn more about using Guest mode."
-    },
-    {
-      "title": "Gmail - Google Accounts",
-      "url": "https://accounts.google.com/InteractiveLogin?emr=1&ltmpl=default&nojavascript=1&rm=false&service=mail&ss=1",
-      "snippet": "Not your computer? Use a private browsing window to sign in. Learn more about using Guest mode. Gmail is email that’s intuitive, …"
-    },
-    {
-      "title": "Sign in to Gmail",
-      "url": "https://support.google.com/mail/answer/8494?hl=en&co=GENIE.platform%3DDesktop",
-      "snippet": "Once you're signed in, open your inbox to check your mail. On your computer, go to Gmail. Enter your Google Account email or …"
-    }
-  ]
+  "sources": []
 }

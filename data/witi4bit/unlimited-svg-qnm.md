@@ -2,51 +2,52 @@
 
 ## Resumen
 
-Unlimited SVG Works es un modelo multimodal desarrollado por Baidu que convierte cualquier imagen en un grafico vectorial SVG estructurado y editable. El modelo se presenta como una solucion al cuello de botella de la generacion de SVG complejos, que a menudo supera los 10.000 tokens y penaliza a los modelos de gran tamano. Para ello combina un encoder visual (DeepEncoder) que comprime imagenes de 2048 x 2048 en solo 1024 tokens visuales, con una arquitectura de mezcla de expertos (MoE) que activa aproximadamente 0.5B parametros por token.
+Unlimited-SVG-qnm es una versión cuantizada del modelo multimodal baidu/Unlimited-SVG, desarrollada por el usuario WiTi4Bit. El modelo original combina un codificador visual serial DeepEncoder (SAM-ViT-B seguido de CLIP-L y un proyector lineal de 2048 a 1280) con un modelo de lenguaje DeepSeek-V2 MoE, y está especializado en la conversión de imágenes a código SVG. Esta variante aplica un esquema de cuantización propio denominado QnM, que persigue hacer viable la inferencia en CPU sin dependencia de GPU.
 
-El modelo esta construido sobre DeepSeek-OCR y se distribuye como un checkpoint de 2.077.261.840 parametros totales en formato safetensors de 8 bits, con un tamano de repositorio de 2.1 GB. Su propuesta de valor es permitir la conversion de imagenes complejas a SVG en tiempo real incluso superando los 10.000 tokens de generacion, en un modelo compacto y desplegable localmente, en lugar de depender de APIs de modelos frontera.
+La relevancia de esta ficha radica en su enfoque poco habitual: en lugar de optimizar para GPU mediante formatos estándar como GGUF o GPTQ, empaqueta los pesos en tensores U8 de Safetensors con bloques QnM y una política de precisión mixta. Las capas sensibles (torre de visión, proyector, normalizaciones, biases y tokens especiales) se mantienen en INT8, mientras que las matrices del modelo de lenguaje MoE se cuantizan a INT4 por defecto, con variantes de Q2M a Q12M.
 
-La relevancia actual del modelo radica en su enfoque de eficiencia: prefijo visual minimo combinado con computo activo disperso, lo que hace practica la generacion de SVG de horizonte largo en hardware asequible. El modelo se publica bajo licencia MIT y esta disponible en Hugging Face y ModelScope, con una demo en Hugging Face Spaces.
+El modelo cuenta con aproximadamente 2.097 millones de parámetros y un repositorio de 4,2 GB. Su licencia es Apache 2.0 y se distribuye bajo la librería transformers con pipeline image-text-to-text, aunque requiere un runtime específico para su deserialización.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) basada en DeepSeek-OCR, con encoder visual DeepEncoder |
-| Parametros totales | 2.077.261.840 |
-| Parametros activos | Aproximadamente 0.5B por token |
-| Longitud de contexto | no disponible (soporta generacion de mas de 10.000 tokens) |
-| Tipos de cuantizacion | 8 bits (checkpoint publicado); no se detallan otras variantes |
+| Arquitectura | deepseek_vl_v2 (UnlimitedSVGForCausalLM): DeepEncoder serial (SAM-ViT-B + CLIP-L + proyector lineal 2048->1280) + LM DeepSeek-V2 MoE |
+| Parametros totales | 2.096.922.640 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | QnM con precisión mixta: INT8 para visión, proyector, normas, biases y tokens especiales; INT4 por defecto para matrices MoE y embeddings (variantes Q2M-Q12M); bloques de 32 elementos (18 bytes/bloque) o de 8 |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | safetensors |
+| Licencia | apache-2.0 |
+| Formato de pesos | Safetensors con tensores U8 y layout de bloques QnM ([scale f16 2 bytes][payload empaquetado]) |
 
 ## Arquitectura y entrenamiento
 
-Unlimited SVG se construye sobre DeepSeek-OCR y emplea una arquitectura de mezcla de expertos (MoE) que activa aproximadamente 0.5B parametros por token, lo que reduce el coste computacional por token generado. En la entrada, el componente DeepEncoder comprime una imagen completa de 2048 x 2048 en solo 1024 tokens visuales, preservando detalles finos como texto pequeno, trazos finos y coordenadas espaciales exactas. Esta compresion reduce drasticamente el prefijo visual antes de que comience la decodificacion.
+El modelo hereda la arquitectura del Unlimited-SVG original: un DeepEncoder serial compuesto por SAM-ViT-B seguido de CLIP-L, con un proyector lineal que mapea de 2048 a 1280 dimensiones, acoplado a un modelo de lenguaje DeepSeek-V2 con mezcla de expertos (MoE). Esta combinación está orientada a la extracción de características visuales de alta fidelidad para su posterior traducción a código SVG vectorial.
 
-En la decodificacion, la combinacion de un prefijo visual minimo y un computo activo disperso permite sostener la generacion en tiempo real mas alla de los 10.000 tokens, lo que hace viable la conversion de SVG complejos de horizonte largo en un modelo compacto desplegable localmente. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO, por lo que estos datos se consideran no disponibles.
+Sobre el entrenamiento no se dispone de información en la documentación proporcionada (número de tokens, composición del dataset, uso de RLHF/DPO). La innovación técnica destacable de esta variante es el esquema de cuantización QnM: separación automática de precisión por tensor, uso de rutas de conversión exactas Q64.64 (INT128) y Q128.128 (INT256), y redondeo determinista round-to-nearest-even y round-half-up sin ruido estocástico. Cada bloque QnM almacena una escala float16 calculada como max(|v_bloque|)/2^(bits-1) seguida del payload empaquetado.
 
 ## Capacidades
 
-- Generacion de graficos vectoriales SVG estructurados y editables a partir de imagenes.
-- Conversion de imagenes complejas, incluyendo diagramas CAD, graficos, tablas y escenas naturales.
-- Compresion de imagenes de alta resolucion (2048 x 2048) en 1024 tokens visuales preservando texto pequeno y trazos finos.
-- Generacion de secuencias largas (mas de 10.000 tokens) en tiempo real gracias a la arquitectura MoE.
-- Control de temperatura para ajustar el comportamiento: valores bajos (0-0.3) para geometria y texto exactos, valores altos (0.5-0.8) para escenas naturales y evitar bucles repetitivos.
-- Inferencia determinista con decodificacion greedy por defecto.
-- Soporte de inferencia con Transformers y vLLM.
-- Capacidades multilingues: no disponible.
+- Conversión de imagen a SVG: tarea principal del modelo, orientada a generar código vectorial a partir de entradas visuales.
+- Procesamiento multimodal image-text-to-text mediante el pipeline declarado.
+- Extracción de características visuales con doble torre (SAM-ViT-B y CLIP-L) y proyector lineal.
+- Inferencia en CPU sin GPU, gracias al runtime QnM específico.
+- Cuantización configurable de Q2M a Q12M para ajustar el equilibrio precisión/memoria.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (thinking mode, audio, etc.): no disponible.
 
 ## Casos de uso
 
-- Vectorizacion de diagramas tecnicos y CAD: el modelo puede convertir planos, esquemas y diagramas tecnicos en SVG editables manteniendo la geometria exacta, gracias a su capacidad de preservar coordenadas espaciales y trazos finos con temperatura baja.
-- Digitalizacion de graficos y tablas: permite transformar graficos de barras, tartas y tablas de imagenes en SVG estructurados, util para reconstruir documentos escaneados o capturas en formatos vectoriales editables.
-- Conversion de logotipos e iconos a vectores: a partir de imagenes raster de logotipos, el modelo genera SVG editables que pueden integrarse en flujos de diseno grafico, aprovechando la compresion de detalles finos del DeepEncoder.
-- Generacion de ilustraciones vectoriales a partir de fotos: para escenas naturales y fotografias, con temperatura elevada (0.5-0.8) se obtienen trazos mas variados y creativos, adecuado para ilustracion y arte vectorial.
-- Procesamiento por lotes en pipelines de diseno: al ser un modelo compacto con 0.5B parametros activos, puede desplegarse localmente y procesar lotes de imagenes en pipelines de conversion masiva a SVG sin depender de APIs externas.
-- Edicion y reconstruccion de documentos: la conversion de capturas de documentos, graficos y esquemas a SVG editable facilita la reutilizacion y el retoque de contenido visual en flujos editoriales.
-- Despliegue en entornos con recursos limitados: su naturaleza compacta y su licencia MIT permiten integraciones en herramientas de escritorio o servidores modestos para conversion de imagenes a SVG en tiempo real.
+- Vectorización de logotipos e iconos: el modelo recibe una imagen de un logotipo y genera código SVG editable, útil en flujos de diseño que necesitan assets vectoriales a partir de bocetos rasterizados.
+- Digitalización de planos y diagramas técnicos: conversión de capturas o escaneos de esquemas a SVG para su posterior edición en herramientas CAD o de ilustración vectorial.
+- Generación de ilustraciones vectoriales para web: creación de SVG ligeros y escalables a partir de referencias visuales, adecuados para su inclusión directa en HTML.
+- Procesamiento en entornos sin GPU: al ejecutarse en CPU mediante el runtime QnM, encaja en servidores de bajo coste, portátiles o dispositivos edge donde no hay acelerador gráfico disponible.
+- Automatización de pipelines de diseño: integración como paso de conversión imagen a vector dentro de flujos de producción gráfica que requieran SVG como formato intermedio.
+- Prototipado y experimentación en investigación: estudio del comportamiento de esquemas de cuantización agresivos (INT4 con capas sensibles en INT8) sobre modelos multimodales MoE en hardware de consumo.
+- Despliegue en entornos con restricciones de memoria: el formato empaquetado U8 con bloques de 32 elementos reduce la huella respecto a pesos en bfloat16, lo que facilita su uso en máquinas con RAM limitada.
 
 ## Benchmarks y rendimiento
 
@@ -54,38 +55,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint publicado es de 8 bits y 2.1 GB en disco; en BF16 durante la inferencia se requiere espacio adicional. No se especifica una cifra exacta de VRAM en la informacion disponible.
-- GPU recomendadas: se requiere una GPU compatible con BF16; la model card menciona "una GPU libre compatible con BF16" sin especificar modelos concretos.
-- Cabe en GPU de consumo: no se confirma explicitamente, pero el tamano compacto del modelo (2.077 millones de parametros totales, 0.5B activos) sugiere que podria caber en GPU de consumo con suficiente memoria; no disponible como dato confirmado.
-- Opciones de despliegue: Transformers (version 4.46.3 con trust_remote_code) y vLLM.
-- Latencia y throughput estimados: la model card afirma generacion en tiempo real mas alla de 10.000 tokens, pero no se proporcionan cifras concretas de latencia o throughput.
+- VRAM estimada para inferencia: no aplica de forma directa, ya que el modelo está diseñado para ejecutarse en CPU. El repositorio ocupa 4,2 GB en disco.
+- GPU recomendadas: no disponible; el modelo no está pensado para GPU y requiere el runtime QnM para CPU.
+- ¿Cabe en GPU de consumo? No es el objetivo del modelo; no se documenta soporte GPU.
+- Opciones de despliegue: exclusivamente el runtime CPU oficial (https://github.com/WiTi4Bit/WiTi4Bit-Unlimited-SVG-qnm). No es compatible con AutoModelForCausalLM.from_pretrained() de Hugging Face sin el motor de dequantización QnM. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| Unlimited SVG (Baidu) | 2.077M totales, ~0.5B activos | no disponible (generacion >10.000 tokens) | Imagen a SVG con MoE y DeepEncoder | MIT | Hugging Face, ModelScope |
-| DeepSeek-OCR | no disponible | no disponible | Base sobre la que se construye Unlimited SVG | no disponible | no disponible |
-| GPT-6.2 Astra / Claude Fable 5.2 (mencionados) | no disponible | no disponible | APIs frontera para generacion de SVG | no disponible | APIs comerciales |
+| WiTi4Bit/Unlimited-SVG-qnm | 2.097 M | no disponible | QnM (INT8/INT4 mixta) | apache-2.0 | Imagen a SVG en CPU |
+| baidu/Unlimited-SVG (modelo base) | no disponible | no disponible | BF16 (original) | no disponible | Imagen a SVG |
+| Alternativas de imagen a SVG | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de otros modelos comparables documentados en la información proporcionada para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la model card.
-- Riesgo de alucinacion: en la generacion de SVG puede producir geometrias o elementos inexistentes en la imagen original; la model card recomienda temperatura baja para preservar la consistencia exacta en diagramas y texto.
-- Limitacion de contexto: no se especifica la longitud maxima de contexto; aunque soporta generacion de mas de 10.000 tokens, no se detalla el limite exacto.
-- Limitacion de idioma: no se especifican los idiomas soportados.
-- Restricciones de licencia: licencia MIT, que permite uso comercial con atribucion; no obstante, conviene revisar los terminos de los componentes base (DeepSeek-OCR) si los hubiera.
-- Caveat para produccion: la inferencia requiere `trust_remote_code=True` y codigo personalizado, lo que implica revisar el codigo remoto antes de desplegarlo. Ademas, la model card recomienda manejar imagenes con canal alfa componiendolas sobre blanco para evitar fondos negros.
-- El modelo esta orientado especificamente a la conversion imagen a SVG; no se documentan capacidades generales de texto, razonamiento o tool calling.
+- Requiere un runtime propietario (QnM) para cargar los pesos; no funciona con las utilidades estándar de Hugging Face ni con frameworks de inferencia convencionales.
+- El formato de pesos U8 con bloques QnM no es estándar y dificulta la portabilidad a otras herramientas del ecosistema.
+- La cuantización INT4 por defecto en las matrices MoE puede degradar la calidad de generación de SVG frente al modelo original en BF16; no se documentan métricas de esta pérdida.
+- No se dispone de información sobre sesgos, riesgo de alucinación o comportamiento en idiomas distintos del inglés.
+- La model card está redactada en indonesio, lo que puede dificultar la verificación de detalles técnicos por parte de la comunidad hispanohablante.
+- El repositorio tiene muy pocas descargas (29) y ningún like, lo que sugiere escasa validación por parte de la comunidad.
+- Aunque la licencia es Apache 2.0, conviene verificar la licencia del modelo base baidu/Unlimited-SVG antes de un uso comercial en producción.
+- No se documentan límites de contexto, por lo que no puede garantizarse el manejo de imágenes de alta resolución o secuencias largas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/WiTi4Bit/Unlimited-SVG-qnm
-- Modelo original en Hugging Face: https://huggingface.co/baidu/Unlimited-SVG
-- Repositorio GitHub: https://github.com/baidu/Unlimited-SVG
-- Modelo en ModelScope: https://modelscope.cn/models/baidu/Unlimited-SVG
-- Blog: https://Unlimited-SVG.github.io
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/akhaliq/Unlimited-SVG-ZeroGPU
-- Twitter de Baidu: https://x.com/Baidu_Inc
+- Hugging Face: https://huggingface.co/WiTi4Bit/Unlimited-SVG-qnm
+- Runtime CPU oficial: https://github.com/WiTi4Bit/WiTi4Bit-Unlimited-SVG-qnm
+- Modelo base: https://huggingface.co/baidu/Unlimited-SVG

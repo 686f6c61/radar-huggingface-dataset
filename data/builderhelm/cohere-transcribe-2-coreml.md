@@ -2,97 +2,98 @@
 
 ## Resumen
 
-Cohere Transcribe 2 Core ML es una conversión a Core ML del modelo de reconocimiento automático del habla Cohere Transcribe 2.0 (2.150 millones de parámetros) desarrollado por Cohere Labs, empaquetada por BuilderHelm AI para su ejecución offline sobre Apple Silicon. El objetivo es claro: llevar un sistema de transcripción multilingüe de 14 idiomas a Macs con macOS 15 o superior, aprovechando el Apple Neural Engine (ANE) y la GPU integrada sin depender de servicios en la nube.
+Cohere Transcribe 2 CoreML es una conversión a formato Core ML del modelo de reconocimiento automático del habla Cohere Transcribe 2.0 de Cohere Labs (2.150 millones de parámetros), realizada por BuilderHelm AI para su ejecución totalmente offline sobre Apple Silicon. El paquete ofrece dos builds: una versión INT8 por defecto, pensada para aprovechar el Neural Engine de Apple, y una versión FP16 de referencia para investigación y verificación de paridad numérica.
 
-La conversión incluye dos builds con precisión distinta que comparten el mismo decodificador FP16 y el tokenizador original sin modificaciones. El build INT8 cuantiza el codificador de 48 capas a INT8 simétrico por canal (1,98 GB) y reduce el peso total de 4,25 GB a 2,28 GB, lo que permite encajar el codificador bajo el límite de ~2 GB por modelo del ANE. Según el autor, esto se traduce en una velocidad 3,5 veces mayor bajo `CPU_AND_NE` con una precisión equivalente a FP16 (4,09 % frente a 4,13 % de WER/CER agregado en FLEURS).
+El modelo resuelve el problema de la transcripción multilingüe en local, sin enviar audio a servicios en la nube, sobre 14 idiomas (árabe, alemán, griego, inglés, español, francés, italiano, japonés, coreano, neerlandés, polaco, portugués, vietnamita y chino). La conversión INT8 reduce el peso del encoder de 4,25 GB a 2,28 GB, lo que permite que el encoder de 48 capas (1,98 GB) quede por debajo del límite aproximado de 2 GB por modelo del Neural Engine y se ejecute unas 3,5 veces más rápido bajo `CPU_AND_NE`, manteniendo una precisión prácticamente idéntica a FP16 en FLEURS (4,09 % frente a 4,13 %).
 
-El modelo es relevante para desarrolladores que necesitan transcripción local, privada y multilingüe en hardware de consumo Apple, sin cuotas de API ni latencia de red. No se realizó reentrenamiento ni ajuste fino: la conversión preserva vocabulario y plantillas de prompt del checkpoint original.
+Es relevante ahora porque demuestra que un modelo ASR de más de 2.000 millones de parámetros puede ejecutarse en un Mac con macOS 15 o superior sin conexión, con latencia reducida y sin coste por inferencia, lo que abre la puerta a aplicaciones de dictado, subtitulado y transcripción de reuniones completamente privadas.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (codificador de 48 capas, decodificador autorregresivo de 8 capas) |
-| Parámetros totales | 2.150 millones (modelo base) |
+| Arquitectura | Encoder-decoder tipo transformer para ASR (encoder de 48 capas, decoder autorregresivo de 8 capas), convertida a Core ML |
+| Parámetros totales | 2.150 millones (modelo base Cohere Transcribe 2.0) |
 | Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | Ventana de audio fija de 35 segundos (`WINDOW_FRAMES = 3501`, 128 bins mel); caché KV de 512 posiciones en el decodificador |
-| Tipos de cuantización | INT8 simétrico por canal (codificador, build por defecto) y FP16 sin cuantizar (build de referencia); decodificador siempre FP16 |
-| Idiomas soportados | 14: árabe, alemán, griego, inglés, español, francés, italiano, japonés, coreano, neerlandés, polaco, portugués, vietnamita y chino |
+| Longitud de contexto | Ventana de audio fija de 35 segundos (`WINDOW_FRAMES = 3501`, 128 bins mel); caché KV de 512 posiciones en el decoder, equivalente al límite de generación de 512 tokens de Cohere |
+| Tipos de cuantización | INT8 simétrico por canal en el encoder (cómputo FP16) + decoder FP16; build FP16 sin cuantizar como referencia |
+| Idiomas soportados | 14: árabe, alemán, griego, inglés, español, francés, italiano, japonés, coreano, neerlandés, polaco, portugués, vietnamita, chino |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.mlpackage` (Core ML); tokenizador y configuración en JSON/Jinja |
+| Formato de pesos | `.mlpackage` de Core ML (encoder INT8 o FP16 + decoder FP16), más `tokenizer.json`, `config.json`, `processor_config.json`, `generation_config.json` y `chat_template.jinja` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer encoder-decoder orientado a ASR. El codificador procesa ventanas fijas de 35 segundos con 128 bins mel y máscara explícita de longitud (`feature_length`); el decodificador es autorregresivo, de 8 capas, y genera un token por paso con una caché KV gestionada por el host de 512 posiciones, que coincide con el límite de generación de 512 tokens de Cohere. La conversión a Core ML introduce dos modificaciones numéricas para estabilidad en el ANE: `ScaledRMSNorm` (sustituye `pow` y `reduce_mean` por operaciones de suma de cuadrados) y `ScaledFeedForward` (reescalado 1/32 del SwiGLU para evitar desbordamiento FP16 en capas profundas).
+La arquitectura subyacente es un encoder-decoder para reconocimiento del habla: un encoder de 48 capas que procesa ventanas fijas de 35 segundos con 128 bins mel y un decoder autorregresivo de 8 capas que genera un token por paso, con una caché KV de 512 posiciones gestionada por el host. La conversión a Core ML introduce varias adaptaciones técnicas para funcionar en el Neural Engine: `ScaledRMSNorm` implementado como `x * x` más suma de cuadrados (sin operaciones `pow` ni `reduce_mean`), `ScaledFeedForward` con reescalado 1/32 del SwiGLU para evitar desbordamientos FP16 en capas profundas, y cuantización INT8 simétrica por canal en los pesos del encoder.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original; la model card de esta conversión solo indica que no se realizó reentrenamiento ni ajuste fino y que el vocabulario y los tokens de prompt son idénticos al checkpoint fijado. La evaluación de precisión se realizó sobre el split de test de `google/fleurs` (revisión `70bb2e84b976b7e960aa89f1c648e09c59f894dd`), con 20 clips por idioma (280 en total, 0,89 horas), modo `verbatim`, idioma especificado y decodificación greedy.
+No se realizó reentrenamiento ni ajuste fino: el vocabulario, las plantillas de prompt y la configuración del procesador de audio (frontend a 16 kHz) son idénticos al checkpoint original de Cohere Labs. La evaluación de precisión se hizo sobre un subconjunto estratificado de 280 clips (20 por idioma, 0,89 horas) del split de test de `google/fleurs`, en modo `verbatim`, con idioma especificado y decodificación greedy, aplicando normalización NFKC, casefolding y eliminación de puntuación. No se dispone de información sobre el dataset de entrenamiento original ni sobre el uso de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Reconocimiento automático del habla multilingüe en 14 idiomas, con detección del idioma proporcionada externamente (el idioma se indica como entrada).
-- Transcripción en modo `verbatim` (sin normalización de puntuación ni mayúsculas forzadas).
-- Procesamiento de audio a 16 kHz con frontend mel de 128 bins.
-- Ejecución totalmente offline sobre Apple Silicon, sin llamadas a red.
-- Aprovechamiento del Apple Neural Engine mediante el build INT8.
-- Soporte de audio de hasta 35 segundos por ventana de codificación.
-- No se documentan capacidades de tool calling, function calling, agentes, visión ni audio más allá de ASR.
+- Transcripción de voz a texto multilingüe en 14 idiomas, con detección del idioma especificado por el usuario.
+- Reconocimiento sobre ventanas de audio de hasta 35 segundos por pasada, con enmascaramiento explícito de longitud (`feature_length`).
+- Ejecución totalmente offline en el dispositivo, sin llamadas a red ni servicios externos.
+- Modo `verbatim` de transcripción literal, con plantillas de prompt configurables mediante `chat_template.jinja`.
+- Cuantización INT8 del encoder con precisión equivalente a FP16 en el benchmark FLEURS.
+- Aprovechamiento del Apple Neural Engine mediante el compute unit `CPU_AND_NE`.
+- No se ha documentado soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio de entrada más allá de la transcripción.
 
 ## Casos de uso
 
-- Transcripción de reuniones en local: el modelo procesa ventanas de 35 segundos sobre el ANE de un Mac con macOS 15, permitiendo dictados y actas sin enviar audio a terceros; el límite de 512 tokens del decodificador obliga a segmentar audios largos.
-- Subtitulado de vídeo multilingüe: con 14 idiomas y métricas de WER/CER bajas en FLEURS (0,63 % en italiano, 2,21 % en español), es adecuado para generar subtítulos en pipelines de posproducción sobre hardware Apple.
-- Aplicaciones de accesibilidad: dictado por voz en tiempo real en macOS con el build INT8 de 2,28 GB, que cabe en el límite del ANE y ofrece 3,5 veces más velocidad que FP16 bajo `CPU_AND_NE`.
-- Investigación en ASR: el build FP16 de 4,25 GB sirve como referencia de paridad para estudiar el impacto de la cuantización INT8 en precisión (4,09 % frente a 4,13 % agregado).
-- Herramientas de privacidad para sectores regulados: transcripción de consultas o entrevistas en equipos Mac sin salida de datos, gracias a la licencia Apache 2.0 y a la ejecución local.
-- Integración en apps macOS nativas: los `.mlpackage` se compilan localmente y se integran en Xcode, lo que facilita embeber transcripción en aplicaciones de escritorio distribuidas fuera de la App Store.
-- Evaluación comparativa de cuantización: el par INT8/FP16 con el mismo decodificador y tokenizador permite aislar el efecto de la cuantización del codificador en un mismo hardware.
+- Dictado por voz en aplicaciones de macOS: el modelo transcribe audio de hasta 35 segundos por pasada en local, lo que permite integrarlo en editores de texto o apps de notas sin enviar datos a la nube y con latencia baja gracias al Neural Engine.
+- Subtitulado automático de vídeo y pódcast: la ventana fija de 35 segundos encaja con la segmentación habitual de subtítulos, y el soporte de 14 idiomas permite generar pistas en varios idiomas desde una misma herramienta.
+- Transcripción de reuniones con privacidad: al ejecutarse offline en Apple Silicon, el audio confidencial de reuniones internas no sale del dispositivo, lo que facilita el cumplimiento de políticas de datos.
+- Aplicaciones de accesibilidad: conversión de voz a texto en tiempo real para personas con discapacidad auditiva, con despliegue en un Mac sin dependencia de conectividad.
+- Investigación en ASR multilingüe: el build FP16 de referencia y los scripts de evaluación sobre FLEURS permiten reproducir métricas y comparar variantes de cuantización.
+- Herramientas de transcripción para periodistas y trabajo de campo: grabaciones en zonas sin cobertura se pueden transcribir posteriormente en un portátil Apple Silicon sin conexión.
+- Prototipado de pipelines de voz en local: integración con frameworks de audio de Apple mediante Core ML, usando el decoder FP16 compartido y la caché KV de 512 posiciones para generación controlada.
 
 ## Benchmarks y rendimiento
 
-Resultados de precisión del build INT8 sobre FLEURS (280 clips, 20 por idioma, M5 con `CPU_AND_NE`, modo `verbatim`, idioma dado, greedy):
+Evaluación sobre FLEURS (subconjunto estratificado de 280 clips, 20 por idioma, 0,89 horas, Apple M5 con `CPU_AND_NE`, modo `verbatim`, decodificación greedy):
 
-| Idioma | Config | Métrica | BuilderHelm INT8 | CER |
-|---|---|---|---:|---:|
-| Italiano | `it_it` | WER | 0,63 % | 0,12 % |
-| Vietnamita | `vi_vn` | WER | 0,94 % | 0,78 % |
-| Portugués | `pt_br` | WER | 2,00 % | 0,92 % |
-| Japonés | `ja_jp` | CER | 2,19 % | 2,19 % |
-| Español | `es_419` | WER | 2,21 % | 0,71 % |
-| Francés | `fr_fr` | WER | 2,42 % | 1,11 % |
-| Polaco | `pl_pl` | WER | 3,66 % | 0,84 % |
-| Neerlandés | `nl_nl` | WER | no disponible (dato truncado en la información) | no disponible |
+| Idioma | Config | Métrica | Clips | Audio (h) | INT8 BuilderHelm | CER |
+|---|---|---|---:|---:|---:|---:|
+| Italiano | `it_it` | WER | 20 | 0,08 | 0,63 % | 0,12 % |
+| Vietnamita | `vi_vn` | WER | 20 | 0,07 | 0,94 % | 0,78 % |
+| Portugués | `pt_br` | WER | 20 | 0,07 | 2,00 % | 0,92 % |
+| Japonés | `ja_jp` | CER | 20 | 0,07 | 2,19 % | 2,19 % |
+| Español | `es_419` | WER | 20 | 0,07 | 2,21 % | 0,71 % |
+| Francés | `fr_fr` | WER | 20 | 0,05 | 2,42 % | 1,11 % |
+| Polaco | `pl_pl` | WER | 20 | 0,06 | 3,66 % | 0,84 % |
+| Neerlandés | `nl_nl` | WER | 20 | no disponible | no disponible | no disponible |
 
-Comparativa agregada INT8 frente a FP16: 4,09 % frente a 4,13 % en el conjunto de 14 idiomas. Rendimiento de ejecución: el build INT8 es 3,5 veces más rápido que FP16 bajo `CPU_AND_NE` según el autor; no se publican cifras de latencia absoluta ni de throughput (RTF) en la información disponible.
+Comparativa global indicada en la model card: precisión media INT8 del 4,09 % frente al 4,13 % de FP16 en los 14 idiomas. Rendimiento: el build INT8 es 3,5 veces más rápido bajo `CPU_AND_NE` que el FP16, y reduce el payload un 46,3 % (2,28 GB frente a 4,25 GB). No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/almacenamiento: build INT8 de 2,28 GB (codificador 1,98 GB + decodificador 302,8 MB); build FP16 de 4,25 GB (codificador 3,95 GB + decodificador 302,8 MB). Hay que reservar espacio adicional para la caché compilada de Core ML.
-- Hardware objetivo: Macs con Apple Silicon y macOS 15 o superior. La validación se realizó en un M5 físico con `CPU_AND_NE` y `ALL`.
-- Cabe en GPU de consumo: sí, en cualquier Mac Apple Silicon; no está pensado para GPUs NVIDIA ni AMD.
-- Opciones de despliegue: Core ML nativo (compilación local de los `.mlpackage`), integración en apps macOS vía Xcode; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
-- Latencia y throughput: solo se reporta la mejora relativa de 3,5× del build INT8 frente a FP16 bajo `CPU_AND_NE`; no hay cifras absolutas disponibles.
+- Hardware objetivo: Macs con Apple Silicon y macOS 15 o superior; validado en un M5 físico con `CPU_AND_NE` y `ALL`.
+- Almacenamiento: 2,28 GB para el build INT8 y 4,25 GB para el FP16, más el espacio adicional de la caché compilada de Core ML.
+- Memoria: el encoder INT8 (1,98 GB) queda por debajo del límite aproximado de 2 GB por modelo del Neural Engine; el encoder FP16 (3,95 GB) y el decoder FP16 (302,8 MB) requieren más memoria.
+- GPU: no aplica CUDA; la inferencia usa CPU, GPU integrada o Neural Engine mediante Core ML.
+- Despliegue: Core ML en macOS; descarga vía `hf download` con inclusión selectiva de archivos; los paquetes se compilan localmente y no se distribuye un modelo compilado específico por dispositivo.
+- Latencia y throughput: no se han publicado cifras absolutas de latencia o throughput; solo la mejora relativa de 3,5× del build INT8 frente a FP16 bajo `CPU_AND_NE`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto/ventana | Idiomas | Licencia | Formato |
+| Modelo | Parámetros | Contexto / ventana | Idiomas | Licencia | Formato / despliegue |
 |---|---|---|---|---|---|
-| Cohere Transcribe 2 Core ML (este) | 2,15 B | 35 s de audio, 512 tokens de decodificación | 14 | Apache 2.0 | Core ML (INT8/FP16) |
-| CohereLabs/cohere-transcribe-2.0 (base) | 2,15 B | no disponible | 14 | Apache 2.0 | safetensors (presumiblemente) |
-| Whisper large-v3 | no disponible en la información | no disponible | no disponible | no disponible | no disponible |
+| Cohere Transcribe 2 CoreML (este) | 2,15 B | 35 s de audio, 512 tokens de generación | 14 | Apache 2.0 | Core ML, Apple Silicon |
+| Cohere Transcribe 2.0 (base) | 2,15 B | no disponible | 14 | Apache 2.0 | Pesos originales de Cohere Labs |
+| Whisper large-v3 (referencia ASR) | no disponible en la información proporcionada | no disponible | multilingüe | no disponible en la información proporcionada | no disponible en la información proporcionada |
 
-No se dispone de datos verificados de benchmarks comparativos con alternativas en la información proporcionada; la comparación con Whisper u otros sistemas ASR requeriría evaluación propia.
+No se dispone de datos de benchmarks comparativos con otros modelos ASR en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ventana de audio fija de 35 segundos por codificación y límite de 512 tokens en el decodificador: los audios largos deben segmentarse manualmente.
-- El idioma debe indicarse como entrada; no se documenta detección automática de idioma.
-- Evaluación de precisión limitada a 280 clips (0,89 horas) de FLEURS; puede no reflejar el rendimiento en audio real con ruido, acentos o dominios específicos.
-- Solo validado en un M5 físico con macOS 15; el comportamiento en otros chips Apple Silicon (M1-M4) no está documentado.
-- Los paquetes se compilan localmente; no se distribuye un modelo compilado específico por dispositivo, lo que añade un paso de build.
-- Riesgo de alucinación y errores en segmentos con silencio, música o habla solapada, inherente a los sistemas ASR; no se documentan mitigaciones.
-- No se dispone de información sobre sesgos demográficos o lingüísticos del modelo base.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Cohere Transcribe 2.0 y de los datos FLEURS empleados en la evaluación.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; se trata de una conversión reciente sin validación comunitaria.
+- Ventana de audio fija de 35 segundos por pasada; audios más largos requieren segmentación externa.
+- Límite de generación de 512 tokens en el decoder, que puede truncar transcripciones de segmentos densos.
+- Solo se ha validado en un Mac M5 físico; el rendimiento en otros chips Apple Silicon (M1, M2, M3, M4) no está documentado.
+- Requiere macOS 15 o superior y compilación local de los paquetes Core ML; no se distribuyen modelos compilados por dispositivo.
+- El build FP16 puede superar el límite de memoria del Neural Engine y degradar el rendimiento o requerir cómputo en CPU/GPU.
+- Riesgo de alucinación y errores en audio con ruido, acentos no representados o solapamiento de hablantes; no se documentan sesgos específicos.
+- El idioma debe especificarse en la inferencia; no se documenta detección automática de idioma.
+- La evaluación se limita a 280 clips de FLEURS (0,89 horas); las métricas pueden no generalizar a dominios reales.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Cohere Transcribe 2.0 y de los datos FLEURS utilizados en la evaluación.
 
 ## Enlaces
 
@@ -101,5 +102,5 @@ No se dispone de datos verificados de benchmarks comparativos con alternativas e
 - Perfil del autor: https://huggingface.co/BuilderHelm
 - Repositorio GitHub: https://github.com/BuilderHelm/BuilderHelmAudio
 - ZenVoice (homepage): https://getzenvoice.com
-- Descarga ZenVoice para Mac: https://getzenvoice.com/download
+- ZenVoice (descarga para Mac): https://getzenvoice.com/download
 - Dataset de evaluación: https://huggingface.co/datasets/google/fleurs

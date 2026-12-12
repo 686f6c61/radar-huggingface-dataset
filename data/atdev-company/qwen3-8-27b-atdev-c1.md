@@ -2,101 +2,109 @@
 
 ## Resumen
 
-Qwen3.8-27B-atdev-c1 es un paquete de artefactos de optimizacion para el modelo Qwen3.8-27B, publicado por atdev-company. No es un modelo autonomo: contiene una superposicion de pesos de 3 bits (W3) que sustituye 400 capas lineales del checkpoint INT4 de RedHatAI en tiempo de carga, y un drafter DFlash2 d16 reentrenado y cuantizado a W4A16 que actua como modelo de decodificacion especulativa. El objetivo es acelerar la inferencia del modelo base en un unico A100 80GB.
+atdev-company/Qwen3.8-27B-atdev-c1 es un paquete de artefactos de inferencia (no un modelo autónomo) publicado por atdev-company para servir el modelo base Qwen/Qwen3.8-27B en una única GPU A100 de 80 GB con vLLM 0.31.0. Combina una superposición de cuantización de 3 bits (W3, formato compressed-tensors/GPTQ con esquema w4a16) sobre el checkpoint INT4 de RedHatAI y un modelo borrador DFlash2 d16 para decodificación especulativa, empaquetados junto al motor atdev-serve. El repositorio ocupa 13,9 GB e incluye dos perfiles de despliegue: c1m (un cliente, multi-turno, con caché de prefijo) y c1s (un cliente, petición única).
 
-El paquete esta disenado para el motor propietario atdev-serve (perfil c=1, un cliente concurrente) y no funciona con vLLM estandar: las capas de 3 bits requieren los kernels W3 Marlin de atdev-serve y la verificacion de arbol de profundidad 15. Segun la model card, el stack completo alcanza 408,9 tok/s por peticion en decodificacion, frente a 196,5 tok/s de la mejor configuracion de vLLM estandar con el checkpoint INT4 y 28,9 tok/s del modelo bf16 original.
+El problema que resuelve es el coste de latencia y energía al servir un modelo denso de 27B en producción con un solo usuario concurrente: según la model card, el perfil c1m alcanza 198,6 tokens de salida por segundo frente a 24,1 del modelo bf16 en vLLM estándar (8,2x) y 58,4 de la mejor configuración INT4 estándar (3,40x) sobre una traza de agente de 2 sesiones y 38 turnos con contexto de hasta 111k tokens. El perfil c1s llega a 408,9 tok/s en decodificación (14,2x frente a bf16 y 2,08x frente a la mejor configuración estándar) en 96 prompts de hasta 1.024 tokens de salida.
 
-La relevancia practica esta en la mejora de latencia para despliegues de un solo usuario sin degradar la precision de forma apreciable: GSM8K completo pasa de 0,9462 a 0,9500 y la recuperacion en contexto largo se mantiene en 36/36. La licencia apache-2.0 facilita su adopcion, aunque el valor real depende de integrar el motor atdev-serve.
+Es relevante ahora porque demuestra una vía práctica de aceleración en pila completa (cuantización más drafter más motor) sin modificar vLLM, manteniendo la API compatible con OpenAI y una ventana de 131.072 tokens con caché de prefijo. La licencia del paquete es Apache 2.0 y los perfiles publicados están ajustados específicamente a A100 80 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3.8-27B con capas hibridas: 48 capas GDN (linear attention) y 16 capas de self-attention; overlay W3 sobre 400 capas lineales; drafter DFlash2 de difusion por bloques |
-| Parametros totales | no disponible (derivado de Qwen3.8-27B, tamano no indicado en la informacion) |
-| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | no disponible (evaluado en recuperacion de 2k a 6,5k tokens) |
-| Tipos de cuantizacion | Target INT4 (RedHatAI) con overlay W3 GPTQ en 400 capas lineales; drafter W4A16 con `fc` en int8 |
+| Arquitectura | Transformer denso (modelo base Qwen3.8-27B) con superposición de cuantización W3 y drafter DFlash2 d16 para decodificación especulativa |
+| Parametros totales | 27B (modelo base); el paquete no declara recuento propio |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 131.072 tokens (perfil c1m, con caché de prefijo; tasa de acierto 0,95 en la traza de 111k) |
+| Tipos de cuantizacion | 3-bit (W3) sobre INT4, esquema w4a16, GPTQ / compressed-tensors; variantes c1m-accuracy y c1s-accuracy sin la superposición de 3 bits |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (compressed-tensors, GPTQ) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería vLLM; compatible con compressed-tensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B combina 64 capas de decodificador, de las cuales 48 son capas GDN (linear attention) y 16 son capas de self-attention clasica. El paquete atdev-c1 no reentrena el modelo base: aplica una superposicion de pesos de 3 bits generada con GPTQ sobre 400 capas lineales (proyecciones `mlp.gate/up/down`, `linear_attn.in_proj_qkv`, `linear_attn.in_proj_z`, `linear_attn.out_proj` y `self_attn.{q,k,v,o}_proj`), dividida en dos ficheros safetensors de 9,86 GB y 2,68 GB. Esta superposicion sustituye los pesos INT4 originales en tiempo de carga y reduce los bytes leidos por paso de decodificacion.
+El paquete no entrena un modelo nuevo: parte de Qwen/Qwen3.8-27B como modelo base, del checkpoint cuantizado RedHatAI/Qwen3.8-27B-INT4 como objetivo de inferencia y de z-lab/Qwen3.8-27B-DFlash2 como familia de drafter. Sobre el objetivo INT4 se aplica una superposición de cuantización de 3 bits (W3) en formato compressed-tensors con esquema w4a16, y se añade un drafter DFlash2 d16 que actúa como modelo borrador para decodificación especulativa. El motor atdev-serve se instala junto a vLLM 0.31.0 sin modificarlo y expone una API compatible con OpenAI.
 
-El segundo componente es un drafter DFlash2 d16, version reentrenada y cuantizada del modelo de difusion por bloques z-lab/Qwen3.8-27B-DFlash2, ajustado para la verificacion en arbol de 16 nodos y profundidad 15 de atdev-serve. El drafter propone tokens que el modelo objetivo verifica, de modo que con decodificacion greedy altera la velocidad pero no el contenido de la respuesta. Los datos de ajuste citados en las etiquetas son HuggingFaceH4/ultrachat_200k y openai/gsm8k. En desarrollo, el paso de 4 a 3 bits en las capas MLP aporto un +6,5 % de velocidad de decodificacion c=1, extenderlo a las 208 capas restantes un +4,3 % adicional, y el drafter reentrenado elevo los tokens aceptados por paso de 4,52 a 4,68 (+3,8 %).
+Los perfiles c32 (hermano atdev-company/Qwen3.8-27B-atdev-c32) usan un sidecar Hadamard W4A4 y MTP integrado, y no emplean los ficheros de drafter de este repositorio; los perfiles c1 documentados aquí sí los usan. La model card cita los datasets HuggingFaceH4/ultrachat_200k y openai/gsm8k, presumiblemente para las compuertas de precisión (accuracy gates) con las que se validan las variantes aceleradas, aunque no se detalla el proceso de entrenamiento ni el volumen de datos. Las cifras de rendimiento se midieron en frío, mediana de 3 ejecuciones, sobre una A100 80 GB, comparando contra ejecuciones únicas de vLLM 0.31.0 en bf16 (MTP k=3, caché de prefijo activada) en otra A100 de la misma máquina.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento heredados del modelo base Qwen3.8-27B, con la precision preservada segun las puertas de aceptacion del autor (GSM8K dentro de 1 punto del reference de vLLM estandar).
-- Razonamiento matematico: evaluado en GSM8K completo (1319 problemas) con 0,9500 de acierto en el stack c1.
-- Recuperacion en contexto largo: 36/36 en pruebas passkey y multi-key entre 2k y 6,5k tokens.
-- Decodificacion especulativa con drafter de difusion por bloques y verificacion en arbol de 16 nodos (profundidad 15), con 4,69 tokens aceptados por paso de verificacion.
-- Servicio de un unico cliente (c=1) optimizado para latencia por peticion.
-- Tool calling, function calling, capacidades de agente, vision o audio: no disponibles en la informacion proporcionada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de texto y conversación multi-turno con contexto largo: el perfil c1m mantiene conversaciones crecientes con caché de prefijo y ventana de 131.072 tokens.
+- Razonamiento y matemáticas: el paquete se valida con compuertas de precisión sobre openai/gsm8k, lo que indica que el pipeline conserva capacidad de resolución de problemas aritméticos.
+- Codificación y agentes: el perfil c1m está explícitamente orientado a agentes de programación y trazas de agente de múltiples turnos (2 sesiones x 38 turnos en la evaluación publicada).
+- Decodificación especulativa: el drafter DFlash2 d16 acelera la generación sin cambiar la distribución del modelo objetivo en la práctica.
+- Servicio compatible con OpenAI: el motor expone la API habitual de chat completions, lo que facilita la integración con clientes existentes.
+- Modo de precisión alternativa: las variantes c1m-accuracy y c1s-accuracy ofrecen las mismas pilas sin la superposición de 3 bits para casos donde la fidelidad numérica es prioritaria.
+- Tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades multimodales (visión, audio): no disponible en la información proporcionada.
+- Idiomas: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente interactivo de un solo usuario: el stack c1 esta afinado para latencia por peticion (408,9 tok/s de media), lo que reduce el tiempo de espera percibido en chat multi-turno sobre un unico A100 80GB.
-- Generacion de codigo en estaciones de trabajo con GPU dedicada: al mantener la precision del modelo base y acelerar la decodificacion, resulta adecuado para completar fragmentos largos en editores o asistentes locales.
-- Razonamiento matematico asistido: con GSM8K en 0,9500, puede emplearse en herramientas de resolucion paso a paso donde la latencia importa mas que el throughput agregado.
-- Analisis de documentos con contexto medio (2k-6,5k tokens): la recuperacion passkey y multi-key validada a 36/36 respalda tareas de extraccion y QA sobre informes o contratos.
-- Prototipado e investigacion en decodificacion especulativa: el paquete sirve como referencia reproducible de un drafter DFlash2 cuantizado con verificacion en arbol, util para estudiar el equilibrio entre tokens aceptados y coste de verificacion.
-- Evaluacion comparativa de tecnicas de cuantizacion: la superposicion W3 sobre un target INT4 permite medir el impacto de bajar de 4 a 3 bits en capas MLP y de atencion sobre velocidad y precision en un mismo entorno.
-- Despliegue de baja concurrencia en entornos con una sola GPU: cuando el patron de trafico es de un usuario o una peticion a la vez, el stack c1 evita el sobredimensionamiento de infraestructura.
+- Agente de programación en solitario: un desarrollador ejecuta un agente de código que encadena decenas de turnos con contexto creciente; c1m mantiene 198,6 tok/s de salida en una traza de 38 turnos y 111k tokens, lo que reduce el tiempo de pared de 2.716 s a 301 s frente a bf16.
+- Asistente de chat de sesión larga: con caché de prefijo y tasa de acierto de 0,95, el perfil c1m evita recalcular el historial en cada turno, adecuado para atención al usuario con conversaciones que superan las decenas de miles de tokens.
+- Generación de documentación o código en lote: el perfil c1s, orientado a peticiones independientes, alcanza 408,9 tok/s en decodificación con 96 prompts de hasta 1.024 tokens, útil para pipelines de generación masiva donde cada petición es autocontenida.
+- Evaluación comparativa de modelos: las variantes c1m-accuracy y c1s-accuracy permiten medir el impacto de la superposición de 3 bits frente a la pila sin cuantización adicional sobre los mismos datos de validación (ultrachat_200k, gsm8k).
+- Despliegue en una sola GPU para prototipos de investigación: el paquete cabe en una A100 80 GB y se instala con install.sh y serve.sh, lo que simplifica levantar un endpoint compatible con OpenAI en un servidor único.
+- Reducción de coste energético en inferencia: la model card reporta 2,22 J por token de salida frente a 6,10 J de vLLM estándar a max_tokens 2048, relevante para despliegues con restricciones de consumo.
+- Servicio de razonamiento aritmético verificado: las compuertas de precisión sobre gsm8k permiten usar el perfil c1s en tareas de matemáticas de un solo turno donde se exige exactitud numérica.
 
 ## Benchmarks y rendimiento
 
-Medido en 1x A100 80GB, vLLM 0.31.0, decodificacion greedy, 96 prompts fijos, hasta 1024 tokens de salida, c=1.
+Datos publicados en la model card (A100 80 GB, mediana de 3 ejecuciones en frío para c1m; ejecución única para bf16):
 
-| Metrica | Mejor vLLM estandar (INT4, DFlash2, k=7) | atdev-serve c1 |
-|---|---:|---:|
-| Decodificacion tok/s por peticion, media | 196,5 | 408,9 (2,08x) |
-| Decodificacion tok/s por peticion, mediana | 189,3 | 388,9 |
-| Tokens aceptados por paso de verificacion (tau) | no disponible | 4,69 (arbol de 16 nodos, profundidad 15) |
-| GSM8K, primeros 300 problemas | 0,973 | 0,967 |
-| GSM8K, test completo (1319) | 0,9462 | 0,9500 |
-| Recuperacion en contexto largo (passkey / multi-key, 2k-6,5k tokens) | 36/36 | 36/36 |
+| Metrica | bf16 vLLM 0.31.0 | Mejor config. INT4 estandar | atdev c1m / c1s |
+|---|---|---|---|
+| Multi-turno, tok/s salida (max_tokens 2048) | 24,1 | 58,4 | 198,6 (c1m) |
+| Multi-turno, tiempo de pared (s) | 2.716,3 | 1.136,3 | 301,2 (c1m) |
+| Multi-turno, tok/s (max_tokens 128) | no disponible | no disponible | 5,3x vs bf16 (c1m) |
+| Multi-turno, tok/s (max_tokens 512) | no disponible | no disponible | 7,7x vs bf16 (c1m) |
+| Single-turn, tok/s decodificacion | 28,9 | 196,5 | 408,9 (c1s) |
+| Single-turn, tok/s (solo motor, sin drafter) | no disponible | no disponible | 284,4 (c1s) |
+| Energia por token de salida (J) | 6,10 | no disponible | 2,22 (c1m) |
+| Energia total de la traza (kJ) | 405 | no disponible | 133 (c1m) |
 
-Referencia adicional: el modelo bf16 original con los valores por defecto de vLLM decodifica a 28,9 tok/s en la misma GPU (14,2x respecto al stack c1). El stack c32 de atdev-serve, para 32 clientes concurrentes y sin ficheros de modelo adicionales, alcanza 2.730,9 tok/s agregados (4,1x frente al bf16 original en vLLM estandar).
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible; la model card solo menciona que las variantes superan "compuertas de precisión" sin detallar puntuaciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el paquete suma unos 13,9 GB de descarga sobre el target INT4; el conjunto target INT4 mas overlay y drafter debe caber en una A100 80GB, unica configuracion validada.
-- GPU recomendadas: NVIDIA A100 80GB (medicion oficial). No se han publicado resultados para H100, RTX 4090 u otras GPU.
-- Cabe en GPU de consumo: no disponible; los kernels W3 Marlin y la verificacion en arbol requieren el motor atdev-serve y no se documenta soporte para GPU consumer.
-- Opciones de despliegue: exclusivamente atdev-serve (instalacion via `install.sh`, `docker compose --profile c1 up --build` o `serve_c1.sh`). vLLM estandar no puede cargar estos ficheros.
-- Latencia y throughput: 408,9 tok/s de media por peticion en c=1 (mediana 388,9); 2.730,9 tok/s agregados en el stack c32.
-- Variables de configuracion relevantes: `ATDEV_W3_SIDECAR` para la superposicion (acepta `repo:path`, ficheros locales o lista separada por comas) y `ATDEV_DRAFTER_QUANT_PATH` para el drafter; `W3_OVERLAY` y `DRAFTER` permiten sobrescribir.
+- VRAM estimada: los perfiles publicados están ajustados a una A100 80 GB; el repositorio de pesos ocupa 13,9 GB, pero el requisito real incluye el objetivo INT4, la superposición W3, el drafter y la caché KV para 131.072 tokens, por lo que no cabe holgadamente en GPUs de consumo de 24 GB.
+- GPU recomendadas: NVIDIA A100 80 GB (objetivo declarado de los perfiles c1m y c1s). Otras GPUs NVIDIA con suficiente VRAM y CUDA compatible no están validadas en la información disponible.
+- GPU de consumo: no disponible; no se documenta soporte para RTX 4090 u otras tarjetas de 24 GB con estos perfiles.
+- Entorno: Linux, toolkit CUDA 13.0 con nvcc y acceso a Hugging Face.
+- Opciones de despliegue: vLLM 0.31.0 sin modificar más el motor atdev-serve (install.sh, serve.sh c1m o serve.sh c1s). No se documenta soporte para llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 198,6 tok/s de salida en multi-turno (c1m) y 408,9 tok/s de decodificación en single-turno (c1s) sobre A100 80 GB; arranque en frío y mediana de 3 ejecuciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Decodificacion c=1 (A100 80GB) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| atdev-company/Qwen3.8-27B-atdev-c1 (stack completo) | no disponible | no disponible | 408,9 tok/s | apache-2.0 | Hugging Face + atdev-serve |
-| RedHatAI/Qwen3.8-27B-INT4 en mejor vLLM estandar | no disponible | no disponible | 196,5 tok/s | no disponible | Hugging Face + vLLM |
-| Qwen/Qwen3.8-27B en bf16 con vLLM por defecto | no disponible | no disponible | 28,9 tok/s | no disponible | Hugging Face + vLLM |
-| z-lab/Qwen3.8-27B-DFlash2 (drafter original) | no disponible | no disponible | no disponible (tau menor que el drafter reentrenado) | no disponible | Hugging Face |
+| atdev-company/Qwen3.8-27B-atdev-c1 | 27B (base) | 131.072 | 198,6 tok/s multi-turno; 408,9 tok/s single-turno (A100 80 GB) | Apache 2.0 | Hugging Face (repo de artefactos, requiere atdev-serve) |
+| Qwen/Qwen3.8-27B (bf16) | 27B | no disponible en la informacion | 24,1 tok/s multi-turno; 28,9 tok/s single-turno (vLLM estándar) | no disponible en la informacion | Hugging Face |
+| RedHatAI/Qwen3.8-27B-INT4 | 27B (INT4) | no disponible en la informacion | 58,4 tok/s multi-turno; 196,5 tok/s single-turno (mejor config. estándar) | no disponible en la informacion | Hugging Face |
+| atdev-company/Qwen3.8-27B-atdev-c32 | 27B (base) | no disponible en la informacion | no disponible | Apache 2.0 | Hugging Face (perfiles c32m y c32s, sidecar Hadamard W4A4) |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: sin el motor atdev-serve y el target INT4 de RedHatAI los ficheros no son utilizables; vLLM estandar no los carga.
-- La superposicion W3 modifica los pesos del target, por lo que las salidas no son identicas a las del modelo INT4 base; la aceptacion se basa en puertas de precision, no en equivalencia exacta.
-- El drafter solo propone tokens y el target verifica cada uno; con muestreo no greedy el comportamiento puede diferir del documentado para decodificacion greedy.
-- Solo se han publicado mediciones en 1x A100 80GB con vLLM 0.31.0; no hay datos de escalado a otras GPU ni a otros tamanos de lote.
-- El rendimiento c=1 no es representativo de cargas concurrentes: para 32 clientes existe un stack c32 distinto (2.730,9 tok/s agregados) que no necesita estos ficheros.
-- Sesgos conocidos, riesgo de alucinacion e idiomas soportados: no disponibles en la informacion proporcionada; heredados en su caso del modelo base Qwen3.8-27B.
-- Licencia apache-2.0 declarada por el autor, pero las licencias de los modelos base (Qwen, RedHatAI, z-lab) deben verificarse por separado para uso comercial.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion independiente de los resultados.
+- No es un modelo autónomo: el repositorio contiene artefactos (superposición W3 y drafter) que deben cargarse junto al objetivo INT4 mediante atdev-serve; no funciona con un pipeline estándar de transformers.
+- Dependencia de hardware concreta: los perfiles están ajustados a una A100 80 GB con CUDA 13.0; el rendimiento en otras GPUs no está validado y podría degradarse o fallar.
+- Cuantización de 3 bits: la superposición W3 puede introducir pérdida de precisión; la model card solo indica que se superan compuertas de precisión sin publicar puntuaciones de benchmarks de calidad.
+- Riesgo de alucinación: inherente al modelo base Qwen3.8-27B; no se documentan mitigaciones específicas en el paquete.
+- Sesgos: no disponible en la información proporcionada.
+- Idiomas: no disponible; no se declara cobertura multilingüe para este paquete.
+- Contexto: la ventana de 131.072 tokens se declara para c1m con caché de prefijo; no se especifica el comportamiento de c1s en contextos largos.
+- Licencia: Apache 2.0 para el paquete, pero el uso comercial del modelo base y del checkpoint INT4 depende de sus respectivas licencias, no detalladas en la información disponible.
+- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la model card está truncada, por lo que parte de la documentación técnica no está disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/atdev-company/Qwen3.8-27B-atdev-c1
-- Repositorio atdev-serve: https://github.com/atdev-company/atdev-serve
-- Resultados completos del motor: https://github.com/atdev-company/atdev-serve#results-at-a-glance
-- Perfil de atdev-company en Hugging Face: https://huggingface.co/atdev-company
+- Repositorio Hugging Face: https://huggingface.co/atdev-company/Qwen3.8-27B-atdev-c1
+- Repositorio hermano c32: https://huggingface.co/atdev-company/Qwen3.8-27B-atdev-c32
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Target INT4: https://huggingface.co/RedHatAI/Qwen3.8-27B-INT4
-- Drafter original: https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2
+- Checkpoint INT4: https://huggingface.co/RedHatAI/Qwen3.8-27B-INT4
+- Drafter DFlash2: https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2
+- Motor atdev-serve: https://github.com/atdev-company/atdev-serve
+- Guía de instalación con agente de IA: https://github.com/atdev-company/atdev-serve/blob/main/AI_SETUP.md
+- Organización en Hugging Face: https://huggingface.co/atdev-company
+- Dataset ultrachat_200k: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
+- Dataset gsm8k: https://huggingface.co/datasets/openai/gsm8k

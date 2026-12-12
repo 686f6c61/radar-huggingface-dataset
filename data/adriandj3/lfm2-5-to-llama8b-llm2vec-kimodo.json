@@ -59,31 +59,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - matbeedotcom/kimodo: Kimodo motion generation with bnb ...",
-      "url": "https://github.com/matbeedotcom/kimodo",
-      "snippet": "Kimodo motion generation with bnb quantization support (fork of nv-tlabs/kimodo) - matbeedotcom/kimodo"
-    },
-    {
-      "title": "GitHub - xydtl/kimodo",
-      "url": "https://github.com/xydtl/kimodo",
-      "snippet": "Kimodo is a ki nematic mo tion d iffusi o n model trained on a large-scale (700 hours) commercially-friendly optical motion capture dataset. The model generates high-quality 3D human and robot motions, and is controlled through text prompts and an extensive set of constraints such as full-body pose keyframes, end-effector positions/rotations ..."
-    },
-    {
-      "title": "LFM2.5-8B-A1B - Liquid Docs",
-      "url": "https://docs.liquid.ai/lfm/models/lfm25-8b-a1b",
-      "snippet": "8B parameter Mixture-of-Experts model with 1.5B active parameters for fast, reliable tool calling and 128K context ← Back to Text Models LFM2.5-8B-A1B is Liquid AI&#x27;s Mixture-of-Experts model, combining 8B total parameters with only 1.5B active parameters per forward pass with a 128K context window and chain of thought reasoning."
-    },
-    {
-      "title": "lfm2.5:8b - ollama.com",
-      "url": "https://ollama.com/library/lfm2.5:8b",
-      "snippet": "LFM2.5 is a new family of hybrid models designed for on-device deployment. It builds on the LFM2 architecture with extended pre-training and reinforcement learning. On-device personal assistant: Designed to power real-life applications, chaining tool calls, and following complex instructions on all devices. Compressed performance: Competitive with much larger dense and MoE models on ..."
-    },
-    {
-      "title": "GitHub - nv-tlabs/kimodo: Official implementation of Kimodo, a ...",
-      "url": "https://t.co/nsnFJJN9Kf",
-      "snippet": "Kimodo is a ki nematic mo tion d iffusi o n model trained on a large-scale (700 hours) commercially-friendly optical motion capture dataset. The model generates high-quality 3D human and robot motions, and is controlled through text prompts and an extensive set of constraints such as full-body pose keyframes, end-effector positions/rotations ..."
-    }
-  ]
+  "sources": []
 }

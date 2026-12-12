@@ -2,90 +2,96 @@
 
 ## Resumen
 
-TS-ASR V12 es un conjunto de pesos para reconocimiento automático del habla (ASR) orientado a hablante objetivo (*target-speaker ASR*), es decir, transcribir la voz de un hablante concreto dentro de una señal de audio que puede contener varias personas hablando. Lo publica el usuario YuCeong-May en Hugging Face como artefacto de soporte del Space demostrativo TS-ASR, y está construido sobre la pila FunASR de ModelScope.
+WakeCue-ASR es un framework de reconocimiento automático de voz (ASR) orientado a un hablante objetivo, desarrollado por YuCeong-May. Se presenta como un modelo de tipo speech-LLM que, a partir de una palabra de activación (wake word) proporcionada como pista textual, transcribe únicamente al hablante que la pronuncia e ignora al resto. Si la pista no aparece en el audio o la dice otro hablante, el modelo devuelve una etiqueta de rechazo. El modelo está publicado en Hugging Face bajo el identificador `YuCeong-May/TS-ASR-weights`.
 
-El modelo principal es `KwsAsrConformerDaeV12Qwen`, un sistema híbrido que combina un codificador de tipo Conformer con un decodificador basado en Qwen2.5-0.5B, y que emplea una pista textual (*text-cue*) para guiar la selección del hablante objetivo. El repositorio incluye los pesos en formato PyTorch (`model.pt.avg3_top3`) y el modelo base del decodificador en subcarpeta, con un total de 2,6 GB.
+La arquitectura combina un codificador de pista textual, un codificador acústico basado en Conformer condicionado por atención cruzada y un decodificador LLM Qwen2.5-0.5B con adaptación LoRA. El conjunto de pesos ocupa 1,6 GB en un único fichero `model.pt` que incluye los pesos base de Qwen2.5-0.5B. El modelo está pensado para chino mandarín, audio a 16 kHz y ventanas de hasta 20 segundos.
 
-Es relevante porque aborda un problema práctico habitual en diarización y transcripción de reuniones: aislar y transcribir una voz concreta sin separar previamente las pistas. No obstante, el propio autor lo etiqueta como material de demostración e investigación, sin resultados de benchmarks publicados ni soporte declarado de idiomas.
+Su relevancia radica en que elimina la necesidad de enrolamiento de hablante, de un módulo de huella de voz o de delimitación manual de la palabra de activación, lo que simplifica el despliegue en escenarios de interacción humano-máquina con ruido y solapamiento de hablantes. La licencia es Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Conformer (codificador) + decodificador basado en Qwen2.5-0.5B, con pista textual (text-cue) para hablante objetivo; clase `KwsAsrConformerDaeV12Qwen` |
-| Parametros totales | no disponible (el decodificador Qwen2.5-0.5B aporta 0,5 mil millones; el total del sistema no se declara) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en precisión nativa PyTorch) |
-| Idiomas soportados | no disponible |
-| Licencia | FunASR Model Open Source License 1.1 (pesos); Qwen2.5-0.5B bajo Apache-2.0; código FunASR bajo MIT |
-| Formato de pesos | `model.pt.avg3_top3` (PyTorch, safetensors como tag del repo); decodificador y tokenizador en subcarpeta `Qwen2.5-0.5B/` |
+| Arquitectura | Speech-LLM híbrida: CueEncoder (Transformer) + AcousticEncoder (Conformer con atención cruzada a la pista) + proyector + decodificador Qwen2.5-0.5B con LoRA |
+| Parámetros totales | 494 M base (Qwen2.5-0.5B) + 45 M LoRA + 7,5 M CueEncoder + 27,5 M AcousticEncoder + 3,6 M proyector + 2,2 M cabeza CTC + 1,8 M cabeza de hablante |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (audio recomendado de hasta 20 segundos) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | chino mandarín (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `model.pt` (PyTorch), 1,6 GB, SHA-256 `870aef70a8a8c2b292b3eb959ea4a0907edc751848729070aea04465b449fcf5` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina un codificador acústico de tipo Conformer con un decodificador de lenguaje Qwen2.5-0.5B. El sistema incorpora un mecanismo de pista textual (*text-cue*) que condiciona la transcripción hacia el hablante objetivo, y un componente de detección de palabras clave (KWS) que se refleja en el nombre de la clase (`KwsAsrConformerDaeV12Qwen`). El checkpoint corresponde a la variante V12 y se carga de forma estricta con 1163 tensores, según la model card.
+El front end utiliza características kaldi fbank de 80 dimensiones, ventana de 25 ms y desplazamiento de 10 ms, con submuestreo convolucional 4x que reduce la secuencia a 25 Hz. El CueEncoder convierte la palabra de activación en representaciones léxicas contextuales mediante un vocabulario de 8406 unidades (caracteres y subpalabras chinas) y 4 capas Transformer de dimensión 256, con 7,5 M de parámetros. El AcousticEncoder consta de 9 capas Conformer (dimensión 256, 4 cabezas, FFN de 2048, kernel convolucional de 15) y cada capa aplica atención cruzada a la representación de la pista, con 27,5 M de parámetros. El proyector es un Conv1d con compuerta sobre 4 fotogramas y stride 2, que produce 12,5 tokens de audio por segundo y proyecta a dimensión 896 con cuello de botella, con 3,6 M de parámetros.
 
-Los pesos publicados son un promedio de los tres mejores checkpoints (`avg3_top3`), una técnica habitual de *model averaging* para estabilizar el rendimiento final. No se especifican en la información disponible el volumen de datos de entrenamiento, la composición del dataset, ni si se aplicaron etapas de RLHF o DPO. Tampoco se detallan innovaciones adicionales como decodificación especulativa o atención lineal.
+El decodificador es Qwen2.5-0.5B (24 capas, hidden 896) con LoRA de rango 64 y alpha 128 aplicado a q/k/v/o, gate/up/down y lm_head, sumando 45 M de parámetros adaptados sobre 494 M base. Durante el entrenamiento se emplean dos cabezas auxiliares que no se usan en inferencia: una cabeza CTC sobre la pila Conformer (solo etapa 1, 2,2 M) y una cabeza de clasificación de hablante (solo etapa 4, 1,8 M). La generación de datos de entrenamiento combina síntesis de voz con Qwen3-TTS preservando la identidad del hablante, alineamiento con Qwen3-ForcedAligner para delimitar palabra de activación y comando, emparejamiento de ejemplos positivos y de rechazo (mismo hablante y distinto hablante) y simulación en línea de mezclas con hablantes interferentes, silencio y ruido de fondo. En inferencia el LLM recibe un prompt en chino con la pista y las características acústicas proyectadas, y decodifica de forma voraz.
 
 ## Capacidades
 
-- Reconocimiento automático del habla con selección de hablante objetivo (*target-speaker ASR*): transcribe la voz de un hablante designado dentro de audio con múltiples voces.
-- Uso de pista textual (*text-cue*) para guiar la transcripción hacia el contenido o hablante deseado.
-- Componente de detección de palabras clave (KWS) integrado en la arquitectura.
-- Decodificación de lenguaje mediante Qwen2.5-0.5B, con su tokenizador correspondiente.
-- Capacidades multilingües: no disponible.
+- Reconocimiento de voz dirigido a un hablante objetivo mediante pista textual de palabra de activación, sin enrolamiento.
+- Rechazo explícito mediante la etiqueta `<reject/>` cuando la pista no aparece en el audio o la pronuncia otro hablante.
+- Transcripción de comandos en chino mandarín con audio a 16 kHz.
+- Manejo de escenarios con solapamiento de hablantes (hasta dos simultáneos) y ruido doméstico.
+- Procesamiento de audio de hasta 20 segundos recomendados por inferencia.
+- No requiere módulo de huella de voz ni delimitación manual de la palabra de activación.
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades de visión o audio más allá del ASR: no disponible.
+- Capacidades multilingües: limitadas al chino mandarín.
+- Modo thinking, visión o audio adicional: no disponible.
 
 ## Casos de uso
 
-- Transcripción de reuniones con múltiples participantes: el modelo permite dirigir la transcripción a un hablante concreto usando la pista textual, evitando separar manualmente las pistas de audio antes de transcribir.
-- Subtitulado selectivo de entrevistas: en grabaciones con entrevistador y entrevistado, se puede fijar la voz del entrevistado para generar subtítulos limpios sin intervenciones del resto.
-- Análisis de llamadas de atención al cliente: transcripción centrada en el agente o en el cliente para auditar guiones y cumplimiento, aprovechando la selección de hablante objetivo.
-- Investigación en diarización y separación de hablantes: sirve como componente de referencia para comparar enfoques de target-speaker ASR frente a pipelines de diarización más separación.
-- Prototipado en el Space TS-ASR: el repositorio está pensado como soporte del demo público, útil para validar el comportamiento del modelo antes de integrarlo en un pipeline propio.
-- Generación de datos etiquetados por hablante: al transcribir solo la voz objetivo, se pueden producir corpus alineados con el hablante para entrenar otros sistemas.
-- Evaluación de modelos ASR en entornos ruidosos o con solapamiento de voces: la combinación Conformer más pista textual permite probar robustness en condiciones donde un ASR estándar falla.
+- Asistentes de voz para el hogar: el modelo identifica al usuario que pronuncia la palabra de activación y transcribe solo su comando, ignorando televisiones, música u otras conversaciones de fondo, lo que resulta adecuado en entornos con ruido de electrodomésticos.
+- Control de dispositivos por voz en entornos ruidosos: con SNR de -5 a 5 dB y solapamiento de hablantes, el modelo puede integrarse en sistemas de domótica para ejecutar comandos dirigidos sin confundirlos con habla ajena.
+- Interacción humano-máquina sin enrolamiento: al no requerir registro previo de la voz, se puede desplegar en dispositivos compartidos por varios usuarios sin configuración individual.
+- Filtrado de comandos en grabaciones multi-hablante: dado un audio con varias personas, se puede extraer únicamente la intervención del hablante que dijo una palabra clave concreta, útil para post-procesado de reuniones o notas de voz.
+- Sistemas de atención al cliente con verificación por palabra clave: el modelo puede transcribir solo al cliente que pronuncia una palabra de activación acordada, descartando ruido de fondo o voces de terceros.
+- Automatización de pruebas de calidad de ASR: la capacidad de rechazo explícito permite validar pipelines que necesitan distinguir entre ausencia de la pista y presencia de la pista por otro hablante.
+- Integración en dispositivos embebidos: con 494 M de parámetros base y pesos en un único fichero de 1,6 GB, es viable en entornos con recursos moderados, aunque los requisitos exactos no están publicados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados en el conjunto midea-test (1838 enunciados con solapamiento de habla e interferencia doméstica, SNR de -5 a 5 dB, solapamiento de hablantes de 0 a 100 % y como máximo dos hablantes simultáneos). Todas las métricas están en porcentaje. La información disponible solo incluye el inicio de la descripción de la métrica pos-CER, sin los valores numéricos completos.
+
+| Métrica | Valor |
+|---|---|
+| pos-CER | no disponible (dato truncado en la información proporcionada) |
+| Resto de métricas | no disponible |
 
 ## Requisitos de hardware
 
-- Tamaño del repositorio: 2,6 GB, lo que da una idea del peso de los artefactos (pesos del modelo más decodificador Qwen2.5-0.5B).
-- VRAM estimada para inferencia: no disponible de forma oficial; por el tamaño de los artefactos, es razonable esperar que quepa en GPUs de consumo con al menos 8-12 GB, aunque no se confirma en la información proporcionada.
-- GPU recomendadas: no disponible.
-- ¿Cabe en GPU de consumo? Probablemente sí en modelos como RTX 3090 o RTX 4090 por el tamaño de los pesos, pero no se especifica oficialmente.
-- Opciones de despliegue: la pila FunASR (ModelScope) es la vía natural; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial. Los pesos ocupan 1,6 GB en `model.pt`, por lo que en precisión completa se requiere al menos esa cantidad más overhead de activaciones y del codificador acústico.
+- GPU recomendadas: no disponible. Por tamaño (494 M base + 45 M LoRA), el modelo es compatible con GPUs de consumo, aunque no se publican recomendaciones concretas.
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño de los pesos, pero no se confirma en la información disponible.
+- Opciones de despliegue: el autor proporciona el paquete `inference` y el script `infer.py` del repositorio de GitHub; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| TS-ASR V12 (este) | no disponible (decodificador 0,5B) | no disponible | Target-speaker ASR con text-cue | FunASR Model Open Source License 1.1 | Hugging Face (repo de pesos) |
-| Whisper (variantes) | 39M–1,55B | 30 s por ventana | ASR genérico multilingüe | MIT | Hugging Face, amplia integración |
-| FunASR Paraformer | no disponible | no disponible | ASR genérico en chino principalmente | FunASR Model Open Source License 1.1 | ModelScope / Hugging Face |
-| Qwen2-Audio | ~7B | no disponible | Audio comprensión y ASR | Apache-2.0 (según variante) | Hugging Face |
+No se han publicado comparativas con modelos alternativos en la información disponible. Como referencia de categoría, el modelo se apoya en Qwen2.5-0.5B como decodificador, pero no se ofrecen datos de rendimiento frente a otros sistemas de ASR dirigido a hablante objetivo.
 
-La comparación es orientativa: los datos de parámetros, contexto y rendimiento de los modelos alternativos no se han verificado en la información disponible y pueden variar según la variante concreta.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| WakeCue-ASR (TS-ASR-weights) | 494 M base + 45 M LoRA + componentes auxiliares | no disponible | Apache 2.0 | Hugging Face |
+| Alternativas | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que el repositorio es solo para demostración e investigación; no está validado para producción.
-- No se han publicado benchmarks, por lo que no hay evidencia cuantitativa de calidad frente a alternativas.
-- Idiomas soportados no declarados: no se puede asumir cobertura multilingüe.
-- La licencia FunASR Model Open Source License 1.1 exige mantener la atribución y los nombres de modelo al copiar, modificar o compartir; conviene revisar sus términos antes de un uso comercial.
-- El decodificador Qwen2.5-0.5B está bajo Apache-2.0, pero los pesos del sistema completo quedan sujetos a la licencia FunASR.
-- Riesgo de alucinación inherente al decodificador de lenguaje, especialmente en audio ruidoso o con solapamiento de voces.
-- No se documentan sesgos conocidos ni limitaciones de contexto; la ausencia de esta información es en sí un riesgo para evaluaciones rigurosas.
-- El formato de pesos es PyTorch (`model.pt.avg3_top3`) y requiere cargar la clase `KwsAsrConformerDaeV12Qwen` con carga estricta de 1163 tensores; no hay versiones GGUF ni cuantizadas publicadas.
+- El modelo solo soporta chino mandarín; no se documentan otros idiomas.
+- El audio debe ser a 16 kHz y se recomienda que no supere los 20 segundos por inferencia.
+- Está diseñado para un máximo de dos hablantes simultáneos en el audio; escenarios con más solapamiento no están cubiertos por la información disponible.
+- El prompt de inferencia debe ser el mismo en chino que en entrenamiento; no se garantiza comportamiento correcto con prompts en otros idiomas.
+- Las cabezas CTC y de hablante son auxiliares de entrenamiento y no están disponibles en inferencia.
+- No se documentan sesgos conocidos, riesgos de alucinación específicos ni métricas de robustez fuera del conjunto midea-test.
+- La licencia Apache 2.0 permite uso comercial, pero no se detallan restricciones adicionales sobre los datos de entrenamiento sintéticos.
+- No se publican requisitos de hardware, latencia ni throughput, lo que dificulta la planificación de producción.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/YuCeong-May/TS-ASR-weights
-- Space de demostración: https://huggingface.co/spaces/YuCeong-May/TS-ASR
-- Licencia FunASR: https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE
-- Repositorio FunASR: https://github.com/modelscope/FunASR
+- Hugging Face: https://huggingface.co/YuCeong-May/TS-ASR-weights
+- Paper: https://arxiv.org/abs/2611.19844
+- Código: https://github.com/YuCeong-May/WakeCue-ASR
+- Demo: https://huggingface.co/spaces/YuCeong-May/WakeCue-ASR
+- Challenge Midea AI: https://ai.midea.com/#/match-detail

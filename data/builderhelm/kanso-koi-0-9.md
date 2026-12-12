@@ -2,123 +2,113 @@
 
 ## Resumen
 
-Kanso Koi 0.9 es un adaptador LoRA de bajo rango (rank 32) entrenado sobre la base cuantizada `mlx-community/Qwen3-1.7B-4bit`, desarrollado por BuilderHelm AI como componente del motor de dictado on-device ZenVoice. No es un modelo de propósito general: es un modelo especializado en la limpieza y el formateo de transcripciones crudas de voz a texto (ASR). Su función es recibir la salida en bruto de un motor de reconocimiento de voz y devolver texto escrito correcto: puntuación, mayúsculas, eliminación de muletillas y falsos arranques, normalización inversa de texto (ITN) de números, dinero, fechas, horas, porcentajes, correos, URLs y teléfonos, y reparación gramatical que preserva el significado.
+Kanso Koi 0.9 es un modelo de limpieza y formateo de dictado desarrollado por BuilderHelm AI (anteriormente publicado como ZenPolish v2.2) para su producto ZenVoice, una aplicación de dictado para macOS. No es un modelo de propósito general: es un ajuste fino mediante LoRA sobre Qwen3-1.7B en cuantización de 4 bits, especializado en transformar la salida cruda de un sistema de reconocimiento automático del habla (ASR) en texto escrito correcto. Su tarea concreta incluye restaurar puntuación y mayúsculas, eliminar muletillas y falsos arranques, aplicar normalización inversa de texto (números, dinero, fechas, horas, porcentajes, correos, URL y teléfonos) y reparar la gramática sin alterar el significado del hablante.
 
-El modelo es relevante por su relación calidad/tamaño: con solo 1.720.574.976 parámetros totales en el base (4 bits) y un adaptador bf16 de unos 70 MB, supera en todas las métricas publicadas a la variante de 4B del mismo autor (Satori 1.0 / v3.2). El paquete completo pesa 1,05 GB y alcanza 73 tok/s de decodificación en un Apple M5 con MLX 0.32.2, con un pico de memoria de 1,19 GB. Está pensado para ejecutarse íntegramente en local en Apple Silicon, sin conexión a servicios en la nube.
+El modelo se distribuye en un formato peculiar: un peso base de 4 bits (968 MB) más un adaptador LoRA en bf16 (70 MB) que debe aplicarse en caliente, sin fusionarse con los pesos base. El autor advierte explícitamente que fusionar el adaptador degrada el comportamiento en la normalización de dinero y la eliminación de muletillas. El paquete completo ocupa 1,05 GB y está pensado para ejecutarse íntegramente en el dispositivo mediante MLX sobre Apple Silicon, sin conexión a la nube.
 
-La arquitectura subyacente es Qwen3 (transformer decoder-only denso) de 1,7B, cuantizado a 4 bits, con el adaptador aplicado en vivo. La licencia es Apache-2.0 y el formato de publicación es MLX con safetensors; existe una variante GGUF de la versión 1.0 para llama.cpp.
+Su relevancia radica en que, según los datos publicados por el autor, este modelo de 1.700 millones de parámetros supera en todas las métricas al modelo anterior de 4B (v3) en la suite de evaluación de 234 filas, con una tasa de error de palabra (WER) del 9,9 % frente al 17,2 %. El contexto es el de un modelo de nicho, con 54 descargas, orientado a un caso de uso muy delimitado y desplegado en un ecosistema concreto (MLX, Apple Silicon).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (Qwen3), base cuantizada a 4 bits + adaptador LoRA rank 32 |
-| Parametros totales | 1.720.574.976 (base Qwen3-1.7B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Base 4-bit; adaptador en bf16 (revisiones anteriores: base 6-bit, adaptador fp32) |
-| Idiomas soportados | No disponible (la model card no declara lista de idiomas; los benchmarks y ejemplos son en ingles) |
-| Licencia | Apache-2.0 (base Qwen3-1.7B) |
-| Formato de pesos | Safetensors (MLX); variante GGUF disponible para la version 1.0 |
-| Tamano del paquete | 1,05 GB (base 968 MB + adaptador 70 MB) |
-| Libreria de inferencia | MLX (mlx-lm, mlx-swift-lm) |
-| Modelo base | mlx-community/Qwen3-1.7B-4bit |
-| Descargas | 230 |
-| Fecha de creacion | 2026-09-24 |
+| Arquitectura | Transformer decoder-only (Qwen3), ajuste fino mediante LoRA sobre base cuantizada en 4 bits |
+| Parametros totales | 1.720.574.976 (1,7B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Base en 4 bits (MLX); adaptador LoRA en bf16 |
+| Idiomas soportados | No disponible (la model card no declara idiomas; el entrenamiento y las evaluaciones están en inglés) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (MLX); base cuantizada + adaptador LoRA separado en `adapters/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza la arquitectura Qwen3 de 1,7B parámetros en configuración densa, cuantizada a 4 bits, sobre la que se aplica un adaptador LoRA con rank 32, alpha 64 y escala 2,0. El entrenamiento usó decaimiento coseno de 1e-4 a 1e-6, 100 pasos de warmup, dropout de 0,05 y 3.500 iteraciones sobre un corpus de 90.000 pares procedente de 10 fuentes: pares de limpieza de dictado y ASR real, muletillas intra-frase de DisfluencySpeech, entonación interrogativa de Hansard, ITN monetaria de transcripciones de llamadas de resultados, patrones combinados de muletilla y dinero de BudgieScribe, minería de exclamaciones de Gutenberg, objetivos expresivos de go_emotions, negativos de paso directo de identidad y el corpus reetiquetado de v2.1.
+La arquitectura subyacente es Qwen3-1.7B, un transformer decoder-only, cargado en su variante cuantizada a 4 bits publicada por mlx-community. Sobre esa base se entrena un adaptador LoRA con rango 32, alpha 64 y escala 2.0, con decaimiento coseno de la tasa de aprendizaje de 1e-4 a 1e-6, 100 pasos de calentamiento, dropout de 0,05 y 3.500 iteraciones. El adaptador se mantiene en bf16 y se aplica en tiempo de inferencia mediante `LoRAContainer` de mlx-swift-lm; el autor insiste en no fusionarlo con los pesos base.
 
-La innovación técnica principal no está en la arquitectura sino en el pipeline de datos y en las políticas de consistencia de etiquetas: borrado de muletillas en medio de frase, conversión de todas las cantidades monetarias a formato `$`, preservación de exclamaciones y normalización de mayúsculas al inicio de frase. Un detalle operativo crítico documentado por el autor es que el adaptador **no debe fusionarse** con los pesos base: la fusión daña de forma medible el comportamiento en ITN monetaria y en borrado de muletillas, por lo que debe cargarse en vivo mediante `LoRAContainer` en mlx-swift-lm o `adapter_path` en mlx-lm. La revisión actual corrige la base a la Qwen3-1.7B-4bit limpia sobre la que se entrenó el adaptador y almacena este en bf16, lo que reduce el paquete un 32 %, acelera la decodificación un 40 % y mejora la precisión respecto a la revisión `53bd03b`.
+El corpus de entrenamiento consta de aproximadamente 90.000 pares procedentes de diez fuentes: pares de limpieza de dictado y de ASR real, muletillas intraoracionales de DisfluencySpeech, entonación interrogativa de Hansard, normalización de cantidades monetarias de transcripciones de llamadas de resultados empresariales, patrones combinados de muletillas y dinero de BudgieScribe, minería de exclamaciones de Gutenberg, objetivos expresivos de go_emotions, negativos de identidad (passthrough) y el corpus reetiquetado de v2.1. Se aplican políticas de consistencia de etiquetas: eliminación de muletillas intraoracionales, dinero siempre en formato `$`, exclamaciones preservadas y mayúscula al inicio de oración. No se documenta uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Restauración de puntuación y mayúsculas en transcripciones ASR crudas.
-- Eliminación de muletillas, tanto al inicio como en medio de frase.
-- Eliminación de falsos arranques (repeticiones y reinicios de frase).
-- Normalización inversa de texto (ITN): números, importes monetarios, fechas, horas, porcentajes, correos electrónicos, URLs y números de teléfono.
+- Limpieza de dictado: restauración de puntuación y mayúsculas en texto procedente de ASR.
+- Eliminación de muletillas al inicio y en medio de la oración, y de falsos arranques.
+- Normalización inversa de texto: números, cantidades monetarias, fechas, horas, porcentajes, correos electrónicos, URL y números de teléfono.
 - Reparación gramatical que preserva el significado y las palabras del hablante.
-- Ajuste de mayúsculas y tono según una línea de contexto `app:` opcional.
-- Modo sin razonamiento explícito (`enable_thinking=False`) para minimizar latencia.
-- Inferencia totalmente on-device en Apple Silicon mediante MLX.
-- No dispone de tool calling, function calling, capacidades de agente, visión ni audio; es un modelo de transformación de texto de un solo paso.
+- Adaptación de tono y capitalización según una línea de contexto `app:` proporcionada en el prompt.
+- Modo sin razonamiento explícito: la plantilla de chat se aplica con `enable_thinking=False`; el autor no documenta el modo de razonamiento de Qwen3 para esta tarea.
+- No se documenta soporte de tool calling, function calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- Dictado en aplicaciones de escritorio y móviles: el modelo se sitúa entre el motor ASR y el campo de texto del usuario para devolver texto listo para enviar, con puntuación y mayúsculas correctas, sin salir del dispositivo. Es adecuado por su huella de 1,05 GB y su pico de memoria de 1,19 GB.
-- Notas de reuniones y llamadas: convierte transcripciones de llamadas de resultados o reuniones en actas legibles, con importes monetarios normalizados a formato `$` y sin muletillas, gracias al entrenamiento específico con corpus de earnings calls.
-- Accesibilidad y entrada por voz: usuarios con movilidad reducida que dependen del dictado obtienen texto con formato correcto y sin ruido conversacional, lo que reduce la corrección manual posterior.
-- Procesamiento por lotes de transcripciones archivadas: limpieza de grandes volúmenes de transcripciones ASR ya generadas, con decodificación greedy a temperatura 0 para resultados deterministas y reproducibles.
-- Transcripción de entrevistas y periodismo: recuperación de citas textuales con falsos arranques eliminados y puntuación restaurada, preservando el significado original del hablante.
-- Integración en apps macOS nativas: mediante mlx-swift-lm y `LoRAContainer` se puede embeber el par base + adaptador en una aplicación Swift sin infraestructura de servidor.
-- Preprocesado para pipelines de NLP posteriores: el texto normalizado (fechas, correos, URLs, teléfonos en forma escrita) mejora la calidad de etapas posteriores de extracción de entidades o indexación.
+- Dictado en dispositivo para macOS: integrado en ZenVoice, el modelo recibe la salida cruda del ASR y devuelve texto listo para insertar en cualquier aplicación, con una huella de 1,05 GB y 1,19 GB de memoria pico que cabe holgadamente en un Mac con Apple Silicon.
+- Normalización de actas y notas de reuniones: convierte expresiones habladas de dinero, fechas y horas en sus formas escritas (`dos mil quinientos dólares con cincuenta` → `$2,500.50`), lo que resulta adecuado para transcripciones de llamadas de resultados o reuniones financieras.
+- Postprocesado de transcripciones ASR en pipelines propios: al ser un modelo pequeño y determinista con decodificación greedy (temperatura 0.0), puede insertarse como etapa de limpieza entre el motor ASR y el almacenamiento del texto.
+- Limpieza de correos y mensajes dictados: la normalización de direcciones de correo y URL evita errores típicos del dictado por voz en clientes de correo y mensajería.
+- Preparación de subtítulos y guiones: la restauración de puntuación y mayúsculas y la preservación de exclamaciones permiten generar subtítulos legibles a partir de audio transcrito.
+- Ajuste de tono por aplicación: la línea `app:` del prompt permite adaptar la capitalización y el registro al contexto (por ejemplo, un chat informal frente a un documento formal), útil en asistentes de escritura integrados en el sistema operativo.
 
 ## Benchmarks y rendimiento
 
-Suite de 500 dictados (`eval_v500`, control de fuga de datos), decodificación greedy, Apple M5, MLX 0.32.2. La columna "revisión anterior" corresponde a `53bd03b`:
+Suite de 500 dictados (`eval_v500`, control de fuga), decodificación greedy, Apple M5, MLX 0.32.2. La columna "Subida anterior" corresponde a la revisión `53bd03b`:
 
-| Metrica | Esta revision | Revision anterior |
+| Metrica | Esta revision | Subida anterior |
 |---|---|---|
 | WER | 5,5 % | 6,7 % |
-| Exact match | 65,8 % | 53,6 % |
-| Punct F1 | 0,863 | 0,759 |
-| Sentence-start | 94,4 % | 91,6 % |
+| Coincidencia exacta | 65,8 % | 53,6 % |
+| F1 de puntuacion | 0,863 | 0,759 |
+| Inicio de oracion correcto | 94,4 % | 91,6 % |
 | Tamano del paquete | 1,05 GB | 1,55 GB |
 | Memoria pico | 1,19 GB | 1,77 GB |
 | Velocidad de decodificacion | 73 tok/s | 51 tok/s |
 
 Suite de 234 filas con control de fuga, publicada para v2.2:
 
-| Metrica | v2.2 (Koi 0.9) | v3 (4B) | v2.1 | v2 | Qwen3-1.7B stock |
+| Metrica | v2.2 | v3 (4B) | v2.1 | v2 | Qwen3-1.7B original |
 |---|---|---|---|---|---|
 | WER | 9,9 % | 17,2 % | 12,6 % | 30,5 % | 11,0 % |
-| Exact match | 50,4 % | 41,0 % | 29,9 % | 23,1 % | 5,0 % |
-| Punct F1 | 0,832 | 0,750 | 0,573 | 0,649 | 0,634 |
-| Casing acc | 98,3 % | 95,6 % | 97,0 % | 92,4 % | 96,3 % |
-| Sent-start | 90,9 % | 80,7 % | 86,2 % | 62,1 % | 74,9 % |
+| Coincidencia exacta | 50,4 % | 41,0 % | 29,9 % | 23,1 % | 5,0 % |
+| F1 de puntuacion | 0,832 | 0,750 | 0,573 | 0,649 | 0,634 |
+| Precision de mayusculas | 98,3 % | 95,6 % | 97,0 % | 92,4 % | 96,3 % |
+| Inicio de oracion correcto | 90,9 % | 80,7 % | 86,2 % | 62,1 % | 74,9 % |
 | Alucinacion | 0,0–7,2 % | 10,8 % | 7,2 % | 23,0 % | 0,9 % |
 
-Con el adaptador en bf16, esta revisión obtiene WER 9,7 %, exact match 50,4 % y Punct F1 0,831 sobre las mismas 234 filas.
+La revisión actual, con adaptador en bf16, obtiene WER 9,7 %, coincidencia exacta 50,4 % y F1 de puntuación 0,831 en las mismas 234 filas.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: pico de 1,19 GB documentado en Apple M5; el paquete en disco ocupa 1,05 GB.
-- GPU recomendadas: Apple Silicon (M1 en adelante) con MLX; el benchmark oficial se ejecutó en un M5.
-- Cabe en GPU de consumo: sí, en cualquier Mac con Apple Silicon; no está pensado para CUDA. Para la variante GGUF de la versión 1.0, llama.cpp permite ejecución en CPU y GPU convencionales, aunque no se publican cifras de rendimiento para ese backend.
-- Opciones de despliegue: mlx-lm (Python) y mlx-swift-lm (Swift, con `LoRAContainer`); llama.cpp/Ollama vía la variante GGUF de Kanso-Koi-1.0.
-- Latencia y throughput: 73 tok/s de decodificación en Apple M5 con MLX 0.32.2 y decodificación greedy.
-- Advertencia de despliegue: cargar siempre el adaptador sobre la base sin fusionar; la fusión degrada la calidad.
+- VRAM/memoria unificada estimada: 1,19 GB de memoria pico en inferencia (dato medido por el autor en Apple M5).
+- Plataforma: exclusivamente Apple Silicon mediante MLX; no se distribuyen pesos GGUF ni safetensors estándar para CUDA.
+- GPU recomendadas: no aplica en el sentido convencional; el modelo está diseñado para chips Apple (M1 en adelante, medido en M5).
+- Cabe en cualquier Mac con Apple Silicon; no se documenta soporte para GPU de consumo NVIDIA ni para CPU x86.
+- Opciones de despliegue: `mlx-lm` en Python (carga de base + adaptador con `adapter_path`) y `mlx-swift-lm` (`LoRAContainer`) para aplicaciones nativas; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento: 73 tok/s de decodificación en Apple M5 con decodificación greedy; el autor indica que la revisión actual decodifica aproximadamente un 40 % más rápido que la anterior.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | WER (suite 234) | Exact match | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Kanso Koi 0.9 (este) | 1,7B (4-bit) + LoRA | No disponible | 9,9 % | 50,4 % | Apache-2.0 | MLX en HF; GGUF en v1.0 |
-| Kanso Satori 1.0 (v3.2, 4B) | 4B | No disponible | 17,2 % | 41,0 % | Apache-2.0 | MLX en HF |
-| ZenPolish v2.1 (Koi 0.9 anterior) | 1,7B | No disponible | 12,6 % | 29,9 % | Apache-2.0 | MLX en HF |
-| Qwen3-1.7B stock | 1,7B | No disponible | 11,0 % | 5,0 % | Apache-2.0 | MLX en HF |
+| Modelo | Parametros | Contexto | WER (suite 234) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kanso Koi 0.9 (esta revision) | 1,7B (LoRA sobre 4 bits) | No disponible | 9,7 % | Apache-2.0 | Hugging Face, MLX |
+| Kanso Satori 0.9 / v3 | 4B | No disponible | 17,2 % | Apache-2.0 | Hugging Face, MLX |
+| ZenPolish v2.1 (Koi anterior) | 1,7B | No disponible | 12,6 % | Apache-2.0 | Hugging Face, MLX |
+| Qwen3-1.7B original | 1,7B | No disponible | 11,0 % | Apache-2.0 | Hugging Face, MLX |
 
-La comparación se limita a variantes del mismo autor y a la base sin ajustar, que son los únicos datos publicados en la información disponible; no hay cifras de modelos de terceros para esta tarea específica.
+La comparativa se limita a la propia familia del autor y a la base Qwen3, que son los únicos datos publicados. No se dispone de comparaciones con modelos de limpieza de dictado de otros proveedores.
 
 ## Limitaciones y advertencias
 
-- Modelo de tarea única: no es un asistente conversacional ni un modelo de propósito general; fuera de la limpieza de dictado su comportamiento no está caracterizado.
-- Idiomas: la model card no declara idiomas soportados y todos los benchmarks y ejemplos son en inglés; el rendimiento en castellano no está verificado.
-- Alucinación: la suite de 234 filas reporta un rango de 0,0–7,2 %, es decir, existe riesgo no nulo de introducir o alterar contenido respecto a la transcripción original.
-- Longitud de contexto: no documentada; las transcripciones largas pueden requerir troceado previo.
-- Fusión del adaptador: fusionar el LoRA con los pesos base degrada de forma medible la ITN monetaria y el borrado de muletillas; es un requisito operativo, no una recomendación.
-- Dependencia de plataforma: la publicación principal es MLX, ligada a Apple Silicon; otros entornos requieren la variante GGUF.
-- Licencia: Apache-2.0 permite uso comercial, pero la atribución de las fuentes de datos de entrenamiento (MIT/Apache-2.0/CC-BY-4.0/CC0) figura en el repositorio ZenVoice y conviene revisarla antes de redistribuir.
-- Historial de revisiones: la base cambió el 2026-10-22; revisiones fijadas anteriores a `53bd03b` usan una base de 6 bits distinta y no son comparables en rendimiento.
+- Modelo de nicho: no es un asistente conversacional ni un modelo de propósito general; su uso fuera de la limpieza de dictado no está evaluado.
+- Idioma: la model card no declara idiomas soportados y todas las evaluaciones están en inglés; el rendimiento en castellano no está documentado.
+- Alucinación: el autor reporta un rango de 0,0–7,2 % en la suite de 234 filas, medido como introducción de contenido no presente en la entrada; es un riesgo relevante en producción.
+- El adaptador no debe fusionarse con los pesos base: el autor documenta que la fusión daña mediblemente la normalización de dinero y la eliminación de muletillas.
+- Dependencia de plataforma: requiere MLX y Apple Silicon; no hay pesos para CUDA, GGUF ni despliegue en servidores Linux convencionales.
+- Longitud de contexto no documentada; no se garantiza el comportamiento en dictados muy largos.
+- Licencia Apache-2.0 para los pesos; los datos de entrenamiento son de fuentes MIT, Apache-2.0, CC-BY-4.0 y CC0, con lista de atribuciones en el repositorio de ZenVoice.
+- Advertencia de nombres: el modelo se publicó anteriormente como ZenPolish v2.2 y como `imYChaudhary22/Kanso-Koi-0.9`; los enlaces antiguos redirigen, pero las revisiones fijadas pueden apuntar a versiones distintas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BuilderHelm/Kanso-Koi-0.9
-- Version 1.0 (MLX): https://huggingface.co/BuilderHelm/Kanso-Koi-1.0
-- Version 1.0 en GGUF: https://huggingface.co/BuilderHelm/Kanso-Koi-1.0-GGUF
 - Perfil del autor: https://huggingface.co/BuilderHelm
-- Web de ZenVoice: https://getzenvoice.com
-- Descarga de ZenVoice para Mac: https://getzenvoice.com/download
 - Modelo base: https://huggingface.co/mlx-community/Qwen3-1.7B-4bit
-- Licencia del base Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/LICENSE
+- Licencia del base Qwen3: https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/LICENSE
+- Página de ZenVoice: https://getzenvoice.com
+- Descarga de ZenVoice para Mac: https://getzenvoice.com/download

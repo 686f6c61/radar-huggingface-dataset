@@ -2,85 +2,90 @@
 
 ## Resumen
 
-Qwen3 1.7B Vietnamese Math SFT es un adaptador LoRA (no un modelo completo) desarrollado por el usuario sanim05 sobre el modelo base Qwen/Qwen3-1.7B de Alibaba. Su proposito es especializar un modelo de 1.700 millones de parametros en la resolucion de problemas matematicos en vietnamita, siguiendo un formato de respuesta paso a paso con la respuesta final delimitada por etiquetas answer. El repositorio contiene unicamente los pesos del adaptador y el tokenizer, con un tamano total de 0,3 GB.
+El modelo `sanim05/qwen3-1.7b-vietnamese-math-sft-20261207` es un adaptador LoRA de ajuste supervisado (SFT) sobre el modelo base Qwen3-1.7B, especializado en la resolución de problemas matemáticos en vietnamita. Lo desarrolla el usuario sanim05 y se publica bajo licencia Apache 2.0. No se trata de un modelo completo, sino de un adaptador PEFT (0,3 GB) que debe cargarse sobre los pesos originales de Qwen3-1.7B; el repositorio incluye también el tokenizador.
 
-El entrenamiento se realizo mediante dos pasadas consecutivas de SFT (supervised fine-tuning) de una epoca cada una sobre un subconjunto filtrado del dataset Vietnamese MetaMathQA 40K, con QLoRA de 4 bits, rango 16 y alpha 32. El adaptador se publica bajo licencia Apache 2.0 y esta pensado como material de investigacion experimental, no como un sistema listo para produccion.
+El problema que aborda es la brecha de razonamiento matemático en vietnamita para modelos pequeños: parte de un transformer denso de 1.700 millones de parámetros con contexto nativo de Qwen3 y lo afina con datos de instrucción matemática traducidos al vietnamita. La relevancia es doble: por un lado, demuestra un flujo de trabajo reproducible de QLoRA de bajo coste (entrenado en Modal A100) sobre una base compacta; por otro, sirve como referencia experimental para evaluar técnicas de test-time scaling en matemáticas elementales en vietnamita.
 
-Su relevancia radica en que demuestra un flujo de trabajo reproducible de especializacion linguistica y de dominio sobre un modelo pequeno de la familia Qwen3, con codigo de entrenamiento publico. No obstante, el propio autor advierte de fallos frecuentes en la generacion de la etiqueta de respuesta y de errores aritmeticos, lo que limita su uso directo.
+Es un artefacto de investigación con descargas muy bajas (45) y una sola valoración positiva, por lo que debe tratarse como una prueba de concepto más que como un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen3 (adaptador, no modelo completo) |
-| Parametros totales | 1.700 millones en el modelo base; el adaptador LoRA se suma sobre el (rango 16, alpha 32) |
+| Arquitectura | Transformer denso (Qwen3) con adaptador LoRA (PEFT) |
+| Parametros totales | 1.700 millones (modelo base Qwen3-1.7B); el adaptador LoRA es de rango 16 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen3-1.7B) |
-| Tipos de cuantizacion | base entrenado con QLoRA de 4 bits; el adaptador se distribuye en safetensors (precision original del adaptador) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3-1.7B) |
+| Tipos de cuantizacion | Base entrenada en 4-bit QLoRA; pesos del adaptador en safetensors (no se listan GGUF ni otras cuantizaciones) |
 | Idiomas soportados | vietnamita (vi) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT), mas tokenizer |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador LoRA PEFT) + tokenizador |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3-1.7B, un transformer decoder-only de la familia Qwen3. El ajuste se realizo con QLoRA: el modelo base se cuantizo a 4 bits durante el entrenamiento y se entrenaron adaptadores de bajo rango con rango 16, alpha 32 y `use_rslora=False`. La tasa de aprendizaje fue 1e-4 con semilla 42, y el entrenamiento se ejecuto en una GPU A100 en Modal.
+El adaptador se aplica sobre Qwen3-1.7B, un transformer denso de la familia Qwen3. El entrenamiento se realizó con QLoRA de 4 bits sobre la base, con rango LoRA 16, alpha 32, `use_rslora=False`, learning rate 1e-4 y semilla 42. Se ejecutaron dos pasadas consecutivas de SFT de una época cada una sobre el mismo split: la segunda continuó desde el adaptador de la primera, no desde el modelo base. El adaptador publicado corresponde a la segunda pasada (8 de diciembre de 2026), aunque el nombre del repositorio conserva la fecha de la primera.
 
-Los datos proceden del dataset 5CD-AI/Vietnamese-meta-math-MetaMathQA-40K-gg-translated, una traduccion al vietnamita de MetaMathQA. Tras filtrado y particion, se usaron 25.947 ejemplos de entrenamiento y 1.476 de validacion. Se realizaron dos pasadas SFT consecutivas de una epoca cada una sobre la misma particion; la segunda paso continuo desde el primer adaptador, no desde el modelo base. No se incluyen pesos de PPO ni estado del optimizador. El formato de entrenamiento instruye al modelo a resolver en vietnamita, mostrar el razonamiento paso a paso y encerrar la respuesta final en etiquetas answer.
+Los datos provienen del dataset `5CD-AI/Vietnamese-meta-math-MetaMathQA-40K-gg-translated`; tras filtrado y partición se usaron 25.947 ejemplos de entrenamiento y 1.476 de validación. El entrenamiento se ejecutó en Modal A100. El repositorio público solo contiene ficheros de inferencia: no incluye datos crudos, estado del optimizador ni artefactos PPO. La pérdida de entrenamiento se registró cada 20 pasos de optimizador y la de validación cada 50 pasos, pero solo se publica la gráfica de la primera época.
 
 ## Capacidades
 
-- Generacion de texto conversacional en vietnamita con formato de chat (chat template de Qwen3).
-- Resolucion de problemas matematicos de tipo aritmetico y algebraico elemental, con razonamiento paso a paso.
-- Produccion de respuestas finales delimitadas mediante etiquetas answer cuando el modelo las genera correctamente.
-- Seguimiento de instrucciones con ejemplos few-shot incluidos en el prompt (el ejemplo de la model card usa un problema resuelto como referencia).
-- Inferencia en CPU o GPU mediante Transformers y PEFT; el autor indica que en CPU es posible pero lenta para un modelo de 1.7B.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo thinking.
+- Generación de texto conversacional en vietnamita con formato de chat (chat template de Qwen3).
+- Resolución de problemas matemáticos elementales paso a paso, con instrucción explícita de presentar el razonamiento y encapsular la respuesta final en la etiqueta `answer`.
+- Formato de respuesta estructurado mediante la etiqueta `answer` (no se mencionan etiquetas think en la model card).
+- Aprendizaje por few-shot dentro del prompt: el ejemplo de la model card incluye un problema resuelto como referencia.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso más allá del encadenamiento de pasos matemáticos.
+- No se documentan capacidades de visión, audio ni thinking mode.
+- Multilingüismo limitado al vietnamita según la metadata del modelo.
 
 ## Casos de uso
 
-- Prototipado de tutoria matematica en vietnamita: el adaptador puede generar explicaciones paso a paso para problemas aritmeticos sencillos, util para validar un pipeline de SFT antes de escalar a modelos mayores.
-- Generacion de datos sinteticos de razonamiento matematico en vietnamita: sirve como generador de borradores de soluciones que luego se filtran y verifican manualmente.
-- Investigacion en especializacion linguistica con QLoRA: el repositorio y el codigo de entrenamiento permiten reproducir el flujo sobre el mismo dataset y comparar hiperparametros (rango, alpha, numero de pasadas).
-- Evaluacion de adaptadores de bajo rango: util como caso de estudio de como dos pasadas SFT consecutivas afectan al comportamiento de un modelo pequeno.
-- Educacion y demos interactivas: puede integrarse en un cuaderno o demo local con Transformers para mostrar resolucion de problemas en vietnamita, siempre con verificacion humana.
-- Base para un ajuste posterior (por ejemplo, DPO o RLHF): el adaptador puede servir como punto de partida para experimentos de alineacion sobre tareas matematicas en vietnamita.
+- Tutoría de matemáticas elementales en vietnamita: el adaptador genera soluciones paso a paso para problemas aritméticos y algebraicos sencillos, adecuado para prototipos de asistentes educativos en ese idioma.
+- Generación de ejercicios resueltos: con el formato de prompt de la model card se pueden producir pares problema-solución para material didáctico, revisando siempre la aritmética por las limitaciones declaradas.
+- Evaluación de técnicas de test-time scaling: el modelo sirve como sujeto de experimentos (por ejemplo, comparación de estrategias de muestreo o verificación) en el contexto de matemáticas elementales en vietnamita, tal como sugiere la literatura encontrada.
+- Investigación sobre SFT de bajo coste: el flujo QLoRA de dos pasadas sobre A100 con Modal es reproducible y útil para estudiar el efecto de pasadas consecutivas de SFT en modelos pequeños.
+- Clasificación y reescritura de enunciados matemáticos: al estar afinado sobre instrucciones matemáticas en vietnamita, puede reformular o normalizar problemas antes de pasarlos a un modelo mayor.
+- Filtrado y aumento de datasets: puede generar candidatos de solución para el dataset MetaMathQA vietnamita y usarse en un pipeline de anotación asistida, con verificación posterior.
+- Despliegue en hardware modesto: al ser un adaptador sobre una base de 1.700 millones de parámetros, cabe en GPU de consumo para pruebas locales de inferencia en vietnamita.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye una gráfica de pérdida de la primera época de SFT; no hay cifras de MMLU, GSM8K ni de conjuntos matemáticos en vietnamita.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 1.7B en float16 requiere aproximadamente 3,4 GB solo para pesos, mas overhead de activaciones y cache KV; en 4 bits se reduce a alrededor de 1 GB para pesos. El adaptador anade una cantidad marginal.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para float16 (RTX 3060, RTX 4060, RTX 4090); A100 o H100 no son necesarias para inferencia, solo se usaron para entrenamiento.
-- Cabe en GPU de consumo: si, en tarjetas con 6 GB o mas en float16 y en tarjetas con 4 GB o mas usando cuantizacion del modelo base.
-- Opciones de despliegue: Transformers + PEFT (metodo documentado por el autor); no se documenta soporte directo en vLLM, llama.cpp, Ollama o TGI para este adaptador concreto, aunque podria fusionarse el adaptador en el modelo base y convertirse a GGUF con herramientas externas.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El autor solo senala que la inferencia en CPU es lenta para un modelo de 1.7B.
+- El adaptador LoRA ocupa 0,3 GB; los requisitos reales vienen del modelo base Qwen3-1.7B.
+- VRAM estimada para inferencia: aproximadamente 3,5-4 GB en FP16 para la base de 1.700 millones de parámetros, más el adaptador; en 4 bits, en torno a 1,5-2 GB.
+- GPU recomendadas: A100 (usada en entrenamiento), H100 o RTX 4090 para inferencia holgada; una RTX 3060 de 12 GB o similar es suficiente para FP16.
+- Cabe en GPU de consumo: sí, en tarjetas con 6 GB o más en FP16 y desde 4 GB en cuantización de 4 bits.
+- Opciones de despliegue: Transformers + PEFT (flujo documentado en la model card), vLLM y TGI (previo fusionado del adaptador con la base), llama.cpp u Ollama (requieren convertir el modelo fusionado a GGUF, no incluido en el repositorio).
+- Latencia y throughput: no disponibles. La model card advierte que la inferencia en CPU es posible pero lenta para un modelo de 1.700 millones de parámetros.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3 1.7B Vietnamese Math SFT (este) | 1.7B (base) + adaptador LoRA | no disponible | Apache 2.0 | Hugging Face (adaptador) | Especializado en matematicas en vietnamita; experimental |
-| Qwen/Qwen3-1.7B (base) | 1.7B | no disponible en esta ficha | Apache 2.0 | Hugging Face | Modelo generalista multilingue sin especializacion matematica en vietnamita |
-| Adaptadores comunitarios de matematicas sobre modelos pequenos | variable | variable | variable | Hugging Face | No se dispone de datos comparativos verificados en la informacion proporcionada |
+| sanim05/qwen3-1.7b-vietnamese-math-sft-20261207 | 1,7 B (base) + LoRA r16 | no disponible | Matemáticas en vietnamita (SFT) | apache-2.0 | Hugging Face, 45 descargas |
+| Qwen/Qwen3-1.7B (base) | 1,7 B | no disponible en la informacion proporcionada | Propósito general multilingüe | apache-2.0 | Hugging Face, ampliamente usado |
+| Alternativas de matemáticas en vietnamita de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de resultados de benchmarks comparativos verificados para establecer una comparacion cuantitativa con alternativas.
+No se dispone de datos de rendimiento comparativos entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador experimental de investigacion, no un modelo listo para produccion.
-- Falla con frecuencia al generar la etiqueta answer requerida dentro de los 384 tokens de generacion.
-- Puede cometer errores aritmeticos; el autor recomienda verificar los calculos antes de usar la salida.
-- Los datos de entrenamiento son traducciones automaticas de MetaMathQA, y el filtrado no garantiza eliminar todos los problemas casi duplicados entre fuentes.
-- El soporte linguistico se limita al vietnamita; el rendimiento en otros idiomas no esta documentado.
-- No se incluyen pesos de PPO ni estado del optimizador; el repositorio contiene solo archivos de inferencia.
-- Aunque la licencia es Apache 2.0, el uso comercial deberia acompanarse de evaluacion propia dada la naturaleza experimental del adaptador.
-- Riesgo de alucinacion en pasos intermedios del razonamiento matematico, especialmente en problemas que exceden el dominio del dataset de entrenamiento.
+- Es un adaptador experimental de investigación, no un modelo listo para producción; la model card lo declara explícitamente.
+- Frecuentemente no produce la etiqueta `answer` requerida dentro de los 384 tokens de generación configurados en el ejemplo.
+- Puede cometer errores aritméticos; hay que verificar los cálculos antes de usar la salida.
+- Los datos de entrenamiento son instrucciones matemáticas traducidas y el filtrado no garantiza eliminar todos los problemas casi duplicados entre fuentes.
+- Solo se declara soporte de vietnamita; el rendimiento en castellano u otros idiomas no está documentado.
+- No se publican datos crudos, estado del optimizador ni artefactos PPO, lo que limita la reproducibilidad exacta del entrenamiento.
+- La licencia Apache 2.0 permite uso comercial, pero la ausencia de benchmarks y las limitaciones declaradas desaconsejan su uso en producción sin una evaluación propia.
+- Riesgo de sesgos y alucinaciones inherente al modelo base y al dataset traducido; no se documenta ninguna mitigación específica.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/sanim05/qwen3-1.7b-vietnamese-math-sft-20261207
+- Modelo en Hugging Face: https://huggingface.co/sanim05/qwen3-1.7b-vietnamese-math-sft-20261207
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
 - Dataset de entrenamiento: https://huggingface.co/datasets/5CD-AI/Vietnamese-meta-math-MetaMathQA-40K-gg-translated
-- Codigo y procedimiento de entrenamiento: https://github.com/Tuancoolboy/Qwen1.7B-SFT-RLHF
+- Repositorio de código y procedimiento: https://github.com/Tuancoolboy/Qwen1.7B-SFT-RLHF
+- Paper relacionado sobre razonamiento matemático en vietnamita con Qwen3-1.7B: http://go/v1/AUsnxFSgaInPaxyczAHseKxjwqM2Duqm02pHvvJSgZAbIVfwDrU-zumrlGddf2TLs-kq86IbCMRsvudriMdXnMUUmdm_KWIPwW1XlNkvMz1qKeE0eVOb-ENIP9ITPWl1VFsaLSG9g_zdjVVzmRWH-G8-Qko8Xg7kwFiTGFSyE6G_DydCW5ifQi56yzzHqicXP_MD

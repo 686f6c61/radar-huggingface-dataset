@@ -2,108 +2,100 @@
 
 ## Resumen
 
-El modelo `feignOP/news-headline-bilstm-pointer` es un sistema seq2seq entrenado desde cero para generar titulares de noticias a partir de resumenes cortos de Inshorts (aproximadamente 60 palabras). Lo desarrolla el usuario independiente feignOP como parte de un estudio comparativo sobre generacion de titulares, y se publica como checkpoint de PyTorch (0,2 GB) bajo licencia MIT. No es un modelo de lenguaje de proposito general: es un generador de titulares especializado, de dominio muy acotado y tamano minimo (7,56 millones de pesos entrenables).
+El modelo `feignOP/news-headline-bilstm-pointer` es un sistema seq2seq para la generación automática de titulares de noticias a partir de resúmenes informativos de aproximadamente 60 palabras. Lo desarrolla el usuario feignOP y se entrena desde cero sobre 86.312 artículos del dataset Inshorts, empleando una arquitectura clásica de BiLSTM con atención de Bahdanau y un mecanismo pointer-generator con cobertura, siguiendo el trabajo de See et al. (2017). No es un transformer ni un modelo de lenguaje generativo: es un modelo supervisado de resumen abstractivo-extractivo orientado específicamente a titulares.
 
-La arquitectura combina un encoder BiLSTM de 256 unidades por direccion con un decoder LSTM residual de 2 capas y atencion de Bahdanau, sobre embeddings FastText congelados de 300 dimensiones. La innovacion principal es el mecanismo pointer-generator con loss de cobertura (See et al., 2017), que permite copiar nombres propios y palabras raras directamente del articulo de entrada y penaliza la atencion repetida.
+La relevancia del modelo es fundamentalmente metodológica y educativa. Frente a la tendencia dominante de adaptar modelos de lenguaje de gran escala, este checkpoint demuestra que una arquitectura recurrente compacta con embeddings FastText congelados y un mecanismo de copia puede obtener métricas razonables (BERTScore 0.908, chrF 42.7) en una tarea muy acotada. Su tamaño reducido (67.226.170 parámetros totales según safetensors, de los cuales solo 16,2 millones son entrenables) lo hace viable en hardware modesto.
 
-Es relevante ahora como referencia reproducible de que un modelo RNN pequeno con pointer y coverage puede alcanzar BERTScore F1 de 0,8960 en su dominio, aunque con BLEU de solo 9,69 y chrF de 37,62, y con titulares a menudo agramaticales. El propio autor recomienda un adaptador LoRA sobre Flan-T5-large del mismo proyecto cuando la calidad es prioritaria. No hay datos de contexto maximo, cuantizacion ni soporte multilingue mas alla del ingles.
+El modelo está pensado para inglés y para el dominio concreto de noticias breves al estilo Inshorts (inglés indio). No dispone de ventana de contexto en el sentido de los transformers modernos: procesa una única entrada de ~60 palabras y emite un titular. Su utilidad principal es como línea base reproducible y como referencia frente a alternativas neuronales más grandes del mismo proyecto, como el adaptador LoRA sobre Flan-T5.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Seq2seq encoder-decoder: BiLSTM (256 unidades por direccion) + decoder LSTM residual de 2 capas (256) con atencion de Bahdanau y pointer-generator con coverage |
-| Parametros totales | 7,56 millones de pesos entrenables |
+| Arquitectura | Seq2seq BiLSTM + atención Bahdanau + pointer-generator con coverage |
+| Parametros totales | 67.226.170 (16,2 M entrenables + 51,0 M de embeddings congelados) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (entrada de aproximadamente 60 palabras segun la model card) |
-| Tipos de cuantizacion | No disponible (checkpoint PyTorch en punto flotante) |
-| Idiomas soportados | Ingles (ingles indio de noticias Inshorts) |
+| Longitud de contexto | Entrada de ~60 palabras (resumen Inshorts); sin ventana formal especificada |
+| Tipos de cuantizacion | No disponible (checkpoint PyTorch en fp32; no se documentan variantes GGUF/INT8) |
+| Idiomas soportados | Inglés (inglés indio de noticias) |
 | Licencia | MIT |
-| Formato de pesos | Checkpoint PyTorch (`.pt`) + matrices de embeddings NumPy (`.npy`) + `config.json` |
+| Formato de pesos | PyTorch `.pt` y `safetensors`, más matrices FastText en `.npy` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el esquema clasico de seq2seq con atencion. El encoder es una BiLSTM de 256 unidades por direccion; el decoder es una LSTM residual de 2 capas de 256 unidades con atencion de Bahdanau. Los embeddings de entrada y salida son vectores FastText `crawl-300d-2M-subword` congelados, escalados por 13, con tokenizacion Moses sensible a mayusculas. La salida incorpora un mecanismo pointer-generator (See et al., 2017) que permite copiar tokens directamente del articulo fuente, y una loss de cobertura con lambda = 1 para evitar la atencion repetida sobre las mismas posiciones.
+El codificador es una BiLSTM de 256 unidades por dirección; el decodificador es una LSTM residual de dos capas con 256 unidades y atención de Bahdanau. Los embeddings de entrada y salida son vectores FastText crawl-300d-2M-subword congelados, escalados por un factor de 13, con tokenización Moses sensible a mayúsculas. La capa de salida cubre un vocabulario de titulares de 48.765 palabras. El mecanismo pointer-generator permite copiar nombres y palabras raras directamente del artículo, y la pérdida de coverage (λ = 1) penaliza la atención repetida para mitigar la repetición de contenido.
 
-El entrenamiento se realizo desde cero sobre 8.000 articulos del dataset `nis12ram/Inshorts-ds` (resumenes cortos de noticias en ingles indio). No se menciona uso de RLHF, DPO ni preentrenamiento previo del cuerpo del modelo: solo los embeddings FastText estan preentrenados y congelados. La decodificacion usa beam search de anchura 10, penalizacion de longitud 0,6, prohibicion de pares de palabras repetidos y prohibicion de repetir una palabra inmediatamente despues de si misma. El checkpoint subido corresponde a la semilla 42 y a la epoca con mejor BERTScore de validacion.
+El entrenamiento se realizó desde cero sobre 86.312 artículos (todos los artículos limpios del dataset tras un split 80/10/10) con una única semilla (42). La decodificación emplea beam search de tamaño 10, penalización de longitud de 0,6 y restricciones para evitar pares de palabras repetidos y palabras duplicadas consecutivas. No se documenta uso de RLHF ni DPO; es un modelo puramente supervisado con función de pérdida NLL más coverage.
 
 ## Capacidades
 
-- Generacion de titulares de noticias en ingles a partir de resumenes de aproximadamente 60 palabras.
-- Copia de nombres propios y entidades raras del texto fuente mediante el mecanismo pointer-generator.
-- Control de repeticiones mediante loss de cobertura y restricciones de decodificacion (sin pares repetidos, sin repeticion inmediata).
-- Decodificacion por beam search (anchura 10) con penalizacion de longitud configurable.
+- Generación de titulares de noticias en inglés a partir de resúmenes de ~60 palabras.
+- Copia de entidades nombradas y términos poco frecuentes mediante el mecanismo pointer.
+- Control de repetición mediante coverage loss y restricciones de decodificación (sin bigramas repetidos, sin palabras duplicadas consecutivas).
+- Salida de una única frase corta tipo titular, no generación libre de texto.
 - No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento agentico.
-- No dispone de modo thinking, vision ni audio.
-- Multilingue: no; solo ingles (orientado a ingles indio de noticias).
-- No es un modelo conversacional ni de instrucciones.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- Multilingüe: no; únicamente inglés.
+- Sin modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Generacion automatica de titulares en un CMS de noticias cortas: el modelo recibe el resumen de 60 palabras y devuelve un titular; encaja en pipelines editoriales donde se necesita un borrador rapido y el editor humano pule el resultado.
-- Prototipado y docencia en NLP: al ser un seq2seq RNN de 7,56 M de parametros con codigo y receta de entrenamiento publicos, sirve para ensenar pointer-generator, coverage y beam search sin necesidad de GPUs grandes.
-- Estudio comparativo de arquitecturas: el repositorio del autor compara este modelo con un adaptador LoRA de Flan-T5-large, por lo que es util como baseline RNN en experimentos de generacion de titulares.
-- Etiquetado y aumentacion de datos: generar titulares sinteticos para aumentar un corpus de resumenes de noticias cortas, siempre con revision humana dado el riesgo de agramaticalidad.
-- Experimentos de investigacion sobre copia de entidades: el mecanismo pointer permite estudiar como se copian nombres propios y terminos raros, y comparar con modelos basados en transformers.
-- Despliegue en entornos con recursos minimos: al ser un checkpoint de 0,2 GB y 7,56 M de parametros, puede ejecutarse en CPU para inferencia por lotes de resumenes cortos, sin GPU dedicada.
-- Generacion de titulares en ingles indio para medios regionales: el modelo esta entrenado especificamente en ese dominio y estilo, por lo que es adecuado para publicaciones de ese nicho.
+- Generación automática de titulares en medios digitales: para cada resumen de ~60 palabras se obtiene un titular candidato que puede servir como borrador para edición humana, aprovechando el mecanismo pointer para preservar nombres propios.
+- Enriquecimiento de pipelines de agregación de noticias: dado un feed de resúmenes breves, el modelo produce titulares normalizados y consistentes en estilo, útil para indexación o previsualización.
+- Línea base reproducible en investigación: sirve como referencia seq2seq clásica frente a modelos transformer o LLM en estudios comparativos de generación de titulares.
+- Docencia y experimentación: su tamaño (16,2 M entrenables) y su receta completa permiten reproducir el entrenamiento en una sola GPU consumer y estudiar el efecto del coverage y del pointer.
+- Prototipado rápido de resumen abstractivo en dominios de noticias breves: con el código del repositorio se puede adaptar el vocabulario y reentrenar sobre un corpus propio de titulares.
+- Filtrado y deduplicación de titulares: la salida restringida (sin bigramas repetidos) facilita la comparación y el agrupamiento de titulares similares en sistemas de clustering de noticias.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre 1.000 articulos de test, referencia con mayusculas, media ± desviacion estandar sobre 3 semillas (la subida corresponde a la semilla 42):
+Resultados publicados en la model card sobre el split de test reservado de 10.790 artículos (semilla 42):
 
-| Modelo | BERTScore F1 | BLEU | chrF |
-|---|---:|---:|---:|
-| BiLSTM, sin pointer | 0,8736 ± 0,0008 | 3,16 | 22,44 |
-| + pointer | 0,8959 ± 0,0005 | 9,67 | 37,05 |
-| + pointer + coverage (este modelo) | 0,8960 ± 0,0005 | 9,69 | 37,62 |
+| Metrica | Valor |
+|---|---:|
+| BERTScore F1 | 0,908 |
+| BLEU | 15,8 |
+| chrF | 42,7 |
+| Rare-word recall | 54 % |
+| Palabras copiadas en la salida | 74 % |
+| Repeticiones de palabras de contenido | 10 % |
 
-Ejemplo cualitativo del conjunto de test:
-
-| | |
-|---|---|
-| Referencia | 'Tamma Tamma Again' song from Badrinath Ki Dulhania released |
-| Sin pointer | 'Single Rehne' song from 'Rustom' released |
-| Este modelo | 'last Tamma Again' song from 'Badrinath Ki Dulhania' out |
-
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+El autor indica además que la misma arquitectura entrenada sobre un split compartido de 8.000 artículos alcanza 0,896 BERTScore, 9,7 BLEU y 37,6 chrF en un test de 1.000 artículos (modelo `feignOP/news-headline-bilstm-pointer-8k`), aunque ese conjunto de test está incluido en el entrenamiento del modelo aquí descrito, por lo que no se evalúa sobre él. No se han publicado comparaciones directas con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; el checkpoint ocupa 0,2 GB y el modelo tiene 7,56 M de parametros, por lo que cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU; funciona en CPU. Cualquier GPU consumer (GTX 1050, RTX 3060, RTX 4090) es mas que suficiente.
-- Cabe en GPU consumer: si, en todas las gamas actuales, e incluso en CPU para inferencia por lotes.
-- Opciones de despliegue: el checkpoint es PyTorch puro y se ejecuta con el codigo del repositorio del autor (`generate.py`). No hay soporte nativo para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de transformers estandar.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 para los pesos (67,2 M parámetros), más el vocabulario FastText cargado en memoria; en la práctica cabe en cualquier GPU con 2-4 GB.
+- GPU recomendadas: cualquier GPU consumer (GTX 1060, RTX 3060, RTX 4090) o incluso CPU; no requiere A100 ni H100.
+- Cabe en GPU consumer: sí, holgadamente.
+- Opciones de despliegue: el checkpoint es PyTorch plano y se ejecuta con el código del repositorio (`generate.py`); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, dado que no es un transformer compatible con esos motores.
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera baja latencia en GPU, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | BERTScore F1 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| feignOP/news-headline-bilstm-pointer | 7,56 M | no disponible (entrada ~60 palabras) | 0,8960 | MIT | Hugging Face + GitHub |
-| feignOP/flan-t5-large-news-headlines-lora | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| BiLSTM sin pointer (mismo estudio) | no disponible | no disponible | 0,8736 | MIT | dentro del repositorio del autor |
-| BiLSTM + pointer (mismo estudio) | no disponible | no disponible | 0,8959 | MIT | dentro del repositorio del autor |
+| feignOP/news-headline-bilstm-pointer | 67,2 M (16,2 M entrenables) | ~60 palabras de entrada | BiLSTM + pointer-generator | MIT | Hugging Face + repo GitHub |
+| feignOP/news-headline-bilstm-pointer-8k | No disponible | ~60 palabras de entrada | BiLSTM + pointer-generator (split 8k) | No disponible | Hugging Face |
+| feignOP/flan-t5-large-news-headlines-lora | No disponible (LoRA sobre Flan-T5-large) | No disponible | Transformer encoder-decoder con adaptador LoRA | No disponible | Hugging Face |
 
-El propio autor indica que el adaptador LoRA sobre Flan-T5-large del mismo proyecto es mejor opcion cuando la calidad importa, aunque no se publican metricas comparativas en la informacion disponible. No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+El autor señala que el adaptador LoRA sobre Flan-T5-large produce titulares más fluidos que este modelo BiLSTM, aunque no se aportan métricas comparativas en la información disponible. No se dispone de comparaciones con otras alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Entrenado solo con 8.000 resumenes cortos de noticias en ingles indio; el rendimiento cae en otros estilos y en articulos mas largos.
-- Los titulares generados son a menudo agramaticales aunque contengan los nombres correctos, segun reconoce el propio autor.
-- BLEU de 9,69 y chrF de 37,62 indican una calidad lexica limitada; no es adecuado para produccion sin revision humana.
-- Riesgo de alucinacion y de copia incorrecta de entidades, aunque el mecanismo pointer reduce la invencion de nombres.
-- Solo soporta ingles; no hay capacidades multilingues.
-- No es un modelo de instrucciones ni conversacional; no admite tool calling ni agentes.
-- Licencia MIT: permite uso comercial, pero sin garantias del autor.
-- Requiere ejecutar codigo del repositorio del autor; no es compatible con pipelines estandar de transformers.
-- El checkpoint subido corresponde a una unica semilla (42); la variabilidad entre semillas es baja en BERTScore pero no se detalla en otras metricas.
+- Entrenado exclusivamente con resúmenes de noticias en inglés indio de ~60 palabras; otros estilos, longitudes o variantes del inglés no están probados.
+- Un único entrenamiento con una sola semilla, lo que limita la robustez estadística de los resultados.
+- Los titulares generados pueden ser gramaticalmente incorrectos aunque contengan los nombres adecuados; el propio autor recomienda el adaptador LoRA de Flan-T5 para mayor fluidez.
+- Riesgo de alucinación limitado por el mecanismo pointer, pero persiste la posibilidad de generar combinaciones erróneas de entidades o de omitir información clave.
+- Sin soporte multilingüe: solo inglés.
+- Licencia MIT, que permite uso comercial y modificación con atribución; conviene revisar las condiciones del dataset Inshorts subyacente.
+- No es un modelo de propósito general: no debe emplearse para generación libre, diálogo ni tareas fuera de la generación de titulares.
+- El checkpoint requiere el código del repositorio para ejecutarse; no es directamente compatible con pipelines estándar de `transformers`.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/feignOP/news-headline-bilstm-pointer
-- Repositorio de codigo, receta de entrenamiento y estudio completo: https://github.com/feignOP/news-headline-generation
-- Adaptador LoRA de Flan-T5-large del mismo proyecto: https://huggingface.co/feignOP/flan-t5-large-news-headlines-lora
+- Modelo en Hugging Face: https://huggingface.co/feignOP/news-headline-bilstm-pointer
+- Modelo con split de 8k: https://huggingface.co/feignOP/news-headline-bilstm-pointer-8k
+- Adaptador LoRA Flan-T5-large: https://huggingface.co/feignOP/flan-t5-large-news-headlines-lora
+- Repositorio de código y receta de entrenamiento: https://github.com/feignOP/news-headline-generation
 - Dataset utilizado: https://huggingface.co/datasets/nis12ram/Inshorts-ds
-- Paper de referencia del pointer-generator (See et al., 2017): no disponible en la informacion proporcionada como enlace directo.
+- Paper de referencia (pointer-generator con coverage): See et al., 2017, "Get To The Point: Summarization with Pointer-Generator Networks" (no se incluye URL en la información disponible)

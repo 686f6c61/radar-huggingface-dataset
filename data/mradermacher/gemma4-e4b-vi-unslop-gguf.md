@@ -2,51 +2,48 @@
 
 ## Resumen
 
-`mradermacher/gemma4-e4b-vi-unslop-GGUF` es una coleccion de cuantizaciones estaticas en formato GGUF generadas a partir del modelo base `manh231/gemma4-e4b-vi-unslop`, publicado por el usuario mradermacher. Se trata de un artefacto de distribucion (reempaquetado de pesos), no de un modelo entrenado desde cero: el autor de esta ficha se limita a convertir y cuantizar los pesos originales para su uso con motores de inferencia como llama.cpp u Ollama.
+El modelo `gemma4-e4b-vi-unslop-GGUF` es una cuantizacion estatica en formato GGUF del modelo base `manh231/gemma4-e4b-vi-unslop`, publicada por el usuario mradermacher. Se trata de un modelo de la familia Gemma 4 (identificador interno "e4b") afinado mediante la tecnica Unsloth, y posteriormente convertido a GGUF en multiples niveles de cuantizacion para facilitar su despliegue en entornos con recursos limitados. El repositorio cuenta con 1.614 descargas y esta etiquetado como compatible con endpoints y text-generation-inference.
 
-El modelo subyacente apunta a la familia Gemma 4 (variante E4B) con ajuste fino orientado a vietnamita ("vi") y un proceso de "unslop", termino que en la comunidad se usa para describir un ajuste fino destinado a reducir respuestas genericas o excesivamente formateadas. El repositorio declara 7.518.069.290 parametros totales segun los metadatos de safetensors, lo que situa el modelo en la franja de 7-8 mil millones de parametros.
+El modelo base declarado tiene 7.518.069.290 parametros totales (aproximadamente 7,5 mil millones), lo que lo situa en la gama media de modelos densos. La model card no especifica la longitud de contexto, la composicion del dataset de entrenamiento ni los idiomas soportados mas alla del ingles (etiqueta `en`). La licencia declarada es Apache 2.0.
 
-La relevancia de esta ficha es practica: ofrece variantes cuantizadas (desde Q2_K hasta F16) de un modelo afinado para vietnamita, lo que permite desplegarlo en hardware de consumo. La informacion disponible es escasa (sin model card descriptiva, sin licencia declarada, sin benchmarks y sin idiomas confirmados), por lo que muchos campos de esta ficha se marcan como "no disponible".
+La relevancia de esta ficha radica en que ofrece una via practica para ejecutar un modelo Gemma 4 afinado en hardware de consumo, gracias a la disponibilidad de cuantizaciones desde Q2_K (4,5 GB) hasta f16 (15,1 GB), con recomendaciones explicitas de Q4_K_S y Q4_K_M como opciones rapidas y recomendadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Gemma 4 E4B, presumiblemente transformer decoder-only; no confirmado en la informacion) |
+| Arquitectura | Transformer (familia Gemma 4, segun etiquetas; detalles no disponibles) |
 | Parametros totales | 7.518.069.290 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible (el sufijo "vi" sugiere vietnamita, no confirmado) |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas); origen en safetensors |
-| Tamano del repositorio | 75,2 GB (conjunto de todas las cuantizaciones) |
+| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K |
+| Idiomas soportados | en (segun etiqueta de la model card); no se detallan mas idiomas |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base, segun dato de parametros) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion disponible sobre la arquitectura interna, el proceso de entrenamiento, el volumen de tokens, la composicion del dataset ni el uso de RLHF o DPO. El nombre del modelo base (`gemma4-e4b-vi-unslop`) sugiere una base Gemma 4 en su variante E4B, con un ajuste fino orientado a vietnamita y un proceso de "unslop", pero estos extremos no se documentan en la model card del repositorio de cuantizaciones.
+La informacion disponible no detalla la arquitectura interna del modelo base mas alla de su pertenencia a la familia Gemma 4 y su naturaleza transformer densa (7,5 mil millones de parametros sin indicios de mezcla de expertos). El modelo base `manh231/gemma4-e4b-vi-unslop` fue afinado con la tecnica Unsloth, segun la etiqueta `unsloth` presente en la model card, pero no se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
-Lo unico verificable tecnicamente es el proceso de cuantizacion: los metadatos indican `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, es decir, una conversion desde pesos en formato Hugging Face a GGUF con cuantizacion de tensores de salida. Tambien se marca `skip_mmproj: 1`, lo que indica que no se ha incluido el proyector multimodal (mmproj) en el paquete, por lo que las capacidades de vision, si el modelo base las tuviera, no estarian disponibles en estas cuantizaciones.
+La model card del repositorio cuantizado es generica y se centra en la descripcion del proceso de cuantizacion (quantize_version 2, output_tensor_quantised 1, convert_type hf) mas que en los detalles del entrenamiento del modelo original. No se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta `conversational` del repositorio confirma el uso previsto para dialogos multi-turno.
-- Ajuste orientado a vietnamita: el sufijo "vi" del modelo base sugiere capacidad reforzada en ese idioma, aunque no se documenta el nivel de soporte.
-- Reduccion de respuestas genericas ("unslop"): el ajuste fino apunta a un estilo de respuesta menos plantillado, si bien no hay evaluacion publicada que lo cuantifique.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` indica que puede servirse mediante la infraestructura de Inference Endpoints de Hugging Face.
-- Tool calling / function calling: no disponible.
-- Razonamiento multi-paso y agentes: no disponible.
-- Vision, audio u otras modalidades: no disponible (el proyector multimodal se ha omitido en la conversion, `skip_mmproj: 1`).
-- Modo de razonamiento explicito: no disponible.
+- Generacion de texto conversacional: el repositorio esta etiquetado como `conversational`, lo que indica soporte para dialogos multi-turno.
+- Compatibilidad con text-generation-inference y endpoints, segun las etiquetas del repositorio.
+- Capacidades multilingues: la unica etiqueta de idioma es `en`, por lo que el soporte de otros idiomas no esta confirmado.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades especiales (vision, audio, thinking mode): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue local de un asistente conversacional en vietnamita: las cuantizaciones Q4_K_M o Q5_K_M permiten ejecutar el modelo en una GPU de consumo o incluso en CPU con llama.cpp, ofreciendo un chatbot en ese idioma sin depender de servicios en la nube.
-- Prototipado rapido de aplicaciones de chat: al estar en GGUF y ser compatible con Ollama y llama.cpp, se puede integrar en un backend de pruebas en minutos para validar flujos conversacionales.
-- Generacion de texto con estilo natural: el ajuste "unslop" busca reducir respuestas acartonadas, lo que resulta util en aplicaciones de escritura asistida donde se prefiere un tono menos roboticos.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 variantes (de Q2_K a F16), lo que permite medir la degradacion de calidad frente al tamano en un mismo modelo, util para decidir el equilibrio para produccion.
-- Filtrado y resumen de texto en vietnamita: con contexto suficiente (no documentado), puede emplearse para tareas de extraccion y sintesis en ese idioma en pipelines por lotes.
-- Base para ajuste fino adicional: al disponer de los pesos originales en safetensors y de las cuantizaciones, un equipo puede partir del modelo base para un fine-tuning especifico y luego recuantizar con el mismo flujo de mradermacher.
+- Despliegue local en estaciones de trabajo: con la cuantizacion Q4_K_M (5,4 GB) el modelo puede ejecutarse en GPUs de consumo con 8 GB de VRAM, lo que permite prototipar asistentes conversacionales sin infraestructura cloud.
+- Generacion de texto en ingles para aplicaciones de chat: dado que la unica etiqueta de idioma es `en`, es adecuado para asistentes conversacionales orientados a usuarios angloparlantes.
+- Integracion en pipelines de text-generation-inference: el repositorio esta etiquetado como compatible con TGI y endpoints, lo que facilita su despliegue como servicio HTTP en produccion.
+- Experimentacion con cuantizaciones: la disponibilidad de 12 niveles de cuantizacion permite comparar el equilibrio calidad/velocidad en funcion del hardware disponible, desde Q2_K hasta f16.
+- Fine-tuning posterior sobre el modelo cuantizado: al estar basado en un modelo afinado con Unsloth, sirve como punto de partida para adaptaciones adicionales en entornos con recursos limitados.
+- Evaluacion comparativa de la familia Gemma 4: util para investigadores que necesiten medir el comportamiento de la variante "e4b" frente a otros modelos de 7-8 mil millones de parametros en tareas de generacion de texto.
 
 ## Benchmarks y rendimiento
 
@@ -54,37 +51,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (7,5 mil millones de parametros): aproximadamente 15-16 GB en F16, 8-9 GB en Q8_0, 5-6 GB en Q4_K_M, 4-5 GB en Q3_K_M y 3-4 GB en Q2_K. Son estimaciones por tamano de pesos; el consumo real depende del contexto y del motor.
-- GPU recomendadas: para F16, una A100 40 GB o H100; para Q8_0, una RTX 4090 (24 GB) o A10G; para Q4_K_M y Q5_K_M, una RTX 3060 de 12 GB o RTX 4060 Ti de 16 GB son suficientes.
-- Cabe en GPU de consumo: si, en las cuantizaciones Q2_K a Q5_K_M con GPUs de 6-12 GB; Q6_K y Q8_0 requieren 8-10 GB o mas.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF (por ejemplo, llama-cpp-python o LM Studio). vLLM y TGI no consumen GGUF de forma nativa, por lo que requeririan los pesos en safetensors.
-- Latencia y throughput: no disponible (no se han publicado mediciones).
+- VRAM estimada para inferencia segun cuantizacion: Q2_K ~4,5 GB; Q3_K_S ~4,8 GB; Q4_K_S ~5,3 GB; Q4_K_M ~5,4 GB; Q5_K_M ~5,9 GB; Q6_K ~6,3 GB; Q8_0 ~8,1 GB; f16 ~15,1 GB.
+- GPU recomendadas: para Q4_K_M, una RTX 3060 de 12 GB o RTX 4060 Ti de 16 GB es suficiente; para Q8_0 se recomienda una RTX 4090 (24 GB) o una A100; para f16 se requiere una GPU con al menos 16 GB de VRAM libre, como A100 40 GB o H100.
+- Cabe en GPU de consumo: si, en modelos con 8 GB o mas de VRAM usando cuantizaciones Q4 o inferiores.
+- Opciones de despliegue: llama.cpp, Ollama, text-generation-inference (segun etiquetas), y cualquier runtime compatible con GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| mradermacher/gemma4-e4b-vi-unslop-GGUF | 7,52 B | no disponible | no disponible | GGUF | Ajuste orientado a vietnamita, sin benchmarks |
-| Gemma 2 9B (Google) | 9,24 B | 8.192 tokens | Gemma Terms of Use | safetensors, GGUF | Referencia de la familia; contexto y licencia documentados |
-| Llama 3.1 8B (Meta) | 8,03 B | 131.072 tokens | Llama 3.1 Community License | safetensors, GGUF | Contexto largo y amplio ecosistema de cuantizaciones |
-| Qwen2.5 7B (Alibaba) | 7,62 B | 131.072 tokens | Apache 2.0 | safetensors, GGUF | Fuerte soporte multilingue, incluido vietnamita |
+| gemma4-e4b-vi-unslop-GGUF (este) | 7,5 B | no disponible | Apache 2.0 | GGUF | Cuantizacion estatica de un afinado Unsloth de Gemma 4 |
+| mradermacher/Qwen3-30B-A3B-abliterated-GGUF | 30 B (MoE, 3 B activos) | no disponible | no disponible | GGUF | Mismo autor de cuantizaciones; mayor tamano y arquitectura MoE |
+| Gemma 4 base (familia) | no disponible | no disponible | no disponible | safetensors | Modelo original sin afinar ni cuantizar |
 
-La comparativa es orientativa: no hay datos de rendimiento del modelo evaluado, y su licencia no esta declarada, lo que impide confirmar si el uso comercial esta permitido.
+La comparacion con alternativas de la misma categoria (modelos densos de ~7-8 B) no puede completarse con los datos disponibles, ya que la informacion proporcionada no incluye resultados de benchmarks ni especificaciones de contexto de modelos competidores.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no puede confirmarse el uso comercial ni la redistribucion; es un riesgo legal relevante para produccion.
-- Ausencia total de benchmarks: no hay evidencia publicada de calidad, por lo que cualquier evaluacion debe hacerse internamente.
-- Model card practicamente vacia: no se documentan idiomas, contexto, arquitectura ni datos de entrenamiento.
-- Riesgo de alucinacion: inherente a los modelos de 7-8 mil millones de parametros; sin evaluacion especifica no puede acotarse.
-- Sesgos: no documentados; al ser un ajuste fino sobre una base no especificada, los sesgos del corpus original se heredan sin analisis.
-- Capacidades multimodales ausentes: el proyector multimodal se ha omitido (`skip_mmproj: 1`), por lo que no debe esperarse vision aunque el modelo base la tuviera.
-- Fecha de creacion futura en los metadatos (2026-12-08): conviene verificar la integridad y procedencia del repositorio antes de usarlo.
-- Cero descargas y cero likes: repositorio sin validacion por parte de la comunidad; no hay evidencia de que las cuantizaciones hayan sido probadas.
-- Las cuantizaciones Q2_K y Q3_K degradan notablemente la calidad en modelos de este tamano; para produccion se recomienda Q4_K_M o superior.
+- Sesgos conocidos: no documentados en la informacion disponible; al derivar de Gemma 4, podria heredar sesgos del modelo base, pero no se confirma.
+- Riesgo de alucinacion: inherente a los modelos generativos de esta escala; no se han publicado evaluaciones especificas.
+- Limitaciones de contexto o idioma: la unica etiqueta de idioma es `en`; el soporte de castellano u otros idiomas no esta garantizado. La longitud de contexto no esta documentada.
+- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base `manh231/gemma4-e4b-vi-unslop` y de la familia Gemma original, que pueden imponer terminos adicionales.
+- Caveat para produccion: las cuantizaciones Q2_K y Q3_K_M pueden degradar la calidad; la model card recomienda Q4_K_S y Q4_K_M como opciones rapidas y de buena calidad. El modelo base es un afinado de terceros (no oficial de Google), por lo que su calidad y seguridad no estan avaladas por el desarrollador original de Gemma.
 
 ## Enlaces
 
-- Repositorio Hugging Face (cuantizaciones GGUF): https://huggingface.co/mradermacher/gemma4-e4b-vi-unslop-GGUF
-- Modelo base (safetensors): https://huggingface.co/manh231/gemma4-e4b-vi-unslop
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/gemma4-e4b-vi-unslop-GGUF
+- Modelo base: https://huggingface.co/manh231/gemma4-e4b-vi-unslop
+- Cuantizaciones con imatrix: https://huggingface.co/mradermacher/gemma4-e4b-vi-unslop-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#gemma4-e4b-vi-unslop-GGUF
+- README de referencia para GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de modelos del autor: https://huggingface.co/mradermacher/model_requests

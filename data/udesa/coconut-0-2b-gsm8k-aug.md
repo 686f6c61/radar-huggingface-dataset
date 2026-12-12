@@ -2,112 +2,94 @@
 
 ## Resumen
 
-Coconut-0.2B-gsm8k-aug es un modelo de razonamiento latente desarrollado por UdeSA (Universidad de San Andrés) que reproduce el método Coconut (Chain of Continuous Thought, Hao et al., 2024) sobre un backbone GPT-2. En lugar de generar cadenas de pensamiento en lenguaje natural token a token, el modelo realimenta un número fijo de estados ocultos (thoughts continuos) como embeddings de entrada antes de cambiar a texto y decodificar la respuesta. De este modo el razonamiento ocurre en un espacio latente continuo en vez de en el espacio discreto de tokens.
+Coconut-0.2B-gsm8k-aug es una reproduccion del metodo Coconut (Chain of Continuous Thought, Hao et al., 2024) realizada por el grupo UdeSA, partiendo de GPT-2 como modelo base. Coconut propone un paradigma de razonamiento en el que el modelo no genera pasos intermedios en lenguaje natural, sino que realimenta un numero fijo de estados ocultos como embeddings de entrada antes de pasar a decodificar la respuesta en texto. El resultado es un razonamiento "latente" que sustituye a la cadena de pensamiento textual clasica.
 
-El modelo resuelve el problema de la ausencia de un checkpoint público oficial de Coconut para GSM8k. El equipo de UdeSA lo entrenó para disponer de una "rama Coconut simple" con la que comparar su trabajo de halting latente (PonderNet) en `UdeSA/ALST-0.2B-gsm8k-aug`, y para poder inicializar en caliente su variante Coconut + halting. El autor indica explícitamente que se trata de una reproducción, no de un método nuevo, y que bajo la receta original reproduce la cifra del propio paper (34,1 %) para GPT-2.
+El modelo resuelve un problema de disponibilidad: no existia un checkpoint publico oficial de Coconut entrenado sobre GSM8k, de modo que este repositorio lo entrena para servir de referencia comparativa frente a la variante con halting (PonderNet) del mismo autor, `UdeSA/ALST-0.2B-gsm8k-aug`, y para poder inicializar en caliente esa variante. Segun la model card, la receta reproduce la cifra del paper original (34,1% en GSM8K para GPT-2), obteniendo aqui un 34,57%.
 
-El modelo es de tamaño reducido (etiquetado como 0,2B, con backbone GPT-2), está licenciado bajo MIT y solo soporta inglés. Se distribuye en dos snapshots: una hoja `cot/` (modelo stage-0 de chain-of-thought estándar) y una hoja `coconut/` (el modelo Coconut con el bucle latente). Por su tamaño y su enfoque experimental está pensado para investigación sobre razonamiento latente más que para despliegues en producción.
+Se trata de un modelo pequeno (GPT-2, ~124M de parametros en el backbone; el identificador del repo indica "0.2B" incluyendo marcadores y envoltorio), especializado exclusivamente en aritmetica de GSM8K, en ingles y con licencia MIT. Es relevante ahora como pieza de investigacion reproducible para estudiar razonamiento latente frente a chain-of-thought textual, no como modelo de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (GPT-2) con envoltorio Coconut de razonamiento latente continuo |
-| Parametros totales | Aproximadamente 0,2 mil millones (etiqueta del modelo; backbone GPT-2 base = 124 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible explícitamente; GPT-2 base usa 1024 tokens |
-| Tipos de cuantizacion | No disponible (no se documentan cuantizaciones; pesos en formato PyTorch) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer decoder-only (GPT-2) con bucle de razonamiento latente Coconut |
+| Parametros totales | ~0,2B (backbone GPT-2, ~124M, mas embeddings de marcadores latentes) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 1024 tokens (contexto nativo de GPT-2; no especificado en la model card) |
+| Tipos de cuantizacion | no disponible (pesos en bf16; sin GGUF publicado) |
+| Idiomas soportados | en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | Etiqueta `safetensors` en el repo; la hoja `coconut/` se carga con `pytorch_model.bin` (`torch.load`) y la hoja `cot/` con `from_pretrained` |
-
-Otras especificaciones relevantes:
-
-| Parametro | Valor |
-|---|---|
-| Vocabulario (hoja coconut) | 50260 (GPT-2 + 3 marcadores latentes: `<|start-latent|>`, `<|end-latent|>`, `<|latent|>`) |
-| Vocabulario (hoja cot) | 50257 (GPT-2 estándar) |
-| Profundidad latente fija | K = 6 (`c_thought` 2 × `max_latent_stage` 3) |
-| Modelo base | openai-community/gpt2 |
-| Dataset | GSM8k-Aug (385620 train / 500 validación whynlp / 1319 test) |
-| Tamaño del repo | 1,0 GB |
+| Formato de pesos | `pytorch_model.bin` (PyTorch); no se publican safetensors pese a la etiqueta del repo |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura parte de GPT-2 (transformer decoder-only) y añade el mecanismo Coconut: en lugar de decodificar tokens de razonamiento en lenguaje natural, el modelo retroalimenta un número fijo de estados ocultos como embeddings de entrada (thoughts continuos). Tras un número prefijado de pasos latentes, el modelo cambia al modo texto y decodifica la respuesta final. La profundidad latente está fijada en K = 6, obtenida como `c_thought 2 × max_latent_stage 3` (3 grupos latentes de 2 thoughts continuos cada uno). Coconut no incorpora halting, de modo que este único punto de operación constituye todo el modelo. La implementación requiere la clase `Coconut`, que envuelve el backbone y ejecuta el bucle latente; no se carga directamente con `from_pretrained`.
+El backbone es GPT-2 (transformer decoder-only, 12 capas, 768 de dimension, 12 cabezas de atencion). Sobre el se aplica el envoltorio `Coconut`, que extiende el vocabulario a 50260 tokens anadiendo tres marcadores latentes: `<|start-latent|>`, `<|end-latent|>` y `<|latent|>`. En inferencia, el modelo emite K pensamientos continuos (estados ocultos realimentados como embeddings de entrada) antes de cambiar a texto y decodificar la respuesta. La profundidad latente entrenada es K = 6, resultado de `c_thought 2 × max_latent_stage 3` (tres grupos de dos pensamientos continuos). Al no incorporar halting, K = 6 es el unico punto de operacion del modelo.
 
-El entrenamiento reproduce la receta del paper original sin cambios en los hiperparámetros: AdamW con lr 1e-4, weight decay 0,01, batch 32, `c_thought 2`, `epochs_per_stage 3`, `max_latent_stage 3`, `pad_latent_to_max True`, `uniform_prob 0.0`, 25 épocas por etapa, seed 0 y precisión bf16. El proceso consta de dos ejecuciones secuenciales: primero un SFT de chain-of-thought en la etapa 0 (con `--cot True`), y después el currículum latente inicializado en caliente desde ese modelo (con `--coconut True`). Los datos de entrenamiento son GSM8k-Aug, con 385620 ejemplos de entrenamiento, 500 de validación (whynlp) y 1319 de test. No se documenta uso de RLHF ni DPO en la información disponible.
+El entrenamiento sigue la receta del paper sin modificaciones: dos fases secuenciales, primero un SFT de chain-of-thought en etapa 0 (`--cot True`) y despues el curriculum latente inicializado en caliente desde ese checkpoint (`--coconut True`). Hiperparametros: AdamW con lr 1e-4, weight decay 0,01, batch 32, `epochs_per_stage 3`, `pad_latent_to_max True`, `uniform_prob 0.0`, 25 epocas por etapa, semilla 0, precision bf16. Los datos son GSM8k-Aug (385.620 ejemplos de entrenamiento, 500 de validacion whynlp y 1.319 de test). No se menciona RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de texto autoregresiva sobre un backbone GPT-2.
-- Razonamiento aritmético/matemático orientado a problemas de tipo GSM8K mediante razonamiento latente continuo.
-- Razonamiento en espacio latente: retroalimentación de estados ocultos como embeddings de entrada antes de la decodificación textual.
-- Modo chain-of-thought explícito disponible en la hoja `cot/` (modelo stage-0 con vocabulario GPT-2 estándar).
-- Capacidad de servir como punto de partida (warm-start) para variantes con halting (por ejemplo, Coconut + PonderNet).
-- No se documenta soporte de tool calling ni de function calling.
-- No se documenta soporte específico para agentes ni razonamiento multi-paso más allá del bucle latente interno.
-- Capacidades multilingües: solo inglés.
-- No se documentan capacidades de visión ni de audio.
-- No se documentan modos especiales tipo "thinking mode" más allá del propio mecanismo latente de Coconut.
+- Razonamiento aritmetico de problemas de enunciado de primaria (estilo GSM8K) mediante razonamiento latente continuo.
+- Generacion de texto basica heredada de GPT-2 (el checkpoint `cot/` es un `GPT2LMHeadModel` estandar).
+- Dos modos de inferencia: cadena de pensamiento textual (leaf `cot/`, 43,14% en test) y razonamiento latente de profundidad fija (leaf `coconut/`, 34,57%).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso general: no disponible.
+- Capacidades multilingues: solo ingles.
+- Capacidades especiales: modo de razonamiento latente con marcadores propios; sin vision ni audio.
+- No soporta halting adaptativo (esa funcionalidad corresponde al modelo hermano ALST).
 
 ## Casos de uso
 
-- Investigación sobre razonamiento latente: el modelo sirve como rama Coconut de referencia para comparar contra métodos alternativos de halting latente, tal y como lo plantea el propio autor frente a `UdeSA/ALST-0.2B-gsm8k-aug`.
-- Reproducción de resultados académicos: permite verificar de forma independiente la cifra de GSM8K del paper de Coconut (34,1 %) usando GPT-2 como backbone.
-- Punto de partida para experimentos de currículum latente: la hoja `coconut/` está pensada para inicializar en caliente variantes con halting (Coconut + PonderNet).
-- Estudio comparativo CoT frente a razonamiento latente: al incluir la hoja `cot/` con un modelo chain-of-thought estándar y la hoja `coconut/` con el modelo latente, permite medir la diferencia de rendimiento (43,14 % frente a 34,57 % en GSM8K test) en condiciones controladas.
-- Prototipado de evaluación de razonamiento matemático: útil para montar pipelines de evaluación sobre GSM8K y GSM8k-Aug en entornos de investigación con recursos limitados.
-- Docencia y divulgación técnica: por su pequeño tamaño y su licencia MIT, permite ilustrar el funcionamiento de Coconut y del razonamiento en espacio continuo sin requerir hardware de gran escala.
-- Base para experimentos de eficiencia en razonamiento: permite estudiar si el razonamiento latente reduce el coste de decodificación frente a cadenas de pensamiento textuales largas.
+- Investigacion sobre razonamiento latente: usar el par `coconut/` frente a `cot/` como linea base controlada para medir la diferencia entre razonamiento continuo y cadena de pensamiento textual en el mismo backbone y dataset.
+- Reproducibilidad de resultados: validar la cifra de 34,1% del paper de Coconut sobre GPT-2 con una receta publica y semilla fija (semilla 0), util para replicas academicas.
+- Inicializacion en caliente de variantes: servir de punto de partida para entrenar modelos con halting (PonderNet) como `UdeSA/ALST-0.2B-gsm8k-aug`, reduciendo coste de entrenamiento.
+- Docencia y divulgacion: ejemplo didactico y ligero (cabe en cualquier GPU consumer) para explicar mecanismos de razonamiento no textuales en transformers.
+- Analisis de eficiencia computacional: comparar el coste de K = 6 pasos latentes frente a la generacion de cadenas CoT completas en tareas aritmeticas.
+- Experimentos de interpretabilidad: inspeccionar los estados ocultos realimentados como "pensamientos" para estudiar que informacion codifica el espacio latente.
+- Pruebas de pipeline de inferencia personalizada: validar integraciones que requieren cargar el modelo con una clase propia (`Coconut`) en lugar de `from_pretrained`.
 
 ## Benchmarks y rendimiento
 
-GSM8K test, n = 1319, decodificación greedy. Época seleccionada sobre el split de validación de 500 filas (whynlp); test reportado una sola vez.
+GSM8K test, n = 1.319, decodificacion greedy. Epoca seleccionada sobre el split de validacion whynlp de 500 filas.
 
-| Hoja | Modelo | Precisión en test | Profundidad | Nota |
-|---|---|---|---|---|
-| `coconut/` | Coconut, profundidad latente fija K = 6 | 34,57 % | K = 6 | reproduce el 34,1 % del paper |
-| `cot/` | SFT de chain-of-thought etapa 0 | 43,14 % | texto | warm-start del que parte el currículum |
-
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, etc.) en la información disponible.
+| Modelo | Precision en test | Profundidad | Nota |
+|---|---:|---:|---|
+| Coconut, profundidad latente fija K = 6 | 34,57% | K = 6 | reproduce el 34,1% del paper |
+| CoT SFT etapa 0 (`cot/`) | 43,14% | texto | punto de partida del curriculum |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Con un backbone de ~0,2 mil millones de parámetros, la inferencia en precisión completa (fp32) requiere del orden de 1 GB de pesos, y en bf16 alrededor de 0,5 GB; a ello hay que sumar el coste de activaciones y del bucle latente.
-- GPU recomendadas: no documentadas por el autor. Por tamaño, el modelo cabe holgadamente en cualquier GPU consumer moderna (RTX 3060/4070/4090 y superiores) e incluso en CPU para pruebas puntuales.
-- ¿Cabe en GPU consumer? Sí, previsiblemente en la práctica totalidad de GPU consumer actuales dado el tamaño del backbone (124 M de parámetros).
-- Opciones de despliegue: la hoja `cot/` es un `GPT2LMHeadModel` estándar y carga con `transformers` (y por tanto es compatible con ecosistemas estándar). La hoja `coconut/` no carga con `from_pretrained`: requiere la clase `Coconut` del repositorio del proyecto y `torch.load` sobre `pytorch_model.bin`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: inferior a 1 GB en bf16/fp16 para el backbone GPT-2; el repo completo ocupa 1,0 GB.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) es mas que suficiente; A100/H100 innecesarias.
+- Cabe holgadamente en GPU consumer, e incluso en CPU para inferencia puntual.
+- Opciones de despliegue: `transformers` con la clase `Coconut` del repositorio del proyecto para el leaf `coconut/`; `AutoModelForCausalLM` para el leaf `cot/`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI (no hay GGUF ni integracion con esos motores).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | GSM8K test | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | GSM8K | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| UdeSA/coconut-0.2B-gsm8k-aug (`coconut/`) | ~0,2B (GPT-2) | no disponible (GPT-2: 1024) | 34,57 % (K = 6) | MIT | Hugging Face |
-| UdeSA/coconut-0.2B-gsm8k-aug (`cot/`) | ~0,2B (GPT-2) | no disponible (GPT-2: 1024) | 43,14 % | MIT | Hugging Face |
-| UdeSA/ALST-0.2B-gsm8k-aug | ~0,2B (GPT-2) | no disponible | no disponible en la información proporcionada | no disponible | Hugging Face |
+| Coconut-0.2B-gsm8k-aug (este) | ~0,2B | 1024 | 34,57% (latente) / 43,14% (CoT) | MIT | Hugging Face |
+| UdeSA/ALST-0.2B-gsm8k-aug | ~0,2B | 1024 | no disponible | no disponible | Hugging Face |
+| GPT-2 base (openai-community/gpt2) | 124M | 1024 | no disponible (sin fine-tuning) | MIT | Hugging Face |
 
-Las alternativas comparables directas (mismo backbone GPT-2 y mismo dataset) son las variantes del propio ecosistema UdeSA. No se dispone de datos de modelos externos equivalentes en la información proporcionada.
+No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El propio autor indica que es una reproducción, no un método nuevo, y que no existe un checkpoint público oficial de Coconut para GSM8k.
-- Rendimiento en GSM8K limitado: 34,57 % en test con Coconut, por debajo del 43,14 % del modelo CoT etapa 0, lo que refleja que el razonamiento latente no supera aquí al chain-of-thought textual.
-- Modelo de investigación sobre un backbone pequeño (GPT-2), con capacidad general muy inferior a la de LLM actuales; no apto para tareas abiertas de propósito general.
-- Solo soporta inglés; sin capacidades multilingües documentadas.
-- Riesgo de alucinación y de errores aritméticos: no se documentan mecanismos de verificación ni de mitigación.
-- Sin datos publicados sobre sesgos; se desconoce el comportamiento ético y de sesgo del modelo.
-- La hoja `coconut/` no se carga con `from_pretrained`: requiere la clase `Coconut` del repositorio del proyecto y el uso de `torch.load` sobre `pytorch_model.bin`, lo que complica la integración en pipelines estándar.
-- No se documenta soporte para tool calling, agentes, visión ni audio.
-- No se documentan cuantizaciones ni formatos GGUF, lo que limita su uso en despliegues orientados a eficiencia.
-- Licencia MIT: permite uso comercial, pero al ser un modelo experimental de investigación conviene validar su comportamiento antes de cualquier uso en producción.
+- Especializado exclusivamente en GSM8K en ingles; no es un modelo de proposito general y su rendimiento fuera de ese dominio sera pobre.
+- Precision absoluta baja (34,57% latente, 43,14% CoT): no apto para produccion en tareas aritmeticas reales.
+- Riesgo alto de alucinacion fuera de la distribucion de entrenamiento.
+- El leaf `coconut/` no carga con `from_pretrained`: requiere la clase `Coconut` y un `state_dict` con claves prefijadas `base_causallm.`, lo que complica el despliegue estandar.
+- Los pesos se distribuyen como `pytorch_model.bin` (pickle), no como safetensors, pese a la etiqueta del repositorio; conviene auditar antes de cargar en entornos no confiables.
+- Solo ingles; sin soporte multilingue.
+- Sin halting adaptativo: la profundidad latente es fija en K = 6.
+- Licencia MIT permite uso comercial, pero el modelo base GPT-2 y el dataset GSM8K tienen sus propias condiciones que deben respetarse.
+- Repositorio con 0 descargas y 0 likes: sin validacion comunitaria independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/UdeSA/coconut-0.2B-gsm8k-aug
+- Modelo hermano con halting: https://huggingface.co/UdeSA/ALST-0.2B-gsm8k-aug
 - Paper de Coconut (Hao et al., 2024): https://arxiv.org/abs/2412.06769
-- Modelo relacionado (ALST-0.2B-gsm8k-aug): https://huggingface.co/UdeSA/ALST-0.2B-gsm8k-aug
 - Modelo base GPT-2: https://huggingface.co/openai-community/gpt2
-- Dataset GSM8k-Aug: no disponible (enlace no proporcionado en la información)
-- Repositorio del proyecto (`src/coconut/`): no disponible (enlace no proporcionado en la información, aunque la model card lo referencia)

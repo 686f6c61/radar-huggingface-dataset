@@ -45,7 +45,7 @@
       "task": "reinforcement-learning",
       "dataset": "LunarLander-v3",
       "metric": "mean_reward",
-      "value": -134.49562439343555
+      "value": -32.964847874178815
     }
   ],
   "sources": []

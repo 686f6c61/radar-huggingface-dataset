@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "id": "JonusNattapong/thai-nlp-seg-large",
+  "slug": "jonusnattapong-thai-nlp-seg-large",
+  "author": "JonusNattapong",
+  "url": "https://huggingface.co/JonusNattapong/thai-nlp-seg-large",
+  "created_at": "2026-12-12T03:15:55.000Z",
+  "updated_at": "2026-12-12T03:16:09.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": null,
+  "languages": [
+    "th"
+  ],
+  "tags": [
+    "word-segmentation",
+    "tokenization",
+    "thai",
+    "token-classification",
+    "th",
+    "base_model:intfloat/multilingual-e5-large",
+    "base_model:finetune:intfloat/multilingual-e5-large",
+    "license:cc-by-sa-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 651689510,
+  "storage_human": "652 MB",
+  "context_length": null,
+  "base_model": "intfloat/multilingual-e5-large",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Thai word segmentation",
+      "dataset": "OpenThai2.0-WordSeg-Benchmark (mean of 7 sets)",
+      "metric": "Word F1",
+      "value": 85.78
+    }
+  ],
+  "sources": []
+}

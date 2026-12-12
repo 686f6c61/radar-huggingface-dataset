@@ -38,16 +38,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Viv0605101/anlp-a3-deltanet · Hugging Face",
-      "url": "https://huggingface.co/Viv0605101/anlp-a3-deltanet",
-      "snippet": "Viv0605101 / anlp-a3-deltanet Like 0 PyTorch Safetensors cipher deltanet mamba model_hub_mixin pytorch_model_hub_mixin Model card FilesFiles and versions xet Community Copy to bucket"
-    },
-    {
-      "title": "Viv0605101 (Vidvathama R) - Hugging Face",
-      "url": "https://huggingface.co/Viv0605101",
-      "snippet": "User profile of Vidvathama R on Hugging Face"
-    }
-  ]
+  "sources": []
 }

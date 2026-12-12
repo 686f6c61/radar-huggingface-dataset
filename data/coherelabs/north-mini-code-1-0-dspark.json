@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "CohereLabs/North-Mini-Code-1.0-dspark",
+  "slug": "coherelabs-north-mini-code-1-0-dspark",
+  "author": "CohereLabs",
+  "url": "https://huggingface.co/CohereLabs/North-Mini-Code-1.0-dspark",
+  "created_at": "2026-12-10T22:09:20.000Z",
+  "updated_at": "2026-12-10T22:26:11.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "cohere_dspark",
+    "cohere",
+    "dspark",
+    "speculative-decoding",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 415492353,
+  "parameters_human": "415.5M",
+  "storage_bytes": 831182554,
+  "storage_human": "831 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Getting started with GitHub Codespaces for machine learning",
+      "url": "https://docs.github.com/en/codespaces/developing-in-a-codespace/getting-started-with-github-codespaces-for-machine-learning",
+      "snippet": "Getting started with GitHub Codespaces for machine learning Learn about working on machine learning projects with GitHub …"
+    }
+  ]
+}

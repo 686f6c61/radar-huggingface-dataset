@@ -1,0 +1,45 @@
+{
+  "schema": 2,
+  "id": "mradermacher/PeridotRP-Gemma3-12B-GGUF",
+  "slug": "mradermacher-peridotrp-gemma3-12b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/PeridotRP-Gemma3-12B-GGUF",
+  "created_at": "2025-04-10T20:14:22.000Z",
+  "updated_at": "2026-12-11T22:14:56.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 8,
+  "trending_score": 0,
+  "parameters": 421290864,
+  "parameters_human": "421.3M",
+  "storage_bytes": 1444379328,
+  "storage_human": "1.4 GB",
+  "context_length": null,
+  "base_model": "hardlyworking/PeridotRP-Gemma3-12B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

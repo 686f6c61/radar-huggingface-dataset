@@ -2,99 +2,96 @@
 
 ## Resumen
 
-Esta ficha describe una cuantizacion post-entrenamiento del modelo `google/gemma-3-27b-it`, publicada por el usuario ahrazzle bajo el proyecto siliquant de Moissanite Labs. No se trata de un modelo nuevo, sino de un artefacto GGUF derivado del Gemma 3 de 27 mil millones de parametros de Google, orientado a reducir el coste de inferencia manteniendo la fidelidad respecto a la referencia de 8 bits. La variante emplea el brazo hibrido `hA16BG128:b560s16`, con matrices de atencion en 16 bits y empaquetado de bloques BG128, lo que arroja 4,5018 bits por peso activo.
+Gemma-3-27B-it-Siliquant-hA16BG128-b560s16-4.5bpw es una cuantizacion del modelo multimodal google/gemma-3-27b-it publicada por ahrazzle (Moissanite Labs / Foundation-0) bajo la receta propietaria SiliQuant. El artefacto distribuido es un GGUF en formato F16 de evaluacion (52,71 GB en disco) que contiene los pesos ya reconstruidos desde una cuantizacion de celosia A16 a 4,5018 bits por peso modelados, de modo que puede ejecutarse en llama.cpp upstream sin necesidad de un runtime personalizado. El modelo base conserva los 27.009.346.304 parametros del Gemma 3 27B instruct original, con 62 capas de texto, hidden size 5376 y vocabulario de 262.208 tokens.
 
-El modelo base Gemma 3 27B-it es un transformer decoder-only de 62 capas, ajustado para instrucciones y conversacion, con capacidades multilingues y soporte de contexto largo. La relevancia de esta publicacion radica en su metodologia de evaluacion: se compara la divergencia KL frente a la referencia Q8_0 sobre WikiText y codigo Python, con 40 fragmentos y 10.200 posiciones puntuadas, y se reporta una mejora medible frente al baseline stock Q4_K_M-imat.
+La relevancia de esta publicacion es metodologica mas que de producto: el autor documenta un barrido preregistrado de 26 configuraciones de cuantizacion sobre las 434 matrices lineales del backbone de texto, y argumenta que la celosia A16 (Extended Hamming, 2Z^16 + C_[16,11,4]) evita el colapso de error que la celosia E8 sufre en las puertas MLP de cola pesada de Gemma al escalar a 25.600 millones de pesos. El resultado reportado es una divergencia KL frente a la referencia Q8_0 de 0,017873 en WikiText, un 42,40 % inferior al control Q4_K_M desquantizado con el mismo offload.
 
-El repositorio tiene un tamano de 0,0 GB y cero descargas en el momento de la consulta, lo que sugiere una publicacion muy reciente (fechada el 8 de diciembre de 2026). El peso principal declarado ocupa 52.706.436.192 bytes, es decir, unos 49,1 GiB, y requiere un fork especifico de llama.cpp para interpretar el formato de bloque BG128.
+Es, por tanto, una ficha de interes para quien quiera evaluar tecnicas de cuantizacion basadas en celosias sobre modelos grandes, no una alternativa ligera al Gemma 3 27B original: el GGUF publicado ocupa practicamente lo mismo que un checkpoint FP16 y no ofrece ahorro de memoria en su forma actual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 3), 62 capas |
-| Parametros totales | 27B (modelo base); 25,6B en pesos de bloque cuantizados |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de uso emplea `-c 8192`) |
-| Tipos de cuantizacion | GGUF hA16BG128:b560s16, 4,5018 bpw; referencia Q8_0 para evaluacion |
-| Idiomas soportados | no disponible (los tags mencionan `en` y `multilingual`) |
-| Licencia | other (Gemma Terms of Use) |
-| Formato de pesos | GGUF (`gemma-3-27b-it-hA16BG128-b560s16.gguf`) |
+| Arquitectura | Transformer decoder-only (Gemma 3), backbone de texto de 62 capas, hidden size 5376, intermediate size 21504 |
+| Parametros totales | 27.009.346.304 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Receta SiliQuant hA16BG128:b560s16 (4,5018 bpw modelados); artefacto publicado en F16 de evaluacion; embeddings en Q8_0; normas en F32 |
+| Idiomas soportados | Ingles y multilingue (segun tags del autor; listado completo no disponible) |
+| Licencia | Gemma Terms of Use (heredada de google/gemma-3-27b-it) |
+| Formato de pesos | GGUF v3 (808 tensores: 434 matrices lineales F16, 1 embedding Q8_0, 373 RMSNorm F32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Gemma 3 27B-it, un transformer decoder-only de 62 capas. La cuantizacion no reentrena pesos: parte del fichero `gemma-3-27b-it-Q8_0.gguf` de `unsloth/gemma-3-27b-it-GGUF` (rev `7cd0121f...`) y aplica un esquema hibrido de cuantizacion por bloques. Las matrices de atencion se mantienen en 16 bits, mientras que el resto de pesos de bloque se empaquetan con el formato BG128 en la variante b560/s16, alcanzando 4,5018 bits por peso activo.
+El modelo subyacente es google/gemma-3-27b-it, un transformer decoder-only denso de 27.000 millones de parametros con 62 capas de texto. Esta publicacion no entrena ni afina el modelo: solo recuantiza las 434 matrices lineales (attn_q, attn_k, attn_v, attn_output, ffn_gate, ffn_up, ffn_down) que suman 25.598.361.600 pesos activos. El encoder de vision del Gemma 3 original no esta incluido; el GGUF es exclusivamente de texto.
 
-La calibracion utiliza una I-matrix generada sobre WikiText (SHA-256 `c8c8bdfa...`). El proceso se ejecuta con el runner siliquant (commit `7868b979`, rama `exp/gemma-ball-results-ccf045d`), con un escritor de flujo byte-identico al escritor en memoria segun `test_run.py`. El experimento esta preregistrado (`PREREG-1E-2026-11-24.md`, enmiendas 1 a 6) y documentado en el pull request 143 del repositorio siliquant, con 26 filas de resultados y cero fallbacks de imatrix. No se detalla la composicion del dataset de calibracion mas alla de WikiText, ni si hubo etapas de RLHF o DPO posteriores (el modelo base ya es `-it`, por lo que se asume el ajuste de instrucciones original de Google, no reproducible desde esta ficha).
+La receta SiliQuant aplica tres pasos sobre cada matriz. Primero, un precondicionamiento diagonal por importancia con exponente 0,25 (s_j = max((imp_j / imp_medio)^1/4, 0,01)) calculado a partir de una importance matrix de WikiText de 100 fragmentos (SHA-256 c8c8bdfa...), sin rotacion de Hadamard. Segundo, una particion en bolas de 128 pesos, cada una compuesta por ocho subbloques de 16 dimensiones que se redondean sobre el codebook esferico A16 = 2Z^16 + C_[16,11,4], con un presupuesto de 560 bits de codigo por bola (4,375 bpw de codigo). Tercero, escalas de grupo de 16 bits (0,125 bpw) mas 0,0018 bpw de sobrecarga de escalas de columna y tensor, lo que da los 4,5018 bpw modelados. Los pesos se invierten por s_j^-1 y se convierten de float64 a float16 una sola vez para el GGUF de evaluacion. El autor sostiene que la celosia A16, al contener la palabra de codigo cero, evita la amplificacion del error de redondeo en el subespacio casi nulo que afecta a E8 en las puertas MLP de Gemma; el barrido completo, con preregistro y enmiendas, esta en el PR 143 del repositorio Moissanite-Labs/siliquant.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, heredadas del modelo base Gemma 3 27B-it.
-- Razonamiento y matematicas: capacidades propias del modelo base, no verificadas de forma independiente en esta cuantizacion.
-- Generacion de codigo: el autor evalua la divergencia KL tambien sobre un corpus de Python, lo que indica que el artefacto preserva comportamiento en ese dominio.
-- Capacidades multilingues: los tags incluyen `multilingual`, aunque no se especifican idiomas concretos.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades especiales (vision, audio, thinking mode): no disponible en la informacion proporcionada; el modelo base es de texto segun la model card.
+- Generacion de texto conversacional y razonamiento de proposito general, heredados del Gemma 3 27B instruct.
+- Generacion de codigo y resolucion de problemas matematicos, con rendimiento medido por el autor en Python held-out (KL 0,012369 frente a Q8_0).
+- Soporte multilingue segun los tags del autor; la lista exacta de idiomas no esta disponible.
+- Capacidades de tool calling y function calling del modelo base: no verificadas de forma independiente en esta cuantizacion.
+- Comportamiento de agente y razonamiento multi-paso: no documentado especificamente para este artefacto.
+- Sin capacidades de vision, audio ni modo thinking documentadas en esta publicacion.
 
 ## Casos de uso
 
-- Despliegue en estaciones de trabajo con Apple Silicon: el autor documenta ejecucion en un host de 64 GB con `-ngl 8` o inferior para tareas de scoring, lo que permite usar el modelo en un Mac Studio o MacBook Pro de gama alta sin GPU dedicada.
-- Evaluacion de tecnicas de cuantizacion: investigadores que comparan esquemas de cuantizacion pueden reproducir el experimento (preregistro, I-matrix, resultados en `results.jsonl`) y contrastar la divergencia KL frente a Q8_0.
-- Generacion de codigo en local: la evaluacion sobre Python sugiere que el artefacto mantiene comportamiento razonable en ese dominio, adecuado para asistentes de programacion en entornos sin conexion.
-- Prototipado de asistentes conversacionales: al ser una cuantizacion de un modelo `-it`, sirve para validar flujos conversacionales antes de migrar a pesos completos.
-- Investigacion sobre fidelidad de cuantizacion: el artefacto incluye metricas de error medio de bloque (-23,45 dB) y comparativas entre 13 brazos, util para estudiar el compromiso bits/fidelidad.
-- Inferencia con VRAM limitada: con 4,5 bpw y ~49 GiB de fichero, permite ejecutar un 27B en GPUs de 24-48 GB con offload parcial, segun la configuracion de `-ngl`.
-- Reproducibilidad y auditoria: la publicacion incluye `SHA256SUMS`, hashes de pesos, I-matrix y resultados, lo que facilita la verificacion en pipelines de investigacion.
+- Evaluacion de tecnicas de cuantizacion: sirve como artefacto de referencia para reproducir el barrido de 26 brazos y comparar la divergencia KL de A16 frente a E8, Z y Q4_K_M sobre un modelo de 27B, con resultados JSONL publicos.
+- Investigacion sobre error de redondeo en capas MLP: permite medir in situ el error de peso en ffn_gate y ffn_up (-23,09 / -23,36 dB reportados) y contrastarlo con variantes sin regularizar.
+- Despliegue en llama.cpp upstream para pruebas de calidad: al ser un GGUF estandar v3 con tipos GGML convencionales, se carga sin parches en llama.cpp y permite comparar respuestas cualitativas frente al modelo original.
+- Generacion de codigo en pipelines internos: el modelo base esta orientado a instrucciones y el autor reporta buena fidelidad en Python held-out, lo que lo hace util para tareas de autocompletado y refactorizacion en entornos con GPU de gran memoria.
+- Analisis de documentos largos en ingles: el backbone de Gemma 3 27B ofrece una ventana de contexto amplia (longitud exacta no disponible en esta ficha) adecuada para resumen y extraccion sobre corpus extensos.
+- Base para experimentos de destilacion o evaluacion de perplexity: su condicion de checkpoint F16 reconstruido facilita usarlo como referencia intermedia entre el original y cuantizaciones de 4 bits empaquetadas.
+- Estudio de reproducibilidad en cuantizacion: los hashes SHA-256 del GGUF, de la i-matrix y del commit del runner permiten replicar exactamente el artefacto.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son de divergencia KL frente a la referencia Q8_0, sobre 40 fragmentos (10.200 posiciones puntuadas), media ± error estandar:
+| Metrica | hA16BG128:b560s16 | Q4_K_M-imat@16 (control) | Q4_K_M-imat | hEBG128:b560s16 | hZBG128:b560s16 |
+|---|---|---|---|---|---|
+| bpw modelados | 4,5018 | 4,8060 | no disponible | 4,5018 | 4,5018 |
+| WikiText KL vs Q8_0 | 0,017873 ± 0,000603 | 0,031029 ± 0,001252 | 0,034581 ± 0,001272 | no disponible | no disponible |
+| Diferencia vs control | -42,40 % (-9,47 SE combinada) | referencia | -48,32 % (-11,87 SE) | -10,63 % (-2,21 SE) | -18,41 % (-3,61 SE) |
+| Python held-out KL | 0,012369 ± 0,001602 | dentro del ruido (-1,12 SE) | no disponible | no disponible | no disponible |
+| Error de peso ffn_gate / ffn_up | -23,09 / -23,36 dB | no disponible | no disponible | -17,51 / -17,74 dB | no disponible |
 
-| Brazo | bpw | KL WikiText | KL Python |
-|---|---|---|---|
-| Q4_K_M-imat (baseline stock) | 4,8060 | 0,034581 ± 0,001272 | 0,015967 ± 0,001205 |
-| hZBG128:b560s16 | 4,5018 | 0,021905 ± 0,000939 | 0,012212 ± 0,001193 |
-| hEBG128:b560s16 | 4,5019 | 0,019999 ± 0,000748 | 0,011089 ± 0,001023 |
-| hA16BG128:b560s16 (esta release) | 4,5018 | 0,017873 ± 0,000603 | 0,012369 ± 0,001602 |
-
-El autor indica que este brazo esta 11,87 errores estandar combinados por debajo del baseline stock en WikiText, con menor bits por peso, y que es el mejor de los 13 brazos probados. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; las cifras anteriores son metricas de fidelidad de cuantizacion, no de capacidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero GGUF ocupa 52.706.436.192 bytes (~49,1 GiB); con overhead de contexto y buffers, se recomienda al menos 56-64 GB de memoria total (VRAM + RAM) para carga completa.
-- GPU recomendadas: A100 80 GB, H100 80 GB para carga completa en GPU; RTX 4090 (24 GB) o RTX 6000 Ada (48 GB) solo con offload parcial de capas.
-- Consumer GPU: cabe en GPUs de 24 GB unicamente con `-ngl` reducido y offload a RAM del sistema; el autor reporta `-ngl 8` o inferior en un host Apple Silicon de 64 GB para scoring.
-- Opciones de despliegue: `llama-cli` del fork siliquant (build 11146, commit `7fe450e19`), que interpreta el formato BG128. No se garantiza compatibilidad con llama.cpp upstream, Ollama, vLLM ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles; el autor no publica medidas de tokens por segundo.
+- VRAM estimada para inferencia: el GGUF publicado ocupa 49,09 GiB en disco y, al estar en F16, requiere aproximadamente esa misma cantidad de memoria mas el overhead de contexto y cache KV; no cabe en GPUs de consumo de 24 GB.
+- GPU recomendadas: A100 80 GB, H100 80 GB, L40S 48 GB (con offload parcial) o configuraciones multi-GPU. En RTX 4090 (24 GB) solo es viable con offload agresivo a RAM y penalizacion severa de latencia.
+- Cabe en GPU de consumo: no en su forma publicada. El autor indica que un archivo empaquetado en bits de los mismos pesos ocuparia unos 14,82 GiB (13,42 GiB de payload activo mas 1,39 GiB de embeddings Q8_0 y 5,17 MiB de normas F32), lo que si cabria en una RTX 4090 o 3090, pero ese runtime no se distribuye en este repositorio.
+- Opciones de despliegue: llama.cpp upstream (soporte directo por ser GGUF v3 estandar); Ollama y otros frontends basados en llama.cpp deberian poder cargarlo, aunque no se confirma en la model card. vLLM y TGI no soportan GGUF de forma nativa para este caso.
+- Latencia y throughput: no disponibles. El autor menciona el uso de --ngl 4 y --ngl 20 en las pruebas de control, lo que sugiere ejecucion con offload parcial, pero no publica cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / bpw | Licencia | Notas |
 |---|---|---|---|---|---|
-| Este artefacto (Gemma-3-27B-it Siliquant) | 27B | no disponible | GGUF 4,5 bpw (BG128) | Gemma Terms of Use | Hugging Face, requiere fork siliquant |
-| google/gemma-3-27b-it (original) | 27B | no disponible | safetensors (bf16) | Gemma Terms of Use | Hugging Face |
-| unsloth/gemma-3-27b-it-GGUF (Q8_0) | 27B | no disponible | GGUF Q8_0 | Gemma Terms of Use | Hugging Face |
-| Q4_K_M-imat (baseline stock) | 27B | no disponible | GGUF 4,8 bpw | Gemma Terms of Use | Hugging Face |
-
-La comparativa se limita a variantes del mismo modelo base porque no se dispone de datos de rendimiento en tareas que permitan contrastar con otras familias. El artefacto ofrece menor bpw que el baseline Q4_K_M-imat con menor divergencia KL en WikiText, a costa de requerir un runtime especifico.
+| Gemma-3-27B-it-Siliquant hA16BG128:b560s16 | 27,0 B | no disponible | GGUF F16, 4,5018 bpw modelados | Gemma Terms | Mejor KL del barrido del autor; sin ahorro de VRAM en el artefacto publicado |
+| google/gemma-3-27b-it (original) | 27,0 B | no disponible | safetensors (BF16/FP16) | Gemma Terms | Referencia de calidad; incluye vision; mayor peso en disco |
+| Gemma 3 27B Q4_K_M (llama.cpp) | 27,0 B | no disponible | GGUF 4 bits empaquetado | Gemma Terms | Menor huella en disco y VRAM; KL 0,034581 segun el autor |
+| Gemma 3 27B Q8_0 | 27,0 B | no disponible | GGUF 8 bits | Gemma Terms | Referencia de calidad usada en el barrido; mayor peso |
 
 ## Limitaciones y advertencias
 
-- Licencia: se distribuye bajo Gemma Terms of Use, que impone atribucion y restricciones de uso; no es una licencia de codigo abierto permisiva y debe revisarse antes de uso comercial.
-- Compatibilidad: el formato BG128 requiere el fork siliquant de llama.cpp (build 11146); no se garantiza funcionamiento con llama.cpp upstream, Ollama, vLLM ni otras herramientas estandar.
-- Sesgos: no se documentan evaluaciones de sesgo en la informacion disponible; los sesgos del modelo base Gemma 3 27B-it son aplicables.
-- Alucinacion: no se han publicado evaluaciones especificas de tasa de alucinacion para esta cuantizacion; la perdida de fidelidad frente a Q8_0 es medible (KL ~0,018 en WikiText) pero acotada.
-- Contexto e idiomas: la longitud de contexto efectiva tras la cuantizacion no se documenta; los idiomas soportados no se detallan mas alla del tag `multilingual`.
-- Madurez: repositorio con 0 descargas y 0 likes, publicado el 8 de diciembre de 2026; no hay evidencia de uso en produccion ni validacion externa.
-- Reproducibilidad: el autor proporciona hashes y `SHA256SUMS`, pero la verificacion requiere descargar el repositorio completo y el fork del runtime.
-- Rendimiento en tareas: no hay benchmarks de MMLU, HumanEval o GSM8K para esta cuantizacion; la evaluacion se limita a divergencia KL.
+- El artefacto publicado es un GGUF F16 de evaluacion, no un binario empaquetado a 4,5 bpw: no ofrece reduccion de memoria ni de disco frente a un FP16 convencional.
+- No incluye el encoder de vision del Gemma 3 original; las capacidades multimodales del modelo base no estan disponibles en este GGUF.
+- Los benchmarks publicados son metricas de divergencia KL y error de peso, no evaluaciones de capacidad (MMLU, HumanEval, GSM8K); no hay evidencia independiente de que la calidad conversacional se mantenga.
+- La model card no documenta sesgos, tasas de alucinacion ni comportamiento en idiomas distintos del ingles; se heredan los riesgos del modelo base, no evaluados aqui.
+- La licencia es Gemma Terms of Use, con las restricciones de uso comercial y de redistribucion que impone Google; hay que revisarlas antes de cualquier despliegue en produccion.
+- El modelo base es instruct y puede rechazar o desviar peticiones segun sus politicas de seguridad; la cuantizacion no altera ese comportamiento de forma controlada.
+- El autor reconoce que la receta E8 presenta un modo de fallo al escalar a 27B; conviene validar la receta A16 en el dominio concreto antes de adoptarla.
+- El repositorio tiene 692 descargas y 0 likes en el momento de la consulta, sin validacion externa conocida.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ahrazzle/Gemma-3-27B-it-Siliquant-hA16BG128-b560s16-4.5bpw
+- Coleccion del autor: https://huggingface.co/collections/ahrazzle/best-in-class-standard-stack-6b060e6988afd65942cd7768
+- Repositorio SiliQuant: https://github.com/Moissanite-Labs/siliquant
+- Barrido preregistrado (PR 143): https://github.com/Moissanite-Labs/siliquant/pull/143
+- Licencia Gemma: https://ai.google.dev/gemma/terms
 - Modelo base: https://huggingface.co/google/gemma-3-27b-it
-- Repositorio fuente de cuantizacion (Q8_0): https://huggingface.co/unsloth/gemma-3-27b-it-GGUF
-- Repositorio del proyecto siliquant: https://github.com/Moissanite-Labs/siliquant
-- Registro del experimento (pull request 143): https://github.com/Moissanite-Labs/siliquant/pull/143
-- Licencia Gemma 3: https://ai.google.dev/gemma/docs/gemma_3_license
+- llama.cpp: https://github.com/ggml-org/llama.cpp
